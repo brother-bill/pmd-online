@@ -76,6 +76,13 @@ export interface Camp3dBedSoil {
     readonly crop: boolean;
 }
 
+/**
+ * Where a yard pixel lands on the ground the marks lie on: the camp's
+ * heightfield, or the home room's flat floor (`home3dGardenGround`), which
+ * draws the same marks under an indoor bed and in the editor's yard box.
+ */
+export type Camp3dGardenGround = Pick<CampHeightfield, 'toWorld' | 'worldPerPx'>;
+
 /** The radiant ring's gold, and how much wider than one cell it is. */
 const RADIANT_COLOUR = 0xffd76b;
 const RADIANT_SCALE = 1.3;
@@ -96,7 +103,7 @@ const SOIL_LIFT = CAMP_3D.view.shadowLift * 0.5;
 export function camp3dBedSoil(
     yard: RoomLayout | null,
     origin: PlotPoint,
-    field: CampHeightfield,
+    field: Camp3dGardenGround,
     defs: Home3dDefLookup = getFurnitureDef,
 ): Camp3dBedSoil[] {
     if (!yard) return [];
@@ -180,7 +187,7 @@ diffuseColor.a *= soilEdge;`);
 export function camp3dDampMarks(
     yard: RoomLayout | null,
     origin: PlotPoint,
-    field: CampHeightfield,
+    field: Camp3dGardenGround,
     day: string | null | undefined,
     defs: Home3dDefLookup = getFurnitureDef,
 ): Camp3dDampMark[] {
@@ -205,7 +212,7 @@ export function camp3dDampMarks(
 export function camp3dRadiantMarks(
     yard: RoomLayout | null,
     origin: PlotPoint,
-    field: CampHeightfield,
+    field: Camp3dGardenGround,
     defs: Home3dDefLookup = getFurnitureDef,
 ): Camp3dRadiantMark[] {
     if (!yard) return [];
@@ -229,20 +236,14 @@ export interface Camp3dGardenRestage {
 }
 
 /**
- * The garden's watch and its damp marks. The scene adds `group` once,
- * calls `sync` with each frame's `garden`, rebuilds its props from what it
- * returns, and disposes this with the rest.
+ * The garden's marks on the ground, one instanced draw a kind: each bed's
+ * tilled soil, each damp mark (the glint brighter) and each radiant ring.
+ * The geometries and materials are made once and kept across redraws; a
+ * redraw replaces only the instance buffers. The camp's garden owns one
+ * (`Camp3dGarden`), and so does the home room (`Home3dRoom.syncGarden`).
  */
-export class Camp3dGarden {
+export class Camp3dGardenMarks {
     readonly group = new THREE.Group();
-    private facts: PlotFacts;
-    private day: string | null;
-    /**
-     * The yard as the plot reports it with no yard room: the staging's own
-     * empty one (a new camp's campfire stands on an empty yard grid), so a
-     * frame's `null` reads as that and not as a change.
-     */
-    private readonly emptyYard: RoomLayout | null;
     private marks: THREE.InstancedMesh | null = null;
     private soil: THREE.InstancedMesh | null = null;
     private readonly soilGeometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -263,18 +264,9 @@ export class Camp3dGarden {
         depthWrite: false,
     });
 
-    constructor(
-        facts: PlotFacts,
-        private readonly field: CampHeightfield,
-        gardenDay: string | undefined,
-        private readonly defs: Home3dDefLookup = getFurnitureDef,
-    ) {
-        this.group.name = 'camp-3d-garden';
-        this.soilMaterial = soilMaterial(CELL_PX * field.worldPerPx);
-        this.facts = facts;
-        this.day = gardenDay ?? null;
-        this.emptyYard = facts.yard && facts.yard.placed.length === 0 ? facts.yard : null;
-        this.drawMarks();
+    /** `cellWorld`: one placement cell, world units (the soil's furrows are counted a cell). */
+    constructor(cellWorld: number) {
+        this.soilMaterial = soilMaterial(cellWorld);
     }
 
     /** The marks standing now, for a spec and the probe. */
@@ -293,23 +285,25 @@ export class Camp3dGarden {
     }
 
     /**
-     * The frame's garden. Null when nothing moved; otherwise the new facts
-     * (the staging's, with this yard) and day, after the marks are redrawn.
-     * A frame with no garden, or no day yet, keeps what was drawn.
+     * Draw exactly the garden of `yard` on `ground` as of `day`: every bed's
+     * soil (`camp3dBedSoil`), every damp mark (`camp3dDampMarks`, none
+     * without a day) and every radiant ring (`camp3dRadiantMarks`).
      */
-    sync(garden: PlotGardenFrame | undefined): Camp3dGardenRestage | null {
-        if (!garden) return null;
-        const yard = garden.yard ?? this.emptyYard;
-        const day = garden.day ?? this.day;
-        if (yard === this.facts.yard && day === this.day) return null;
-        this.facts = { ...this.facts, yard };
-        this.day = day;
-        this.drawMarks();
-        return { facts: this.facts, gardenDay: day ?? undefined };
+    draw(
+        yard: RoomLayout | null,
+        origin: PlotPoint,
+        ground: Camp3dGardenGround,
+        day: string | null | undefined,
+        defs: Home3dDefLookup = getFurnitureDef,
+    ): void {
+        this.clear();
+        this.drawSoil(camp3dBedSoil(yard, origin, ground, defs));
+        this.drawRings(camp3dRadiantMarks(yard, origin, ground, defs));
+        this.drawDamp(camp3dDampMarks(yard, origin, ground, day, defs));
     }
 
     dispose(): void {
-        this.clearMarks();
+        this.clear();
         this.geometry.dispose();
         this.material.dispose();
         this.ringGeometry.dispose();
@@ -318,11 +312,7 @@ export class Camp3dGarden {
         this.soilMaterial.dispose();
     }
 
-    private drawMarks(): void {
-        this.clearMarks();
-        this.drawSoil();
-        this.drawRings();
-        const marks = camp3dDampMarks(this.facts.yard, this.facts.yardOrigin, this.field, this.day, this.defs);
+    private drawDamp(marks: readonly Camp3dDampMark[]): void {
         if (marks.length === 0) return;
         const mesh = new THREE.InstancedMesh(this.geometry, this.material, marks.length);
         mesh.name = 'camp-3d-damp';
@@ -346,8 +336,7 @@ export class Camp3dGarden {
         this.group.add(mesh);
     }
 
-    private drawSoil(): void {
-        const beds = camp3dBedSoil(this.facts.yard, this.facts.yardOrigin, this.field, this.defs);
+    private drawSoil(beds: readonly Camp3dBedSoil[]): void {
         if (beds.length === 0) return;
         const mesh = new THREE.InstancedMesh(this.soilGeometry, this.soilMaterial, beds.length);
         mesh.name = 'camp-3d-soil';
@@ -373,8 +362,7 @@ export class Camp3dGarden {
         this.group.add(mesh);
     }
 
-    private drawRings(): void {
-        const rings = camp3dRadiantMarks(this.facts.yard, this.facts.yardOrigin, this.field, this.defs);
+    private drawRings(rings: readonly Camp3dRadiantMark[]): void {
         if (rings.length === 0) return;
         const mesh = new THREE.InstancedMesh(this.ringGeometry, this.ringMaterial, rings.length);
         mesh.name = 'camp-3d-radiant';
@@ -394,21 +382,87 @@ export class Camp3dGarden {
         this.group.add(mesh);
     }
 
-    private clearMarks(): void {
-        if (this.soil) {
-            this.group.remove(this.soil);
-            this.soil.dispose();
-            this.soil = null;
+    /** Take every mark down. The geometries and materials are shared across redraws; only the instance buffers go. */
+    private clear(): void {
+        for (const mesh of [this.soil, this.rings, this.marks]) {
+            if (!mesh) continue;
+            this.group.remove(mesh);
+            mesh.dispose();
         }
-        if (this.rings) {
-            this.group.remove(this.rings);
-            this.rings.dispose();
-            this.rings = null;
-        }
-        if (!this.marks) return;
-        this.group.remove(this.marks);
-        // The geometry and material are shared across redraws; only the instance buffers go.
-        this.marks.dispose();
+        this.soil = null;
+        this.rings = null;
         this.marks = null;
+    }
+}
+
+/**
+ * The garden's watch and its damp marks. The scene adds `group` once,
+ * calls `sync` with each frame's `garden`, rebuilds its props from what it
+ * returns, and disposes this with the rest.
+ */
+export class Camp3dGarden {
+    private readonly marks: Camp3dGardenMarks;
+    readonly group: THREE.Group;
+    private facts: PlotFacts;
+    private day: string | null;
+    /**
+     * The yard as the plot reports it with no yard room: the staging's own
+     * empty one (a new camp's campfire stands on an empty yard grid), so a
+     * frame's `null` reads as that and not as a change.
+     */
+    private readonly emptyYard: RoomLayout | null;
+
+    constructor(
+        facts: PlotFacts,
+        private readonly field: CampHeightfield,
+        gardenDay: string | undefined,
+        private readonly defs: Home3dDefLookup = getFurnitureDef,
+    ) {
+        this.marks = new Camp3dGardenMarks(CELL_PX * field.worldPerPx);
+        this.group = this.marks.group;
+        this.group.name = 'camp-3d-garden';
+        this.facts = facts;
+        this.day = gardenDay ?? null;
+        this.emptyYard = facts.yard && facts.yard.placed.length === 0 ? facts.yard : null;
+        this.drawMarks();
+    }
+
+    /** The marks standing now, for a spec and the probe. */
+    markCount(): number {
+        return this.marks.markCount();
+    }
+
+    /** The beds standing on soil now, for a spec and the probe. */
+    soilCount(): number {
+        return this.marks.soilCount();
+    }
+
+    /** The radiant rings standing now, for a spec and the probe. */
+    ringCount(): number {
+        return this.marks.ringCount();
+    }
+
+    /**
+     * The frame's garden. Null when nothing moved; otherwise the new facts
+     * (the staging's, with this yard) and day, after the marks are redrawn.
+     * A frame with no garden, or no day yet, keeps what was drawn.
+     */
+    sync(garden: PlotGardenFrame | undefined): Camp3dGardenRestage | null {
+        if (!garden) return null;
+        const yard = garden.yard ?? this.emptyYard;
+        const day = garden.day ?? this.day;
+        if (yard === this.facts.yard && day === this.day) return null;
+        this.facts = { ...this.facts, yard };
+        this.day = day;
+        this.drawMarks();
+        return { facts: this.facts, gardenDay: day ?? undefined };
+    }
+
+    dispose(): void {
+        this.marks.dispose();
+    }
+
+    private drawMarks(): void {
+        this.marks.draw(this.facts.yard, this.facts.yardOrigin, this.field, this.day, this.defs);
     }
 }

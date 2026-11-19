@@ -110,6 +110,14 @@ export interface Home3dSceneOptions {
      * manifest lacks, `snow` today), the room has no ambience and no error.
      */
     readonly particleSheet?: (shortKey: string) => ParticleFlipbookSheet | null;
+    /**
+     * The garden's day the room scene drew its flowers on when the view
+     * opened (`Home3dSceneFacts.gardenDay`): each bed stands as its stage's
+     * model, tinted and posed, with its damp mark and radiant ring on the
+     * floor. A frame's own `gardenDay` takes over from it while frames come.
+     * Absent: no bed is damp (stage, tint and radiant need no day).
+     */
+    readonly gardenDay?: string;
 }
 
 /** What the room's effects draw now: for a spec and the probe. */
@@ -274,6 +282,8 @@ export class Home3dScene {
      */
     private ambience: { readonly key: string; readonly sheet: string; flipbook: ParticleFlipbook | null } | null = null;
     private disposed = false;
+    /** The garden's day the beds are drawn on (`options.gardenDay`, then each frame's). */
+    private gardenDay: string | undefined;
     /** The GPU's anisotropy cap, read once from the renderer (1 where it gives none, as a headless spec's). */
     private maxAnisotropy = 1;
     /** Settings → Video's row (`setGraphics`). */
@@ -289,6 +299,7 @@ export class Home3dScene {
         surfaceKey = '',
     ) {
         this.reducedMotion = options.reducedMotion ?? false;
+        this.gardenDay = options.gardenDay;
         this.limits = options.limits ?? DEFAULT_GRAPHICS_LIMITS;
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
         this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
@@ -419,7 +430,7 @@ export class Home3dScene {
         if (sameShell) {
             const pieces = home3dPieces(layout);
             this.room.sync(pieces);
-            this.room.syncModels(home3dModelSpots(layout), this.modelSource);
+            this.standModels(this.room, layout);
             this.lamps.setSources(home3dLampSources(pieces));
             // A rug, a swatch or a set that names an ambience changes it at once.
             this.syncAmbience();
@@ -840,12 +851,33 @@ export class Home3dScene {
         const room = new Home3dRoom(shell, pieces, art, { load: next => this.track(this.loadArt(next)) });
         room.setSurfaceAnisotropy(this.surfaceAnisotropy());
         room.setShadowMapped(this.key.castShadow);
-        room.syncModels(home3dModelSpots(layout), this.modelSource);
+        this.standModels(room, layout);
         this.lamps.setSources(home3dLampSources(pieces));
         this.roomLight = this.roomLightOf(layout, shell.outdoors);
         this.stage.scene.add(room.group);
         this.syncAmbience();
         return room;
+    }
+
+    /**
+     * The room's models, its flower beds' at their look on the garden's
+     * day, and the garden's marks on the floor. After `sync`, with the same
+     * layout.
+     */
+    private standModels(room: Home3dRoom, layout: RoomLayout): void {
+        room.syncModels(home3dModelSpots(layout, undefined, this.gardenDay), this.modelSource);
+        room.syncGarden(layout, this.gardenDay);
+    }
+
+    /**
+     * A frame's garden day. A roll or a watering that moved it restands
+     * the beds (a model only where its look changed) and redraws their
+     * marks; the same day changes nothing. A string compare a frame.
+     */
+    private followGardenDay(frame: Home3dRoomFrame | null): void {
+        if (!frame || frame.gardenDay === this.gardenDay) return;
+        this.gardenDay = frame.gardenDay;
+        this.standModels(this.room, this.layout);
     }
 
     /**
@@ -958,6 +990,7 @@ export class Home3dScene {
         // The room frame, once: the camera follows its walker, the view
         // places its prompt from it, and its actors are drawn from it.
         const roomFrame = this.options.frame?.() ?? null;
+        this.followGardenDay(roomFrame);
         const pose = this.options.camera.step(dt, roomFrame);
         this.pivot.x = this.options.camera.targetX?.() ?? this.room.shell.centre.x;
         placeOrbitCamera(this.camera, this.pivot, pose);

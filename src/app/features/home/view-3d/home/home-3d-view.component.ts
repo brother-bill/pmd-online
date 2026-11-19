@@ -678,6 +678,8 @@ export class Home3dViewComponent {
                     },
                     // The room's ambience: the sheet the 2D room would play.
                     particleSheet: key => this.particles.sheet(key),
+                    // The day the room scene draws its beds on; each frame carries it on.
+                    gardenDay: this.facts?.gardenDay,
                 },
                 this.surfaceKey(room),
             );

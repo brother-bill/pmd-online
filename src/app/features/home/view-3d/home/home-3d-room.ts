@@ -10,6 +10,12 @@ import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/c
 import { crispSurfaceSampling, crispSurfaceTexture } from '../../../../shared/lib/three/crisp-surface';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
+import { flowerLook } from '../../../../shared/lib/garden/garden';
+import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { gridToWorld } from '../../../../shared/lib/three/grid-world';
+import { Camp3dGardenMarks, type Camp3dGardenGround } from '../camp/camp-3d-garden';
+import type { PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dTurnaroundArt } from './home-3d-art';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
 import { home3dModelKey, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
@@ -18,9 +24,11 @@ import { Home3dHouseFacade, type Home3dHouseLook } from './home-3d-house';
 import { home3dFloorOcclusion, home3dOcclusionTexture, home3dWallOcclusion } from './home-3d-surfaces';
 import {
     HOME_3D_WORLD_PER_PX,
+    homeGrid,
     home3dYardShell,
     type Home3dBox,
     type Home3dCard,
+    type Home3dDefLookup,
     type Home3dTurnaround,
     type Home3dGroundRect,
     type Home3dPiece,
@@ -84,6 +92,20 @@ interface ModelVisual {
     model: THREE.Object3D | null;
     /** Counts the asks: only the latest one's answer stands (`reloadModels`). */
     ask: number;
+}
+
+/**
+ * The room's floor as the garden's marks read a ground (`Camp3dGardenGround`):
+ * a yard pixel of `room`'s grid (origin at its top-left, as the 2D room
+ * draws a piece) on the flat floor at height 0. A room cell is a camp
+ * cell (`HOME_3D_WORLD_PER_PX`), so the camp's mark sizes carry over.
+ */
+export function home3dGardenGround(room: Pick<RoomLayout, 'w' | 'h'>): Camp3dGardenGround {
+    const grid = homeGrid(room);
+    return {
+        worldPerPx: HOME_3D_WORLD_PER_PX,
+        toWorld: (px, py) => ({ ...gridToWorld(grid, px / CELL_PX, py / CELL_PX), y: 0 }),
+    };
 }
 
 /** The sign's wood, where its picture has not arrived (or never will). */
@@ -330,6 +352,31 @@ export class Home3dRoom {
     private readonly seeThrough = new Set<string>();
     /** The models standing for pieces (`syncModels`), by `home3dModelKey`. */
     private readonly models = new Map<string, ModelVisual>();
+    /**
+     * The garden's marks on the floor (`syncGarden`): each bed's soil, a
+     * damp mark under a bed watered today (brighter on a bloom, the glint)
+     * and a gold ring round a radiant one, as the camp draws them.
+     */
+    private readonly garden = new Camp3dGardenMarks(HOME_3D.cellWorld);
+    /** A flower bed's petal tint, by instance id (`syncGarden`): its picture wears it until the model is in. */
+    private readonly flowerTints = new Map<string, number>();
+    /**
+     * The tinted petals materials a flower model wears (`dressFlowerModel`),
+     * one per source material and color, shared by every bed that wears
+     * it. The room owns these copies and frees them; the sources stay the
+     * library's.
+     */
+    private readonly petals = new Map<string, THREE.Material>();
+    private readonly petalsMaterial: PetalsMaterialSource = (source, tint) => {
+        const key = `${source.uuid}:${tint}`;
+        let material = this.petals.get(key);
+        if (!material) {
+            material = source.clone();
+            (material as THREE.MeshStandardMaterial).color?.multiply(new THREE.Color(tint));
+            this.petals.set(key, material);
+        }
+        return material;
+    };
     /** The pieces rocking last draw (`setRocks`), by instance id: a ring that ends sets its piece back at rest. */
     private readonly rocking = new Set<string>();
     /** Scratch: the axis a rock turns about, towards the lens on the plan. */
@@ -357,6 +404,8 @@ export class Home3dRoom {
     ) {
         this.group.name = 'home-3d-room';
         this.group.add(this.shadows.group);
+        this.garden.group.name = 'home-3d-garden';
+        this.group.add(this.garden.group);
         if (shell.outdoors) {
             this.buildYard(art.yard ?? null);
         } else {
@@ -509,10 +558,15 @@ export class Home3dRoom {
      * The picture comes back while its piece is highlighted or see-through,
      * so the editor's cues (a brightened picture, a faded occluder) read
      * on the piece they are about; the mesh stays, hidden, for the pick.
+     *
+     * The yard stands only its flower beds as models: a bed's stage, tint
+     * and pose are its model (as in the camp), while the yard's other
+     * pieces stay their pictures, as they always have here.
      */
     syncModels(spots: readonly Home3dModelSpot[], source: Home3dModelSource): void {
-        if (this.disposed || this.shell.outdoors) return;
-        const wanted = new Map(spots.map(spot => [home3dModelKey(spot), spot]));
+        if (this.disposed) return;
+        const standing = this.shell.outdoors ? spots.filter(spot => spot.flower) : spots;
+        const wanted = new Map(standing.map(spot => [home3dModelKey(spot), spot]));
         for (const [key, visual] of this.models) {
             if (wanted.has(key)) continue;
             visual.holder?.removeFromParent();
@@ -536,7 +590,7 @@ export class Home3dRoom {
      * nothing stands as any more (`modelObjects`).
      */
     reloadModels(source: Home3dModelSource): Promise<void> {
-        if (this.disposed || this.shell.outdoors) return Promise.resolve();
+        if (this.disposed) return Promise.resolve();
         const asks = [...this.models].map(([key, visual]) => this.askModel(key, visual, source));
         return Promise.all(asks).then(() => undefined);
     }
@@ -561,7 +615,7 @@ export class Home3dRoom {
                 // The same file again (an untiered row) changes nothing.
                 const file: unknown = model.userData[MODEL_FILE];
                 if (visual.model && file !== undefined && visual.model.userData[MODEL_FILE] === file) return;
-                const holder = home3dStandModel(model, spot);
+                const holder = home3dStandModel(model, spot, this.petalsMaterial);
                 holder.traverse(node => {
                     node.castShadow = true;
                     node.receiveShadow = true;
@@ -574,6 +628,33 @@ export class Home3dRoom {
             },
             () => undefined,
         );
+    }
+
+    /**
+     * The garden of `room` as of `day` (the garden's day, as the 2D room's
+     * `flowerLook` reads it): every bed's soil, damp mark and radiant ring
+     * on the floor (`Camp3dGardenMarks`), and each bed's petal tint on its
+     * picture while its model is not in. Call it after `sync`, with the
+     * same room; no day, no damp marks.
+     */
+    syncGarden(room: RoomLayout, day: string | undefined, defs?: Home3dDefLookup): void {
+        if (this.disposed) return;
+        this.garden.draw(room, { x: 0, y: 0 }, home3dGardenGround(room), day, defs);
+        const before = new Map(this.flowerTints);
+        this.flowerTints.clear();
+        for (const item of room.placed) {
+            const look = flowerLook(item, day);
+            if (look) this.flowerTints.set(item.instanceId, look.tint);
+        }
+        for (const visual of this.pieces.values()) {
+            const id = visual.piece.instanceId;
+            if (before.get(id) !== this.flowerTints.get(id)) this.tintPiece(visual);
+        }
+    }
+
+    /** The garden's marks standing now (soil, damp, radiant), for a spec and the probe. */
+    gardenMarks(): { readonly soil: number; readonly damp: number; readonly radiant: number } {
+        return { soil: this.garden.soilCount(), damp: this.garden.markCount(), radiant: this.garden.ringCount() };
     }
 
     /** The instance ids drawn as a model now, in placement order: for a spec and the probe. */
@@ -695,6 +776,11 @@ export class Home3dRoom {
         // A model's geometry and materials are its library's, shared by every placement.
         for (const visual of this.models.values()) visual.holder?.removeFromParent();
         this.models.clear();
+        // The tinted petals are the room's copies; the garden's marks share their geometry across redraws.
+        for (const material of this.petals.values()) material.dispose();
+        this.petals.clear();
+        this.garden.dispose();
+        this.flowerTints.clear();
         this.diorama?.dispose();
         this.diorama = null;
         // The blobs first: their geometry, material and falloff are theirs to free, once.
@@ -906,7 +992,8 @@ export class Home3dRoom {
     /** Its colour under white light, brightened while highlighted; the scene's lights do the rest. */
     private tintPiece(visual: PieceVisual): void {
         const material = visual.mesh.material as THREE.MeshLambertMaterial;
-        const base = visual.hasArt && !visual.mesh.userData['artFailed'] ? 0xffffff : visual.piece.tint;
+        // A flower bed's picture wears its petal tint, as the 2D bed's strip does.
+        const base = visual.hasArt && !visual.mesh.userData['artFailed'] ? this.flowerTints.get(visual.piece.instanceId) ?? 0xffffff : visual.piece.tint;
         material.color.set(base);
         if (visual.piece.instanceId === this.highlighted) material.color.multiplyScalar(HOME_3D.highlight.brighten);
     }

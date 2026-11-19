@@ -4412,6 +4412,8 @@ export class PlotScene extends DistrictScene {
                         x: resident.cell.x,
                         y: resident.cell.y,
                     })),
+                    // The day the 2D room draws its beds on (`interior-set`'s `gardenDay`).
+                    ...(this.gardenDay ? { gardenDay: this.gardenDay } : {}),
                 }),
                 frame: () => this.home3dFrame(),
                 lot: () => this.home3dLot(),
@@ -5627,6 +5629,7 @@ export class PlotScene extends DistrictScene {
             chat: this.chatLines(),
             effects: this.walkEffects.active(),
             dig: this.digFrame(),
+            ...(this.gardenDay ? { gardenDay: this.gardenDay } : {}),
         });
     }
 

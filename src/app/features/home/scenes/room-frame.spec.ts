@@ -169,4 +169,9 @@ describe('roomFrame (doc 58 §1.2)', () => {
             expect('dig' in frame).toBe(false);
         }
     });
+
+    it("carries the garden's day the beds are drawn on, once the scene has one", () => {
+        expect(roomFrame(input({ gardenDay: '2026-11-18' })).gardenDay).toBe('2026-11-18');
+        expect('gardenDay' in roomFrame(input())).toBe(false);
+    });
 });

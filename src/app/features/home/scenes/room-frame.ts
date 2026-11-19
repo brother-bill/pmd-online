@@ -62,6 +62,8 @@ export interface RoomFrameInput extends RoomPeerFilter {
     readonly effects?: readonly WalkEffectFrame[];
     /** The dig-up carry's target outline while 2D shows it, world px; absent or null otherwise. */
     readonly dig?: WalkDigFrame | null;
+    /** The garden's day the scene draws its flowers on (`flowerLook`); absent before the first roll. */
+    readonly gardenDay?: string;
 }
 
 /** World px → cell-space px (doc 58 §1.2). */
@@ -108,6 +110,7 @@ export function roomFrame(input: RoomFrameInput): Home3dRoomFrame {
             : null,
         chat: input.chat ?? [],
         ...walkExtras(input, cellSpace),
+        ...(input.gardenDay ? { gardenDay: input.gardenDay } : {}),
     };
 }
 
