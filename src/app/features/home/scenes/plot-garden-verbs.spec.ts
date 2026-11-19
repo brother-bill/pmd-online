@@ -198,7 +198,8 @@ describe('a friend\'s water (v2)', () => {
         expect(f.call('dispatch', refused(item), { x: 0, y: 0 })).toBe(true);
         await vi.waitFor(() => expect(f.say).toHaveBeenCalledWith(['story.home.garden.done.visitor-sent']));
         expect(f.visits.sendGardenWater).toHaveBeenCalledWith('yard', item.instanceId);
-        expect(f.scene.playWateringVfx).toHaveBeenCalledOnce();
+        // On the flower it pours over, so the 3D frames list it there too.
+        expect(f.scene.playWateringVfx).toHaveBeenCalledExactlyOnceWith(item.instanceId, expect.any(Number), expect.any(Number));
     });
 
     it('stops a visitor with no can before pouring', async () => {

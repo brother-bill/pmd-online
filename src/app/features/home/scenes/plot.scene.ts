@@ -186,6 +186,8 @@ import type { Home3dLotSign, Home3dRoomFrame, Home3dYardFacts, Home3dYardHouse }
 import { buildYardSet, yardPropDepth, yardStructureDepth, yardWalkerDepth } from './yard-set';
 import { FlowerStripSway } from './flower-strip-sway';
 import { placedPropName } from './placed-props';
+import { WalkEffectLog } from './walk-effects';
+import type { WalkDigFrame, WalkEffectKind } from '../services/walk-frame';
 import { bellSwayAngle, bellSwayMs } from '../lib/bell-sway';
 import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
@@ -322,6 +324,8 @@ const WATER_DROPS = 3;
 /** Gap between drops, and how long the splash is given before the line. */
 const WATER_DROP_GAP_MS = 130;
 const WATER_SPLASH_MS = 260;
+/** The whole drops-and-splash span, as the 3D frames list a watering. */
+const WATER_SPAN_MS = WATER_DROPS * WATER_DROP_GAP_MS + WATER_SPLASH_MS;
 
 /** Each refusal's line — the union is exhaustive, so none can ship mute. */
 const WATER_REFUSAL_KEYS: Record<WaterRefusal, string> = {
@@ -625,6 +629,15 @@ export class PlotScene extends DistrictScene {
      * as their images are destroyed; `onDistrictReady` drives it.
      */
     private readonly flowerSway = new FlowerStripSway(this, () => prefersReducedMotion());
+    /**
+     * The one-shot effects the 3D frames list (a ring, a watering), each for
+     * its 2D span. Made on first use, so a frame built off a bare prototype
+     * (the scene specs' `Object.create`) still has one.
+     */
+    private walkEffectLog?: WalkEffectLog;
+    private get walkEffects(): WalkEffectLog {
+        return this.walkEffectLog ??= new WalkEffectLog();
+    }
     /** True while the watering animation owns the scene (one can, one flower). */
     private wateringBusy = false;
     /**
@@ -1039,6 +1052,9 @@ export class PlotScene extends DistrictScene {
         this.wateringBusy = false;
         this.digging = undefined;
         this.digMarker = undefined;
+        // The last staging's effects end here: a fresh log, and ids keep
+        // rising across logs, so a stale timer's end finds nothing to end.
+        this.walkEffectLog = undefined;
         this.plotRead = null;
         this.plotReadTicket++;
         this.plotSigns = new Map();
@@ -2287,7 +2303,7 @@ export class PlotScene extends DistrictScene {
                 return;
             }
             const world = cellToWorld(origin, target.item.x, target.item.y);
-            await this.playWateringVfx(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
+            await this.playWateringVfx(target.item.instanceId, world.x + CELL_PX / 2, world.y + CELL_PX / 2);
             if (!this.scene.isActive()) return;
             const sent = this.visits.sendGardenWater(room.id, target.item.instanceId);
             await this.sayLines([sent ? 'story.home.garden.done.visitor-sent' : 'story.home.visit.read-only']);
@@ -2348,7 +2364,7 @@ export class PlotScene extends DistrictScene {
             }
             const cell = { x: target.item.x, y: target.item.y };
             const world = cellToWorld(origin, cell.x, cell.y);
-            await this.playWateringVfx(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
+            await this.playWateringVfx(target.item.instanceId, world.x + CELL_PX / 2, world.y + CELL_PX / 2);
             if (!this.scene.isActive()) return;
 
             const result = await this.garden.water(room.id, target.item.instanceId);
@@ -2372,8 +2388,13 @@ export class PlotScene extends DistrictScene {
      * strand the player: every play is fire-and-forget inside the loader's
      * own "a missing sheet renders nothing" contract, and the whole sequence
      * is bounded by its own timers rather than by the animations completing.
+     *
+     * The 3D frames list it as one `water` effect on the piece for the whole
+     * drops-and-splash span (`WATER_SPAN_MS`), whichever sheets resolved:
+     * a view draws its own drops.
      */
-    private async playWateringVfx(worldX: number, worldY: number): Promise<void> {
+    private async playWateringVfx(instanceId: string, worldX: number, worldY: number): Promise<void> {
+        this.startWalkEffect('water', instanceId, { x: worldX, y: worldY }, WATER_SPAN_MS);
         const drop = this.particles.resolveParticleKey(WATER_DROP_PARTICLE);
         const splash = this.particles.resolveParticleKey(WATER_SPLASH_PARTICLE);
         if (drop) {
@@ -2393,6 +2414,17 @@ export class PlotScene extends DistrictScene {
         if (!this.scene.isActive()) return;
         if (splash) void this.particles.playOnceAt(this, splash, worldX, worldY);
         await this.wait(WATER_SPLASH_MS);
+    }
+
+    /**
+     * List a one-shot effect in the 3D frames for `ms` of the scene's clock,
+     * the clock its 2D effect runs on. A restaging starts a fresh log
+     * (`resetVisitState`), so an end whose timer died with the scene is
+     * never missed.
+     */
+    private startWalkEffect(kind: WalkEffectKind, instanceId: string, at: { x: number; y: number }, ms: number): void {
+        const id = this.walkEffects.start({ kind, instanceId, x: at.x, y: at.y });
+        this.time.delayedCall(ms, () => this.walkEffects.end(id));
     }
 
     /** A scene-clock delay that dies with the scene (never a bare setTimeout). */
@@ -3738,7 +3770,7 @@ export class PlotScene extends DistrictScene {
                 this.busyUntilClosed(this.dialogService.openDialog(STORAGE_DIALOG, { ...HOME_DIALOG, data: { scope: 'home' } }));
                 return true;
             case 'ring':
-                this.ringBell(target);
+                this.ringBell(target, origin);
                 return true;
             case 'water':
                 // D2 left this saying what it was waiting for; D4 is that.
@@ -3799,11 +3831,22 @@ export class PlotScene extends DistrictScene {
      * the presser's own moment, written nowhere and sent to nobody, so a
      * visitor may ring it. Reduce Motion keeps the sound and drops the rock;
      * a ring while it still rocks starts the rock again.
+     *
+     * The 3D frames list the ring for the rock's span either way (a view
+     * applies Reduce Motion itself), at the piece's feet, one per bell.
      */
-    private ringBell(target: InteractTarget): void {
+    private ringBell(target: InteractTarget, origin: { x: number; y: number }): void {
         const sound = BALANCE.homeBellRing;
         void this.battleSfx.play(HOME_BELL_SFX, { volume: sound.volume });
         const sprite = this.children.getByName(placedPropName(target.item)) as Phaser.GameObjects.Image | null;
+        const cell = cellToWorld(origin, target.item.x, target.item.y);
+        this.walkEffects.endOn('ring', target.item.instanceId);
+        this.startWalkEffect(
+            'ring',
+            target.item.instanceId,
+            sprite ? { x: sprite.x, y: sprite.y } : { x: cell.x + CELL_PX / 2, y: cell.y + CELL_PX / 2 },
+            bellSwayMs(),
+        );
         if (!sprite || this.prefersReducedMotion) return;
         (sprite.getData(BELL_SWAY_DATA) as Phaser.Tweens.Tween | undefined)?.stop();
         const settle = () => { if (sprite.active) sprite.setAngle(0); };
@@ -5606,6 +5649,8 @@ export class PlotScene extends DistrictScene {
             residents: this.residentFrames(),
             prompt: this.promptFrameInput(),
             chat: this.chatLines(),
+            effects: this.walkEffects.active(),
+            dig: this.digFrame(),
         });
     }
 
@@ -5676,6 +5721,8 @@ export class PlotScene extends DistrictScene {
             stageActors: this.stageActorFrames(),
             camera: { ...cameraCentre(camera), following: cameraFollowing(camera) },
             garden: { yard: room, day: null },
+            effects: this.walkEffects.active(),
+            dig: this.digFrame(),
         }), camp, room);
     }
 
@@ -5786,7 +5833,20 @@ export class PlotScene extends DistrictScene {
             stageActors: this.stageActorFrames(),
             camera: { ...cameraCentre(camera), following: cameraFollowing(camera) },
             garden: { yard: this.yardRoom() ?? null, day: this.gardenDay ?? null },
+            effects: this.walkEffects.active(),
+            dig: this.digFrame(),
         });
+    }
+
+    /**
+     * The dig-up carry's target as the 3D frames list it: the outline
+     * `updateDigPrompt` drew, in world px, only while it shows (it hides
+     * under captured UI and goes when the carry ends). Null otherwise.
+     */
+    private digFrame(): WalkDigFrame | null {
+        const marker = this.digMarker;
+        if (!marker?.scene || !marker.visible) return null;
+        return { x: marker.x, y: marker.y, w: marker.width, h: marker.height };
     }
 
     /** Our walker as both frames report it, in world px; undefined with no sprite. */

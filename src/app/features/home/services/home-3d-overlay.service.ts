@@ -9,7 +9,15 @@ import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { YardGroundCut } from '../../../shared/lib/home-draw/yard-ground';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';
-import type { WalkActorFrame, WalkChatLine, WalkKeyedActorFrame, WalkLeaderFrame, WalkPromptFrame } from './walk-frame';
+import type {
+    WalkActorFrame,
+    WalkChatLine,
+    WalkDigFrame,
+    WalkEffectFrame,
+    WalkKeyedActorFrame,
+    WalkLeaderFrame,
+    WalkPromptFrame,
+} from './walk-frame';
 
 export type { WalkActorFrame, WalkChatLine, WalkKeyedActorFrame, WalkLeaderFrame, WalkPromptFrame } from './walk-frame';
 
@@ -140,6 +148,10 @@ export type Home3dChatLine = WalkChatLine;
  *    null whenever the 2D prompt is hidden.
  *  - `roomId`: the room as presence names it (`'tent'` for the tent).
  *  - `chat`: the lines floating over the walker and the ghosts.
+ *  - `effects`: the one-shot effects playing (a bell's ring, a watering),
+ *    each listed for its lifetime under a rising id (`WalkEffectFrame`);
+ *    absent while none plays.
+ *  - `dig`: the dig-up carry's target outline while 2D shows it, else absent.
  */
 export interface Home3dRoomFrame {
     readonly roomId: string;
@@ -153,6 +165,10 @@ export interface Home3dRoomFrame {
      * hangs each over that speaker; a speaker it does not draw is skipped.
      */
     readonly chat?: readonly Home3dChatLine[];
+    /** The one-shot effects playing this frame, cell space; absent while none plays. */
+    readonly effects?: readonly WalkEffectFrame[];
+    /** The dig-up carry's target outline, cell space; absent while 2D shows none. */
+    readonly dig?: WalkDigFrame;
 }
 
 /**
