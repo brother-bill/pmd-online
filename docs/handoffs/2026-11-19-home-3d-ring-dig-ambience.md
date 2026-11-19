@@ -10,7 +10,7 @@ the frame fields the effects contract added in #1532.
   piece about its feet by `bellSwayAngle(nowMs - startedMs)`
   (`lib/bell-sway.ts`), turning clockwise on screen as the 2D sprite does.
   - A card or turnaround turns in its own plane (`rotation.z`, after `faceView`).
-  - A box and a piece's model turn about the axis that points toward the camera on the floor plan, at the camera's yaw, through the footprint's centre.
+  - A box and a piece's model turn about the axis that points toward the camera on the floor plan, at the camera's yaw, through the footprint's center.
   - A second ring restarts the rock: `WalkEffectLog.endOn` replaces the old ring in the frame, so the view keeps no bookkeeping.
   - When the ring leaves the frame, the piece is set back at rest.
   - Under Reduce Motion nothing rocks. The sound still plays from the 2D scene.
@@ -18,16 +18,16 @@ the frame fields the effects contract added in #1532.
 - **The dig target.** `frame.dig` is drawn as a gold outline on the floor (`Home3dDigOutline`).
   - It is four bars inside the rectangle's edge, in one mesh, in `DIG_MARKER_COLOUR` at the 2D stroke's 0.95 opacity, unlit.
   - It sits at `HOME_3D.floorLift.dig` (0.005): above the rugs, below the contact shadows, and depth-tested, so actors stand over it.
-  - The colour moved from a private constant in `plot.scene.ts` to `lib/garden-verbs.ts`, so both views import it from one place.
+  - The color moved from a private constant in `plot.scene.ts` to `lib/garden-verbs.ts`, so both views import it from one place.
 - **Ambience.** `resolveRoomEffects(layout).ambience` plays its 2D sheet: `AMBIENCE_PARTICLE`, resolved through the new `ParticleLoaderService.sheet()`, the same resolution the 2D room uses.
   - It loops at 30 fps at `AMBIENCE_SCALE`, at opacity 0.85, tinted by the room's light.
   - Emitters stand on the 2D room's cells. The lattice is now `ambienceEmitterCells` in `lib/room-effects.ts`, and `PlotScene.applyRoomAmbience` calls it too. The cells are pinned in `room-effects.spec.ts`.
-  - Each emitter hangs `HOME_3D.effects.ambienceRise` above the centre of its cell.
+  - Each emitter hangs `HOME_3D.effects.ambienceRise` above the center of its cell.
   - Under Reduce Motion the ambience is off, not frozen, as in 2D.
   - With no sheet, nothing is drawn and no error is raised. Today `snow` names no manifest sheet, so a snow room has no ambience in either view. A picture that fails to load is the same.
 - **`shared/lib/three/particle-flipbook.ts`** (`ParticleFlipbook`) plays a sheet from the particle manifest as camera-facing frames, in one draw.
   - One `InstancedBufferGeometry` quad, one `ShaderMaterial`.
-  - Each spot is a centre plus a `startedMs`. It loops, or plays once and drops out of the draw.
+  - Each spot is a center plus a `startedMs`. It loops, or plays once and drops out of the draw.
   - Frames are computed on the CPU and passed in a per-instance attribute, so the clock never reaches a float uniform.
   - It reads the manifest's grid (every one of the 665 sheets is an untrimmed grid). The row is `down`, else row 0.
   - The camp parity ticket can reuse it as-is for the water splash: `loop: false`, one spot per splash.
@@ -42,7 +42,7 @@ the frame fields the effects contract added in #1532.
 
 `home-3d-effects.spec.ts` counts these in a headless `Home3dScene`, frame by frame.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - A box or model rocks about the axis toward the camera, not about its own front axis. On screen this matches the 2D lean at any camera yaw.
 - Ambience particles are unlit, multiplied by the room's tint. 2D draws its tint overlay over them (`surface + 0.4` under `+ 0.5`).
