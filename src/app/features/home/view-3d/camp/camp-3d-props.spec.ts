@@ -451,6 +451,27 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
         props.dispose();
     });
 
+    it('sways a flower model on the scene\'s wind, each plant out of step, and holds it still with no wind', async () => {
+        const models = modelSource({ flower_sprout: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        await settle();
+        // The sprout has no head: each of the bed's four plants leans whole, sheared about its feet.
+        expect(props.swayingFlowerNodes()).toBe(4);
+        const meshes: THREE.Mesh[] = [];
+        props.modelObjects()[0].traverse(child => {
+            if ((child as THREE.Mesh).isMesh) meshes.push(child as THREE.Mesh);
+        });
+        // x' = x + k·y: the shear term is the matrix's (row 0, column 1), elements[4].
+        const shears = () => meshes.map(mesh => mesh.matrix.elements[4]);
+        props.stepFlowers(1.3, 1);
+        expect(shears().every(k => k !== 0)).toBe(true);
+        expect(new Set(shears()).size).toBe(4);
+        props.stepFlowers(1.3, 0);
+        expect(shears()).toEqual([0, 0, 0, 0]);
+        props.dispose();
+        expect(props.swayingFlowerNodes()).toBe(0);
+    });
+
     it('takes a model out on dispose but leaves its geometry and materials to the library', async () => {
         const models = modelSource({ bench: () => fakeModel(2) });
         const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });

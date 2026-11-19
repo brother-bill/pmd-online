@@ -24,6 +24,8 @@ describe('stylize', () => {
         expect(shader.vertexShader).toContain('attribute float sway;');
         expect(shader.vertexShader).toMatch(/#include <begin_vertex>[\s\S]*windW = sway \* uAmp \* uWind \* gust;/);
         expect(shader.vertexShader).toContain('windBase += instanceMatrix[3].xyz;');
+        // The gust the flower models read on the CPU (`campWindGust`): the same numbers, the slice's own.
+        expect(shader.vertexShader).toContain('float gust = 0.65 + 0.35 * sin(uTime * 0.55 + windBase.x * 0.06 + windBase.z * 0.04);');
         expect(shader.fragmentShader).toContain('outgoingLight += uRim * uRimK * rimFres * diffuseColor.rgb;');
         expect(shader.fragmentShader).toContain('#include <opaque_fragment>');
         // One scene's clock, wind and rim, shared by every material it stylizes.

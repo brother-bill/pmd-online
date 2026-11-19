@@ -26,6 +26,9 @@ import type { FlowerLook } from '../../../../shared/lib/garden/garden';
  *
  * One file is ONE plant, about one cell across at the registry's scale, so
  * a 2x2 bed stands four plants, one on each cell.
+ *
+ * The camp's wind leans each posed head about its pivot, and a sprout as a
+ * whole (`camp-3d-flower-sway.ts`), after this file has dressed the model.
  */
 
 /** The head nodes a bud and a wilt pose: `head`, `head_2`, `head_3`, ... */
