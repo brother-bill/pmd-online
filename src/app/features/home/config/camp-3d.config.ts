@@ -171,11 +171,11 @@ export const CAMP_3D = {
      * under a blue zenith, its bounce off the ground warmer; the night's
      * moon higher and its rim stronger. Tone mapping stays ACES (reviewed
      * on the same date against AgX and Neutral on the rows' own grass,
-     * dirt, sprite and sky: AgX greyed every row, value −0.1 and
+     * dirt, sprite and sky: AgX grayed every row, value −0.1 and
      * saturation −0.15 at the same exposure, so every biome would need a
      * regrade; Neutral kept the authored sky but pushed the grass to
      * saturation 0.83-0.93; ACES with the warmer golden row takes the
-     * golden horizon from a grey h212 s0.04 to a warm h34 s0.13).
+     * golden horizon from a gray h212 s0.04 to a warm h34 s0.13).
      */
     look: {
         defaultTime: 'golden',

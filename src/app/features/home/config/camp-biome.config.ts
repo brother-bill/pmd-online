@@ -316,7 +316,7 @@ const CAVESTOP: CampBiome = {
     lightColumn: null,
     look: {
         // A cooler, deeper sky over the hollow and a darker bounce off the
-        // rock; golden hour warm, but greyer than the Forest's over the slate.
+        // rock; golden hour warm, but grayer than the Forest's over the slate.
         times: {
             day: { ...CAMP_3D.look.times.day, hemiGround: 0x6e6a58, horizon: 0xbcd0d4, zenith: 0x5f93cf },
             golden: { ...CAMP_3D.look.times.golden, hemiGround: 0x8a7050, horizon: 0xd4c6b8 },
