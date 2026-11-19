@@ -1529,7 +1529,7 @@ describe('Camp3dScene — the bell\'s rock, the watering and the dig target, fra
         for (const preset of ['software', 'low', 'medium'] as const) {
             const { scene, three } = await open(() => ({}), { graphics: graphicsPreset(preset) });
             expect(effectDraws(three), preset).toBe(0);
-            expect(scene.effects()).toEqual({ rocking: [], dig: false, water: { drops: 0, splashes: 0 } });
+            expect(scene.effects()).toEqual({ rocking: [], dig: false, water: { drops: 0, splashes: 0 }, emotes: 0 });
             // Nothing is fetched for a watering that never came.
             expect(PmdAssetTextures.prototype.image).not.toHaveBeenCalledWith('particle/Water_Spout_Drop.None.png');
             scene.dispose();

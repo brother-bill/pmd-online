@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { HOME_3D } from '../../config/home-3d.config';
-import { PmdActorBillboards, type PmdBillboardActor } from './pmd-actor-billboards';
+import { PmdActorBillboards, pmdRolePlaysOnce, type PmdBillboardActor } from './pmd-actor-billboards';
+import type { PmdAnimationSheet } from './pmd-sprite-sheets';
 import type { PmdBillboard } from './pmd-billboard';
 
 /** An actor a view keys on, with a field of its own the registry must carry through untouched. */
@@ -230,5 +231,92 @@ describe('PmdActorBillboards — contact shadows (opt-in)', () => {
         expect([plain.shadowGroup, plain.shadowMesh]).toEqual([null, null]);
         plain.drawShadows(camera);
         plain.dispose();
+    });
+});
+
+describe('PmdActorBillboards.playRole — what the 2D body plays (gaps 5 and 12)', () => {
+    /** A billboard that can play what it holds: its sheet's roles and what it adopts. */
+    function playing(roles: readonly string[]) {
+        const held = new Set(roles);
+        let role = roles[0];
+        const plays: { role: string; once: boolean | undefined }[] = [];
+        const mounted = {
+            dispose: vi.fn(),
+            get role() { return role; },
+            play: vi.fn((next: string, _at: number, opts?: { once?: boolean }) => {
+                if (!held.has(next)) return false;
+                role = next;
+                plays.push({ role: next, once: opts?.once });
+                return true;
+            }),
+            adopt: vi.fn((next: string) => { held.add(next); }),
+        };
+        return { billboard: mounted as unknown as PmdBillboard, mounted, plays };
+    }
+
+    it('plays a role the billboard holds once, from the draw it changes on, and leaves it be after', async () => {
+        const registry = new PmdActorBillboards<Walker>();
+        const { billboard, mounted, plays } = playing(['Idle', 'Walk']);
+        registry.sync(walkers().slice(0, 1), async () => billboard);
+        await settle();
+        const load = vi.fn(async () => undefined);
+        registry.playRole('leader', billboard, 'Walk', 10, load);
+        registry.playRole('leader', billboard, 'Walk', 20, load);
+        expect(mounted.play).toHaveBeenCalledOnce();
+        expect(plays).toEqual([{ role: 'Walk', once: false }]);
+        expect(load).not.toHaveBeenCalled();
+    });
+
+    it('asks for a role it was not mounted with ONCE, adopts it when it lands, and plays it from the next draw', async () => {
+        const registry = new PmdActorBillboards<Walker>();
+        const { billboard, mounted, plays } = playing(['Idle', 'Walk']);
+        registry.sync(walkers().slice(0, 1), async () => billboard);
+        await settle();
+        const sleep = { name: 'Sleep' } as PmdAnimationSheet;
+        const load = vi.fn(async (_actor: Walker, role: string) => (role === 'Sleep' ? sleep : undefined));
+        registry.playRole('leader', billboard, 'Sleep', 0, load);
+        registry.playRole('leader', billboard, 'Sleep', 16, load);
+        expect(load).toHaveBeenCalledOnce();
+        expect(load.mock.calls[0][1]).toBe('Sleep');
+        await settle();
+        expect(mounted.adopt).toHaveBeenCalledWith('Sleep', sleep);
+        registry.playRole('leader', billboard, 'Sleep', 32, load);
+        expect(plays.at(-1)).toEqual({ role: 'Sleep', once: false });
+        expect(load).toHaveBeenCalledOnce();
+    });
+
+    it('does not ask again for a species that cannot play the role, and keeps what it shows', async () => {
+        const registry = new PmdActorBillboards<Walker>();
+        const { billboard, mounted } = playing(['Idle']);
+        registry.sync(walkers().slice(0, 1), async () => billboard);
+        await settle();
+        const load = vi.fn(async () => { throw new Error('no Dance'); });
+        registry.playRole('leader', billboard, 'Dance', 0, load);
+        await settle();
+        registry.playRole('leader', billboard, 'Dance', 16, load);
+        expect(load).toHaveBeenCalledOnce();
+        expect(mounted.adopt).not.toHaveBeenCalled();
+        expect(billboard.role).toBe('Idle');
+    });
+
+    it('drops a role that lands after its actor left', async () => {
+        const registry = new PmdActorBillboards<Walker>();
+        const { billboard, mounted } = playing(['Idle']);
+        registry.sync(walkers().slice(0, 1), async () => billboard);
+        await settle();
+        let land: (sheet: PmdAnimationSheet) => void = () => undefined;
+        registry.playRole('leader', billboard, 'Sleep', 0, () => new Promise(resolve => { land = resolve; }));
+        registry.sync([], async () => billboard);
+        land({ name: 'Sleep' } as PmdAnimationSheet);
+        await settle();
+        expect(mounted.adopt).not.toHaveBeenCalled();
+    });
+
+    it('plays a one-shot once and holds it (an emote\'s Dance, a flourish), and loops a walk or a rest', () => {
+        expect(pmdRolePlaysOnce('Dance')).toBe(true);
+        expect(pmdRolePlaysOnce('Attack')).toBe(true);
+        expect(pmdRolePlaysOnce('Walk')).toBe(false);
+        expect(pmdRolePlaysOnce('Idle')).toBe(false);
+        expect(pmdRolePlaysOnce('Sleep')).toBe(false);
     });
 });

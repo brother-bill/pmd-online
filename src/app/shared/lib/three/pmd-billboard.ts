@@ -4,6 +4,7 @@ import {
     integerTexelScale,
     pmdDirectionForView,
     pmdFrameAt,
+    pmdFrameOnce,
     PMD_DIRECTIONS,
     rimBacklight,
     rimTexelStep,
@@ -141,6 +142,12 @@ export class PmdBillboard {
         uCardNormal: THREE.IUniform<THREE.Vector3>;
     };
     private anim: PmdAnimationSheet;
+    /** The ROLE playing (`Throw`, even while the sheet's `Attack` stands in for it): what a view compares a frame's ask with. */
+    private playingRole: string;
+    /** Played once and held on its last frame (`play`'s `once`), as 2D plays a one-shot. */
+    private once = false;
+    /** Roles loaded after the sheet (`adopt`): a mood's Sleep, an emote's Dance. */
+    private readonly adopted = new Map<string, PmdAnimationSheet>();
     private animStartMs = 0;
     private row = PMD_DIRECTIONS.indexOf('up');
     private frame = 0;
@@ -156,9 +163,12 @@ export class PmdBillboard {
         opts: { facing: { x: number; z: number }; animation?: string },
     ) {
         this.facing = opts.facing;
-        const first = sheet.animations.get(opts.animation ?? 'Idle') ?? sheet.animations.values().next().value;
+        const asked = opts.animation ?? 'Idle';
+        const named = sheet.animations.get(asked);
+        const first = named ?? sheet.animations.values().next().value;
         if (!first) throw new Error(`PmdBillboard: sheet ${sheet.dexId} has no animations`);
         this.anim = first;
+        this.playingRole = named ? asked : [...sheet.animations.keys()][0];
         this.uniforms = {
             uMap: { value: first.texture },
             uAnchor: { value: new THREE.Vector3() },
@@ -235,20 +245,44 @@ export class PmdBillboard {
         return this.anim.name;
     }
 
+    /** The role playing now, as it was asked for (`play`): `Throw` while the sheet's `Attack` stands in. */
+    get role(): string {
+        return this.playingRole;
+    }
+
+    /** Can this billboard play `role` now: in its sheet, or adopted since? */
+    hasRole(role: string): boolean {
+        return this.sheet.animations.has(role) || this.adopted.has(role);
+    }
+
+    /**
+     * Take one more role, loaded after the sheet (a separate one-role load of
+     * the same species and coat, `PmdActorBillboards.ensureRole`), so a body
+     * can show what its 2D twin shows beyond the set it was mounted with.
+     * The texture stays its registry's, as the sheet's do.
+     */
+    adopt(role: string, anim: PmdAnimationSheet): void {
+        if (!this.disposed && !this.sheet.animations.has(role)) this.adopted.set(role, anim);
+    }
+
     /** Where the feet stand, world space. */
     setAnchor(p: THREE.Vector3): void {
         this.uniforms.uAnchor.value.copy(p);
     }
 
     /**
-     * Play a ROLE from the sheet (`Idle`, `Throw`, …), looping from
-     * `startMs` on the same clock `update` is given. A role the sheet did
-     * not load keeps the current animation: a sprite never goes blank.
+     * Play a ROLE from the sheet (`Idle`, `Throw`, …), or one adopted
+     * since, from `startMs` on the same clock `update` is given: looping,
+     * or with `once` played through and held on its last frame, as 2D
+     * holds a one-shot. A role the billboard cannot play keeps the current
+     * animation: a sprite never goes blank.
      */
-    play(role: string, startMs: number): boolean {
-        const next = this.sheet.animations.get(role);
+    play(role: string, startMs: number, opts: { readonly once?: boolean } = {}): boolean {
+        const next = this.sheet.animations.get(role) ?? this.adopted.get(role);
         if (!next) return false;
         this.anim = next;
+        this.playingRole = role;
+        this.once = opts.once ?? false;
         this.animStartMs = startMs;
         this.uniforms.uMap.value = next.texture;
         this.uniforms.uFrameTexels.value.set(next.frameSize.w, next.frameSize.h);
@@ -262,7 +296,8 @@ export class PmdBillboard {
         const cam = view.camera;
         cam.getWorldDirection(this.camForward);
         this.row = pmdDirectionForView(this.facing, { x: this.camForward.x, z: this.camForward.z }, this.row);
-        this.frame = pmdFrameAt(this.anim.durations, nowMs - this.animStartMs);
+        const elapsed = nowMs - this.animStartMs;
+        this.frame = this.once ? pmdFrameOnce(this.anim.durations, elapsed) : pmdFrameAt(this.anim.durations, elapsed);
         const rect = frameRect(this.anim, this.row, this.frame);
         if (rect) {
             const { w, h } = this.anim.imageSize;
@@ -332,6 +367,7 @@ export class PmdBillboard {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        this.adopted.clear();
         this.mesh.removeFromParent();
         this.mesh.geometry.dispose();
         (this.mesh.material as THREE.Material).dispose();

@@ -14,9 +14,11 @@ import type {
     WalkChatLine,
     WalkDigFrame,
     WalkEffectFrame,
+    WalkEmoteFrame,
     WalkKeyedActorFrame,
     WalkLeaderFrame,
     WalkPromptFrame,
+    WalkShadeFrame,
 } from './walk-frame';
 
 export type { WalkActorFrame, WalkChatLine, WalkKeyedActorFrame, WalkLeaderFrame, WalkPromptFrame } from './walk-frame';
@@ -160,6 +162,12 @@ export type Home3dChatLine = WalkChatLine;
  *    absent while none plays.
  *  - `dig`: the dig-up carry's target outline while 2D shows it, else absent.
  *  - `gardenDay`: the garden's day the flowers are drawn on, once rolled.
+ *  - `emotes`: a story's emotion glyphs up over a body, else absent.
+ *  - `shade`: the main camera's fade or flash (sleep's fade to black), else
+ *    absent.
+ *
+ * A body's `anim` (`WalkActorFrame`) is what its 2D sprite plays beyond its
+ * walk and rest: a resting mood's Sleep on a resident, an emote's Dance.
  */
 export interface Home3dRoomFrame {
     readonly roomId: string;
@@ -183,6 +191,10 @@ export interface Home3dRoomFrame {
      * Absent before the scene's first roll.
      */
     readonly gardenDay?: string;
+    /** A story's emotion glyphs up this frame, cell space; absent while none shows. */
+    readonly emotes?: readonly WalkEmoteFrame[];
+    /** The main camera's fade or flash; absent while it covers nothing. */
+    readonly shade?: WalkShadeFrame;
 }
 
 /**

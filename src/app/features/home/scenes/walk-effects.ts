@@ -23,6 +23,9 @@ export interface WalkEffectStart {
     /** Where it plays, in the scene's world px. */
     readonly x: number;
     readonly y: number;
+    /** An emote's particle sheet, and how far over the feet it plays (`WalkEffectFrame`). */
+    readonly sheet?: string;
+    readonly lift?: number;
 }
 
 export class WalkEffectLog {
@@ -41,6 +44,8 @@ export class WalkEffectLog {
             x: effect.x,
             y: effect.y,
             startedMs: this.now(),
+            ...(effect.sheet !== undefined ? { sheet: effect.sheet } : {}),
+            ...(effect.lift !== undefined ? { lift: effect.lift } : {}),
         };
         this.effects = [...this.effects, frame];
         return id;

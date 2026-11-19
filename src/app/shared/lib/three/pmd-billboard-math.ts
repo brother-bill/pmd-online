@@ -94,6 +94,18 @@ export function pmdFrameAt(durations: readonly number[], elapsedMs: number): num
 }
 
 /**
+ * The frame of a PMD animation played ONCE for `elapsedMs`: its frames in
+ * turn, then its last frame held, as a 2D one-shot (an emote's Dance, a
+ * swing) stands on its last frame until something else plays.
+ */
+export function pmdFrameOnce(durations: readonly number[], elapsedMs: number): number {
+    if (durations.length === 0) return 0;
+    const total = durations.reduce((sum, d) => sum + d, 0) * TICK_MS;
+    if (!(elapsedMs < total)) return durations.length - 1;
+    return pmdFrameAt(durations, Math.max(0, elapsedMs));
+}
+
+/**
  * Whole screen pixels per sprite texel for a billboard `distance` away.
  *
  * Pixel art only stays crisp when each texel covers an integer block of

@@ -175,3 +175,37 @@ describe('roomFrame (doc 58 §1.2)', () => {
         expect('gardenDay' in roomFrame(input())).toBe(false);
     });
 });
+
+describe('roomFrame: what the scene draws as Phaser objects (2026-11-18 parity audit, gaps 5, 7, 12)', () => {
+    it("carries what each 2D body plays beyond its walk and rest: the walker's emote, a ghost's, a resident's mood idle", () => {
+        const frame = roomFrame(input({
+            leader: { ...input().leader, anim: 'Dance' },
+            peers: [peer(), peer({ peerId: 'still' })],
+            ghostAnimation: peerId => (peerId === 'mate' ? 'Pose' : undefined),
+            residents: [{ id: 'r1', species: 'Bulbasaur', variant: {}, x: 24, y: 72, dir: 'right', moving: false, anim: 'Sleep' }],
+        }));
+        expect(frame.leader.anim).toBe('Dance');
+        expect(frame.ghosts.find(ghost => ghost.id === 'mate')?.anim).toBe('Pose');
+        expect('anim' in frame.ghosts.find(ghost => ghost.id === 'still')!).toBe(false);
+        expect(frame.residents[0].anim).toBe('Sleep');
+    });
+
+    it("moves a story's emotion glyphs into cell space, as copies, and leaves them out with none up", () => {
+        const emote = { glyph: '!', color: '#fff23c', x: 100, y: 200 };
+        const frame = roomFrame(input({ emotes: [emote] }));
+        expect(frame.emotes).toEqual([{ glyph: '!', color: '#fff23c', x: 100 - ROOM_ORIGIN.x, y: 200 - ROOM_ORIGIN.y }]);
+        expect(frame.emotes![0]).not.toBe(emote);
+        expect('emotes' in roomFrame(input({ emotes: [] }))).toBe(false);
+    });
+
+    it("carries the camera's fade while it covers anything (sleep's fade to black), and nothing otherwise", () => {
+        expect(roomFrame(input({ shade: { alpha: 0.5, color: 'rgb(0, 0, 0)' } })).shade).toEqual({ alpha: 0.5, color: 'rgb(0, 0, 0)' });
+        expect('shade' in roomFrame(input({ shade: null }))).toBe(false);
+        expect('shade' in roomFrame(input({ shade: { alpha: 0, color: 'rgb(0, 0, 0)' } }))).toBe(false);
+    });
+
+    it('dresses a ghost with what it plays only when it plays something', () => {
+        expect(peerGhostFrame(peer(), 'Dance').anim).toBe('Dance');
+        expect('anim' in peerGhostFrame(peer())).toBe(false);
+    });
+});

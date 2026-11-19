@@ -32,6 +32,16 @@ describe('camp3dActors', () => {
         expect(camp3dActors(campTestField(), null)).toEqual([]);
     });
 
+    it("plays an emote's animation on the walker and a ghost as 2D plays it, else Walk or Idle (gap 5)", () => {
+        const base = frame({ x: 10, y: 10 }, [{ id: 'p1', x: 20, y: 20 }]);
+        const actors = camp3dActors(campTestField(), {
+            ...base,
+            leader: { ...base.leader, anim: 'Dance', moving: true },
+            ghosts: [{ ...base.ghosts[0], moving: true }],
+        });
+        expect(actors.map(actor => actor.animation)).toEqual(['Dance', 'Walk']);
+    });
+
     it('stands each body on the slope at the heightfield\'s height, and higher uphill', () => {
         const field = campTestField();
         // Both on the ramp (texel columns 2..7), on the same row, the second further east.

@@ -92,5 +92,6 @@ export function lotCampFrame(frame: PlotFrame, camp: LotCamp, room: Pick<RoomLay
         camera: shift(frame.camera, dx, dy),
         ...(frame.effects ? { effects: frame.effects.map(effect => shift(effect, dx, dy)) } : {}),
         ...(frame.dig ? { dig: shift(frame.dig, dx, dy) } : {}),
+        ...(frame.emotes ? { emotes: frame.emotes.map(emote => shift(emote, dx, dy)) } : {}),
     };
 }

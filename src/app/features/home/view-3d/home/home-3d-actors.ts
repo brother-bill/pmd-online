@@ -1,4 +1,5 @@
 import type { Home3dActorFrame, Home3dRoomFrame } from '../../services/home-3d-overlay.service';
+import { walkActorAnimation } from '../../services/walk-frame';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
@@ -11,7 +12,8 @@ export interface Home3dActor extends Home3dActorFrame {
     readonly animations: typeof HUB_PLAYER_ANIMATIONS;
     readonly anchor: { readonly x: number; readonly z: number };
     readonly facing: { readonly x: number; readonly z: number };
-    readonly animation: 'Walk' | 'Idle';
+    /** The role the billboard plays: the frame's `anim`, else Walk while moving, else Idle (`walkActorAnimation`). */
+    readonly animation: string;
 }
 
 /** Room-frame feet in cell-space px → the centred XZ ground, without three.js. */
@@ -24,7 +26,7 @@ export function home3dActors(room: Pick<RoomLayout, 'w' | 'h'>, frame: Home3dRoo
             ...actor, id, animations,
             anchor: gridToWorld(grid, actor.x / CELL_PX, actor.y / CELL_PX),
             facing: { x: direction.x, z: direction.y },
-            animation: actor.moving ? 'Walk' : 'Idle',
+            animation: walkActorAnimation(actor),
         };
     };
     // One list, filled in place: this runs every drawn frame.

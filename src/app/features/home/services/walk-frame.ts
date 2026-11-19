@@ -3,8 +3,8 @@ import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 
 /**
  * The per-frame vocabulary every 3D walk view reads (doc 58 §1.2): a body,
- * a keyed body, the walk-up prompt, a chat line, a one-shot effect and the
- * dig target. The room's frame
+ * a keyed body, the walk-up prompt, a chat line, a one-shot effect, the
+ * dig target, a story's emote and the camera's fade. The room's frame
  * (`Home3dRoomFrame`, `home-3d-overlay.service.ts`) and the camp's
  * (`PlotFrame`, `camp-3d-walk.service.ts`) are both made of these, so a
  * renderer draws a walker, a ghost or a bubble the same way indoors and
@@ -14,7 +14,14 @@ import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
  * Main chunk, no three.js: the scenes build these every frame.
  */
 
-/** A body this frame. The point is the body's feet. */
+/**
+ * A body this frame. The point is the body's feet.
+ *
+ * `anim` is the animation the 2D body shows when it is neither its walk nor
+ * its rest (`walkFrameAnimation`): a resting mood's `Sleep` on a resident,
+ * an emote's `Dance` or a flourish's `Attack` on the walker or a ghost.
+ * Absent, a view plays Walk while `moving` and Idle otherwise.
+ */
 export interface WalkActorFrame {
     readonly species: string;
     readonly variant: SpriteVariant;
@@ -22,6 +29,21 @@ export interface WalkActorFrame {
     readonly y: number;
     readonly dir: Direction8;
     readonly moving: boolean;
+    readonly anim?: string;
+}
+
+/**
+ * The `anim` a frame carries for an animation the 2D body shows
+ * (`PMDAnimationDriver.shownAnimation`): the name itself, or undefined for
+ * none, for Walk and for Idle, which a view already reads off `moving`.
+ */
+export function walkFrameAnimation(shown: string | null | undefined): string | undefined {
+    return shown && shown !== 'Walk' && shown !== 'Idle' ? shown : undefined;
+}
+
+/** The animation a view plays for a body this frame: its `anim`, else Walk while moving, else Idle. */
+export function walkActorAnimation(actor: Pick<WalkActorFrame, 'anim' | 'moving'>): string {
+    return actor.anim ?? (actor.moving ? 'Walk' : 'Idle');
 }
 
 /** A ghost or a resident: an actor with a stable id to key its billboard on. */
@@ -73,10 +95,11 @@ export interface WalkPickupFrame {
 
 /**
  * Which one-shot effect a `WalkEffectFrame` is: the Chimecho ring's rock
- * (`PlotScene.ringBell`) or a watering's drops and splash (the owner's, or
- * a live visitor's own pour).
+ * (`PlotScene.ringBell`), a watering's drops and splash (the owner's, or
+ * a live visitor's own pour), or an emote's `Emote_*` particle over the
+ * walker or a ghost (doc 23 §11.3, gap 5 of the 2026-11-18 parity audit).
  */
-export type WalkEffectKind = 'ring' | 'water';
+export type WalkEffectKind = 'ring' | 'water' | 'emote';
 
 /**
  * A one-shot effect playing this frame. It is listed for the effect's
@@ -88,7 +111,11 @@ export type WalkEffectKind = 'ring' | 'water';
  * - `instanceId`: the placed piece it belongs to (the bell that rocks, the
  *   flower that drinks); absent for an effect on no piece.
  * - `x`/`y`: where it plays, in the frame's px. A ring names the piece's
- *   feet (the point 2D rocks it about), a watering the splash.
+ *   feet (the point 2D rocks it about), a watering the splash, an emote
+ *   the speaker's feet as the particle started.
+ * - `sheet`: an emote's particle sheet (`EmoteDef.sheet`); `lift` how far
+ *   over those feet 2D plays it, sprite px (over the glyph's bubble,
+ *   `placeEmoteParticle`). Absent on every other kind.
  * - `startedMs`: when it started, on `performance.now()`'s clock, which is
  *   the clock a view's animation frame is stamped with (`ThreeStage`'s
  *   `draw(dt, nowMs)`), so `nowMs - startedMs` is how far in it is.
@@ -103,6 +130,8 @@ export interface WalkEffectFrame {
     readonly x: number;
     readonly y: number;
     readonly startedMs: number;
+    readonly sheet?: string;
+    readonly lift?: number;
 }
 
 /**
@@ -115,4 +144,30 @@ export interface WalkDigFrame {
     readonly y: number;
     readonly w: number;
     readonly h: number;
+}
+
+/**
+ * A story's emotion glyph over a body this frame (`CutsceneDirector.emote`:
+ * '!', '?', '…', '♪'): the glyph, its colour, and the feet of the body it
+ * pops over, in the frame's px. Listed from the pop to the end of its fade,
+ * so a view hangs it over that body's head for as long as 2D shows it.
+ */
+export interface WalkEmoteFrame {
+    readonly glyph: string;
+    /** CSS colour, as 2D paints the glyph (`#fff23c`, the director's default). */
+    readonly color: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+/**
+ * The scene's camera fade or flash this frame (`cameraShade`): how much of
+ * the picture it covers, 0 to 1, and its colour. Sleep's fade to black is
+ * the one a player sees most; a story's fade to white and its flashes are
+ * read the same way. A frame carries one only while it covers anything.
+ */
+export interface WalkShadeFrame {
+    readonly alpha: number;
+    /** CSS colour, `rgb(r, g, b)`. */
+    readonly color: string;
 }

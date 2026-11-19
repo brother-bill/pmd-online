@@ -197,3 +197,26 @@ describe('plotFrame (ticket #3303, step 2)', () => {
         }
     });
 });
+
+describe('plotFrame: what the scene draws as Phaser objects (2026-11-18 parity audit, gaps 5 and 7)', () => {
+    it("carries the walker's and a ghost's 2D animation, a story's glyphs and the camera's fade, in plot px", () => {
+        const frame = plotFrame(input({
+            leader: { ...input().leader, anim: 'Dance' },
+            peers: [peer()],
+            ghostAnimation: () => 'Pose',
+            emotes: [{ glyph: '?', color: '#ffffff', x: 300, y: 260 }],
+            shade: { alpha: 1, color: 'rgb(0, 0, 0)' },
+        }));
+        expect(frame.leader.anim).toBe('Dance');
+        expect(frame.ghosts[0].anim).toBe('Pose');
+        expect(frame.emotes).toEqual([{ glyph: '?', color: '#ffffff', x: 300, y: 260 }]);
+        expect(frame.shade).toEqual({ alpha: 1, color: 'rgb(0, 0, 0)' });
+    });
+
+    it('adds none of them with nothing to say', () => {
+        const frame = plotFrame(input());
+        expect('anim' in frame.leader).toBe(false);
+        expect('emotes' in frame).toBe(false);
+        expect('shade' in frame).toBe(false);
+    });
+});

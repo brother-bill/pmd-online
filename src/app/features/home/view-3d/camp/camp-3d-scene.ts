@@ -21,7 +21,7 @@ import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billb
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
 import { aimBillboardRim, PmdBillboard, type BillboardRim } from '../../../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../../shared/lib/three/pmd-model-library';
-import { PmdSpriteSheets } from '../../../../shared/lib/three/pmd-sprite-sheets';
+import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import { particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { StageSetCamera, type StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
 import { webglGpuRenderer } from '../../../../shared/lib/three/three-stage';
@@ -32,6 +32,7 @@ import { home3dRingRocks } from '../home/home-3d-effects';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
+import { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import { CampGrass } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
@@ -117,6 +118,8 @@ export interface Camp3dEffectsState {
     readonly dig: boolean;
     /** How many drops and splashes drew last frame. */
     readonly water: { readonly drops: number; readonly splashes: number };
+    /** How many emote particles drew last frame. */
+    readonly emotes: number;
 }
 
 /**
@@ -327,6 +330,8 @@ export class Camp3dScene {
     private readonly digOutline: Camp3dDigOutline;
     /** A watering's drops and splash, the 2D sheets. */
     private readonly water: Camp3dWater;
+    /** An emote's `Emote_*` particle over the walker or a ghost, the 2D sheets. */
+    private readonly emoteParticles: EmoteParticles;
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly options: Camp3dSceneOptions) {
         this.reducedMotion = options.reducedMotion ?? false;
@@ -415,7 +420,14 @@ export class Camp3dScene {
                 texture: sheet => this.textures.image(particleSheetPath(sheet)),
             });
             built.push(this.water);
-            this.scene.add(this.digOutline.mesh, this.water.group);
+            this.emoteParticles = new EmoteParticles({
+                name: 'camp-3d-emote',
+                sheet: key => options.particleSheet?.(key) ?? null,
+                texture: sheet => this.textures.image(particleSheetPath(sheet)),
+                place: effect => this.field.toWorld(effect.x, effect.y),
+            });
+            built.push(this.emoteParticles);
+            this.scene.add(this.digOutline.mesh, this.water.group, this.emoteParticles.group);
 
             this.props = this.buildProps(this.facts, options.gardenDay);
             built.push(this.props);
@@ -594,6 +606,7 @@ export class Camp3dScene {
             rocking: this.disposed ? [] : this.props.rockingPieces(),
             dig: this.digOutline.mesh.visible,
             water: this.water.playing(),
+            emotes: this.emoteParticles.playing(),
         };
     }
 
@@ -692,6 +705,7 @@ export class Camp3dScene {
         this.lamps.dispose();
         this.digOutline.dispose();
         this.water.dispose();
+        this.emoteParticles.dispose();
         this.ground.dispose();
         this.look.dispose();
         this.post?.dispose();
@@ -729,6 +743,7 @@ export class Camp3dScene {
             this.lamps.glowMesh,
             this.digOutline.mesh,
             ...this.water.meshes(),
+            ...this.emoteParticles.meshes(),
         ];
     }
 
@@ -943,6 +958,12 @@ export class Camp3dScene {
         return new PmdBillboard(sheet, { facing: actor.facing, animation: actor.animation });
     };
 
+    /** One role beyond an actor's mounted set, as its own one-role sheet of the same species and coat. */
+    private readonly loadRole = async (actor: Camp3dActor, role: string): Promise<PmdAnimationSheet | undefined> => {
+        const sheet = await this.sprites.load(getPMDSpriteInfo(actor.species).spriteId, [role], actor.variant);
+        return sheet.animations.get(role);
+    };
+
     /** One mounted actor, this draw: stand it on the ground, face it, animate it. */
     private readonly drawActor = (actor: Camp3dActor, billboard: PmdBillboard): void => {
         billboard.mesh.visible = actor.visible;
@@ -950,7 +971,8 @@ export class Camp3dScene {
         const clock = this.actorClock;
         billboard.setAnchor(this.anchor.set(actor.anchor.x, actor.feetY, actor.anchor.z));
         billboard.facing = actor.facing;
-        if (billboard.animationName !== actor.animation) billboard.play(actor.animation, clock);
+        // What the 2D body plays: Walk, Idle, a mood's Sleep, an emote's Dance (loaded on first ask).
+        this.actors.playRole(actor.id, billboard, actor.animation, clock, this.loadRole);
         // Lit as a standing card is, by the scene's own lights: the night is
         // theirs, never a second tint. On a glow tier, which has no point
         // light for a lit piece, the glows near the actor tint it instead.
@@ -1020,6 +1042,9 @@ export class Camp3dScene {
         if (this.shownProps && this.shownProps !== this.props) this.shownProps.syncLotSigns(lotSigns);
         this.props.stepHouse(nowMs, this.reducedMotion);
         this.props.stepFires(seconds, this.reducedMotion);
+        // Animated furniture plays its strip; reduced motion holds frame one.
+        this.props.stepStrips(nowMs, this.reducedMotion);
+        if (this.shownProps && this.shownProps !== this.props) this.shownProps.stepStrips(nowMs, this.reducedMotion);
         // The flowers lean on the foliage's own clock and wind.
         this.props.stepFlowers(seconds, this.uniforms.uWind.value);
         if (this.shownProps && this.shownProps !== this.props) this.shownProps.stepFlowers(seconds, this.uniforms.uWind.value);
@@ -1037,6 +1062,8 @@ export class Camp3dScene {
         this.digOutline.set(frame?.dig);
         this.water.sync(frame?.effects);
         this.water.step(nowMs, this.tint);
+        this.emoteParticles.sync(frame?.effects);
+        this.emoteParticles.step(nowMs, this.tint);
         this.actors.sync(actors, this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;

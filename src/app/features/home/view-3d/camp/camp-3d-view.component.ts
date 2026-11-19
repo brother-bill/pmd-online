@@ -63,6 +63,7 @@ import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import type { CampHeightfield } from './camp-heightfield';
 import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
 import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
+import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
 
 /**
  * The GPU and the network, as the view reaches them: the scene on a canvas,
@@ -222,6 +223,15 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
                  tech; this is its visual twin. -->
             <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y">@for (run of line.runs; track $index) {<span [class.ink-shift]="run.shiftEm !== 0" [style.top.em]="run.shiftEm || null">{{ run.text }}</span>}</span>
         }
+        @for (emote of emoteChips(); track $index) {
+            <!-- A story's emotion glyph over a body, as the 2D camp pops it
+                 (CutsceneDirector.emote). The story box carries the scene's
+                 words; this is the glyph's visual twin. -->
+            <span class="emote-chip" aria-hidden="true" [style.left.px]="emote.x" [style.top.px]="emote.y" [style.color]="emote.color">{{ emote.glyph }}</span>
+        }
+        <!-- The plot camera's fade or flash (sleep's fade to black), laid
+             over the camp as 2D lays it over the plot. Set per frame. -->
+        <div #shade class="screen-shade" aria-hidden="true"></div>
         @if (building()) {
             <p class="status" role="status">{{ t('story.home.view3d.camp.loading') }}</p>
         }
@@ -254,6 +264,10 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 0.3em 0.65em; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 0.5em; overflow-wrap: anywhere; text-align: center; }
         /* An emoji run moved onto the capitals' middle (emojiInkSegments): relative, so the line box stays put. */
         .chat-chip .ink-shift { position: relative; }
+        /* A story's glyph: the 2D director's colour on its dark stroke (#20242c), bigger than a line of chat. */
+        .emote-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: 1.6em; line-height: 1; text-shadow: 0.08em 0 #20242c, -0.08em 0 #20242c, 0 0.08em #20242c, 0 -0.08em #20242c; }
+        /* Over the canvas and its chips, under the camera tools and the notice (z-index 3), as 2D's fade is under the HUD. */
+        .screen-shade { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: #000; }
         .status { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; color: #fff; pointer-events: none; }
         /* Bottom left, clear of the HUD dock (bottom right) and the camera buttons (top left). */
         .graphics-notice { position: absolute; left: 0.65em; bottom: 0.65em; z-index: 3; max-width: 45%; display: none; align-items: center; gap: 0.6em; padding: 0.5em 0.8em; background: var(--hud-panel-bg); border: var(--hud-panel-border); color: #fff; }
@@ -291,6 +305,9 @@ export class Camp3dViewComponent {
     protected readonly touchDevice = inject(TouchDeviceService).isTouchDevice;
     protected readonly touchPrefs = inject(View3dTouchService);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+    /** The plot camera's fade over the camp (`PlotFrame.shade`), written straight to its style each frame. */
+    private readonly shade = viewChild.required<ElementRef<HTMLElement>>('shade');
+    private readonly shadeLook = new ScreenShade();
     private readonly park = new PhaserLoopPark();
     private readonly autoRun = new GraphicsAutoRun(this.graphics, step => this.onAutoStepDown(step));
     private restoreCanvas = (): void => undefined;
@@ -316,6 +333,8 @@ export class Camp3dViewComponent {
     protected readonly chatChips = signal<readonly ChatChip[]>([]);
     /** The friend-plot slot signs' words over them (`camp3dLotSigns`). Set only when one moves, changes, comes or goes. */
     protected readonly signChips = signal<readonly SignChip[]>([]);
+    /** A story's emotion glyphs over their bodies (`PlotFrame.emotes`). Set only when one moves, comes or goes. */
+    protected readonly emoteChips = signal<readonly EmoteChip[]>([]);
     /** The chips' font, read once: what an emoji run's shift is measured in. */
     private chipFontFamily: string | null = null;
     private readonly walkPosition = signal('');
@@ -601,12 +620,14 @@ export class Camp3dViewComponent {
 
     /** The leader's square and the prompt, in words; the prompt and the chat lines as chips over the canvas. */
     private updateFrame(scene: Camp3dScene, frame: PlotFrame | null): void {
+        this.shadeLook.apply(this.shade().nativeElement, frame?.shade);
         if (!frame) {
             this.walkSaid = null;
             this.walkPosition.set('');
             this.promptChip.set(null);
             if (this.chatChips().length) this.chatChips.set([]);
             if (this.signChips().length) this.signChips.set([]);
+            if (this.emoteChips().length) this.emoteChips.set([]);
             return;
         }
         const x = Math.floor(frame.leader.x / CELL_PX) + 1;
@@ -659,6 +680,18 @@ export class Camp3dViewComponent {
             chip.speaker === chips[i].speaker && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y);
         if (!same) this.chatChips.set(chips);
         this.updateSignChips(scene, frame, width, height);
+        this.updateEmoteChips(scene, frame, width, height);
+    }
+
+    /** Each story glyph over its body's head, where the camera drew it this frame, in whole px; one behind the lens has none. */
+    private updateEmoteChips(scene: Camp3dScene, frame: PlotFrame, width: number, height: number): void {
+        const chips: EmoteChip[] = [];
+        for (const emote of frame.emotes ?? []) {
+            const at = scene.plotToCanvas(emote.x, emote.y, CAMP_3D.chatHeadWorld, width, height);
+            if (at) chips.push({ glyph: emote.glyph, color: emote.color, x: Math.round(at.x), y: Math.round(at.y) });
+        }
+        const current = this.emoteChips();
+        if (!sameEmoteChips(current, chips)) this.emoteChips.set(chips);
     }
 
     /**

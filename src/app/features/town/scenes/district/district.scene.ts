@@ -58,6 +58,7 @@ import {
     animationsForMoves,
 } from '../../../../shared/config/sprite-animation-sets';
 import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
+import type { DirectorEmote } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import { CutsceneStage } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
 import type { StageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
@@ -2382,9 +2383,25 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             reducedMotion: prefersReducedMotion(),
             portraits: this.portraits,
             particles: this.chatParticles,
+            onParticle: (speakerId, sheetKey, at) => this.onEmoteParticle(speakerId, sheetKey, at),
             listen: handler => this.onBus(AppEvents.CHAT_BUBBLE, handler),
             isActive: () => this.scene.isActive(),
         });
+    }
+
+    /**
+     * An emote's `Emote_*` particle just played over a speaker on this map
+     * (`SceneEmoteStageDeps.onParticle`), at `at` (world px, beside the
+     * head). Nothing here; the plot hands it to its 3D views.
+     */
+    protected onEmoteParticle(_speakerId: string, _sheetKey: string, _at: { x: number; y: number }): void {
+        // The town's maps have no second renderer.
+    }
+
+    /** How long a particle sheet plays once, ms, at the 2D loader's 30 fps; null for a sheet the manifest lacks. */
+    protected particleSheetMs(sheetKey: string): number | null {
+        const sheet = this.chatParticles.sheet(sheetKey);
+        return sheet ? (Math.max(1, sheet.frames_per_row) * 1000) / 30 : null;
     }
 
     /**
@@ -2686,6 +2703,26 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     protected stageActorFrames(): StageActorFrame[] {
         return this.sceneStage?.actorFrames() ?? [];
+    }
+
+    /**
+     * A story's emotion glyphs up on this map now (`CutsceneDirector.emote`),
+     * for a renderer other than Phaser: each with the feet of the body it
+     * pops over. Empty with no story on, or no glyph up.
+     */
+    protected stageEmoteFrames(): DirectorEmote[] {
+        return this.sceneDirector?.activeEmotes() ?? [];
+    }
+
+    /**
+     * The animation a body on this map shows now (`PMDAnimationDriver.shownAnimation`):
+     * 'self' for the walker, else a peer's ghost; null for a body not
+     * standing here. A second renderer (the home's and the camp's 3D views)
+     * plays the same one, so an emote's Dance shows there too.
+     */
+    protected bodyAnimation(key: string): string | null {
+        const driver = key === 'self' ? this.player?.driver : this.ghostLayer?.body(key)?.driver;
+        return driver?.shownAnimation ?? null;
     }
 
     /** Story scenes stage the cast as actors; the live player hides meanwhile. */

@@ -1,5 +1,7 @@
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
-import { getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../../../shared/config/furniture-registry';
+import { furnitureAnimation, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../../../shared/config/furniture-registry';
+import { cellPhase } from '../../../dungeon/lib/sheets/animated-prop';
+import type { Home3dStripPlay } from './home-3d-strip';
 import { furniture3dKind } from '../../../../shared/lib/home-layout/furniture-3d-kind';
 import {
     CELL_PX,
@@ -75,6 +77,12 @@ export interface Home3dPieceBase {
     readonly sheet: string | null;
     /** An animated strip: the picture is its first frame. */
     readonly animated: boolean;
+    /**
+     * How an animated strip plays (`Home3dStrips`): its row's rate and loop
+     * (`furnitureAnimation`) and its cell's phase (`cellPhase`), as the 2D
+     * prop plays it. Absent for a still picture and a strip with no rate.
+     */
+    readonly strip?: Home3dStripPlay;
     readonly flipX: boolean;
     readonly tint: number;
     /** Art size, world units. */
@@ -326,11 +334,14 @@ export function home3dLotSignPoint(room: Pick<RoomLayout, 'w' | 'h'>): { x: numb
 }
 
 function base(def: FurnitureDef, item: PlacedItem, box: ReturnType<typeof propDrawBox>): Home3dPieceBase {
+    const animation = furnitureAnimation(def);
     return {
         instanceId: item.instanceId,
         furnitureId: item.furnitureId,
         sheet: def.placeholder || !box.sheet ? null : box.sheet,
         animated: !!def.animated,
+        // The 2D prop's phase is its cell (`placed-props.ts`): the same bed sways the same way in both views.
+        ...(animation ? { strip: { fps: animation.fps, loop: animation.loop, phase: cellPhase(item.x, item.y) } } : {}),
         flipX: box.flipX,
         tint: def.tint,
         w: box.w * HOME_3D_WORLD_PER_PX,

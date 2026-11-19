@@ -321,6 +321,11 @@ export const HOME_3D = {
             frameLight: { strength: 0.32, moonStrength: 0.12, face: 0.3, lip: 0.22 },
         },
     },
-    /** The chunk's budget: three, the shared lib and this view. */
-    maxGzipBytes: 155 * 1024,
+    /**
+     * The chunk's budget: three, the shared lib and this view. 157 KB since
+     * the parity pass for gaps 5, 7, 12 and 14 (2026-11-19): 157,896 B gzip
+     * before it, 160,124 B after (the strip player, the emote particles,
+     * the emote and shade overlay, a billboard's extra roles).
+     */
+    maxGzipBytes: 157 * 1024,
 } as const;

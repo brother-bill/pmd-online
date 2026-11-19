@@ -51,4 +51,13 @@ describe('WalkEffectLog (the 3D frames\' one-shot effects)', () => {
         log.clear();
         expect(log.active()).toBe(empty);
     });
+
+    it("carries an emote particle's sheet and lift, and adds neither to another kind", () => {
+        const log = new WalkEffectLog(() => 5);
+        const id = log.start({ kind: 'emote', x: 10, y: 20, sheet: 'Emote_Heart.None', lift: 36 });
+        expect(log.active()).toEqual([{ id, kind: 'emote', x: 10, y: 20, startedMs: 5, sheet: 'Emote_Heart.None', lift: 36 }]);
+        const ring = log.start({ kind: 'ring', instanceId: 'bell', x: 0, y: 0 });
+        const listed = log.active().find(effect => effect.id === ring)!;
+        expect('sheet' in listed || 'lift' in listed).toBe(false);
+    });
 });

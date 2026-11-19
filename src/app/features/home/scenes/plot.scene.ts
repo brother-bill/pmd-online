@@ -36,7 +36,8 @@ import {
     safeRoomCell,
 } from './room-map';
 import { roomFrame, roomPeers } from './room-frame';
-import type { RoomPeerFilter, WorldActor } from './room-frame';
+import type { RoomFrameInput, RoomPeerFilter, WorldActor } from './room-frame';
+import { cameraShade } from './camera-shade';
 import { plotFrame } from './plot-frame';
 import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 import { buildColliders, followWithFixedZoom } from '../../../core/scenes/district-kit/district-plumbing';
@@ -187,6 +188,7 @@ import { FlowerStripSway } from './flower-strip-sway';
 import { placedPropName } from './placed-props';
 import { WalkEffectLog } from './walk-effects';
 import type { WalkDigFrame, WalkEffectKind } from '../services/walk-frame';
+import { walkFrameAnimation } from '../services/walk-frame';
 import { bellSwayAngle, bellSwayMs } from '../lib/bell-sway';
 import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
@@ -2404,6 +2406,21 @@ export class PlotScene extends DistrictScene {
      */
     private startWalkEffect(kind: WalkEffectKind, instanceId: string, at: { x: number; y: number }, ms: number): void {
         const id = this.walkEffects.start({ kind, instanceId, x: at.x, y: at.y });
+        this.time.delayedCall(ms, () => this.walkEffects.end(id));
+    }
+
+    /**
+     * An emote's particle played over the walker or a ghost here (gap 5 of
+     * the 2026-11-18 parity audit): listed in the 3D frames for the sheet's
+     * one play, at the speaker's feet and as far over them as 2D plays it,
+     * so both 3D views play the same sheet over the same body.
+     */
+    protected override onEmoteParticle(speakerId: string, sheetKey: string, at: { x: number; y: number }): void {
+        const sprite = this.chatBody(speakerId)?.sprite;
+        // A sheet the manifest lacks plays nothing in 2D either.
+        const ms = this.particleSheetMs(sheetKey);
+        if (!sprite || ms === null || !this.scene.isActive()) return;
+        const id = this.walkEffects.start({ kind: 'emote', x: sprite.x, y: sprite.y, sheet: sheetKey, lift: sprite.y - at.y });
         this.time.delayedCall(ms, () => this.walkEffects.end(id));
     }
 
@@ -5629,6 +5646,7 @@ export class PlotScene extends DistrictScene {
             chat: this.chatLines(),
             effects: this.walkEffects.active(),
             dig: this.digFrame(),
+            ...this.walkFrameExtras(),
             ...(this.gardenDay ? { gardenDay: this.gardenDay } : {}),
         });
     }
@@ -5717,6 +5735,7 @@ export class PlotScene extends DistrictScene {
             garden: { yard: room, day: null },
             effects: this.walkEffects.active(),
             dig: this.digFrame(),
+            ...this.walkFrameExtras(),
         }), camp, room);
     }
 
@@ -5849,6 +5868,7 @@ export class PlotScene extends DistrictScene {
             garden: { yard: this.yardRoom() ?? null, day: this.gardenDay ?? null },
             effects: this.walkEffects.active(),
             dig: this.digFrame(),
+            ...this.walkFrameExtras(),
             lotSigns: this.lotSignFrames(),
         });
     }
@@ -5864,10 +5884,27 @@ export class PlotScene extends DistrictScene {
         return { x: marker.x, y: marker.y, w: marker.width, h: marker.height };
     }
 
+    /**
+     * What every frame builder reads beyond the bodies and the effects: a
+     * story's emotion glyphs, the main camera's fade or flash (sleep's fade
+     * to black, gap 7 of the 2026-11-18 parity audit), and what each
+     * ghost's 2D body plays (an emote's Dance, gap 5), in world px.
+     */
+    private walkFrameExtras(): Pick<RoomFrameInput, 'emotes' | 'shade' | 'ghostAnimation'> {
+        const emotes = this.stageEmoteFrames();
+        return {
+            ...(emotes.length ? { emotes } : {}),
+            shade: cameraShade(this.cameras.main),
+            ghostAnimation: peerId => walkFrameAnimation(this.bodyAnimation(peerId)),
+        };
+    }
+
     /** Our walker as both frames report it, in world px; undefined with no sprite. */
     private leaderFrame(): (WorldActor & { running: boolean; sitting: boolean }) | undefined {
         const sprite = this.player?.sprite;
         if (!sprite) return undefined;
+        // An emote's body animation (doc 23 §11.3) or a flourish, as 2D plays it.
+        const anim = walkFrameAnimation(this.bodyAnimation('self'));
         return {
             species: this.leader?.species ?? '',
             variant: spriteVariantFor(this.leader),
@@ -5875,22 +5912,32 @@ export class PlotScene extends DistrictScene {
             y: sprite.y,
             dir: this.player.direction,
             moving: this.player.isMoving,
+            ...(anim ? { anim } : {}),
             running: this.player.running,
             sitting: !!this.sitting,
         };
     }
 
-    /** The residents mid-wander, in world px (none outdoors: residents are the room's). */
+    /**
+     * The residents mid-wander, in world px (none outdoors: residents are
+     * the room's), each with what its 2D body plays beyond its walk and
+     * rest: the room's mood idle (`idleResident`, a restful room's Sleep;
+     * gap 12 of the 2026-11-18 parity audit).
+     */
     private residentFrames(): (WorldActor & { id: string })[] {
-        return [...this.residentSprites.values()].map(resident => ({
-            id: resident.id,
-            species: resident.name,
-            variant: spriteVariantFor({ species: resident.name, shiny: resident.shiny }),
-            x: resident.sprite.x,
-            y: resident.sprite.y,
-            dir: resident.dir,
-            moving: this.tweens.isTweening(resident.sprite),
-        }));
+        return [...this.residentSprites.values()].map(resident => {
+            const anim = walkFrameAnimation(resident.driver.shownAnimation);
+            return {
+                id: resident.id,
+                species: resident.name,
+                variant: spriteVariantFor({ species: resident.name, shiny: resident.shiny }),
+                x: resident.sprite.x,
+                y: resident.sprite.y,
+                dir: resident.dir,
+                moving: this.tweens.isTweening(resident.sprite),
+                ...(anim ? { anim } : {}),
+            };
+        });
     }
 
     /** The walk-up prompt as `updatePrompt` left it, for either frame builder. */
