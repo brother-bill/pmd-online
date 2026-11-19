@@ -3,7 +3,8 @@ import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 
 /**
  * The per-frame vocabulary every 3D walk view reads (doc 58 §1.2): a body,
- * a keyed body, the walk-up prompt and a chat line. The room's frame
+ * a keyed body, the walk-up prompt, a chat line, a one-shot effect and the
+ * dig target. The room's frame
  * (`Home3dRoomFrame`, `home-3d-overlay.service.ts`) and the camp's
  * (`PlotFrame`, `camp-3d-walk.service.ts`) are both made of these, so a
  * renderer draws a walker, a ghost or a bubble the same way indoors and
@@ -68,4 +69,50 @@ export interface WalkPickupFrame {
     readonly itemId: string;
     readonly x: number;
     readonly y: number;
+}
+
+/**
+ * Which one-shot effect a `WalkEffectFrame` is: the Chimecho ring's rock
+ * (`PlotScene.ringBell`) or a watering's drops and splash (the owner's, or
+ * a live visitor's own pour).
+ */
+export type WalkEffectKind = 'ring' | 'water';
+
+/**
+ * A one-shot effect playing this frame. It is listed for the effect's
+ * whole lifetime (a ring for `bellSwayMs()`, a watering for its drops and
+ * splash) and gone from the first frame after, and its `id` rises across
+ * every scene in the page, so a view starts each one exactly once: on the
+ * first frame that lists an id it has not seen.
+ *
+ * - `instanceId`: the placed piece it belongs to (the bell that rocks, the
+ *   flower that drinks); absent for an effect on no piece.
+ * - `x`/`y`: where it plays, in the frame's px. A ring names the piece's
+ *   feet (the point 2D rocks it about), a watering the splash.
+ * - `startedMs`: when it started, on `performance.now()`'s clock, which is
+ *   the clock a view's animation frame is stamped with (`ThreeStage`'s
+ *   `draw(dt, nowMs)`), so `nowMs - startedMs` is how far in it is.
+ *
+ * A ring is listed under Reduce Motion too: 2D keeps the sound and drops
+ * the rock, and each view applies the preference itself the same way.
+ */
+export interface WalkEffectFrame {
+    readonly id: number;
+    readonly kind: WalkEffectKind;
+    readonly instanceId?: string;
+    readonly x: number;
+    readonly y: number;
+    readonly startedMs: number;
+}
+
+/**
+ * The dig-up carry's target outline (the gold rectangle `updateDigPrompt`
+ * draws): its top-left and size, in the frame's px. A frame carries one
+ * only while the 2D outline shows.
+ */
+export interface WalkDigFrame {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
 }

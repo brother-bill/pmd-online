@@ -70,4 +70,18 @@ describe('lot-camp-view', () => {
         const corner = lotCampFrame({ ...before, leader: { ...before.leader, ...ROOM_ORIGIN } }, camp, room);
         expect({ x: corner.leader.x, y: corner.leader.y }).toEqual(origin);
     });
+
+    it('moves the one-shot effects and the dig target by the same offset, and adds neither when absent', () => {
+        const before = frame();
+        const origin = lotCampOrigin(camp, room);
+        const dx = origin.x - ROOM_ORIGIN.x, dy = origin.y - ROOM_ORIGIN.y;
+        const ring = { id: 9, kind: 'ring' as const, instanceId: 'bell-1', x: before.leader.x, y: before.leader.y, startedMs: 10 };
+        const dig = { x: ROOM_ORIGIN.x + 16, y: ROOM_ORIGIN.y + 32, w: 16, h: 16 };
+        const after = lotCampFrame({ ...before, effects: [ring], dig }, camp, room);
+        expect(after.effects).toEqual([{ ...ring, x: ring.x + dx, y: ring.y + dy }]);
+        expect(after.dig).toEqual({ x: dig.x + dx, y: dig.y + dy, w: 16, h: 16 });
+        const bare = lotCampFrame(before, camp, room);
+        expect('effects' in bare).toBe(false);
+        expect('dig' in bare).toBe(false);
+    });
 });

@@ -12,6 +12,8 @@ import type { Home3dYardHouse } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
 import type {
     WalkChatLine,
+    WalkDigFrame,
+    WalkEffectFrame,
     WalkKeyedActorFrame,
     WalkLeaderFrame,
     WalkPickupFrame,
@@ -112,6 +114,10 @@ export interface PlotGardenFrame {
  *    the walker or a cutscene has panned it away (B3D-12).
  *  - `garden`: the yard room and the garden's day, so the view can restage
  *    the yard when either changes (`PlotGardenFrame`).
+ *  - `effects`: the one-shot effects playing (a bell's ring, a watering),
+ *    each listed for its lifetime under a rising id (`WalkEffectFrame`);
+ *    absent while none plays.
+ *  - `dig`: the dig-up carry's target outline while 2D shows it, else absent.
  */
 export interface PlotFrame {
     readonly terrainId: TerrainId;
@@ -125,6 +131,10 @@ export interface PlotFrame {
     readonly camera: PlotPoint & { readonly following: boolean };
     /** The yard's garden this frame (`PlotGardenFrame`); absent from a source that has none. */
     readonly garden?: PlotGardenFrame;
+    /** The one-shot effects playing this frame; absent while none plays. */
+    readonly effects?: readonly WalkEffectFrame[];
+    /** The dig-up carry's target outline; absent while 2D shows none. */
+    readonly dig?: WalkDigFrame;
 }
 
 /**

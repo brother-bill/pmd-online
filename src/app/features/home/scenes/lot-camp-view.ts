@@ -72,8 +72,9 @@ function shift<T extends PlotPoint>(point: T, dx: number, dy: number): T {
 
 /**
  * The room scene's frame (room-world px) as a frame on the camp: every
- * actor, the prompt, the pickups, the story's cast and the camera moved by
- * one offset, the terrain the camp's. Chat lines carry no point.
+ * actor, the prompt, the pickups, the story's cast, the one-shot effects,
+ * the dig target and the camera moved by one offset, the terrain the
+ * camp's. Chat lines carry no point.
  */
 export function lotCampFrame(frame: PlotFrame, camp: LotCamp, room: Pick<RoomLayout, 'w' | 'h'>): PlotFrame {
     const origin = lotCampOrigin(camp, room);
@@ -89,5 +90,7 @@ export function lotCampFrame(frame: PlotFrame, camp: LotCamp, room: Pick<RoomLay
         pickups: frame.pickups.map(pickup => shift(pickup, dx, dy)),
         stageActors: frame.stageActors.map(actor => shift(actor, dx, dy)),
         camera: shift(frame.camera, dx, dy),
+        ...(frame.effects ? { effects: frame.effects.map(effect => shift(effect, dx, dy)) } : {}),
+        ...(frame.dig ? { dig: shift(frame.dig, dx, dy) } : {}),
     };
 }
