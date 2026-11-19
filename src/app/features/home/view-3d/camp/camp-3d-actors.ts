@@ -1,5 +1,5 @@
 import type { PlotFrame } from '../../services/camp-3d-walk.service';
-import { walkActorAnimation, type WalkActorFrame } from '../../services/walk-frame';
+import { walkActorPose, type WalkActorFrame, type WalkLeaderFrame } from '../../services/walk-frame';
 import { CUTSCENE_WALK_ANIMATIONS, HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import type { StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
@@ -29,15 +29,15 @@ export interface Camp3dActor extends Home3dActor {
  */
 export function camp3dActors(field: CampHeightfield, frame: PlotFrame | null): Camp3dActor[] {
     if (!frame) return [];
-    const map = (actor: WalkActorFrame, id: string, animations: readonly string[], visible = true): Camp3dActor => {
-        const direction = DIRECTION_OFFSETS[actor.dir];
+    const map = (actor: WalkActorFrame | WalkLeaderFrame, id: string, animations: readonly string[], visible = true): Camp3dActor => {
+        const { dir, animation, speed, seated } = walkActorPose(actor);
+        const direction = DIRECTION_OFFSETS[dir];
         const feet = field.toWorld(actor.x, actor.y);
         return {
-            ...actor, id, animations, visible,
+            ...actor, id, animations, visible, dir, animation, speed, seated,
             anchor: { x: feet.x, z: feet.z },
             feetY: feet.y,
             facing: { x: direction.x, z: direction.y },
-            animation: walkActorAnimation(actor),
         };
     };
     // One list, filled in place: this runs every drawn frame.

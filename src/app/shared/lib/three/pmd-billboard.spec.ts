@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { FISHING_3D as F } from '../../../features/fishing/config/fishing-3d.config';
-import { aimBillboardRim, billboardTexelScale, PmdBillboard } from './pmd-billboard';
+import { aimBillboardRim, billboardNudgeToClear, billboardTexelScale, PMD_BILLBOARD_CLEAR_MARGIN, PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard } from './pmd-billboard';
 import { snappedFrameOrigin, texelToScreenPx } from './pmd-billboard-math';
 import { cardLight, cardLightOf, cardNormal, luminance } from './card-lighting';
 import type { PmdAnimationSheet, PmdSpriteSheet } from './pmd-sprite-sheets';
@@ -179,6 +179,137 @@ describe('PmdBillboard animation', () => {
         expect(billboard.animationName).toBe('Sleep');
         billboard.dispose();
         expect(billboard.hasRole('Sleep')).toBe(false);
+    });
+});
+
+describe('PmdBillboard playback speed (doc 77 §6: the run)', () => {
+    const view = (camera: THREE.PerspectiveCamera) => ({ camera, viewportPx: new THREE.Vector2(1920, 1080), tint: new THREE.Color(1, 1, 1), worldPerTexel: F.worldPerTexel });
+
+    it('plays at the sheet\'s own durations by default', () => {
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: 1 } });
+        expect(billboard.playbackSpeed).toBe(1);
+        billboard.play('Idle', 100);
+        expect(billboard.animationMs(400)).toBe(300);
+        // Frames of 30 ticks (500 ms): 300 ms in is still the first.
+        billboard.update(400, view(cameraAt(0, F.orbit.startPolar, F.orbit.startDistance)));
+        expect(billboard.frameIndex).toBe(0);
+    });
+
+    it('advances its animation clock at the speed it is given, and keeps the speed across a new role', () => {
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: 1 } });
+        billboard.play('Idle', 0);
+        billboard.setSpeed(2, 0);
+        expect(billboard.animationMs(300)).toBe(600);
+        // Frames of 30 ticks (500 ms): 300 ms on the clock is 600 ms of animation, the second frame.
+        billboard.update(300, view(cameraAt(0, F.orbit.startPolar, F.orbit.startDistance)));
+        expect(billboard.frameIndex).toBe(1);
+        billboard.play('Idle', 100);
+        expect(billboard.playbackSpeed).toBe(2);
+        expect(billboard.animationMs(110)).toBe(20);
+    });
+
+    it('changes only the rate from the moment it changes: the frame showing carries on', () => {
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: 1 } });
+        billboard.play('Idle', 0);
+        expect(billboard.animationMs(50)).toBe(50);
+        billboard.setSpeed(1.5, 50);
+        expect(billboard.animationMs(50)).toBeCloseTo(50, 9);
+        expect(billboard.animationMs(70)).toBeCloseTo(80, 9);
+        billboard.setSpeed(1, 70);
+        expect(billboard.animationMs(80)).toBeCloseTo(90, 9);
+    });
+
+    it('holds the first frame on a held clock (Reduce Motion) at any speed', () => {
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: 1 } });
+        billboard.play('Idle', 0);
+        billboard.setSpeed(3, 0);
+        billboard.update(0, view(cameraAt(0, F.orbit.startPolar, F.orbit.startDistance)));
+        expect(billboard.frameIndex).toBe(0);
+        expect(billboard.animationMs(0)).toBe(0);
+    });
+
+    it('takes a speed that is not a positive number as 1', () => {
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: 1 } });
+        for (const speed of [0, -2, Number.NaN, Infinity]) {
+            billboard.setSpeed(speed, 0);
+            expect(billboard.playbackSpeed).toBe(1);
+        }
+    });
+});
+
+describe('PmdBillboard depth over a seat (doc 77 §6: the sit)', () => {
+    /** A walk view's camera: pitched over the seat, from straight on and at either azimuth stop. */
+    function stageCamera(az: number, polar: number, dist: number, at: THREE.Vector3): THREE.PerspectiveCamera {
+        const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 100);
+        const sp = Math.sin(polar);
+        camera.position.set(at.x + dist * sp * Math.sin(az), at.y + dist * Math.cos(polar), at.z + dist * sp * Math.cos(az));
+        camera.lookAt(at);
+        camera.updateMatrixWorld();
+        return camera;
+    }
+
+    /** How far along the view a point is: the depth the depth test compares. */
+    function viewDepth(camera: THREE.Camera, p: THREE.Vector3): number {
+        return -p.clone().applyMatrix4(camera.matrixWorldInverse).z;
+    }
+
+    /** Where the shader puts the card's depth: the feet, `nudge` along the ray to the camera. */
+    function cardDepth(camera: THREE.Camera, feet: THREE.Vector3, nudge: number): number {
+        const toCam = camera.position.clone().sub(feet).normalize();
+        return viewDepth(camera, feet.clone().addScaledVector(toCam, nudge));
+    }
+
+    function corners(box: THREE.Box3): THREE.Vector3[] {
+        return Array.from({ length: 8 }, (_, i) => new THREE.Vector3(
+            i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+    }
+
+    // The sitter's feet on the front row of a seat: a tall-backed armchair a cell
+    // wide and deep, and a bench three cells wide, its middle cell the seat.
+    const feet = new THREE.Vector3(0, 0, 0.1);
+    const SEATS = [
+        new THREE.Box3(new THREE.Vector3(-0.25, 0, -0.25), new THREE.Vector3(0.25, 0.9, 0.25)),
+        new THREE.Box3(new THREE.Vector3(-0.75, 0, -0.4), new THREE.Vector3(0.75, 0.6, 0.25)),
+    ];
+
+    it('draws a seated card in front of every point of a seat model standing on its cell, from every azimuth stop', () => {
+        for (const seat of SEATS) {
+            for (const az of [-Math.PI / 4, 0, Math.PI / 4]) {
+                for (const [polar, dist] of [[0.9, 5], [0.6, 2.5], [1.2, 9]] as const) {
+                    const camera = stageCamera(az, polar, dist, new THREE.Vector3(0, 0.3, 0));
+                    const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: 1 } });
+                    billboard.setAnchor(feet);
+                    billboard.clearDepthOf(seat, camera);
+                    const card = cardDepth(camera, feet, billboard.depthNudge);
+                    const nearest = Math.min(...corners(seat).map(p => viewDepth(camera, p)));
+                    expect(card, `az=${az} polar=${polar}`).toBeLessThan(nearest);
+                    expect(card).toBeCloseTo(nearest - PMD_BILLBOARD_CLEAR_MARGIN, 6);
+                    // And through the projection: the depth buffer's value is nearer too.
+                    const ndc = (d: number) => new THREE.Vector3(0, 0, -d).applyMatrix4(camera.projectionMatrix).z;
+                    expect(ndc(card)).toBeLessThan(ndc(nearest));
+                    billboard.dispose();
+                }
+            }
+        }
+    });
+
+    it('keeps the usual nudge for a seat it already clears, and goes back to it off the seat', () => {
+        const camera = stageCamera(0, 0.9, 5, new THREE.Vector3(0, 0.3, 0));
+        const flat = new THREE.Box3(new THREE.Vector3(-0.1, 0, -0.4), new THREE.Vector3(0.1, 0.02, -0.3));
+        expect(billboardNudgeToClear(camera, feet, flat)).toBe(PMD_BILLBOARD_DEPTH_NUDGE);
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: 1 } });
+        billboard.setAnchor(feet);
+        billboard.clearDepthOf(SEATS[0], camera);
+        expect(billboard.depthNudge).toBeGreaterThan(PMD_BILLBOARD_DEPTH_NUDGE);
+        billboard.clearDepthOf(null, camera);
+        expect(billboard.depthNudge).toBe(PMD_BILLBOARD_DEPTH_NUDGE);
+        expect(billboardNudgeToClear(camera, feet, new THREE.Box3())).toBe(PMD_BILLBOARD_DEPTH_NUDGE);
+    });
+
+    it('never nudges a card more than half the way to the camera', () => {
+        const camera = stageCamera(0, 0.9, 1, new THREE.Vector3(0, 0.3, 0));
+        const huge = new THREE.Box3(new THREE.Vector3(-5, 0, -5), new THREE.Vector3(5, 5, 5));
+        expect(billboardNudgeToClear(camera, feet, huge)).toBeCloseTo(camera.position.distanceTo(feet) / 2, 9);
     });
 });
 

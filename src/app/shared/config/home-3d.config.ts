@@ -325,7 +325,9 @@ export const HOME_3D = {
      * The chunk's budget: three, the shared lib and this view. 157 KB since
      * the parity pass for gaps 5, 7, 12 and 14 (2026-11-19): 157,896 B gzip
      * before it, 160,124 B after (the strip player, the emote particles,
-     * the emote and shade overlay, a billboard's extra roles).
+     * the emote and shade overlay, a billboard's extra roles). 158 KB since
+     * Free drags on the pointer and the sit and run poses landed together
+     * (2026-11-19): 160,997 B.
      */
-    maxGzipBytes: 157 * 1024,
+    maxGzipBytes: 158 * 1024,
 } as const;

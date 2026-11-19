@@ -301,6 +301,8 @@ export class Camp3dScene {
     private readonly actorTint = new THREE.Color(1, 1, 1);
     /** Scratch for an actor's feet: `setAnchor` copies it. */
     private readonly anchor = new THREE.Vector3();
+    /** Scratch: the seated leader's seat as drawn this frame (`seatOf`). */
+    private readonly seatBox = new THREE.Box3();
     /** This draw's animation clock, for `drawActor`. */
     private actorClock = 0;
     private raf = 0;
@@ -964,6 +966,13 @@ export class Camp3dScene {
         return sheet.animations.get(role);
     };
 
+    /** The seat a seated actor sits on, as the props on screen draw it this frame; null off a seat, or with none there. */
+    private seatOf(actor: Camp3dActor): THREE.Box3 | null {
+        if (!actor.seated) return null;
+        const props = this.shownProps ?? this.props;
+        return props.seatBounds(actor, this.seatBox) ? this.seatBox : null;
+    }
+
     /** One mounted actor, this draw: stand it on the ground, face it, animate it. */
     private readonly drawActor = (actor: Camp3dActor, billboard: PmdBillboard): void => {
         billboard.mesh.visible = actor.visible;
@@ -973,6 +982,10 @@ export class Camp3dScene {
         billboard.facing = actor.facing;
         // What the 2D body plays: Walk, Idle, a mood's Sleep, an emote's Dance (loaded on first ask).
         this.actors.playRole(actor.id, billboard, actor.animation, clock, this.loadRole);
+        // As fast as 2D plays it: the sprinting leader's Walk at the run's speed.
+        billboard.setSpeed(actor.speed, clock);
+        // A seated leader is drawn over its seat, card, box or model (doc 77 §6).
+        billboard.clearDepthOf(this.seatOf(actor), this.camera);
         // Lit as a standing card is, by the scene's own lights: the night is
         // theirs, never a second tint. On a glow tier, which has no point
         // light for a lit piece, the glows near the actor tint it instead.

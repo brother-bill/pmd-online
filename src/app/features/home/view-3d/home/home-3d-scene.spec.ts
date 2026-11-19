@@ -1,6 +1,9 @@
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
 import { GROUND_TIMBER } from '../../../../shared/lib/home-draw/yard-ground';
-import { PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
+import { PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
+import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
+import { STAGE_SET_CAMERA, STAGE_SET_MAX_AZIMUTH } from '../../../../shared/config/stage-set-camera.config';
 import { home3dActors } from './home-3d-actors';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { Home3dScene, type Home3dSceneOptions } from './home-3d-scene';
@@ -772,6 +775,153 @@ function actorFrame(): Home3dRoomFrame {
     return { roomId: 'main', leader: { ...actor, running: false, sitting: false }, ghosts: [{ ...actor, id: 'peer' }], residents: [{ ...actor, id: 'resident' }], prompt: null };
 }
 
+
+describe('Home3dScene — the leader runs and sits as 2D shows it (doc 77 §6)', () => {
+    const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
+
+    /** A sheet with Idle and Walk, four frames of 6 ticks (100 ms) each, so a speed shows in the frame drawn. */
+    function walkSheet() {
+        const anim = (name: string) => ({
+            name, texture: new THREE.Texture(), imageSize: { w: 64, h: 128 }, frameSize: { w: 16, h: 16 },
+            durations: [6, 6, 6, 6], feetTexels: 0,
+            frames: new Map(Array.from({ length: 32 }, (_, n) => [`${n >> 2}_${n & 3}`, { x: (n & 3) * 16, y: (n >> 2) * 16, w: 16, h: 16 }])),
+        });
+        return { dexId: '0025', variantId: '0000', animations: new Map([['Idle', anim('Idle')], ['Walk', anim('Walk')]]) };
+    }
+
+    /** The scene on `layout`, its frames from `frame`, ticked by hand; `tick(ms)` draws one frame. */
+    async function harness(layout: RoomLayout, frame: () => Home3dRoomFrame, pose: () => { az: number; polar: number; dist: number }) {
+        let callback: FrameRequestCallback | undefined;
+        const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(next => {
+            callback = next;
+            return 1;
+        });
+        const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
+        const scene = new HeadlessHome3dScene(document.createElement('canvas'), layout, {
+            camera: { step: () => pose() },
+            frame,
+            resolveAssetUrl: path => path,
+            onContextLost: vi.fn(),
+            onFrameError: vi.fn(),
+            art,
+        });
+        const internals = scene as unknown as {
+            sprites: { load(): Promise<unknown> };
+            room: Home3dRoom;
+            camera: THREE.PerspectiveCamera;
+            actors: { billboards(): { id: string; billboard: PmdBillboard }[] };
+        };
+        vi.spyOn(internals.sprites, 'load').mockImplementation(async () => walkSheet());
+        scene.start();
+        callback!(16);
+        await settle();
+        return {
+            internals,
+            tick: (ms: number) => callback!(ms),
+            billboard: (id: string) => internals.actors.billboards().find(entry => entry.id === id)!.billboard,
+            dispose: () => {
+                scene.dispose();
+                raf.mockRestore();
+                cancel.mockRestore();
+            },
+        };
+    }
+
+    const body = { species: 'Pikachu', variant: {}, x: 3.5 * CELL_PX, y: 3.5 * CELL_PX, dir: 'right' as const, moving: true };
+    const startPose = () => ({ az: 0, polar: HOME_3D_STAGE.pitch, dist: HOME_3D_STAGE.startDistance });
+
+    it('plays a running leader\'s Walk at the run\'s speed, and a walking leader\'s and a ghost\'s at 1', async () => {
+        let running = true;
+        const h = await harness({ ...ROOM, placed: [] }, () => ({
+            roomId: 'main',
+            leader: { ...body, running, sitting: false },
+            ghosts: [{ ...body, id: 'mate' }],
+            residents: [],
+            prompt: null,
+        }), startPose);
+        try {
+            h.tick(1000);
+            const leader = h.billboard('leader');
+            const ghost = h.billboard('peer:mate');
+            expect(leader.role).toBe('Walk');
+            expect(leader.playbackSpeed).toBe(BALANCE.walkerRunLegsTimeScale);
+            expect(ghost.playbackSpeed).toBe(1);
+            // The run's clock: 100 ms on the page is 100 × the time scale on the animation's.
+            const from = leader.animationMs(1000);
+            h.tick(1100);
+            expect(leader.animationMs(1100) - from).toBeCloseTo(100 * BALANCE.walkerRunLegsTimeScale, 9);
+            expect(ghost.animationMs(1100) - ghost.animationMs(1000)).toBeCloseTo(100, 9);
+
+            // Stops running, still walking: the walk's own speed, from the frame it was on.
+            running = false;
+            const at = leader.animationMs(1100);
+            h.tick(1100);
+            expect(leader.playbackSpeed).toBe(1);
+            expect(leader.animationMs(1100)).toBeCloseTo(at, 9);
+            h.tick(1200);
+            expect(leader.animationMs(1200) - leader.animationMs(1100)).toBeCloseTo(100, 9);
+        } finally {
+            h.dispose();
+        }
+    });
+
+    it('seats the leader facing down on Idle, drawn over the seat model standing on its cell from every azimuth stop', async () => {
+        const chair: PlacedItem = { instanceId: 'chair-1', furnitureId: 'stump_chair', x: 3, y: 3, rot: 0, layer: 'object' };
+        let pose = startPose();
+        const h = await harness({ ...ROOM, placed: [chair] }, () => ({
+            roomId: 'main',
+            // The frame's own facing is whatever the walker had; a seat turns it down.
+            leader: { ...body, moving: false, running: false, sitting: true, dir: 'up-left' },
+            ghosts: [],
+            residents: [],
+            prompt: null,
+        }), () => pose);
+        try {
+            // A tall model stands for the stump, bigger than its cell, so it reaches past the card's usual nudge.
+            const model = new THREE.Mesh(new THREE.BoxGeometry(1, 3, 1), new THREE.MeshLambertMaterial());
+            model.userData[MODEL_FILE] = 'stump_chair.glb';
+            await h.internals.room.reloadModels({ load: () => Promise.resolve(model) });
+            expect(h.internals.room.modelled()).toEqual(['chair-1']);
+            const anchor = home3dActors(ROOM, { roomId: 'main', leader: { ...body, running: false, sitting: true }, ghosts: [], residents: [], prompt: null })[0].anchor;
+            const feet = new THREE.Vector3(anchor.x, 0, anchor.z);
+            for (const az of [-STAGE_SET_MAX_AZIMUTH, ...STAGE_SET_CAMERA.stops, STAGE_SET_MAX_AZIMUTH]) {
+                pose = { ...startPose(), az };
+                h.tick(2000);
+                const leader = h.billboard('leader');
+                expect(leader.role).toBe('Idle');
+                expect(leader.facing).toEqual({ x: 0, z: 1 });
+                const camera = h.internals.camera;
+                const depth = (p: THREE.Vector3) => -p.clone().applyMatrix4(camera.matrixWorldInverse).z;
+                const card = depth(feet.clone().addScaledVector(camera.position.clone().sub(feet).normalize(), leader.depthNudge));
+                // Every vertex of the model, where it stands: the card is nearer than all of them.
+                const position = model.geometry.getAttribute('position');
+                model.updateWorldMatrix(true, false);
+                let nearest = Infinity;
+                for (let i = 0; i < position.count; i++) nearest = Math.min(nearest, depth(new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(model.matrixWorld)));
+                expect(card, `az=${az}`).toBeLessThan(nearest);
+            }
+        } finally {
+            h.dispose();
+        }
+    });
+
+    it('draws a leader off a seat, and one seated where no seat stands, at the usual nudge', async () => {
+        let sitting = false;
+        const h = await harness({ ...ROOM, placed: [] }, () => ({
+            roomId: 'main', leader: { ...body, moving: false, running: false, sitting }, ghosts: [], residents: [], prompt: null,
+        }), startPose);
+        try {
+            h.tick(2000);
+            expect(h.billboard('leader').depthNudge).toBe(PMD_BILLBOARD_DEPTH_NUDGE);
+            sitting = true;
+            h.tick(2016);
+            expect(h.billboard('leader').depthNudge).toBe(PMD_BILLBOARD_DEPTH_NUDGE);
+            expect(h.billboard('leader').facing).toEqual({ x: 0, z: 1 });
+        } finally {
+            h.dispose();
+        }
+    });
+});
 
 describe('Home3dScene — independent benchmark windows', () => {
     async function sample(check: (scene: HeadlessHome3dScene, next: (ms: number) => void) => Promise<void>) {

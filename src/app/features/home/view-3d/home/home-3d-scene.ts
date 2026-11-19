@@ -30,6 +30,8 @@ import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
+import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
+import { seatItemAt } from '../../lib/home-interact';
 import { PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/lib/three/pmd-model-library';
 import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
@@ -268,6 +270,8 @@ export class Home3dScene {
     private readonly lights: THREE.Light[] = [];
     /** Scratch for an actor's feet: `setAnchor` copies it. */
     private readonly anchor = new THREE.Vector3();
+    /** Scratch: the seated leader's seat as drawn this frame (`seatOf`). */
+    private readonly seatBox = new THREE.Box3();
     /** This draw's animation clock, for `drawActor`. */
     private actorClock = 0;
     private cssHeight = 1;
@@ -1000,6 +1004,13 @@ export class Home3dScene {
         return sheet.animations.get(role);
     };
 
+    /** The seat a seated actor sits on, as drawn this frame; null off a seat, or with no seat drawn there. */
+    private seatOf(actor: Home3dActor): THREE.Box3 | null {
+        if (!actor.seated) return null;
+        const seat = seatItemAt(this.layout, { x: Math.floor(actor.x / CELL_PX), y: Math.floor(actor.y / CELL_PX) });
+        return seat && this.room.pieceBounds(seat.instanceId, this.seatBox) ? this.seatBox : null;
+    }
+
     /** One mounted actor, this draw: stand it, face it, animate it. */
     private readonly drawActor = (actor: Home3dActor, billboard: PmdBillboard): void => {
         const clock = this.actorClock;
@@ -1007,6 +1018,10 @@ export class Home3dScene {
         billboard.facing = actor.facing;
         // What the 2D body plays: Walk, Idle, a mood's Sleep, an emote's Dance (loaded on first ask).
         this.actors.playRole(actor.id, billboard, actor.animation, clock, this.loadRole);
+        // As fast as 2D plays it: the sprinting leader's Walk at the run's speed.
+        billboard.setSpeed(actor.speed, clock);
+        // A seated leader is drawn over its seat, card, box or model (doc 77 §6).
+        billboard.clearDepthOf(this.seatOf(actor), this.camera);
         // Lit as a standing card is, by the room's own lights (its mood, the
         // key, a lamp's point light): the tint is theirs, never a second grade.
         billboard.update(clock, {
