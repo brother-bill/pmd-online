@@ -315,3 +315,15 @@ W1, P1 and C1 share no file, so they start together.
   leader up (`standUpOnInput`). In a room, a visitor's tap aims their
   interaction cell (`visitCursor`) at the cell under it. There is no tap to
   walk, because 2D has none.
+  _Built 2026-11-19:_ `PlotSceneSource.tap` and `Home3dSceneSource.tap`
+  (optional, `cell | null`) reach `PlotScene.walkTap` from the camp, a
+  slot's lot camp and the room. `Camp3dControls` reads a lone finger or a
+  primary click within `CAMP_3D.input.tapSlopPx` as a tap and hands it to
+  `Camp3dWalkService.tap` (null). In the room, walk mode's tap picks
+  `Home3dScene.pick` and goes through `Home3dOverlayService.sceneTap`. A
+  pinch, a moved press or a cancelled one is no tap. No string changed,
+  because neither walk-controls line names taps. Found while building: in
+  a walked room, interact reads the WALKER's cell (`roomInteractionCell`,
+  since 2026-09-17), and 2D writes `visitCursor` only with the editor open,
+  which for a visitor is only their own slot on a friend's road. So the
+  tap writes `visitCursor`, and nothing in walk mode reads it yet.
