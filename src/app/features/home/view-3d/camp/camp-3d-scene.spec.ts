@@ -1310,3 +1310,168 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         scene.dispose();
     });
 });
+
+/** A yard lit at night: lanterns, a lantern post, a campfire and an explorer campfire set (which burns). */
+function litYard(): RoomLayout {
+    return {
+        id: EXTERIOR_ID, w: 6, h: 6, placed: [
+            item('lantern_stone', 0, 0), item('lantern_stone', 5, 0), item('garden_lantern_post', 0, 5),
+            item('garden_lantern_post', 5, 5), item('lantern_paper', 2, 0), item('campfire', 3, 5),
+            item('explorer_campfire_set', 2, 3), item(CARD.id, 4, 2),
+        ],
+    };
+}
+
+/** Every point light in the scene, and the ones in its light count (visible, as three counts them). */
+function pointLightCount(three: THREE.Scene): { all: number; counted: number } {
+    let all = 0;
+    let counted = 0;
+    three.traverse(object => {
+        if (object instanceof THREE.PointLight) all++;
+    });
+    three.traverseVisible(object => {
+        if (object instanceof THREE.PointLight) counted++;
+    });
+    return { all, counted };
+}
+
+describe('Camp3dScene — furniture lights (the camp 3D furniture lights ticket)', () => {
+    it('burns a placed explorer campfire set as the dressing\'s campfire burns, and gives its light once', async () => {
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('explorer_campfire_set', 2, 3)] };
+        const { scene, three } = build({ yard, timeOfDay: 'night', graphics: graphicsPreset('high') });
+        await run(scene, 2);
+        expect(scene.counts().fires).toBe(1);
+        const fire = three.getObjectByName('camp-3d-fire')!;
+        expect(fire.getObjectByName('camp-3d-fire-flames')).toBeDefined();
+        // The fire's own light, and no pool light as well.
+        expect(scene.counts().lamps).toMatchObject({ mode: 'lights', lights: [], glows: 0 });
+        // Low: no fire light, so its ground glow stands in for it.
+        scene.setGraphics(graphicsPreset('low'));
+        tick!(64);
+        expect(scene.counts().lamps).toMatchObject({ mode: 'glow', glows: 1, lights: [] });
+        scene.dispose();
+    });
+
+    it('holds the scene\'s light count through the hours and a restaged yard; only a setting moves it', async () => {
+        let garden = { yard: litYard(), day: DAY };
+        const { scene, three } = build({ yard: litYard(), timeOfDay: 'day', graphics: graphicsPreset('high'), frame: () => ({ ...plotFrame(), garden }) });
+        await run(scene, 2);
+        const fires = scene.counts().fires;
+        expect(fires).toBe(1);
+        const atHigh = pointLightCount(three);
+        // The sun is directional; the pool's six and the fire's one are every point light.
+        expect(atHigh.all).toBe(6 + fires);
+        expect(atHigh.counted).toBe(4 + fires);
+        for (const time of ['golden', 'night', 'day'] as const) {
+            scene.setTimeOfDay(time);
+            tick!(80);
+            expect(pointLightCount(three), time).toEqual(atHigh);
+        }
+        // Lanterns taken away, a new yard staged: the pool is the scene's, not the yard's.
+        garden = { yard: { ...litYard(), placed: litYard().placed.slice(0, 1) }, day: DAY };
+        tick!(96);
+        await scene.propsSettled();
+        tick!(112);
+        // The new yard has no fire; the pool's four stay in the count.
+        const left = scene.counts().fires;
+        expect(left).toBe(0);
+        expect(pointLightCount(three)).toEqual({ all: 6, counted: 4 });
+        scene.setGraphics(graphicsPreset('ultra'));
+        expect(pointLightCount(three).counted).toBe(6);
+        scene.setGraphics(graphicsPreset('medium'));
+        expect(pointLightCount(three).counted).toBe(0);
+        scene.setGraphics(graphicsPreset('low'));
+        expect(pointLightCount(three).counted).toBe(0);
+        scene.dispose();
+    });
+
+    it('lights the pieces as the night comes: none by day, the nearest four at night on High', async () => {
+        const { scene } = build({ yard: litYard(), timeOfDay: 'day', graphics: graphicsPreset('high') });
+        await run(scene, 2);
+        expect(scene.counts().lamps).toMatchObject({ strength: 0, lights: [] });
+        scene.setTimeOfDay('night');
+        tick!(80);
+        const lamps = scene.counts().lamps;
+        expect(lamps.strength).toBe(1);
+        expect(lamps.lights).toHaveLength(4);
+        // The explorer set burns: its light is its fire's, never the pool's.
+        expect(lamps.lights.every(light => !light.id.startsWith('explorer_campfire_set'))).toBe(true);
+        scene.dispose();
+    });
+
+    it('tints an actor beside a glowing piece on Low, and lights it through the pool on High', async () => {
+        // The leader standing on the yard's lantern.
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('lantern_stone', 2, 2)] };
+        const facing = () => {
+            const frame = plotFrame();
+            const at = { x: FLAT_YARD_ORIGIN.x + 2.5 * 16, y: FLAT_YARD_ORIGIN.y + 2.9 * 16 };
+            return { ...frame, leader: { ...frame.leader, ...at }, ghosts: [], residents: [] };
+        };
+        const { scene } = build({ yard, frame: facing, timeOfDay: 'night', graphics: graphicsPreset('low') });
+        await run(scene, 3);
+        const update = vi.spyOn(PmdBillboard.prototype, 'update');
+        tick!(80);
+        const view = update.mock.calls.at(-1)![1] as BillboardView;
+        expect(view.tint.r).toBeGreaterThan(1);
+        expect(view.tint.r).toBeGreaterThan(view.tint.b);
+        scene.setGraphics(graphicsPreset('high'));
+        tick!(96);
+        const lit = update.mock.calls.at(-1)![1] as BillboardView;
+        expect(lit.tint.getHex()).toBe(0xffffff);
+        expect(lit.lights?.some(light => light instanceof THREE.PointLight && light.intensity > 0)).toBe(true);
+        scene.dispose();
+    });
+
+    it('keeps the glow out of GTAO\'s normal pass and casting nothing', async () => {
+        const { scene, three } = build({ yard: litYard(), timeOfDay: 'night', graphics: graphicsPreset('low') });
+        await run(scene, 2);
+        const glow = three.getObjectByName('home-3d-lamp-glow') as THREE.InstancedMesh;
+        expect(glow.visible).toBe(true);
+        expect(glow.castShadow).toBe(false);
+        expect((scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo()).toContain(glow);
+        scene.dispose();
+    });
+
+    /**
+     * The cost per tier, the handoff's table: the point lights in every lit
+     * program's count, the furniture lights' own draws, and the CPU ms a
+     * frame of the camp's own loop takes on this headless renderer (no GPU:
+     * the scene's step, the pool's pick and flicker, every actor's light),
+     * with the yard's eight pieces at night, beside the same yard by day.
+     * The ms are printed, never asserted (a busy box is not a regression).
+     */
+    it('costs per tier: phone tiers no point light and one glow draw; High four lights, Ultra six, no draw', async () => {
+        const { scene, three } = build({ yard: litYard(), frame: fullestFrame, timeOfDay: 'night', reducedMotion: false });
+        await run(scene, 3);
+        const fires = scene.counts().fires;
+        const glow = three.getObjectByName('home-3d-lamp-glow') as THREE.InstancedMesh;
+        const rows: Record<string, { lights: number; draws: number; glows: number; msNight: number; msDay: number }> = {};
+        let now = 100;
+        const frameMs = (frames: number) => {
+            const from = performance.now();
+            for (let n = 0; n < frames; n++) tick!((now += 16));
+            return (performance.now() - from) / frames;
+        };
+        for (const preset of ['software', 'low', 'medium', 'high', 'ultra'] as const) {
+            scene.setGraphics(graphicsPreset(preset));
+            scene.setTimeOfDay('day');
+            frameMs(10);
+            const msDay = frameMs(120);
+            scene.setTimeOfDay('night');
+            frameMs(10);
+            const msNight = frameMs(120);
+            const lamps = scene.counts().lamps;
+            rows[preset] = {
+                lights: lamps.pool, draws: Number(glow.visible), glows: lamps.glows,
+                msNight: Math.round(msNight * 100) / 100, msDay: Math.round(msDay * 100) / 100,
+            };
+            // The fire's own light is the campfire's, counted apart.
+            expect(pointLightCount(three).counted, preset).toBe(lamps.pool + (preset === 'software' || preset === 'low' ? 0 : fires));
+        }
+        console.info('[camp-3d furniture lights] per tier, 8 lit pieces, 16 actors:', JSON.stringify(rows));
+        expect(Object.fromEntries(Object.entries(rows).map(([preset, row]) => [preset, [row.lights, row.draws]]))).toEqual({
+            software: [0, 1], low: [0, 1], medium: [0, 1], high: [4, 0], ultra: [6, 0],
+        });
+        scene.dispose();
+    });
+});

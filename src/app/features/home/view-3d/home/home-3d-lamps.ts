@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import {
+    furnitureLightFalloff,
     furnitureLightFlicker,
     furniturePointLight,
     pickNearestLights,
@@ -20,6 +21,15 @@ export interface Home3dLampSource {
     readonly y: number;
     readonly z: number;
     readonly light: FurniturePointLight;
+    /** The ground under the piece, where its glow decal lies: absent, the room's floor (0). */
+    readonly ground?: number;
+}
+
+/** How a lamp's glow decal lies: `glowOfReach` of its light's reach across, at `glowAlpha`, `glowLift` over its ground. */
+export interface Home3dLampGlow {
+    readonly glowOfReach: number;
+    readonly glowAlpha: number;
+    readonly glowLift: number;
 }
 
 /**
@@ -60,6 +70,8 @@ export interface Home3dLampState {
     readonly lights: readonly { readonly id: string; readonly intensity: number }[];
     /** The glow decals drawn this frame (one draw call for all of them). */
     readonly glows: number;
+    /** The pool's lights in the scene's light count now (`setActive`): what every lit program is compiled for. */
+    readonly pool: number;
 }
 
 /**
@@ -76,6 +88,12 @@ export interface Home3dLampState {
  *   instanced mesh, one draw call, its gradient made here at runtime.
  *
  * A flame flickers (`furnitureLightFlicker`); Reduce Motion holds it steady.
+ *
+ * The camp (`camp-3d-lights.ts`) holds a pool as large as its largest
+ * tier's and `setActive`s the tier's share: the rest are hidden, so they
+ * are out of the light count, which moves only when the setting does. Its
+ * glow lies on each piece's own ground (`Home3dLampSource.ground`), and an
+ * actor beside a glowing piece takes its colour (`glowTintAt`).
  */
 export class Home3dLamps {
     readonly group = new THREE.Group();
@@ -86,8 +104,12 @@ export class Home3dLamps {
     /** This frame's pick, nearest the pivot first (scratch). */
     private readonly picked: Home3dLampSource[] = [];
     private mode: Home3dLampMode = 'lights';
+    /** The pool's lights in use on `lights` (`setActive`); the rest are hidden. */
+    private active: number;
     private strength = 0;
     private glowCount = 0;
+    /** Each glow's level this frame (strength × flicker), in `picked` order: what `glowTintAt` reads. */
+    private readonly glowLevels: number[] = [];
     private readonly matrix = new THREE.Matrix4();
     private readonly at = new THREE.Vector3();
     private readonly size = new THREE.Vector3();
@@ -95,7 +117,12 @@ export class Home3dLamps {
     private readonly colour = new THREE.Color();
     private disposed = false;
 
-    constructor(poolSize: number = HOME_3D.lamps.pool, private readonly glowMax: number = HOME_3D.lamps.glowMax) {
+    constructor(
+        poolSize: number = HOME_3D.lamps.pool,
+        private readonly glowMax: number = HOME_3D.lamps.glowMax,
+        private readonly glowLook: Home3dLampGlow = HOME_3D.lamps,
+    ) {
+        this.active = poolSize;
         this.group.name = 'home-3d-lamps';
         for (let i = 0; i < poolSize; i++) {
             const light = new THREE.PointLight(0xffffff, 0);
@@ -129,11 +156,59 @@ export class Home3dLamps {
         this.sources = sources;
     }
 
-    setMode(mode: Home3dLampMode): void {
-        if (this.disposed || mode === this.mode) return;
+    /** `lights` or `glow`; true when the scene's light count changed (every lit program recompiles once). */
+    setMode(mode: Home3dLampMode): boolean {
+        if (this.disposed || mode === this.mode) return false;
+        const before = this.lightsShown();
         this.mode = mode;
-        // Hidden, not removed or zeroed: the pool is still the pool when it comes back.
-        for (const light of this.pool) light.visible = mode === 'lights';
+        this.showPool();
+        return this.lightsShown() !== before;
+    }
+
+    /**
+     * How many of the pool's lights a `lights` frame may hand out, 0 to the
+     * pool's size; the rest are hidden, out of the scene's light count. A
+     * setting's, never a frame's: true when the light count changed.
+     */
+    setActive(count: number): boolean {
+        if (this.disposed) return false;
+        const next = Math.max(0, Math.min(this.pool.length, Math.floor(Number.isFinite(count) ? count : 0)));
+        if (next === this.active) return false;
+        const before = this.lightsShown();
+        this.active = next;
+        this.showPool();
+        return this.lightsShown() !== before;
+    }
+
+    /** The glow's one mesh: not a surface, so an AO pass must not see it. */
+    get glowMesh(): THREE.InstancedMesh {
+        return this.glow;
+    }
+
+    /**
+     * The tint an actor standing at (`x`, `z`) takes from the glows this
+     * frame, into `out`: white, plus each glowing lamp's colour by its
+     * level, `gain` and how near it stands (`furnitureLightFalloff` over the
+     * light's reach), each channel at most `1 + gain`. White on `lights`,
+     * where the pool's lights light the actor themselves, and by day.
+     */
+    glowTintAt(x: number, z: number, gain: number, out: THREE.Color): THREE.Color {
+        out.setRGB(1, 1, 1);
+        if (this.mode !== 'glow' || this.glowCount === 0 || !(gain > 0)) return out;
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        for (let i = 0; i < this.glowCount; i++) {
+            const lamp = this.picked[i];
+            const near = furnitureLightFalloff(Math.hypot(lamp.x - x, lamp.z - z), lamp.light.distance);
+            if (near <= 0) continue;
+            const level = this.glowLevels[i] * near;
+            this.colour.set(lamp.light.color);
+            r += this.colour.r * level;
+            g += this.colour.g * level;
+            b += this.colour.b * level;
+        }
+        return out.setRGB(1 + gain * Math.min(1, r), 1 + gain * Math.min(1, g), 1 + gain * Math.min(1, b));
     }
 
     /** How dark it is for the lamps, 0 (none of their light) to 1. */
@@ -146,7 +221,7 @@ export class Home3dLamps {
         if (this.disposed) return;
         const lights = this.mode === 'lights';
         const lit = this.strength > 0 && this.sources.length > 0;
-        if (lit) pickNearestLights(this.sources, focus, lights ? this.pool.length : this.glowMax, this.picked);
+        if (lit) pickNearestLights(this.sources, focus, lights ? this.active : this.glowMax, this.picked);
         else this.picked.length = 0;
         for (let i = 0; i < this.pool.length; i++) {
             const light = this.pool[i];
@@ -163,16 +238,18 @@ export class Home3dLamps {
             light.intensity = def.intensity * this.strength * furnitureLightFlicker(def, lamp.id, nowMs, reducedMotion);
         }
         this.glowCount = lights ? 0 : this.picked.length;
+        this.glowLevels.length = this.glowCount;
         this.glow.visible = this.glowCount > 0;
         if (!this.glow.visible) return;
-        const { glowOfReach, glowAlpha, glowLift } = HOME_3D.lamps;
+        const { glowOfReach, glowAlpha, glowLift } = this.glowLook;
         for (let i = 0; i < this.glowCount; i++) {
             const lamp = this.picked[i];
             const across = lamp.light.distance * glowOfReach;
-            this.matrix.compose(this.at.set(lamp.x, glowLift, lamp.z), this.flat, this.size.set(across, 1, across));
+            this.matrix.compose(this.at.set(lamp.x, (lamp.ground ?? 0) + glowLift, lamp.z), this.flat, this.size.set(across, 1, across));
             this.glow.setMatrixAt(i, this.matrix);
-            const level = glowAlpha * this.strength * furnitureLightFlicker(lamp.light, lamp.id, nowMs, reducedMotion);
-            this.glow.setColorAt(i, this.colour.set(lamp.light.color).multiplyScalar(level));
+            const level = this.strength * furnitureLightFlicker(lamp.light, lamp.id, nowMs, reducedMotion);
+            this.glowLevels[i] = level;
+            this.glow.setColorAt(i, this.colour.set(lamp.light.color).multiplyScalar(glowAlpha * level));
         }
         this.glow.count = this.glowCount;
         this.glow.instanceMatrix.needsUpdate = true;
@@ -187,12 +264,24 @@ export class Home3dLamps {
                 if (lamp && light.intensity > 0) lights.push({ id: lamp.id, intensity: light.intensity });
             });
         }
-        return { mode: this.mode, strength: this.strength, lights, glows: this.glowCount };
+        return { mode: this.mode, strength: this.strength, lights, glows: this.glowCount, pool: this.lightsShown() };
     }
 
     /** The pool's lights, in pool order: for a spec. */
     poolLights(): readonly THREE.PointLight[] {
         return this.pool;
+    }
+
+    /** On `lights` the first `active` of the pool show; on `glow` none. Hidden, not removed or zeroed: the pool is still the pool when it comes back. */
+    private showPool(): void {
+        this.pool.forEach((light, i) => {
+            light.visible = this.mode === 'lights' && i < this.active;
+        });
+    }
+
+    /** The pool's lights in the scene's light count now. */
+    private lightsShown(): number {
+        return this.mode === 'lights' ? this.active : 0;
     }
 
     dispose(): void {
@@ -206,5 +295,6 @@ export class Home3dLamps {
         for (const light of this.pool) light.dispose();
         this.sources = [];
         this.picked.length = 0;
+        this.glowLevels.length = 0;
     }
 }

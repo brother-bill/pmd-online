@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
 import {
+    furnitureLightFalloff,
     furnitureLightFlicker,
     furnitureLightStrength,
     furniturePointLight,
@@ -88,6 +89,31 @@ describe('furnitureLightFlicker', () => {
             expect(furnitureLightFlicker(flame, 'lamp-a', ms, true)).toBe(1);
             expect(furnitureLightFlicker({ flicker: false }, 'lamp-a', ms, false)).toBe(1);
         }
+    });
+});
+
+describe('furnitureLightFalloff', () => {
+    it('is whole at the piece, eases out, and is gone at its reach and past it', () => {
+        expect(furnitureLightFalloff(0, 2)).toBe(1);
+        expect(furnitureLightFalloff(1, 2)).toBeCloseTo(0.25, 12);
+        expect(furnitureLightFalloff(-1, 2)).toBeCloseTo(0.25, 12);
+        expect(furnitureLightFalloff(2, 2)).toBe(0);
+        expect(furnitureLightFalloff(9, 2)).toBe(0);
+        // Nearer is always at least as much.
+        let last = 1;
+        for (let d = 0; d <= 2; d += 0.125) {
+            const share = furnitureLightFalloff(d, 2);
+            expect(share).toBeLessThanOrEqual(last);
+            last = share;
+        }
+    });
+
+    it('gives nothing for no reach or a distance that is not a number', () => {
+        expect(furnitureLightFalloff(0, 0)).toBe(0);
+        expect(furnitureLightFalloff(0, -1)).toBe(0);
+        expect(furnitureLightFalloff(0, Number.NaN)).toBe(0);
+        expect(furnitureLightFalloff(Number.NaN, 2)).toBe(0);
+        expect(furnitureLightFalloff(Number.POSITIVE_INFINITY, 2)).toBe(0);
     });
 });
 

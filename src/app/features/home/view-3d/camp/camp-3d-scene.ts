@@ -40,15 +40,14 @@ import type { CampPost } from './camp-3d-post';
 import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
+import { Camp3dLights } from './camp-3d-lights';
+import type { Home3dLampState } from '../home/home-3d-lamps';
 import { CampExits } from './camp-3d-exits';
 import { CampSnowfall } from './camp-3d-snowfall';
 import { CampCloudSea } from './camp-3d-clouds';
 import { CampPond } from './camp-3d-water';
 import type { CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
-
-/** The billboards' tint in the camp: none, the scene's lights grade them. */
-const WHITE = new THREE.Color(0xffffff);
 
 export interface Camp3dSceneOptions {
     /** The outdoor plot (`Camp3dWalkService`'s source): its facts once, its frame every draw. */
@@ -124,6 +123,8 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly scenery: CampSceneryCounts;
     /** Snowflakes falling now (the Snow's): none on the software row, a share on Low. */
     readonly snowflakes: number;
+    /** The furniture lights now (`Camp3dLights`): the pool in the light count, the lights handed out, the glows drawn. */
+    readonly lamps: Home3dLampState;
 }
 
 /** The draw rate the frame cap holds: the lower of the player's cap and a probe's pace, 0 for neither. */
@@ -157,6 +158,11 @@ function heapBytes(): number | null {
  *   frame, and the road sign as a card. Each has a model slot, asked of
  *   the scene's `PmdModelLibrary`; while a slot is a placeholder the
  *   library makes no request and the drawing above is what stands.
+ * - **Furniture lights.** `Camp3dLights`: each yard piece whose row has
+ *   `emissive` lights the camp as the night comes, a fixed pool of point
+ *   lights on High and Ultra (the pieces nearest the pivot take them), a
+ *   glow on the ground under each piece below that, one draw, which tints
+ *   the actors near it. A piece that burns gives its fire's light alone.
  * - **Actors.** The leader, the ghosts, the residents and a story's cast
  *   (B3D-12) of the plot's frame, through `PmdActorBillboards` and
  *   `PmdBillboard`, feet at the heightfield's height (`camp3dActors`), each
@@ -259,6 +265,14 @@ export class Camp3dScene {
     });
     /** The lights this draw lights the actors with (`collectLights`), as it lights the cards and the models. */
     private readonly lights: THREE.Light[] = [];
+    /**
+     * The yard's furniture lights (`Camp3dLights`): a fixed pool of point
+     * lights on the tiers that afford them, a glow on the ground below them.
+     * Built once with the scene, so a restaged yard only hands the pool on.
+     */
+    private readonly lamps = new Camp3dLights();
+    /** Scratch: an actor's tint from the glows near it. */
+    private readonly actorTint = new THREE.Color(1, 1, 1);
     /** Scratch for an actor's feet: `setAnchor` copies it. */
     private readonly anchor = new THREE.Vector3();
     /** This draw's animation clock, for `drawActor`. */
@@ -367,6 +381,9 @@ export class Camp3dScene {
 
             this.props = this.buildProps(this.facts, options.gardenDay);
             built.push(this.props);
+            built.push(this.lamps);
+            this.scene.add(this.lamps.group);
+            this.lamps.setSources(this.props.lampSources());
             this.garden = new Camp3dGarden(this.facts, this.field, options.gardenDay, options.defs);
             built.push(this.garden);
             this.scene.add(this.garden.group);
@@ -552,6 +569,7 @@ export class Camp3dScene {
             grass: this.grass.count,
             scenery: this.scenery.counts(),
             snowflakes: this.snowfall?.count ?? 0,
+            lamps: this.lamps.state(),
         };
     }
 
@@ -624,6 +642,7 @@ export class Camp3dScene {
         this.exits.dispose();
         this.snowfall?.dispose();
         this.clouds?.dispose();
+        this.lamps.dispose();
         this.ground.dispose();
         this.look.dispose();
         this.post?.dispose();
@@ -658,6 +677,7 @@ export class Camp3dScene {
             ...this.garden.group.children,
             ...this.actors.billboards().map(entry => entry.billboard.mesh),
             ...(this.actors.shadowMesh ? [this.actors.shadowMesh] : []),
+            this.lamps.glowMesh,
         ];
     }
 
@@ -674,6 +694,7 @@ export class Camp3dScene {
         this.exits.setTime(blend);
         this.props.setFireTime(blend);
         this.shownProps?.setFireTime(blend);
+        this.lamps.setTime(blend);
         if (look.time !== this.bakedTime) {
             // A new nearest row: the billboards baked again, under the light now.
             this.foliage.bakeImpostors(this.renderer, look.hemi, look.sun, look.sunDir);
@@ -705,9 +726,12 @@ export class Camp3dScene {
         const settings = this.graphics;
         const shadows = settings.shadowMapSize > 0;
         const resized = this.look.setShadowMap(settings.shadowMapSize);
-        // A campfire's point light coming or going changes every lit program too.
+        // A campfire's point light coming or going changes every lit program
+        // too, and so does the furniture pool's share of the light count.
         const fireLight = this.props.applyFireGraphics(settings);
-        if (this.renderer.shadowMap.enabled !== shadows || resized || fireLight) {
+        const shownFireLight = this.shownProps ? this.shownProps.applyFireGraphics(settings) : false;
+        const lampLights = this.lamps.applyGraphics(settings);
+        if (this.renderer.shadowMap.enabled !== shadows || resized || fireLight || shownFireLight || lampLights) {
             this.renderer.shadowMap.enabled = shadows;
             // Turning the shadow map on or off changes every lit program.
             this.scene.traverse(object => {
@@ -773,6 +797,8 @@ export class Camp3dScene {
             const old = this.shownProps;
             this.shownProps = null;
             fresh.group.visible = true;
+            // The pool lights the yard on screen: the new one's pieces from here.
+            this.lamps.setSources(fresh.lampSources());
             if (old && old !== fresh) this.takeDownProps(old);
         });
     }
@@ -873,11 +899,13 @@ export class Camp3dScene {
         billboard.setAnchor(this.anchor.set(actor.anchor.x, actor.feetY, actor.anchor.z));
         billboard.facing = actor.facing;
         if (billboard.animationName !== actor.animation) billboard.play(actor.animation, clock);
-        // Lit as a standing card is, by the scene's own lights: the night is theirs, never a second tint.
+        // Lit as a standing card is, by the scene's own lights: the night is
+        // theirs, never a second tint. On a glow tier, which has no point
+        // light for a lit piece, the glows near the actor tint it instead.
         billboard.update(clock, {
             camera: this.camera,
             viewportPx: this.viewport,
-            tint: WHITE,
+            tint: this.lamps.actorTint(actor.anchor.x, actor.anchor.z, this.actorTint),
             worldPerTexel: HOME_3D.worldPerTexel,
             rim: this.rim,
             lights: this.lights,
@@ -941,6 +969,9 @@ export class Camp3dScene {
         this.actors.sync(actors, this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;
+        // The pieces nearest the pivot take the pool (or glow), before the
+        // actors are lit by it; reduced motion holds a flame steady.
+        this.lamps.step(nowMs, this.reducedMotion, this.pivot);
         collectLights(this.scene, this.lights);
         this.actors.each(this.drawActor);
         this.actors.drawShadows(this.camera);

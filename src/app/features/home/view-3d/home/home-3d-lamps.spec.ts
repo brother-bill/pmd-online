@@ -162,6 +162,52 @@ describe('Home3dLamps — a fixed pool on full, one glow draw on light', () => {
     });
 });
 
+describe('Home3dLamps — a share of the pool, a glow on its own ground, a tint beside it (the camp)', () => {
+    it('hides the pool past `setActive`: out of the light count, and says when the count moved', () => {
+        const lamps = new Home3dLamps(6);
+        const counted = () => { let n = 0; lamps.group.traverseVisible(child => { if (child instanceof THREE.PointLight) n++; }); return n; };
+        expect(counted()).toBe(6);
+        expect(lamps.setActive(4)).toBe(true);
+        expect(lamps.setActive(4)).toBe(false);
+        expect(counted()).toBe(4);
+        expect(lamps.state().pool).toBe(4);
+        lamps.setSources([source('a', 0), source('b', 1), source('c', 2), source('d', 3), source('e', 4), source('f', 5)]);
+        lamps.setStrength(1);
+        lamps.step(0, true, { x: 0, z: 0 });
+        expect(lamps.state().lights.map(light => light.id)).toEqual(['a', 'b', 'c', 'd']);
+        // On glow the whole pool is out of the count; back on lights, the share returns.
+        expect(lamps.setMode('glow')).toBe(true);
+        expect([counted(), lamps.state().pool]).toEqual([0, 0]);
+        // A share changed on glow moves no light: none is counted there.
+        expect(lamps.setActive(2)).toBe(false);
+        expect(lamps.setMode('lights')).toBe(true);
+        expect(counted()).toBe(2);
+        lamps.dispose();
+    });
+
+    it('lays a glow on its lamp\'s ground, and tints a point in its reach with its colour', () => {
+        const look = { glowOfReach: 1, glowAlpha: 0.5, glowLift: 0.01 };
+        const lamps = new Home3dLamps(2, 4, look);
+        lamps.setMode('glow');
+        lamps.setSources([{ ...source('a', 0), ground: 0.4 }]);
+        lamps.setStrength(1);
+        lamps.step(0, true, { x: 0, z: 0 });
+        const matrix = new THREE.Matrix4();
+        lamps.glowMesh.getMatrixAt(0, matrix);
+        expect(new THREE.Vector3().setFromMatrixPosition(matrix).y).toBeCloseTo(0.41, 6);
+        const tint = lamps.glowTintAt(0.5, 0, 0.5, new THREE.Color());
+        expect(tint.r).toBeGreaterThan(1);
+        expect(tint.r).toBeLessThanOrEqual(1.5);
+        expect(tint.r).toBeGreaterThan(tint.b);
+        expect(lamps.glowTintAt(5, 0, 0.5, new THREE.Color()).getHex()).toBe(0xffffff);
+        // On lights the pool lights an actor itself: no tint.
+        lamps.setMode('lights');
+        lamps.step(16, true, { x: 0, z: 0 });
+        expect(lamps.glowTintAt(0.5, 0, 0.5, new THREE.Color()).getHex()).toBe(0xffffff);
+        lamps.dispose();
+    });
+});
+
 describe('Home3dRoom — every piece takes the scene\'s light', () => {
     it('draws cards and boxes Lambert, a card\'s normals leaned up as the camp\'s are', () => {
         const room: RoomLayout = { id: 'main', w: 6, h: 5, placed: [item(LAMP.id, 1, 2)] };
