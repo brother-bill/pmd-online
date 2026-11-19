@@ -51,8 +51,18 @@ export interface ThreeStageOptions<Q extends string = ThreeQuality> {
     readonly onFrameError: (error: unknown) => void;
     /** The browser took the context; its default (no restore) is already prevented. */
     readonly onContextLost: () => void;
-    /** The device pixel ratio each quality may draw at, at most. */
-    readonly maxDevicePixelRatio: Readonly<Record<Q, number>>;
+    /**
+     * The device pixel ratio each quality may draw at, at most. Absent, or
+     * when `pixelRatio` is given, it caps nothing.
+     */
+    readonly maxDevicePixelRatio?: Readonly<Record<Q, number>>;
+    /**
+     * The owner's own rule for the pixel ratio to draw at, given the
+     * device's (a video preset's render scale under the player's cap,
+     * `graphicsPixelRatio`). Read at every `resize`; `refit` re-reads it.
+     * Absent, the device's ratio under `maxDevicePixelRatio`'s cap.
+     */
+    readonly pixelRatio?: (devicePixelRatio: number, quality: Q) => number;
     readonly quality: Q;
     /**
      * The owner's own GPU boundary, when it keeps one for its headless specs;
@@ -129,8 +139,9 @@ export class ThreeStage<Q extends string = ThreeQuality> {
     }
 
     /**
-     * `width`/`height` in device pixels; the density cap is the quality's.
-     * The size taken, or null when nothing was sized (disposed, or an empty box).
+     * `width`/`height` in device pixels; the pixel ratio is the owner's rule
+     * (`pixelRatio`), else the quality's cap. The size taken, or null when
+     * nothing was sized (disposed, or an empty box).
      */
     resize(width: number, height: number, dpr: number): ThreeStageSize | null {
         if (this.disposed || width <= 0 || height <= 0) return null;
@@ -139,18 +150,37 @@ export class ThreeStage<Q extends string = ThreeQuality> {
         const cssHeight = Math.max(1, height / devicePixelRatio);
         const size: ThreeStageSize = { width, height, dpr: devicePixelRatio, cssWidth, cssHeight };
         this.lastSize = size;
-        this.renderer.setPixelRatio(Math.min(this.options.maxDevicePixelRatio[this._quality], devicePixelRatio));
+        this.renderer.setPixelRatio(this.pixelRatioFor(devicePixelRatio));
         this.renderer.setSize(cssWidth, cssHeight, false);
         this.renderer.getDrawingBufferSize(this.viewport);
         return size;
+    }
+
+    /**
+     * Size the drawing buffer again at the last size, for a pixel-ratio
+     * rule whose inputs moved (a new preset, a new cap). Nothing before the
+     * first `resize`.
+     */
+    refit(): ThreeStageSize | null {
+        const size = this.lastSize;
+        return size ? this.resize(size.width, size.height, size.dpr) : null;
+    }
+
+    private pixelRatioFor(devicePixelRatio: number): number {
+        const rule = this.options.pixelRatio;
+        if (rule) {
+            const ratio = rule(devicePixelRatio, this._quality);
+            return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+        }
+        const cap = this.options.maxDevicePixelRatio?.[this._quality];
+        return cap === undefined ? devicePixelRatio : Math.min(cap, devicePixelRatio);
     }
 
     /** A new quality re-sizes the drawing buffer at its cap; the owner changes what the scene draws. */
     setQuality(quality: Q): void {
         if (this.disposed || quality === this._quality) return;
         this._quality = quality;
-        const size = this.lastSize;
-        if (size) this.resize(size.width, size.height, size.dpr);
+        this.refit();
     }
 
     frameCount(): number {

@@ -7,6 +7,7 @@ import { ambientAtHour, homeStyleAmbient } from '../../../../shared/config/home/
 import { LIGHT_TINT } from '../../../../shared/config/room-effects.config';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
+import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { buildHome3dDiorama } from './home-3d-diorama';
 import { Home3dLamps, home3dLampSources, type Home3dLampSource } from './home-3d-lamps';
 import { home3dPieces, home3dShell, type Home3dDefLookup } from './home-3d-layout';
@@ -337,15 +338,15 @@ describe('Home3dScene — the room\'s light, as the 2D room lays it', () => {
         }
     });
 
-    it('glows rather than casts on Light and on the phone tier', () => {
+    it('glows rather than casts on the phone model tier (Low, Medium, software), live', () => {
         const empty: RoomLayout = { id: 'main', w: 6, h: 5, placed: [] };
         const scene = make(empty);
-        const phone = make(empty, { phoneTier: true });
+        const phone = make(empty, { graphics: graphicsPreset('medium') });
         try {
             expect(scene.lighting().lamps.mode).toBe('lights');
-            scene.setQuality('light');
+            scene.setGraphics(graphicsPreset('low'));
             expect(scene.lighting().lamps.mode).toBe('glow');
-            scene.setQuality('full');
+            scene.setGraphics(graphicsPreset('ultra'));
             expect(scene.lighting().lamps.mode).toBe('lights');
             expect(phone.lighting().lamps.mode).toBe('glow');
         } finally {

@@ -47,8 +47,6 @@ import { isOutdoorRoom } from '../../../../shared/lib/home-draw/yard-ground';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
-import { ThreeAutoQuality } from '../../../../shared/lib/three/three-auto-quality';
-import { ThreeQualitySettingService, type ThreeQuality } from '../../../../shared/lib/three/three-quality.service';
 import { home3dFurnitureArt, home3dHouseArt, home3dLotSignArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
 import type { Home3dCursorState } from './home-3d-cursor';
 import { home3dFrameDistance, home3dVisibleHalfWidth } from './home-3d-frame';
@@ -167,6 +165,14 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  *
  * The room keeps simulating while this renderer draws its live actor frame.
  * On the way out everything is disposed and the context is force-lost.
+ *
+ * Settings → Video (`GraphicsSettingsService`, the camp's presets) applies
+ * live, as it does in the camp: the row and the caps go to the scene
+ * (`Home3dScene.setGraphics` / `setLimits`) whenever either moves. The
+ * room never measures for Auto (the camp earns that verdict, doc 67 §9);
+ * it tells the store which GPU its context runs on before the first frame
+ * (`tellGpu`), so a software rasterizer draws at the `software` row and a
+ * device with no verdict yet at the guess from its real GPU.
  *
  * A friend-plot slot's view (doc 22 §6.4, doc 58 §1.6) is the one outdoor
  * room walk mode draws, and only ever read-only: the show home and its
@@ -304,7 +310,6 @@ export class Home3dViewComponent {
     private readonly particles = inject(ParticleLoaderService);
     private readonly trans = inject(TranslationService);
     private readonly ui = inject(UiSettingsService);
-    private readonly qualityService = inject(ThreeQualitySettingService);
     private readonly townLighting = inject(TownLightingService);
     private readonly graphics = inject(GraphicsSettingsService);
     private readonly prefetch = inject(ModelPrefetchService);
@@ -507,14 +512,8 @@ export class Home3dViewComponent {
         return piece && def ? { nameKey: def.nameKey, top: home3dPieceTop(piece) } : null;
     });
 
-    private readonly quality = computed<ThreeQuality>(() => {
-        const mode = this.qualityService.mode();
-        return mode === 'auto' ? (this.qualityService.autoPicked() ?? 'full') : mode;
-    });
-
     private readonly lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
     private scene: Home3dScene | null = null;
-    private readonly autoQuality = new ThreeAutoQuality(this.qualityService, HOME_3D.autoQuality);
     private destroyed = false;
     private left = false;
     /** The canvas's width over its height. */
@@ -532,19 +531,19 @@ export class Home3dViewComponent {
         let uninstallProbe = (): void => undefined;
         const unpage = this.pageOwners.register(this.cameraPages);
 
+        // Settings → Video applies live: the store's row and caps, whoever moved them.
         effect(() => {
-            const quality = this.quality();
-            this.scene?.setQuality(quality);
+            const settings = this.graphics.settings();
+            untracked(() => this.scene?.setGraphics(settings));
+        });
+        effect(() => {
+            const limits = this.graphics.limits();
+            untracked(() => this.scene?.setLimits(limits));
         });
         effect(() => {
             const reducedMotion = this.ui.reduceMotion();
             this.camera.setReducedMotion(reducedMotion);
             this.scene?.setReducedMotion(reducedMotion);
-        });
-        effect(() => {
-            if (this.qualityService.mode() === 'auto' && this.qualityService.autoPicked() === null) {
-                untracked(() => this.autoQuality.measure(() => this.scene));
-            }
         });
         // The room follows the editor: a placement, a pick-up, an undo, a
         // swatch or another room is drawn as soon as the store has it. In
@@ -594,7 +593,6 @@ export class Home3dViewComponent {
             unpage();
             unbind();
             observer?.disconnect();
-            this.autoQuality.cancel();
             uninstallProbe();
             this.scene?.dispose();
             this.scene = null;
@@ -663,13 +661,18 @@ export class Home3dViewComponent {
                     outdoorLight: () => lightingAtTime(this.townLighting.now(), this.townLighting.profile({})),
                     // The structure's own light, where the room names none (as in 2D).
                     style: this.style.id,
-                    // Low and Medium draw the phone models; their lamps glow rather than cast.
-                    phoneTier: this.graphics.settings().modelTier === 'phone',
-                    // The furniture's models, at the video preset's tier; a
-                    // staging server (`?assets=`) also asks for unshipped slots.
+                    // Settings → Video, read once the context can say which
+                    // GPU it runs on: its first frame, its models' tier and
+                    // its shadow map are the store's row for that GPU.
+                    graphics: gpu => {
+                        this.tellGpu(gpu);
+                        return this.graphics.settings();
+                    },
+                    limits: this.graphics.limits(),
+                    // The furniture's models, at the video preset's tier (the
+                    // scene's); a staging server (`?assets=`) also asks for unshipped slots.
                     models: {
                         registry: home3dModelRegistry(!!this.assets.getBaseOverride()),
-                        tier: this.graphics.settings().modelTier,
                         manifest: () => this.prefetch.manifest(),
                         prefetched: this.prefetch,
                     },
@@ -694,7 +697,6 @@ export class Home3dViewComponent {
             phaserCanvas.style.visibility = 'hidden';
             this.restoreCanvas = () => { phaserCanvas.style.visibility = visibility; };
         }
-        this.scene.setQuality(this.quality());
         this.scene.setCursor(this.cursorState());
         this.scene.setHighlight(this.highlighted());
         // The room keeps simulating so the frame reports live resident movement.
@@ -703,8 +705,20 @@ export class Home3dViewComponent {
         // to the stage (a snap under reduced motion). The editor opens on it.
         if (this.walk()) this.camera.enter();
         this.scene.start();
-        this.autoQuality.measure(() => this.scene);
         return true;
+    }
+
+    /**
+     * What Auto reads off this device, from the GPU string the new context
+     * tells, before the room draws: a software rasterizer's verdict is the
+     * `software` row at once, and a device Auto has no verdict on yet stands
+     * at the guess from its real GPU rather than the blind one. Never a
+     * probe or a watch: the 3D camp measures (`GraphicsAutoRun`).
+     */
+    private tellGpu(gpu: string): void {
+        const device = this.graphics.device(gpu);
+        this.graphics.noteSoftwareRenderer(device);
+        if (this.graphics.autoWanted()) this.graphics.recordAutoGuess(device);
     }
 
     /**
@@ -777,7 +791,6 @@ export class Home3dViewComponent {
 
     /** A lost context: say so, free what is left, and give the game its loop back. */
     private interrupt(): void {
-        this.autoQuality.cancel();
         this.scene?.dispose();
         this.scene = null;
         this.interrupted.set(true);
@@ -1140,7 +1153,8 @@ export class Home3dViewComponent {
                 const room = this.room();
                 return {
                     frames: this.scene?.frameCount() ?? 0,
-                    quality: this.scene?.currentQuality ?? this.quality(),
+                    quality: this.scene?.currentQuality ?? null,
+                    graphics: this.scene?.graphicsState() ?? null,
                     interrupted: this.interrupted(),
                     roomId: room?.id ?? null,
                     placed: room?.placed.length ?? 0,

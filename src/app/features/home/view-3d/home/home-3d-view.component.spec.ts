@@ -10,13 +10,14 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { Home3dOverlayService, type Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
+import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
-import { ThreeQualitySettingService } from '../../../../shared/lib/three/three-quality.service';
 import { home3dCursorRect, home3dPiece, home3dPieceTop } from './home-3d-layout';
 import { Home3dScene } from './home-3d-scene';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -108,7 +109,6 @@ describe('Home3dViewComponent mount notification', () => {
                 { provide: SheetLoaderService, useValue: { get: () => undefined } },
                 { provide: TranslationService, useValue: translate },
                 { provide: UiSettingsService, useValue: { reduceMotion: signal(false) } },
-                { provide: ThreeQualitySettingService, useValue: { mode: signal('full'), autoPicked: signal(null) } },
                 { provide: TownLightingService, useValue: { now: () => new Date('2026-10-16T16:00:00Z'), profile: () => ({ alwaysDaytime: true }) } },
             ],
         }).compileComponents();
@@ -219,6 +219,59 @@ describe('Home3dViewComponent mount notification', () => {
         expect(translate.instant.mock.calls.length).toBeGreaterThan(worded);
         component.updateWalkFrame({ ...frame(), prompt: { text: '[E] Chest', x: 48, y: 48 } });
         expect(component.promptChip()).toMatchObject({ text: '[E] Chest' });
+    });
+
+    it('applies Settings → Video live: a new preset, Custom row or cap reaches the room while it is up', async () => {
+        const graphics = TestBed.inject(GraphicsSettingsService);
+        graphics.setMode('high');
+        const setGraphics = vi.spyOn(Home3dScene.prototype, 'setGraphics');
+        const setLimits = vi.spyOn(Home3dScene.prototype, 'setLimits');
+        const { fixture } = view(true);
+        await render(fixture);
+        const scene = () => (fixture.componentInstance as unknown as { scene: Home3dScene | null }).scene!;
+        // Opened at the store's row: High's desktop models and its shadow map.
+        expect(scene().graphicsState()).toMatchObject({ quality: 'full', modelTier: 'desktop', shadowMapSize: graphicsPreset('high').shadowMapSize });
+        setGraphics.mockClear();
+        setLimits.mockClear();
+
+        graphics.setMode('low');
+        fixture.detectChanges();
+        expect(setGraphics).toHaveBeenLastCalledWith(graphicsPreset('low'));
+        expect(scene().graphicsState()).toMatchObject({ quality: 'light', modelTier: 'phone', shadowMapSize: 0 });
+
+        graphics.setControl('shadowMapSize', 4096);
+        fixture.detectChanges();
+        expect(scene().graphicsState()).toMatchObject({ modelTier: 'phone', shadowMapSize: 4096 });
+
+        graphics.setLimit('devicePixelRatioCap', 1);
+        fixture.detectChanges();
+        expect(setLimits).toHaveBeenLastCalledWith(expect.objectContaining({ devicePixelRatioCap: 1 }));
+        expect(scene().graphicsState().devicePixelRatioCap).toBe(1);
+        // The same scene throughout: nothing was rebuilt.
+        expect(renderer.create).toHaveBeenCalledOnce();
+        fixture.destroy();
+    });
+
+    it("tells Auto the context's GPU before the room draws: a software rasterizer opens at the software row", async () => {
+        vi.mocked((Home3dScene.prototype as unknown as { createRenderer(): THREE.WebGLRenderer }).createRenderer).mockImplementation(() => ({
+            dispose: renderer.dispose,
+            forceContextLoss: () => undefined,
+            renderLists: { dispose: () => undefined },
+            getContext: () => ({
+                getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 0x9246 }),
+                getParameter: () => 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)',
+            }),
+        }) as unknown as THREE.WebGLRenderer);
+        const graphics = TestBed.inject(GraphicsSettingsService);
+        expect(graphics.mode()).toBe('auto');
+        const { fixture } = view(true);
+        await render(fixture);
+        expect(graphics.preset()).toBe('software');
+        expect(graphics.autoVerdict()).toEqual({ preset: 'software', probed: true });
+        const scene = (fixture.componentInstance as unknown as { scene: Home3dScene | null }).scene!;
+        expect(scene.currentGraphics).toEqual(graphicsPreset('software'));
+        expect(scene.graphicsState()).toMatchObject({ quality: 'light', modelTier: 'phone', shadowMapSize: 0 });
+        fixture.destroy();
     });
 
     it('walk mode draws the room the scene draws — a visitor\'s is the host\'s — and the editor draws its own', async () => {
