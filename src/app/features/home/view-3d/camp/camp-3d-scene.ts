@@ -22,13 +22,16 @@ import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-texture
 import { aimBillboardRim, PmdBillboard, type BillboardRim } from '../../../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../../shared/lib/three/pmd-model-library';
 import { PmdSpriteSheets } from '../../../../shared/lib/three/pmd-sprite-sheets';
+import { particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { StageSetCamera, type StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
 import { webglGpuRenderer } from '../../../../shared/lib/three/three-stage';
 import type { ThreeQualityBench } from '../../../../shared/lib/three/three-quality.service';
 import type { Home3dArt, Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
+import { home3dRingRocks } from '../home/home-3d-effects';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
+import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import { CampGrass } from './camp-3d-grass';
 import { buildCampGround, type CampGround, type CampGroundOptions } from './camp-3d-ground';
@@ -97,6 +100,23 @@ export interface Camp3dSceneOptions {
      * (`ModelPrefetchService`). The library is the scene's, disposed with it.
      */
     readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl' | 'tier' | 'textureSupport'>;
+    /**
+     * The 2D particle manifest's row for a short key, resolved as the 2D
+     * plot resolves it (`ParticleLoaderService.sheet`), or null: a
+     * watering's drops and splash play those sheets. Absent, or null for a
+     * key, that sheet plays nothing and raises nothing.
+     */
+    readonly particleSheet?: (shortKey: string) => ParticleFlipbookSheet | null;
+}
+
+/** What the yard's effects draw now (`Camp3dScene.effects`): for a spec and the probe. */
+export interface Camp3dEffectsState {
+    /** The yard pieces a ring is rocking, by instance id. */
+    readonly rocking: readonly string[];
+    /** Is the dig-up target's outline drawn? */
+    readonly dig: boolean;
+    /** How many drops and splashes drew last frame. */
+    readonly water: { readonly drops: number; readonly splashes: number };
 }
 
 /**
@@ -299,6 +319,12 @@ export class Camp3dScene {
     }>();
     /** Scratch for `plotToCanvas`. */
     private readonly projected = new THREE.Vector3();
+    /** This draw's rung pieces (`home3dRingRocks`): scratch, handed to the props. */
+    private readonly rocks = new Map<string, number>();
+    /** The dig-up carry's target, on the ground under the actors. */
+    private readonly digOutline: Camp3dDigOutline;
+    /** A watering's drops and splash, the 2D sheets. */
+    private readonly water: Camp3dWater;
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly options: Camp3dSceneOptions) {
         this.reducedMotion = options.reducedMotion ?? false;
@@ -379,6 +405,15 @@ export class Camp3dScene {
             // The actors' contact shadows: one draw for the whole party, laid every draw.
             const actorShadows = this.actors.shadowGroup;
             if (actorShadows) this.scene.add(actorShadows);
+            // What the 2D plot plays over the yard: nothing drawn until it plays.
+            this.digOutline = new Camp3dDigOutline(this.field);
+            built.push(this.digOutline);
+            this.water = new Camp3dWater(this.field, {
+                sheet: key => options.particleSheet?.(key) ?? null,
+                texture: sheet => this.textures.image(particleSheetPath(sheet)),
+            });
+            built.push(this.water);
+            this.scene.add(this.digOutline.mesh, this.water.group);
 
             this.props = this.buildProps(this.facts, options.gardenDay);
             built.push(this.props);
@@ -551,6 +586,15 @@ export class Camp3dScene {
         this.stageCamera.setReducedMotion(on);
     }
 
+    /** The ring's rock, the dig outline and the watering, as drawn now. */
+    effects(): Camp3dEffectsState {
+        return {
+            rocking: this.disposed ? [] : this.props.rockingPieces(),
+            dig: this.digOutline.mesh.visible,
+            water: this.water.playing(),
+        };
+    }
+
     frameCount(): number {
         return this.frames;
     }
@@ -644,6 +688,8 @@ export class Camp3dScene {
         this.snowfall?.dispose();
         this.clouds?.dispose();
         this.lamps.dispose();
+        this.digOutline.dispose();
+        this.water.dispose();
         this.ground.dispose();
         this.look.dispose();
         this.post?.dispose();
@@ -679,6 +725,8 @@ export class Camp3dScene {
             ...this.actors.billboards().map(entry => entry.billboard.mesh),
             ...(this.actors.shadowMesh ? [this.actors.shadowMesh] : []),
             this.lamps.glowMesh,
+            this.digOutline.mesh,
+            ...this.water.meshes(),
         ];
     }
 
@@ -975,6 +1023,17 @@ export class Camp3dScene {
         // Cards face the view plane, at the camera's yaw (doc 56 §4).
         this.props.faceView(pose.az);
         this.shownProps?.faceView(pose.az);
+        // A rung bell rocks about its feet across the screen (no rock under
+        // Reduce Motion), on the props on screen too while a restaged yard
+        // waits on its models.
+        const rocks = home3dRingRocks(frame?.effects, nowMs, this.reducedMotion, this.rocks);
+        this.props.setRocks(rocks, pose.az);
+        if (this.shownProps && this.shownProps !== this.props) this.shownProps.setRocks(rocks, pose.az);
+        // The dig-up carry's target, on the ground; a watering's drops and
+        // splash, graded by the camp's light as the snow is.
+        this.digOutline.set(frame?.dig);
+        this.water.sync(frame?.effects);
+        this.water.step(nowMs, this.tint);
         this.actors.sync(actors, this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;

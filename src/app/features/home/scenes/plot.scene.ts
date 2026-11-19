@@ -204,6 +204,7 @@ import {
     gardenRefusalKey,
 } from '../lib/garden-verbs';
 import type { FlowerVerb } from '../lib/garden-verbs';
+import { WATERING, WATERING_SPAN_MS, wateringPlays } from '../lib/watering';
 import { GardenService, isFlowerPlacement } from '../services/garden.service';
 import type { GardenRollReport, GardenToolResult, WaterRefusal } from '../services/garden.service';
 import { CampPickupsService } from '../services/camp-pickups.service';
@@ -304,26 +305,6 @@ const RESIDENT_WANDER_MS = 4200;
  */
 const INTERIOR_DOOR_GUARD_MS = 400;
 const STAND_UP_GRACE_MS = 250;
-
-/**
- * The watering sequence (doc 31 §2.1: "`Water_Spout_Drop` ×3 then
- * `Water_Spout_Splash` through the particle event; a watered bloom shows an
- * `Aqua_Ring` frame-0 glint until the day rolls").
- *
- * Short keys, resolved through `ParticleLoaderService.resolveParticleKey` —
- * never spelled with a `.None`/`.Dir8` suffix here, because the suffix is a
- * fact about how the dump cut that sheet and a wrong guess is a watering that
- * silently plays nothing (the same rule `room-effects.config.ts` states).
- */
-const WATER_DROP_PARTICLE = 'Water_Spout_Drop';
-const WATER_SPLASH_PARTICLE = 'Water_Spout_Splash';
-const GLINT_PARTICLE = 'Aqua_Ring';
-const WATER_DROPS = 3;
-/** Gap between drops, and how long the splash is given before the line. */
-const WATER_DROP_GAP_MS = 130;
-const WATER_SPLASH_MS = 260;
-/** The whole drops-and-splash span, as the 3D frames list a watering. */
-const WATER_SPAN_MS = WATER_DROPS * WATER_DROP_GAP_MS + WATER_SPLASH_MS;
 
 /** Each refusal's line — the union is exhaustive, so none can ship mute. */
 const WATER_REFUSAL_KEYS: Record<WaterRefusal, string> = {
@@ -1962,7 +1943,7 @@ export class PlotScene extends DistrictScene {
     private async loadGlintArt(): Promise<void> {
         const visit = this.stagingGeneration;
         if (this.glintArt) return;
-        const key = this.particles.resolveParticleKey(GLINT_PARTICLE);
+        const key = this.particles.resolveParticleKey(WATERING.glintParticle);
         if (!key) return;
         if (!(await this.particles.ensureLoadedSafe(this, key))) return;
         if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
@@ -2392,30 +2373,27 @@ export class PlotScene extends DistrictScene {
      * is bounded by its own timers rather than by the animations completing.
      *
      * The 3D frames list it as one `water` effect on the piece for the whole
-     * drops-and-splash span (`WATER_SPAN_MS`), whichever sheets resolved:
+     * drops-and-splash span (`WATERING_SPAN_MS`), whichever sheets resolved:
      * a view draws its own drops.
      */
     private async playWateringVfx(instanceId: string, worldX: number, worldY: number): Promise<void> {
-        this.startWalkEffect('water', instanceId, { x: worldX, y: worldY }, WATER_SPAN_MS);
-        const drop = this.particles.resolveParticleKey(WATER_DROP_PARTICLE);
-        const splash = this.particles.resolveParticleKey(WATER_SPLASH_PARTICLE);
-        if (drop) {
-            for (let index = 0; index < WATER_DROPS; index++) {
-                if (!this.scene.isActive()) return;
-                // Spread across the piece so it reads as pouring over a bed
-                // rather than dripping on one point.
-                void this.particles.playOnceAt(
-                    this,
-                    drop,
-                    worldX + (index - 1) * 5,
-                    worldY - 10 - index * 2,
-                );
-                await this.wait(WATER_DROP_GAP_MS);
+        this.startWalkEffect('water', instanceId, { x: worldX, y: worldY }, WATERING_SPAN_MS);
+        const drop = this.particles.resolveParticleKey(WATERING.dropParticle);
+        const splash = this.particles.resolveParticleKey(WATERING.splashParticle);
+        // The shared timeline (`wateringPlays`), which the camp's 3D view
+        // plays again from the frame: each play waits out its own start.
+        let elapsedMs = 0;
+        for (const play of wateringPlays(!!drop)) {
+            if (play.atMs > elapsedMs) {
+                await this.wait(play.atMs - elapsedMs);
+                elapsedMs = play.atMs;
             }
+            if (!this.scene.isActive()) return;
+            const key = play.sheet === 'drop' ? drop : splash;
+            if (key) void this.particles.playOnceAt(this, key, worldX + play.dx, worldY + play.dy);
         }
-        if (!this.scene.isActive()) return;
-        if (splash) void this.particles.playOnceAt(this, splash, worldX, worldY);
-        await this.wait(WATER_SPLASH_MS);
+        // The splash is the last play: it is given its own span before the line.
+        await this.wait(WATERING.splashMs);
     }
 
     /**

@@ -362,6 +362,15 @@ export class Camp3dProps {
      * library's.
      */
     private readonly petals = new Map<string, THREE.Material>();
+    /** Each yard piece's placeholder kind (`Home3dPiece['kind']`): which way a ring rocks it (`setRocks`). */
+    private readonly pieceKinds = new Map<THREE.Mesh, Home3dPiece['kind']>();
+    /** The pieces rocking last draw (`setRocks`), by instance id: a ring that ends sets its piece back at rest. */
+    private readonly rocking = new Set<string>();
+    /** A rocking model's turn at rest (its heading), restored when its ring ends. */
+    private readonly modelRest = new Map<THREE.Object3D, THREE.Quaternion>();
+    /** Scratch: the axis a rock turns about, towards the lens on the plan, and the turn about it. */
+    private readonly rockAxis = new THREE.Vector3();
+    private readonly rockTurn = new THREE.Quaternion();
     /** The flower models in the wind: each head about its pivot, a sprout about its feet (`CampFlowerSway`). */
     private readonly flowerSway = new CampFlowerSway();
     private readonly petalsMaterial: PetalsMaterialSource = (source, tint) => {
@@ -406,6 +415,7 @@ export class Camp3dProps {
             // all night (owner 2026-11-10, the wood stack).
             const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, options.sheets), textures, alive, { lit: true });
             if (flower) this.dressFlower(mesh, flower);
+            this.pieceKinds.set(mesh, piece.kind);
             if (piece.kind === 'card' || piece.kind === 'turnaround') {
                 liftCardNormals(mesh.geometry);
                 this.standCard(mesh);
@@ -531,6 +541,65 @@ export class Camp3dProps {
     /** Turn every card and the sign to the view plane, at the camera's yaw (the room's `faceView`). */
     faceView(yaw: number): void {
         for (const mesh of this.cards) mesh.rotation.y = yaw;
+    }
+
+    /**
+     * Rock these yard pieces this draw (a rung bell, `home3dRingRocks`):
+     * radians clockwise on screen, by instance id, each about its own feet,
+     * and every piece that rocked last draw and is not listed now set back
+     * at rest: the room's rule (`Home3dRoom.setRocks`). A card turns in its
+     * own plane (it already faces the view plane, `faceView`); a box and a
+     * piece's model turn about the axis towards the lens on the plan, at the
+     * camera's `yaw`, through its feet on the ground (a model's footprint
+     * centre), after the model's own heading. Either way the piece leans
+     * across the screen, as the 2D sprite does about its origin. Call it
+     * after `faceView`, every draw; a floor decal never rocks.
+     */
+    setRocks(rocks: ReadonlyMap<string, number>, yaw: number): void {
+        if (this.disposed || (rocks.size === 0 && this.rocking.size === 0)) return;
+        this.rockAxis.set(Math.sin(yaw), 0, Math.cos(yaw));
+        for (const id of this.rocking) if (!rocks.has(id)) this.rockPiece(id, 0);
+        this.rocking.clear();
+        for (const [id, angle] of rocks) {
+            if (this.rockPiece(id, angle)) this.rocking.add(id);
+        }
+    }
+
+    /** The yard pieces rocking now, in the save's order: for a spec and the probe. */
+    rockingPieces(): string[] {
+        const order = [...this.pieceKinds.keys()].map(mesh => mesh.userData['instanceId'] as string);
+        return order.filter(id => this.rocking.has(id));
+    }
+
+    /** One piece's rock, radians clockwise on screen: its placeholder or its model, whichever stands. False when the yard has no such piece. */
+    private rockPiece(instanceId: string, angle: number): boolean {
+        const turn = -angle || 0;
+        let found = false;
+        for (const mesh of this.pieces) {
+            if (mesh.userData['instanceId'] !== instanceId) continue;
+            const kind = this.pieceKinds.get(mesh);
+            // A card's local z is the view axis once `faceView` turned it.
+            if (kind === 'card' || kind === 'turnaround') mesh.rotation.z = turn;
+            else if (kind === 'box') mesh.quaternion.setFromAxisAngle(this.rockAxis, turn);
+            else continue;
+            found = true;
+        }
+        for (const model of this.models) {
+            if (model.userData['yardPiece'] !== true || model.userData['instanceId'] !== instanceId) continue;
+            found = true;
+            let rest = this.modelRest.get(model);
+            if (!rest) {
+                rest = model.quaternion.clone();
+                this.modelRest.set(model, rest);
+            }
+            if (turn === 0) {
+                model.quaternion.copy(rest);
+                this.modelRest.delete(model);
+            } else {
+                model.quaternion.copy(this.rockTurn.setFromAxisAngle(this.rockAxis, turn)).multiply(rest);
+            }
+        }
+        return found;
     }
 
     /**
@@ -766,6 +835,9 @@ export class Camp3dProps {
         for (const material of this.petals.values()) material.dispose();
         this.petals.clear();
         this.flowerSway.clear();
+        this.pieceKinds.clear();
+        this.rocking.clear();
+        this.modelRest.clear();
         for (const fire of this.fires) fire.dispose();
         this.fires.length = 0;
         disposeObject(this.group);
@@ -875,6 +947,7 @@ export class Camp3dProps {
     private takeDown(object: THREE.Object3D): void {
         if (this.models.delete(object)) {
             this.slots.delete(object);
+            this.modelRest.delete(object);
             this.flowerSway.remove(object);
             object.removeFromParent();
             return;

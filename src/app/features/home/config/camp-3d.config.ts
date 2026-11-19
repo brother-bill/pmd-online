@@ -74,6 +74,25 @@ export const CAMP_3D = {
         pickupStandIn: { px: 10, colour: 0x9a6b3f },
     },
     /**
+     * What the 2D plot plays over the yard, played again in 3D
+     * (`camp-3d-effects.ts`, the camp parity ticket after the frame
+     * contract #1532). Presentation only.
+     *
+     *  - `digLinePx`: the dig-up target's outline, painting px wide (the
+     *    room's `HOME_3D.effects.digLinePx`: 2D strokes it 1 px, 1.5 holds
+     *    it as a line at the 3D distance), at `digOpacity`, the 2D stroke's
+     *    0.95. It lies `digLift` over the ground: over a floor decal
+     *    (`HOME_3D.floorLift.rug`, 0.004) and under the contact shadows
+     *    (`view.shadowLift`, 0.006), so whoever stands on it stands over it.
+     *    Each bar is cut every `digStepPx` along its length (the heightmap's
+     *    texel), so it follows the ground wherever the yard is not flat.
+     *  - `waterOpacity`: the drops and the splash, as the 2D sprites draw
+     *    them (no alpha of their own). Each sheet's frame rests on the ground
+     *    under its spot: its centre half a frame over it, then 2D's own lift
+     *    above the splash point for a drop (`wateringPlays`'s `dy`).
+     */
+    effects: { digLinePx: 1.5, digOpacity: 0.95, digLift: 0.005, digStepPx: 8, waterOpacity: 1 },
+    /**
      * The camp's camera (`StageSetCamera`, owner 2026-11-04: "the camera can
      * be positioned better"): the slice's hero shots, lower and closer than
      * the stage set's default, framing the walker with the tent and the
