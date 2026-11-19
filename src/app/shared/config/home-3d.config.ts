@@ -109,8 +109,24 @@ export const HOME_3D = {
     actorRetryMs: 2000,
     /** The camera's pivot, above the floor's centre. */
     pivotRise: 0.35,
-    /** Floor decals sit just over the floor, rugs over floor pieces. */
-    floorLift: { floor: 0.002, rug: 0.004, shadow: 0.006 },
+    /**
+     * Floor decals sit just over the floor, rugs over floor pieces, the
+     * dig-up target's outline over the rugs and under the contact shadows.
+     */
+    floorLift: { floor: 0.002, rug: 0.004, dig: 0.005, shadow: 0.006 },
+    /**
+     * The room's one-shot effects and its ambience, as the 2D room plays
+     * them (the 3D parity tickets):
+     *
+     *  - `digLinePx`: the dig-up target's outline, sheet px wide (one sheet px
+     *    is `cellWorld / CELL_PX`): 2D strokes it 1 px; 1.5 holds it as a
+     *    line rather than a hairline at the 3D room's distance. Drawn at
+     *    `digOpacity`, the 2D stroke's 0.95.
+     *  - `ambienceRise`: how high over its floor cell an emitter's centre
+     *    hangs, so a sheet's frame clears the floor it would cut into.
+     *    `ambienceOpacity` is the 2D sprite's 0.85.
+     */
+    effects: { digLinePx: 1.5, digOpacity: 0.95, ambienceRise: 0.35, ambienceOpacity: 0.85 },
     /** Wall decals sit just proud of the wall face. */
     wallDecalOffset: 0.004,
     /**

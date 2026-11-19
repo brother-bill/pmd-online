@@ -325,6 +325,10 @@ export class Home3dRoom {
     private readonly seeThrough = new Set<string>();
     /** The models standing for pieces (`syncModels`), by `home3dModelKey`. */
     private readonly models = new Map<string, ModelVisual>();
+    /** The pieces rocking last draw (`setRocks`), by instance id: a ring that ends sets its piece back at rest. */
+    private readonly rocking = new Set<string>();
+    /** Scratch: the axis a rock turns about, towards the lens on the plan. */
+    private readonly rockAxis = new THREE.Vector3();
     /** A room's cutaway dressing: walls' beam, slab, window and shaft. Never the yard's. */
     private diorama: Home3dDiorama | null = null;
     /** The authored house's paired facade, when the yard stands one. */
@@ -550,6 +554,33 @@ export class Home3dRoom {
     }
 
     /**
+     * Rock these pieces this draw (a rung bell, `home3dRingRocks`): radians
+     * clockwise on screen, by instance id, each about its own feet, and
+     * every piece that rocked last draw and is not listed now back at rest.
+     * A card or a turnaround turns in its own plane (it already faces the
+     * view plane, `faceView`); a box and a piece's model turn about the
+     * axis towards the lens on the plan, at the camera's `yaw`, through the
+     * footprint's centre on the floor: either way the piece leans across
+     * the screen, as the 2D sprite does about its origin. Call it after
+     * `faceView`, every draw; floor and wall decals never rock.
+     */
+    setRocks(rocks: ReadonlyMap<string, number>, yaw: number): void {
+        if (this.disposed || (rocks.size === 0 && this.rocking.size === 0)) return;
+        this.rockAxis.set(Math.sin(yaw), 0, Math.cos(yaw));
+        for (const id of this.rocking) if (!rocks.has(id)) this.rockPiece(id, 0);
+        this.rocking.clear();
+        for (const [id, angle] of rocks) {
+            this.rockPiece(id, angle);
+            this.rocking.add(id);
+        }
+    }
+
+    /** The pieces rocking now, in placement order: for a spec and the probe. */
+    rockingPieces(): string[] {
+        return this.instanceIds().filter(id => this.rocking.has(id));
+    }
+
+    /**
      * The colour of the town's light, for what is still drawn unlit: the
      * slot's sign (a multiply, the way the 2D plot grades its actors) and
      * the authored house's paired facade. The pieces are lit, so the yard's
@@ -613,6 +644,7 @@ export class Home3dRoom {
         for (const texture of this.occlusion) texture.dispose();
         this.occlusion.length = 0;
         this.cards.length = 0;
+        this.rocking.clear();
         this.pieces.clear();
         this.standing = null;
         this.house = null;
@@ -794,6 +826,19 @@ export class Home3dRoom {
         for (const visual of this.pieces.values()) {
             if (visual.piece.instanceId !== instanceId) continue;
             (visual.mesh.material as THREE.Material).visible = !modelled;
+        }
+    }
+
+    /** One piece's rock, radians clockwise on screen: its card, box and model, whichever are drawn. */
+    private rockPiece(instanceId: string, angle: number): void {
+        for (const { piece, mesh } of this.pieces.values()) {
+            if (piece.instanceId !== instanceId) continue;
+            // A card's local z is the view axis once `faceView` turned it.
+            if (piece.kind === 'card' || piece.kind === 'turnaround') mesh.rotation.z = -angle || 0;
+            else if (piece.kind === 'box') mesh.quaternion.setFromAxisAngle(this.rockAxis, -angle || 0);
+        }
+        for (const visual of this.models.values()) {
+            if (visual.spot.instanceId === instanceId) visual.holder?.quaternion.setFromAxisAngle(this.rockAxis, -angle || 0);
         }
     }
 

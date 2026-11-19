@@ -77,6 +77,13 @@ export function gardenRefusalKey(reason: GardenToolRefusal): string {
 }
 
 /**
+ * The gold of the outline round the cells a carried flower would be planted
+ * on: the 2D scene's rectangle (`PlotScene.updateDigPrompt`) and the 3D
+ * room's (`Home3dDigOutline`) are both drawn in it.
+ */
+export const DIG_MARKER_COLOUR = 0xffe27a;
+
+/**
  * Where a dug-up flower would be set down: the bed's anchor (top-left cell)
  * so that its footprint lies on the cell in FRONT of the walker, in the
  * direction they face, and reaches away from them. Centred across the
