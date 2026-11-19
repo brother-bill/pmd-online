@@ -1,8 +1,8 @@
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { swatchEffects } from '../../../shared/config/swatch-registry';
-import { ROOM_EFFECT_FIELDS, type RoomEffects } from '../../../shared/config/room-effects.config';
+import { AMBIENCE_EMITTERS, ROOM_EFFECT_FIELDS, type RoomEffects } from '../../../shared/config/room-effects.config';
 import { setEffects } from './furniture-sets';
-import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import type { Cell, PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * What a room DOES, resolved from what is in it (design doc 31 §2.2, D3).
@@ -93,4 +93,23 @@ export function resolveRoomEffects(room: RoomLayout | undefined): RoomEffects {
 /** True when two resolutions are the same — the scene's "did anything change". */
 export function sameRoomEffects(a: RoomEffects, b: RoomEffects): boolean {
     return ROOM_EFFECT_FIELDS.every(field => a[field] === b[field]);
+}
+
+/**
+ * The cells a room's ambience emitters stand on (doc 31 §2.2), one per
+ * `AMBIENCE_EMITTERS`: a deterministic lattice, not a scatter. Two coprime
+ * strides walk the room's width and its floor rows (row 0 is the wall), so
+ * the owner and a visitor see petals in the same places, a redraw never
+ * teleports them, and the 2D room (`PlotScene.applyRoomAmbience`) and the 3D
+ * one (`Home3dScene`) stand them on the same cells.
+ */
+export function ambienceEmitterCells(room: Pick<RoomLayout, 'w' | 'h'>): Cell[] {
+    const cells: Cell[] = [];
+    for (let i = 0; i < AMBIENCE_EMITTERS; i++) {
+        cells.push({
+            x: (i * 3 + 1) % Math.max(1, room.w),
+            y: 1 + (i * 5) % Math.max(1, room.h - 1),
+        });
+    }
+    return cells;
 }

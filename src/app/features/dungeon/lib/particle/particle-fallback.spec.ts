@@ -300,3 +300,21 @@ describe('the fallback reaches the renderer', () => {
         expect(hits[0].fallbackKey).toBe('Ember.None');
     });
 });
+
+describe('ParticleLoaderService.sheet — the manifest row a 3D view plays', () => {
+    beforeEach(() => TestBed.configureTestingModule({}));
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('resolves a short key as resolveParticleKey does, and hands back its row', () => {
+        const service = loaderWith(['Light_Ball_Yellow.None', 'Petal_Dance_Flower_Pink.None']);
+        expect(service.sheet('Light_Ball_Yellow')?.key).toBe('Light_Ball_Yellow.None');
+        expect(service.sheet('Petal_Dance_Flower_Pink')?.image).toBe('Petal_Dance_Flower_Pink.None.png');
+    });
+
+    it('is null for a sheet the manifest lacks, and before the manifest is in', () => {
+        expect(loaderWith(['Light_Ball_Yellow.None']).sheet('Snow')).toBeNull();
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({});
+        expect(TestBed.inject(ParticleLoaderService).sheet('Light_Ball_Yellow')).toBeNull();
+    });
+});
