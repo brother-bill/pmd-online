@@ -1,4 +1,4 @@
-import type { KeeperLine, KeeperSceneSpec } from './keeper-scene';
+import type { KeeperBeat, KeeperLine, KeeperSceneSpec } from './keeper-scene';
 import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes.act2';
 
 /**
@@ -33,24 +33,60 @@ const narrator = (key: string): KeeperLine => ({ who: 'narrator', key });
 /** The plain gift line on a revisit, as Acts 1 and 2. */
 const REVISIT_REWARD = { money: 1000, key: 'story.keeper.reward.revisit' };
 
+/**
+ * The hero and the Partner turn to the Keeper: where a staged block opens,
+ * since the outro finds them wherever the fight left them.
+ */
+const LEADS_FACE_KEEPER: KeeperBeat[] = [
+    { face: 'hero', to: 'keeper' },
+    { face: 'partner', to: 'keeper' },
+];
+
+/**
+ * The key Keepers' staging (`KeeperStagingDirection`). The arena is
+ * `buildBossArena`'s fixed room, so in offsets from the Keeper's tile the
+ * hero's walk-in stands at (0, 4) and the Partner's flank at (-1, 5)
+ * (`bossCutsceneCenter`, `bossCutsceneFlanks`). `keeper-scenes.act3.spec.ts`
+ * holds these tiles to that geometry.
+ */
+export const ACT3_STAGING = {
+    /** Arceus steps forward to ask the vow: two tiles, one short of the hero. */
+    arceusStep: { x: 0, y: 2 },
+    /** Darkrai drifts at the Partner on its threat. */
+    darkraiDrift: { x: -1, y: 2 },
+    /** …and the hero steps between them, on the Partner's column. */
+    heroBetween: { x: -1, y: 3 },
+    /** The tower's stopped second (doc 13 §11): every clock holds for one, ms. */
+    dialgaStoppedMs: 1000,
+} as const;
+
 // ─── Dialga, Temporal Tower (A3-1b, key scene) ───
 
 export const DIALGA_FIRST: KeeperSceneSpec = {
     mood: 'loud',
     intro: [
+        ...LEADS_FACE_KEEPER,
         narrator('story.keeper.dialga.first.intro.0'),
         k('story.keeper.dialga.first.intro.1', 'Angry'),
         k('story.keeper.dialga.first.intro.2'),
+        { emote: 'hero', glyph: '…' },
         hero('story.keeper.dialga.first.intro.3'),
+        { face: 'keeper', to: 'hero' },
         k('story.keeper.dialga.first.intro.4', 'Happy'),
         k('story.keeper.dialga.first.intro.5'),
+        // "(to the rattling shelf, quieter)": it pulls east, toward Palkia.
+        { face: 'keeper', to: 'right' },
         k('story.keeper.dialga.first.intro.6', 'Sad'),
         k('story.keeper.dialga.first.intro.7', 'Angry'),
     ],
-    challenge: [k('story.keeper.dialga.first.challenge.1', 'Determined')],
+    challenge: [{ face: 'keeper', to: 'hero' }, k('story.keeper.dialga.first.challenge.1', 'Determined')],
     outro: [
+        ...LEADS_FACE_KEEPER,
         // The custom beat (doc 13 §11): the whole tower's ticking stops for
-        // one second on the last hit, then resumes, in time.
+        // one second on the last hit, then resumes, in time. The scene's one
+        // move: a flash, and that second held with no box, before it is told.
+        { flash: 1 },
+        { pause: ACT3_STAGING.dialgaStoppedMs },
         narrator('story.keeper.dialga.first.outro.0'),
         k('story.keeper.dialga.first.outro.1'),
     ],
@@ -297,15 +333,24 @@ export const CRESSELIA_REVISIT: KeeperSceneSpec = {
 export const DARKRAI_FIRST: KeeperSceneSpec = {
     mood: 'solemn',
     intro: [
+        ...LEADS_FACE_KEEPER,
         k('story.keeper.darkrai.first.intro.1', 'Angry'),
+        { emote: 'hero', glyph: '…' },
         hero('story.keeper.darkrai.first.intro.2'),
+        { face: 'keeper', to: 'hero' },
         k('story.keeper.darkrai.first.intro.3'),
+        { emote: 'partner', glyph: '!' },
         partner('story.keeper.darkrai.first.intro.4', 'Determined'),
+        { face: 'keeper', to: 'partner' },
         k('story.keeper.darkrai.first.intro.5'),
         k('story.keeper.darkrai.first.intro.6'),
         k('story.keeper.darkrai.first.intro.7'),
+        // "(looking away)": the town in the hills.
+        { face: 'keeper', to: 'left' },
         k('story.keeper.darkrai.first.intro.8', 'Sad'),
+        { emote: 'partner', glyph: '…' },
         partner('story.keeper.darkrai.first.intro.9', 'Sad'),
+        { face: 'keeper', to: 'partner' },
         k('story.keeper.darkrai.first.intro.10'),
     ],
     choice: {
@@ -316,8 +361,18 @@ export const DARKRAI_FIRST: KeeperSceneSpec = {
         // Darkrai answers after the fight (`outro`, by verdict).
         replies: { condemn: [], concede: [] },
     },
-    challenge: [k('story.keeper.darkrai.first.challenge.1', 'Angry')],
+    challenge: [
+        // The scene's one move: Darkrai drifts at the Partner on its threat,
+        // and the hero steps between them.
+        { face: 'keeper', to: 'partner' },
+        { walk: 'keeper', to: ACT3_STAGING.darkraiDrift },
+        k('story.keeper.darkrai.first.challenge.1', 'Angry'),
+        { emote: 'hero', glyph: '!' },
+        { walk: 'hero', to: ACT3_STAGING.heroBetween },
+        { face: 'hero', to: 'keeper' },
+    ],
     outro: [
+        ...LEADS_FACE_KEEPER,
         {
             when: { choice: DARKRAI_VERDICT_CHOICE_ID, is: 'concede' },
             lines: [k('story.keeper.darkrai.first.outro.concede', 'Sad')],
@@ -340,17 +395,22 @@ export const DARKRAI_REVISIT: KeeperSceneSpec = {
 export const ARCEUS_FIRST: KeeperSceneSpec = {
     mood: 'calm',
     intro: [
+        ...LEADS_FACE_KEEPER,
         k('story.keeper.arceus.first.intro.1', 'Happy'),
         k('story.keeper.arceus.first.intro.2'),
         // The sky of wells (doc 70 §14 item 12) is not built: told, not shown.
         narrator('story.keeper.arceus.first.intro.3'),
         k('story.keeper.arceus.first.intro.4', 'Happy'),
         k('story.keeper.arceus.first.intro.5'),
+        { emote: 'hero', glyph: '?' },
         hero('story.keeper.arceus.first.intro.6'),
+        { face: 'keeper', to: 'hero' },
         k('story.keeper.arceus.first.intro.7', 'Joyous'),
         k('story.keeper.arceus.first.intro.8'),
         k('story.keeper.arceus.first.intro.9', 'Happy'),
         k('story.keeper.arceus.first.intro.10'),
+        // The scene's one move: Arceus steps forward to ask the vow.
+        { walk: 'keeper', to: ACT3_STAGING.arceusStep },
     ],
     choice: {
         id: SECOND_VOW_CHOICE_ID,
@@ -359,13 +419,18 @@ export const ARCEUS_FIRST: KeeperSceneSpec = {
         options: SECOND_VOW_OPTIONS,
         // The Partner's line is doc 13's, kept whole; only its lead-in reads the vow.
         replies: {
-            answered: [partner('story.keeper.arceus.first.vow.answered.1', 'Determined')],
-            both: [partner('story.keeper.arceus.first.vow.both.1', 'Happy')],
-            look: [partner('story.keeper.arceus.first.vow.look.1', 'Surprised')],
+            answered: [{ emote: 'partner', glyph: '?' }, partner('story.keeper.arceus.first.vow.answered.1', 'Determined')],
+            both: [{ emote: 'partner', glyph: '♪' }, partner('story.keeper.arceus.first.vow.both.1', 'Happy')],
+            look: [{ emote: 'partner', glyph: '!' }, partner('story.keeper.arceus.first.vow.look.1', 'Surprised')],
         },
     },
-    challenge: [k('story.keeper.arceus.first.challenge.1', 'Joyous'), k('story.keeper.arceus.first.challenge.2')],
-    outro: [k('story.keeper.arceus.first.outro.1', 'Happy'), narrator('story.keeper.arceus.first.outro.2')],
+    // "(delighted) There.": it answers the Partner.
+    challenge: [
+        { face: 'keeper', to: 'partner' },
+        k('story.keeper.arceus.first.challenge.1', 'Joyous'),
+        k('story.keeper.arceus.first.challenge.2'),
+    ],
+    outro: [...LEADS_FACE_KEEPER, k('story.keeper.arceus.first.outro.1', 'Happy'), narrator('story.keeper.arceus.first.outro.2')],
     reward: { money: 1000, key: 'story.keeper.arceus.first.reward' },
 };
 
