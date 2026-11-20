@@ -89,7 +89,10 @@ export function home3dModelSpots(room: RoomLayout, defs: Home3dDefLookup = getFu
             d: footprint.h * HOME_3D.cellWorld,
             rot: item.rot,
             heading: poseHeading(item),
-            maxH: piece.kind === 'box' ? piece.height : piece.h,
+            // The picture's height on every kind. A box's own `height` is only its front strip
+            // (the picture less its top face), which stood a low, deep piece (a pool table, a
+            // chest) at a fraction of its footprint.
+            maxH: piece.h,
             ...(flower ? { flower } : {}),
         });
     }
