@@ -2,11 +2,8 @@ import type { OnDestroy, OnInit } from '@angular/core';
 import { inject } from '@angular/core';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import type { Observable } from 'rxjs';
 import { Subject } from 'rxjs';
-import { UiOverlayAssetLoaderService } from '../../../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import { LoggerService } from '../../../../core/services/logger/logger.service';
-import { map } from 'rxjs/operators';
 import { MenuOverlayComponent } from '../../../../shared/components/menu/menu-overlay/menu-overlay.component';
 import { DREAM_BACK, DREAM_FRONT, dreamLayerBackground } from './dream-layers';
 
@@ -159,20 +156,12 @@ import { DREAM_BACK, DREAM_FRONT, dreamLayerBackground } from './dream-layers';
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PersonalityQuizOverlayComponent implements OnInit, OnDestroy {
-    private uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
     private readonly logger = inject(LoggerService);
 
     private destroy$ = new Subject<void>();
-    borderStyle$: Observable<string | null>;
     /** Drawn in code (`dream-layers.ts`), not fetched. */
     readonly dreamBackBgUrl = dreamLayerBackground(DREAM_BACK);
     readonly dreamFrontBgUrl = dreamLayerBackground(DREAM_FRONT);
-
-    constructor() {
-        this.borderStyle$ = this.uiOverlayAssetLoaderService.borderState$.pipe(
-            map(state => state.style),
-        );
-    }
 
     ngOnInit() {
         this.logger.debug('PersonalityQuizOverlayComponent initialized');
