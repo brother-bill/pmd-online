@@ -64,13 +64,21 @@ export function camp3dPieceModelId(item: PlacedItem, flower: FlowerLook | null, 
 }
 
 /**
+ * The model every friend-plot slot's sign stands as (`PlotFacts.lotSigns`):
+ * the crossroads signpost, the sign's own 2D art (`PLOT_SIGN_ART`). One file
+ * for every slot; each sign is a clone of it.
+ */
+export const CAMP_3D_LOT_SIGN_MODEL = 'sign_crossroads';
+
+/**
  * The slots worth fetching before the camp opens in 3D: the house (the
- * first of `camp3dHouseModelIds` that is shipped) and every
- * standing yard piece and crop bed, each once. A flower bed is left out: the
- * stage it shows needs today's garden day, and the view asks for it itself.
+ * first of `camp3dHouseModelIds` that is shipped), every standing yard piece
+ * and crop bed, each once, and the slot signs' model when the camp places a
+ * slot sign. A flower bed is left out: the stage it shows needs today's
+ * garden day, and the view asks for it itself.
  */
 export function camp3dPrefetchModelIds(
-    facts: Pick<PlotFacts, 'house' | 'yard'>,
+    facts: Pick<PlotFacts, 'house' | 'yard' | 'lotSigns'>,
     defs: CampFurnitureLookup = getFurnitureDef,
     registry: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY,
 ): string[] {
@@ -84,5 +92,6 @@ export function camp3dPrefetchModelIds(
         const id = camp3dPieceModelId(item, null, defs);
         if (id) ids.add(id);
     }
+    if (facts.lotSigns?.length) ids.add(CAMP_3D_LOT_SIGN_MODEL);
     return [...ids];
 }
