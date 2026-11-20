@@ -258,8 +258,8 @@ export const WORST_OATH_STAGING = {
 } as const satisfies Record<string, { dx: number; dy: number }>;
 
 /**
- * The glyph each block of A3-4c opens with, and who it is over. `words`'
- * is Ampharos's "!" as he starts the oath (over the desk's own NPC).
+ * The glyph each block of A3-4c opens with, and who it is over. On `words`
+ * it is Ampharos's "!" as he starts the oath (over the desk's own NPC).
  */
 export const WORST_OATH_GLYPHS = {
     /** Standing in a row, pleased with themselves. */
