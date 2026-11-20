@@ -147,7 +147,7 @@ import { townGhostLabel, visibleTownPeers } from './town-peers';
 import type { GhostLabelView } from './town-peers';
 import { resolveKeeperSwap } from './keeper-swap';
 import type { KeeperSwap } from './keeper-swap';
-import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
+import { angleToDir8, deltaToDir } from '../../../../shared/lib/grid/grid-util';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { RaidScheduleService } from '../../../dungeon/services/raid-schedule.service';
@@ -160,6 +160,15 @@ import type { Subscription } from 'rxjs';
 import { RosterIdentityService } from '../../../../core/services/save/roster-identity.service';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { markDistrictStage } from './district-timing';
+import {
+    ClickWalk,
+    isWalkPress,
+    pickClickTarget,
+    suppressCanvasContextMenu,
+} from '../../../../core/scenes/district-kit/click-walk';
+import type { ClickCandidate, ClickWalkEnd, ClickWalkTarget } from '../../../../core/scenes/district-kit/click-walk';
+import { WALKER_BODY_DY } from '../../../../shared/class/walker-body';
+import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 
 /** One walk-up target for the `[E]` prompt. */
 export interface DistrictPromptTarget extends MapPoint {
@@ -306,6 +315,19 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private promptStack?: OverheadStack;
     /** The prompt target the walk-up resolved this frame, or null. */
     protected nearestTarget: string | null = null;
+    /**
+     * Click (or tap) to walk (`click-walk.ts`): the walk under way, if any.
+     * One per scene object; every visit cancels the last one's. Made on
+     * first use, so a scene double built from the prototype has one too.
+     */
+    protected get clickWalk(): ClickWalk {
+        return (this.clickWalkState ??= new ClickWalk());
+    }
+    private clickWalkState?: ClickWalk;
+    /** The ground marker where a click walk ends. */
+    private clickMarker?: Phaser.GameObjects.Graphics;
+    /** Whether this map set the canvas's pointing-hand cursor (a target is under the mouse). */
+    private clickCursorShown = false;
     protected dialogBusy = false;
     protected departing = false;
     /** Drops THIS visit's Tab-menu veto — identity-checked, see the service. */
@@ -850,6 +872,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 },
             });
             this.mountChatLayer();
+            this.installClickWalk();
             // Presence: peers see us HERE, never as a ghost on another map.
             const syncPresence = () => this.syncPresence();
             this.onFrame('update', syncPresence);
@@ -1662,22 +1685,30 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected async openStation(_key: string): Promise<void> {}
 
     protected interactWithNearestStation(): void {
-        if (!this.nearestTarget || this.dialogBusy || this.cutsceneActive) return;
+        if (this.nearestTarget) this.useWalkUp(this.nearestTarget);
+    }
+
+    /**
+     * Do what `[E]` does at the walk-up `key`: the prompt's press, and a
+     * click walk's arrival (`onClickWalkEnd`). Gated the same for both.
+     */
+    protected useWalkUp(key: string): void {
+        if (this.dialogBusy || this.cutsceneActive) return;
         if (this.isUiCaptured()) return;
         // An exit's prompt leaves by it, exactly as walking into it would
         // (`leaveBy`): the same gates, the same fade.
-        const exitName = exitNameOfPromptKey(this.nearestTarget);
+        const exitName = exitNameOfPromptKey(key);
         if (exitName !== null) {
             this.leaveBy(exitName);
             return;
         }
         // An interactable's key is namespaced (`npc:` / `poi:`), so it is
         // routed here and never reaches a subclass's `openStation`.
-        if (isInteractableKey(this.nearestTarget)) {
-            void this.interactWith(this.nearestTarget);
+        if (isInteractableKey(key)) {
+            void this.interactWith(key);
             return;
         }
-        void this.openStation(this.nearestTarget);
+        void this.openStation(key);
     }
 
     // ─── interactables (district-interactables.ts) ───
@@ -2071,6 +2102,177 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.followPrompt();
     }
 
+    // ─── click to walk (click-walk.ts, owner 2026-11-20) ───
+
+    /**
+     * Whether a click or a tap on this map's canvas walks the leader. A map
+     * whose canvas presses already mean something else says no (the plot's
+     * editor, the café's chop board).
+     */
+    protected clickWalkEnabled(): boolean {
+        return true;
+    }
+
+    /**
+     * Every visit: a left or right click (or a tap) on the canvas walks.
+     * Phaser drops a scene's input listeners at its shutdown, so these are
+     * this visit's own, as `installStationInput`'s keys are.
+     */
+    protected installClickWalk(): void {
+        this.clickWalk.cancel();
+        if (!this.clickWalkEnabled() || !this.player) return;
+        this.player.autoWalk = this.clickWalk;
+        suppressCanvasContextMenu(this.game?.canvas);
+        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            if (!isWalkPress(pointer, this.game?.canvas)) return;
+            this.clickWalkTo(this.pointerWorld(pointer));
+        });
+        this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => this.updateClickCursor(pointer));
+    }
+
+    /** Where on the map a pointer is, through the world camera (not whichever camera is on top). */
+    private pointerWorld(pointer: Phaser.Input.Pointer): MapPoint {
+        const point = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        return { x: point.x, y: point.y };
+    }
+
+    /**
+     * Whether a click may start a walk now: never while a dialog, the menu,
+     * the chat or a story owns input, nor mid-departure. Keys and the stick
+     * are refused by the same gates (`HubWorldPlayer.update`).
+     */
+    protected clickWalkAllowed(): boolean {
+        return this.clickWalkEnabled() && !!this.player?.sprite && !!this.map && !!this.obstacles &&
+            !this.player.inputLocked && !this.cutsceneActive && !this.dialogBusy && !this.departing &&
+            !this.isUiCaptured();
+    }
+
+    /**
+     * A click at `at` on the map. On a walk-up (a keeper, a townsfolk, a
+     * sign, a road): walk up to it, then use it (`onClickWalkEnd`). On bare
+     * ground: walk there, round whatever is in the way, or to the nearest
+     * spot that can be stood on. Replaces a walk under way. False when the
+     * click was refused (`clickWalkAllowed`).
+     */
+    protected clickWalkTo(at: MapPoint): boolean {
+        if (!this.clickWalkAllowed()) return false;
+        const ground = this.stageGround();
+        const sprite = this.player.sprite;
+        if (!ground) return false;
+        const from = { x: sprite.x, y: sprite.y };
+        const target = this.clickTargetAt(at);
+        if (target) {
+            this.clickWalk.start(ground, from, target.point, {
+                target,
+                onEnd: end => this.onClickWalkEnd(target, end),
+            });
+            this.hideClickMarker();
+            return true;
+        }
+        const goal = this.clickWalk.start(ground, from, at, {
+            onEnd: () => this.hideClickMarker(),
+            onCancel: () => this.hideClickMarker(),
+        });
+        this.showClickMarker(goal);
+        return true;
+    }
+
+    /**
+     * The walk-up a click at `at` is on, or null for bare ground. The
+     * candidates are this map's prompt targets as they stand (a sprite is
+     * hit on its drawn box, a bodiless one near its point); a road is hit
+     * on its mouth or its marked path, and only when nothing else is.
+     */
+    protected clickTargetAt(at: MapPoint): ClickWalkTarget | null {
+        const candidates: ClickCandidate[] = this.promptTargets().map(target => ({
+            key: target.key,
+            point: { x: target.x, y: target.y },
+            box: this.walkUpBox(target.key),
+        }));
+        const hit = pickClickTarget(at, candidates);
+        if (hit || !this.exitPromptsShown()) return hit;
+        for (const sign of this.exitSignsHere) {
+            if (!inRect(at, sign.trigger) && !inRect(at, sign.path)) continue;
+            return { key: exitPromptKey(sign.name), point: exitPromptPoint(sign, at.x, at.y) };
+        }
+        return null;
+    }
+
+    /** The drawn box of a walk-up's body, when it has a visible one. */
+    private walkUpBox(key: string): ClickCandidate['box'] {
+        const sprite = (this.stationNpcs.get(key) ?? this.interactables.bodyOf(key))?.sprite;
+        if (!sprite?.visible || !sprite.active || typeof sprite.getBounds !== 'function') return null;
+        const bounds = sprite.getBounds();
+        return { left: bounds.x, top: bounds.y, right: bounds.x + bounds.width, bottom: bounds.y + bounds.height };
+    }
+
+    /**
+     * A click walk to a walk-up is over. In reach of it, and with it still
+     * offered from where the walker stands (a prompt a map hides from the
+     * wrong side of a wall stays hidden): face it and use it, as `[E]`
+     * would. Anything else leaves the walker standing where it stopped.
+     */
+    protected onClickWalkEnd(target: ClickWalkTarget, end: ClickWalkEnd): void {
+        if (end !== 'reached') return;
+        const sprite = this.player?.sprite;
+        if (!sprite) return;
+        const point = this.offeredWalkUpPoint(target.key, sprite);
+        if (!point || Math.hypot(point.x - sprite.x, point.y - sprite.y) > BALANCE.walkUpPromptRadiusPx) return;
+        if (point.x !== sprite.x || point.y !== sprite.y) {
+            this.player.face(angleToDir8(Math.atan2(point.y - sprite.y, point.x - sprite.x)));
+        }
+        this.useWalkUp(target.key);
+    }
+
+    /** Where the walk-up `key` measures from now, if this map offers it at all. */
+    private offeredWalkUpPoint(key: string, at: MapPoint): MapPoint | null {
+        const sign = this.exitSignFor(key);
+        if (sign) return this.exitPromptsShown() ? exitPromptPoint(sign, at.x, at.y) : null;
+        return this.promptTargets().find(target => target.key === key) ?? null;
+    }
+
+    /** The pointing hand over a walk-up, so a player can see it is there to click. */
+    private updateClickCursor(pointer: Phaser.Input.Pointer): void {
+        // Phaser hears the mouse move on the canvas only, so this is never over the HUD.
+        const over = this.clickWalkAllowed() && this.clickTargetAt(this.pointerWorld(pointer)) !== null;
+        if (over === this.clickCursorShown) return;
+        this.clickCursorShown = over;
+        this.input.setDefaultCursor(over ? 'pointer' : '');
+    }
+
+    /** A small ring on the ground where a click walk ends; it pulses unless motion is reduced. */
+    private showClickMarker(at: MapPoint): void {
+        this.hideClickMarker();
+        const { markerWidthPx: width, markerPulseMs } = BALANCE.clickWalk;
+        const gold = Number.parseInt(PMD_GOLD.slice(1), 16);
+        const marker = this.add.graphics().setDepth(DISTRICT_DEPTHS.exitMarker);
+        marker.fillStyle(gold, 0.3);
+        marker.fillEllipse(0, 0, width, width / 2);
+        marker.lineStyle(1, gold, 0.95);
+        marker.strokeEllipse(0, 0, width, width / 2);
+        // On the feet: the walker's feet box is centred WALKER_BODY_DY below its position.
+        marker.setPosition(at.x, at.y + WALKER_BODY_DY);
+        this.clickMarker = marker;
+        if (this.effectiveReducedMotion()) return;
+        this.tweens.add({
+            targets: marker,
+            scale: { from: 1, to: 1.35 },
+            alpha: { from: 1, to: 0.55 },
+            duration: markerPulseMs,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut',
+        });
+    }
+
+    private hideClickMarker(): void {
+        const marker = this.clickMarker;
+        if (!marker) return;
+        this.clickMarker = undefined;
+        this.tweens?.killTweensOf(marker);
+        marker.destroy();
+    }
+
     // ─── the ways out, as the player sees them (district-exit-signs.ts) ───
 
     /** Draw this visit's exits: their signs from the rects the overlaps fire on. */
@@ -2219,6 +2421,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected maybeDepart(name: string, exit: DistrictExit): void {
         if (!this.mayLeave(name)) return;
         if (!this.player?.isMoving) return;
+        // A click walk leaves only by the road it was sent to: a route that
+        // brushes another road's mouth on its way somewhere is not a walk into it.
+        if (this.clickWalk.active && this.clickWalk.targetKey !== exitPromptKey(name)) return;
         if (exit.intent && !this.player.direction.includes(exit.intent)) return;
         this.depart(exit);
     }
@@ -2814,6 +3019,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     protected override onShutdown(): void {
         this.interactableOwner = undefined;
+        this.clickWalk.cancel();
+        this.hideClickMarker();
+        if (this.clickCursorShown) this.input?.setDefaultCursor?.('');
+        this.clickCursorShown = false;
         this.releaseViewportFit?.();
         this.releaseViewportFit = undefined;
         this.baseWorldZoom = undefined;
@@ -2857,4 +3066,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.obstacles?.destroy(true, true);
         this.obstacles = undefined;
     }
+}
+
+function inRect(at: MapPoint, rect: Readonly<MapRect>): boolean {
+    return at.x >= rect.x && at.x <= rect.x + rect.w && at.y >= rect.y && at.y <= rect.y + rect.h;
 }

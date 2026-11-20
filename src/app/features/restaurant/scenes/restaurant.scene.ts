@@ -1273,6 +1273,15 @@ export class RestaurantScene extends DistrictScene {
         return super.hubMenuAllowed() && !this.kitchen;
     }
 
+    /**
+     * No click to walk in the café (`DistrictScene.clickWalkEnabled`): a
+     * press on its canvas is the kitchen board's chop swipe, and between
+     * services the room is a counter's width across.
+     */
+    protected override clickWalkEnabled(): boolean {
+        return false;
+    }
+
     // ─── the service ───
 
     /** The setup a solo quick-start sends (§3.8's `start`, with one chef). */

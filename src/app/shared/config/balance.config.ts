@@ -4458,6 +4458,40 @@ export const BALANCE = {
      */
     walkUpPromptRadiusPx: 56,
     /**
+     * Click (or tap) to walk on every outdoor map (owner 2026-11-20,
+     * `click-walk.ts`): a click on the ground paths the walker there over
+     * the map's collision; a click on a keeper, a townsfolk, a sign or a road
+     * walks up to it first and then does what `[E]` does there.
+     */
+    clickWalk: {
+        /** A corner or the end of the walk is reached within this, world px. */
+        arrivePx: 1.5,
+        /**
+         * A target walked to is used from this far off its prompt point,
+         * world px: "walk all the way to it", well inside the walk-up radius.
+         * The walk ends where the route does when the ground stops short of
+         * this, and the target is still used from anywhere in the radius.
+         */
+        interactStopPx: 26,
+        /**
+         * How far off a target's point (world px) a click still means it,
+         * for a target with no sprite to hit (a point of interest, a sign
+         * post). A sprite is hit on its own drawn box.
+         */
+        targetHitRadiusPx: 16,
+        /**
+         * A walk that has got no nearer its next corner by `stuckProgressPx`
+         * for this long ends: a body the route did not know about (a peer's
+         * ghost has none, but a keeper mid-swap can) is holding the walker.
+         */
+        stuckMs: 450,
+        stuckProgressPx: 1,
+        /** The ground marker where a click walk ends: an ellipse this wide, world px. */
+        markerWidthPx: 12,
+        /** …its pulse, ms a beat (Reduce Motion: none, it simply stands). */
+        markerPulseMs: 520,
+    },
+    /**
      * Every outdoor map's ways out, drawn and named (owner playtest
      * 2026-11-13: "I can't tell how to return to the pokemon square ... the
      * hitbox is hard to tell since its invisible"). Read by
