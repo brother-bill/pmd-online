@@ -12096,8 +12096,8 @@
       "missingRoles": [
         "modeler"
       ],
-      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Armchair_Leather.None sprite, then image-to-model v3.1), from the prompt subject: armchair upholstered in red and gold floral fabric with a high back and rolled arms. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
-      "sha256": "2ce61c831ff47681611cf92929b287400a1e66bd0e9d227b6edc0d309c6b2713"
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Armchair_Leather.None sprite, then image-to-model v3.1), from the prompt subject: armchair with a high back and rolled arms, upholstered in a busy floral tapestry fabric: gold and olive flowers and leaves on a dark red ground, short wooden feet (regenerated the same day with a clearer subject). Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "b5c493f94ec54e175592aed5510f275e2321f0e30e0e51c6210fa4349a66ae89"
     },
     {
       "path": "models/toys_rocking_horse.glb",
@@ -12426,8 +12426,8 @@
       "missingRoles": [
         "modeler"
       ],
-      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Kitchen_Microwave_Front.None sprite, then image-to-model v3.1), from the prompt subject: white microwave oven on top of a wooden kitchen cabinet with two doors. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
-      "sha256": "dff04ad030d2cfde413d2d42450b0c85d84cc76c2b69534ac60a45abf080d084"
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Kitchen_Microwave_Front.None sprite, then image-to-model v3.1), from the prompt subject: white microwave oven with a dark glass door window and a control panel with buttons on the right, sitting on top of a wooden kitchen cabinet with two doors (regenerated the same day with a clearer subject). Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "e53886f507ff05f3cdf949ca336e8368f16678fbeec4c15e10b8b24b1ee9a338"
     },
     {
       "path": "models/kitchen_counter.glb",
@@ -12448,6 +12448,106 @@
       ],
       "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Shelf_Trophy_Front.None sprite, then image-to-model v3.1), from the prompt subject: low wooden sideboard cabinet with two doors, with two small gold trophies and a blue ribbon rosette on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
       "sha256": "c0cf5e191ee91174aa4ab38696d9cc2b8d70dceffbec74238ab7b2ac615f1531"
+    },
+    {
+      "path": "models/bookcase_wide.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Bookcase_Wide.None sprite, then image-to-model v3.1), from the prompt subject: wide wooden bookcase with four shelves packed with colorful books. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "b24fc3f8db586dacbbef0b539ff23edd4b6275d22c7a1ee807f22963083804ca"
+    },
+    {
+      "path": "models/dresser.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Dresser_Front.None sprite, then image-to-model v3.1), from the prompt subject: wooden dresser with three wide drawers with gold knobs and an overhanging top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "7b6ab51c6b6373c0a92b122d7ccc73fd49ac20ea9db57aed2b0a338a1ac4c0c4"
+    },
+    {
+      "path": "models/wardrobe_closet.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Wardrobe_Closet_Front.None sprite, then image-to-model v3.1), from the prompt subject: tall wooden wardrobe with two paneled doors, small knobs and a molded top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "ed935f970efe68d1ec55821890c9f3526e5dd5322c1d79010925b249a56b7cc1"
+    },
+    {
+      "path": "models/extra_desk_writing.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Desk_Writing.None sprite, then image-to-model v3.1), from the prompt subject: olive green writing desk with a stack of drawers on one side, an inkwell with a quill, papers and a small lamp on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "2ddedb8fe1a7d0b01bbf0afccb0104d5b1421c699d93f90a60d0ed27722e8965"
+    },
+    {
+      "path": "models/extra_dresser_small.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Dresser_Small_Front.None sprite, then image-to-model v3.1), from the prompt subject: dark olive green chest of drawers with three drawers with small gold knobs and short feet. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "136f79b92a9a48a52cb7b0cb54c5b18814aaa1291bdf00ad85053ded635457ff"
+    },
+    {
+      "path": "models/extra_fireplace_small.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Fireplace_Small_Front.None sprite, then image-to-model v3.1), from the prompt subject: gray stone fireplace with a dark empty firebox and a thick brown wooden mantel shelf. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "8e91d6bd94ef036e6ca4d074ca7c5a1b0bf0ac6b4bc6cce6ca3eef5cf05e7d32"
+    },
+    {
+      "path": "models/pokeball_shelf.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Pokeball_Shelf_Front.None sprite, then image-to-model v3.1), from the prompt subject: small dark wooden shelf unit with three shelves displaying three red and white balls. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "7668673da9167ea2303de24c49295662da418e525e1015d6d9a9b34a497374d3"
+    },
+    {
+      "path": "models/plank_shelf.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Crafted_Plank_Shelf_Front.None sprite, then image-to-model v3.1), from the prompt subject: tall rough wooden plank shelf unit with a round clay jar on the upper shelf and a folded cloth in a basket on the lower shelf. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "1823495749cdec76b75ead0e2597742c58dcb80509636c46d6e535ed87983f71"
+    },
+    {
+      "path": "models/fence.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Fence.Flip sprite, then image-to-model v3.1), from the prompt subject: short straight section of rustic wooden fence: four upright round log posts with pale cut tops joined by two horizontal rails, in one straight line. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "33b25f357480d3e16cc727fedf9b05e21c5f7074d1797f37155d9be5f64463fd"
+    },
+    {
+      "path": "models/hedge.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Hedge.Flip sprite, then image-to-model v3.1), from the prompt subject: neatly trimmed boxy garden hedge bush, a dense cube of bright green leaves with a little soil at the base. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "e2768b385248cd922bfd6757c0fd7debea400113c0e49408043b147c49f4b2fd"
     }
   ]
 }
