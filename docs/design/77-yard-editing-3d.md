@@ -139,12 +139,12 @@ cache after the first).
   the camp camera moved back by that offset, into the room's `Home3dPicker`
   and `Home3dOccluders` unchanged. The pieces are `Camp3dProps.editorStanding`:
   a picture through a proxy with its own geometry and alpha, and a model
-  through a box over its world bounds. A modelled piece's picture is now kept
+  through a box over its world bounds. A modeled piece's picture is now kept
   (out of the group, freed with the props), so a lit or faded piece shows it
   (`setPieceLooks`). The house fades in its own copies of a model's materials.
   Scenery standing inside `campYardSquare` fades in see-through twins of its
   kind's instanced meshes, which are made the first time a piece of that
-  kind fades. While the cursor is up the camera follows its centre at
+  kind fades. While the cursor is up the camera follows its center at
   `CAMP_3D.editor`'s distance (1.6 per unit of the yard's larger side,
   7..12), and the walk's distance comes back when it goes. With `frame()`
   null, the scene reads `source.garden?.()`. The camp chunk is now 171,414 B,
