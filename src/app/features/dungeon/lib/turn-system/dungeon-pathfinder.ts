@@ -125,6 +125,70 @@ export class DungeonPathfinder {
     }
 
     /**
+     * A* over a caller's own step rule, for searches wider than the enemy
+     * AI's (the dungeon click walk, `lib/click-walk/`). `canStep(from, to)`
+     * answers for one move between neighbouring tiles, so the caller's rule
+     * owns corner cutting, standability and anything it refuses (unexplored
+     * tiles, known traps). Same octile heuristic and neighbour order as
+     * `findPath`; the open set is a heap here because `maxNodes` is sized to
+     * a whole floor, where `findPath`'s linear scan would not keep up.
+     *
+     * `findPath` and its 200-node cap are deliberately NOT built on this:
+     * enemy AI and the combat golden depend on its exact expansion order.
+     *
+     * @returns Path from start to goal (excluding start, including goal), or
+     *   an empty array when start is the goal, no path exists, or the search
+     *   expanded `maxNodes` tiles without reaching it.
+     */
+    static findPathBySteps(
+        start: GridPosition,
+        goal: GridPosition,
+        canStep: (from: GridPosition, to: GridPosition) => boolean,
+        maxNodes: number,
+    ): GridPosition[] {
+        if (start.x === goal.x && start.y === goal.y) return [];
+
+        const open = new NodeHeap();
+        const bestG = new Map<string, number>();
+        const closedSet = new Set<string>();
+        let nodesExpanded = 0;
+
+        open.push({ x: start.x, y: start.y, g: 0, f: heuristic(start.x, start.y, goal.x, goal.y), parent: null });
+        bestG.set(posKey(start.x, start.y), 0);
+
+        for (let current = open.pop(); current; current = open.pop()) {
+            if (current.x === goal.x && current.y === goal.y) return reconstructPath(current);
+
+            const key = posKey(current.x, current.y);
+            if (closedSet.has(key)) continue;
+            if (nodesExpanded >= maxNodes) return [];
+            closedSet.add(key);
+            nodesExpanded++;
+
+            for (const offset of CARDINAL_OFFSETS) {
+                stepTo(current, offset, 1);
+            }
+            for (const offset of DIAGONAL_OFFSETS) {
+                stepTo(current, offset, SQRT2);
+            }
+        }
+        return [];
+
+        function stepTo(from: AStarNode, offset: GridPosition, cost: number): void {
+            const nx = from.x + offset.x;
+            const ny = from.y + offset.y;
+            const nKey = posKey(nx, ny);
+            if (closedSet.has(nKey)) return;
+            const g = from.g + cost;
+            const known = bestG.get(nKey);
+            if (known !== undefined && known <= g) return;
+            if (!canStep(from, { x: nx, y: ny })) return;
+            bestG.set(nKey, g);
+            open.push({ x: nx, y: ny, g, f: g + heuristic(nx, ny, goal.x, goal.y), parent: from });
+        }
+    }
+
+    /**
      * Bresenham line-of-sight check.
      * Returns false if any tile along the line from start to end is not walkable.
      */
@@ -205,4 +269,54 @@ function addOrUpdate(
         }
     }
     openSet.push({ x, y, g, f, parent });
+}
+
+/**
+ * A binary min-heap on `f` for `findPathBySteps`, ties broken by insertion
+ * order so a path is the same on every client. Stale entries (a tile pushed
+ * again at a lower `g`) are skipped by the caller's closed set.
+ */
+class NodeHeap {
+    private readonly items: { node: AStarNode; seq: number }[] = [];
+    private seq = 0;
+
+    push(node: AStarNode): void {
+        const items = this.items;
+        items.push({ node, seq: this.seq++ });
+        let i = items.length - 1;
+        while (i > 0) {
+            const parent = (i - 1) >> 1;
+            if (!this.less(i, parent)) break;
+            [items[i], items[parent]] = [items[parent], items[i]];
+            i = parent;
+        }
+    }
+
+    pop(): AStarNode | undefined {
+        const items = this.items;
+        const top = items[0];
+        if (!top) return undefined;
+        const last = items.pop();
+        if (last && items.length > 0) {
+            items[0] = last;
+            let i = 0;
+            for (;;) {
+                const left = 2 * i + 1;
+                const right = left + 1;
+                let smallest = i;
+                if (left < items.length && this.less(left, smallest)) smallest = left;
+                if (right < items.length && this.less(right, smallest)) smallest = right;
+                if (smallest === i) break;
+                [items[i], items[smallest]] = [items[smallest], items[i]];
+                i = smallest;
+            }
+        }
+        return top.node;
+    }
+
+    private less(a: number, b: number): boolean {
+        const x = this.items[a];
+        const y = this.items[b];
+        return x.node.f < y.node.f || (x.node.f === y.node.f && x.seq < y.seq);
+    }
 }
