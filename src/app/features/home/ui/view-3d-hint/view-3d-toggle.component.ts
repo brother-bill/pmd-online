@@ -11,7 +11,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * a solid hover, because the view under the dock may be light: the lib's
  * translucent wash would sit over grass or wallpaper. Sizing is the dock's:
  * `em` off its one magnified font size, and the 44px tap floor (2.5.8) in
- * real px.
+ * real px (`--view3d-toggle-min`, which the docked editor's quick-actions
+ * row restates through its zoom, `Home3dOverlayComponent`). The face is the
+ * game font with its own explicit line box, never `normal` (owner
+ * 2026-11-20: the bar's "[J] 2D view" drew in the wrong face).
+ *
+ * It is the ONE 2D/3D toggle on screen in 3D: in the HUD dock while
+ * walking, in the docked editor's quick-actions row while decorating.
  */
 @Component({
     selector: 'app-view-3d-toggle',
@@ -29,9 +35,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             --lib-game-btn-bg: #101722;
             --lib-game-btn-bg-hover: #1d2a40;
             --lib-game-btn-bg-active: #24344f;
-            --lib-game-btn-font-family: var(--ui-font-family, inherit);
-            min-width: 44px;
-            min-height: 44px;
+            --lib-game-btn-font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif);
+            --lib-game-btn-font-size: inherit;
+            --lib-game-btn-line-height: 1.25;
+            min-width: var(--view3d-toggle-min, 44px);
+            min-height: var(--view3d-toggle-min, 44px);
             padding: 0.3em 0.7em;
             border-radius: 0.25em;
             border-width: max(1px, 0.03em);

@@ -358,8 +358,12 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         /* Editing, the view sits in the docked editor's zoomed full view
            (screen space, zoomed): real px through the zoom's inverse, as the
            room's editor view authors them, and a container, so a dock inset
-           the overlay publishes in cqw resolves against this view's width. */
-        :host(.editing) { container-type: inline-size; font-size: calc(16px * var(--ui-dialog-zoom-inv, 0.3333)); }
+           the overlay publishes in cqw resolves against this view's width.
+           Its one font size is the walk's, on screen, restated through that
+           inverse (owner 2026-11-20: the camera bar went tiny in the editor;
+           it was a fixed 16 real px). ui-scale.config.spec.ts holds the two
+           equal. */
+        :host(.editing) { container-type: inline-size; font-size: calc(max(12px, calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.editing) .stage-corner { max-width: calc(100% - var(--home3d-dock-inset, 0px)); --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.editing) .stage-corner.touch { --view3d-tool-min: calc(32px * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.editing) .graphics-notice .lib-game-btn { min-width: max(calc(44px * var(--ui-dialog-zoom-inv, 0.3333)), 2.2em); min-height: max(calc(44px * var(--ui-dialog-zoom-inv, 0.3333)), 2.2em); }

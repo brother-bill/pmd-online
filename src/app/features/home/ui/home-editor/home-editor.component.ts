@@ -567,13 +567,14 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         <button type="button" libGameBtn variant="secondary" class="action done" [disabled]="store.saving()" (click)="done()">
                             {{ t('story.home.editor.action.done') }}
                         </button>
-                        <!-- The 2D/3D toggle (ticket #1583). Absent unless
-                             the feature is on; disabled, with the reason in
-                             words beside it, on a device that cannot draw
-                             it. Pressed means "the 3D view is up", which
-                             covers this panel, so a player sees it off and
-                             the 3D view's "2D view" is its other half. -->
-                        @if (view3d(); as view) {
+                        <!-- The 2D/3D toggle (ticket #1583), in the 2D editor
+                             only. Absent unless the feature is on; disabled,
+                             with the reason in words beside it, on a device
+                             that cannot draw it. Docked, the 3D surface's
+                             quick-actions row holds the one toggle ("2D
+                             view", owner 2026-11-20: two of them was one too
+                             many), and its key stays this one's. -->
+                        @if (view3dButton(); as view) {
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="action view-3d"
@@ -1608,6 +1609,9 @@ export class HomeEditorComponent {
         if (!device) return null;
         return !this.docked() && this.home3d.dockedView() === 'none' ? null : device;
     });
+
+    /** The toggle as a button in this panel: the 2D editor's only; docked, the surface's quick actions hold it. */
+    protected readonly view3dButton = computed(() => (this.docked() ? null : this.view3d()));
 
     protected readonly view3dGlyph = computed(() => this.inputDevice.binding(INPUT_ACTIONS.HOME_VIEW_3D));
 
