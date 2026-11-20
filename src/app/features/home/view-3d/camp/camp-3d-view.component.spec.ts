@@ -47,8 +47,12 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
     describe('mounting', () => {
         it('builds the camp on its heightmap and the plot\'s facts, with Phaser simulating behind a hidden canvas', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            // Counted once the view starts (its inputs are in), before anything is built.
+            rig.fixture.detectChanges();
             expect(rig.attach).toHaveBeenCalledOnce();
+            expect(rig.createScene).not.toHaveBeenCalled();
             await rig.settle();
+            expect(rig.attach).toHaveBeenCalledOnce();
             expect(rig.loadField).toHaveBeenCalledWith('forest');
             expect(rig.createScene).toHaveBeenCalledOnce();
             const options = rig.scene().options;

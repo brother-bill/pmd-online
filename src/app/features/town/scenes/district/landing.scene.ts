@@ -46,7 +46,7 @@ import {
     act2FestivalAnimations,
     playLanternFestival,
 } from './act2-festival-cutscene';
-import { ACT4_FESTIVAL_DEX_NOS, playAct4Festival, type Act4FestivalMemory } from './act4-festival-cutscene';
+import { ACT4_FESTIVAL_DEX_NOS, act4FestivalAnimations, playAct4Festival, type Act4FestivalMemory } from './act4-festival-cutscene';
 
 import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, playSaltlightEpilogue } from './act2-saltlight-epilogue';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
@@ -286,6 +286,7 @@ export class LandingScene extends DistrictScene {
                 script,
                 [...ACT4_FESTIVAL_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
                 () => playAct4Festival(this.act2LandingContext(script), memory),
+                act4FestivalAnimations(script, memory),
             );
             if (!this.scene.isActive()) return;
             await this.recordStoryBeat(due, due.beat.id);
