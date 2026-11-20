@@ -859,6 +859,14 @@ export class BossFloor {
             },
             spawnLoneBoss: async pos => {
                 if (!isActive()) return null;
+                // The same rule as the cast's `spawn`: a guardian with no
+                // sprite anywhere (Okidogi, 1014) speaks from its portrait,
+                // never as the CDN's 0000 placeholder. The scene is still
+                // staged, with no body, and the Keeper's entrance plays on.
+                if (!getPMDSpriteInfo(def.boss.species).hasSprite) {
+                    this.bossSceneStaged(null);
+                    return null;
+                }
                 const lone = await this.trackAssets(this.host.spawnCutsceneActor(def.boss.species, pos));
                 if (!isActive()) { lone?.destroy(); return null; }
                 this.bossSceneStaged(lone);
