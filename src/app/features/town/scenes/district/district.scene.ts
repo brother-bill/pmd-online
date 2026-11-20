@@ -317,9 +317,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected nearestTarget: string | null = null;
     /**
      * Click (or tap) to walk (`click-walk.ts`): the walk under way, if any.
-     * One per scene object; every visit cancels the last one's.
+     * One per scene object; every visit cancels the last one's. Made on
+     * first use, so a scene double built from the prototype has one too.
      */
-    protected readonly clickWalk = new ClickWalk();
+    protected get clickWalk(): ClickWalk {
+        return (this.clickWalkState ??= new ClickWalk());
+    }
+    private clickWalkState?: ClickWalk;
     /** The ground marker where a click walk ends. */
     private clickMarker?: Phaser.GameObjects.Graphics;
     /** Whether this map set the canvas's pointing-hand cursor (a target is under the mouse). */

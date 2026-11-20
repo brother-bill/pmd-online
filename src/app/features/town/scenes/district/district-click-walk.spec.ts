@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
 import type { GroundCollider, GroundPoint } from '../../../../shared/lib/cutscene-stage/stage-ground';
-import { ClickWalk } from '../../../../core/scenes/district-kit/click-walk';
+import type { ClickWalk } from '../../../../core/scenes/district-kit/click-walk';
 import { exitSigns } from '../../../../core/scenes/district-kit/district-exit-signs';
 import type { MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { PlotScene } from '../../../home/scenes/plot.scene';
@@ -74,7 +74,6 @@ function standIn(options: { proto?: object; targets?: { key: string; x: number; 
         tweens,
         add: { graphics: () => { const g = graphic(); markers.push(g); return g; } },
         descriptor: NORTH_DESCRIPTOR,
-        clickWalk: new ClickWalk(),
         stationNpcs: new Map(),
         interactables: { bodyOf: () => undefined },
         exitSignsHere: NORTH_SIGNS,
