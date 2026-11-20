@@ -11168,6 +11168,66 @@
       ],
       "provenance": "The same three files as models/scenery_log_fallen.glb, copied to this id on 2026-11-19 so the Wood ground pickup stands as a model at a pickup's size. No new generation and no new credits. Original: Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a fallen hollow log with moss patches and a small mushroom) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task b3842853-bfeb-4ae3-9b5f-1a20f3695bc2), then image_to_3d v3.1 (master task 6b6aa057-e14e-4876-81c7-ffe3d98030e0; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). The master has its yaw 90 baked in a yaw_fix root node. Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.9k/2.9k triangles (the master has only 2,937 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
       "sha256": "919ffc58774949c6e54cb0b2cc1d20c93826e0ce6d314bfda0621d4629772a31"
+    },
+    {
+      "path": "models/flowerpot_white.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-19 from a model this project already ships, with no new generation and no new credits: the Pink Flowerpot's master (models/flowerpot_pink.glb) with its texture recolored: the pink petals turned white. The source model's own row gives its Tripo3D provenance; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "fbdbb914d5ca105eb3f6ced6c273bb6b27601b13346cf924330365259cf04dfe"
+    },
+    {
+      "path": "models/berry_basket_red.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-19 from a model this project already ships, with no new generation and no new credits: the Blue Berry Basket's master (models/berry_basket_blue.glb) with its texture recolored: the blue berries turned red. The source model's own row gives its Tripo3D provenance; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "d75df18e0c0f0616ce455423d002e77b2925202a9de34c41937c1be3ece25a73"
+    },
+    {
+      "path": "models/extra_crates.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-19 from a model this project already ships, with no new generation and no new credits: three copies of the Crate's master (models/crate.glb) arranged two side by side and one on top; the file is not a unit cube, so the registry row's scale is the scale from file units. The source model's own row gives its Tripo3D provenance; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "5963465024ea96f78983cb83573d3658396160c68aeb199ba3961b405aacf4a4"
+    },
+    {
+      "path": "models/trunk_small.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-19 from a model this project already ships, with no new generation and no new credits: the same three files as models/stump_chair.glb, copied to this id and stood at this piece's size. The source model's own row gives its Tripo3D provenance; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "326894b7eb8db23e99c1f338c1938ebf2e84755296e69afca4b6eaef4bbd1bf8"
+    },
+    {
+      "path": "models/trunk_large.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-19 from a model this project already ships, with no new generation and no new credits: the same three files as models/stump_chair.glb, copied to this id and stood at this piece's size. The source model's own row gives its Tripo3D provenance; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "326894b7eb8db23e99c1f338c1938ebf2e84755296e69afca4b6eaef4bbd1bf8"
+    },
+    {
+      "path": "models/cottage_log_stool.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-19 from a model this project already ships, with no new generation and no new credits: the same three files as models/scenery_stump_small.glb, copied to this id and stood at this piece's size. The source model's own row gives its Tripo3D provenance; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "9c72fe2d3207c4a1cf4d35682d8221b94e185b8a188440a840ec266351834e2e"
     }
   ]
 }
