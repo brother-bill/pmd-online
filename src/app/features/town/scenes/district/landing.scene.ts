@@ -1,4 +1,6 @@
+import type Phaser from 'phaser';
 import { inject } from '@angular/core';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from './district.scene';
 import type { AmbientNpcSet, DistrictPropSet } from './district-props';
@@ -28,6 +30,9 @@ import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
+import { stageDirection } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
+import { STORY_LIGHT_DEPTH } from '../../../story/scenes/story-staging';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
 import type { StoryScript } from '../../../story/lib/story-script';
@@ -35,7 +40,12 @@ import { LuminousSpringDialogComponent } from '../../ui/dialog/luminous-spring-d
 import { TradePostDialogComponent } from '../../ui/dialog/trade-post-dialog/trade-post-dialog.component';
 import { ACT2_LANDING_DEX_NOS, playSaltlight, playSeaSound } from './act2-landing-cutscenes';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
-import { ACT2_FESTIVAL_DEX_NOS, BLANK_LANTERN_CHOICE, playLanternFestival } from './act2-festival-cutscene';
+import {
+    ACT2_FESTIVAL_DEX_NOS,
+    BLANK_LANTERN_CHOICE,
+    act2FestivalAnimations,
+    playLanternFestival,
+} from './act2-festival-cutscene';
 import { ACT4_FESTIVAL_DEX_NOS, playAct4Festival, type Act4FestivalMemory } from './act4-festival-cutscene';
 
 import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, playSaltlightEpilogue } from './act2-saltlight-epilogue';
@@ -76,6 +86,8 @@ export class LandingScene extends DistrictScene {
     private readonly battleSfx = inject(BattleSfxService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly sheetLoader = inject(SheetLoaderService);
+    /** A festival bubble's words, for a screen reader (`bubbleOver`). */
+    private readonly announcer = inject(LiveAnnouncer);
 
     private decorations?: DistrictPropSet;
     private ambientNpcs?: AmbientNpcSet;
@@ -287,6 +299,7 @@ export class LandingScene extends DistrictScene {
         return {
             scene: this,
             director: this.sceneDirector!,
+            stage: this.sceneStage!,
             script,
             speciesName: species => this.storyState.speciesName(species),
             say: lines => this.sayStory(lines),
@@ -296,7 +309,37 @@ export class LandingScene extends DistrictScene {
             restoreCamera: () => this.restoreCameraFollow(),
             playNightTheme: () => this.musicService.play(STORY_BGM.endOfDay, { fadeInMs: 1500, crossfadeMs: 900 }),
             restoreTheme: () => this.musicService.crossfadeTo(this.descriptor.bgm, 1200),
+            fadeOut: ms => this.fadeOut(ms),
+            setPlayerVisible: visible => this.setPlayerVisible(visible),
+            faceStation: (key, toward) => {
+                const npc = this.stationNpcs.get(key);
+                if (!npc?.driver || !npc.sprite.active) return;
+                // A keeper rests facing down (`DistrictScene.createStationNpc`).
+                npc.driver.setIdle(toward ? stageDirection(toward.x - npc.sprite.x, toward.y - npc.sprite.y) : 'down');
+            },
+            bubbleOver: (body, text, speaker) => this.festivalBubble(body, text, speaker),
         };
+    }
+
+    /**
+     * A2-4b's crowd says most of its lantern lines overhead (doc 68 §2.6: "the
+     * chatter layer can carry this cheaply"): the chatter layer's bubble, at
+     * its readable size, above the night tint, and said to a screen reader
+     * too, since canvas text is not read out.
+     */
+    private festivalBubble(body: Phaser.GameObjects.Sprite, text: string, speaker: string): { destroy(): void } | null {
+        if (!this.scene.isActive() || !body.active) return null;
+        const bubble = createSpeechBubble(this, text, {
+            zoom: this.cameras.main?.zoom ?? SOUTH_DESCRIPTOR.zoom,
+            textSizeWorldPx: 8,
+            depth: STORY_LIGHT_DEPTH + 8,
+            maxWidthPx: 110,
+            reducedMotion: this.effectiveReducedMotion(),
+        });
+        const at = chatBubbleAnchor(body);
+        bubble.setPosition(at.x, at.y);
+        void this.announcer.announce(speaker ? `${speaker}: ${text}` : text);
+        return bubble;
     }
 
     /**
@@ -313,6 +356,7 @@ export class LandingScene extends DistrictScene {
                 script,
                 [...ACT2_FESTIVAL_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
                 () => playLanternFestival(this.act2LandingContext(script), { celebiMet }),
+                act2FestivalAnimations(script, { celebiMet }),
             );
             if (!this.scene.isActive()) return;
             if (answer) await this.storyState.setChoice(BLANK_LANTERN_CHOICE.id, answer);

@@ -254,7 +254,8 @@ describe('the bug this guards: Team Alakazam on the old straight line', () => {
 /**
  * Every file that stages a cast is accounted for, so a new scene with a
  * walking cast cannot miss the audit above: it is either played here, in
- * `plot-cutscene-ground.spec.ts` or in `district-cutscene-ground.spec.ts`, or it is on a stage with no map ground
+ * `plot-cutscene-ground.spec.ts`, `district-cutscene-ground.spec.ts` or
+ * `landing-cutscene-ground.spec.ts`, or it is on a stage with no map ground
  * (a dungeon floor, the beach's set), or nobody in it walks and every spawn
  * says it is off the ground on purpose (`StageFooting` 'post' or 'air').
  */
@@ -275,6 +276,10 @@ describe('every staged cast is audited', () => {
         'features/story/lib/home-arrival-cutscene.ts',
         // On the Guild Grounds (`district-cutscene-ground.spec.ts`).
         'features/town/scenes/district/act2-cafe-cutscene.ts',
+        // On the Landing (`landing-cutscene-ground.spec.ts`): nobody walks,
+        // but the crowd are walkers set down on the bank, so their spots are
+        // judged by the flood rather than excused as posts.
+        'features/town/scenes/district/act2-festival-cutscene.ts',
     ];
     /** A stage built without ground: a dungeon's or the beach's. */
     const NO_GROUND = [

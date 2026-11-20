@@ -1,30 +1,66 @@
+import type {
+    CutsceneAnimationDecl,
+    StageActor,
+    StagePoint,
+} from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
+import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { castLines, floatLanterns, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import type { StoryScript } from '../../../story/lib/story-script';
+import {
+    castLines,
+    lightScene,
+    sceneLine,
+    setLanterns,
+    type LanternLaunch,
+    type LanternWater,
+    type SceneCastMember,
+    type SceneLine,
+} from '../../../story/scenes/story-staging';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 
 /**
  * A2-4b "The Lantern Festival" (doc 68 §2.6): the evening of Jirachi's day
- * 4, on Whiscash's pond at the Landing. The town floats lanterns with the
- * name of something forgotten written on each; Jirachi floats a blank one
- * and will not say why; so does the Partner, and asks the hero what it
- * should hold (`blank-lantern`). Celebi, if met, watches from the edge of
- * the pond and is gone before anyone can talk to it.
+ * 4, on Whiscash's pond at the Landing. Tōrō nagashi: the town floats
+ * lanterns with the name of something forgotten written on each. Jirachi
+ * floats a blank one and will not say why; so does the Partner, and asks
+ * the hero what it should hold (`blank-lantern`, paid off in A4-4a). Celebi,
+ * if met, watches from the far edge of the pond and is gone before anyone
+ * can talk to it.
  *
- * The lanterns are the festival scene helper (`floatLanterns`, story
- * staging), floated from the pond pier. The town's own lanterns are the
- * narrator's first (`town`), then the crowd on the pier says one line each
- * about theirs (`crowd`, doc 68 §2.6: "every NPC in town has a lantern
- * line"), each in its own voice (doc 60's tics). The crowd speaks here
- * rather than in the hub chatter: the festival is one evening at the
- * Landing, and the square's station keepers are not standing on the pier
- * to say an overhead line.
+ * Staged on the pond (owner, 2026-11-20: it was a long dialogue-only scene).
+ * An arrival puts the walker at the top of the beach path, ~450px from the
+ * water, so the screen dips to black and the scene is set at the pier: the
+ * hero stands in for the walker on the pier with the Partner beside them,
+ * Jirachi floats drowsy over the pier's end, and the crowd lines the bank
+ * either side of the pier's foot (`ACT2_FESTIVAL_MARKS`). Whiscash and
+ * Manaphy are the Landing's own keepers (the pier's end, the spring
+ * plinth): they are turned and emoted over, never staged twice. Nobody
+ * walks; everyone faces the pond or the hero and reacts as they speak.
+ *
+ * The lanterns (`setLanterns`, story staging) are set on the water below
+ * each owner, light from dark, drift out and bob, and their light rises over
+ * the pond. They stay ON the water: the lines say they "float" and "go out
+ * across the water", and A4-4a's "like the festival's lanterns on the water
+ * going the wrong way: up" depends on it. Jirachi's and the Partner's go out
+ * last, blank.
+ *
+ * The crowd's lantern lines (doc 68 §2.6: "every NPC in town has a lantern
+ * line … the chatter layer can carry this cheaply") are split: four voices
+ * with character stay in the box (`crowd`: Persian, the Kecleon brothers,
+ * Ampharos) and the other ten are overhead bubbles over their speakers
+ * (`chatter`), two at a time, each pair up for as long as one boxed line is
+ * (`ACT2_FESTIVAL_WAVES`), so the player sets their pace.
  */
 
 export const ACT2_FESTIVAL_CAST = {
     whiscash: { species: 'Whiscash', dexNo: 340 },
     manaphy: { species: 'Manaphy', dexNo: 490 },
     jirachi: { species: 'Jirachi', dexNo: 385 },
-    // The crowd on the pier (doc 60 §4 and §5), one lantern line each.
+    celebi: { species: 'Celebi', dexNo: 251 },
+    // The crowd on the bank (doc 60 §4 and §5), one lantern line each.
     kecleon: { species: 'Kecleon', dexNo: 352 },
     tmshop: { species: 'Kecleon', dexNo: 352 },
     persian: { species: 'Persian', dexNo: 53 },
@@ -41,7 +77,73 @@ export const ACT2_FESTIVAL_CAST = {
     sudowoodo: { species: 'Sudowoodo', dexNo: 185 },
 } as const satisfies Record<string, SceneCastMember>;
 
-export const ACT2_FESTIVAL_DEX_NOS = Object.values(ACT2_FESTIVAL_CAST).map(member => member.dexNo);
+/** The townsfolk on the bank, each with one lantern line. */
+export const ACT2_FESTIVAL_CROWD = [
+    'smeargle',
+    'sudowoodo',
+    'chansey',
+    'kangaskhan',
+    'persian',
+    'kecleon',
+    'marowak',
+    'tmshop',
+    'pelipper',
+    'wobbuffet',
+    'munchlax',
+    'pachirisu',
+    'ampharos',
+    'chime',
+] as const;
+export type FestivalCrowdId = (typeof ACT2_FESTIVAL_CROWD)[number];
+
+/**
+ * Where everyone stands, as offsets from the pond station (Whiscash at the
+ * pier's end, `south.json`'s `ferry` point, 252,476). The pier's boards run
+ * from the bank (y 432) out to the station, x 240 to 264 underfoot; the
+ * bank's rows stand 60 to 76px up from it.
+ * Ground actors land on the nearest ground to their mark (the stage's
+ * `StageGround`), proved in `landing-cutscene-ground.spec.ts`; the bank's
+ * own townsfolk (`NPC_Coast` at 192,432) keep their gap.
+ */
+export const ACT2_FESTIVAL_MARKS: Readonly<Record<FestivalCrowdId | 'hero' | 'partner' | 'jirachi' | 'celebi', StagePoint>> = {
+    // The west bank, in two loose rows (a walker's feet stand at y 416 at
+    // most: its body reaches the sea's edge at 432).
+    smeargle: { x: -144, y: -72 },
+    sudowoodo: { x: -126, y: -62 },
+    chansey: { x: -106, y: -72 },
+    kangaskhan: { x: -84, y: -62 },
+    persian: { x: -46, y: -72 },
+    kecleon: { x: -28, y: -62 },
+    // At the pier's foot.
+    marowak: { x: -4, y: -68 },
+    // The east bank, round the dock's crate and barrel (`LANDING_POIS`).
+    tmshop: { x: 24, y: -62 },
+    pachirisu: { x: 36, y: -76 },
+    wobbuffet: { x: 52, y: -62 },
+    pelipper: { x: 60, y: -76 },
+    munchlax: { x: 78, y: -76 },
+    ampharos: { x: 128, y: -62 },
+    chime: { x: 142, y: -74 },
+    // On the pier's boards, side by side.
+    hero: { x: -10, y: -34 },
+    partner: { x: 10, y: -34 },
+    // Off the ground on purpose (`StageFooting` 'air'): over the pier's end,
+    // and over the water at the pond's far edge.
+    jirachi: { x: -16, y: -16 },
+    celebi: { x: -150, y: -4 },
+};
+
+/** Half the pier's width plus a lantern: a lantern set closer to the pier's middle goes off its side. */
+const PIER_HALF_WIDTH = 26;
+
+export const ACT2_FESTIVAL_DEX_NOS = [
+    ACT2_FESTIVAL_CAST.whiscash.dexNo,
+    ACT2_FESTIVAL_CAST.manaphy.dexNo,
+    ACT2_FESTIVAL_CAST.jirachi.dexNo,
+    ACT2_FESTIVAL_CAST.kecleon.dexNo,
+    ACT2_FESTIVAL_CAST.persian.dexNo,
+    ACT2_FESTIVAL_CAST.ampharos.dexNo,
+];
 
 /** What the Partner's blank lantern should hold (doc 13 §8, kept as written). */
 export const BLANK_LANTERN_CHOICE = {
@@ -57,29 +159,32 @@ const jirachi = sceneLine('jirachi');
 const partner = sceneLine('partner');
 const narrator = sceneLine('narrator');
 
+/**
+ * The scene's lines. Every one in the dialog box but `chatter`, which is
+ * said in overhead bubbles: 13 boxed lines (15 when the team met Celebi).
+ */
 export const ACT2_FESTIVAL_LINES = {
-    open: [narrator('story.act2.festival.open.1'), whiscash('story.act2.festival.whiscash.1', 'Happy')],
-    town: [
-        narrator('story.act2.festival.town.1'),
-        narrator('story.act2.festival.town.2'),
-        manaphy('story.act2.festival.manaphy.1', 'Joyous'),
-    ],
+    open: [whiscash('story.act2.festival.whiscash.1', 'Happy')],
+    town: [manaphy('story.act2.festival.manaphy.1', 'Joyous')],
+    /** The crowd's boxed voices, in the order they speak. */
     crowd: [
-        narrator('story.act2.festival.crowd.open.1'),
+        sceneLine('persian')('story.act2.festival.crowd.persian.1'),
         sceneLine('kecleon')('story.act2.festival.crowd.kecleon.1'),
         sceneLine('tmshop')('story.act2.festival.crowd.tmshop.1'),
-        sceneLine('persian')('story.act2.festival.crowd.persian.1'),
-        sceneLine('chansey')('story.act2.festival.crowd.chansey.1', 'Happy'),
+        sceneLine('ampharos')('story.act2.festival.crowd.ampharos.1', 'Sad'),
+    ],
+    /** The rest of the crowd's lantern lines: overhead bubbles, never the box. */
+    chatter: [
         sceneLine('kangaskhan')('story.act2.festival.crowd.kangaskhan.1'),
+        sceneLine('munchlax')('story.act2.festival.crowd.munchlax.1', 'Happy'),
+        sceneLine('chansey')('story.act2.festival.crowd.chansey.1', 'Happy'),
         sceneLine('wobbuffet')('story.act2.festival.crowd.wobbuffet.1'),
-        sceneLine('chime')('story.act2.festival.crowd.chime.1', 'Happy'),
+        sceneLine('smeargle')('story.act2.festival.crowd.smeargle.1'),
         sceneLine('pelipper')('story.act2.festival.crowd.pelipper.1'),
         sceneLine('marowak')('story.act2.festival.crowd.marowak.1'),
-        sceneLine('munchlax')('story.act2.festival.crowd.munchlax.1', 'Happy'),
-        sceneLine('ampharos')('story.act2.festival.crowd.ampharos.1', 'Sad'),
-        sceneLine('pachirisu')('story.act2.festival.crowd.pachirisu.1', 'Joyous'),
-        sceneLine('smeargle')('story.act2.festival.crowd.smeargle.1'),
+        sceneLine('chime')('story.act2.festival.crowd.chime.1', 'Happy'),
         sceneLine('sudowoodo')('story.act2.festival.crowd.sudowoodo.1'),
+        sceneLine('pachirisu')('story.act2.festival.crowd.pachirisu.1', 'Joyous'),
     ],
     jirachi: [
         jirachi('story.act2.festival.jirachi.1'),
@@ -93,8 +198,117 @@ export const ACT2_FESTIVAL_LINES = {
     close: [narrator('story.act2.festival.close.1'), jirachi('story.act2.festival.jirachi.3', 'Happy')],
 } as const satisfies Record<string, readonly SceneLine[]>;
 
-function linesFor(ctx: Act2LandingContext): (table: readonly SceneLine[]) => StoryLine[] {
-    return castLines(ctx.script, ACT2_FESTIVAL_CAST, ctx.speciesName);
+/** Whose lantern goes on the water: the crowd's, Manaphy's (from the spring), Jirachi's and the Partner's. */
+export type FestivalLanternOwner = FestivalCrowdId | 'manaphy' | 'jirachi' | 'partner';
+
+/**
+ * One beat of the lanterns going out: whose are set on the water, the
+ * boxed line(s) said, and the two crowd members whose lines are bubbles
+ * over them for as long as the box is up. Each pair stands at least 140px
+ * apart along the bank, so their bubbles never cover each other.
+ */
+export interface FestivalWave {
+    lanterns: readonly FestivalLanternOwner[];
+    boxed: readonly SceneLine[];
+    bubbles: readonly FestivalCrowdId[];
+}
+
+const L = ACT2_FESTIVAL_LINES;
+export const ACT2_FESTIVAL_WAVES: readonly FestivalWave[] = [
+    { lanterns: ['manaphy', 'kangaskhan', 'munchlax'], boxed: L.town, bubbles: ['kangaskhan', 'munchlax'] },
+    { lanterns: ['persian', 'chansey', 'wobbuffet'], boxed: [L.crowd[0]], bubbles: ['chansey', 'wobbuffet'] },
+    { lanterns: ['kecleon', 'smeargle', 'pelipper'], boxed: [L.crowd[1]], bubbles: ['smeargle', 'pelipper'] },
+    { lanterns: ['tmshop', 'marowak', 'chime'], boxed: [L.crowd[2]], bubbles: ['marowak', 'chime'] },
+    { lanterns: ['ampharos', 'sudowoodo', 'pachirisu'], boxed: [L.crowd[3]], bubbles: ['sudowoodo', 'pachirisu'] },
+];
+
+/**
+ * How each townsfolk reacts as their line plays (`CutsceneDirector.emote`),
+ * and the three who hop for it (`playNamed('Hop')`, Idle on a sheet
+ * without one).
+ */
+export const ACT2_FESTIVAL_REACTIONS: Readonly<Record<FestivalCrowdId, { glyph: string; hop?: true }>> = {
+    persian: { glyph: '♪' },
+    kecleon: { glyph: '…' },
+    tmshop: { glyph: '…' },
+    ampharos: { glyph: '…' },
+    chansey: { glyph: '♪' },
+    kangaskhan: { glyph: '…' },
+    wobbuffet: { glyph: '!', hop: true },
+    chime: { glyph: '♪' },
+    pelipper: { glyph: '💢' },
+    marowak: { glyph: '…' },
+    munchlax: { glyph: '♪', hop: true },
+    pachirisu: { glyph: '!', hop: true },
+    smeargle: { glyph: '♪' },
+    sudowoodo: { glyph: '?' },
+};
+
+/** The one-shot a happy townsfolk plays; a sheet without it plays Idle (`PMDAnimationDriver`). */
+export const FESTIVAL_HOP = 'Hop';
+
+/** The TM shop's brother wears his purple coat here too (`square-stations.ts` `npcVariant`). */
+const TMSHOP_COAT: SpriteVariant = { variantId: '0001' };
+
+/** The camera's two looks: the bank's crowd, and the pier's end. */
+const BANK_VIEW_DY = -48;
+const PIER_VIEW_DY = -16;
+
+/**
+ * What the festival asks of its cast (`CutsceneStage.ensureLoaded`): Idle,
+ * with Walk as `setIdle`'s fallback, for everyone; `Hop` for the three who
+ * hop (its fallback, Idle, is already in); Celebi only when it will appear.
+ */
+export function act2FestivalAnimations(script: StoryScript, opts: { celebiMet: boolean }): CutsceneAnimationDecl {
+    const hoppers = new Set<string>(
+        ACT2_FESTIVAL_CROWD.filter(id => ACT2_FESTIVAL_REACTIONS[id].hop).map(id => ACT2_FESTIVAL_CAST[id].species),
+    );
+    const species = new Set<string>([
+        ...ACT2_FESTIVAL_CROWD.map(id => ACT2_FESTIVAL_CAST[id].species),
+        ACT2_FESTIVAL_CAST.jirachi.species,
+        script.cast.hero.species,
+        script.cast.partner.species,
+        ...(opts.celebiMet ? [ACT2_FESTIVAL_CAST.celebi.species] : []),
+    ]);
+    return [...species].map(name => ({
+        species: name,
+        animations: hoppers.has(name) ? [...CUTSCENE_WALK_ANIMATIONS, FESTIVAL_HOP] : CUTSCENE_WALK_ANIMATIONS,
+    }));
+}
+
+/**
+ * Where an owner's lantern is set on the water, and which way it drifts:
+ * straight down from where they stand to the water's edge (off the pier's
+ * side when they stand at its foot), drifting out to sea and away from the
+ * pier. Manaphy's is set from the spring onto the water by the pier's foot;
+ * Jirachi's and the Partner's off the pier's end, blank.
+ */
+export function festivalLantern(owner: FestivalLanternOwner, at: StagePoint, pond: StagePoint, index = 0): LanternLaunch {
+    const away = (x: number) => (x - pond.x) * 0.12;
+    switch (owner) {
+        case 'manaphy':
+            return { x: pond.x + 32, y: pond.y - 26, drift: { x: 6, y: 30 } };
+        case 'jirachi':
+            return { x: pond.x - 12, y: pond.y + 12, drift: { x: -10, y: 34 }, blank: true };
+        case 'partner':
+            return { x: pond.x + 12, y: pond.y + 12, drift: { x: 10, y: 34 }, blank: true };
+        default: {
+            // At the pier's foot, it goes in off the pier's side, the side they stand on.
+            const onPier = Math.abs(at.x - pond.x) < PIER_HALF_WIDTH;
+            const x = onPier ? pond.x + (at.x > pond.x ? 1 : -1) * (PIER_HALF_WIDTH + 2) : at.x;
+            const y = pond.y - 32 + (onPier ? 12 : (index % 2) * 4);
+            return { x, y, drift: { x: away(x), y: 22 + (index % 3) * 6 } };
+        }
+    }
+}
+
+const mark = (pond: StagePoint, offset: StagePoint): StagePoint => ({ x: pond.x + offset.x, y: pond.y + offset.y });
+
+interface Staged {
+    crowd: Map<FestivalCrowdId, StageActor>;
+    hero: StageActor | null;
+    partner: StageActor | null;
+    jirachi: StageActor | null;
 }
 
 /** The scene. Resolves with the `blank-lantern` answer, null when the box closed unanswered. */
@@ -102,25 +316,123 @@ export async function playLanternFestival(
     ctx: Act2LandingContext,
     opts: { celebiMet: boolean },
 ): Promise<BlankLantern | null> {
-    const say = linesFor(ctx);
-    const L = ACT2_FESTIVAL_LINES;
+    const say = castLines(ctx.script, ACT2_FESTIVAL_CAST, ctx.speciesName);
     const still = ctx.reducedMotion();
-    const light = lightScene(ctx.scene, 'night', { reducedMotion: still });
-    const pond = ctx.stationAt('pond') ?? { x: ctx.playerSprite.x, y: ctx.playerSprite.y - 40 };
+    const camera = ctx.scene.cameras.main;
+    const pond = ctx.stationAt('pond') ?? { x: ctx.playerSprite.x, y: ctx.playerSprite.y + 40 };
+    const spring = ctx.stationAt('spring');
+    const { stage, director, script } = ctx;
+
+    /** Camera moves are 0ms under reduced motion: a cut. */
+    const look = async (point: StagePoint, ms: number): Promise<void> => {
+        if (still) {
+            camera.stopFollow();
+            camera.centerOn(point.x, point.y);
+            return;
+        }
+        await bounded(director.panTo(point, ms));
+    };
+    const react = (target: { x: number; y: number } | null | undefined, glyph: string): void => {
+        if (target) void bounded(director.emote(target, glyph));
+    };
+    const hop = (actor: StageActor | undefined): void => {
+        if (!actor || still) return;
+        actor.driver.playNamed(FESTIVAL_HOP, actor.direction);
+        actor.sprite.once?.('animationcomplete', () => {
+            if (actor.sprite.active) actor.driver.setIdle(actor.direction);
+        });
+    };
+
+    let faded = false;
+    let light: { destroy(): void } | null = null;
+    let water: LanternWater | null = null;
+    const bubbles = new Set<{ destroy(): void }>();
+    const staged: Staged = { crowd: new Map(), hero: null, partner: null, jirachi: null };
     ctx.playNightTheme?.();
-    let lanterns: { destroy(): void } | null = null;
     try {
+        // Dip to black, and set the scene at the pier.
+        if (!still && ctx.fadeOut) {
+            await bounded(ctx.fadeOut(500));
+            faded = true;
+        }
+        light = lightScene(ctx.scene, 'night', { reducedMotion: still });
+        ctx.setPlayerVisible?.(false);
+        await bounded(stageCast(ctx, pond, staged));
+        const bank = mark(pond, { x: 0, y: BANK_VIEW_DY });
+        camera.stopFollow();
+        camera.centerOn(bank.x, bank.y);
+        if (faded) camera.fadeIn(700, 0, 0, 0);
+
+        const hero: StagePoint = staged.hero?.sprite ?? ctx.playerSprite;
+        const owner = (who: FestivalLanternOwner): StagePoint =>
+            who === 'manaphy'
+                ? (spring ?? pond)
+                : who === 'jirachi'
+                  ? (staged.jirachi?.sprite ?? mark(pond, ACT2_FESTIVAL_MARKS.jirachi))
+                  : who === 'partner'
+                    ? (staged.partner?.sprite ?? mark(pond, ACT2_FESTIVAL_MARKS.partner))
+                    : (staged.crowd.get(who)?.sprite ?? mark(pond, ACT2_FESTIVAL_MARKS[who]));
+        let launched = 0;
+        const launch = (owners: readonly FestivalLanternOwner[]) =>
+            bounded(water!.launch(owners.map(who => festivalLantern(who, owner(who), pond, launched++)), { staggerMs: 300 }));
+        water = setLanterns(ctx.scene, {
+            pond: { x: pond.x, y: pond.y - 8, radiusX: 170, radiusY: 46 },
+            expected: ACT2_FESTIVAL_CROWD.length + 3,
+            reducedMotion: still,
+        });
+
+        // Whiscash, at the pier's end, says what the festival is.
+        ctx.faceStation?.('pond', hero);
+        react(pond, '♪');
         await ctx.say(say(L.open));
-        lanterns = floatLanterns(ctx.scene, { x: pond.x, y: pond.y + 10 }, { count: 9, spreadPx: 140, reducedMotion: still });
-        await ctx.say(say(L.town));
-        await ctx.say(say(L.crowd));
-        await ctx.say(say(L.jirachi));
+
+        // The lanterns go out, a few at a time, the crowd talking.
+        for (const wave of ACT2_FESTIVAL_WAVES) {
+            void launch(wave.lanterns);
+            for (const line of wave.boxed) {
+                if (line.who === 'manaphy') {
+                    if (spring) ctx.faceStation?.('spring', pond);
+                    react(spring, '!');
+                } else {
+                    const speaker = staged.crowd.get(line.who as FestivalCrowdId);
+                    speaker?.faceToward(hero);
+                    react(speaker?.sprite, ACT2_FESTIVAL_REACTIONS[line.who as FestivalCrowdId].glyph);
+                }
+            }
+            for (const id of wave.bubbles) {
+                const speaker = staged.crowd.get(id);
+                if (!speaker) continue;
+                speaker.faceToward(pond);
+                react(speaker.sprite, ACT2_FESTIVAL_REACTIONS[id].glyph);
+                if (ACT2_FESTIVAL_REACTIONS[id].hop) hop(speaker);
+                const [line] = say(L.chatter.filter(entry => entry.who === id));
+                const bubble = line ? ctx.bubbleOver?.(speaker.sprite, line.text, line.speaker?.name ?? '') : null;
+                if (bubble) bubbles.add(bubble);
+            }
+            try {
+                await ctx.say(say(wave.boxed));
+            } finally {
+                for (const bubble of bubbles) bubble.destroy();
+                bubbles.clear();
+            }
+        }
+
+        // Along the pier to its end: Jirachi's lantern, then the Partner's.
+        await look(mark(pond, { x: 0, y: PIER_VIEW_DY }), 900);
+        react(staged.jirachi?.sprite, '…');
+        await ctx.say(say([L.jirachi[0]]));
+        void launch(['jirachi']);
+        await ctx.say(say([L.jirachi[1]]));
+        staged.partner?.faceToward(hero);
+        staged.hero?.faceToward(staged.partner?.sprite ?? pond);
+        react(staged.partner?.sprite, '…');
+        await ctx.say(say([L.jirachi[2]]));
         const result = await ctx.say([
-            ctx.script.choice(
+            script.choice(
                 BLANK_LANTERN_CHOICE.id,
                 BLANK_LANTERN_CHOICE.promptKey,
                 [...BLANK_LANTERN_CHOICE.options],
-                ctx.script.cast.partner,
+                script.cast.partner,
             ),
         ]);
         const picked = result[BLANK_LANTERN_CHOICE.id];
@@ -128,17 +440,85 @@ export async function playLanternFestival(
             ? (picked as BlankLantern)
             : null;
         if (answer) await ctx.say(say(L[answer]));
-        // The Partner's lantern goes out with the others.
-        const theirs = floatLanterns(ctx.scene, { x: pond.x, y: pond.y + 16 }, { count: 1, reducedMotion: still });
-        const previous = lanterns;
-        lanterns = { destroy: () => { previous.destroy(); theirs.destroy(); } };
-        if (opts.celebiMet) await ctx.say(say(L.celebi));
+        // The Partner's goes out last, blank, beside Jirachi's.
+        staged.partner?.faceToward(pond);
+        staged.hero?.faceToward(pond);
+        await launch(['partner']);
+
+        if (opts.celebiMet) await playCelebi(ctx, pond, staged, still, say);
+        react(staged.jirachi?.sprite, '♪');
         await ctx.say(say(L.close));
+        if (faded) await bounded(ctx.fadeOut!(900));
         return answer;
     } finally {
-        lanterns?.destroy();
-        light.destroy();
+        for (const bubble of bubbles) bubble.destroy();
+        bubbles.clear();
+        water?.destroy();
+        light?.destroy();
+        stage.destroyAll();
+        ctx.faceStation?.('pond', null);
+        ctx.faceStation?.('spring', null);
+        ctx.setPlayerVisible?.(true);
         ctx.restoreTheme?.();
         ctx.restoreCamera();
+        if (faded) camera.fadeIn(700, 0, 0, 0);
     }
+}
+
+/** Everyone on stage at once, each load in parallel; a sprite that will not load leaves its line to the box. */
+async function stageCast(ctx: Act2LandingContext, pond: StagePoint, staged: Staged): Promise<void> {
+    const { stage, script } = ctx;
+    const at = (who: keyof typeof ACT2_FESTIVAL_MARKS) => mark(pond, ACT2_FESTIVAL_MARKS[who]);
+    const crowd = ACT2_FESTIVAL_CROWD.map(async id => {
+        const actor = await stage.spawn(ACT2_FESTIVAL_CAST[id].species, at(id), {
+            facing: 'down',
+            ...(id === 'tmshop' ? { variant: TMSHOP_COAT } : {}),
+        });
+        if (actor) {
+            actor.faceToward(pond);
+            staged.crowd.set(id, actor);
+        }
+    });
+    const pair = (async () => {
+        staged.hero = await stage.spawn(script.cast.hero.species, at('hero'), {
+            facing: 'down',
+            variant: spriteVariantFor(script.cast.hero),
+        });
+        staged.partner = await stage.spawn(script.cast.partner.species, at('partner'), {
+            facing: 'down',
+            variant: spriteVariantFor(script.cast.partner),
+        });
+    })();
+    // Drowsy, floating over the pier's end (off the ground on purpose: `StageFooting`).
+    const star = (async () => {
+        staged.jirachi = await stage.spawn(ACT2_FESTIVAL_CAST.jirachi.species, at('jirachi'), {
+            facing: 'down',
+            depth: 41,
+            footing: 'air',
+        });
+    })();
+    await Promise.all([...crowd, pair, star]);
+}
+
+/** Celebi at the far edge of the pond, gone by the time the Partner turns to look. */
+async function playCelebi(
+    ctx: Act2LandingContext,
+    pond: StagePoint,
+    staged: Staged,
+    still: boolean,
+    say: (table: readonly SceneLine[]) => StoryLine[],
+): Promise<void> {
+    const spot = mark(pond, ACT2_FESTIVAL_MARKS.celebi);
+    const celebi = await bounded(
+        ctx.stage.spawn(ACT2_FESTIVAL_CAST.celebi.species, spot, { facing: 'right', depth: 41, footing: 'air' }),
+    );
+    await ctx.say(say([L.celebi[0]]));
+    if (celebi) {
+        if (still) celebi.setAlpha(0);
+        else await bounded(celebi.fadeTo(0, 600));
+        ctx.stage.remove(celebi);
+    }
+    staged.partner?.faceToward(spot);
+    if (staged.partner) void bounded(ctx.director.emote(staged.partner.sprite, '?'));
+    await ctx.say(say([L.celebi[1]]));
 }
