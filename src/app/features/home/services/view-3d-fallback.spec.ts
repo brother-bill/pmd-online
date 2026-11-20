@@ -163,12 +163,25 @@ class CampStageComponent {
     readonly walk = inject(Camp3dWalkService);
 }
 
-/** A furniture row standing on the floor, picked from the registry now: with a model slot, or without one. */
-function objectRow(withModel: boolean): FurnitureDef {
+/**
+ * A furniture row standing on the floor, picked from the registry now: with a
+ * model slot, or without one. Every standing row has a slot since 2026-11-20,
+ * so the row without one is null until a new row lands ahead of its model.
+ */
+function objectRow(withModel: true): FurnitureDef;
+function objectRow(withModel: false): FurnitureDef | null;
+function objectRow(withModel: boolean): FurnitureDef | null {
     const row = Object.values(FURNITURE_REGISTRY).find(def =>
         def.layer === 'object' && (roomModelId(def.id) !== null) === withModel);
-    if (!row) throw new Error(`no floor-standing furniture row ${withModel ? 'with' : 'without'} a model slot`);
-    return row;
+    if (!row && withModel) throw new Error('no floor-standing furniture row with a model slot');
+    return row ?? null;
+}
+
+/** A row with a model slot and, when the registry has one, a row without, placed apart. */
+function standingItems(): PlacedItem[] {
+    return [objectRow(true), objectRow(false)]
+        .filter((def): def is FurnitureDef => def !== null)
+        .map((def, index) => placed(def, 1 + index * 3));
 }
 
 function placed(def: FurnitureDef, x: number): PlacedItem {
@@ -393,7 +406,7 @@ describe('the home room falls back to a playable 2D room (owner 2026-11-19)', ()
             vi.stubGlobal('fetch', vi.fn(() => network === 'reject'
                 ? Promise.reject(new TypeError('Failed to fetch'))
                 : new Promise<Response>(() => undefined)));
-            const rig = await roomRig({ placed: [placed(objectRow(true), 1), placed(objectRow(false), 4)] });
+            const rig = await roomRig({ placed: standingItems() });
             await rig.enter();
             expect(rig.walk.isOpen()).toBe(true);
             expect(deadlineArmed(rig.walk), 'the view said it was ready with its models still out').toBe(false);
@@ -442,8 +455,8 @@ describe('furniture whose model is missing, rejects or hangs stands as its flat 
     };
 
     for (const [name, source] of Object.entries(sources)) {
-        it(`with ${name}, for a row with a model slot and a row without (both picked from the registry)`, async () => {
-            const items = [placed(objectRow(true), 1), placed(objectRow(false), 4)];
+        it(`with ${name}, for a row with a model slot and any row without (picked from the registry)`, async () => {
+            const items = standingItems();
             const layout: RoomLayout = { id: 'main', w: 8, h: 6, placed: items };
             const room = new Home3dRoom(home3dShell(layout), home3dPieces(layout), {
                 floor: { art: null, repeatY: 1 },
