@@ -317,7 +317,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "ngx-translate (@ngx-translate/core, http-loader) 16"
+                                    "text": "ngx-translate (@ngx-translate/core, @ngx-translate/http-loader) 16"
                                 }
                             ],
                             "fields": [
@@ -343,7 +343,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Phaser 4.2.1"
+                                    "text": "Phaser (phaser) 4.2.1"
                                 }
                             ],
                             "fields": [
@@ -369,7 +369,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "three.js 0.185"
+                                    "text": "three.js (three) 0.185"
                                 }
                             ],
                             "fields": [
@@ -431,7 +431,43 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Trystero 0.25"
+                                    "text": "Basis Universal transcoder (Binomial LLC), the build three.js ships in examples/jsm/libs/basis/, served by the game at /basis/"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "License",
+                                    "value": [
+                                        {
+                                            "text": "Apache-2.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "https://github.com/BinomialLLC/basis_universal",
+                                            "href": "https://github.com/BinomialLLC/basis_universal"
+                                        },
+                                        {
+                                            "text": " ("
+                                        },
+                                        {
+                                            "text": "license",
+                                            "href": "https://github.com/BinomialLLC/basis_universal/blob/master/LICENSE"
+                                        },
+                                        {
+                                            "text": ")"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Trystero (trystero) 0.25"
                                 }
                             ],
                             "fields": [
@@ -457,7 +493,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "RxDB 16"
+                                    "text": "RxDB (rxdb) 16"
                                 }
                             ],
                             "fields": [
@@ -483,7 +519,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "RxJS 7"
+                                    "text": "RxJS (rxjs) 7"
                                 }
                             ],
                             "fields": [
@@ -594,7 +630,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "PostHog JS (posthog-js)"
+                                    "text": "Zod (zod) 4, the schema validator under the shared API contracts"
                                 }
                             ],
                             "fields": [
@@ -602,7 +638,7 @@ export const CREDITS: CreditsData = {
                                     "label": "License",
                                     "value": [
                                         {
-                                            "text": "Apache-2.0"
+                                            "text": "MIT"
                                         }
                                     ]
                                 },
@@ -610,8 +646,8 @@ export const CREDITS: CreditsData = {
                                     "label": "Source",
                                     "value": [
                                         {
-                                            "text": "https://github.com/PostHog/posthog-js",
-                                            "href": "https://github.com/PostHog/posthog-js"
+                                            "text": "https://github.com/colinhacks/zod",
+                                            "href": "https://github.com/colinhacks/zod"
                                         }
                                     ]
                                 }
