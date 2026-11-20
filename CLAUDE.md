@@ -1008,18 +1008,25 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `software` row below Low, never a choice: doc 67 §9.2), and a model's tier file comes from
     `modelFileCandidates` (`model-tiers.ts`, the CDN's
     `models/manifest.json`, falling back DOWN). Tiers are derived with
-    `pnpm run models:tiers` (doc 67 §9.1). The camp and the home room read
-    it, both live (`setGraphics` / `setLimits`); only the camp measures for
-    Auto, and the room tells the store its GPU before its first frame. The
-    Colosseum and the lake still read only `ThreeQualitySettingService`.
+    `pnpm run models:tiers` (doc 67 §9.1). The camp, the home room and
+    Whiscash Pond's lake read it, all live (`setGraphics` / `setLimits`);
+    the camp and the lake measure for Auto (each runs `GraphicsAutoRun`,
+    with the once-per-device step-down notice), and the room tells the
+    store its GPU before its first frame. The lake reads the store's rows
+    as its own levers through `FISHING_3D.graphics` (`lakeGraphics` in
+    `lakeside-scene.ts`: Light water at Low and software, the shore thinned by foliage density
+    and cover share, the fog bounded by the draw distance). The Colosseum
+    still reads only `ThreeQualitySettingService`.
   - **Renderer lifecycle:** `ThreeStage` (`shared/lib/three/three-stage.ts`,
     doc 67 §3.1): the `WebGLRenderer` behind a protected `createRenderer`
     seam, the RAF loop (dt clamped to 0.1 s, a throw to `onFrameError`),
     `bench`, `resize` with a density cap per quality, the context-loss
     listener and a `dispose` that ends in `forceContextLoss()`. The owner
     fills `stage.scene`, places its camera in `draw`, and frees what it
-    built before `stage.dispose()`. `Home3dScene` composes it; `Camp3dScene`,
-    `LakesideScene` and `colosseum-3d-scene.ts` still carry their own
+    built before `stage.dispose()`. `Home3dScene` and `LakesideScene`
+    compose it (the lake sets `LinearSRGBColorSpace` back after building
+    it, doc 44 §5.3, and holds its fps cap by skipping a render through its
+    own `createRenderer`); `Camp3dScene` and `colosseum-3d-scene.ts` still carry their own
     copies, and move onto it next. Never write another one. Live actors as billboards are
     `PmdActorBillboards` (`shared/lib/three/pmd-actor-billboards.ts`).
   - **Phaser behind a view:** `PhaserLoopPark.simulate(game, { hideCanvas:

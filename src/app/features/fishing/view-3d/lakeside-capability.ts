@@ -1,15 +1,22 @@
 import { InjectionToken } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { threeViewAvailable } from '../../../shared/lib/three/three-view-capability';
+import { webgl2Capable } from '../../../shared/lib/three/three-view-capability';
 
 /**
- * The Lakeside 3D tab's capability gate (doc 44 §8.4): the shared 3D gate
- * (`threeViewAvailable`, which says what a device needs) behind the lake's
- * own switch. Three-free: it runs in the pond overlay, which is in the main
- * chunk, and decides whether the lazy chunk is ever offered at all.
+ * The Lakeside 3D view's capability gate (doc 44 §8.4): the lake's own
+ * switch, then the device's ability to draw (`webgl2Capable`), as the home
+ * room's gate reads it (`home-3d-capability.ts`). Three-free: it runs in the
+ * pond overlay, which is in the main chunk, and decides whether the lazy
+ * chunk is ever offered at all.
+ *
+ * Save-data does NOT block it. The pond has no 2D fallback, so turning the
+ * lake away left a data-saving player no fishing at all; and a browser that
+ * asks for less data already gets every 3D view at the Low preset when its
+ * video setting is Auto (`GraphicsSettingsService`), which is the lake's
+ * light water and thinned shore.
  */
 export function lakesideAvailable(): boolean {
-    return threeViewAvailable(BALANCE.fish3dEnabled);
+    return BALANCE.fish3dEnabled && webgl2Capable();
 }
 
 /**
