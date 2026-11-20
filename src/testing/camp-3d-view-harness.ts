@@ -13,8 +13,6 @@ import { Home3dOverlayService } from '../app/features/home/services/home-3d-over
 import { HomeEditorStore } from '../app/features/home/services/home-editor.store';
 import type { FurnitureDef } from '../app/shared/config/furniture-registry';
 import type { Cell, PlacedItem, RoomLayout } from '../app/shared/lib/home-layout/placement';
-import type { Home3dCursorState } from '../app/features/home/view-3d/home/home-3d-cursor';
-import type { Home3dPick, Home3dViewRect } from '../app/features/home/view-3d/home/home-3d-pick';
 import type { Camp3dEditorDrawn } from '../app/features/home/view-3d/camp/camp-3d-editor';
 import { InputBindingsService } from '../app/core/services/input/input-bindings.service';
 import { SceneService } from '../app/core/services/scene/scene.service';
@@ -112,6 +110,15 @@ export class FakeCamp3dScene {
         this.options.framed?.();
     }
 }
+
+/*
+ * The room's cursor and pick types, as the camp scene takes them: read off
+ * `Camp3dScene`, so this file never imports `view-3d/home` (whose importers
+ * `home-3d-chunk.spec.ts` counts).
+ */
+type Home3dCursorState = Parameters<Camp3dScene['setCursor']>[0];
+type Home3dViewRect = Parameters<Camp3dScene['pick']>[0];
+type Home3dPick = NonNullable<ReturnType<Camp3dScene['pickPiece']>>;
 
 export const CAMP_FACTS: PlotFacts = {
     terrainId: 'forest',
