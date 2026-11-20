@@ -2919,7 +2919,14 @@
                     "done": "完了",
                     "decorate": "模様替え",
                     "view-3d": "3D表示",
-                    "controls": "操作"
+                    "controls": "操作",
+                    "place-another": "もう一つ置く",
+                    "put-back": "戻す",
+                    "close": "閉じる"
+                },
+                "toolbar": {
+                    "selected": "{{item}}の操作",
+                    "carrying": "{{item}}を配置中"
                 },
                 "blocked": {
                     "unknown-piece": "それは置けるものではない。",

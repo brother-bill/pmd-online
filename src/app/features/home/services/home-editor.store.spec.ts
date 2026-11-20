@@ -1932,3 +1932,246 @@ describe('Free placement (doc 73 §6, H2)', () => {
         expect(box.w * 16 % 1).toBe(0);
     });
 });
+
+describe('HomeEditorStore — piece verbs and the piece menu (#4474)', () => {
+    const rows = (save: FakeSave) => ((save.home['rooms'] ?? []) as { id: string; placed: Record<string, unknown>[] }[])
+        .find(room => room.id === 'main')?.placed ?? [];
+
+    /** A bench (2×1, four turns) at (2,2), and whatever else the storeroom is given. */
+    async function withBench(configure: (save: FakeSave) => void = () => undefined) {
+        const harness = setup(s => { stock(s, 'bench', 1); configure(s); });
+        await harness.store.openEditor();
+        harness.store.select('bench');
+        expect(await harness.store.placeAt({ x: 2, y: 2 })).toBe(true);
+        const bench = { ...harness.store.room()!.placed.find(p => p.furnitureId === 'bench')! };
+        harness.store.setCursor({ x: 2, y: 2 });
+        return { ...harness, bench };
+    }
+
+    describe('the piece menu', () => {
+        it('opens on the piece under the cursor, with empty hands only', async () => {
+            const { store, bench } = await withBench(s => stock(s, 'crate', 1));
+            expect(store.pieceMenu()).toBeNull();
+            expect(store.openPieceMenu()).toBe(true);
+            expect(store.pieceMenu()).toBe(bench.instanceId);
+
+            store.setCursor({ x: 6, y: 4 });
+            expect(store.openPieceMenu()).toBe(false);
+            expect(store.announcement()).toMatchObject({ key: 'story.home.editor.nothing-here', tone: 'refusal' });
+
+            store.setCursor({ x: 2, y: 2 });
+            store.select('crate');
+            expect(store.openPieceMenu()).toBe(false);
+            expect(store.announcement()).toMatchObject({ key: 'story.home.editor.nothing-here', tone: 'refusal' });
+            expect(store.pieceMenu()).toBeNull();
+        });
+
+        it('closes when the cursor leaves the footprint, and stays closed on the way back', async () => {
+            const { store, bench } = await withBench();
+            store.openPieceMenu();
+            store.moveCursor(1, 0); // (3,2): still the bench
+            expect(store.pieceMenu()).toBe(bench.instanceId);
+            store.moveCursor(1, 0); // (4,2): bare floor
+            expect(store.pieceMenu()).toBeNull();
+            store.moveCursor(-1, 0);
+            expect(store.pieceMenu()).toBeNull();
+        });
+
+        it('closes on select, lift, put away, undo, close, selectRoom and nextRoom', async () => {
+            const { store } = await withBench(s => stock(s, 'crate', 1));
+            const reopen = () => { store.setCursor({ x: 2, y: 2 }); expect(store.openPieceMenu()).toBe(true); };
+
+            reopen();
+            store.select('crate');
+            expect(store.pieceMenu()).toBeNull();
+            store.cancelHeld();
+            expect(store.pieceMenu()).toBeNull(); // closed, not merely hidden behind the hand
+
+            reopen();
+            expect(store.lift()).toBe(true);
+            store.cancelHeld();
+            expect(store.pieceMenu()).toBeNull();
+
+            reopen();
+            expect(await store.putAway()).toBe(true);
+            expect(await store.undo()).toBe(true); // the bench is back where it stood
+            expect(store.pieceMenu()).toBeNull();
+
+            reopen();
+            expect(await store.rotatePlaced()).toBe(true);
+            expect(store.pieceMenu()).not.toBeNull(); // a turn keeps it open
+            expect(await store.undo()).toBe(true);
+            expect(store.pieceMenu()).toBeNull();
+
+            reopen();
+            store.selectRoom(0);
+            expect(store.pieceMenu()).toBeNull();
+            store.selectRoom(0);
+            reopen();
+            expect(store.nextRoom()).toBe(true);
+            store.selectRoom(0);
+            store.setCursor({ x: 2, y: 2 });
+            expect(store.pieceMenu()).toBeNull();
+
+            reopen();
+            store.close();
+            expect(store.pieceMenu()).toBeNull();
+        });
+
+        it('a refused verb leaves it open, so the bar can say no and stay', async () => {
+            const { store, bench } = await withBench(s => { s.storageCap = 0; s.bagCap = 0; });
+            store.openPieceMenu();
+            expect(await store.putAway()).toBe(false);
+            expect(store.announcement()?.key).toBe('story.home.editor.no-storage-room');
+            expect(store.pieceMenu()).toBe(bench.instanceId);
+        });
+    });
+
+    describe('rotatePlaced', () => {
+        it('turns the piece where it stands in Snap: ONE layout write, no transfer, a move undo', async () => {
+            const { save, store, bench } = await withBench();
+            const update = vi.spyOn(save, 'updateHome');
+            const placeItem = vi.spyOn(save, 'placeHomeItem');
+            const takeItem = vi.spyOn(save, 'takeHomeItem');
+            const storage = structuredClone(save.storage);
+
+            expect(await store.rotatePlaced()).toBe(true);
+
+            const turned = { ...bench, rot: 1 };
+            expect(store.room()!.placed).toEqual([turned]);
+            expect(rows(save)).toEqual([turned]);
+            expect(update).toHaveBeenCalledTimes(1);
+            expect(placeItem).not.toHaveBeenCalled();
+            expect(takeItem).not.toHaveBeenCalled();
+            expect(save.storage).toEqual(storage);
+            expect(store.heldFurnitureId()).toBeNull();
+            expect(store.lifting()).toBe(false);
+            expect(store.announcement()).toMatchObject({
+                key: 'story.home.editor.rotated', itemKey: 'story.home.furniture.bench', tone: 'info',
+            });
+
+            expect(await store.undo()).toBe(true);
+            expect(store.room()!.placed).toEqual([bench]);
+            expect(rows(save)).toEqual([bench]);
+            expect(update).toHaveBeenCalledTimes(2);
+            expect(placeItem).not.toHaveBeenCalled();
+            expect(takeItem).not.toHaveBeenCalled();
+        });
+
+        it('takes the next Free heading step in Free, and drops it again on a Snap turn', async () => {
+            const { save, store, bench } = await withBench();
+            store.toggleFreePlacement();
+            expect(await store.rotatePlaced()).toBe(true);
+            expect(store.room()!.placed[0]).toEqual({ ...bench, rot: 0, heading: BALANCE.homeFreeTurnDegrees });
+            expect(rows(save)[0]).toMatchObject({ rot: 0, heading: BALANCE.homeFreeTurnDegrees });
+            expect(store.announcement()).toMatchObject({
+                key: 'story.home.editor.rotated-free',
+                params: { degrees: String(BALANCE.homeFreeTurnDegrees) },
+            });
+
+            store.toggleFreePlacement();
+            expect(await store.rotatePlaced()).toBe(true);
+            expect(store.room()!.placed[0]).toEqual({ ...bench, rot: 1 });
+            expect(rows(save)[0]).not.toHaveProperty('heading');
+        });
+
+        it('follows a piece whose turn swings it off the cursor, so the menu stays on it', async () => {
+            const { store, bench } = await withBench();
+            store.setCursor({ x: 3, y: 2 }); // the bench's right half
+            store.openPieceMenu();
+            expect(await store.rotatePlaced()).toBe(true); // now (2,2)–(2,3)
+            expect(store.cursor()).toEqual({ x: 2, y: 2 });
+            expect(store.pieceMenu()).toBe(bench.instanceId);
+        });
+
+        it('refuses a turn that does not fit with the placement\'s reason, and writes nothing', async () => {
+            const { save, store, bench } = await withBench(s => stock(s, 'crate', 1));
+            store.select('crate');
+            expect(await store.placeAt({ x: 2, y: 3 })).toBe(true);
+            store.setCursor({ x: 2, y: 2 });
+            store.openPieceMenu();
+            const home = structuredClone(save.home);
+
+            expect(await store.rotatePlaced()).toBe(false);
+
+            expect(store.announcement()).toMatchObject({ key: 'story.home.editor.blocked.occupied', tone: 'refusal' });
+            expect(store.room()!.placed).toContainEqual(bench);
+            expect(save.home).toEqual(home);
+            expect(store.lifting()).toBe(false);
+            expect(store.pieceMenu()).toBe(bench.instanceId);
+        });
+
+        it('refuses a piece that faces one way, and one with something on it', async () => {
+            const { store } = await withBench(s => { stock(s, 'lamp', 1); stock(s, 'table', 1); stock(s, 'vase', 1); });
+            store.select('lamp');
+            await store.placeAt({ x: 6, y: 2 });
+            store.setCursor({ x: 6, y: 2 });
+            expect(await store.rotatePlaced()).toBe(false);
+            expect(store.announcement()).toMatchObject({ key: 'story.home.editor.no-rotation', tone: 'refusal' });
+
+            store.select('table');
+            expect(await store.placeAt({ x: 5, y: 3 })).toBe(true);
+            store.select('vase');
+            expect(await store.placeAt({ x: 5, y: 3 })).toBe(true);
+            store.setCursor({ x: 6, y: 4 }); // the table's own cell
+            expect(await store.rotatePlaced()).toBe(false);
+            expect(store.announcement()).toMatchObject({ key: 'story.home.editor.lift-loaded', tone: 'refusal' });
+        });
+
+        it('says there is nothing to turn on bare floor', async () => {
+            const { store } = await withBench();
+            store.setCursor({ x: 6, y: 4 });
+            expect(await store.rotatePlaced()).toBe(false);
+            expect(store.announcement()).toMatchObject({ key: 'story.home.editor.nothing-here', tone: 'refusal' });
+        });
+
+        it('keeps the piece where it stood on a failed save', async () => {
+            const { save, store, bench } = await withBench();
+            vi.spyOn(save, 'updateHome').mockRejectedValueOnce(new Error('disk full'));
+            expect(await store.rotatePlaced()).toBe(false);
+            expect(store.announcement()).toMatchObject({ key: 'story.home.editor.save-failed', tone: 'refusal' });
+            expect(store.room()!.placed).toEqual([bench]);
+            expect(store.saving()).toBe(false);
+        });
+    });
+
+    describe('placeAnother', () => {
+        it('carries one more of the piece under the cursor, from storage', async () => {
+            const { store, save } = await withBench(s => stock(s, 'bench', 1));
+            expect(store.canPlaceAnother()).toBe(true);
+            store.openPieceMenu();
+            expect(store.placeAnother()).toBe(true);
+            expect(store.heldFurnitureId()).toBe('bench');
+            expect(store.lifting()).toBe(false);
+            expect(store.pieceMenu()).toBeNull();
+            expect(store.announcement()?.key).toBe('story.home.editor.selected');
+            // Nothing debited until it is placed.
+            expect(save.storage).toEqual([{ itemId: 'bench', qty: 1, lockedQty: 0 }]);
+        });
+
+        it('carries one from the bag too', async () => {
+            const { store } = await withBench(s => s.bag.push({ itemId: 'bench', qty: 1 }));
+            expect(store.canPlaceAnother()).toBe(true);
+            expect(store.placeAnother()).toBe(true);
+            expect(store.heldFurnitureId()).toBe('bench');
+        });
+
+        it('refuses with none-left when the last copy is the one standing here', async () => {
+            const { store } = await withBench();
+            expect(store.canPlaceAnother()).toBe(false);
+            expect(store.placeAnother()).toBe(false);
+            expect(store.announcement()).toMatchObject({
+                key: 'story.home.editor.none-left', itemKey: 'story.home.furniture.bench', tone: 'refusal',
+            });
+            expect(store.heldFurnitureId()).toBeNull();
+        });
+
+        it('refuses on bare floor', async () => {
+            const { store } = await withBench(s => stock(s, 'bench', 1));
+            store.setCursor({ x: 6, y: 4 });
+            expect(store.canPlaceAnother()).toBe(false);
+            expect(store.placeAnother()).toBe(false);
+            expect(store.announcement()?.key).toBe('story.home.editor.nothing-here');
+        });
+    });
+});

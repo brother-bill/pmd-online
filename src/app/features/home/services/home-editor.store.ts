@@ -337,6 +337,13 @@ export class HomeEditorStore {
     readonly canUndo = computed(() => this._undo() !== null);
 
     /**
+     * The placed piece whose actions are open (#4474's toolbar): the room
+     * and instance it was opened on, or null. Read through `pieceMenu`,
+     * never directly, because a raw id can outlive its piece.
+     */
+    private readonly _pieceMenu = signal<{ roomId: string; instanceId: string } | null>(null);
+
+    /**
      * Sets already complete, or already announced, this editor session —
      * `"<room>:<set>"` keys (doc 58 §4.2.1). A completion is said ONCE: a set
      * the room already had when the editor opened is not news, and neither is
@@ -401,6 +408,30 @@ export class HomeEditorStore {
     readonly itemUnderCursor = computed<PlacedItem | undefined>(() => {
         const room = this.room();
         return room ? itemAt(room, this.cursorCell()) : undefined;
+    });
+
+    /**
+     * The instance id the piece toolbar is open on, or null. VISIBLE, not
+     * stored: it is the open menu's piece only while that piece is still
+     * the one under the cursor, in the room on screen, with empty hands. A
+     * piece put away, undone, packed up, re-read off a plot or lifted can
+     * therefore never leave a toolbar pointing at nothing.
+     */
+    readonly pieceMenu = computed<string | null>(() => {
+        const menu = this._pieceMenu();
+        if (!menu || !this._open() || this._held()) return null;
+        if (this.room()?.id !== menu.roomId) return null;
+        return this.itemUnderCursor()?.instanceId === menu.instanceId ? menu.instanceId : null;
+    });
+
+    /**
+     * Can "Place another" carry one more of the piece under the cursor? It
+     * reads the palette's count, so a piece whose last copy stands here (or
+     * on a deed) says no before it is pressed.
+     */
+    readonly canPlaceAnother = computed(() => {
+        const target = this.itemUnderCursor();
+        return !!target && this.ownedCount(target.furnitureId) > 0;
     });
 
     /** Interior rooms share one cap; the yard has its own (doc 22 §9). */
@@ -511,6 +542,7 @@ export class HomeEditorStore {
             this.setTurn(0);
             this._held.set(null);
             this._undo.set(null);
+            this._pieceMenu.set(null);
             this.instanceCounter = this.highestCounter() + 1;
             this.announcedSets = new Set(this._rooms().flatMap(room => this.completeSetKeys(room)));
             await this.refreshCatalogue();
@@ -668,11 +700,13 @@ export class HomeEditorStore {
             // Every plot commit is already on the server, and the host's
             // house did not change, so there is nothing to publish here.
             this.exitPlot();
+            this._pieceMenu.set(null);
             this._free.set(false);
             this._open.set(false);
             this.announce('story.home.editor.closed');
             return;
         }
+        this._pieceMenu.set(null);
         this.putLiftedBack();
         this._free.set(false);
         this._open.set(false);
@@ -708,6 +742,7 @@ export class HomeEditorStore {
         const next = this.clamp({ x: step(before.x, dx), y: step(before.y, dy) });
         if (next.x === before.x && next.y === before.y) return;
         this._cursor.set(next);
+        this.closeMenuOffPiece();
     }
 
     /**
@@ -718,12 +753,14 @@ export class HomeEditorStore {
     setCursor(cell: Cell): void {
         if (this.refuseWhileSaving()) return;
         this._cursor.set(this.clamp(this.onQuantum(cell)));
+        this.closeMenuOffPiece();
     }
 
     /** Hover previews the actual pointed cell (or Free's point), including refused room edges. */
     previewAt(cell: Cell): void {
         if (this._saving() || !this._held()) return;
         this._cursor.set(this.onQuantum(cell));
+        this.closeMenuOffPiece();
     }
 
     /**
@@ -742,6 +779,7 @@ export class HomeEditorStore {
     selectRoom(index: number): void {
         if (this.refuseWhileSaving()) return;
         if (index < 0 || index >= this._rooms().length) return;
+        this._pieceMenu.set(null);
         this._activeRoom.set(index);
         this._cursor.set(this.clamp({ x: 1, y: 1 }));
     }
@@ -767,6 +805,7 @@ export class HomeEditorStore {
     select(furnitureId: string | null): void {
         if (this.refuseWhileSaving()) return;
         if (furnitureId === null) {
+            this._pieceMenu.set(null);
             this.putLiftedBack();
             this._held.set(null);
             return;
@@ -780,6 +819,7 @@ export class HomeEditorStore {
         }
         // A palette take swaps out a lifted piece: it goes back where it was.
         this.putLiftedBack();
+        this._pieceMenu.set(null);
         this._held.set(furnitureId);
         this.setTurn(0);
         this.announce('story.home.editor.selected', def.nameKey);
@@ -821,6 +861,58 @@ export class HomeEditorStore {
      */
     takeableFrom(progress: FurnitureSetProgress): string | undefined {
         return progress.missing.find(id => this.ownedCount(id) > 0);
+    }
+
+    /**
+     * "Place another" (#4474): carry one more of the piece under the
+     * cursor, from the storeroom or the bag. It is the palette's take of
+     * that row (`select`), so it refuses the same way when none is left
+     * (`canPlaceAnother` says so before the press) and a copy taken here is
+     * debited only when it is placed.
+     */
+    placeAnother(): boolean {
+        if (this.refuseWhileSaving()) return false;
+        const target = this.itemUnderCursor();
+        if (!target) {
+            this.refuse('story.home.editor.nothing-here');
+            return false;
+        }
+        this.select(target.furnitureId);
+        return this._held() === target.furnitureId;
+    }
+
+    // ─── the piece toolbar's state (#4474) ───
+
+    /**
+     * Open the actions of the placed piece under the cursor — what the
+     * toolbar is drawn for. Empty hands only: with a piece in hand the bar
+     * is that piece's, and needs no opening. Says why when there is no
+     * piece to open it on, in the words Lift and Put away already use.
+     */
+    openPieceMenu(): boolean {
+        if (this.refuseWhileSaving()) return false;
+        const room = this.room();
+        const target = this.itemUnderCursor();
+        if (!this._open() || this._held() || !room || !target) {
+            this.refuse('story.home.editor.nothing-here');
+            return false;
+        }
+        this._pieceMenu.set({ roomId: room.id, instanceId: target.instanceId });
+        return true;
+    }
+
+    /** The toolbar's Close (or Escape): the actions go, the piece stays. */
+    closePieceMenu(): void {
+        this._pieceMenu.set(null);
+    }
+
+    /**
+     * The cursor moved: a menu whose piece it no longer covers closes for
+     * good, so walking back onto the piece does not reopen it by surprise.
+     */
+    private closeMenuOffPiece(): void {
+        const menu = this._pieceMenu();
+        if (menu && this.itemUnderCursor()?.instanceId !== menu.instanceId) this._pieceMenu.set(null);
     }
 
     /**
@@ -885,6 +977,7 @@ export class HomeEditorStore {
             ...r,
             placed: r.placed.filter(p => p.instanceId !== target.instanceId),
         }));
+        this._pieceMenu.set(null);
         this._lifted.set({ roomId: room.id, item: target });
         this._held.set(target.furnitureId);
         this.setTurn(target.rot, target.heading ?? null);
@@ -905,7 +998,7 @@ export class HomeEditorStore {
             return;
         }
         if (this.fineSteps()) {
-            const heading = this.nextFreeHeading(def);
+            const heading = nextFreeHeading(def, this._heading() ?? this._rot() * 90);
             this.setTurn(headingToQuarterTurn(heading), heading);
             // The degrees, because 2D draws only the nearest quarter-turn and
             // the turn would otherwise be invisible as well as unspoken.
@@ -917,18 +1010,108 @@ export class HomeEditorStore {
     }
 
     /**
-     * The next Free heading clockwise: `BALANCE.homeFreeTurnDegrees` on,
-     * past any heading whose nearest quarter-turn the piece has no art for
-     * (a two-way fence skips its back), because a placement's `rot` must be
-     * one of its `rotations` and `rot` is the heading's quarter-turn.
+     * Turn the placed piece under the cursor where it stands (#4474's
+     * Rotate with empty hands): the next quarter-turn in Snap, the next
+     * Free heading step in Free — `rotate`'s rule, from the pose the piece
+     * stands at. It is ONE layout write, recorded as a 'move' so undo turns
+     * it back, and no inventory transfer; on a deed it is one layout PUT.
+     *
+     * Never a lift and a place: a turn that does not fit is refused with
+     * the placement's own reason and the piece never leaves its cell, so
+     * there is no lift to cancel and nothing to say about one. With a
+     * piece in hand the turn is that piece's (`rotate`).
      */
-    private nextFreeHeading(def: FurnitureDef): number {
-        let heading = this._heading() ?? this._rot() * 90;
-        for (let turn = 0; turn < 360; turn += BALANCE.homeFreeTurnDegrees) {
-            heading = normalizeHeading(heading + BALANCE.homeFreeTurnDegrees);
-            if (headingToQuarterTurn(heading) < def.rotations) return heading;
+    async rotatePlaced(): Promise<boolean> {
+        if (this.refuseWhileSaving()) return false;
+        if (this._held()) {
+            const before = this.heldHeading();
+            this.rotate();
+            return this.heldHeading() !== before;
         }
-        return 0;
+        const room = this.room();
+        const target = this.itemUnderCursor();
+        const def = target ? getFurnitureDef(target.furnitureId) : undefined;
+        if (!room || !target || !def) {
+            this.refuse('story.home.editor.nothing-here');
+            return false;
+        }
+        if (def.rotations === 1) {
+            this.refuse('story.home.editor.no-rotation', def.nameKey);
+            return false;
+        }
+        if (this.carriesLoad(room, target)) {
+            this.refuse('story.home.editor.lift-loaded', def.nameKey);
+            return false;
+        }
+        const free = this._free() && !isGardenPiece(def.id);
+        const stood = target.heading ?? target.rot * 90;
+        const heading = free ? nextFreeHeading(def, stood) : null;
+        const { heading: _was, ...rest } = target;
+        const turned: PlacedItem = {
+            ...rest,
+            ...(heading === null
+                ? { rot: nextRotation(def, target.rot) as PlacedItem['rot'] }
+                : turnPose(def, headingToQuarterTurn(heading), heading)),
+        };
+        const fits = (lot: RoomLayout) =>
+            validatePlacement({ ...this.contextFor(lot), movingInstanceId: target.instanceId }, turned);
+        const result = fits(room);
+        if (!result.ok) {
+            this.refuse(refusalKey(result.reason), def.nameKey);
+            return false;
+        }
+        const say = (saved: 'saved' | 'reapplied' = 'saved') => {
+            if (saved === 'reapplied') this.announce('story.home.plots.editor.reapplied', def.nameKey);
+            else if (heading !== null) this.announce('story.home.editor.rotated-free', def.nameKey, { degrees: String(heading) });
+            else this.announce('story.home.editor.rotated', def.nameKey);
+        };
+        const swap = (placed: PlacedItem[]) =>
+            placed.map(item => item.instanceId === target.instanceId ? turned : item);
+        const undo: UndoStep = { kind: 'move', from: { roomId: room.id, item: target }, instanceId: target.instanceId };
+        this._saving.set(true);
+        try {
+            if (this._plotEditing()) {
+                const saved = await this.commitPlot(placed => {
+                    // Turned where it stands: a piece moved or turned since
+                    // (another tab) is not standing there any more.
+                    const there = placed.find(item => item.instanceId === target.instanceId);
+                    if (!there || there.x !== target.x || there.y !== target.y
+                        || there.rot !== target.rot || there.heading !== target.heading) return null;
+                    return fits({ ...room, placed }).ok ? swap(placed) : null;
+                });
+                if (!saved) return false;
+                this._undo.set(undo);
+                this.keepCursorOn(turned);
+                say(saved);
+                return true;
+            }
+            const rooms = this._rooms().map(r => r.id === room.id ? { ...r, placed: swap(r.placed) } : r);
+            await this.save.updateHome(this.homePatch(rooms));
+            this._rooms.set(rooms);
+            this._undo.set(undo);
+            this.sync.markDirty();
+            this.keepCursorOn(turned);
+            say();
+            return true;
+        } catch {
+            this.refuse('story.home.editor.save-failed', def.nameKey);
+            return false;
+        } finally {
+            this._saving.set(false);
+        }
+    }
+
+    /**
+     * A turn can swing a long piece off the cell the cursor was on. The
+     * cursor follows it to a cell it still covers, so the turned piece is
+     * still the one under the cursor and its toolbar stays open on it.
+     */
+    private keepCursorOn(item: PlacedItem): void {
+        const room = this.room();
+        const def = getFurnitureDef(item.furnitureId);
+        if (!room || !def || this.itemUnderCursor()?.instanceId === item.instanceId) return;
+        const cell = footprintCells(def, item).find(at => itemAt(room, at)?.instanceId === item.instanceId);
+        if (cell) this._cursor.set(this.clamp(cell));
     }
 
     /** The turn in hand: a quarter-turn, and the free heading it rounds from (or none). */
@@ -1064,8 +1247,11 @@ export class HomeEditorStore {
     async putAway(): Promise<boolean> {
         if (this.refuseWhileSaving()) return false;
         const lifted = this._lifted();
-        if (this._plotEditing()) return this.takeOffPlot(lifted);
-        return lifted ? this.storeLifted(lifted) : this.storeUnderCursor();
+        const stored = this._plotEditing()
+            ? await this.takeOffPlot(lifted)
+            : lifted ? await this.storeLifted(lifted) : await this.storeUnderCursor();
+        if (stored) this._pieceMenu.set(null);
+        return stored;
     }
 
     /**
@@ -1201,7 +1387,12 @@ export class HomeEditorStore {
      */
     async undo(): Promise<boolean> {
         if (this.refuseWhileSaving()) return false;
-        if (this._plotEditing()) return this.undoOnPlot();
+        const undone = this._plotEditing() ? await this.undoOnPlot() : await this.undoAtHome();
+        if (undone) this._pieceMenu.set(null);
+        return undone;
+    }
+
+    private async undoAtHome(): Promise<boolean> {
         this._saving.set(true);
         try {
             const step = this._undo();
@@ -1402,6 +1593,7 @@ export class HomeEditorStore {
         this.setTurn(0);
         this._held.set(null);
         this._undo.set(null);
+        this._pieceMenu.set(null);
         this.instanceCounter = this.highestCounter() + 1;
         this.announcedSets = new Set(this.completeSetKeys(room));
     }
@@ -1420,6 +1612,7 @@ export class HomeEditorStore {
         this.instanceCounter = stash?.instanceCounter ?? this.instanceCounter;
         this._held.set(null);
         this._undo.set(null);
+        this._pieceMenu.set(null);
         this.setTurn(0);
         void this.refreshCatalogue();
     }
@@ -1979,12 +2172,7 @@ export class HomeEditorStore {
      * Snap's rows are exactly the rows every build before doc 73 wrote.
      */
     private turnInHand(def: FurnitureDef): Pick<PlacedItem, 'rot' | 'heading'> {
-        const heading = this._heading();
-        const pose = heading === null ? null : headingPose(def, heading);
-        if (!pose || pose.heading % 90 === 0) {
-            return { rot: (pose ? pose.rot : this._rot()) as PlacedItem['rot'] };
-        }
-        return { rot: pose.rot, heading: pose.heading };
+        return turnPose(def, this._rot(), this._heading());
     }
 
     /** A pointed point on the placement quantum in Free; a cell (already whole) as it is in Snap. */
@@ -2129,6 +2317,36 @@ export class HomeEditorStore {
             tone: 'refusal',
         });
     }
+}
+
+/**
+ * The next Free heading clockwise from `from`: `BALANCE.homeFreeTurnDegrees`
+ * on, past any heading whose nearest quarter-turn the piece has no art for
+ * (a two-way fence skips its back), because a placement's `rot` must be one
+ * of its `rotations` and `rot` is the heading's quarter-turn. One rule for
+ * the piece in hand and the piece turned where it stands.
+ */
+function nextFreeHeading(def: FurnitureDef, from: number): number {
+    let heading = from;
+    for (let turn = 0; turn < 360; turn += BALANCE.homeFreeTurnDegrees) {
+        heading = normalizeHeading(heading + BALANCE.homeFreeTurnDegrees);
+        if (headingToQuarterTurn(heading) < def.rotations) return heading;
+    }
+    return 0;
+}
+
+/**
+ * The turn a placement is written with: `rot`, and a `heading` only when
+ * there is a free one (doc 73 §2.2), read by the same rule as a stored row
+ * (`headingPose`). A quarter-turn writes no heading, so Snap's rows are
+ * exactly the rows every build before doc 73 wrote.
+ */
+function turnPose(def: FurnitureDef, rot: number, heading: number | null): Pick<PlacedItem, 'rot' | 'heading'> {
+    const pose = heading === null ? null : headingPose(def, heading);
+    if (!pose || pose.heading % 90 === 0) {
+        return { rot: (pose ? pose.rot : rot) as PlacedItem['rot'] };
+    }
+    return { rot: pose.rot, heading: pose.heading };
 }
 
 /** `rooms` with the piece back in its room — unless some room already holds that instance. */
