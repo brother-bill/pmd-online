@@ -135,11 +135,11 @@ describe('furniture3dCoverage', () => {
         expect(row('barrel').room).toMatchObject({ kind: 'model', modelId: 'barrel', slot: 'yard' });
         // A placeholder slot: the picture meanwhile.
         expect(row('hedge').yard).toMatchObject({ kind: 'model-pending', modelId: 'hedge' });
-        // A flower bed ships every stage; the crop bed none yet.
+        // A flower bed ships every stage, and so does the crop bed.
         expect(row('flowers_town_1').yard).toMatchObject({ kind: 'garden', bed: 'flower', shipped: 5, total: 5 });
-        expect(row('crop_bed_reviver').yard).toMatchObject({ kind: 'garden', bed: 'crop', shipped: 0, total: 4 });
-        expect(missingModel(row('crop_bed_reviver'))).toBe(true);
-        expect(awaitingFile(row('crop_bed_reviver'))).toBe(true);
+        expect(row('crop_bed_reviver').yard).toMatchObject({ kind: 'garden', bed: 'crop', shipped: 4, total: 4 });
+        expect(missingModel(row('crop_bed_reviver'))).toBe(false);
+        expect(awaitingFile(row('crop_bed_reviver'))).toBe(false);
     });
 
     it('marks a row that lights up at night', () => {
