@@ -1,0 +1,93 @@
+import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
+import { footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { home3dFurnitureArt, type Home3dSheetLookup } from './home-3d-art';
+import type { Home3dCursorState } from './home-3d-cursor';
+import { home3dCursorRect, home3dEmptyHandCursor, home3dPiece, home3dPieceTop } from './home-3d-layout';
+
+/**
+ * What an editor surface reads from `HomeEditorStore`, as zero-argument
+ * reads (the store's own signals fit it as they stand). Reads rather than
+ * values, so each derivation below reads only what its branch needs, and a
+ * signal-backed caller's `computed` tracks exactly that: an empty hand never
+ * reads the turn or the verdict.
+ */
+export interface Home3dEditorReads {
+    readonly room: () => RoomLayout | undefined;
+    readonly cursor: () => Cell;
+    readonly heldDef: () => FurnitureDef | undefined;
+    readonly rot: () => number;
+    /** The store's verdict on the piece in hand here; null with empty hands. */
+    readonly validity: () => { readonly ok: boolean } | null;
+    readonly itemUnderCursor: () => PlacedItem | undefined;
+}
+
+/** The piece the name chip names, and the top of it as drawn, world units. */
+export interface Home3dNamedPiece {
+    readonly nameKey: string;
+    readonly top: { readonly x: number; readonly y: number; readonly z: number };
+}
+
+/**
+ * The editor surface's derivations (doc 77 §2.2, A1): the 3D cursor, the
+ * selection highlight and the name chip, from the editor store, for every 3D
+ * view that edits (the room's `Home3dViewComponent`, and the camp's editor
+ * view after it). Pure and THREE-free, so the views cannot carry two copies
+ * of the cursor's rules. A view not editing (walk mode) does not call these;
+ * it draws no cursor, highlight or chip.
+ */
+
+/**
+ * The editor's cursor, footprint, verdict and piece in hand, as
+ * `Home3dCursor` draws them; null with no room.
+ *
+ * - **Empty hands**: a pointer, outlining the whole footprint of the piece it
+ *   is on (2D's), from the whole cell a Free cursor's point is in (doc 73 §6).
+ * - **A piece in hand**: the turned footprint box where it would land, at a
+ *   float cell and heading as at a whole one (doc 73 H3), the store's verdict,
+ *   and the ghost with its art.
+ */
+export function home3dEditorCursorState(editor: Home3dEditorReads, sheets: Home3dSheetLookup): Home3dCursorState | null {
+    const room = editor.room();
+    if (!room) return null;
+    const cell = editor.cursor();
+    const def = editor.heldDef();
+    if (!def) {
+        const { rect, cells, instanceId } = home3dEmptyHandCursor(room, { x: Math.floor(cell.x), y: Math.floor(cell.y) });
+        return { rect, cells, target: instanceId, valid: true, ghost: null };
+    }
+    const rot = editor.rot() as PlacedItem['rot'];
+    const candidate: PlacedItem = { instanceId: 'home-3d-ghost', furnitureId: def.id, x: cell.x, y: cell.y, rot, layer: def.layer };
+    const size = footprintSize(def, candidate);
+    const piece = home3dPiece(room, candidate);
+    return {
+        rect: home3dCursorRect(room, cell, size.w, size.h),
+        cells: { x: cell.x, y: cell.y, w: size.w, h: size.h },
+        valid: editor.validity()?.ok !== false,
+        ghost: piece ? { piece, art: home3dFurnitureArt(piece.sheet, piece.animated, sheets) } : null,
+    };
+}
+
+/**
+ * The selection highlight: what a click or Lift would take — the piece the
+ * pointer is on (`pointed`, view-local: it moves nothing in the store), else
+ * the one under the editor's cursor. Empty hands only: with a piece in hand
+ * the ghost and the outline say where it goes.
+ */
+export function home3dEditorHighlight(editor: Home3dEditorReads, pointed: string | null): string | null {
+    if (editor.heldDef()) return null;
+    return pointed ?? editor.itemUnderCursor()?.instanceId ?? null;
+}
+
+/**
+ * What the name chip names: the piece under the editor's cursor, with empty
+ * hands — the one the outline snapped to and the docked editor's "On:" line
+ * names — and its top; null with a piece in hand, no room, or an id the
+ * registry does not know.
+ */
+export function home3dEditorNamedPiece(editor: Home3dEditorReads): Home3dNamedPiece | null {
+    const room = editor.room();
+    const item = !room || editor.heldDef() ? undefined : editor.itemUnderCursor();
+    const def = item ? getFurnitureDef(item.furnitureId) : undefined;
+    const piece = room && item && def ? home3dPiece(room, item) : null;
+    return piece && def ? { nameKey: def.nameKey, top: home3dPieceTop(piece) } : null;
+}
