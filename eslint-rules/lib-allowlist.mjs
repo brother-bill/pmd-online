@@ -14,7 +14,7 @@ export const LIB_ALLOWLIST = {
     'pmd/no-raw-interactive': {
         'src/app/features/fishing/view-3d/lakeside-view.component.ts': {
             count: 1,
-            reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
+            reason: 'The lake canvas\'s tabindex="0": the scene takes focus so the strike keys reach it and a screen reader lands on its name. Every button is libGameBtn.',
         },
         'src/app/features/home/view-3d/home/home-3d-view.component.ts': {
             count: 1,
@@ -115,8 +115,8 @@ export const LIB_ALLOWLIST = {
     },
     'pmd/no-component-interaction-styles': {
         'src/app/features/fishing/view-3d/lakeside-view.component.ts': {
-            count: 2,
-            reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
+            count: 1,
+            reason: 'canvas.lake-canvas:focus only: the canvas takes focus (the strike keys, the scene\'s name for a screen reader) and the global game-focus-ring never draws on a canvas. The reel button\'s held look is ngx-ui\'s aria-pressed (2026-11-20).',
         },
         'src/app/features/home/view-3d/home/home-3d-view.component.ts': {
             count: 2,

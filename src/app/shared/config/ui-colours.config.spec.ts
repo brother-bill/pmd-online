@@ -272,6 +272,39 @@ describe('game button text contrast', () => {
         }
     });
 
+    it('gives the lake\'s chrome the same panel and buttons, the reel\'s held look left to ngx-ui (owner 2026-11-20)', () => {
+        const LAKE = source('app/features/fishing/view-3d/lakeside-view.component.ts');
+        // Every card over the lake is the HUD panel: the log lines, the reel,
+        // the result, the step-down notice and the interrupted card.
+        for (const card of ['log-line', 'reel', 'result', 'graphics-notice', 'interrupted-card']) {
+            expect(LAKE, card).toMatch(new RegExp(`class="${card} pmd-hud-panel"`));
+        }
+        // Every button: Cast / Catch it! / Hold to reel, the notice's OK,
+        // the interrupted Leave. Secondary, so .pmd-hud-btn's resting fill
+        // is the one drawn (primary reads --lib-game-btn-bg-primary).
+        const buttons = [...LAKE.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
+        expect(buttons).toHaveLength(3);
+        for (const tag of buttons) {
+            expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
+            expect(tag).toMatch(/class="[^"]*\bpmd-hud-btn\b/);
+        }
+        // No fill, frame, outline or filter of its own: the one outline is
+        // the focusable canvas's, which the global ring never draws on.
+        const css = withoutComments(/styles: \[([\s\S]*?)\n {4}\],/.exec(LAKE)?.[1] ?? '');
+        expect(css).not.toMatch(/aria-pressed|aria-disabled|filter:|rgba\(8, 14, 28/);
+        expect([...css.matchAll(/^\s*([^{}\n]+)\{[^}]*\boutline:/gm)].map(m => m[1].trim())).toEqual(['canvas.lake-canvas:focus']);
+        expect(LAKE).toMatch(/<canvas[^>]*tabindex="0"/);
+        // The reel's state line: the HUD's caution and clear-to-go, each
+        // 4.5:1 on the panel's light end, and never colour alone (its glyph).
+        expect(css).toMatch(/\.reel-state \{\s*color: var\(--pmd-warn\);/);
+        expect(css).toMatch(/\.reel-state--on \{\s*color: var\(--pmd-ok\);/);
+        const top = rgb(token('dhud-panel-top'));
+        for (const name of ['pmd-warn', 'pmd-ok', 'pmd-gold']) {
+            expect(contrast(rgb(token(name)), top), name).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(LAKE).toContain(`{{ reel.inZone ? '●' : '○' }}`);
+    });
+
     it('draws a full view in the game font, the home 3D view and the pond alike', () => {
         const css = withoutComments(source('app/shared/components/overlays/full-view/full-view.component.ts'));
         expect(/\.full-view \{([^}]*)\}/.exec(css)?.[1]).toMatch(/font-family: var\(--font-family-base\);/);
