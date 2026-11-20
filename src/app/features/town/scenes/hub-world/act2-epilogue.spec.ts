@@ -44,9 +44,14 @@ function fakeScene(): Phaser.Scene {
         obj['destroy'] = vi.fn();
         return obj;
     };
+    const container = () => {
+        const obj = shape();
+        obj['setScale'] = () => obj;
+        return obj;
+    };
     return {
-        cameras: { main: { width: 320, height: 180, shake: vi.fn() } },
-        add: { rectangle: shape, circle: shape },
+        cameras: { main: { width: 320, height: 180, zoom: 1, shake: vi.fn(), stopFollow: vi.fn(), centerOn: vi.fn(), fadeIn: vi.fn() } },
+        add: { rectangle: shape, circle: container, ellipse: shape, container },
         tweens: {
             add: (config: { targets: object; onComplete?: () => void } & Record<string, unknown>) => {
                 config.onComplete?.();
@@ -166,11 +171,29 @@ describe('the epilogue scenes speak their tables', () => {
 });
 
 describe('the Lantern Festival crowd (doc 68 A2-4b, "every NPC in town has a lantern line")', () => {
-    it('gives every crowd member one line of its own, after the town and before Jirachi', async () => {
+    it('stands every crowd member on stage, and says each one\'s line once, in the box or in a bubble over them', async () => {
         const { keys, say } = said();
+        const spawned: string[] = [];
+        const stage = {
+            spawn: vi.fn(async (species: string, at: { x: number; y: number }) => {
+                spawned.push(species);
+                return {
+                    sprite: { ...at, active: true },
+                    direction: 'down',
+                    driver: { playNamed: vi.fn(), setIdle: vi.fn() },
+                    faceToward: vi.fn(),
+                    setAlpha: vi.fn(),
+                    fadeTo: vi.fn(async () => undefined),
+                };
+            }),
+            remove: vi.fn(),
+            destroyAll: vi.fn(),
+        };
+        const bubbled: string[] = [];
         const ctx = {
             scene: fakeScene(),
             director,
+            stage,
             script: script(),
             speciesName: (s: string) => s,
             say,
@@ -178,21 +201,38 @@ describe('the Lantern Festival crowd (doc 68 A2-4b, "every NPC in town has a lan
             playerSprite: { x: 0, y: 0 },
             reducedMotion: () => true,
             restoreCamera: vi.fn(),
+            bubbleOver: vi.fn((_body: unknown, text: string) => {
+                bubbled.push(text);
+                return { destroy: vi.fn() };
+            }),
         } as unknown as Act2LandingContext;
 
         await playLanternFestival(ctx, { celebiMet: false });
 
         const L = ACT2_FESTIVAL_LINES;
-        const crowd = L.crowd.map(line => line.key);
-        const at = keys.indexOf(crowd[0]);
-        expect(keys.slice(at, at + crowd.length)).toEqual(crowd);
-        expect(keys.indexOf(L.town[L.town.length - 1].key)).toBeLessThan(at);
-        expect(keys.indexOf(L.jirachi[0].key)).toBeGreaterThan(at);
-
-        // One line each, spoken by a cast member the scene declares.
-        const speakers = L.crowd.filter(line => line.who !== 'narrator').map(line => line.who);
+        const crowd = [...L.crowd, ...L.chatter];
+        // One line each, spoken by a cast member the scene declares, all on stage.
+        const speakers = crowd.map(line => line.who);
         expect(new Set(speakers).size).toBe(speakers.length);
-        for (const who of speakers) expect(Object.keys(ACT2_FESTIVAL_CAST)).toContain(who);
         expect(speakers.length).toBeGreaterThanOrEqual(12);
+        for (const who of speakers) {
+            expect(Object.keys(ACT2_FESTIVAL_CAST)).toContain(who);
+            expect(spawned).toContain(ACT2_FESTIVAL_CAST[who as keyof typeof ACT2_FESTIVAL_CAST].species);
+        }
+        // Boxed or bubbled, never both and never neither.
+        for (const line of crowd) {
+            const inBox = keys.filter(key => key === line.key).length;
+            const inBubble = bubbled.filter(text => text === line.key).length;
+            expect(inBox + inBubble, line.key).toBe(1);
+        }
+        // At most five voices in the box; the rest overhead.
+        expect(L.crowd.length).toBeLessThanOrEqual(5);
+        expect(bubbled).toEqual(expect.arrayContaining(L.chatter.map(line => line.key)));
+        // The crowd speaks after Whiscash and before Jirachi.
+        const first = keys.indexOf(L.crowd[0].key);
+        expect(keys.indexOf(L.open[0].key)).toBeLessThan(first);
+        expect(keys.indexOf(L.jirachi[0].key)).toBeGreaterThan(keys.indexOf(L.crowd[L.crowd.length - 1].key));
+        // The boxed path is short: about sixteen lines at most, choice included.
+        expect(keys.length).toBeLessThanOrEqual(16);
     });
 });

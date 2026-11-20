@@ -83,7 +83,12 @@ import {
 import { CHIME_GUEST, CHIME_SKY_TOWER_GUEST, JIRACHI_GUEST, type StoryGuestDef } from '../../../dungeon/scenes/story-guests';
 import { ACT2_SHORE_CAST, ACT2_SHORE_LINES } from '../../../town/scenes/hub-world/act2-shore-cutscenes';
 import { ACT2_WELL_LINES, WELL_REPLY_CHOICE } from '../../../town/scenes/hub-world/act2-well-cutscene';
-import { ACT2_FESTIVAL_CAST, ACT2_FESTIVAL_LINES, BLANK_LANTERN_CHOICE } from '../../../town/scenes/district/act2-festival-cutscene';
+import {
+    ACT2_FESTIVAL_CAST,
+    ACT2_FESTIVAL_LINES,
+    ACT2_FESTIVAL_WAVES,
+    BLANK_LANTERN_CHOICE,
+} from '../../../town/scenes/district/act2-festival-cutscene';
 import { ACT2_DINNER_CAST, ACT2_DINNER_LINES } from '../../../town/scenes/hub-world/act2-kecleon-dinner';
 import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../../../town/scenes/district/act2-saltlight-epilogue';
 import { KECLEON_DINNER_BEAT, SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
@@ -162,12 +167,14 @@ import type { StoryStep } from '../story-dev/story-timeline';
 /** Who says a line: the hero, the Partner, the narrator, or a species by its registry name ('Alakazam'). */
 export type ScriptSpeaker = 'hero' | 'partner' | 'narrator' | (string & {});
 
-/** One box of dialog. */
+/** One box of dialog, or (`bubble`) a line said in an overhead speech bubble instead. */
 export interface ScriptLine {
     speaker: ScriptSpeaker;
     key: string;
     /** Params beside the cast's (`player`, `partner`), e.g. `{ rank: 'Normal' }`. */
     params?: Readonly<Record<string, string>>;
+    /** Said over the speaker's head on the map, never in the dialog box (A2-4b's crowd). */
+    bubble?: true;
 }
 
 /** One answer of a choice: its recorded value, its label key, and what it gets back. */
@@ -1226,6 +1233,15 @@ function guestLines(guest: StoryGuestDef): ScriptLine[] {
 const L_WEATHERS = ACT2_SHORE_LINES.weathers;
 const L_CLASH = ACT2_SHORE_LINES.clash;
 const L_FEST = ACT2_FESTIVAL_LINES;
+/** A2-4b's overhead lines (`ACT2_FESTIVAL_LINES.chatter`), each said in a bubble over its speaker. */
+const bubbles = (ids: readonly string[]): ScriptLine[] =>
+    table(L_FEST.chatter.filter(line => ids.includes(line.who)), ACT2_FESTIVAL_CAST).map(line => ({ ...line, bubble: true as const }));
+/** Whose lantern, as the reader names them: the TM shop's brother apart from the other Kecleon. */
+function lanternOwnerName(owner: string): string {
+    if (owner === 'tmshop') return 'Kecleon (TM shop)';
+    const member: SceneCastMember | undefined = (ACT2_FESTIVAL_CAST as Readonly<Record<string, SceneCastMember>>)[owner];
+    return member ? (member.name ?? member.species) : owner;
+}
 const L_WELL = ACT2_WELL_LINES;
 
 /** A scene doc 68 describes and no file plays yet. */
@@ -1443,20 +1459,24 @@ const ACT2: ScriptSection = {
             where: 'The Landing pond, the evening of day 4, on arrival there (A2-4b, key scene; act2-festival-cutscene.ts). The square nudges; it is never pushed.',
             beatId: 'act2.jirachi-day-4',
             entries: [
-                stage('Night on the Landing. The town on the pier with paper lanterns.'),
+                stage('Dip to black. Night on the Landing: the hero and the Partner on the pier, Jirachi floating drowsy over its end, the town along the bank either side of the pier with paper lanterns. Whiscash turns to the hero.'),
                 ...table(L_FEST.open, ACT2_FESTIVAL_CAST),
-                stage('The lanterns go out over the pond (floatLanterns).'),
-                ...table(L_FEST.town, ACT2_FESTIVAL_CAST),
-                stage('Along the pier, the crowd: one lantern line each.'),
-                ...table(L_FEST.crowd, ACT2_FESTIVAL_CAST),
-                ...table(L_FEST.jirachi.slice(0, 3), ACT2_FESTIVAL_CAST),
+                ...ACT2_FESTIVAL_WAVES.flatMap(wave => [
+                    stage(`Lanterns set on the water, lit from dark, drifting out (${wave.lanterns.map(lanternOwnerName).join(', ')}); the light over the pond rises. Overhead, while the box is up:`),
+                    ...bubbles(wave.bubbles),
+                    ...table(wave.boxed, ACT2_FESTIVAL_CAST),
+                ]),
+                stage("The camera goes along the pier to its end."),
+                ...table(L_FEST.jirachi.slice(0, 1), ACT2_FESTIVAL_CAST),
+                stage("Jirachi's lantern goes on the water off the pier's end: blank."),
+                ...table(L_FEST.jirachi.slice(1, 3), ACT2_FESTIVAL_CAST),
                 choice(BLANK_LANTERN_CHOICE.id, BLANK_LANTERN_CHOICE.promptKey, {
                     name: table(L_FEST.name, ACT2_FESTIVAL_CAST),
                     song: table(L_FEST.song, ACT2_FESTIVAL_CAST),
                     fit: table(L_FEST.fit, ACT2_FESTIVAL_CAST),
                 }, 'partner'),
-                stage("The Partner's lantern goes out with the others."),
-                when('if the team met Celebi (act2.celebi)', table(L_FEST.celebi, ACT2_FESTIVAL_CAST)),
+                stage("The Partner's lantern goes out last, blank, beside Jirachi's."),
+                when('if the team met Celebi (act2.celebi): Celebi over the far edge of the pond, faded out before the Partner turns', table(L_FEST.celebi, ACT2_FESTIVAL_CAST)),
                 ...table(L_FEST.close, ACT2_FESTIVAL_CAST),
             ],
         },
@@ -2214,7 +2234,7 @@ export const STORY_SCRIPT: readonly ScriptSection[] = [ACT1_OPENING, SQUARE, ACT
 
 /** One rendered row of a scene: entries flattened, each with its indent. */
 export type ScriptRow =
-    | { kind: 'line'; depth: number; speaker: ScriptSpeaker; key: string; params?: Readonly<Record<string, string>> }
+    | { kind: 'line'; depth: number; speaker: ScriptSpeaker; key: string; params?: Readonly<Record<string, string>>; bubble?: true }
     | { kind: 'prompt'; depth: number; speaker: ScriptSpeaker; key: string; choiceId: string }
     | { kind: 'option'; depth: number; key: string; id: string }
     | { kind: 'condition'; depth: number; text: string }
@@ -2238,7 +2258,14 @@ export function scriptRows(entries: readonly ScriptEntry[], depth = 0): ScriptRo
                 rows.push(...scriptRows(entry.otherwise, depth + 1));
             }
         } else if (isScriptLine(entry)) {
-            rows.push({ kind: 'line', depth, speaker: entry.speaker, key: entry.key, ...(entry.params ? { params: entry.params } : {}) });
+            rows.push({
+                kind: 'line',
+                depth,
+                speaker: entry.speaker,
+                key: entry.key,
+                ...(entry.params ? { params: entry.params } : {}),
+                ...(entry.bubble ? { bubble: true as const } : {}),
+            });
         } else {
             rows.push({ kind: 'direction', depth, text: entry.direction });
         }

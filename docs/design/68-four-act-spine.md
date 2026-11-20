@@ -1026,6 +1026,35 @@ things don't fit on lanterns." Celebi, if met, is at the edge of the
 pond, and leaves before anyone can talk to it. Music: the calmest existing
 night track, chosen from the library (owner: no preference).
 
+*Staging (2026-11-20, owner: "a long dialogue-only scene of everyone
+talking about lanterns").* `act2-festival-cutscene.ts`. The arrival puts the
+walker at the top of the beach path, so the screen dips to black and the
+scene is set at the pier: the hero stands in for the walker on the pier's
+boards with the Partner beside them (in their own coats), Jirachi floats
+drowsy over the pier's end, and the fourteen townsfolk stand on the bank
+either side of the pier's foot (`ACT2_FESTIVAL_MARKS`, proved on
+`south.json`'s ground by `landing-cutscene-ground.spec.ts`). Whiscash and
+Manaphy are the Landing's own keepers, turned and emoted over, never staged
+twice. Nobody walks; each speaker faces the hero or the pond and reacts as
+their line plays (an emote glyph; Wobbuffet, Munchlax and Pachirisu hop).
+The lanterns (`setLanterns`, story staging) go on the water below their
+owners, a few at a time: each lights from dark, its glow blooming, then
+drifts out and bobs, and their light rises (a warm glow over the pond, the
+top of the view brightening above the night tint). They stay on the water:
+the lines say they "float" and "go out across the water", and A4-4a's
+"like the festival's lanterns on the water going the wrong way: up"
+depends on it. Jirachi's and the Partner's go out last, blank. Celebi, if
+met, floats over the pond's far edge and fades before the Partner turns.
+Text: 13 boxed lines (15 with Celebi), down from 29. Four crowd voices stay
+in the box (Persian, the Kecleon brothers, Ampharos); the other ten are
+overhead bubbles over their speakers, as this paragraph said the chatter
+layer could carry them, two at a time, each pair up for exactly as long as
+one boxed line, so the player sets the pace, and each bubble's words are
+announced to a screen reader. The narrator's opening, the two `town` lines
+and the crowd's introduction were cut (their keys deleted): the stage shows
+what they described. Reduced motion: no dip, no pan (the camera cuts), no
+hop, and the lanterns appear lit where they rest, still.
+
 **A2-4c, Wish Cave: Jirachi** (S, day 7). The dungeon is the escort: Jirachi
 rides along as a guest ally, mostly asleep, waking to heal once per floor
 ("_Fwah._ There. Don't tell anyone I'm nice."). At the bottom is Jirachi's
@@ -1307,16 +1336,15 @@ lines, by key (under `story.`), for review.
 - `act2.festival.lantern.name.1`: One name. …I'll know which one when I write it.
 - `act2.festival.lantern.song.1`: (humming two notes, then stopping) The song. It doesn't need words.
 - `act2.festival.manaphy.1`: Mine says MANAPHY! Underlined twice! So the sea remembers who it was that sang!
-- `act2.festival.open.1`: Evening on the Landing. The whole town has come down the hill with paper lanterns, and Whiscash's pond is very still, as if it knows.
 - `act2.festival.partner.1`: (holding a lantern with nothing on it either) …I don't know what to write.
-- `act2.festival.town.1`: Persian floats a lantern with a long list on it, in very small writing. The Kecleon brothers float one each, a green and a purple, and watch them drift apart.
-- `act2.festival.town.2`: Kangaskhan floats one for a street that used to be on the map. Munchlax floats one for a snack, and will not be told that is not the point.
 - `act2.festival.whiscash.1`: Ho ho. Every year, one name. Something forgotten, written down and floated out, so the water can carry it for a while. Water is good at carrying.
 
 **A2-4b, the festival crowd (added 2026-11-03, the last non-art pass)**: one
-lantern line per townsfolk, each in its doc 60 voice, said on the pier after
-`town` and before Jirachi (`ACT2_FESTIVAL_LINES.crowd`). Smeargle's signature
-drops its dash ("Signed, Smeargle."), by the house rule.
+lantern line per townsfolk, each in its doc 60 voice, said on the bank after
+Whiscash and Manaphy and before Jirachi. Since the staging (2026-11-20) four
+are boxed (`ACT2_FESTIVAL_LINES.crowd`: Persian, both Kecleon, Ampharos) and
+ten are overhead bubbles (`ACT2_FESTIVAL_LINES.chatter`). Smeargle's
+signature drops its dash ("Signed, Smeargle."), by the house rule.
 
 - `act2.festival.crowd.ampharos.1`: …I'll get there. One name. It's taken me a year to write it.
 - `act2.festival.crowd.chansey.1`: Form 9-L, dear. One lantern per resident. I've kept a carbon copy for the pond.
@@ -1325,7 +1353,6 @@ drops its dash ("Signed, Smeargle."), by the house rule.
 - `act2.festival.crowd.kecleon.1`: Mine says "the old sign." Both our names were on it. …Both.
 - `act2.festival.crowd.marowak.1`: Write, bow. Float, bow. Let it go. That is the whole festival.
 - `act2.festival.crowd.munchlax.1`: Mine says "the last rice ball." Best of three lanterns. I'm on my third.
-- `act2.festival.crowd.open.1`: Along the pier, everybody has something to say about their lantern.
 - `act2.festival.crowd.pachirisu.1`: Did you hear? Mine says "acorn, somewhere." So it's a surprise for later!
 - `act2.festival.crowd.pelipper.1`: A lantern is not mail. Regulation 7-C. …I stamped it anyway.
 - `act2.festival.crowd.persian.1`: Everything the town forgot, itemized and alphabetical. …Yes. I thought of that myself.

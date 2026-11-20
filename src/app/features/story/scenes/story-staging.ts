@@ -7,7 +7,7 @@ import type { StoryScript } from '../lib/story-script';
  * what we have": the day cycle, fades to black over ambient sound, and a
  * painting of the place with narrated subtitles where there is no map).
  *
- * Three pieces, each used by more than one scene:
+ * Four pieces, each used by more than one scene:
  *
  * - **Line tables** (`SceneLine`, `castLines`): a scene's lines as data,
  *   `{ who, key, emotion }`, where `who` is the hero, the Partner, the
@@ -16,17 +16,20 @@ import type { StoryScript } from '../lib/story-script';
  *   copying it (`story-script-catalog.ts`), the Jirachi's Week pattern.
  * - **Light** (`lightScene`): a dawn, dusk or night tint over the live map,
  *   and rain, the Tier 1 staging the bell vignette and Jirachi's Week use.
- * - **Lanterns** (`floatLanterns`): paper lanterns drifting out over water,
- *   the festival scene helper (doc 61 §5 item 18, doc 68 A2-4b).
+ * - **Lanterns** (`setLanterns`, and `floatLanterns` over it): paper
+ *   lanterns set on the water, lit from dark, drifting out and bobbing, and
+ *   the light they give the place, the festival scene helper (doc 61 §5
+ *   item 18, doc 68 A2-4b).
  * - **Black** (`overBlack`): the screen held black (with a light that can
  *   flare in it) while the dialog box narrates, with a painting of the place
  *   over the black (`backdrop`; scenes call `overBackdrop` in
  *   `story-backdrops.ts`, and the black alone shows only while a painting
  *   fails to load).
  *
- * Every visual here is a full-screen layer with scroll factor 0, sized
- * twice the camera so any zoom covers the view, and every one has a
- * `destroy()`: a scene takes its staging down in a `finally`.
+ * Every full-screen layer here has scroll factor 0 and is sized twice the
+ * camera so any zoom covers the view (the lanterns and a pond's glow stand
+ * on the map, in world px), and every piece has a `destroy()`: a scene
+ * takes its staging down in a `finally`.
  */
 
 // ─── line tables ───
@@ -357,8 +360,224 @@ export async function overBlack(
 
 // ─── lanterns ───
 
-/** A lantern's paper glow: warm, and lit above the night tint so it reads as light. */
-export const LANTERN = { color: 0xffc46b, glow: 0xffe2a8, radius: 3, drift: 26, durationMs: 9000 } as const;
+/**
+ * A lantern on the water: warm paper, lit above the night tint so it reads
+ * as light. `blank` is the white paper of a lantern with nothing written on
+ * it (Jirachi's and the Partner's, doc 68 A2-4b); `dark` is the paper before
+ * its candle is lit; `ink` is the name written on the rest.
+ */
+export const LANTERN = {
+    color: 0xffc46b,
+    blank: 0xfff4dc,
+    dark: 0x2b2118,
+    ink: 0x6a3b1a,
+    glow: 0xffe2a8,
+    /** Half the paper's width, in world px. */
+    radius: 3,
+    /** How far `floatLanterns`' lanterns drift, in world px. */
+    drift: 26,
+    durationMs: 9000,
+    /** From dark to lit: the glow blooms from `bloomFrom` of its size over this. */
+    lightMs: 700,
+    bloomFrom: 0.3,
+    /** The glow's steady alpha once lit, and the flicker it breathes to. */
+    glowAlpha: 0.35,
+    flickerAlpha: 0.45,
+    /** How high a lantern bobs on the water, and how long one bob takes. */
+    bobPx: 1.5,
+    bobMs: 1100,
+} as const;
+
+/**
+ * The light the lanterns give the place as more of them are lit: a warm
+ * glow over the water, and the sky (the top of the view) brightening above
+ * the night tint. Each reaches its alpha when `expected` lanterns are lit.
+ */
+export const LANTERN_LIGHT = {
+    pondColor: 0xffb45a,
+    pondAlpha: 0.22,
+    skyColor: 0xffb870,
+    /** The sky's three bands, top first: each one's share of the view's height. */
+    skyBands: [0.2, 0.35, 0.5],
+    skyAlpha: 0.06,
+    riseMs: 1200,
+} as const;
+
+/** One lantern set on the water: where, which way it drifts, and whether it is blank. */
+export interface LanternLaunch {
+    x: number;
+    y: number;
+    /** World px it drifts once lit; `floatLanterns`' default is up the screen. */
+    drift?: { x: number; y: number };
+    /** Nothing written on it: white paper, no ink. */
+    blank?: boolean;
+}
+
+/** One lantern on the water, as a spec or a probe reads it. */
+export interface LanternState {
+    /** Where it was set, and where it ends its drift. */
+    setAt: { x: number; y: number };
+    restsAt: { x: number; y: number };
+    blank: boolean;
+}
+
+export interface LanternWater {
+    /**
+     * Set lanterns on the water, `staggerMs` apart: each one lights from
+     * dark (its glow blooms), then drifts out and bobs, and the place's light
+     * rises with them. Resolves once the last one is lit (at once under
+     * reduced motion, where they appear lit where they end, still), or when
+     * the water is destroyed first.
+     */
+    launch(lanterns: readonly LanternLaunch[], opts?: { staggerMs?: number }): Promise<void>;
+    /** Every lantern set so far, in order. */
+    lanterns(): readonly LanternState[];
+    destroy(): void;
+}
+
+/** What a pond's light is drawn over: an ellipse round the water, in world px. */
+export interface LanternPond {
+    x: number;
+    y: number;
+    radiusX: number;
+    radiusY: number;
+}
+
+/**
+ * The festival's water (doc 61 §5 item 18, doc 68 A2-4b): lanterns set one
+ * by one at their owners' spots, and the light they give the place. Nothing
+ * is rolled; every position is the caller's, so every screen sees the same
+ * pond. Under reduced motion nothing drifts, bobs, blooms or rises: each
+ * lantern appears lit at its resting place and the light is at its level.
+ */
+export function setLanterns(
+    scene: Phaser.Scene,
+    opts: { pond?: LanternPond; expected?: number; reducedMotion?: boolean } = {},
+): LanternWater {
+    const still = opts.reducedMotion === true;
+    const expected = Math.max(1, opts.expected ?? 1);
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    const states: LanternState[] = [];
+    const pending = new Set<() => void>();
+    let destroyed = false;
+
+    const camera = scene.cameras.main;
+    const zoom = camera.zoom || 1;
+    // A scroll-factor-0 layer is drawn through the zoom about the view's
+    // centre, so the visible top is up from the centre by half the height
+    // over the zoom.
+    const viewTop = camera.height / 2 - camera.height / (2 * zoom);
+    const viewHeight = camera.height / zoom;
+    const sky = LANTERN_LIGHT.skyBands.map(share =>
+        scene.add
+            .rectangle(camera.width / 2, viewTop + (viewHeight * share) / 2, camera.width * 2, viewHeight * share, LANTERN_LIGHT.skyColor)
+            .setScrollFactor(0)
+            .setDepth(STORY_LIGHT_DEPTH + 1)
+            .setAlpha(0),
+    );
+    parts.push(...sky);
+    const pondGlow = opts.pond
+        ? scene.add
+              .ellipse(opts.pond.x, opts.pond.y, opts.pond.radiusX * 2, opts.pond.radiusY * 2, LANTERN_LIGHT.pondColor)
+              .setDepth(STORY_LIGHT_DEPTH + 1)
+              .setAlpha(0)
+        : undefined;
+    if (pondGlow) parts.push(pondGlow);
+
+    const raiseLight = (): void => {
+        const share = Math.min(1, states.length / expected);
+        const lights: [Phaser.GameObjects.Shape, number][] = [
+            ...sky.map(band => [band, LANTERN_LIGHT.skyAlpha * share] as [Phaser.GameObjects.Shape, number]),
+            ...(pondGlow ? [[pondGlow, LANTERN_LIGHT.pondAlpha * share] as [Phaser.GameObjects.Shape, number]] : []),
+        ];
+        for (const [layer, alpha] of lights) {
+            if (still) {
+                layer.setAlpha(alpha);
+                continue;
+            }
+            scene.tweens.killTweensOf(layer);
+            scene.tweens.add({ targets: layer, alpha, duration: LANTERN_LIGHT.riseMs, ease: 'Sine.easeOut' });
+        }
+    };
+
+    const setOne = (lantern: LanternLaunch, index: number, delay: number): Promise<void> => {
+        const drift = lantern.drift ?? { x: 0, y: -LANTERN.drift };
+        const rest = { x: lantern.x + drift.x, y: lantern.y + drift.y };
+        const blank = lantern.blank === true;
+        states.push({ setAt: { x: lantern.x, y: lantern.y }, restsAt: rest, blank });
+        const at = still ? rest : { x: lantern.x, y: lantern.y };
+        const w = LANTERN.radius * 2;
+        const h = LANTERN.radius * 2 + 1;
+        const glow = scene.add.circle(0, 0, LANTERN.radius * 2.6, LANTERN.glow, 1).setAlpha(still ? LANTERN.glowAlpha : 0);
+        if (!still) glow.setScale(LANTERN.bloomFrom);
+        const dark = scene.add.rectangle(0, 0, w, h, LANTERN.dark).setAlpha(0.9);
+        const lit = scene.add.rectangle(0, 0, w, h, blank ? LANTERN.blank : LANTERN.color).setAlpha(still ? 0.95 : 0);
+        // The name written on it: a stroke of ink down the paper, none on a blank one.
+        const ink = blank ? undefined : scene.add.rectangle(0, 0, 1, h - 2, LANTERN.ink).setAlpha(still ? 0.85 : 0);
+        const children = [glow, dark, lit, ...(ink ? [ink] : [])];
+        const body = scene.add.container(at.x, at.y, children).setDepth(STORY_LIGHT_DEPTH + 2);
+        parts.push(body, ...children);
+        if (still) return Promise.resolve();
+        return new Promise<void>(resolve => {
+            const done = () => {
+                pending.delete(done);
+                resolve();
+            };
+            pending.add(done);
+            scene.tweens.add({ targets: glow, alpha: LANTERN.glowAlpha, scale: 1, duration: LANTERN.lightMs, delay, ease: 'Sine.easeOut' });
+            scene.tweens.add({
+                targets: ink ? [lit, ink] : [lit],
+                alpha: 0.95,
+                duration: LANTERN.lightMs,
+                delay,
+                ease: 'Sine.easeOut',
+                onComplete: () => {
+                    if (destroyed) return;
+                    // Out across the water, bobbing, the glow breathing.
+                    scene.tweens.add({
+                        targets: body,
+                        x: rest.x,
+                        y: rest.y,
+                        duration: LANTERN.durationMs + index * 400,
+                        ease: 'Sine.easeOut',
+                    });
+                    scene.tweens.add({
+                        targets: children,
+                        y: -LANTERN.bobPx,
+                        duration: LANTERN.bobMs + index * 90,
+                        yoyo: true,
+                        repeat: -1,
+                        ease: 'Sine.easeInOut',
+                    });
+                    scene.tweens.add({ targets: glow, alpha: LANTERN.flickerAlpha, duration: 900 + index * 60, yoyo: true, repeat: -1 });
+                    done();
+                },
+            });
+        });
+    };
+
+    return {
+        launch: async (lanterns, launchOpts = {}) => {
+            if (destroyed || lanterns.length === 0) return;
+            const stagger = still ? 0 : launchOpts.staggerMs ?? 350;
+            const first = states.length;
+            const lit = lanterns.map((lantern, i) => setOne(lantern, first + i, i * stagger));
+            raiseLight();
+            await Promise.all(lit);
+        },
+        lanterns: () => states.map(state => ({ ...state })),
+        destroy: () => {
+            destroyed = true;
+            for (const part of parts) {
+                scene.tweens.killTweensOf(part);
+                part.destroy();
+            }
+            parts.length = 0;
+            for (const resolve of [...pending]) resolve();
+            pending.clear();
+        },
+    };
+}
 
 export interface FloatedLanterns {
     destroy(): void;
@@ -367,8 +586,9 @@ export interface FloatedLanterns {
 /**
  * Float `count` paper lanterns out from `from` (a pier's edge, in world
  * space), fanned across `spreadPx`, drifting `LANTERN.drift` px away and
- * bobbing. Placed by a fixed lattice, never Math.random, so every screen
- * sees the same pond. Under reduced motion they sit still where they land.
+ * bobbing: `setLanterns` on a fixed lattice, never Math.random, so every
+ * screen sees the same pond. Under reduced motion they sit still, lit,
+ * where they land.
  */
 export function floatLanterns(
     scene: Phaser.Scene,
@@ -377,35 +597,20 @@ export function floatLanterns(
 ): FloatedLanterns {
     const count = opts.count ?? 9;
     const spread = opts.spreadPx ?? 120;
-    const parts: Phaser.GameObjects.GameObject[] = [];
+    const water = setLanterns(scene, {
+        pond: { x: from.x, y: from.y - LANTERN.drift / 2, radiusX: spread / 2 + 24, radiusY: 28 },
+        expected: count,
+        reducedMotion: opts.reducedMotion,
+    });
+    const lanterns: LanternLaunch[] = [];
     for (let i = 0; i < count; i++) {
         const t = count === 1 ? 0.5 : i / (count - 1);
-        const x = from.x - spread / 2 + t * spread;
-        const y = from.y + ((i * 7) % 5) * 3;
-        const glow = scene.add.circle(x, y, LANTERN.radius * 2.4, LANTERN.glow, 0.25).setDepth(STORY_LIGHT_DEPTH + 2);
-        const body = scene.add.circle(x, y, LANTERN.radius, LANTERN.color, 0.95).setDepth(STORY_LIGHT_DEPTH + 3);
-        parts.push(glow, body);
-        if (opts.reducedMotion) {
-            for (const part of [glow, body]) (part as Phaser.GameObjects.Arc).setY(y - LANTERN.drift);
-            continue;
-        }
-        scene.tweens.add({
-            targets: [glow, body],
-            y: y - LANTERN.drift - ((i * 5) % 4) * 4,
-            x: x + (((i * 3) % 5) - 2) * 3,
-            duration: LANTERN.durationMs + i * 400,
-            delay: i * 350,
-            ease: 'Sine.easeOut',
+        lanterns.push({
+            x: from.x - spread / 2 + t * spread,
+            y: from.y + ((i * 7) % 5) * 3,
+            drift: { x: (((i * 3) % 5) - 2) * 3, y: -LANTERN.drift - ((i * 5) % 4) * 4 },
         });
-        scene.tweens.add({ targets: glow, alpha: 0.4, duration: 900 + i * 60, yoyo: true, repeat: -1 });
     }
-    return {
-        destroy: () => {
-            for (const part of parts) {
-                scene.tweens.killTweensOf(part);
-                part.destroy();
-            }
-            parts.length = 0;
-        },
-    };
+    void water.launch(lanterns, { staggerMs: 350 });
+    return { destroy: () => water.destroy() };
 }

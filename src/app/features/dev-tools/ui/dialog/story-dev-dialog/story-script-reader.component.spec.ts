@@ -69,6 +69,15 @@ describe('StoryScriptReaderComponent', () => {
         expect(lines[0]).toMatch(/^\(A flash at the dungeon gate/);
     });
 
+    it('marks the Lantern Festival\'s overhead lines as bubbles, and only those (A2-4b)', async () => {
+        const { rows } = await mount();
+        const lines = rows('act2-jirachi-day-4');
+        const bubbled = lines.filter(line => line.endsWith(' bubble'));
+        expect(bubbled).toHaveLength(10);
+        expect(bubbled).toContain(`Chime: ${instant('story.act2.festival.crowd.chime.1')} bubble`);
+        expect(lines).toContain(`Persian: ${instant('story.act2.festival.crowd.persian.1')}`);
+    });
+
     it('says Hero and Partner when the save has no cast', async () => {
         const { rows } = await mount(undefined, false);
         expect(rows('team-alakazam').at(-1)).toMatch(/^Partner: /);
