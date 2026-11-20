@@ -85,6 +85,22 @@ describe('room furniture as 3D models', () => {
         expect(table.color.getHex()).toBe(0xffffff);
     });
 
+    it('caps a box piece by its picture, not its front strip, so a low, deep piece still fills its footprint', () => {
+        // A pool table draws as a box whose front strip is a few px tall; its model is as tall as its picture.
+        const table: PlacedItem = { instanceId: 'pool-1', furnitureId: 'pool_table', x: 1, y: 1, rot: 0, layer: 'object' };
+        const room: RoomLayout = { ...ROOM, placed: [table] };
+        const piece = home3dPiece(room, table) as Home3dBox;
+        expect(piece.kind).toBe('box');
+        expect(piece.height).toBeLessThan(piece.h);
+        const [spot] = home3dModelSpots(room);
+        expect(spot.maxH).toBe(piece.h);
+        // A model shaped like the table (wide, low) comes out most of its footprint wide.
+        const model = new THREE.Mesh(new THREE.BoxGeometry(1, 0.35, 0.66), new THREE.MeshBasicMaterial());
+        const holder = home3dStandModel(model, spot);
+        const width = new THREE.Box3().setFromObject(holder).getSize(new THREE.Vector3()).x;
+        expect(width).toBeGreaterThan(spot.w * 0.6);
+    });
+
     it('keeps the picture when there is no model', async () => {
         const room = build();
         room.syncModels(home3dModelSpots(ROOM), { load: () => Promise.resolve(null) });
