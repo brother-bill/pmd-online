@@ -10428,6 +10428,166 @@
       ],
       "provenance": "Made for this project by the operator with Tripo3D on 2026-11-18 (furniture in 3D, first batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task 9c32e02b-60d9-4b21-9fa0-af33e8c3c4b6), then image-to-model v3.1 (master task 257f63c4-9a19-49d3-90c6-c17897f5c3f4; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
       "sha256": "404903bcf7aa3bf42b0afd21d89b0a2bcbbf14a747721cd1435863e638fb4be0"
+    },
+    {
+      "path": "models/tent_bulbasaur.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_bulbasaur.glb, copied to this id on 2026-11-19 so the crafted Bulbasaur Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Bulbasaur.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Bulbasaur starter tent's own PixelLab sprite (objects/Tent_Bulbasaur.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task d61fa6d1-abaa-4f45-b209-99dbb257f78d, 5 credits), then image_to_3d v3.1 (task 7040c6ae-abb6-4c57-8566-9d8e696f7407; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.44M triangles). This is the second try: the first (redraw 4fb2e00a-dc63-48eb-8d45-684d9537d191, model 5dbe6d04-8890-4cf5-8254-cb877f541298) was dropped because its door was an open hole. Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Bulbasaur's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4.6k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "bdf4d1677815a484214d26839b04e712e5be1f9f915ae3d41042c715695f1c4a"
+    },
+    {
+      "path": "models/tent_charmander.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_charmander.glb, copied to this id on 2026-11-19 so the crafted Charmander Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Charmander.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Charmander starter tent's own PixelLab sprite (objects/Tent_Charmander.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task ea8776e4-1cf3-4b25-9b6e-f3063c7281ab, 5 credits), then image_to_3d v3.1 (task f82105ec-ebbe-4ea8-a615-13e9498eb165; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.43M triangles). This is the second try: the first (redraw a5268aa0-2c4a-4174-b064-001f5040323d, model 116f8ddb-933d-4262-8f60-afa87f244b3e) was dropped because its door was an orange recess that did not read as a door. Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Charmander's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "8e270e55599e62f220d7cd778f21ab8093b0eadf90e1c4b233cef9f3d140e304"
+    },
+    {
+      "path": "models/tent_squirtle.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_squirtle.glb, copied to this id on 2026-11-19 so the crafted Squirtle Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Squirtle.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Squirtle starter tent's own PixelLab sprite (objects/Tent_Squirtle.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 32e865bc-a990-454a-9b64-9a1dc810bc1d, 5 credits), then image_to_3d v3.1 (task 0a72c934-28a4-4ba0-9edd-5eae1fab1882; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.41M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Squirtle's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "6ef9ed43d88018af33d4b071f6467c235ad55abb80a26fa604edefad24d68c06"
+    },
+    {
+      "path": "models/tent_pikachu.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_pikachu.glb, copied to this id on 2026-11-19 so the crafted Pikachu Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Pikachu.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Pikachu starter tent's own PixelLab sprite (objects/Tent_Pikachu.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 4789eb5f-9053-48c8-aa11-7e95ae758dfc, 5 credits), then image_to_3d v3.1 (task f7d004e1-971e-407f-9698-02b534069190; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.49M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Pikachu's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "d48a01c21ead1e0b931f421ab0dc7289026a54c96b7b5be0b504635d15af63f3"
+    },
+    {
+      "path": "models/tent_chikorita.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_chikorita.glb, copied to this id on 2026-11-19 so the crafted Chikorita Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Chikorita.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Chikorita starter tent's own PixelLab sprite (objects/Tent_Chikorita.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task ee5e4547-13cb-4781-8689-e71b4b8fef84, 5 credits), then image_to_3d v3.1 (task de3d18b1-ff2d-4a45-b2f2-375aef6e0eb5; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.45M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Chikorita's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "a95504b9479f10c57b6d9cd98c1325ebd938fda36d6863de8ad1eed8220ceef3"
+    },
+    {
+      "path": "models/tent_cyndaquil.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_cyndaquil.glb, copied to this id on 2026-11-19 so the crafted Cyndaquil Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Cyndaquil.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Cyndaquil starter tent's own PixelLab sprite (objects/Tent_Cyndaquil.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task ef6b51b4-7e06-4612-8048-88b0a712a845, 5 credits), then image_to_3d v3.1 (task 354da59e-f10a-4e2a-ab52-ae7a90996a2f; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.48M triangles). This is the second try: the first (redraw 85bbccfd-a6ac-441a-8400-6c78bf07cf19, model bdd41dd1-5dd0-45a6-9998-41ae14412fcf) was dropped because its door was an open hole. Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Cyndaquil's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "71108e2effbd13a864c8f04c1007e656f2d487ae43140c7563ffcfb26985e508"
+    },
+    {
+      "path": "models/tent_totodile.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_totodile.glb, copied to this id on 2026-11-19 so the crafted Totodile Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Totodile.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Totodile starter tent's own PixelLab sprite (objects/Tent_Totodile.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 099707b8-5824-4832-a7ce-6a387d88e671, 5 credits), then image_to_3d v3.1 (task 658ae373-5579-4537-92f7-bbf90f21bea0; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.45M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Totodile's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "7786b2c47ad88b377a883445dd473c7d11676d76a86d77d06e80e5aa89a8d73b"
+    },
+    {
+      "path": "models/tent_treecko.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_treecko.glb, copied to this id on 2026-11-19 so the crafted Treecko Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Treecko.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Treecko starter tent's own PixelLab sprite (objects/Tent_Treecko.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 07bc2bfb-9eb0-4f4a-af38-a9492ef735b7, 5 credits), then image_to_3d v3.1 (task cb81ca01-b122-4964-9111-ba35683fc7f6; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.47M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Treecko's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4.5k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "b53b92dda2ddfd5a65235e4ba796884c5a28cf7caee6f6a407ccd41aa5020f5e"
+    },
+    {
+      "path": "models/tent_torchic.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_torchic.glb, copied to this id on 2026-11-19 so the crafted Torchic Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Torchic.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Torchic starter tent's own PixelLab sprite (objects/Tent_Torchic.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task c65c3364-1e42-4538-b861-8d44b3b6e834, 5 credits), then image_to_3d v3.1 (task 6e03b963-af57-4b71-a7e0-6b3e1533312a; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.49M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Torchic's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "94bd96cc084d82c17021257129211a636177f1f6049cb009a7f51c4b982a02ea"
+    },
+    {
+      "path": "models/tent_mudkip.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_mudkip.glb, copied to this id on 2026-11-19 so the crafted Mudkip Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Mudkip.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Mudkip starter tent's own PixelLab sprite (objects/Tent_Mudkip.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the camp concept painting camp_golden.jpg as the style reference; task 97979fbe-0b02-462b-9b7b-c9c95d49e58b, 5 credits), then image_to_3d v3.1 (task 8d9d571c-be74-499c-bbfb-94c109138001; geometry detailed, texture v3.5 detailed, delight on, PBR off; 60 credits; master 1.95M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp). The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Mudkip's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "1cf9a09ada2e1fb1d684181b6ba18e7c00953f4672fd3104c567118e6dc1801d"
+    },
+    {
+      "path": "models/tent_turtwig.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_turtwig.glb, copied to this id on 2026-11-19 so the crafted Turtwig Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Turtwig.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Turtwig starter tent's own PixelLab sprite (objects/Tent_Turtwig.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task fa2890fc-5ecd-4aa7-97f5-197354340de6, 5 credits), then image_to_3d v3.1 (task 63d25503-ac73-4f1a-b690-3681dc5b6f25; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.49M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Turtwig's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4.2k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "48430b4b627a97b237da8e21721c53e710a4f9a08666d9882bc0f76a46f15e86"
+    },
+    {
+      "path": "models/tent_chimchar.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_chimchar.glb, copied to this id on 2026-11-19 so the crafted Chimchar Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Chimchar.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Chimchar starter tent's own PixelLab sprite (objects/Tent_Chimchar.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task aa47b179-3ee3-4e3b-9918-9d4f66f02aac, 5 credits), then image_to_3d v3.1 (task 71a3c847-5a0d-4c0f-8c16-0cdb4f33de12; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.45M triangles). This is the second try: the first (redraw 2e4e0429-b5d8-4d68-a92f-c15c1aa5ef41, model 75eb2bdb-8c88-4e49-8dba-323631da348d) was dropped because its back and flame were weak. Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Chimchar's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4.4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "eab2b34cdce00ac283d0818125d29f61a483f70d27c3363f6930f76927198be1"
+    },
+    {
+      "path": "models/tent_piplup.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_piplup.glb, copied to this id on 2026-11-19 so the crafted Piplup Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Piplup.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Piplup starter tent's own PixelLab sprite (objects/Tent_Piplup.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task d64c8b54-2577-42ac-a300-19cade3e1139, 5 credits), then image_to_3d v3.1 (task b6b605c1-7d7e-479d-a9b4-7fc98d529a11; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.49M triangles). This is the second try: the first (redraw 5ec79e50-3430-4f3c-95a2-f7f3b1c3ecce, model 5b2bc3cb-3b15-4f08-81b4-5936c26dafa4) was dropped because its door was pale pink, not dark. Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Piplup's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "36beaf55d86897c4bf043b861d0e7190c1db0ffa6c9af6f7113b7ac8cf8679f5"
+    },
+    {
+      "path": "models/tent_shinx.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_shinx.glb, copied to this id on 2026-11-19 so the crafted Shinx Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Shinx.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Shinx starter tent's own PixelLab sprite (objects/Tent_Shinx.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 4f427d94-39c9-4569-86ab-78a7653f7733, 5 credits), then image_to_3d v3.1 (task d75d9e40-564a-43be-91f6-854906f9ca9e; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.49M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shinx's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "7538a530751cd5d0c685075eb25a911409f86b51151a16716ba8b8a0153ed0aa"
+    },
+    {
+      "path": "models/tent_riolu.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_riolu.glb, copied to this id on 2026-11-19 so the crafted Riolu Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Riolu.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Riolu starter tent's own PixelLab sprite (objects/Tent_Riolu.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 5e2897b1-a130-4ee1-9617-6827a6ccdba1, 5 credits), then image_to_3d v3.1 (task 44413b0a-a402-4476-ad2c-2a381be3295a; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.50M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Riolu's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "70d641b5a526c4456d9d21bf525179652e3bd58ff2120287ef544e0492027a1a"
+    },
+    {
+      "path": "models/tent_phanpy.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/house_tent_phanpy.glb, copied to this id on 2026-11-19 so the crafted Phanpy Tent yard piece stands as a model: both rows are drawn from the one sprite (objects/Tent_Phanpy.None). No new generation and no new credits. Original: Made for this project by the operator on 2026-11-04 with Tripo3D: the Phanpy starter tent's own PixelLab sprite (objects/Tent_Phanpy.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task b6a90643-41d3-4924-8929-96c2ac82e538, 5 credits), then image_to_3d v3.1 (task 8af86fba-0bae-4ee1-a07d-0304d90a2448; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.45M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Phanpy's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "8338b3c22c046fb2552982c178323680c75db4734c6b1383dc46dfaea2b8d53b"
     }
   ]
 }

@@ -100,6 +100,16 @@ function starterTent(id: `house_tent_${string}`, base: number): ModelRow {
 }
 
 /**
+ * A crafted starter tent's model (the yard piece, `tent_<starter>`): the
+ * camp's own starter tent (`house_tent_<starter>`, made from the same
+ * `Tent_<Starter>` sprite) copied to this id, at the furniture row's 64 px
+ * art (2 world units) instead of the house's 80 px.
+ */
+function furnitureTent(id: `tent_${string}`, base: number): ModelRow {
+    return shipped(id, 2.0, base);
+}
+
+/**
  * A hero house's model (#2474, owner 2026-11-10: the 3D camp stands a
  * themed house as a model, not its sheet on a plane): the plain house's
  * size, since every hero house shares its 112 px box and door, and the base
@@ -285,22 +295,22 @@ export const MODEL_REGISTRY = {
     'dojo_dummy': placeholder('dojo_dummy'),
     'pelipper_post_box': placeholder('pelipper_post_box'),
     'explorer_campfire_set': shipped('explorer_campfire_set', 1.31, 0.403),
-    'tent_bulbasaur': placeholder('tent_bulbasaur'),
-    'tent_charmander': placeholder('tent_charmander'),
-    'tent_chikorita': placeholder('tent_chikorita'),
-    'tent_chimchar': placeholder('tent_chimchar'),
-    'tent_cyndaquil': placeholder('tent_cyndaquil'),
-    'tent_mudkip': placeholder('tent_mudkip'),
-    'tent_phanpy': placeholder('tent_phanpy'),
-    'tent_pikachu': placeholder('tent_pikachu'),
-    'tent_piplup': placeholder('tent_piplup'),
-    'tent_riolu': placeholder('tent_riolu'),
-    'tent_shinx': placeholder('tent_shinx'),
-    'tent_squirtle': placeholder('tent_squirtle'),
-    'tent_torchic': placeholder('tent_torchic'),
-    'tent_totodile': placeholder('tent_totodile'),
-    'tent_treecko': placeholder('tent_treecko'),
-    'tent_turtwig': placeholder('tent_turtwig'),
+    'tent_bulbasaur': furnitureTent('tent_bulbasaur', 0.46),
+    'tent_charmander': furnitureTent('tent_charmander', 0.5),
+    'tent_chikorita': furnitureTent('tent_chikorita', 0.449),
+    'tent_chimchar': furnitureTent('tent_chimchar', 0.5),
+    'tent_cyndaquil': furnitureTent('tent_cyndaquil', 0.5),
+    'tent_mudkip': furnitureTent('tent_mudkip', 0.484),
+    'tent_phanpy': furnitureTent('tent_phanpy', 0.396),
+    'tent_pikachu': furnitureTent('tent_pikachu', 0.481),
+    'tent_piplup': furnitureTent('tent_piplup', 0.491),
+    'tent_riolu': furnitureTent('tent_riolu', 0.5),
+    'tent_shinx': furnitureTent('tent_shinx', 0.488),
+    'tent_squirtle': furnitureTent('tent_squirtle', 0.5),
+    'tent_torchic': furnitureTent('tent_torchic', 0.448),
+    'tent_totodile': furnitureTent('tent_totodile', 0.499),
+    'tent_treecko': furnitureTent('tent_treecko', 0.5),
+    'tent_turtwig': furnitureTent('tent_turtwig', 0.439),
     // The flowers (art order §3, Tripo 2026-11-18): the seed mound and the
     // sprout every species shares, then one bloom a species (its bud and
     // wilt are that model posed, `flowerModelId`).
