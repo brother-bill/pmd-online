@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
+import { CELL_PX } from './interior-set';
 import { PlotScene } from './plot.scene';
 
 /**
@@ -110,5 +111,91 @@ describe('PlotScene: the piece toolbar over the 2D room (#4474 part 3)', () => {
         sync();
         expect(toolbar.views).toBe(0);
         expect(toolbar.attachView).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * A tap on the 2D room (`onRoomPointerDown`): with empty hands it moves the
+ * cursor, and on a piece it also opens that piece's toolbar, as a tap does
+ * in 3D (`home3dTap`). Only where a bar is drawn: with none, the tap stays
+ * a plain cursor move.
+ */
+function tapSetup(opts: { drawable?: boolean; underCursor?: boolean; held?: string | null; readOnly?: boolean } = {}) {
+    const editor = {
+        open: () => true,
+        fineSteps: () => false,
+        heldFurnitureId: () => opts.held ?? null,
+        itemUnderCursor: () => (opts.underCursor ?? true ? { furnitureId: 'chair' } : null),
+        setCursor: vi.fn(),
+        openPieceMenu: vi.fn(() => true),
+        placeAt: vi.fn(() => Promise.resolve(true)),
+        previewAt: vi.fn(),
+    };
+    const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
+        interiorOpen: true,
+        houseSet: {},
+        sitting: null,
+        freeDragArmed: false,
+        houseOrigin: { x: 0, y: 0 },
+        visitCursor: null,
+        editor,
+        visits: { readOnly: () => opts.readOnly ?? false, snapshot: () => null },
+        lotView: () => null,
+        pieceToolbar: { drawable: () => opts.drawable ?? true },
+        crashReports: { reportRejection: () => () => undefined },
+    });
+    const tap = (cellX: number, cellY: number) => (PlotScene.prototype as unknown as {
+        onRoomPointerDown(pointer: { worldX: number; worldY: number }): void;
+    }).onRoomPointerDown.call(scene, { worldX: cellX * CELL_PX + 1, worldY: cellY * CELL_PX + 1 });
+    return { scene: scene as Record<string, unknown>, editor, tap };
+}
+
+describe('PlotScene: a tap on a piece in the 2D room opens its toolbar (#4474 part 2)', () => {
+    const room = { id: 'main', w: 6, h: 5 };
+
+    it('moves the cursor there and opens the piece menu', () => {
+        const { editor, tap } = tapSetup();
+        Object.assign(editor, { room: () => room });
+        tap(2, 3);
+        expect(editor.setCursor).toHaveBeenCalledWith({ x: 2, y: 3 });
+        expect(editor.openPieceMenu).toHaveBeenCalledTimes(1);
+    });
+
+    it('only moves the cursor on an empty cell', () => {
+        const { editor, tap } = tapSetup({ underCursor: false });
+        Object.assign(editor, { room: () => room });
+        tap(2, 3);
+        expect(editor.setCursor).toHaveBeenCalledWith({ x: 2, y: 3 });
+        expect(editor.openPieceMenu).not.toHaveBeenCalled();
+    });
+
+    it('opens no menu where no view draws the bar', () => {
+        const { editor, tap } = tapSetup({ drawable: false });
+        Object.assign(editor, { room: () => room });
+        tap(2, 3);
+        expect(editor.setCursor).toHaveBeenCalled();
+        expect(editor.openPieceMenu).not.toHaveBeenCalled();
+    });
+
+    it('puts a piece in hand down rather than opening a menu', () => {
+        const { editor, tap } = tapSetup({ held: 'chair' });
+        Object.assign(editor, { room: () => room });
+        tap(2, 3);
+        expect(editor.placeAt).toHaveBeenCalledWith({ x: 2, y: 3 });
+        expect(editor.openPieceMenu).not.toHaveBeenCalled();
+    });
+
+    it('opens nothing outside the room, or for a visitor', () => {
+        const outside = tapSetup();
+        Object.assign(outside.editor, { room: () => room });
+        outside.tap(9, 9);
+        expect(outside.editor.setCursor).not.toHaveBeenCalled();
+        expect(outside.editor.openPieceMenu).not.toHaveBeenCalled();
+
+        const visitor = tapSetup({ readOnly: true });
+        Object.assign(visitor.editor, { room: () => room });
+        visitor.tap(2, 3);
+        expect(visitor.scene['visitCursor']).toEqual({ x: 2, y: 3 });
+        expect(visitor.editor.openPieceMenu).not.toHaveBeenCalled();
     });
 });
