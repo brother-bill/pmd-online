@@ -1460,10 +1460,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'fishing', title: 'Fishing',
         summary: 'Fish at the Landing pond for Pokémon, prizes and records.',
-        sources: ['src/app/shared/config/fishing/fishing.config.ts', 'src/app/features/fishing/services/fishing.service.ts'],
+        sources: [
+            'src/app/shared/config/fishing/fishing.config.ts',
+            'src/app/features/fishing/services/fishing.service.ts',
+            'src/app/features/fishing/lib/reel-sim.ts',
+        ],
         topics: [
             { title: 'Casting', paragraphs: [
-                `Cast, wait for a bite, then strike once within ${BALANCE.fishStrikeWindowMs / 1000} seconds. Patient fishing removes the time limit. There is no reeling.`,
+                'Cast and wait for a bite. A bite stays on the hook until you strike, so there is no rush.',
+                'Then reel the fish in with the same button. Hold it to lift the catch band and let go to let it sink. Keep the fish inside the band until the meter fills. If the meter empties, the fish gets away.',
+                'Rarer fish fight harder. A better rod makes the band wider.',
                 'You can catch Pokémon or junk. The log keeps your catches, and daily contests pay tickets.',
             ], note: 'The pond needs 3D. Without it, the pond says so.' },
             { title: 'Rods', paragraphs: [

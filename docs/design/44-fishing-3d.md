@@ -3,17 +3,17 @@
 _Provenance: **written by a fleet job as a proposal**, not by the owner. Fleet job #1148, 2026-09-23, from the owner's idea of the same day (quoted below). **Nothing here is approved.** Every choice the owner has to make is marked **Decision for the owner** with a recommendation, and all of them are collected in §11. The only code is a throwaway spike behind `?fishing3d=1` (§9). Doc 18 shows what happens when a fleet proposal gets read as a work order._
 
 > **Implementation notice (#822):** this document is historical proposal
-> material, superseded by the shipped experience. The pond opens the 3D lake
-> automatically, and fishing uses one timed bite window with one configured
-> strike. The proposed 2D mode, wrangle/timing phases, and Patient/Simple
-> options below are not part of the implementation.
+> material, superseded by the shipped experience (§12). The pond opens the
+> 3D lake, and fishing is one strike followed by the hold-to-lift reel. The
+> proposed 2D mode, wrangle/timing phases, and Patient/Simple options below
+> are not part of the implementation.
 >
 > **Update (owner playtest 2026-09-27):** the lake now fills a full-view
 > overlay (`PondOverlayComponent`, a screen-space sibling of the canvas)
-> instead of a dialog tab, the player casts (no cast on open, no automatic
-> recast), the bite window is 1.5 s, and Patient fishing returns as the
-> timer's off switch (WCAG 2.2.1). The separate Full screen button is gone —
-> the overlay already fills the view.
+> instead of a dialog tab and the player casts (no cast on open, no
+> automatic recast). The separate Full screen button is gone — the overlay
+> already fills the view. (That playtest also gave the bite a 1.5 s window
+> with Patient fishing as its off switch; both went on 2026-11-20, §12.)
 
 **The owner's idea (2026-09-23), paraphrased from the ticket:** a **3D
 fishing mode** as an optional tab beside the current 2D fishing. The leader
@@ -955,8 +955,17 @@ cast → wait → bite → **reel** → landed / missed:
   panel or anywhere on the lake, the pad's strike button; a screen reader's
   activation toggles the hold. The prompt names the button for the device
   in use. Reduced motion stops only the fish's wiggle.
-- **Easy reel** (Controls panel, profile setting `easyReel`) replaces the
-  older "Simple reel" idea above: a wider band, a calmer fish, a gentler
-  meter. Same roll, same rewards.
+- **One mechanic, no settings** (owner 2026-11-20). The bite waits for
+  the strike with no timer (`BALANCE.fishStrikeWindowMs` is deleted), and
+  every reel runs on what were Easy reel's numbers, `BALANCE.fishReel.calm`
+  (band +0.12, fish speed ×0.6, fill ×1.25, drain ×0.5), with a better rod
+  still widening the band on top. The Controls panel lost its Patient
+  fishing and Easy reel checkboxes and the miss and escape cards their
+  tips; it keeps the controls line and the Detail (quality) step. Old saves
+  keep the `patientFishing` / `easyReel` profile settings keys, unread. On
+  those numbers a band simply held at the top lands most fish whose darts
+  stay high (500 seeds on an Old Rod: 452 commons, 175 legendaries), so
+  one held button is enough to play, and following the fish is what lands
+  the rest.
 - Multiplayer is unchanged: the reel is local, peers see only the presence
   pose (`fs`) and the outcome.

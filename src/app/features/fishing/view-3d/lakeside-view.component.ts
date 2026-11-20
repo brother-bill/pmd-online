@@ -189,9 +189,10 @@ const SCENE_KEYS = {
  *
  * The reel (F3D-5, doc 44 §2) is one button that follows the line (owner
  * playtest 2026-09-27): **Cast** at rest and after every result, *waiting*
- * while the line is out, **Catch it!** for `BALANCE.fishStrikeWindowMs`
- * after a bite. Nothing casts on its own — opening the pond does not, and a
- * catch or a miss hands the lake back to the player. The bite roll, landing,
+ * while the line is out, **Catch it!** once a bite is on, for as long as
+ * the player takes: a bite has no timer (owner 2026-11-20). Nothing casts
+ * on its own — opening the pond does not, and a catch or a miss hands the
+ * lake back to the player. The bite roll, landing,
  * inventory delivery and reward ledger are owned by `FishingService`.
  * - **The reel** (owner ask 2026-10-21, FriendSlop's hold-to-lift band): the
  *   strike hooks the fish and the same button, HELD, lifts the catch band
@@ -201,16 +202,15 @@ const SCENE_KEYS = {
  *   layer over the canvas, so the camera rests), the pad's strike buttons
  *   while down, and — for a screen reader, which cannot hold — a detail-0
  *   click that toggles it. The reel is local; peers only see the pose.
- *   Easy reel (Controls panel) widens the band and calms the fish.
  * - The action button supports the configured keyboard/gamepad binding,
  *   native keyboard activation, and touch pointerdown.
  * - Every frame advances the shared fishing session while a line is out.
  * - **Announcements** (§3.4) are the service's session log, rendered as this
  *   stage's `role="log"` polite region; the bite also goes to an assertive
  *   one. The canvas's name gains a phase line on each phase change.
- * - **Timing (WCAG 2.2.1)**: the Controls panel carries Patient fishing,
- *   which lifts the bite window entirely (same odds, no timer), and a miss
- *   says where to find it.
+ * - **Timing (WCAG 2.2.1)**: there is one fishing mechanic and it has no
+ *   time limit: the bite waits for the strike, and the reel is as gentle as
+ *   the old Easy reel option (`BALANCE.fishReel.calm`), one button held.
  */
 @Component({
     imports: [LibGameButtonDirective, LibProgressBarComponent, View3dPinchHintComponent],
@@ -289,29 +289,6 @@ const SCENE_KEYS = {
                     </button>
                 </div>
                 <p id="lake-controls-hint" class="controls-text">{{ controlsText() }}</p>
-                <!-- WCAG 2.2.1: the one way to turn the bite's time limit
-                     off, reachable before the first cast. -->
-                <label class="setting">
-                    <input
-                        type="checkbox"
-                        class="patient"
-                        aria-describedby="lake-patient-hint"
-                        [checked]="fishing.patientFishing()"
-                        (change)="onPatientChange($event)" />
-                    {{ t('story.fishing.ui.patient') }}
-                </label>
-                <p id="lake-patient-hint" class="controls-text hint">{{ t('story.fishing.ui.patientHint') }}</p>
-                <!-- The reel's assist: a wider band and a calmer fish. -->
-                <label class="setting">
-                    <input
-                        type="checkbox"
-                        class="easy-reel"
-                        aria-describedby="lake-easy-reel-hint"
-                        [checked]="fishing.easyReel()"
-                        (change)="onEasyReelChange($event)" />
-                    {{ t('story.fishing.ui.easyReel') }}
-                </label>
-                <p id="lake-easy-reel-hint" class="controls-text hint">{{ t('story.fishing.ui.easyReelHint') }}</p>
                 <!-- D9's quality step (F3D-7): Auto measures, Full and Light pin. -->
                 <div class="time" role="group" [attr.aria-label]="t('story.fishing.ui.lake.quality.label')" aria-describedby="lake-quality-hint">
                     <span class="time-label" aria-hidden="true">{{ t('story.fishing.ui.lake.quality.label') }}</span>
@@ -407,11 +384,6 @@ const SCENE_KEYS = {
                         @if (caught.landedIn) {
                             <p class="result-where">{{ t(landedInKeys[caught.landedIn]) }}</p>
                         }
-                    }
-                    @if (phase() === 'missed' && escaped() && !fishing.easyReel()) {
-                        <p class="result-tip">{{ escapedTip() }}</p>
-                    } @else if (phase() === 'missed' && !escaped() && !fishing.patientFishing()) {
-                        <p class="result-tip">{{ missedTip() }}</p>
                     }
                 </div>
             }
@@ -552,20 +524,6 @@ const SCENE_KEYS = {
             .controls-text.hint {
                 opacity: 0.75;
             }
-            .setting {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1.35;
-                cursor: pointer;
-                min-height: 24px;
-            }
-            .setting input {
-                width: 14px;
-                height: 14px;
-                margin: 0;
-            }
             .interrupted {
                 position: absolute;
                 inset: 0;
@@ -622,18 +580,13 @@ const SCENE_KEYS = {
             }
             .result-head,
             .result-name,
-            .result-where,
-            .result-tip {
+            .result-where {
                 margin: 0;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
             .result-head {
                 color: var(--pmd-gold, #ffd54a);
-            }
-            .result-tip {
-                margin-top: 4px;
-                opacity: 0.85;
             }
             .lake-action {
                 position: absolute;
@@ -927,20 +880,6 @@ export class LakesideViewComponent {
     protected readonly controlsOpen = signal(false);
     /** While the panel is open the pad's B shuts it, not the pond. */
     private releaseControlsClaim: (() => void) | null = null;
-    /** The escape card's pointer to Easy reel, naming the setting and where it lives. */
-    protected readonly escapedTip = computed(() =>
-        this.t('story.fishing.ui.lake.escapedTip', {
-            easy: this.t('story.fishing.ui.easyReel'),
-            controls: this.t('story.fishing.ui.lake.controls.button'),
-        }),
-    );
-    /** The miss card's pointer to Patient fishing, naming the setting and where it lives. */
-    protected readonly missedTip = computed(() =>
-        this.t('story.fishing.ui.lake.missedTip', {
-            patient: this.t('story.fishing.ui.patient'),
-            controls: this.t('story.fishing.ui.lake.controls.button'),
-        }),
-    );
 
     /** `ServerClock.now()`, re-read every `clockCheckMs` and on each re-sync. */
     private readonly now = signal(this.clock.now());
@@ -985,7 +924,6 @@ export class LakesideViewComponent {
         const clock = setInterval(() => this.readClock(), FISHING_3D.clockCheckMs);
         const unsync = this.clock.onSync(() => this.readClock());
         void this.clock.ensureSynced();
-        void this.fishing.loadSettings().catch(error => console.error('[Lakeside] settings could not be read', error));
         // At rest the lake is "ready to cast" — said from the first frame, not
         // only once a line has gone out and come back.
         this.phaseLine.set(this.phaseSceneLine(this.phase()));
@@ -1115,16 +1053,6 @@ export class LakesideViewComponent {
             default:
                 break;
         }
-    }
-
-    /** Easy reel, from the Controls panel. Applies from the next strike. */
-    protected onEasyReelChange(event: Event): void {
-        void this.fishing.setEasyReel((event.target as HTMLInputElement).checked);
-    }
-
-    /** Patient fishing, from the Controls panel. Applies from the next cast. */
-    protected onPatientChange(event: Event): void {
-        void this.fishing.setPatientFishing((event.target as HTMLInputElement).checked);
     }
 
     // ─── the controls help ───

@@ -3804,10 +3804,6 @@
                 "blurb": "El viejo pozo de historias. Echa el sedal: todos los Pokémon de tipo Agua del mundo han pasado flotando por aquí alguna vez.",
                 "currentRod": "Caña",
                 "contestToday": "Captura del concurso de hoy: {{species}}",
-                "patient": "Pesca paciente",
-                "patientHint": "La picada espera hasta que pulses: mismas probabilidades, sin temporizador.",
-                "simpleReel": "Recogida sencilla",
-                "simpleReelHint": "Una pulsación basta para sacar la captura: sin mantener ni soltar a tiempo.",
                 "totalCatches": "{{n}} capturas en total",
                 "linesFound": "sedales encontrados: {{n}}/{{total}}",
                 "shinyCaught": "variocolor capturado",
@@ -3821,14 +3817,9 @@
                 "cannotAfford": "Aún no tienes suficientes boletos.",
                 "cast": "Lanzar el sedal",
                 "leave": "Salir",
-                "castAgain": "Lanzar de nuevo",
                 "progress": "Progreso de la recogida",
-                "tension": "Tensión del sedal",
-                "release": "¡Está tirando, suelta!",
                 "log": "Registro del estanque",
                 "hint": "{{strike}}: clavar y recoger · mantén para recoger, suelta al tirar · {{leave}}: salir",
-                "resultHint": "{{again}}: lanzar de nuevo · {{leave}}: salir",
-                "holdReel": "Mantén para recoger",
                 "strike": "¡Clava!",
                 "sizeCm": "{{n}} cm",
                 "shinyBadge": "Variocolor",
@@ -3860,13 +3851,6 @@
                     "missed": "Se ha escapado…",
                     "escaped": "El sedal se rompió…"
                 },
-                "how": {
-                    "1": "Lanza y vigila el flotador. Algo ahí abajo se está decidiendo.",
-                    "2": "En cuanto se hunda, clava con el botón de clavar.",
-                    "3": "Después, mantén pulsado el mismo botón para recoger, y suéltalo en cuanto el sedal tire o se romperá.",
-                    "4": "Lo que pesques queda anotado en el registro y te da un boleto del estanque.",
-                    "title": "Cómo pescar"
-                },
                 "ticketsHelp": "Boletos: {{perCatch}} por cada Pokémon que pesques, hasta {{cap}} al día, y {{bonus}} más la primera vez que pesques la captura del concurso de hoy. Gástalos en Cañas y premios.",
                 "currentRodHint": "Siempre pescas con la mejor caña que hayas desbloqueado. En Cañas y premios aparecen las demás.",
                 "rods": "Cañas",
@@ -3883,13 +3867,6 @@
                         "dawn": "Un embarcadero de madera que se adentra en un lago al amanecer, con el sol recién salido a la izquierda y una neblina rosada sobre la orilla lejana.",
                         "dusk": "Un embarcadero de madera que se adentra en un lago al atardecer, con el sol poniéndose tras la orilla lejana y el agua color cobre.",
                         "night": "Un embarcadero de madera que se adentra en un lago de noche, bajo la luna y las estrellas."
-                    },
-                    "time": {
-                        "label": "Hora del día",
-                        "clock": "Reloj",
-                        "day": "Día",
-                        "night": "Noche",
-                        "hint": "Reloj sigue la hora de este dispositivo. Día y Noche fijan el cielo. Solo cambia la vista, nunca lo que pica."
                     },
                     "quality": {
                         "label": "Detalle",
@@ -3915,11 +3892,6 @@
                         "strike": "¡Pescar!",
                         "reel": "Mantén para recoger"
                     },
-                    "pull": {
-                        "left": "Tira a la izquierda",
-                        "right": "Tira a la derecha",
-                        "back": "Tira hacia atrás"
-                    },
                     "phase": {
                         "cast": "El sedal está listo para lanzar.",
                         "wait": "El flotador flota en el agua.",
@@ -3932,8 +3904,6 @@
                         "starting": "El sedal vuela sobre el lago.",
                         "reel": "Un pez lucha en el sedal. Mantenlo dentro de la franja de captura."
                     },
-                    "missedTip": "¿Demasiado rápido? Activa «{{patient}}» en {{controls}} y la picada te esperará.",
-                    "escapedTip": "¿Muy difícil? Activa «{{easy}}» en {{controls}} para una franja más ancha y un pez más tranquilo.",
                     "reel": {
                         "label": "Recoger",
                         "big": "¡Es uno grande!",
@@ -3951,9 +3921,7 @@
                     "log": "Registro",
                     "rods": "Cañas y premios"
                 },
-                "panelClose": "Cerrar",
-                "easyReel": "Recogida fácil",
-                "easyReelHint": "Una franja más ancha y un pez más tranquilo al recoger: mismos peces, mismas recompensas."
+                "panelClose": "Cerrar"
             }
         },
         "quickchat": {

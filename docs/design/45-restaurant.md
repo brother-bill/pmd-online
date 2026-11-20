@@ -1042,7 +1042,9 @@ the fishing precedent (patient fishing keeps the same odds,
 `fishing-machine.ts:35`; _2026-09-28: that file was retired in `cc4b24a1`,
 2026-09-25 — the same rule now lives at `fishing-machine-3d.ts:21` and its
 config doc at `:26-29`, "the odds are rolled at the bite either way, so
-nothing about the catch changes"_). They do lift the star thresholds (relaxed: stars
+nothing about the catch changes"_; _2026-11-20: fishing has no settings
+left, its bite has no timer and every reel is the gentle one, doc 27's
+top note_). They do lift the star thresholds (relaxed: stars
 from dishes served, not score), so a three-star record means the same thing
 under any setting.
 

@@ -26,20 +26,13 @@ import { LakesideViewComponent } from './lakeside-view.component';
 
 function fakeFishing() {
     const phase = signal<FishingUiPhase>('idle');
-    const patientFishing = signal(false);
-    const easyReel = signal(false);
     return {
         phase,
-        patientFishing,
-        easyReel,
         snapshot3d: signal<FishingSnapshot3d | null>(null),
-        setEasyReel: vi.fn(async (on: boolean) => easyReel.set(on)),
         setReelHold: vi.fn(),
         active: computed(() => phase() !== 'idle'),
         messages: signal<readonly string[]>([]),
         lastCatch: signal<FishingCatchView | null>(null),
-        loadSettings: vi.fn(async () => undefined),
-        setPatientFishing: vi.fn(async (on: boolean) => patientFishing.set(on)),
         cast: vi.fn(async () => phase.set('starting')),
         start: vi.fn(async () => phase.set('starting')),
         press: vi.fn(),
@@ -214,7 +207,6 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         expect(action(el).getAttribute('aria-disabled')).toBeNull();
         // …and the resting lake says so in the canvas's name.
         expect(el.querySelector('canvas')!.getAttribute('aria-label')).toContain('story.fishing.ui.lake.phase.cast');
-        expect(fishing.loadSettings).toHaveBeenCalledOnce();
     });
 
     it('casts from the configured key, the button and the pad; waits while the line is out', () => {
@@ -247,9 +239,9 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
             expect(fishing.cast).not.toHaveBeenCalled();
             expect(fishing.start).not.toHaveBeenCalled();
             expect(action(el).textContent).toContain('story.fishing.ui.lake.action.cast');
-            // The miss card says it got away, and where the timer can be turned off.
+            // The miss card says it got away, and nothing more.
             expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.phase.missed');
-            expect(el.querySelector('.result-tip')?.textContent).toContain('story.fishing.ui.lake.missedTip');
+            expect(el.querySelector('.result-tip')).toBeNull();
             action(el).dispatchEvent(pointer('pointerdown', { kind: 'mouse' }));
             expect(fishing.cast).toHaveBeenCalledOnce();
         } finally {
@@ -323,28 +315,12 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         lake.scene = null;
     });
 
-    it('the miss card drops the Patient fishing tip once it is on', () => {
-        const { fixture, el } = render();
-        fishing.patientFishing.set(true);
-        fishing.phase.set('missed');
-        fixture.detectChanges();
-        expect(el.querySelector('.result')).not.toBeNull();
-        expect(el.querySelector('.result-tip')).toBeNull();
-    });
-
-    it('Patient fishing is a labelled, described checkbox in the Controls panel (WCAG 2.2.1)', () => {
-        const { fixture, el } = render();
+    it('the Controls panel has no fishing options: one mechanic, no time limit to turn off', () => {
+        const { el } = render();
         const panel = el.querySelector<HTMLElement>('#lake-controls-panel')!;
-        const box = panel.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-        expect(box.closest('label')?.textContent).toContain('story.fishing.ui.patient');
-        const hint = el.querySelector(`#${box.getAttribute('aria-describedby')}`);
-        expect(hint?.textContent).toContain('story.fishing.ui.patientHint');
-        expect(box.checked).toBe(false);
-        box.checked = true;
-        box.dispatchEvent(new Event('change', { bubbles: true }));
-        fixture.detectChanges();
-        expect(fishing.setPatientFishing).toHaveBeenCalledWith(true);
-        expect(box.checked).toBe(true);
+        expect(panel.querySelector('input[type="checkbox"]')).toBeNull();
+        expect(panel.textContent).toContain('story.fishing.ui.lake.quality.label');
+        expect(panel.querySelector('#lake-controls-hint')).not.toBeNull();
     });
 
     it('a pad A held from the walk-up is not a cast, and an A on another control is not the lake\'s', () => {
@@ -882,30 +858,12 @@ describe('LakesideViewComponent — the reel: hold to lift the band', () => {
         expect(holds()).toEqual([true, false]);
     });
 
-    it('a fish that got away off the reel says so, and points at Easy reel', () => {
+    it('a fish that got away off the reel says so, and points at no setting', () => {
         const { fixture, el } = render();
         fishing.snapshot3d.set({ phase: 'missed', tier: 'rare', reel: { ...REEL_AT_REST, progress: 0 }, escaped: true });
         fishing.phase.set('missed');
         fixture.detectChanges();
         expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.phase.escaped');
-        expect(el.querySelector('.result-tip')?.textContent).toContain('story.fishing.ui.lake.escapedTip');
-        // Once Easy reel is on, the tip goes.
-        fishing.easyReel.set(true);
-        fixture.detectChanges();
         expect(el.querySelector('.result-tip')).toBeNull();
-    });
-
-    it('Easy reel is a labelled, described checkbox in the Controls panel', () => {
-        const { fixture, el } = render();
-        const box = el.querySelector<HTMLInputElement>('#lake-controls-panel input.easy-reel')!;
-        expect(box.closest('label')?.textContent).toContain('story.fishing.ui.easyReel');
-        expect(el.querySelector(`#${box.getAttribute('aria-describedby')}`)?.textContent).toContain(
-            'story.fishing.ui.easyReelHint',
-        );
-        box.checked = true;
-        box.dispatchEvent(new Event('change', { bubbles: true }));
-        fixture.detectChanges();
-        expect(fishing.setEasyReel).toHaveBeenCalledWith(true);
-        expect(box.checked).toBe(true);
     });
 });
