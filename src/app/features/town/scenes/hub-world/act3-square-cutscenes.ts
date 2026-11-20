@@ -1,9 +1,14 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import type { CutsceneAnimationDecl, StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
-import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { stageDirection, type CutsceneAnimationDecl, type StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { spriteVariantFor, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import type { Direction8 } from '../../../../shared/types/grid';
+import type { StoryScript } from '../../../story/lib/story-script';
+import { castLines, lightScene, sceneLine, type BackdropPoint, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
 import { CHIME_POST_STATION, type Act2SquareContext } from './act2-square-cutscenes';
+import { stageInPainting } from './act2-shore-cutscenes';
+import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
 
 /**
  * Act 3's square scenes, Movements 0 to 3 (doc 70 §3 to §6, and A3-4a):
@@ -16,7 +21,8 @@ import { CHIME_POST_STATION, type Act2SquareContext } from './act2-square-cutsce
  *   painting: there is no walkable summit set (§14 item 4).
  * - A3-2b "The Long Walk": the next dusk, the bell handed to Chime.
  * - A3-3a "The empty post": Zangoose at the party post from here on.
- * - A3-3b "The stash": over the hideout painting (no walkable set, §14 item 7).
+ * - A3-3b "The stash": over the hideout painting (no walkable set, §14 item 7),
+ *   with the gang, the pair and the Partner's bell on it (`STASH_STAGING`).
  * - The climb offer: the square asks whether to go up to Chime tonight; the
  *   climb is the Skyreach story run (`story-runs.config.ts`), and Chime's
  *   fall at its end plays `act3.chime` (`keeper-scenes.act3.ts`).
@@ -565,23 +571,160 @@ export async function playEmptyPost(ctx: Act3SquareContext, opts: { rascalReport
     }
 }
 
-/** A3-3b: Team Rascal's hideout behind the old mill, over its painting. */
+/**
+ * A3-3b's marks on the hideout painting (painting px), block by block.
+ *
+ * The painting is shelves floor to ceiling, and its boards show only under
+ * the story box. So whoever stands, stands in front of the shelves with
+ * their feet on the box's top edge (`STASH_FRONT_Y` is where a body's middle
+ * sits for that), and Nib and Magnemite float. Everything keeps between
+ * x 40 and 280, inside the frame of a narrower screen as well.
+ *
+ * - `open`: the gang in the middle, Nib leading the pair in from the light.
+ * - `labels`: Sableye and Zangoose at the left-hand shelves, under the tags
+ *   Nib wrote; Nib floats up by them.
+ * - `bell`: Nib drifts to the bell on the middle shelf, Sableye beside it.
+ * - `give`: Sableye takes it over to the Partner.
+ * - `why`: the gang back in the middle; the pair steps closer.
+ */
+export const STASH_FRONT_Y = 124;
+export const STASH_STAGING = {
+    open: {
+        zangoose: { x: 104, y: STASH_FRONT_Y },
+        sableye: { x: 130, y: STASH_FRONT_Y },
+        nib: { x: 214, y: 94 },
+        partner: { x: 242, y: STASH_FRONT_Y },
+        hero: { x: 266, y: STASH_FRONT_Y },
+    },
+    labels: {
+        sableye: { x: 70, y: STASH_FRONT_Y },
+        zangoose: { x: 96, y: STASH_FRONT_Y },
+        nib: { x: 48, y: 98 },
+    },
+    bell: {
+        nib: { x: 163, y: 104 },
+        sableye: { x: 184, y: STASH_FRONT_Y },
+    },
+    give: {
+        sableye: { x: 222, y: STASH_FRONT_Y },
+    },
+    why: {
+        zangoose: { x: 104, y: STASH_FRONT_Y },
+        sableye: { x: 130, y: STASH_FRONT_Y },
+        nib: { x: 116, y: 96 },
+        partner: { x: 176, y: STASH_FRONT_Y },
+        hero: { x: 202, y: STASH_FRONT_Y },
+    },
+    /** `rascal-report` = report: Magnemite floating in the light from the door. */
+    magnemite: { x: 270, y: 92 },
+} as const satisfies Record<string, Record<string, BackdropPoint> | BackdropPoint>;
+
+/**
+ * The Partner's hand bell (A1-6's art, `VIGNETTE_BELL_ART`): it stands on the
+ * middle shelf's board until Sableye takes it down. Drawn by its foot, so
+ * these are where its base rests. Held, it is in front of the holder's
+ * paws, on the side they face.
+ */
+export const STASH_BELL = {
+    shelf: { x: 163, y: 130 },
+    held: (holder: BackdropPoint, facing: 'left' | 'right'): BackdropPoint => ({
+        x: holder.x + (facing === 'left' ? -8 : 8),
+        y: STASH_FRONT_Y + 6,
+    }),
+} as const;
+
+/** How fast the cast crosses the painting between blocks (painting px a second). */
+const STASH_PACE_PX_PER_SEC = 60;
+
+/** Who A3-3b puts on the painting besides the player's pair. */
+const STASH_GANG = [ACT3_SQUARE_CAST.sableye, ACT3_SQUARE_CAST.zangoose, ACT3_SQUARE_CAST.nib, ACT3_SQUARE_CAST.magnemite];
+
+/** What A3-3b loads before it plays (the hub passes it to `playAct2Square`): idle, and the walk between marks. */
+export function stashAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return [...STASH_GANG.map(member => member.species), script.cast.hero.species, script.cast.partner.species].map(species => ({
+        species,
+        animations: CUTSCENE_WALK_ANIMATIONS,
+    }));
+}
+
+/**
+ * A3-3b: Team Rascal's hideout behind the old mill, over its painting, with
+ * the gang, the pair and the Partner's bell on it (`STASH_STAGING`). Under
+ * reduced motion everyone is placed at once and changes marks without a
+ * walk. A sprite that will not load in time is left out; the lines still play.
+ */
 export async function playStash(ctx: Act2SquareContext, opts: { rascalReport: 'report' | 'let' | null }): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT3_SQUARE_LINES.stash;
+    const S = STASH_STAGING;
     const still = ctx.reducedMotion();
     const black = await overBackdrop(ctx.scene, 'hideout', still ? 0 : 600);
+    const cast: StageActor[] = [];
+    const at = new Map<StageActor, BackdropPoint>();
+    const stand = (species: string, point: BackdropPoint, facing: Direction8, variant?: SpriteVariant) =>
+        stageInPainting(ctx, black, { species, facing, at: point, variant }, still ? 0 : 500).then(actor => {
+            if (actor) {
+                cast.push(actor);
+                at.set(actor, point);
+            }
+            return actor;
+        });
+    /** To another mark on the painting: a walk there, then facing `facing`; at once under reduced motion. */
+    const move = async (actor: StageActor | null, to: BackdropPoint, facing: Direction8): Promise<void> => {
+        const from = actor ? at.get(actor) : undefined;
+        if (!actor || !from) return;
+        at.set(actor, to);
+        const distance = Math.hypot(to.x - from.x, to.y - from.y);
+        if (!still && distance > 0) actor.driver.playWalk(stageDirection(to.x - from.x, to.y - from.y));
+        await black.moveTo(actor.sprite, to, still ? 0 : Math.max(400, (distance / STASH_PACE_PX_PER_SEC) * 1000));
+        actor.face(facing);
+    };
     try {
+        const { hero: heroMember, partner: partnerMember } = ctx.script.cast;
+        const [sableye, zangoose, nib, partner, hero, bellArt] = await Promise.all([
+            stand(ACT3_SQUARE_CAST.sableye.species, S.open.sableye, 'right'),
+            stand(ACT3_SQUARE_CAST.zangoose.species, S.open.zangoose, 'right'),
+            stand(ACT3_SQUARE_CAST.nib.species, S.open.nib, 'left'),
+            stand(partnerMember.species, S.open.partner, 'left', spriteVariantFor(partnerMember)),
+            stand(heroMember.species, S.open.hero, 'left', spriteVariantFor(heroMember)),
+            black.hasBackdrop ? loadVignetteBell(ctx.scene) : Promise.resolve(false),
+        ]);
+        // The bell on its shelf, from the start: one more labelled thing among the rest.
+        const bell = bellArt ? ctx.scene.add.image(0, 0, VIGNETTE_BELL_ART.key).setOrigin(0.5, 1) : null;
+        const bellPlaced = bell ? await black.place(bell, STASH_BELL.shelf, { inMs: still ? 0 : 500, depth: 0.05 }) : false;
+        const moveBell = (to: BackdropPoint) => (bell && bellPlaced ? black.moveTo(bell, to, still ? 0 : 500) : Promise.resolve());
         await ctx.say(say(L.open));
+        // The gang shows the labels; Nib floats up by its own handwriting.
+        await Promise.all([move(sableye, S.labels.sableye, 'up'), move(zangoose, S.labels.zangoose, 'up'), move(nib, S.labels.nib, 'down')]);
         await ctx.say(say(L.labels));
-        await ctx.say(say(L.bell));
+        // Nib drifts to the bell, Sableye beside it; Zangoose back to the middle.
+        await Promise.all([move(nib, S.bell.nib, 'down'), move(sableye, S.bell.sableye, 'left'), move(zangoose, S.why.zangoose, 'right')]);
+        await ctx.say(say(L.bell.slice(0, 2)));
+        // In Sableye's paws "a moment too long", then over to the Partner.
+        await moveBell(STASH_BELL.held(S.bell.sableye, 'left'));
+        await ctx.say(say(L.bell.slice(2, 3)));
+        await move(sableye, S.give.sableye, 'right');
+        await moveBell(STASH_BELL.held(S.open.partner, 'left'));
+        await ctx.say(say(L.bell.slice(3)));
+        // "You stole it": the pair steps closer; the gang stands together.
+        await Promise.all([
+            move(sableye, S.why.sableye, 'right'),
+            move(nib, S.why.nib, 'right'),
+            move(partner, S.why.partner, 'left'),
+            move(hero, S.why.hero, 'left'),
+            moveBell(STASH_BELL.held(S.why.partner, 'left')),
+        ]);
         await ctx.say(say(L.why));
         await ctx.say(say(L.slips));
-        if (opts.rascalReport === 'report') await ctx.say(say(L.report));
+        if (opts.rascalReport === 'report') {
+            await stand(ACT3_SQUARE_CAST.magnemite.species, S.magnemite, 'left');
+            await ctx.say(say(L.report));
+        }
         await ctx.say(say(L.decided));
         await black.lift(still ? 0 : 700);
     } finally {
         black.destroy();
+        for (const actor of cast) ctx.stage.remove(actor);
         ctx.restoreCamera();
     }
 }

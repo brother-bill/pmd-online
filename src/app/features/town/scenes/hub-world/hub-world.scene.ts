@@ -156,6 +156,7 @@ import {
     playRefrain,
     playSquareSkips,
     playStash,
+    stashAnimations,
     type Act3SquareContext,
     type WellReply,
 } from './act3-square-cutscenes';
@@ -3093,7 +3094,7 @@ export class HubWorldScene extends DistrictScene {
                 case 'act3.stash': {
                     const rascalReport = await this.rascalReport();
                     if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playStash(ctx, { rascalReport }), script, ACT3_SQUARE_DEX_NOS);
+                    await this.playAct2Square(null, ctx => playStash(ctx, { rascalReport }), script, ACT3_SQUARE_DEX_NOS, stashAnimations(script));
                     await this.recordStoryBeat(due, beat);
                     return beat;
                 }
