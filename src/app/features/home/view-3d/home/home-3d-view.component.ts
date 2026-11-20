@@ -32,7 +32,6 @@ import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { HOME_3D_WALK } from '../../config/home-3d-walk.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -50,7 +49,7 @@ import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
 import { home3dFurnitureArt, home3dHouseArt, home3dLotSignArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
 import type { Home3dCursorState } from './home-3d-cursor';
-import { home3dEditorCursorState, home3dEditorHighlight, home3dEditorNamedPiece } from './home-3d-editor-surface';
+import { home3dEditorCursorState, home3dEditorHighlight, home3dEditorNamedPiece, home3dPieceList } from './home-3d-editor-surface';
 import { home3dFrameDistance, home3dVisibleHalfWidth } from './home-3d-frame';
 import {
     HOME_3D_CAMERA_COMMANDS,
@@ -1202,19 +1201,9 @@ export class Home3dViewComponent {
         });
     }
 
-    /** The room's pieces by name, a repeated one counted once: "Table (2), Lamp", or "none". */
+    /** The room's pieces by name, a repeated one counted once (`home3dPieceList`, the camp editor's too). */
     private pieceList(room: RoomLayout): string {
-        const names = new Map<string, number>();
-        for (const item of room.placed) {
-            const def = getFurnitureDef(item.furnitureId);
-            if (!def) continue;
-            const name = this.t(def.nameKey);
-            names.set(name, (names.get(name) ?? 0) + 1);
-        }
-        const pieces = [...names].map(([item, count]) =>
-            count > 1 ? this.t('story.home.view3d.several', { item, count }) : item,
-        );
-        return pieces.length ? pieces.join(', ') : this.t('story.home.view3d.none');
+        return home3dPieceList(room, (key, params) => this.t(key, params));
     }
 
     /**

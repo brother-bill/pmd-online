@@ -284,7 +284,6 @@ export function act2FestivalAnimations(script: StoryScript, opts: { celebiMet: b
  * Jirachi's and the Partner's off the pier's end, blank.
  */
 export function festivalLantern(owner: FestivalLanternOwner, at: StagePoint, pond: StagePoint, index = 0): LanternLaunch {
-    const away = (x: number) => (x - pond.x) * 0.12;
     switch (owner) {
         case 'manaphy':
             return { x: pond.x + 32, y: pond.y - 26, drift: { x: 6, y: 30 } };
@@ -292,14 +291,23 @@ export function festivalLantern(owner: FestivalLanternOwner, at: StagePoint, pon
             return { x: pond.x - 12, y: pond.y + 12, drift: { x: -10, y: 34 }, blank: true };
         case 'partner':
             return { x: pond.x + 12, y: pond.y + 12, drift: { x: 10, y: 34 }, blank: true };
-        default: {
-            // At the pier's foot, it goes in off the pier's side, the side they stand on.
-            const onPier = Math.abs(at.x - pond.x) < PIER_HALF_WIDTH;
-            const x = onPier ? pond.x + (at.x > pond.x ? 1 : -1) * (PIER_HALF_WIDTH + 2) : at.x;
-            const y = pond.y - 32 + (onPier ? 12 : (index % 2) * 4);
-            return { x, y, drift: { x: away(x), y: 22 + (index % 3) * 6 } };
-        }
+        default:
+            return bankLantern(at, pond, index);
     }
+}
+
+/**
+ * A lantern set from the bank: straight down from where its owner stands to
+ * the water's edge (off the pier's side, the side they stand on, when they
+ * stand at its foot), drifting out to sea and away from the pier. `index`
+ * staggers the row so neighbours do not sit in one line. A4-4a's bank sets
+ * its lanterns the same way.
+ */
+export function bankLantern(at: StagePoint, pond: StagePoint, index = 0): LanternLaunch {
+    const onPier = Math.abs(at.x - pond.x) < PIER_HALF_WIDTH;
+    const x = onPier ? pond.x + (at.x > pond.x ? 1 : -1) * (PIER_HALF_WIDTH + 2) : at.x;
+    const y = pond.y - 32 + (onPier ? 12 : (index % 2) * 4);
+    return { x, y, drift: { x: (x - pond.x) * 0.12, y: 22 + (index % 3) * 6 } };
 }
 
 const mark = (pond: StagePoint, offset: StagePoint): StagePoint => ({ x: pond.x + offset.x, y: pond.y + offset.y });

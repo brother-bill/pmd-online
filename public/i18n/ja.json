@@ -3725,7 +3725,8 @@
                     "to-3d": "3D表示（おためし）",
                     "turn-left": "カメラを左にまわす",
                     "turn-right": "カメラを右にまわす",
-                    "controls": "矢印キーかW・A・S・Dで歩きます。{{interact}}で調べる、{{turnLeft}}と{{turnRight}}でカメラをまわす、{{view}}で2Dにもどります。"
+                    "controls": "矢印キーかW・A・S・Dで歩きます。{{interact}}で調べる、{{turnLeft}}と{{turnRight}}でカメラをまわす、{{view}}で2Dにもどります。",
+                    "editor-controls": "ねらう: {{aim}}、W A S D。置く: {{place}}。カメラをまわす: {{turnLeft}}と{{turnRight}}。{{controls}}ですべての操作を表示します。"
                 }
             }
         },

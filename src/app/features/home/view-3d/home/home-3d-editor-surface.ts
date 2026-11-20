@@ -91,3 +91,21 @@ export function home3dEditorNamedPiece(editor: Home3dEditorReads): Home3dNamedPi
     const piece = room && item && def ? home3dPiece(room, item) : null;
     return piece && def ? { nameKey: def.nameKey, top: home3dPieceTop(piece) } : null;
 }
+
+/**
+ * A room's pieces by name for an editor canvas's accessible name, a repeated
+ * one counted once: "Table (2), Lamp", or the "none" word. `t` is the view's
+ * translate. Both 3D editor views name what stands this way, so the room and
+ * the yard over the camp read alike.
+ */
+export function home3dPieceList(room: Pick<RoomLayout, 'placed'>, t: (key: string, params?: Record<string, string | number>) => string): string {
+    const names = new Map<string, number>();
+    for (const item of room.placed) {
+        const def = getFurnitureDef(item.furnitureId);
+        if (!def) continue;
+        const name = t(def.nameKey);
+        names.set(name, (names.get(name) ?? 0) + 1);
+    }
+    const pieces = [...names].map(([item, count]) => (count > 1 ? t('story.home.view3d.several', { item, count }) : item));
+    return pieces.length ? pieces.join(', ') : t('story.home.view3d.none');
+}

@@ -1,0 +1,403 @@
+import { describe, expect, it, vi } from 'vitest';
+import type Phaser from 'phaser';
+import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { StoryScript } from '../../../story/lib/story-script';
+import { LANTERN, setLanterns } from '../../../story/scenes/story-staging';
+import { FESTIVAL_HOP } from './act2-festival-cutscene';
+import {
+    ACT4_FESTIVAL_BANK,
+    ACT4_FESTIVAL_LINES,
+    ACT4_FESTIVAL_MARKS,
+    ACT4_OATH_GLYPH,
+    act4FestivalAnimations,
+    act4FestivalBank,
+    act4FestivalBeats,
+    act4FestivalScript,
+    act4Lantern,
+    act4LanternCount,
+    playAct4Festival,
+    type Act4Actor,
+    type Act4BankId,
+    type Act4FestivalMemory,
+} from './act4-festival-cutscene';
+import type { Act2LandingContext } from './act2-landing-cutscenes';
+
+/**
+ * A4-4a staged: who stands on the bank for which save, whose lantern goes
+ * where, the Partner's lighting brightest, the oath along the row, what
+ * reduced motion turns off, and that the set comes down in a `finally` even
+ * when the box fails. Where the cast stands on the real map is
+ * `landing-cutscene-ground.spec.ts`.
+ */
+
+const HERO = { species: 'Pikachu', dexNo: 25, name: 'Hero', shiny: true };
+const PARTNER = { species: 'Eevee', dexNo: 133, name: 'Pal' };
+const POND = { x: 252, y: 476 };
+
+const FULL: Act4FestivalMemory = { savings: 'refuse', kecleonDinner: true, latias: 'stay', celebiMet: true, lantern: 'song', ribbon: true };
+const BARE: Act4FestivalMemory = { savings: null, kecleonDinner: false, latias: null, celebiMet: false, lantern: null, ribbon: false };
+const OTHER: Act4FestivalMemory = { savings: 'take', kecleonDinner: false, latias: 'come', celebiMet: false, lantern: 'name', ribbon: false };
+
+interface FakeObject {
+    kind: string;
+    x: number;
+    y: number;
+    args: unknown[];
+    alpha: number;
+    destroy: ReturnType<typeof vi.fn>;
+    [method: string]: unknown;
+}
+
+/** A Phaser scene that records what was drawn and every tween, finishing each tween at once. */
+function fakeScene() {
+    const objects: FakeObject[] = [];
+    const tweens: Record<string, unknown>[] = [];
+    const make = (kind: string) => (x = 0, y = 0, ...args: unknown[]) => {
+        const obj: FakeObject = { kind, x, y, args, alpha: 1, destroy: vi.fn() };
+        for (const method of ['setScrollFactor', 'setDepth', 'setAngle', 'setScale', 'setOrigin']) obj[method] = () => obj;
+        obj['setAlpha'] = (alpha: number) => ((obj.alpha = alpha), obj);
+        obj['setPosition'] = (nx: number, ny: number) => ((obj.x = nx), (obj.y = ny), obj);
+        objects.push(obj);
+        return obj;
+    };
+    const camera = { width: 640, height: 360, zoom: 3, stopFollow: vi.fn(), centerOn: vi.fn(), fadeIn: vi.fn() };
+    const scene = {
+        cameras: { main: camera },
+        add: { rectangle: make('rectangle'), circle: make('circle'), ellipse: make('ellipse'), container: make('container') },
+        tweens: {
+            add: (config: { onComplete?: () => void } & Record<string, unknown>) => {
+                tweens.push(config);
+                if (config['repeat'] !== -1) config.onComplete?.();
+            },
+            killTweensOf: vi.fn(),
+        },
+        time: { delayedCall: (_ms: number, fn: () => void) => fn() },
+    } as unknown as Phaser.Scene;
+    return { scene, camera, objects, tweens };
+}
+
+interface FakeActor {
+    species: string;
+    at: { x: number; y: number };
+    opts: Record<string, unknown>;
+    sprite: { x: number; y: number; active: boolean; once: ReturnType<typeof vi.fn> };
+    direction: string;
+    driver: { playNamed: ReturnType<typeof vi.fn>; setIdle: ReturnType<typeof vi.fn> };
+    faceToward: ReturnType<typeof vi.fn>;
+    setAlpha: ReturnType<typeof vi.fn>;
+    fadeTo: ReturnType<typeof vi.fn>;
+}
+
+function harness(opts: { still: boolean; failAtSay?: number } = { still: true }) {
+    const fake = fakeScene();
+    const actors: FakeActor[] = [];
+    const stage = {
+        spawn: vi.fn(async (species: string, at: { x: number; y: number }, spawnOpts: Record<string, unknown> = {}) => {
+            const actor: FakeActor = {
+                species,
+                at: { ...at },
+                opts: spawnOpts,
+                sprite: { ...at, active: true, once: vi.fn() },
+                direction: 'down',
+                driver: { playNamed: vi.fn(), setIdle: vi.fn() },
+                faceToward: vi.fn(),
+                setAlpha: vi.fn(),
+                fadeTo: vi.fn(async () => undefined),
+            };
+            actors.push(actor);
+            return actor;
+        }),
+        remove: vi.fn(),
+        destroyAll: vi.fn(),
+    };
+    const director = {
+        panTo: vi.fn(async () => undefined),
+        emote: vi.fn(async (_target: unknown, _glyph: string) => undefined),
+        wait: vi.fn(async () => undefined),
+    };
+    const said: StoryLine[] = [];
+    let calls = 0;
+    const ctx = {
+        scene: fake.scene,
+        director,
+        stage,
+        script: new StoryScript({ instant: (key: string) => key }, { hero: HERO, partner: PARTNER }),
+        speciesName: (species: string) => species,
+        say: vi.fn(async (lines: (string | StoryLine)[]) => {
+            calls++;
+            if (opts.failAtSay === calls) throw new Error('the box failed');
+            said.push(...(lines as StoryLine[]));
+            return {};
+        }),
+        stationAt: (key: string) => (key === 'pond' ? { ...POND } : null),
+        playerSprite: { x: 252, y: 12 },
+        reducedMotion: () => opts.still,
+        restoreCamera: vi.fn(),
+        playNightTheme: vi.fn(),
+        restoreTheme: vi.fn(),
+        fadeOut: vi.fn(async () => undefined),
+        setPlayerVisible: vi.fn(),
+        faceStation: vi.fn(),
+        bubbleOver: vi.fn(() => null),
+    };
+    return { ctx: ctx as unknown as Act2LandingContext, raw: ctx, fake, actors, stage, director, said };
+}
+
+const mark = (id: keyof typeof ACT4_FESTIVAL_MARKS) => ({ x: POND.x + ACT4_FESTIVAL_MARKS[id].x, y: POND.y + ACT4_FESTIVAL_MARKS[id].y });
+const actorAt = (actors: FakeActor[], id: keyof typeof ACT4_FESTIVAL_MARKS) =>
+    actors.find(actor => actor.at.x === mark(id).x && actor.at.y === mark(id).y);
+const pointOf = (who: Act4Actor) => (who === 'whiscash' ? POND : mark(who));
+
+describe('A4-4a on stage: every remembered choice is someone on the bank', () => {
+    it('stands the whole bank for a save that made every choice, each at its mark, the pair on the pier', async () => {
+        const { ctx, actors, raw } = harness({ still: true });
+        await playAct4Festival(ctx, FULL);
+        const bank = act4FestivalBank(FULL);
+        expect(bank).toEqual(Object.keys(ACT4_FESTIVAL_BANK));
+        expect(actors.map(actor => actor.species).sort()).toEqual(
+            [...bank.map(id => ACT4_FESTIVAL_BANK[id].species), 'Celebi', HERO.species, PARTNER.species].sort(),
+        );
+        for (const id of bank) {
+            const actor = actorAt(actors, id);
+            expect(actor?.species, id).toBe(ACT4_FESTIVAL_BANK[id].species);
+            expect(actor?.opts['footing'] ?? 'ground', id).toBe(id === 'nib' ? 'air' : 'ground');
+        }
+        // The TM shop's brother in his purple coat; the hero in theirs.
+        expect(actorAt(actors, 'tmshop')?.opts['variant']).toEqual({ variantId: '0001' });
+        expect(actorAt(actors, 'hero')?.species).toBe(HERO.species);
+        expect(actorAt(actors, 'hero')?.opts['variant']).toMatchObject({ shiny: true });
+        expect(actorAt(actors, 'partner')?.species).toBe(PARTNER.species);
+        expect(raw.setPlayerVisible).toHaveBeenNthCalledWith(1, false);
+        expect(raw.setPlayerVisible).toHaveBeenLastCalledWith(true);
+    });
+
+    it('leaves Bidoof, the two Lati and Celebi off the bank when their choice was never made', async () => {
+        const { ctx, actors } = harness({ still: true });
+        await playAct4Festival(ctx, BARE);
+        const species = actors.map(actor => actor.species);
+        for (const absent of ['Bidoof', 'Latias', 'Latios', 'Celebi']) expect(species, absent).not.toContain(absent);
+        for (const present of ['Sableye', 'Zangoose', 'Shuppet', 'Tyranitar', 'Kecleon', 'Ogerpon', 'Ampharos']) {
+            expect(species, present).toContain(present);
+        }
+        expect(species.filter(name => name === 'Kecleon')).toHaveLength(2);
+    });
+
+    it('never stages Whiscash: his keeper is turned and emoted over, and put back at the end', async () => {
+        const { ctx, actors, raw, director } = harness({ still: true });
+        await playAct4Festival(ctx, FULL);
+        expect(actors.map(actor => actor.species)).not.toContain('Whiscash');
+        expect(raw.faceStation).toHaveBeenCalledWith('pond', expect.objectContaining({ x: mark('hero').x }));
+        expect(director.emote).toHaveBeenCalledWith(POND, '♪');
+        expect(raw.faceStation).toHaveBeenLastCalledWith('pond', null);
+    });
+
+    it('turns and reacts over every lantern owner as their line plays', async () => {
+        const { ctx, actors, director } = harness({ still: true });
+        await playAct4Festival(ctx, FULL);
+        const reactions = act4FestivalBeats(FULL).flatMap(beat => beat.react ?? []);
+        for (const reaction of reactions) {
+            if (reaction.who === 'whiscash') continue;
+            const actor = actorAt(actors, reaction.who)!;
+            expect(actor.faceToward, reaction.who).toHaveBeenCalled();
+            expect(director.emote, reaction.who).toHaveBeenCalledWith(actor.sprite, reaction.glyph);
+        }
+        // Every bank member this save stands has a lantern or a line of its own (Ampharos speaks the oath).
+        const owners = new Set(act4FestivalBeats(FULL).flatMap(beat => (beat.lanterns ?? []).flatMap(lantern => lantern.by)));
+        for (const id of act4FestivalBank(FULL)) {
+            if (id !== 'ampharos') expect(owners.has(id), id).toBe(true);
+        }
+    });
+
+    it('says every line once, in order, with no text of its own, for every save', async () => {
+        for (const memory of [FULL, BARE, OTHER]) {
+            const { ctx, said } = harness({ still: true });
+            await playAct4Festival(ctx, memory);
+            expect(said.map(line => line.text)).toEqual(act4FestivalScript(memory).flat().map(line => line.key));
+        }
+        // The open, the oath and the close bracket every save; the Partner's lantern is the fallback when unanswered.
+        const bare = act4FestivalScript(BARE);
+        expect(bare[0]).toBe(ACT4_FESTIVAL_LINES.open);
+        expect(bare.at(-2)).toBe(ACT4_FESTIVAL_LINES.oath);
+        expect(bare.at(-1)).toBe(ACT4_FESTIVAL_LINES.close);
+        expect(bare).toContain(ACT4_FESTIVAL_LINES.fit);
+    });
+
+    it('brings Celebi to the far edge, in the air, only for a team that met it, and fades it before the scene moves on', async () => {
+        const { ctx, actors, stage } = harness({ still: false });
+        await playAct4Festival(ctx, FULL);
+        const celebi = actors.find(actor => actor.species === 'Celebi');
+        expect(celebi?.opts['footing']).toBe('air');
+        expect(celebi?.at).toEqual(mark('celebi'));
+        expect(celebi?.fadeTo).toHaveBeenCalledWith(1, expect.any(Number));
+        expect(celebi?.fadeTo).toHaveBeenLastCalledWith(0, expect.any(Number));
+        expect(stage.remove).toHaveBeenCalledWith(celebi);
+    });
+
+    it('declares Idle and Walk for everyone on stage, Hop for Bidoof and Ogerpon, and only who this save stands', () => {
+        const script = new StoryScript({ instant: (key: string) => key }, { hero: HERO, partner: PARTNER });
+        const full = act4FestivalAnimations(script, FULL);
+        const species = full.map(need => need.species);
+        expect(new Set(species).size).toBe(species.length);
+        expect(species.sort()).toEqual(
+            [...new Set([...act4FestivalBank(FULL).map(id => ACT4_FESTIVAL_BANK[id].species), 'Celebi', HERO.species, PARTNER.species])].sort(),
+        );
+        for (const need of full) expect(need.animations).toEqual(expect.arrayContaining(['Idle', 'Walk']));
+        expect(full.filter(need => need.animations.includes(FESTIVAL_HOP)).map(need => need.species).sort()).toEqual(['Bidoof', 'Ogerpon']);
+        const bare = act4FestivalAnimations(script, BARE).map(need => need.species);
+        for (const absent of ['Bidoof', 'Latias', 'Latios', 'Celebi']) expect(bare, absent).not.toContain(absent);
+    });
+});
+
+describe('A4-4a on stage: the lanterns', () => {
+    const launches = (memory: Act4FestivalMemory) => {
+        let index = 0;
+        return act4FestivalBeats(memory).flatMap(beat =>
+            (beat.lanterns ?? []).map(lantern => {
+                const set = act4Lantern(lantern, pointOf, POND, index);
+                index += set.length;
+                return { lantern, set };
+            }),
+        );
+    };
+
+    it('sets as many lanterns on the water as the narrator describes, every one below the bank', () => {
+        for (const memory of [FULL, BARE, OTHER]) {
+            const all = launches(memory).flatMap(entry => entry.set);
+            expect(all).toHaveLength(act4LanternCount(memory));
+            for (const lantern of all) {
+                expect(lantern.y).toBeGreaterThan(436);
+                expect(lantern.drift!.y).toBeGreaterThan(0);
+            }
+        }
+        // The gang's one big lantern, Tyranitar, Zangoose, Nib, Whiscash's M, one Kecleon lantern, two tied Lati,
+        // Ogerpon, the Partner's two and the hero's.
+        expect(act4LanternCount(FULL)).toBe(12);
+        expect(act4LanternCount(BARE)).toBe(10);
+    });
+
+    it("sets each bank owner's below where they stand, and one carried between several from below their middle", () => {
+        for (const { lantern, set } of launches(FULL)) {
+            const holders = lantern.by.filter((who): who is Act4BankId => who in ACT4_FESTIVAL_BANK);
+            if (holders.length === 0 || lantern.kind === 'tied' || lantern.kind === 'bump') continue;
+            expect(set, lantern.by.join('+')).toHaveLength(1);
+            const middle = holders.reduce((sum, who) => sum + mark(who).x, 0) / holders.length;
+            if (Math.abs(middle - POND.x) >= 26) expect(set[0].x, lantern.by.join('+')).toBeCloseTo(middle);
+        }
+    });
+
+    it('ties the Lati pair side by side on `stay`, carries one between them on `come`', () => {
+        const tied = launches(FULL).find(entry => entry.lantern.by.includes('latias'))!.set;
+        expect(tied).toHaveLength(2);
+        expect(tied[0].drift).toEqual(tied[1].drift);
+        expect(tied[0].y).toBe(tied[1].y);
+        expect(Math.abs(tied[0].x - tied[1].x)).toBeLessThanOrEqual(LANTERN.radius * 2 + 1);
+        expect(launches(OTHER).find(entry => entry.lantern.by.includes('latias'))!.set).toHaveLength(1);
+    });
+
+    it('floats two Kecleon lanterns that drift into each other without the dinner, one MUM’S SHOP lantern with it', () => {
+        const apart = launches(BARE).find(entry => entry.lantern.by.includes('kecleon'))!.set;
+        expect(apart).toHaveLength(2);
+        const rests = apart.map(lantern => lantern.x + lantern.drift!.x);
+        expect(Math.abs(rests[0] - rests[1])).toBeCloseTo(LANTERN.radius * 2);
+        expect(launches(FULL).find(entry => entry.lantern.by.includes('kecleon'))!.set).toHaveLength(1);
+    });
+
+    it("makes Nib's and the Partner's lantern for Jirachi blank, and the Partner's full one the only bright one", () => {
+        for (const memory of [FULL, BARE, OTHER]) {
+            const all = launches(memory);
+            const blank = all.filter(entry => entry.set.some(lantern => lantern.blank)).map(entry => entry.lantern.by.join('+'));
+            expect(blank).toEqual(['nib', 'partner']);
+            const bright = all.filter(entry => entry.set.some(lantern => lantern.bright));
+            expect(bright.map(entry => entry.lantern.by.join('+'))).toEqual(['partner']);
+            expect(bright[0].set[0].blank).toBe(false);
+        }
+    });
+
+    it('lights the bright lantern with a wider, stronger glow than any other on the water', () => {
+        const { scene, objects } = fakeScene();
+        const water = setLanterns(scene, { reducedMotion: true });
+        void water.launch([{ x: 0, y: 0 }, { x: 20, y: 0, bright: true }]);
+        const glows = objects.filter(obj => obj.kind === 'circle');
+        expect(glows).toHaveLength(2);
+        expect(glows[1].args[0] as number).toBeGreaterThan(glows[0].args[0] as number);
+        expect(glows[1].alpha).toBeGreaterThan(glows[0].alpha);
+        expect(water.lanterns().map(state => state.bright)).toEqual([false, true]);
+        water.destroy();
+    });
+
+    it('sets every lantern lit and still, where it rests, under reduced motion', async () => {
+        const { ctx, fake } = harness({ still: true });
+        await playAct4Festival(ctx, FULL);
+        expect(fake.objects.filter(obj => obj.kind === 'container')).toHaveLength(act4LanternCount(FULL));
+        expect(fake.tweens).toEqual([]);
+    });
+});
+
+describe('A4-4a on stage: the Lamp oath', () => {
+    it('turns the whole cast to the pond and runs a glyph along the row, west to east, Whiscash last', async () => {
+        const { ctx, actors, director, raw } = harness({ still: false });
+        await playAct4Festival(ctx, BARE);
+        const oathPops = director.emote.mock.calls.filter(call => call[1] === ACT4_OATH_GLYPH).map(call => call[0]);
+        const row = [...actors].sort((a, b) => a.sprite.x - b.sprite.x);
+        // Every actor's oath glyph, then Whiscash's over the pond.
+        const tail = oathPops.slice(-(row.length + 1));
+        expect(tail).toEqual([...row.map(actor => actor.sprite), POND]);
+        for (const actor of actors) expect(actor.faceToward).toHaveBeenCalledWith(POND);
+        // Staggered along the row with motion on.
+        expect(director.wait).toHaveBeenCalledWith(expect.any(Number));
+        expect(raw.faceStation).toHaveBeenCalledWith('pond', actorAt(actors, 'hero')!.sprite);
+    });
+
+    it('pops every glyph at once under reduced motion', async () => {
+        const { ctx, director } = harness({ still: true });
+        await playAct4Festival(ctx, BARE);
+        expect(director.wait).not.toHaveBeenCalled();
+        expect(director.emote.mock.calls.filter(call => call[1] === ACT4_OATH_GLYPH).length).toBeGreaterThan(0);
+    });
+});
+
+describe('A4-4a on stage: motion', () => {
+    it('dips to black, pans to the pier and back, and hops, with motion on', async () => {
+        const { ctx, raw, director, actors, fake } = harness({ still: false });
+        await playAct4Festival(ctx, FULL);
+        expect(raw.fadeOut).toHaveBeenCalledTimes(2);
+        expect(fake.camera.fadeIn).toHaveBeenCalled();
+        expect(director.panTo).toHaveBeenCalledTimes(2);
+        const hopped = actors.filter(actor => actor.driver.playNamed.mock.calls.some(call => call[0] === FESTIVAL_HOP));
+        expect(hopped.map(actor => actor.species).sort()).toEqual(['Bidoof', 'Ogerpon']);
+        expect(fake.tweens.some(tween => tween['repeat'] === -1 && tween['yoyo'] === true)).toBe(true);
+    });
+
+    it('under reduced motion: no fade, no pan (the camera cuts), no hop', async () => {
+        const { ctx, raw, director, actors, fake } = harness({ still: true });
+        await playAct4Festival(ctx, FULL);
+        expect(raw.fadeOut).not.toHaveBeenCalled();
+        expect(director.panTo).not.toHaveBeenCalled();
+        expect(fake.camera.centerOn).toHaveBeenCalledTimes(3);
+        for (const actor of actors) expect(actor.driver.playNamed).not.toHaveBeenCalled();
+        expect(actors.find(actor => actor.species === 'Celebi')?.fadeTo).not.toHaveBeenCalled();
+    });
+});
+
+describe('A4-4a on stage: teardown', () => {
+    it('strikes the set in a finally when the box fails mid-scene: actors, lanterns, light, music, camera, walker', async () => {
+        const { ctx, raw, stage, fake } = harness({ still: false, failAtSay: 3 });
+        await expect(playAct4Festival(ctx, FULL)).rejects.toThrow('the box failed');
+        expect(stage.destroyAll).toHaveBeenCalled();
+        expect(fake.objects.length).toBeGreaterThan(0);
+        for (const obj of fake.objects) expect(obj.destroy).toHaveBeenCalled();
+        expect(raw.setPlayerVisible).toHaveBeenLastCalledWith(true);
+        expect(raw.faceStation).toHaveBeenLastCalledWith('pond', null);
+        expect(raw.restoreTheme).toHaveBeenCalled();
+        expect(raw.restoreCamera).toHaveBeenCalled();
+        expect(fake.camera.fadeIn).toHaveBeenCalled();
+    });
+
+    it('plays as dialogue alone when no sprite loads', async () => {
+        const { ctx, stage, said } = harness({ still: true });
+        stage.spawn.mockImplementation(async () => null as never);
+        await playAct4Festival(ctx, FULL);
+        expect(said.map(line => line.text)).toEqual(act4FestivalScript(FULL).flat().map(line => line.key));
+        expect(stage.destroyAll).toHaveBeenCalled();
+    });
+});
