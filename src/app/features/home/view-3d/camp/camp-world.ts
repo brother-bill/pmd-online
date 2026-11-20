@@ -168,6 +168,21 @@ function rectDistance(rect: WorldRect, x: number, z: number): number {
     return Math.hypot(dx, dz);
 }
 
+/**
+ * The signed distance from a point to `rect` with each corner rounded by
+ * `radius` (capped at half the shorter side): negative inside, 0 on the
+ * rounded outline, and along a straight side exactly the square's own
+ * distance. A square corner lies (√2 − 1) × radius outside the outline.
+ */
+export function roundedRectDistance(rect: WorldRect, radius: number, x: number, z: number): number {
+    const hx = (rect.x1 - rect.x0) / 2;
+    const hz = (rect.z1 - rect.z0) / 2;
+    const r = Math.max(0, Math.min(radius, hx, hz));
+    const qx = Math.abs(x - (rect.x0 + hx)) - (hx - r);
+    const qz = Math.abs(z - (rect.z0 + hz)) - (hz - r);
+    return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r;
+}
+
 /** The yard's square in world units, from the plot's facts. */
 function yardRect(facts: Pick<PlotFacts, 'yard' | 'yardOrigin'>, worldPerPx: number): WorldRect | null {
     if (!facts.yard) return null;
@@ -348,12 +363,20 @@ export function campWorld(
         halfWidth: t.halfWidth * worldPerPx,
     }));
 
+    /**
+     * One bare-dirt edge for the path and the yard (`CAMP_3D.world.dirtEdge`):
+     * 1 to 0 across the band, the distance wobbled by the path's edge noise,
+     * so the yard's patch has the path's soft, wandering border and the
+     * ground shader crisps both alike.
+     */
+    const edgeRule = config.dirtEdge;
+    const dirtEdge = (distance: number, band: { readonly inner: number; readonly outer: number }, lx: number, lz: number): number =>
+        1 - smoothstep(band.inner, band.outer, distance + fbm(lx * edgeRule.noiseScale, lz * edgeRule.noiseScale, 2) * edgeRule.noise);
+
     const dirtWeight = (x: number, z: number): number => {
         const [lx, lz] = local(x, z);
-        const yardDirt = yard
-            ? 1 - smoothstep(-0.2, config.yardDirtMargin, rectDistance(yard, x, z) + fbm(lx * 0.9, lz * 0.9, 2) * 0.5)
-            : 0;
-        const pathDirt = 1 - smoothstep(0.55, 1.15, pathDistance(x, z) + fbm(lx * 0.8, lz * 0.8, 2) * 0.35);
+        const yardDirt = yard ? dirtEdge(roundedRectDistance(yard, edgeRule.yardCornerRadius, x, z), edgeRule.yard, lx, lz) : 0;
+        const pathDirt = dirtEdge(pathDistance(x, z), edgeRule.path, lx, lz);
         let trailDirt = 0;
         for (const trail of trails) {
             trailDirt = Math.max(trailDirt, 1 - smoothstep(trail.halfWidth - 0.15, trail.halfWidth + 0.2, polylineDistance(trail.points, x, z) + fbm(lx * 0.8 + 5, lz * 0.8, 2) * 0.3));

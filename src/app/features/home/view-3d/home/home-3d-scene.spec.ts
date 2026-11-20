@@ -3,6 +3,7 @@ import { GROUND_TIMBER } from '../../../../shared/lib/home-draw/yard-ground';
 import { PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
+import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { STAGE_SET_CAMERA, STAGE_SET_MAX_AZIMUTH } from '../../../../shared/config/stage-set-camera.config';
 import { home3dActors } from './home-3d-actors';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
@@ -663,6 +664,38 @@ describe('Home3dRoom — the yard is outdoors (owner playtest 2026-10-07)', () =
         expect((grass[0].material as THREE.MeshLambertMaterial).color.getHex()).toBe(BALANCE.homeYard.grass);
         expect(ground[0].position.y).toBeGreaterThan(grass[0].position.y);
         expect(named(room, 'home-3d-yard-veil')).toHaveLength(4);
+    });
+
+    it('editor open shows bounds: the veil dims the margin and stops exactly on the cells\' outline', async () => {
+        // The camp's 3D draws the yard as trodden ground with no cell lines
+        // (`camp-world.ts`, `dirtEdge`) and hands over while the editor is
+        // open (`Camp3dWalkService`), so the cells' true bounds are this view's to draw.
+        const room = buildYard();
+        await settle();
+        const { grid } = home3dShell(YARD);
+        const lo = gridToWorld(grid, 0, 0);
+        const hi = gridToWorld(grid, grid.w, grid.h);
+        const bands = named(room, 'home-3d-yard-veil').map(mesh => new THREE.Box3().setFromObject(mesh));
+        expect(bands).toHaveLength(4);
+        const e = 1e-9;
+        // No band covers a cell…
+        for (const band of bands) {
+            const overlapX = Math.min(band.max.x, hi.x) - Math.max(band.min.x, lo.x);
+            const overlapZ = Math.min(band.max.z, hi.z) - Math.max(band.min.z, lo.z);
+            expect(overlapX <= e || overlapZ <= e).toBe(true);
+        }
+        // …and every side of the cells has a band edge lying on it, its whole length.
+        const spans = (a0: number, a1: number, b0: number, b1: number) => a0 <= b0 + e && a1 >= b1 - e;
+        expect(bands.some(b => Math.abs(b.max.z - lo.z) < e && spans(b.min.x, b.max.x, lo.x, hi.x))).toBe(true);
+        expect(bands.some(b => Math.abs(b.min.z - hi.z) < e && spans(b.min.x, b.max.x, lo.x, hi.x))).toBe(true);
+        expect(bands.some(b => Math.abs(b.max.x - lo.x) < e && spans(b.min.z, b.max.z, lo.z, hi.z))).toBe(true);
+        expect(bands.some(b => Math.abs(b.min.x - hi.x) < e && spans(b.min.z, b.max.z, lo.z, hi.z))).toBe(true);
+        // Dimmed, so the margin reads apart from the cells.
+        for (const mesh of named(room, 'home-3d-yard-veil')) {
+            const material = mesh.material as THREE.MeshBasicMaterial;
+            expect(material.opacity).toBe(BALANCE.homeYard.veil.alpha);
+            expect(material.opacity).toBeGreaterThan(0);
+        }
     });
 
     it('falls back to generic grass alone when there is no painting, or no facts at all', () => {

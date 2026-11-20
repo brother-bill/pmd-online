@@ -125,6 +125,38 @@ describe('the ground\'s detail', () => {
             .toEqual([1, 1, 1, 2, 2]);
     });
 
+    it('carries the yard\'s soft edge in its vertices alike on every preset and the software row, reading no texture for it', () => {
+        // The patch's own code: what it adds to three's program, never a sampler.
+        const lambert = THREE.ShaderLib.lambert;
+        const shader = { vertexShader: lambert.vertexShader, fragmentShader: lambert.fragmentShader, uniforms: {} as Record<string, THREE.IUniform> };
+        patchCampGroundShader(shader, campGroundUniforms());
+        const original = new Set([...lambert.vertexShader.split('\n'), ...lambert.fragmentShader.split('\n')]);
+        const added = [...shader.vertexShader.split('\n'), ...shader.fragmentShader.split('\n')].filter(line => !original.has(line));
+        expect(added.length).toBeGreaterThan(20);
+        expect(added.filter(line => /sampler|texture/i.test(line))).toEqual([]);
+        for (const uniform of Object.values(campGroundUniforms())) expect(uniform.value).not.toBeInstanceOf(THREE.Texture);
+        // The yard's dirt is the same vertex data on every tier: only the detail's define differs.
+        const presets = ['software', 'low', 'medium', 'high', 'ultra'] as const;
+        const builds = presets.map(p => buildCampGround(world, { size: 20, coarseStep: 2.5, detail: campGroundDetail(graphicsPreset(p)) }));
+        const shares = builds.map(b => Array.from(b.mesh.geometry.getAttribute('aSurface').array as Uint8Array));
+        for (const share of shares) expect(share).toEqual(shares[0]);
+        for (const b of builds) expect(b.mesh.material.map).toBeNull();
+        // Every vertex on the yard's true cells is past the shader's crisp half: dirt on every preset.
+        const geometry = builds[0].mesh.geometry;
+        const pos = geometry.getAttribute('position');
+        const surface = geometry.getAttribute('aSurface');
+        const { x0, z0, x1, z1 } = world.yard!;
+        let on = 0;
+        for (let v = 0; v < pos.count; v++) {
+            const [x, z] = [pos.getX(v), pos.getZ(v)];
+            if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+            on++;
+            expect(surface.getX(v)).toBeGreaterThan(0.5);
+        }
+        expect(on).toBeGreaterThan(100);
+        for (const b of builds) b.dispose();
+    });
+
     it('changes level by its define, recompiling only on a change, in one cached program key', () => {
         const material = campGroundMaterial(1);
         expect(material.defines).toEqual({ CAMP_GROUND_DETAIL: 1 });
