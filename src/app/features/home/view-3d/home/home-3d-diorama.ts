@@ -38,22 +38,35 @@ export interface Home3dDiorama {
     dispose(): void;
 }
 
+/** The soft patch's coverage at (`u`, `v`), each -1..1 across the patch: 1 at its middle, 0 at and past the rim. */
+export function home3dSoftPatchFalloff(u: number, v: number): number {
+    return Math.pow(1 - Math.min(1, Math.hypot(u, v)), 1.6);
+}
+
 /**
  * A soft round patch: white in the middle, clear at the rim. The sun patch
- * under the window, and the lamps' glow decal (`Home3dLamps`), each its own.
+ * under the window, and the lamps' glow decal (`Home3dLamps`, the camp's
+ * too), each its own, both as an `alphaMap`.
+ *
+ * The falloff is baked into the COLOR channels, not only alpha: three.js
+ * reads an alpha map's green channel (`alphamap_fragment`), as
+ * `contactShadowTexture` already does. Written into alpha alone, green was
+ * 255 everywhere and every patch drew as a hard square (operator screenshots
+ * 2026-11-19: the Forest campfire's glow on the software preset, a
+ * straight-edged gold quad over the yard).
  */
 export function home3dSoftPatchTexture(): THREE.DataTexture {
     const size = 32;
     const data = new Uint8Array(size * size * 4);
+    // The rim on the edge texels' centers, so every edge texel is clear and
+    // the sampler's clamp to the edge draws nothing past the patch.
+    const across = (texel: number) => ((texel + 0.5) / size * 2 - 1) * (size / (size - 1));
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
-            const dx = (x + 0.5) / size * 2 - 1;
-            const dy = (y + 0.5) / size * 2 - 1;
-            const r = Math.min(1, Math.hypot(dx, dy));
-            const a = Math.pow(1 - r, 1.6);
+            const value = Math.round(255 * home3dSoftPatchFalloff(across(x), across(y)));
             const i = (y * size + x) * 4;
-            data[i] = data[i + 1] = data[i + 2] = 255;
-            data[i + 3] = Math.round(255 * a);
+            data[i] = data[i + 1] = data[i + 2] = value;
+            data[i + 3] = value;
         }
     }
     const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);

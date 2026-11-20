@@ -8,7 +8,7 @@ import { LIGHT_TINT } from '../../../../shared/config/room-effects.config';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
-import { buildHome3dDiorama } from './home-3d-diorama';
+import { buildHome3dDiorama, home3dSoftPatchFalloff, home3dSoftPatchTexture } from './home-3d-diorama';
 import { Home3dLamps, home3dLampSources, type Home3dLampSource } from './home-3d-lamps';
 import { home3dPieces, home3dShell, type Home3dDefLookup } from './home-3d-layout';
 import { CARD_NORMAL_LIFT } from '../../../../shared/lib/three/card-lighting';
@@ -222,6 +222,47 @@ describe('Home3dRoom — every piece takes the scene\'s light', () => {
         expect(normal.getY(0)).toBeCloseTo(lean.y, 6);
         expect(Math.abs(normal.getZ(0))).toBeCloseTo(lean.z, 6);
         built.dispose();
+    });
+});
+
+/**
+ * The soft patch every lamp's glow and the window's sun patch lie as, an
+ * `alphaMap` each: three reads an alpha map's GREEN channel, so the falloff
+ * is in it (operator screenshots 2026-11-19: written into alpha alone, every
+ * patch drew as a hard square, the camp's campfire glow over the yard).
+ */
+describe('home3dSoftPatchTexture — round in the channel three reads', () => {
+    it('carries the falloff in every channel: full in the middle, clear at and past the rim', () => {
+        const texture = home3dSoftPatchTexture();
+        const { data, width, height } = texture.image as { data: Uint8Array; width: number; height: number };
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const at = (y * width + x) * 4;
+                expect([data[at], data[at + 1], data[at + 2]], `${x},${y}`).toEqual([data[at + 3], data[at + 3], data[at + 3]]);
+            }
+        }
+        // It falls off from the middle out along a row.
+        const row = height / 2;
+        for (let x = width / 2; x < width - 1; x++) expect(data[(row * width + x + 1) * 4 + 1]).toBeLessThanOrEqual(data[(row * width + x) * 4 + 1]);
+        expect(data[(row * width + width / 2) * 4 + 1]).toBeGreaterThan(200);
+        // Every edge texel is clear, so no patch has a straight edge.
+        for (let i = 0; i < width; i++) {
+            for (const [x, y] of [[i, 0], [i, height - 1], [0, i], [width - 1, i]]) expect(data[(y * width + x) * 4 + 1], `${x},${y}`).toBe(0);
+        }
+        expect(home3dSoftPatchFalloff(0, 0)).toBe(1);
+        expect(home3dSoftPatchFalloff(1, 0)).toBe(0);
+        expect(home3dSoftPatchFalloff(0.8, 0.8)).toBe(0);
+        texture.dispose();
+    });
+
+    it('is what the lamps\' glow decal reads as its alpha map', () => {
+        const lamps = new Home3dLamps(2, 4);
+        const map = (lamps.glowMesh.material as THREE.MeshBasicMaterial).alphaMap as THREE.DataTexture;
+        const { data, width } = map.image as { data: Uint8Array; width: number };
+        // Corner clear in green, the middle lit.
+        expect(data[1]).toBe(0);
+        expect(data[((width / 2) * width + width / 2) * 4 + 1]).toBeGreaterThan(200);
+        lamps.dispose();
     });
 });
 
