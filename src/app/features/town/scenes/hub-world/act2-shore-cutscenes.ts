@@ -1,6 +1,7 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { SquareWeather } from '../../../story/lib/square-weather';
 import type { Direction8 } from '../../../../shared/types/grid';
+import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import type { CutsceneAnimationDecl, StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
@@ -131,18 +132,19 @@ export const CLASH_ANIMATIONS: CutsceneAnimationDecl = Object.values(CLASH_STAGI
 /**
  * Spawn a species and pin it on the painting, or null: plain black, a
  * sprite that will not load in time (a late one is struck as it lands), or
- * the painting gone.
+ * the painting gone. `member.variant` is a coat (the player's own hero and
+ * Partner: `spriteVariantFor`); the Clash's three and A3-3b's gang have none.
  */
-async function stageInPainting(
-    ctx: Act2SquareContext,
+export async function stageInPainting(
+    ctx: Pick<Act2SquareContext, 'stage' | 'waypoint'>,
     held: HeldBlack,
-    member: { species: string; facing: Direction8; at: BackdropPoint },
+    member: { species: string; facing: Direction8; at: BackdropPoint; variant?: SpriteVariant },
     inMs: number,
 ): Promise<StageActor | null> {
     if (!held.hasBackdrop) return null;
     let late = false;
     // On the painting, not the map: neither its ground nor its y-sort (`StageFooting`).
-    const work = ctx.stage.spawn(member.species, ctx.waypoint('spawn'), { facing: member.facing, footing: 'air' }).then(actor => {
+    const work = ctx.stage.spawn(member.species, ctx.waypoint('spawn'), { facing: member.facing, footing: 'air', variant: member.variant }).then(actor => {
         if (late && actor) ctx.stage.remove(actor);
         return late ? null : actor;
     });

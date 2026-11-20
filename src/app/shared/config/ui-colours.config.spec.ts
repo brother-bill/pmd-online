@@ -174,9 +174,15 @@ describe('game button text contrast', () => {
     // and the house (owner 2026-11-04).
     const TOOLS = source('app/features/home/ui/view-3d-hint/view-3d-camera-tools.component.ts');
     const TOGGLE = source('app/features/home/ui/view-3d-hint/view-3d-toggle.component.ts');
+    const POND = source('app/features/fishing/ui/pond/pond-overlay.component.ts');
     /** A solid `--lib-game-btn-<name>` a component sets on its buttons. */
     const fillOf = (file: string, name: string) => new RegExp(`--lib-game-btn-${name}:\\s*(#[0-9a-f]{6})\\s*;`, 'i').exec(file)?.[1];
-    const stageFill = fillOf(TOOLS, 'bg');
+    /** The body of a top-level rule in styles.scss. */
+    const globalRule = (selector: string) =>
+        new RegExp(`^\\${selector} \\{([^}]*)\\}`, 'm').exec(withoutComments(STYLES))?.[1] ?? '';
+    /** The HUD panel's buttons' resting tokens, one copy for the camera strip and the pond (owner 2026-11-20). */
+    const HUD_BTN = globalRule('.pmd-hud-btn');
+    const stageFill = fillOf(HUD_BTN, 'bg');
 
     it('gives every fill a text colour, never inherit, and it is --pmd-button-text', () => {
         for (const name of ['color', 'color-primary', 'color-selected']) {
@@ -212,7 +218,7 @@ describe('game button text contrast', () => {
     it('holds 4.5:1 on the 3D camera strip and the dock\'s 2D/3D switch, solid at rest, hovered and pressed', () => {
         // Both sit over the 3D view itself (grass, wallpaper): solid fills,
         // never the translucent wash, so the words hold whatever is under them.
-        for (const [file, label] of [[TOOLS, 'camera strip'], [TOGGLE, '2D/3D switch']] as const) {
+        for (const [file, label] of [[HUD_BTN, 'camera strip and pond (.pmd-hud-btn)'], [TOGGLE, '2D/3D switch']] as const) {
             for (const name of ['bg', 'bg-hover', 'bg-active']) {
                 const fill = fillOf(file, name);
                 expect(fill, `the ${label} sets a solid --lib-game-btn-${name}`).toBeDefined();
@@ -221,8 +227,12 @@ describe('game button text contrast', () => {
         }
         // The gold icons on the strip's fills: 3:1 for a graphic (1.4.11).
         for (const name of ['bg', 'bg-hover', 'bg-active']) {
-            expect(contrast(rgb(GOLD!), rgb(fillOf(TOOLS, name)!)), `gold on ${name}`).toBeGreaterThanOrEqual(3);
+            expect(contrast(rgb(GOLD!), rgb(fillOf(HUD_BTN, name)!)), `gold on ${name}`).toBeGreaterThanOrEqual(3);
         }
+        // The strip wears the shared panel and buttons rather than a copy of them.
+        expect(TOOLS).toMatch(/host: \{ class: 'pmd-hud-panel'/);
+        expect(TOOLS).toMatch(/class="tool[^"]*\bpmd-hud-btn\b/);
+        expect(TOOLS).not.toMatch(/--lib-game-btn-bg:/);
         // One copy each: the views and hosts draw the shared components, never their own.
         for (const file of [VIEW, CAMP_VIEW]) {
             expect(file).toContain('<app-view-3d-camera-tools');
@@ -233,6 +243,38 @@ describe('game button text contrast', () => {
             expect(file).toContain('<app-view-3d-hint');
             expect(file).not.toMatch(/class="walk-toggle"/);
         }
+    });
+
+    it('gives Whiscash Pond the 3D HUD panel and its buttons, states left to ngx-ui (owner 2026-11-20)', () => {
+        // The panel, the buttons' resting tokens and the font are styles.scss's.
+        const panel = globalRule('.pmd-hud-panel');
+        expect(panel).toMatch(/linear-gradient\(175deg, var\(--dhud-panel-top/);
+        expect(panel).toMatch(/border: 1px solid var\(--dhud-frame-soft/);
+        expect(panel).toMatch(/font-family: var\(--font-family-base/);
+        expect(POND).toContain('<div class="bar pmd-hud-panel">');
+        // Every pond button: the bar's three, both panels' Close, each prize.
+        const buttons = [...POND.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
+        expect(buttons).toHaveLength(6);
+        for (const tag of buttons) {
+            expect(tag).toMatch(/\blibGameBtn\b/);
+            expect(tag).toMatch(/class="[^"]*\bpmd-hud-btn\b/);
+        }
+        // The open panel's button is ngx-ui's selected state, not an outline of ours.
+        expect(POND).toMatch(/\[attr\.aria-pressed\]="panel\(\) === 'log'"/);
+        expect(withoutComments(POND)).not.toMatch(/aria-expanded|outline:/);
+        // White text and the gold tickets line on the panel's light end.
+        const top = rgb(token('dhud-panel-top'));
+        expect(contrast(TEXT, top)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(rgb(token('pmd-gold-bright')), top)).toBeGreaterThanOrEqual(4.5);
+        // Selected: the brand's wash over the panel, under white text.
+        for (const fill of [btnToken('bg-selected'), btnToken('bg-selected-hover')]) {
+            expect(contrast(TEXT, over(fill, top)), fill).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it('draws a full view in the game font, the home 3D view and the pond alike', () => {
+        const css = withoutComments(source('app/shared/components/overlays/full-view/full-view.component.ts'));
+        expect(/\.full-view \{([^}]*)\}/.exec(css)?.[1]).toMatch(/font-family: var\(--font-family-base\);/);
     });
 
     it('gives the walk host a text colour of its own', () => {

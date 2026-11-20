@@ -582,6 +582,46 @@ app-colosseum-placement {
     --lib-game-btn-font-size: calc(13px * var(--ui-font-scale, 1));
 }
 
+// The HUD panel over a 3D or full view: the dungeon HUD's family (doc 69,
+// _dungeon-hud-chrome.scss), the dark blue gradient, a soft hairline frame,
+// rounded, the game font. ONE copy, worn by the 3D views' camera strip
+// (owner 2026-11-04) and Whiscash Pond's bar (owner 2026-11-20: its font and
+// buttons did not match the game). Lengths are em off the wearer's own
+// font size, so it reads in screen space and inside a full view's zoom.
+.pmd-hud-panel {
+    background: #0b1633;
+    background: linear-gradient(175deg, var(--dhud-panel-top, #18306b) 0%, var(--dhud-panel-bg, #0b1633) 70%);
+    border: 1px solid var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
+    border-radius: 0.45em;
+    box-shadow: 0 0.12em 0.4em rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+    line-height: 1.2;
+}
+
+// A `libGameBtn` on that panel, or over the stage itself: the button's
+// RESTING look as tokens, nothing else. Focus, hover and selected stay
+// ngx-ui's (`pmd/no-component-interaction-styles`); the hover and pressed
+// fills are its tokens too. Solid, because what is under it may be light
+// grass, papered wall or a sunlit lake; ui-colours.config.spec.ts holds the
+// text and the gold icons to these fills. Size and padding are the wearer's.
+.pmd-hud-btn {
+    --lib-game-btn-bg: #142a5c;
+    --lib-game-btn-bg-hover: #23418a;
+    --lib-game-btn-bg-active: #2c4f9e;
+    --lib-game-btn-border-color: var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
+    --lib-game-btn-border-color-hover: var(--pmd-gold, #ffd76a);
+    --lib-game-btn-border-width: 1px;
+    --lib-game-btn-radius: 0.3em;
+    --lib-game-btn-color: #fff;
+    --lib-game-btn-font-family: inherit;
+    --lib-game-btn-font-size: inherit;
+    --lib-game-btn-line-height: 1.2;
+    --lib-game-btn-display: inline-flex;
+    --lib-game-btn-gap: 0.3em;
+    box-sizing: border-box;
+}
+
 app-pmd-scroll-shell > [data-pmd-scroll-region] {
     grid-column: 1;
     grid-row: 1;

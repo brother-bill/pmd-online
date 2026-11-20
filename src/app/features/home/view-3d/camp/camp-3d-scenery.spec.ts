@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { campBiome } from '../../config/camp-biome.config';
 import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
 import { CAMP_SCENERY, campSceneryFor, SCENERY_FOOTPRINT, SOLID_OVERHANG_PX, type CampSceneryPiece } from '../../config/camp-scenery.config';
@@ -461,5 +462,55 @@ describe('CampScenery', () => {
         scenery.dispose();
         await settle();
         expect(scenery.counts().models).toBe(0);
+    });
+
+    it('draws a piece the editor sees through in see-through copies of its kind, and makes none until one fades (doc 77 §2.5)', async () => {
+        const rocks = campSceneryPlacements([
+            { id: 'rock-a', kind: 'rock_mossy_a', x: 120, y: 120, yaw: 0, rank: 'hero' },
+            { id: 'rock-b', kind: 'rock_mossy_a', x: 200, y: 140, yaw: 0, rank: 'hero' },
+        ], world);
+        const material = new THREE.MeshStandardMaterial({ alphaTest: 0.5 });
+        const models: Camp3dModelSource = {
+            load: () => {
+                const model = new THREE.Group();
+                model.add(new THREE.Mesh(new THREE.BoxGeometry(), material));
+                model.userData[MODEL_FILE] = 'rock';
+                return Promise.resolve(model);
+            },
+        };
+        const scenery = new CampScenery(rocks, models);
+        scenery.applyGraphics(graphicsPreset('high'));
+        await settle();
+        const instanced = () => {
+            const meshes: THREE.InstancedMesh[] = [];
+            scenery.group.traverse(child => { if ((child as THREE.InstancedMesh).isInstancedMesh) meshes.push(child as THREE.InstancedMesh); });
+            return meshes;
+        };
+        // The walk: one mesh, no see-through copy.
+        expect(instanced()).toHaveLength(1);
+        expect(scenery.hiddenFromAo()).toEqual([]);
+        expect(scenery.standingPieces().map(p => p.id)).toEqual(['rock-a', 'rock-b']);
+
+        scenery.setSeeThrough(new Set(['rock-b']));
+        const [opaque, faded] = instanced();
+        expect([opaque.count, faded.count, faded.visible]).toEqual([1, 1, true]);
+        expect(new THREE.Vector3().setFromMatrixPosition(instance(faded, 0)).x).toBeCloseTo(rocks[1].x);
+        const copy = faded.material as THREE.MeshStandardMaterial;
+        expect(copy).not.toBe(material);
+        expect([copy.transparent, copy.depthWrite, copy.opacity]).toEqual([true, false, HOME_3D.seeThrough.opacity]);
+        expect(copy.alphaTest).toBeCloseTo(0.5 * HOME_3D.seeThrough.opacity);
+        expect(faded.geometry).toBe(opaque.geometry);
+        expect(scenery.seenThrough()).toEqual(['rock-b']);
+        expect(scenery.hiddenFromAo()).toEqual([faded]);
+
+        scenery.setSeeThrough(new Set());
+        expect([opaque.count, faded.count, faded.visible]).toEqual([2, 0, false]);
+        expect(scenery.seenThrough()).toEqual([]);
+        const freed = vi.spyOn(copy, 'dispose');
+        const library = vi.spyOn(material, 'dispose');
+        scenery.dispose();
+        expect(freed).toHaveBeenCalled();
+        // The library's own material is never freed here.
+        expect(library).not.toHaveBeenCalled();
     });
 });

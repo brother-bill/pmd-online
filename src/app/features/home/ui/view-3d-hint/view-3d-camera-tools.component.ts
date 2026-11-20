@@ -21,13 +21,14 @@ export interface View3dCameraTool {
  * ONE strip for both, `Camp3dViewComponent` and `Home3dViewComponent`, so
  * the two cannot drift again.
  *
- * - **Look**: the HUD's panel family (doc 69, `_dungeon-hud-chrome.scss`):
- *   the dark blue gradient, a soft hairline frame, rounded, gold icons, the
- *   game font. No glyphs or emoji: ngx-ui's `lib-icon` (Material Symbols).
+ * - **Look**: the HUD's panel family, `.pmd-hud-panel` in styles.scss (the
+ *   dark blue gradient, a soft hairline frame, rounded, the game font), which
+ *   Whiscash Pond's bar wears too; gold icons. No glyphs or emoji: ngx-ui's
+ *   `lib-icon` (Material Symbols).
  * - **Controls**: `libGameBtn`, so focus, hover and pressed are ngx-ui's
- *   (the gold inset ring on `:focus`, for the pad too); this file only sets
- *   the button's resting tokens. A solid fill, because the stage under it may
- *   be light grass or papered wall.
+ *   (the gold inset ring on `:focus`, for the pad too); `.pmd-hud-btn` in
+ *   styles.scss sets only the button's resting tokens, a solid fill, because
+ *   the stage under it may be light grass or papered wall. This file sizes it.
  * - **Names**: an icon-only button is named by `aria-label` and titled with
  *   the same words; a labelled one by its visible text (2.5.3). The host is a
  *   named `group`, and each button says its key in `aria-keyshortcuts`.
@@ -49,12 +50,12 @@ export interface View3dCameraTool {
     selector: 'app-view-3d-camera-tools',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, LibIconComponent],
-    host: { role: 'group', '[attr.aria-label]': 'label()', '[class.compact]': 'collapsible()' },
+    host: { class: 'pmd-hud-panel', role: 'group', '[attr.aria-label]': 'label()', '[class.compact]': 'collapsible()' },
     template: `
         @if (collapsible()) {
             <button
                 type="button"
-                libGameBtn variant="secondary" class="tool toggle"
+                libGameBtn variant="secondary" class="tool toggle pmd-hud-btn"
                 [attr.aria-label]="toggleLabel()"
                 [attr.title]="toggleLabel()"
                 [attr.aria-expanded]="!collapsed()"
@@ -67,7 +68,7 @@ export interface View3dCameraTool {
         @for (tool of tools(); track tool.command) {
             <button
                 type="button"
-                libGameBtn variant="secondary" class="tool"
+                libGameBtn variant="secondary" class="tool pmd-hud-btn"
                 [class.labelled]="tool.labelled"
                 [attr.data-command]="tool.command"
                 [attr.aria-label]="tool.labelled ? null : tool.name"
@@ -83,6 +84,7 @@ export interface View3dCameraTool {
         </div>
     `,
     styles: [`
+        /* The panel's look is .pmd-hud-panel (styles.scss); this is its layout. */
         :host {
             display: flex;
             flex-wrap: wrap;
@@ -90,37 +92,16 @@ export interface View3dCameraTool {
             gap: 0.3em;
             padding: 0.3em;
             box-sizing: border-box;
-            background: #0b1633;
-            background: linear-gradient(175deg, var(--dhud-panel-top, #18306b) 0%, var(--dhud-panel-bg, #0b1633) 70%);
-            border: 1px solid var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
-            border-radius: 0.45em;
-            box-shadow: 0 0.12em 0.4em rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-            color: #fff;
-            font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif);
-            line-height: 1.2;
         }
         /* Compact: the frame hugs its buttons. */
         :host(.compact) { gap: 0.2em; padding: 0.2em; }
         /* The buttons sit in the host's own row; the wrapper only folds them. */
         .tools { display: contents; }
         .tools[hidden] { display: none; }
-        /* The button's resting look, as tokens: its states stay the lib's. */
+        /* The button's resting look is .pmd-hud-btn (styles.scss); its
+           states stay the lib's. This is its size. */
         .tool {
-            --lib-game-btn-bg: #142a5c;
-            --lib-game-btn-bg-hover: #23418a;
-            --lib-game-btn-bg-active: #2c4f9e;
-            --lib-game-btn-border-color: var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
-            --lib-game-btn-border-color-hover: var(--pmd-gold, #ffd76a);
-            --lib-game-btn-border-width: 1px;
-            --lib-game-btn-radius: 0.3em;
-            --lib-game-btn-color: #fff;
-            --lib-game-btn-font-family: inherit;
-            --lib-game-btn-font-size: inherit;
-            --lib-game-btn-line-height: 1.2;
             --lib-game-btn-padding: 0.2em 0.35em;
-            --lib-game-btn-display: inline-flex;
-            --lib-game-btn-gap: 0.3em;
-            box-sizing: border-box;
             min-width: max(var(--view3d-tool-min, 44px), 1.6em);
             min-height: max(var(--view3d-tool-min, 44px), 1.6em);
         }

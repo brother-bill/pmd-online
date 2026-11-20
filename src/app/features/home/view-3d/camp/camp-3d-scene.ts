@@ -7,6 +7,8 @@ import { campSceneryFor } from '../../config/camp-scenery.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
+import type { Cell } from '../../../../shared/lib/home-layout/placement';
+import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
 import {
     DEFAULT_GRAPHICS_LIMITS,
     GraphicsFrameCap,
@@ -27,11 +29,14 @@ import { StageSetCamera, type StageSetPoint } from '../../../../shared/lib/three
 import { webglGpuRenderer } from '../../../../shared/lib/three/three-stage';
 import type { ThreeQualityBench } from '../../../../shared/lib/three/three-quality.service';
 import type { Home3dArt, Home3dSheetLookup } from '../home/home-3d-art';
+import type { Home3dCursorState } from '../home/home-3d-cursor';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
+import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
+import { Camp3dEditor, type Camp3dEditorDrawn, type Camp3dPlotRect } from './camp-3d-editor';
 import { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import { CampGrass } from './camp-3d-grass';
@@ -51,7 +56,7 @@ import { CampExits } from './camp-3d-exits';
 import { CampSnowfall } from './camp-3d-snowfall';
 import { CampCloudSea } from './camp-3d-clouds';
 import { CampPond } from './camp-3d-water';
-import type { CampHeightfield } from './camp-heightfield';
+import { campYardSquare, type CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
 
 export interface Camp3dSceneOptions {
@@ -334,6 +339,18 @@ export class Camp3dScene {
     private readonly water: Camp3dWater;
     /** An emote's `Emote_*` particle over the walker or a ghost, the 2D sheets. */
     private readonly emoteParticles: EmoteParticles;
+    /**
+     * The yard editor's layer (doc 77 §2.2, A2): the cursor, pick and
+     * see-through, built on the editor's first call. Null for the walk,
+     * which therefore draws exactly as it did.
+     */
+    private editor: Camp3dEditor | null = null;
+    /** The camera's distance when the editor's cursor came up: where it goes back when it goes. */
+    private walkDistance: number | null = null;
+    /** The share of the canvas's width, on the right, the camera frames clear of (`setFrameInset`). */
+    private inset = 0;
+    /** The flat yard square on the plot (`campYardSquare`), whose scenery the editor may see through. */
+    private readonly yardSquare: Camp3dPlotRect | null;
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly options: Camp3dSceneOptions) {
         this.reducedMotion = options.reducedMotion ?? false;
@@ -341,6 +358,7 @@ export class Camp3dScene {
         this.frameCap.setFps(this.limits.fpsCap);
         this.field = options.field;
         this.facts = options.source.facts();
+        this.yardSquare = campYardSquareOf(this.facts);
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
         this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
         this.renderer = this.createRenderer(canvas);
@@ -510,8 +528,7 @@ export class Camp3dScene {
         this.renderer.setPixelRatio(pixelRatio);
         this.renderer.setSize(cssWidth, cssHeight, false);
         this.post?.setSize(cssWidth, cssHeight, pixelRatio);
-        this.camera.aspect = width / Math.max(1, height);
-        this.camera.updateProjectionMatrix();
+        this.project(width, height);
         this.renderer.getDrawingBufferSize(this.viewport);
         this.props.setFireViewport(this.viewport.y, this.camera.fov);
         this.snowfall?.setViewport(this.viewport.y, this.camera.fov);
@@ -654,6 +671,89 @@ export class Camp3dScene {
         return { x: ((at.x + 1) / 2) * width, y: ((1 - at.y) / 2) * height };
     }
 
+    /**
+     * The yard editor's cursor and the piece in hand (`Home3dCursorState`,
+     * in the yard's own room space), or null for none (doc 77 §2.2). While
+     * there is one the camera follows the cursor's centre in place of the
+     * leader, at the editor's distance (`CAMP_3D.editor`), and every frame
+     * draws what stands in its way see-through: the yard's pieces, the
+     * house and the scenery on the yard square, never the cursor's
+     * subjects. With none, the walk's distance and looks come back.
+     */
+    setCursor(state: Home3dCursorState | null): void {
+        if (this.disposed || (!state && !this.editor)) return;
+        const editor = this.editorLayer();
+        const was = editor.active;
+        editor.setCursor(state);
+        if (!was && editor.active) {
+            this.walkDistance = this.stageCamera.goal.dist;
+            this.stageCamera.fitTo(this.editorDistance());
+        } else if (was && !editor.active) {
+            this.stageCamera.fitTo(CAMP_3D.camera.startDistance);
+            if (this.walkDistance !== null) this.stageCamera.zoomTo(this.walkDistance);
+            this.walkDistance = null;
+        }
+    }
+
+    /** The selection highlight: one yard piece, by instance id, or none (`Home3dRoom.setHighlight`'s rule). */
+    setHighlight(instanceId: string | null): void {
+        if (this.disposed || (instanceId === null && !this.editor)) return;
+        this.editorLayer().setHighlight(instanceId);
+    }
+
+    /**
+     * The yard cell under a client point on the canvas at `rect`, snapped
+     * or, under `free` placement (doc 73 §6), a float cell: the room's
+     * pick, the ray moved into the yard's space. Null off the yard's plane
+     * or on a camp with no yard.
+     */
+    pick(rect: Home3dViewRect, clientX: number, clientY: number, mode: PlacementMode = 'snap'): Cell | null {
+        return this.disposed ? null : this.editorLayer().pick(rect, clientX, clientY, mode);
+    }
+
+    /** Where Free placement aims a piece from a client point (`home3dFreePoint`'s offset). */
+    pickFree(rect: Home3dViewRect, clientX: number, clientY: number): Cell | null {
+        return this.disposed ? null : this.editorLayer().pickFree(rect, clientX, clientY);
+    }
+
+    /** The standing yard piece under a client point, at its anchor cell; else `pick`'s cell, with no piece. */
+    pickPiece(rect: Home3dViewRect, clientX: number, clientY: number, mode: PlacementMode = 'snap'): Home3dPick | null {
+        return this.disposed ? null : this.editorLayer().pickPiece(rect, clientX, clientY, mode);
+    }
+
+    /** Where a yard cell's centre is on screen, client px: for the e2e seam's real click. Null with no yard. */
+    cellToClient(rect: Home3dViewRect, cell: Cell): { x: number; y: number } | null {
+        return this.disposed ? null : this.editorLayer().cellToClient(rect, cell);
+    }
+
+    /**
+     * Where a point in the yard's room space (a piece's top, for the name
+     * chip) is drawn on a `width` x `height` CSS px canvas, through the
+     * camera as it drew last. Null behind the lens, or with no yard.
+     */
+    yardToCanvas(point: THREE.Vector3Like, width: number, height: number): { x: number; y: number } | null {
+        return this.disposed ? null : this.editorLayer().yardToCanvas(point, width, height);
+    }
+
+    /** What the editor layer draws now, or null while the camp has none: for a spec and the probe. */
+    editorDrawn(): Camp3dEditorDrawn | null {
+        return this.disposed ? null : this.editor?.drawn() ?? null;
+    }
+
+    /**
+     * Frame the camp clear of the right-hand `fraction` of the canvas (the
+     * docked palette's), as `Home3dScene.setFrameInset` frames the room:
+     * the lens's centre moves to the middle of what is left, so the pivot
+     * (the cursor, or the leader) is drawn there. The picture still fills
+     * the canvas, and the pick and every projection read the same matrix.
+     */
+    setFrameInset(fraction: number): void {
+        const inset = Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0;
+        if (this.disposed || inset === this.inset) return;
+        this.inset = inset;
+        if (this.lastSize) this.project(this.lastSize[0], this.lastSize[1]);
+    }
+
     /** Frame times against wall time, for Auto's verdict and the probe (`Home3dScene.bench`'s). */
     bench(ms: number): Promise<Camp3dBench | null> {
         if (this.disposed) return Promise.resolve(null);
@@ -690,6 +790,8 @@ export class Camp3dScene {
         }
         this.benches.clear();
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
+        this.editor?.dispose();
+        this.editor = null;
         this.actors.dispose();
         if (this.shownProps && this.shownProps !== this.props) this.shownProps.dispose();
         this.shownProps = null;
@@ -737,6 +839,10 @@ export class Camp3dScene {
             ...this.foliage.hiddenFromAo,
             this.grass.mesh,
             ...this.props.cardMeshes(),
+            ...this.props.shownPictures(),
+            ...(this.shownProps && this.shownProps !== this.props ? this.shownProps.shownPictures() : []),
+            ...this.scenery.hiddenFromAo(),
+            ...(this.editor?.hiddenFromAo() ?? []),
             this.props.shadowMesh(),
             ...this.props.fireMeshes(),
             ...this.garden.group.children,
@@ -940,6 +1046,38 @@ export class Camp3dScene {
         );
     }
 
+    /** The editor's layer, built on its first call. */
+    private editorLayer(): Camp3dEditor {
+        this.editor ??= new Camp3dEditor({
+            scene: this.scene,
+            camera: this.camera,
+            field: this.field,
+            shownProps: () => this.shownProps ?? this.props,
+            allProps: () => (this.shownProps && this.shownProps !== this.props ? [this.shownProps, this.props] : [this.props]),
+            scenery: this.scenery,
+            yardSquare: this.yardSquare,
+            textures: { load: art => this.loadArt(art) },
+            defs: this.options.defs,
+        });
+        return this.editor;
+    }
+
+    /** The camera's distance while the editor is up: the yard's larger side by `CAMP_3D.editor`'s rule. */
+    private editorDistance(): number {
+        const { distancePerSpan, minDistance, maxDistance } = CAMP_3D.editor;
+        const yard = this.editor?.yard();
+        const span = yard ? Math.max(yard.w, yard.h) * HOME_3D.cellWorld : 0;
+        return Math.min(maxDistance, Math.max(minDistance, span * distancePerSpan));
+    }
+
+    /** The projection: the canvas's aspect, the lens shifted left by half the dock inset (`Home3dScene`'s). */
+    private project(width: number, height: number): void {
+        this.camera.aspect = width / Math.max(1, height);
+        if (this.inset > 0) this.camera.setViewOffset(width, height, (width * this.inset) / 2, 0, width, height);
+        else this.camera.clearViewOffset();
+        this.camera.updateProjectionMatrix();
+    }
+
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */
     private startPivot(): StageSetPoint {
         const leader = camp3dActors(this.field, this.options.source.frame())[0];
@@ -1035,11 +1173,13 @@ export class Camp3dScene {
         // The plot's frame, once: the camera follows its leader, and its
         // actors and pickups are drawn from it.
         const frame = this.options.source.frame();
-        const restage = this.garden.sync(frame?.garden);
+        // A source with no walker (the docked editor's) hands its garden on its own.
+        const restage = this.garden.sync(frame ? frame.garden : this.options.source.garden?.() ?? undefined);
         if (restage) this.restageYard(restage);
         const actors = camp3dActors(this.field, frame);
         const leader = actors[0];
-        const pose = this.stageCamera.step(dt, leader ? leader.anchor : null);
+        // The editor's cursor, while it is up, is what the camera follows.
+        const pose = this.stageCamera.step(dt, this.editor?.followTarget() ?? (leader ? leader.anchor : null));
         const { x, z } = this.stageCamera.pivot;
         this.pivot.set(x, this.world.heightAt(x, z) + CAMP_3D.view.pivotRise, z);
         placeOrbitCamera(this.camera, this.pivot, pose);
@@ -1070,6 +1210,8 @@ export class Camp3dScene {
         const rocks = home3dRingRocks(frame?.effects, nowMs, this.reducedMotion, this.rocks);
         this.props.setRocks(rocks, pose.az);
         if (this.shownProps && this.shownProps !== this.props) this.shownProps.setRocks(rocks, pose.az);
+        // The editor's cursor and see-through, once the camera and the cards stand for this draw.
+        this.editor?.frame(this.lastSize ? this.lastSize[1] / this.lastSize[2] : this.viewport.y, pose.az);
         // The dig-up carry's target, on the ground; a watering's drops and
         // splash, graded by the camp's light as the snow is.
         this.digOutline.set(frame?.dig);
@@ -1135,4 +1277,14 @@ export class Camp3dScene {
         event.preventDefault();
         this.options.onContextLost();
     };
+}
+
+/**
+ * The flat yard square on the plot: the largest tier's yard round the
+ * house's door (`campYardSquare`), else the yard the facts hold, else none.
+ */
+function campYardSquareOf(facts: PlotFacts): Camp3dPlotRect | null {
+    if (facts.house) return campYardSquare(facts.house.door);
+    const { yard, yardOrigin } = facts;
+    return yard ? { x: yardOrigin.x, y: yardOrigin.y, w: yard.w * CELL_PX, h: yard.h * CELL_PX } : null;
 }
