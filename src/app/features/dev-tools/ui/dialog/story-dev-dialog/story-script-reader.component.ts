@@ -15,6 +15,8 @@ interface ReaderRow {
     /** The key the text came from, for the row's tooltip and the missing marker. */
     key: string | null;
     missing: boolean;
+    /** Said in an overhead bubble on the map, not in the dialog box. */
+    bubble: boolean;
 }
 
 interface ReaderScene {
@@ -129,6 +131,9 @@ interface CastNames {
                                                 <span class="who">{{ row.who + ': ' }}</span>
                                             }
                                             <span class="line">{{ row.text }}</span>
+                                            @if (row.bubble) {
+                                                {{ ' ' }}<span class="tag">bubble</span>
+                                            }
                                             @if (row.kind === 'prompt') {
                                                 {{ ' ' }}<span class="tag">choice</span>
                                             }
@@ -302,7 +307,7 @@ export class StoryScriptReaderComponent {
         partnerSpecies: string | null,
     ): ReaderRow {
         if (row.kind === 'condition' || row.kind === 'direction') {
-            return { kind: row.kind, depth: row.depth, who: null, text: row.text, key: null, missing: false };
+            return { kind: row.kind, depth: row.depth, who: null, text: row.text, key: null, missing: false, bubble: false };
         }
         const speaker: ScriptSpeaker | null = row.kind === 'option' ? null : row.speaker;
         const lineParams = row.kind === 'line' && row.params ? { ...params, ...row.params } : params;
@@ -316,6 +321,7 @@ export class StoryScriptReaderComponent {
             text: text ?? row.key,
             key: row.key,
             missing: text === null,
+            bubble: row.kind === 'line' && row.bubble === true,
         };
     }
 

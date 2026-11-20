@@ -2688,15 +2688,8 @@
                 }
             },
             "festival": {
-                "open": {
-                    "1": "Evening on the Landing. The whole town has come down the hill with paper lanterns, and Whiscash's pond is very still, as if it knows."
-                },
                 "whiscash": {
                     "1": "Ho ho. Every year, one name. Something forgotten, written down and floated out, so the water can carry it for a while. Water is good at carrying."
-                },
-                "town": {
-                    "1": "Persian floats a lantern with a long list on it, in very small writing. The Kecleon brothers float one each, a green and a purple, and watch them drift apart.",
-                    "2": "Kangaskhan floats one for a street that used to be on the map. Munchlax floats one for a snack, and will not be told that is not the point."
                 },
                 "manaphy": {
                     "1": "Mine says MANAPHY! Underlined twice! So the sea remembers who it was that sang!"
@@ -2734,9 +2727,6 @@
                     "1": "The lanterns go out across the water, slow as breathing. Nobody talks for a long while."
                 },
                 "crowd": {
-                    "open": {
-                        "1": "Along the pier, everybody has something to say about their lantern."
-                    },
                     "kecleon": {
                         "1": "Mine says \"the old sign.\" Both our names were on it. …Both."
                     },
