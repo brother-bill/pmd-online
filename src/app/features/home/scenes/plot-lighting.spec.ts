@@ -441,7 +441,7 @@ describe('plot lighting lifecycle', () => {
         subject.roomScene = true;
         await expect(methods.handoffInterior.call(subject, () => Promise.reject(new Error('fade')), () => {}, () => Promise.resolve())).rejects.toThrow('fade');
         expect(resume).not.toHaveBeenCalled();
-        expect(subject.editor.setInsideHouse).toHaveBeenCalledWith(true);
+        expect(subject.editor.setInsideHouse).toHaveBeenCalledWith(true, subject);
     });
 
     it('suspends before loading or staging a room, including failed mounts', async () => {
@@ -487,7 +487,7 @@ describe('plot lighting lifecycle', () => {
         const subject = {
             ...WALK_HELPERS,
             suspendOutdoorLighting: suspend, structureLoad: 0, restaging: true,
-            editor: { setInsideHouse: vi.fn() },
+            editor: { leaveHouse: vi.fn() },
             camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
             teardownInterior: () => { throw new Error('destroyed room'); },
         };

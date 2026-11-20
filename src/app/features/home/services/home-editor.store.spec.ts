@@ -294,6 +294,41 @@ describe('HomeEditorStore — placement transaction', () => {
     });
 });
 
+describe('HomeEditorStore — the house door has an owner (owner 2026-11-20: stuck with no Decorate)', () => {
+    it('a scene leaving late keeps the door another scene opened since', () => {
+        const { store } = setup();
+        const outdoors = {};
+        const room = {};
+        // The room has staged and opened its door; the plot it was entered
+        // from is only now shut down by Phaser.
+        store.setInsideHouse(true, room);
+        store.leaveHouse(outdoors);
+        expect(store.insideHouse()).toBe(true);
+    });
+
+    it('a scene leaving closes its own door, and a door nobody owns', () => {
+        const { store } = setup();
+        const room = {};
+        store.setInsideHouse(true, room);
+        store.leaveHouse(room);
+        expect(store.insideHouse()).toBe(false);
+        store.setInsideHouse(true);
+        store.leaveHouse(room);
+        expect(store.insideHouse()).toBe(false);
+    });
+
+    it('closes the editor with its own door, and leaves another scene’s open editor alone', async () => {
+        const { store } = setup();
+        const room = {};
+        store.setInsideHouse(true, room);
+        expect(await store.openEditor()).toBe(true);
+        store.leaveHouse({});
+        expect(store.open()).toBe(true);
+        store.leaveHouse(room);
+        expect(store.open()).toBe(false);
+    });
+});
+
 describe('HomeEditorStore — opening', () => {
     it('opens a purchased floor with the same migrated coordinates as the visitor snapshot', async () => {
         const { store } = setup(save => {

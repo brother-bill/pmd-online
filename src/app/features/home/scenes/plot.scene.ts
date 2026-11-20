@@ -3599,7 +3599,7 @@ export class PlotScene extends DistrictScene {
                 if (!live || !this.lotView()) return;
                 const edit = this.plotEditGate(lot.slot, live);
                 this.editor.setPlotTarget(edit);
-                this.editor.setInsideHouse(!!edit?.mayDecorate);
+                this.editor.setInsideHouse(!!edit?.mayDecorate, this);
             });
         });
     }
@@ -4482,7 +4482,7 @@ export class PlotScene extends DistrictScene {
                 this.editor.setPlotTarget(lot.edit);
                 this.watchPlotPermission(lot);
             }
-            this.editor.setInsideHouse(!!saved && (lot ? !!lot.edit?.mayDecorate : !this.visits.readOnly()));
+            this.editor.setInsideHouse(!!saved && (lot ? !!lot.edit?.mayDecorate : !this.visits.readOnly()), this);
             await this.spawnResidents(room);
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             // Every room walks in 3D, the tent included (owner 2026-11-04:
@@ -4529,7 +4529,7 @@ export class PlotScene extends DistrictScene {
                     this.leaveYardCamp();
                     // The same door `mountRoom` opened: my house, or my own deed's lot.
                     const lot = this.lotView();
-                    this.editor.setInsideHouse(this.houseOpen && (lot ? !!lot.edit?.mayDecorate : !this.visits.readOnly()));
+                    this.editor.setInsideHouse(this.houseOpen && (lot ? !!lot.edit?.mayDecorate : !this.visits.readOnly()), this);
                     const room = this.walkRoom();
                     if (room && (!isOutdoorRoom(room) || this.lotView()) && !this.attachLotCamp3d()) this.home3dWalk.enterRoom();
                 }
@@ -4588,7 +4588,7 @@ export class PlotScene extends DistrictScene {
         this.leaveYardCamp();
         await this.home3dWalk.leaveRoom(true);
         await this.leaveLotCamp3d();
-        this.editor.setInsideHouse(false);
+        this.editor.setInsideHouse(false, this);
         await this.handoffInterior(
             () => this.fadeOut(BALANCE.homeRoomFadeMs),
             () => { this.restaging = true; },
@@ -6134,7 +6134,9 @@ export class PlotScene extends DistrictScene {
             this.yardWatcher = undefined;
             this.roomWatcher?.destroy();
             this.roomWatcher = undefined;
-            this.editor.setInsideHouse(false);
+            // Only this scene's own door: Phaser may shut it down after the
+            // next scene (the room it walked into) has opened that one's.
+            this.editor.leaveHouse(this);
             // The room's editor can still decorate this yard. Retain its terrain
             // mask across a room handoff; clear it when leaving the base entirely.
             if (!this.restaging) this.editor.setBlockedGround(new Set());

@@ -662,10 +662,30 @@ export class HomeEditorStore {
      */
     private readonly _insideHouse = signal(false);
     readonly insideHouse = this._insideHouse.asReadonly();
+    /**
+     * Which scene last set the door (`setInsideHouse`'s `owner`), so a scene
+     * leaving late takes down only its own (`leaveHouse`). Null when nobody
+     * in particular did (a spec, the test API, the store's own revoke).
+     */
+    private houseOwner: object | null = null;
 
-    setInsideHouse(inside: boolean): void {
+    setInsideHouse(inside: boolean, owner: object | null = null): void {
+        this.houseOwner = owner;
         this._insideHouse.set(inside);
         if (!inside && this._open()) this.close();
+    }
+
+    /**
+     * A scene going away closes the door, unless ANOTHER scene has set it
+     * since (owner 2026-11-20: stuck in the house with no Decorate, no
+     * Residents and a dead F). Phaser shuts the outgoing scene down after
+     * the incoming one has started, and with a 3D view parking the loop that
+     * can be after the incoming room has staged and opened its door, so an
+     * unconditional close there shut the room's door under the player.
+     */
+    leaveHouse(owner: object): void {
+        if (this.houseOwner !== null && this.houseOwner !== owner) return;
+        this.setInsideHouse(false);
     }
 
     /**

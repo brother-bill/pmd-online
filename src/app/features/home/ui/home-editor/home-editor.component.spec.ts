@@ -1576,6 +1576,20 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         expect(ui.device).toHaveBeenCalledOnce();
     });
 
+    it('docked, draws no 2D/3D toggle of its own: the 3D surface holds the one, and the key still leads back (owner 2026-11-20)', async () => {
+        const ui = await setup3d({ stored: null });
+        expect(ui.home3d.isOpen()).toBe(true);
+        ui.fixture.componentRef.setInput('docked', true);
+        ui.fixture.detectChanges();
+        expect(ui.button()).toBeNull();
+        expect(ui.root.querySelector('.view-reason')).toBeNull();
+        const show2d = vi.spyOn(ui.home3d, 'show2d');
+        // The key's route (`dispatch`); the docked copy's keydown needs the
+        // real full-view claim, which this module does not mount.
+        expect(ui.fixture.componentInstance['toggle3d']()).toBe(true);
+        expect(show2d).toHaveBeenCalledOnce();
+    });
+
     it('docked, back (B / Escape) takes the 3D view down and stores nothing — the editor stays open, the piece in hand', async () => {
         const ui = await setup3d({ stored: null, stocked: [{ itemId: 'table', qty: 1 }] });
         expect(ui.home3d.isOpen()).toBe(true);
@@ -2417,8 +2431,11 @@ describe('HomeEditorComponent — my friend plot in the docked 3D view (doc 77 �
         const dockedRoot: HTMLElement = docked.nativeElement;
         expect(dockedRoot.querySelector('h2.title')?.textContent).toContain('story.home.plots.editor.title');
         expect(ui.store.room()).toMatchObject({ id: EXTERIOR_ID, ...FRIEND_PLOT_LOT });
-        // Its toggle leads back to the 2D editor, which stays open on the lot.
-        dockedRoot.querySelector<HTMLButtonElement>('.view-3d')!.click();
+        // It draws no toggle of its own (the surface's quick actions hold
+        // the one), and the toggle's key leads back to the 2D editor, which
+        // stays open on the lot (the key's route, `dispatch`).
+        expect(dockedRoot.querySelector('.view-3d')).toBeNull();
+        expect(docked.componentInstance['toggle3d']()).toBe(true);
         await vi.waitFor(() => expect(ui.home3d.isOpen()).toBe(false));
         expect(ui.store.open()).toBe(true);
         expect(ui.store.plotMode()).toBe(true);
