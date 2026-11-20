@@ -32,6 +32,7 @@ import { HOME_3D_WORLD_PER_PX, home3dLotSignPoint, home3dPieces, home3dShell, ho
 import { Home3dRoom, type Home3dTextureSource } from './home-3d-room';
 import { Home3dScene } from './home-3d-scene';
 import { Home3dViewComponent } from './home-3d-view.component';
+import { signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
 
 /**
  * A friend-plot slot in 3D (doc 22 §6.4, doc 58 §1.6): walk mode draws the
@@ -92,7 +93,7 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
                     image: `${key}.png`, frame_width: 112, frame_height: 112, rows: 1,
                 }) } },
                 { provide: TranslationService, useValue: enTranslation() },
-                { provide: UiSettingsService, useValue: { reduceMotion: signal(false) } },
+                { provide: UiSettingsService, useValue: { reduceMotion: signal(false), scale: signal(1) } },
                 // Outdoors at noon, always: the slot's view is lit like the yard.
                 { provide: TownLightingService, useValue: { now: () => new Date('2026-10-16T16:00:00Z'), profile: () => ({ alwaysDaytime: true }) } },
             ],
@@ -137,6 +138,7 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
         const view = fixture.componentInstance as unknown as {
             scene: Home3dScene | null;
             updateSignChip(): void;
+            leaderSpot: { worldX: number; worldZ: number; head: { x: number; y: number }; prompt: string | null } | null;
         };
         // The scene's own three.js scene: what it would hand the renderer.
         const drawn = (name: string) =>
@@ -223,6 +225,39 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
         view.updateSignChip();
         fixture.detectChanges();
         expect(el.querySelector('.sign-chip')).toBeNull();
+    });
+
+    it('walking the lot, the words show near the sign, fade with distance, keep off the walker and step aside for its prompt', async () => {
+        const layout = friendLotRoom(2, null);
+        room.set(layout);
+        facts = showHomeFacts(2, layout);
+        lot.set({ slot: 2, sold: false, holder: null });
+        const { fixture, el, view } = await mount();
+        const scene = view.scene!;
+        vi.spyOn(scene, 'lotSignTop').mockReturnValue({ x: 0, y: 1, z: 0 });
+        vi.spyOn(scene, 'toCanvas').mockReturnValue({ x: 300, y: 120 });
+        const cell = HOME_3D.cellWorld;
+        const chip = () => {
+            view.updateSignChip();
+            fixture.detectChanges();
+            return el.querySelector<HTMLElement>('.sign-chip');
+        };
+        // Far off (eight cells), no words over the lot.
+        view.leaderSpot = { worldX: 0, worldZ: 8 * cell, head: { x: 300, y: 400 }, prompt: null };
+        expect(chip()).toBeNull();
+        // On the ramp, faded.
+        view.leaderSpot = { worldX: 0, worldZ: 5 * cell, head: { x: 300, y: 300 }, prompt: null };
+        expect(chip()?.style.opacity).toBe(String(signLabelFade(5)));
+        // Near, whole; and over its top, clear above the walker's head.
+        view.leaderSpot = { worldX: 0, worldZ: 2 * cell, head: { x: 300, y: 200 }, prompt: null };
+        expect(chip()?.style.opacity).toBe('');
+        expect(chip()?.style.top).toBe('120px');
+        // The walker behind the sign, its head over the sign's top: the words go over the head.
+        view.leaderSpot = { worldX: 0, worldZ: -2 * cell, head: { x: 310, y: 100 }, prompt: null };
+        expect(chip()?.style.top).toBe('96px');
+        // The prompt names the sign: its words are the prompt's now.
+        view.leaderSpot = { worldX: 0, worldZ: 2 * cell, head: { x: 300, y: 200 }, prompt: '[E] For sale: plot 3' };
+        expect(chip()).toBeNull();
     });
 
     it('the sign is the road\'s own picture, cut at its feet row', () => {

@@ -28,6 +28,26 @@ export const HOME_3D_WALK = {
      * chunk loads, so a slow line loses nothing by waiting.
      */
     mountDeadlineMs: 30_000,
+    /**
+     * A friend-plot sign's words over it in a 3D view (`app-view-3d-label`,
+     * owner 2026-11-20: three "For sale" boxes hung over the camp for good).
+     * They show at full strength while the leader is within
+     * `signLabelFullCells` cells of the sign, fade out on a straight ramp
+     * to none at `signLabelGoneCells`, and step aside while the walk-up
+     * prompt names the sign (it says the same words). `walkUpPromptRadiusPx`
+     * is 3.5 cells, so the words are up a little before the prompt is.
+     */
+    signLabelFullCells: 4,
+    signLabelGoneCells: 6,
+    /** The fade moves in steps this big, so a walk is a few change-detection passes rather than one a frame. */
+    labelFadeStep: 0.1,
+    /**
+     * A label hung over a thing beside the walker is raised over the
+     * walker's head (`labelFootY`) when it is within this many of the
+     * label's ems of that head across the screen: about half a short
+     * label's width.
+     */
+    labelLeaderClearanceEm: 4,
 } as const;
 
 /** Clamp the follow to the room edges; when the whole room fits, keep its centre. */

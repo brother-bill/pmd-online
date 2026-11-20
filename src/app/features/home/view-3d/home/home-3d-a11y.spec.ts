@@ -210,7 +210,9 @@ describe('The home in 3D — accessibility', () => {
             expect(name).toContain('"x":3,"y":4');
             expect(name).toContain('[E] Crafting Table');
             const chip = el.querySelector<HTMLElement>('.prompt-chip')!;
-            expect(chip.textContent).toBe('[E] Crafting Table');
+            // The words without the bracket; the key is its own glyph (a key cap on keys).
+            expect(chip.querySelector('.words')?.textContent).toBe('Crafting Table');
+            expect(chip.querySelector('lib-game-glyph')?.textContent?.trim()).toBe('E');
             expect(chip.getAttribute('aria-hidden')).toBe('true');
             expect(chip.hasAttribute('aria-live')).toBe(false);
             expect(chip.hasAttribute('role')).toBe(false);
