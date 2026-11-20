@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { FRIEND_ERROR_CODES, type FriendErrorCode } from '@singularity/pmd-contracts';
 import { answerPmdApi, failPmdApiOffline, type PmdApiAnswer, type PmdApiMethod } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
-import { FriendsService, type FriendsActionResult } from './friends.service';
+import { FriendsService, worldFriendTarget, type FriendsActionResult } from './friends.service';
 
 const card = (userId: number) => ({ userId, teamName: 'Team', alias: 'Brave Pikachu #1234', aliasAvatar: 'Pikachu', leaderSpecies: null, rankTier: 1 });
 const friend = { ...card(2), since: '2026-10-14' };
@@ -154,6 +154,44 @@ describe('FriendsService canonical account API', () => {
         await answerListsWhenSent();
         await first;
         expect(service.busy()).toEqual([]);
+    });
+
+    it('sends a world stranger’s request by card token, the same busy, outcome and refresh path (#4541)', async () => {
+        const first = service.sendToWorldPeer('card.tok.en');
+        expect(service.sendToWorldPeer('card.tok.en')).toBe(first);
+        expect(service.busy()).toEqual([worldFriendTarget('card.tok.en')]);
+        expect(service.isWorldBusy('card.tok.en')).toBe(true);
+        expect(service.isWorldBusy('other.tok.en')).toBe(false);
+        const { request: sent } = answerPmdApi(http, 'POST', `${LIST}/world`, NO_CONTENT);
+        // The token, and no account id: this client never learns one.
+        expect(sent.body).toEqual({ token: 'card.tok.en' });
+        expect(sent.withCredentials).toBe(true);
+        await answerListsWhenSent();
+        expect((await first).code).toBe('success');
+        expect(service.busy()).toEqual([]);
+        expect(service.consumeOutcome()?.key).toBe('story.friends.outcome.success');
+    });
+
+    it('reads an expired or foreign card token’s refusal as player-gone, reloading nothing', async () => {
+        const sent = service.sendToWorldPeer('old.tok.en');
+        answerPmdApi(http, 'POST', `${LIST}/world`, { status: 404, body: { code: 'player-gone' } });
+        expect((await sent).code).toBe('player-gone');
+    });
+
+    it('sends nothing to a world stranger while signed out', async () => {
+        switchAccount(null);
+        expect((await service.sendToWorldPeer('card.tok.en')).code).toBe('signed-out');
+        http.expectNone(() => true);
+    });
+
+    it('knows a request answer in flight by the request id', async () => {
+        requests = { incoming: [request], outgoing: [] };
+        await refreshed();
+        const accept = service.accept(7);
+        expect(service.isRequestBusy(7)).toBe(true);
+        expect(service.isRequestBusy(8)).toBe(false);
+        await succeeded(accept, 'POST', `${REQUESTS}/7/accept`);
+        expect(service.isRequestBusy(7)).toBe(false);
     });
 
     it('coalesces send and accept for the same known player', async () => {

@@ -9,7 +9,7 @@ import { answerPmdApi } from '../../../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { FriendsService } from '../../../services/friends.service';
 import type { FriendsOutcome } from '../../../services/friends.service';
-import { FriendActionComponent, friendCardName } from './friend-action.component';
+import { FriendActionComponent, friendCardName, type WorldFriendTarget } from './friend-action.component';
 
 /**
  * The Add friend action for one canonical account card (doc 19 §4), against
@@ -60,6 +60,17 @@ describe('FriendActionComponent', () => {
     function mount(target: PlayerCard): void {
         fixture = TestBed.createComponent(FriendActionComponent);
         fixture.componentRef.setInput('card', target);
+        outcomes = [];
+        fixture.componentInstance.outcome.subscribe(outcome => outcomes.push(outcome));
+        fixture.detectChanges();
+    }
+
+    /** A world stranger, by card token (#4541). */
+    function mountWorld(target: Partial<WorldFriendTarget> = {}): void {
+        fixture = TestBed.createComponent(FriendActionComponent);
+        fixture.componentRef.setInput('world', {
+            token: 'card.tok.en', relation: 'none', requestId: null, name: 'Brave Charizard #4821', ...target,
+        });
         outcomes = [];
         fixture.componentInstance.outcome.subscribe(outcome => outcomes.push(outcome));
         fixture.detectChanges();
@@ -195,6 +206,90 @@ describe('FriendActionComponent', () => {
         expect(outcomes).toHaveLength(1);
         // The new account's control is not held by the old one's request.
         expect(buttons()[0].hasAttribute('aria-disabled')).toBe(false);
+    });
+
+    describe('a world stranger, by card token (#4541)', () => {
+        it('sends Add friend with the token, and reads sent after its success', async () => {
+            mountWorld();
+            const [add] = buttons();
+            expect(add.getAttribute('aria-label')).toBe('story.friends.action.add-name|Brave Charizard #4821');
+            add.click();
+            const sent = answerPmdApi(http, 'POST', `${base}/world`, { status: 204 });
+            await settle();
+            expect(sent.request.body).toEqual({ token: 'card.tok.en' });
+            expect(outcomes.map(outcome => outcome.code)).toEqual(['success']);
+            expect(buttons()).toHaveLength(0);
+            expect(text()).toBe('story.friends.action.sent');
+        });
+
+        it('keeps Add friend after a refusal, and announces it', async () => {
+            mountWorld();
+            buttons()[0].click();
+            answerPmdApi(http, 'POST', `${base}/world`, { status: 404, body: { code: 'player-gone' } });
+            await settle();
+            expect(outcomes.map(outcome => outcome.code)).toEqual(['player-gone']);
+            expect(buttons()[0].textContent!.trim()).toBe('story.friends.action.add');
+        });
+
+        it('is busy while its token’s request is in flight', async () => {
+            mountWorld();
+            buttons()[0].click();
+            await settle();
+            expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
+            buttons()[0].click();
+            http.expectOne({ method: 'POST', url: `${base}/world` }).flush(null, { status: 204, statusText: 'No Content' });
+            await settle();
+            expect(text()).toBe('story.friends.action.sent');
+        });
+
+        it('reads api-time’s relation: self renders nothing, friend and outgoing are statuses', () => {
+            mountWorld({ relation: 'self' });
+            expect(text()).toBe('');
+            fixture.componentRef.setInput('world', { token: 't.o.k', relation: 'friend', requestId: null, name: 'N' });
+            fixture.detectChanges();
+            expect(text()).toBe('story.friends.action.friends');
+            fixture.componentRef.setInput('world', { token: 't.o.k', relation: 'outgoing', requestId: 3, name: 'N' });
+            fixture.detectChanges();
+            expect(text()).toBe('story.friends.action.sent');
+        });
+
+        it('answers an incoming request by the card’s request id, then reads friends', async () => {
+            mountWorld({ relation: 'incoming', requestId: 41 });
+            const [accept, decline] = buttons();
+            expect(decline.getAttribute('aria-label')).toBe('story.friends.action.decline-name|Brave Charizard #4821');
+            accept.click();
+            answerPmdApi(http, 'POST', `${base}/requests/41/accept`, { status: 204 });
+            await settle();
+            expect(text()).toBe('story.friends.action.friends');
+        });
+
+        it('declines an incoming request, then offers Add friend', async () => {
+            mountWorld({ relation: 'incoming', requestId: 41 });
+            buttons()[1].click();
+            answerPmdApi(http, 'POST', `${base}/requests/41/decline`, { status: 204 });
+            await settle();
+            expect(buttons().map(button => button.textContent!.trim())).toEqual(['story.friends.action.add']);
+        });
+
+        it('starts a new token from its own relation', async () => {
+            mountWorld();
+            buttons()[0].click();
+            answerPmdApi(http, 'POST', `${base}/world`, { status: 204 });
+            await settle();
+            fixture.componentRef.setInput('world', { token: 'new.tok.en', relation: 'none', requestId: null, name: 'N' });
+            fixture.detectChanges();
+            expect(buttons()).toHaveLength(1);
+        });
+
+        it('signed out: Add friend is aria-disabled with its reason, and sends nothing', () => {
+            signedIn.set(false);
+            user.set(null);
+            mountWorld();
+            const [add] = buttons();
+            expect(add.getAttribute('aria-disabled')).toBe('true');
+            add.click();
+            http.expectNone(() => true);
+        });
     });
 
     it('drops an answer that lands after it was destroyed', async () => {

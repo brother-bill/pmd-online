@@ -6,8 +6,9 @@ import {
     inject,
     input,
     output,
+    signal,
 } from '@angular/core';
-import type { PlayerCard } from '@singularity/pmd-contracts';
+import type { PlayerCard, WorldPlayerRelation } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { FriendsService } from '../../../services/friends.service';
 import type { FriendsActionResult, FriendsOutcome } from '../../../services/friends.service';
@@ -28,6 +29,20 @@ export type FriendRelation =
     | 'unknown'
     | 'none';
 
+/**
+ * A world stranger to act on (#4541, doc 50 §8), as `PlayerProfileService`
+ * loaded their card: no account id, only the relay's card token, api-time's
+ * `relation` at load time, the pending request's id when there is one, and
+ * the name the host shows them by.
+ */
+export interface WorldFriendTarget {
+    token: string;
+    relation: WorldPlayerRelation;
+    /** With `incoming` (to accept or decline) or `outgoing`; null otherwise. */
+    requestId: number | null;
+    name: string;
+}
+
 /** The name a card goes by on screen — a team name, else the pseudonym. Never an account name. */
 export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): string {
     return card.teamName || card.alias;
@@ -41,6 +56,14 @@ export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): st
  * model home and a byline carry no account id, so the host does not render
  * this for them; and a card that turns out to be MY OWN renders nothing,
  * here as well as in the host.
+ *
+ * The one exception is a world stranger (`world`, #4541): no account id,
+ * but a card token the relay minted for them, which is what Add friend is
+ * sent with (`FriendsService.sendToWorldPeer`). Their relation is the one
+ * api-time answered with the card, moved on by this control's own
+ * successes (Add friend → sent, Accept → friends, Decline → none), since
+ * the friend lists name accounts and this player has no id here. `world`
+ * wins when both inputs are given.
  *
  * It is its own small control rather than a button inside the card because
  * a card is already one button in a cursor list (doc 29 §7a): the selected
@@ -143,7 +166,9 @@ export class FriendActionComponent {
     private readonly trans = inject(TranslationService);
 
     /** A canonical account card — never a peer, a model home or a guess. */
-    readonly card = input.required<Readonly<PlayerCard>>();
+    readonly card = input<Readonly<PlayerCard> | null>(null);
+    /** A world stranger, by card token (#4541); see the class comment. */
+    readonly world = input<Readonly<WorldFriendTarget> | null>(null);
     /** Every non-stale answer, for the host's live region. */
     readonly outcome = output<FriendsOutcome>();
 
@@ -154,10 +179,32 @@ export class FriendActionComponent {
         inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     }
 
-    protected readonly name = computed(() => friendCardName(this.card()));
+    protected readonly name = computed(() => {
+        const world = this.world();
+        if (world) return world.name;
+        const card = this.card();
+        return card ? friendCardName(card) : '';
+    });
+
+    /**
+     * Where this control's own success moved a world target, keyed on its
+     * token: a new target (another card, a reload) starts from its own relation.
+     */
+    private readonly worldSettled = signal<{ token: string; relation: WorldPlayerRelation } | null>(null);
 
     readonly relation = computed<FriendRelation>(() => {
-        const userId = this.card().userId;
+        const world = this.world();
+        if (world) {
+            if (world.relation === 'self') return 'self';
+            if (!this.auth.isSignedIn()) return 'signed-out';
+            const settled = this.worldSettled();
+            const relation = settled?.token === world.token ? settled.relation : world.relation;
+            // An incoming request this control cannot answer (no id) is offered as Add, which accepts it.
+            return relation === 'incoming' && world.requestId === null ? 'none' : relation;
+        }
+        const card = this.card();
+        if (!card) return 'self';
+        const userId = card.userId;
         if (this.auth.user()?.id === userId) return 'self';
         if (!this.auth.isSignedIn()) return 'signed-out';
         if (this.friends.friends()?.some(friend => friend.userId === userId)) return 'friend';
@@ -166,12 +213,24 @@ export class FriendActionComponent {
         return this.friends.unknown() ? 'unknown' : 'none';
     });
 
-    private readonly incomingRequest = computed(() =>
-        this.friends.incoming()?.find(request => request.from.userId === this.card().userId) ?? null,
-    );
+    /** The pending request from this player to me: its id, or null. */
+    private readonly incomingRequest = computed<number | null>(() => {
+        const world = this.world();
+        if (world) return world.requestId;
+        const userId = this.card()?.userId;
+        return this.friends.incoming()?.find(request => request.from.userId === userId)?.id ?? null;
+    });
 
-    /** The service's own in-flight key for this player (`player:<id>`). */
-    protected readonly busy = computed(() => this.friends.busy().includes(`player:${this.card().userId}`));
+    /** The service's own in-flight key for this player (`player:<id>`, or the world target's token and request). */
+    protected readonly busy = computed(() => {
+        const world = this.world();
+        if (world) {
+            return this.friends.isWorldBusy(world.token)
+                || (world.requestId !== null && this.friends.isRequestBusy(world.requestId));
+        }
+        const card = this.card();
+        return card !== null && this.friends.busy().includes(`player:${card.userId}`);
+    });
 
     /** Why the action cannot be taken right now, or null when it can. */
     protected readonly reason = computed(() => {
@@ -182,24 +241,44 @@ export class FriendActionComponent {
 
     protected add(): void {
         if (this.reason()) return;
-        void this.settle(this.friends.send(this.card().userId));
+        const world = this.world();
+        if (world) {
+            // api-time accepts their pending request instead, when there is one.
+            const after = world.relation === 'incoming' ? 'friend' : 'outgoing';
+            void this.settle(this.friends.sendToWorldPeer(world.token), world.token, after);
+            return;
+        }
+        const card = this.card();
+        if (card) void this.settle(this.friends.send(card.userId));
     }
 
     protected accept(): void {
         const request = this.incomingRequest();
-        if (!request || this.busy()) return;
-        void this.settle(this.friends.accept(request.id));
+        if (request === null || this.busy()) return;
+        void this.settle(this.friends.accept(request), this.world()?.token, 'friend');
     }
 
     protected decline(): void {
         const request = this.incomingRequest();
-        if (!request || this.busy()) return;
-        void this.settle(this.friends.decline(request.id));
+        if (request === null || this.busy()) return;
+        void this.settle(this.friends.decline(request), this.world()?.token, 'none');
     }
 
-    private async settle(pending: Promise<FriendsActionResult>): Promise<void> {
+    /**
+     * Emit a non-stale answer. For a world target (`token`), a success moves
+     * its relation to `after`; an account card reads its relation off the
+     * lists the success refreshed.
+     */
+    private async settle(
+        pending: Promise<FriendsActionResult>,
+        token?: string,
+        after?: WorldPlayerRelation,
+    ): Promise<void> {
         const result = await pending;
         if (result.code === 'stale' || this.destroyed) return;
+        if (token !== undefined && after !== undefined && result.code === 'success') {
+            this.worldSettled.set({ token, relation: after });
+        }
         this.outcome.emit(result);
     }
 

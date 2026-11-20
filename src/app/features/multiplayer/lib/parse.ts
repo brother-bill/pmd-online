@@ -2618,7 +2618,7 @@ const PRESENCE_OPTIONAL: {
  * cut left behind, and a cut landing between the halves of a surrogate pair
  * drops the stranded half.
  */
-function presenceName(name: string): string {
+export function presenceName(name: string): string {
     const bounded = filterChatText(name).slice(0, TEAM_NAME_MAX_LENGTH);
     return /[\uD800-\uDBFF]$/.test(bounded) ? bounded.slice(0, -1) : bounded;
 }

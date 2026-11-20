@@ -620,6 +620,22 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
         });
     });
 
+    describe('player cards (#4541)', () => {
+        it('asks the world room for a peer’s card token, and has none without a world', async () => {
+            const h = harness();
+            await expect(h.session.requestWorldCard('p-ann')).resolves.toBeNull();
+            await h.enterWorld([{ id: 'p-ann', d: worldRecord('Brave Charizard #4821') }]);
+            const token = h.session.requestWorldCard('p-ann');
+            expect(h.socket().framesOf('card')).toEqual([{ t: 'card', peer: 'p-ann' }]);
+            h.socket().frame({ t: 'card', peer: 'p-ann', token: 'h.c.s' });
+            await expect(token).resolves.toBe('h.c.s');
+
+            const pending = h.session.requestWorldCard('p-ann');
+            h.session.leaveWorld();
+            await expect(pending).resolves.toBeNull();
+        });
+    });
+
     describe('the café (#4189, doc 75 §6.1)', () => {
         function cafeFlag(on: boolean): void {
             const flags = BALANCE as { worldCafe: boolean };

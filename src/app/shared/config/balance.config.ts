@@ -4248,6 +4248,26 @@ export const BALANCE = {
     worldChatReportBurst: 5,
     worldChatReportWindowMs: 25_000,
     /**
+     * A world peer's player card (#4541, doc 50 §8): the relay's card token,
+     * then api-time's card for it (`PlayerProfileService`).
+     *
+     *  - `tokenTimeoutMs`: how long `WorldRoom.requestCard` waits for the
+     *    relay's `card` answer. The relay always answers one it reads, so a
+     *    wait this long is a frame it dropped (its `card` bucket ran dry, 2/s
+     *    burst 10) or a socket that died; either way, no card.
+     *  - `requestTimeoutMs`: the api-time read, one hop, like `FRIENDS`.
+     *  - `cacheMs`: one peer's card is reused this long, counted from when the
+     *    token was ASKED for, so its token is still live for the card's
+     *    friend action. Under `WORLD_CARD_TOKEN_TTL_S` (60 s) with the
+     *    request timeout and the clock leeway to spare
+     *    (`player-profile.service.spec.ts` holds it there).
+     */
+    playerCard: {
+        tokenTimeoutMs: 5_000,
+        requestTimeoutMs: 6_000,
+        cacheMs: 30_000,
+    },
+    /**
      * The Zosma café (#4189, doc 75 §2.7): the client reads and sends the
      * relay's `t: 'cafe'` frames (`WorldRoom.sendCafe`, `ZosmaCafeService`).
      *
