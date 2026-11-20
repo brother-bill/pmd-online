@@ -19,7 +19,7 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.HOME_DOWN]: 'story.controls.action.homeDown',
     [INPUT_ACTIONS.HOME_LEFT]: 'story.controls.action.homeLeft',
     [INPUT_ACTIONS.HOME_RIGHT]: 'story.controls.action.homeRight',
-    [INPUT_ACTIONS.HOME_CONFIRM]: 'story.controls.action.homeConfirm',
+    [INPUT_ACTIONS.HOME_CONFIRM]: 'story.controls.action.homeSelectPlace',
     [INPUT_ACTIONS.HOME_BACK]: 'story.controls.action.homeBack',
     [INPUT_ACTIONS.HOME_ROTATE]: 'story.controls.action.homeRotate',
     [INPUT_ACTIONS.HOME_FREE]: 'story.controls.action.homeFree',

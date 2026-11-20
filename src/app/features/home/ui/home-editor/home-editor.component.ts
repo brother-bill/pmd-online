@@ -17,6 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../services/home-editor.store';
+import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../services/home-3d-capability';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
@@ -1326,6 +1327,8 @@ export class HomeEditorComponent {
     protected readonly inputDevice = inject(InputDeviceService);
     protected readonly actions = INPUT_ACTIONS;
     protected readonly home3d = inject(Home3dOverlayService);
+    /** The piece toolbar (#4474): docked, Enter and A open it, and the pad drives it while it is up. */
+    private readonly toolbar = inject(HomePieceToolbarService);
     private readonly rendererPreference = inject(HomeRendererPreferenceService);
     /** Holds the room's 3D off for the session after a failure (`Home3dWalkService.held`). */
     private readonly roomWalk3d = inject(Home3dWalkService);
@@ -1521,9 +1524,11 @@ export class HomeEditorComponent {
                     ? 'story.home.editor.legend.take'
                     : pane === 'swatches'
                       ? 'story.home.editor.legend.apply'
-                      : held
-                        ? 'story.home.editor.action.place'
-                        : 'story.home.editor.action.lift',
+                      : this.selectsOnCursor()
+                        ? 'story.controls.action.homeSelectPlace'
+                        : held
+                          ? 'story.home.editor.action.place'
+                          : 'story.home.editor.action.lift',
         });
         if (held) {
             entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_ROTATE), key: 'story.home.editor.action.rotate' });
@@ -1554,9 +1559,17 @@ export class HomeEditorComponent {
                     key: 'story.home.editor.legend.turn',
                 });
             }
-            // In 3D, back and the toggle both lead to the 2D editor: one entry.
+            // In 3D, back steps out of the piece's bar, then puts the piece
+            // in hand back (#4474); past those it leads to the 2D editor, as
+            // the toggle always does, and the two are one entry.
+            const backLayer = this.toolbar.menuShown()
+                ? 'story.home.editor.legend.close'
+                : held
+                  ? 'story.home.editor.legend.put-back'
+                  : null;
+            if (backLayer) entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_BACK), key: backLayer });
             entries.push({
-                glyph: [glyph(INPUT_ACTIONS.HOME_BACK), glyph(INPUT_ACTIONS.HOME_VIEW_3D)]
+                glyph: (backLayer ? [glyph(INPUT_ACTIONS.HOME_VIEW_3D)] : [glyph(INPUT_ACTIONS.HOME_BACK), glyph(INPUT_ACTIONS.HOME_VIEW_3D)])
                     .filter(part => part !== '')
                     .join(' / '),
                 key: 'story.home.view3d.to-2d',
@@ -1895,20 +1908,39 @@ export class HomeEditorComponent {
             }
             return false;
         }
+        // The piece's bar (#4474), while it is up in the docked view: this
+        // copy stays the one input owner and drives it (`HomePieceToolbarService`).
+        const bar = this.docked() && this.toolbar.menuShown();
         switch (action) {
             case INPUT_ACTIONS.HOME_UP:
-                this.navigate(-1);
-                return true;
             case INPUT_ACTIONS.HOME_DOWN:
-                this.navigate(1);
+                // Up/down leave the bar for the room: it closes, the cursor moves.
+                if (bar) this.store.closePieceMenu();
+                this.navigate(action === INPUT_ACTIONS.HOME_UP ? -1 : 1);
                 return true;
             case INPUT_ACTIONS.HOME_LEFT:
-                this.store.moveCursor(-1, 0);
+            case INPUT_ACTIONS.HOME_RIGHT: {
+                const step = action === INPUT_ACTIONS.HOME_LEFT ? -1 : 1;
+                // The pad's left/right walk the bar. A key that reaches here
+                // came from outside it (the bar's own arrows are consumed by
+                // its roving focus), so it closes the bar and aims, as up/down do.
+                if (bar && source === 'pad') {
+                    this.toolbar.step(step);
+                    return true;
+                }
+                if (bar) this.store.closePieceMenu();
+                this.store.moveCursor(step, 0);
                 return true;
-            case INPUT_ACTIONS.HOME_RIGHT:
-                this.store.moveCursor(1, 0);
-                return true;
+            }
             case INPUT_ACTIONS.HOME_CONFIRM:
+                // A presses the bar's focused item (Move, as it opens). Enter
+                // on a focused item is that button's own click and never gets
+                // here; from the room it presses the bar too, but on a list
+                // pane it is the row's.
+                if (bar && (source === 'pad' || this.activePane() === 'cursor')) {
+                    this.toolbar.activate();
+                    return true;
+                }
                 this.activate();
                 return true;
             case INPUT_ACTIONS.HOME_BACK:
@@ -2021,11 +2053,14 @@ export class HomeEditorComponent {
      * player stays where they are: it came off the room, not the palette.
      */
     protected back(): void {
-        // In 3D, back is the way to the 2D editor — which stays open, with
-        // the piece still in hand (ticket #1583, step 3). It stores nothing:
-        // only the toggle remembers a view, so walk mode comes back after.
+        // In 3D, back steps out one layer a press (#4474): the piece's bar
+        // closes, then the piece in hand goes back (a lifted one to its own
+        // cell), and only then is it the way to the 2D editor, which stays
+        // open (ticket #1583, step 3). That last step stores nothing: only
+        // the toggle remembers a view, so walk mode comes back after. The
+        // surface's Escape takes the same steps (`Home3dOverlayComponent.back`).
         if (this.docked()) {
-            void this.home3d.close();
+            if (!this.toolbar.backOut()) void this.home3d.close();
             return;
         }
         if (this.store.lifting()) {
@@ -2155,8 +2190,37 @@ export class HomeEditorComponent {
                 break;
             }
             default:
-                this.confirm();
+                this.confirmOnCursor();
         }
+    }
+
+    /**
+     * Is Enter / A on the Cursor pane "Select / Place" here? Docked, in a
+     * view that draws the piece's bar (#4474): with empty hands it selects
+     * (`opensToolbar`), with a piece in hand it places.
+     */
+    private selectsOnCursor(): boolean {
+        return this.docked() && this.toolbar.drawable();
+    }
+
+    /** Does Enter / A on the Cursor pane open the piece's bar rather than lift? */
+    private opensToolbar(): boolean {
+        return this.selectsOnCursor() && this.store.heldFurnitureId() === null;
+    }
+
+    /**
+     * Enter / pad A on the Cursor pane. Docked over the 3D room with empty
+     * hands it SELECTS: the piece's bar opens, focus on Move, and the next
+     * press runs Move (#4474). With nothing under the cursor that is the
+     * same refusal Lift gives. Otherwise it is the store's confirm: place
+     * the piece in hand, or lift the one under the cursor.
+     */
+    private confirmOnCursor(): void {
+        if (this.opensToolbar()) {
+            this.toolbar.open();
+            return;
+        }
+        this.confirm();
     }
 
     /**

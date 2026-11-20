@@ -6952,7 +6952,7 @@
                 "homeDown": "Mover abajo",
                 "homeLeft": "Mover a la izquierda",
                 "homeRight": "Mover a la derecha",
-                "homeConfirm": "Elegir, colocar o recoger",
+                "homeSelectPlace": "Seleccionar / Colocar",
                 "homeBack": "Atrás",
                 "homeRotate": "Girar",
                 "homeFree": "Activar o desactivar la colocación libre",
