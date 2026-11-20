@@ -5,9 +5,8 @@ import { BrowserPlatformLocation, PlatformLocation } from '@angular/common';
 import { Router, provideRouter } from '@angular/router';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import {
-    ADMIN_ACCESS_PERMISSION,
-    ADMIN_ORIGIN_REFUSED,
     DEBUG_TOOLS_DEV_BUILD,
+    DEV_TOOLS_ACCESS_PATH,
     DEV_TOOLS_WITHOUT_FLAG,
     DebugToolsService,
     devToolsAllowed,
@@ -19,14 +18,16 @@ import { mplog } from '../../multiplayer/lib/mp-debug';
  * Who gets the developer tools (owner, 2026-10-12; one flag and one gate
  * since 2026-11-14): the Dev tools hub and everything in it. BOTH must hold —
  * the page carries the developer flag (`?dev`, or its alias `?debug`) AND
- * the signed-in account is an admin, as api-time's `GET /admin/rbac/me`
- * answers it (`admin:access`, the permission client-time's `/admin` opens
- * on). A non-production build waives the admin half only, so local work
- * needs no sign-in and still plays like production until the flag.
+ * the signed-in account is an admin, as api-time's `GET /pmd/dev-tools`
+ * answers it (`devTools: true` for an account holding `admin:access`, the
+ * permission client-time's `/admin` opens on). A non-production build waives
+ * the admin half only, so local work needs no sign-in and still plays like
+ * production until the flag.
  *
- * The service is driven over a stubbed `fetch` for `/admin/rbac/me`, and a
- * session that is `PmdAuthService` as the game reads it: a user once the
- * server has named one, gone on sign-out.
+ * The service is driven over a stubbed `fetch` for `/pmd/dev-tools`, which
+ * refuses any `/admin` route the way api-time's admin origin check refuses
+ * pmd-online.com, and a session that is `PmdAuthService` as the game reads
+ * it: a user once the server has named one, gone on sign-out.
  */
 
 /** `PmdAuthService`'s face: `user`, `isSignedIn`, `signOut`, the API session. */
@@ -51,8 +52,8 @@ interface Setup {
     /** The dev server's build (`ng serve`); every other setup is the e2e build or production. */
     devServer?: boolean;
     signedIn: boolean;
-    /** What `/admin/rbac/me` answers: its permission list, a status, or a status and body. */
-    rbac?: string[] | number | { status: number; body: unknown };
+    /** What `/pmd/dev-tools` answers: its `devTools`, a status, a status and body, or no answer at all. */
+    access?: boolean | number | { status: number; body: unknown } | 'unreachable';
 }
 
 /** The game's one route, plus a second for a navigation to land on. */
@@ -66,14 +67,19 @@ function json(body: unknown, status = 200): Response {
     });
 }
 
-async function setup({ url, devBuild, devServer = false, signedIn, rbac = [] }: Setup) {
+async function setup({ url, devBuild, devServer = false, signedIn, access = false }: Setup) {
     withUrl(url);
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
-        const path = String(input);
-        if (path.endsWith('/admin/rbac/me')) {
-            if (typeof rbac === 'number') return json({ message: 'nope' }, rbac);
-            if (!Array.isArray(rbac)) return json(rbac.body, rbac.status);
-            return json({ user_id: 7, mode: 'roles', permissions: rbac, roles: [] });
+        const path = new URL(String(input), window.location.origin).pathname;
+        // api-time's admin origin check: no cookie /admin request from this site.
+        if (path.includes('/admin/')) {
+            return json({ code: 'admin_origin_not_allowed', message: 'A signed-in admin request must come from the admin origin' }, 403);
+        }
+        if (path.endsWith(DEV_TOOLS_ACCESS_PATH)) {
+            if (access === 'unreachable') throw new TypeError('Failed to fetch');
+            if (typeof access === 'number') return json({ message: 'nope' }, access);
+            if (typeof access !== 'boolean') return json(access.body, access.status);
+            return json({ devTools: access });
         }
         throw new Error(`unexpected fetch ${path}`);
     });
@@ -99,12 +105,13 @@ async function setup({ url, devBuild, devServer = false, signedIn, rbac = [] }: 
     const tools = TestBed.inject(DebugToolsService);
     await auth.sessionReady;
     await settle();
-    const rbacCalls = () =>
-        fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/admin/rbac/me'));
-    return { auth, session, tools, rbacCalls, router: TestBed.inject(Router) };
+    const accessCalls = () =>
+        fetchMock.mock.calls.filter(([input]) => String(input).endsWith(DEV_TOOLS_ACCESS_PATH));
+    const adminCalls = () => fetchMock.mock.calls.filter(([input]) => String(input).includes('/admin/'));
+    return { auth, session, tools, accessCalls, adminCalls, router: TestBed.inject(Router) };
 }
 
-/** Run pending effects, then let the `/admin/rbac/me` load land. */
+/** Run pending effects, then let the `/pmd/dev-tools` load land. */
 async function settle(): Promise<void> {
     TestBed.tick();
     for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0));
@@ -135,15 +142,15 @@ describe('devToolsAllowed — the one rule: the dev server, or flag AND (non-pro
 });
 
 describe('DebugToolsService in a production build', () => {
-    it.each(['?dev', '?debug'])('signed out + %s → off, and nothing is asked of /admin/rbac/me', async url => {
-        const { tools, rbacCalls } = await setup({ url, devBuild: false, signedIn: false });
+    it.each(['?dev', '?debug'])('signed out + %s → off, and nothing is asked of /pmd/dev-tools', async url => {
+        const { tools, accessCalls } = await setup({ url, devBuild: false, signedIn: false });
         expect(tools.canUseDevTools()).toBe(false);
-        expect(rbacCalls()).toHaveLength(0);
+        expect(accessCalls()).toHaveLength(0);
     });
 
     it.each(['?dev', '?debug'])('a player (signed in, not an admin) + %s → refused everything', async url => {
-        const { tools, rbacCalls } = await setup({ url, devBuild: false, signedIn: true, rbac: ['wiki:moderate'] });
-        expect(rbacCalls()).toHaveLength(1);
+        const { tools, accessCalls } = await setup({ url, devBuild: false, signedIn: true, access: false });
+        expect(accessCalls()).toHaveLength(1);
         expect(tools.admin()).toBe(false);
         expect(tools.canUseDevTools()).toBe(false);
         // …the hub stays shut, and no switch can be turned on.
@@ -156,41 +163,43 @@ describe('DebugToolsService in a production build', () => {
 
     it('a player with a switch stored by an earlier session still reads it as off', async () => {
         localStorage.setItem(DEV_TOOL_TOGGLES_KEY, JSON.stringify({ colliderMarkers: true }));
-        const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, rbac: [] });
+        const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, access: false });
         expect(tools.stored('colliderMarkers')).toBe(true);
         expect(tools.isOn('colliderMarkers')).toBe(false);
     });
 
     it('admin without the flag → off, and a player boot never makes the request', async () => {
-        const { tools, rbacCalls } = await setup({
+        const { tools, accessCalls } = await setup({
             url: '?seed=4',
             devBuild: false,
             signedIn: true,
-            rbac: [ADMIN_ACCESS_PERMISSION],
+            access: true,
         });
-        expect(rbacCalls()).toHaveLength(0);
+        expect(accessCalls()).toHaveLength(0);
         expect(tools.canUseDevTools()).toBe(false);
     });
 
-    it('admin + ?dev → on, asked with the cookie session', async () => {
-        const { tools, rbacCalls } = await setup({
+    it('admin + ?dev → on, asked of /pmd/dev-tools with the cookie session, never of /admin', async () => {
+        const { tools, accessCalls, adminCalls } = await setup({
             url: '?dev',
             devBuild: false,
             signedIn: true,
-            rbac: [ADMIN_ACCESS_PERMISSION],
+            access: true,
         });
         expect(tools.admin()).toBe(true);
         expect(tools.canUseDevTools()).toBe(true);
-        const [, init] = rbacCalls()[0];
+        expect(accessCalls()).toHaveLength(1);
+        expect(adminCalls()).toHaveLength(0);
+        const [, init] = accessCalls()[0];
         expect(init?.credentials).toBe('include');
         expect(new Headers(init?.headers).has('Authorization')).toBe(false);
     });
 
     it('?debug is the same flag: an admin under either gets the same answer, by the same one request', async () => {
         for (const url of ['?dev', '?debug', '?debug&dev']) {
-            const { tools, rbacCalls } = await setup({ url, devBuild: false, signedIn: true, rbac: [ADMIN_ACCESS_PERMISSION] });
+            const { tools, accessCalls } = await setup({ url, devBuild: false, signedIn: true, access: true });
             expect(tools.canUseDevTools(), url).toBe(true);
-            expect(rbacCalls(), url).toHaveLength(1);
+            expect(accessCalls(), url).toHaveLength(1);
         }
     });
 
@@ -199,7 +208,7 @@ describe('DebugToolsService in a production build', () => {
             url: '?dev',
             devBuild: false,
             signedIn: true,
-            rbac: [ADMIN_ACCESS_PERMISSION],
+            access: true,
         });
         expect(tools.openHub()).toBe(true);
         expect(tools.hubOpen()).toBe(true);
@@ -216,11 +225,11 @@ describe('DebugToolsService in a production build', () => {
      * query, or anything else that rewrites the address bar, keeps the gate.
      */
     it.each(['?dev', '?debug'])('admin + %s at load → still on after a navigation drops the query', async url => {
-        const { tools, router, rbacCalls } = await setup({
+        const { tools, router, accessCalls } = await setup({
             url,
             devBuild: false,
             signedIn: true,
-            rbac: [ADMIN_ACCESS_PERMISSION],
+            access: true,
         });
         expect(tools.canUseDevTools()).toBe(true);
         expect(await router.navigateByUrl('/wiki')).toBe(true);
@@ -233,41 +242,41 @@ describe('DebugToolsService in a production build', () => {
         await router.navigateByUrl('/');
         await settle();
         expect(tools.hubOpen()).toBe(true);
-        expect(rbacCalls()).toHaveLength(1);
+        expect(accessCalls()).toHaveLength(1);
     });
 
     it('admin + ?dev at load, then a URL rewritten without it → still on', async () => {
-        const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, rbac: [ADMIN_ACCESS_PERMISSION] });
+        const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, access: true });
         withUrl('?seed=4');
         expect(tools.canUseDevTools()).toBe(true);
     });
 
     it('admin who signs in after a ?dev load → the grant is asked then, and the gate opens', async () => {
-        const { session, tools, router, rbacCalls } = await setup({
+        const { session, tools, router, accessCalls } = await setup({
             url: '?dev',
             devBuild: false,
             signedIn: false,
-            rbac: [ADMIN_ACCESS_PERMISSION],
+            access: true,
         });
         await router.navigateByUrl('/');
-        expect(rbacCalls()).toHaveLength(0);
+        expect(accessCalls()).toHaveLength(0);
         session.user.set({ id: 7, email: 'a@example.com' });
         await settle();
-        expect(rbacCalls()).toHaveLength(1);
+        expect(accessCalls()).toHaveLength(1);
         expect(tools.canUseDevTools()).toBe(true);
     });
 
     it('a flag that arrives on a router navigation after boot → the grant is asked then', async () => {
-        const { tools, router, rbacCalls } = await setup({
+        const { tools, router, accessCalls } = await setup({
             url: '',
             devBuild: false,
             signedIn: true,
-            rbac: [ADMIN_ACCESS_PERMISSION],
+            access: true,
         });
-        expect(rbacCalls()).toHaveLength(0);
+        expect(accessCalls()).toHaveLength(0);
         await router.navigateByUrl('/?dev');
         await settle();
-        expect(rbacCalls()).toHaveLength(1);
+        expect(accessCalls()).toHaveLength(1);
         expect(tools.canUseDevTools()).toBe(true);
         // …and it lasts the page from then on, as a boot flag does.
         await router.navigateByUrl('/wiki');
@@ -275,26 +284,73 @@ describe('DebugToolsService in a production build', () => {
     });
 
     it('a player whose ?dev load survives a navigation still gets nothing', async () => {
-        const { tools, router } = await setup({ url: '?dev', devBuild: false, signedIn: true, rbac: [] });
+        const { tools, router } = await setup({ url: '?dev', devBuild: false, signedIn: true, access: false });
         await router.navigateByUrl('/wiki');
         await settle();
         expect(tools.canUseDevTools()).toBe(false);
         expect(tools.openHub()).toBe(false);
     });
 
-    it("api-time's admin origin check refusing pmd-online grants nothing, and says why on the console only", async () => {
+    it('a refused /pmd/dev-tools grants nothing, and says why (status and code) on the console only', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         try {
             const { tools } = await setup({
                 url: '?dev',
                 devBuild: false,
                 signedIn: true,
-                rbac: { status: 403, body: { code: ADMIN_ORIGIN_REFUSED, message: 'A signed-in admin request must come from the admin origin' } },
+                access: { status: 429, body: { code: 'throttled', message: 'Too many requests' } },
             });
             expect(tools.canUseDevTools()).toBe(false);
-            expect(tools.adminFailure()).toEqual({ kind: 'origin', status: 403 });
+            expect(tools.adminFailure()).toEqual({ kind: 'status', status: 429, code: 'throttled' });
             expect(warn).toHaveBeenCalledOnce();
-            expect(String(warn.mock.calls[0][0])).toContain(ADMIN_ORIGIN_REFUSED);
+            const line = String(warn.mock.calls[0][0]);
+            expect(line).toContain('[dev-tools]');
+            expect(line).toContain(DEV_TOOLS_ACCESS_PATH);
+            expect(line).toContain('429 throttled');
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
+    it('a 2xx that is not { devTools: boolean } grants nothing and warns', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            const { tools } = await setup({
+                url: '?dev',
+                devBuild: false,
+                signedIn: true,
+                // A permission list is the retired route's shape, not this one's.
+                access: { status: 200, body: { permissions: ['admin:access'] } },
+            });
+            expect(tools.canUseDevTools()).toBe(false);
+            expect(tools.adminFailure()).toEqual({ kind: 'malformed', status: 200 });
+            expect(warn).toHaveBeenCalledOnce();
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
+    it('an unreachable api-time grants nothing and warns', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            const { tools, accessCalls } = await setup({ url: '?dev', devBuild: false, signedIn: true, access: 'unreachable' });
+            expect(accessCalls()).toHaveLength(1);
+            expect(tools.canUseDevTools()).toBe(false);
+            expect(tools.adminFailure()).toEqual({ kind: 'network' });
+            expect(warn).toHaveBeenCalledOnce();
+            expect(String(warn.mock.calls[0][0])).toContain('got no answer');
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
+    it('a player answered devTools: false records no failure and warns nothing', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, access: false });
+            expect(tools.canUseDevTools()).toBe(false);
+            expect(tools.adminFailure()).toBeNull();
+            expect(warn).not.toHaveBeenCalled();
         } finally {
             warn.mockRestore();
         }
@@ -303,7 +359,7 @@ describe('DebugToolsService in a production build', () => {
     it('an admin with the grant records no failure and warns nothing', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         try {
-            const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, rbac: [ADMIN_ACCESS_PERMISSION] });
+            const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, access: true });
             expect(tools.adminFailure()).toBeNull();
             expect(warn).not.toHaveBeenCalled();
         } finally {
@@ -311,33 +367,33 @@ describe('DebugToolsService in a production build', () => {
         }
     });
 
-    it('a failed /admin/rbac/me grants nothing', async () => {
-        const { tools, rbacCalls } = await setup({
+    it('a failed /pmd/dev-tools grants nothing', async () => {
+        const { tools, accessCalls } = await setup({
             url: '?dev',
             devBuild: false,
             signedIn: true,
-            rbac: 500,
+            access: 500,
         });
-        expect(rbacCalls()).toHaveLength(1);
+        expect(accessCalls()).toHaveLength(1);
         expect(tools.canUseDevTools()).toBe(false);
     });
 });
 
 describe('DebugToolsService in the dev server\'s build (ng serve)', () => {
     it('opens with no flag and nobody signed in, every switch still off, and no request is made', async () => {
-        const { tools, rbacCalls } = await setup({ url: '', devBuild: true, devServer: true, signedIn: false });
+        const { tools, accessCalls } = await setup({ url: '', devBuild: true, devServer: true, signedIn: false });
         expect(tools.canUseDevTools()).toBe(true);
         expect(tools.openHub()).toBe(true);
         for (const id of DEV_TOOL_TOGGLES) expect(tools.isOn(id), id).toBe(false);
-        expect(rbacCalls()).toHaveLength(0);
+        expect(accessCalls()).toHaveLength(0);
     });
 });
 
 describe('DebugToolsService in the e2e build (non-production, optimised)', () => {
     it.each(['?dev', '?debug'])('%s → on with nobody signed in, and no request is made', async url => {
-        const { tools, rbacCalls } = await setup({ url, devBuild: true, signedIn: false });
+        const { tools, accessCalls } = await setup({ url, devBuild: true, signedIn: false });
         expect(tools.canUseDevTools()).toBe(true);
-        expect(rbacCalls()).toHaveLength(0);
+        expect(accessCalls()).toHaveLength(0);
     });
 
     it('without the flag it still plays like production → off, hub shut', async () => {

@@ -5,11 +5,9 @@ import {
     ElementRef,
     Injector,
     afterNextRender,
-    afterRenderEffect,
     computed,
     inject,
     signal,
-    untracked,
     viewChild,
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
@@ -96,8 +94,8 @@ import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { mintId } from '../../../../../shared/lib/util/mint-id';
-import { wareTileFit } from './shop-shelf-fit';
-import type { WareTileFit } from './shop-shelf-fit';
+import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
+import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
 
 interface BagRow {
     itemId: string;
@@ -194,9 +192,18 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
  * and what to do with an arrow the grid clamped. That is the same ONE roving
  * model the register uses, not a third one (§7a).
  *
- * **A cell is the icon; the price is its badge**, where storage puts the
- * quantity (a tile, when the whole shelf fits as tiles, adds the name and
- * the price in words: `shop-shelf-fit.ts`).
+ * ## Every cell is an item tile (owner, 2026-11-20)
+ *
+ * A cell is `PmdItemTileComponent`, the ONE item row this counter shares
+ * with Kangaskhan Storage: the art in a 32px box, the name beside it, the
+ * price in gold under the name, and the stock (or, on the Sell side, how
+ * many you hold) as the badge on the art. Until 2026-11-20 tiles were drawn
+ * only when the whole shelf fit on one page of them, and a shelf that would
+ * page fell back to bare 44px icons with the price as their badge. The
+ * owner asked for storage to read like this counter and for "these types of
+ * lists" to be consistent, so both are tiles always, and a long shelf (a
+ * full bag on the Sell tab) pages its tiles. `PmdItemTileFitDirective` sizes
+ * them off the grid's box (`item-tile-fit.ts`).
  *
  * ## One place for a ware's details: the Buy panel (owner, 2026-11-13)
  *
@@ -264,6 +271,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
         PmdDialogScrollDirective,
         AutoScrollOverflowDirective,
         ItemIconComponent,
+        PmdItemTileComponent,
+        PmdItemTileFitDirective,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
@@ -321,11 +330,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     rowWrap="nowrap"
                     colWrap="continuous"
                     #grid="appPmdIconGrid"
-                    #shelfGrid
-                    [class.tiles]="tileFit() !== null"
-                    [style.--pmd-tile-cols]="tileFit()?.cols"
-                    [style.--pmd-tile-h.px]="tileFit()?.height"
                     [appPmdIconGrid]="rows()"
+                    [appPmdItemTileFit]="rows().length"
                     [appPmdHoverDetail]="hoverDetail()"
                     [hoverDetailPreview]="false"
                     [hoverDetailDisabled]="terrainPickerOpen()"
@@ -339,29 +345,35 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                  cursor, which focus and a press move and a
                                  pointer passing over does not, so the Buy
                                  button is reachable by mouse without the
-                                 panel changing on the way to it. -->
+                                 panel changing on the way to it.
+                                 The tile is the one item row every item
+                                 list shares (appPmdItemTile): the art, the
+                                 name beside it and the price in gold under
+                                 it, the stock (or how many you hold) as the
+                                 badge on the art. What the ware DOES is the
+                                 Buy panel's alone. -->
                             <button
                                 type="button"
                                 class="icon"
-                                [class.pmd-cursor-active]="slot.active"
-                                [class.blocked]="item.disabled"
+                                appPmdItemTile
+                                [name]="item.name"
+                                [iconId]="hasIcon(item.key) ? item.key : null"
+                                [glyph]="hasIcon(item.key) || previewFor(item.key) ? null : glyphFor(item.key)"
+                                [qty]="item.showQty ? item.qty : null"
+                                [detail]="t('story.shop.grid.price', { price: item.price })"
+                                detailTone="price"
+                                [mark]="markFor(item)"
+                                [tone]="item.disabled ? 'blocked' : 'plain'"
+                                [active]="slot.active"
                                 ngGridCellWidget
                                 [attr.aria-label]="cellLabel(item)"
+                                (iconFailed)="iconFailed($event)"
                                 (focus)="point(slot.index)"
                                 (click)="openPanel(slot.index)">
-                                <!-- The art's box: the whole cell in the
-                                     icon grid, a square at the start of a
-                                     tile (shop-shelf-fit.ts). -->
-                                <span class="art-box">
-                                @if (hasIcon(item.key)) {
-                                <app-item-icon
-                                    class="art"
-                                    [itemId]="item.key"
-                                    (failed)="iconFailed(item.key)" />
-                                } @else if (previewFor(item.key); as preview) {
+                                @if (!hasIcon(item.key)) { @if (previewFor(item.key); as preview) {
                                 <!-- A Wardrobe piece is its own pixel rows, not a bag icon;
                                      the viewBox's 2px margin keeps an 11px hat off
-                                     the cell's border. -->
+                                     the art box's edge. -->
                                 <svg class="art accessory" aria-hidden="true" focusable="false"
                                     shape-rendering="crispEdges"
                                     [attr.viewBox]="'-2 -2 ' + (preview.w + 4) + ' ' + (preview.h + 4)">
@@ -370,39 +382,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                         [attr.fill]="run.fill" />
                                     }
                                 </svg>
-                                } @else {
-                                <span class="art glyph" aria-hidden="true">{{
-                                    glyphFor(item.key)
-                                }}</span>
-                                }
-                                <!-- Stock, or how many you hold: on the art,
-                                     where storage puts a quantity, so it is
-                                     never read as part of the price. -->
-                                @if (tileFit() && item.showQty) {
-                                <span class="tile-qty" aria-hidden="true">×{{ item.qty }}</span>
-                                }
-                                </span>
-                                @if (tileFit()) {
-                                <!-- Name and price only: what the ware
-                                     does is the Buy panel's alone. Hidden
-                                     from the accessibility tree, since the
-                                     button's label already says both. -->
-                                <span class="tile-text" aria-hidden="true">
-                                    <span class="tile-name">{{ item.name }}</span>
-                                    <span class="tile-price">{{ t('story.shop.grid.price', { price: item.price }) }}</span>
-                                </span>
-                                } @else {
-                                <!-- The badge storage spends on a quantity: at
-                                     a counter the one number you read off a
-                                     shelf at a glance is the PRICE. -->
-                                <span class="tag" aria-hidden="true">{{ item.price }}</span>
-                                }
-                                <!-- Marker AND the word: the word is in the
-                                     label and the Buy panel; never colour
-                                     alone (WCAG 1.4.1). -->
-                                @if (markFor(item); as mark) {
-                                <span class="mark" aria-hidden="true">{{ mark }}</span>
-                                }
+                                } }
                             </button>
                         </span>
                         }
@@ -524,10 +504,9 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
     `,
     styles: [
         `
-            /* One cell size for the dialog, so the arithmetic here and the
-               directive's measurement cannot drift apart. */
+            /* The gap between tiles, the one the tile fit counts with as
+               its upper bound (item-tile-fit.ts). */
             app-pmd-dialog-frame {
-                --pmd-icon-cell: var(--ui-icon-grid-min, 44px);
                 --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
@@ -652,34 +631,26 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 margin-inline-start: var(--pmd-icon-inset, 0);
             }
 
-            /* A box the grid sizes: counted off its minimum, then grown to
-               share the row out (appPmdIconGrid's markup contract). */
+            /* The grid's cell is only the tile's wrapper: the tile
+               (appPmdItemTile) is a FIXED box the fit directive sizes, and
+               the icon grid counts its columns off the drawn cell. So no
+               min-width here, which the grid would read as a cell that
+               fills. */
             .cell {
                 display: block;
                 flex: 0 0 auto;
                 box-sizing: border-box;
-                /* At least the minimum, and the row shared out once measured
-                   (--pmd-icon-fill, appPmdIconGrid): the column count is taken
-                   off min-width, so the filled width cannot feed back into it. */
-                min-width: var(--pmd-icon-cell);
-                width: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                height: var(--pmd-icon-fill, var(--pmd-icon-cell));
                 /* Stated, and it has to be: a gridcell carries tabindex="-1",
                    which styles.scss's zero-specificity ring-clearance floor
-                   matches — 6px of padding inside a fixed 44px box, twice
-                   over (cell and button), would leave 14px of art. The cell
-                   never takes the ring itself while it holds a widget (it
-                   delegates its tab stop), so the clearance belongs to the
-                   button inside it, which takes the floor untouched. */
+                   matches. The cell never takes the ring itself while it
+                   holds a widget (it delegates its tab stop), so the
+                   clearance belongs to the button inside it. */
                 padding: 0;
             }
 
             /* …except the EMPTY cell, which holds no widget and therefore IS
                the focus target. It keeps the floor. */
             .cell.empty {
-                width: auto;
-                min-width: 0;
-                height: auto;
                 flex: 1 1 auto;
                 padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
@@ -687,177 +658,11 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 line-height: 1.2;
             }
 
-            /* 40 authored px against WCAG 2.2 AA's 24 CSS-px minimum (2.5.8);
-               a CDK pane's zoom only enlarges it from there. */
-            .icon {
-                position: relative;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                box-sizing: border-box;
-                width: 100%;
-                height: 100%;
-                /* No padding of its own: styles.scss's --lib-game-ring-clearance
-                   floor is the one that applies, so the inset focus ring has
-                   the band it needs and the audit has nothing to argue with. */
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: var(--ui-radius-sm);
-                color: inherit;
-                font: inherit;
-                cursor: pointer;
-                image-rendering: pixelated;
-            }
-
-            .icon:hover {
-                background: rgba(255, 255, 255, 0.18);
-            }
-
-            /* Sold out, or a pile Kecleon will not take. The dimming is the
-               THIRD signal — the ✕ marker and the words in the label and the
-               Buy panel are the first two (WCAG 1.4.1). */
-            .icon.blocked {
-                opacity: 0.55;
-                border-style: dashed;
-            }
-
-            /* The cursor cell, so the window's position is visible at a
-               glance — alongside the focus ring, never instead of it. */
-            .icon.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.22);
-                border-color: rgba(128, 216, 255, 0.65);
-            }
-
+            /* A Wardrobe piece's pixel preview, projected into the tile's
+               art box: it fills that box the way a bag icon does. */
             .art {
                 width: 100%;
                 height: 100%;
-                object-fit: contain;
-            }
-
-            /* In the icon grid the art box is not a box at all: the art
-               fills the cell, as it always did. */
-            .art-box {
-                display: contents;
-            }
-
-            /* ── Ware tiles (shop-shelf-fit.ts) ──
-               The whole shelf on one page, each ware with its name, its
-               price in gold and what it does, the row's width shared out
-               between the columns the fit chose. Still FIXED boxes: the
-               width depends on the box and the column count, never on how
-               many tiles a row holds, so the directive's floor(box / stride)
-               reads back the same count (less the one pixel kept in hand
-               for offsetWidth's rounding). */
-            .grid.tiles .cell {
-                /* No minimum: a tile is counted off its drawn width, which
-                   the shelf fit already shares out, so it does not fill. */
-                min-width: 0;
-                width: calc(
-                    (100% - (var(--pmd-tile-cols) - 1) * var(--pmd-icon-gap)) / var(--pmd-tile-cols) - 1px
-                );
-                height: var(--pmd-tile-h);
-            }
-
-            /* Name over price, from the top; the art stays centred in its
-               own box. */
-            .grid.tiles .icon {
-                align-items: flex-start;
-                justify-content: flex-start;
-                gap: var(--ui-space-4);
-                text-align: start;
-            }
-
-            .grid.tiles .art-box {
-                display: flex;
-                flex: 0 0 auto;
-                align-items: center;
-                justify-content: center;
-                position: relative;
-                align-self: center;
-                width: 32px;
-                height: 32px;
-                image-rendering: pixelated;
-            }
-
-            .tile-text {
-                display: flex;
-                flex-direction: column;
-                gap: 2px;
-                flex: 1 1 auto;
-                min-width: 0;
-            }
-
-            /* One line, then an ellipsis: the whole name is in the label
-               and the Buy panel. */
-            .tile-name {
-                min-width: 0;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-            }
-
-            /* The quantity badge, storage's shape. x is a fallback-face
-               glyph: its own stated box. */
-            .tile-qty {
-                position: absolute;
-                right: -4px;
-                bottom: -4px;
-                padding: 0 2px;
-                background: rgba(0, 0, 0, 0.7);
-                border-radius: calc(2px * var(--ui-chrome, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.1;
-            }
-
-            .tile-price {
-                white-space: nowrap;
-                color: var(--pmd-gold);
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-                font-variant-numeric: tabular-nums;
-            }
-
-            /* The stand-in for a ware with no sprite: an emote's own glyph,
-               the Ground row's, or a "?". Centred in the same box the art
-               would have filled. */
-            .art.glyph {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: calc(16px * var(--ui-font-scale, 1));
-                /* Its own box, not UI_FONT_LINE_HEIGHT: these are glyphs
-                   Pokemon-MD does not have, so the fallback face renders them
-                   and the game font's 0.625 box would collapse it. */
-                line-height: 1;
-            }
-
-            /* The price rides the icon rather than taking a line: it is the
-               one number a player reads off a shelf at a glance, and the
-               name, the stock and the description are one focus away. */
-            .tag {
-                position: absolute;
-                right: 1px;
-                bottom: 0;
-                padding: 0 1px;
-                background: rgba(0, 0, 0, 0.65);
-                border-radius: calc(2px * var(--ui-chrome, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
-                line-height: 1.1;
-                color: #ffe082;
-            }
-
-            /* line-height 1 against its own size, not UI_FONT_LINE_HEIGHT:
-               ✕ ⚠ 🔒 are glyphs Pokemon-MD does not have and the game
-               font's 0.625 box would collapse the fallback face that renders
-               them. */
-            .mark {
-                position: absolute;
-                left: 0;
-                top: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
-                line-height: 1;
             }
 
             /* The Buy panel: a fixed share of the row beside the shelf, so
@@ -1171,50 +976,6 @@ export class KecleonShopDialogComponent {
     /** The one icon grid: what it points at is what the Buy panel shows. */
     private readonly grid = viewChild<PmdIconGridDirective<ShopRow>>('grid');
 
-    /** The same grid's element: its box decides cells or tiles. */
-    private readonly shelf = viewChild<ElementRef<HTMLElement>>('shelfGrid');
-    private readonly shelfBox = signal<{ width: number; height: number } | null>(null);
-    private shelfObserver: ResizeObserver | null = null;
-    private observedShelf: HTMLElement | null = null;
-
-    /**
-     * Tiles when the whole shelf fits as tiles, else null and the icon grid
-     * (shop-shelf-fit.ts, owner 2026-11-04). The box is the grid's own,
-     * which the directive sizes from the pane (flex: 1 1 0) and not from
-     * its cells, so switching to tiles cannot change the box it was chosen
-     * from.
-     */
-    protected readonly tileFit = computed<WareTileFit | null>(() => {
-        const box = this.shelfBox();
-        return box ? wareTileFit(box, this.rows().length) : null;
-    });
-
-    /** Watch whichever shelf grid stands; a tab change builds a new one. */
-    private readonly watchShelf = afterRenderEffect(() => {
-        const element = this.shelf()?.nativeElement ?? null;
-        untracked(() => {
-            if (element === this.observedShelf) return;
-            this.shelfObserver?.disconnect();
-            this.observedShelf = element;
-            if (!element) return;
-            if (typeof ResizeObserver !== 'undefined') {
-                this.shelfObserver ??= new ResizeObserver(() => this.readShelf());
-                this.shelfObserver.observe(element);
-            }
-            this.readShelf();
-        });
-    });
-
-    private readShelf(): void {
-        const element = this.observedShelf;
-        if (!element) return;
-        const width = element.clientWidth;
-        const height = element.clientHeight;
-        const now = this.shelfBox();
-        if (now && now.width === width && now.height === height) return;
-        this.shelfBox.set(width > 0 && height > 0 ? { width, height } : null);
-    }
-
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;
     }
@@ -1480,7 +1241,6 @@ export class KecleonShopDialogComponent {
     }
 
     constructor() {
-        this.destroyRef.onDestroy(() => this.shelfObserver?.disconnect());
         // Stock quality/size scales with team rank tier (doc 08 §3)
         void this.save.getProfile().then(profile => {
             const tier = rankForRp(profile.rankPoints).tier;
@@ -1573,7 +1333,7 @@ export class KecleonShopDialogComponent {
     }
 
     /**
-     * The corner marker, at most one — a 44px cell has room for one and the
+     * The corner marker, at most one — a tile's art box has room for one and the
      * WORDS are all in the label and the Buy panel, so which one wins is a
      * question of what a player most needs to see from across the grid.
      * Blocked first (there is no point pricing a sold-out row), then the

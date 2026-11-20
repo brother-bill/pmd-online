@@ -17,8 +17,10 @@ import type { MenuOption } from '../menu-option.model';
  * controller by two effects that each undid the other's move.
  *
  * The same request took the old green 9-slice off the caption (a HUD panel
- * now) and off the hub's Tab menu; the last block holds both stylesheets to
- * that.
+ * now) and off the hub's Tab menu, and a second one the same day took it off
+ * the personality quiz's question and answers ("the personality quiz should
+ * also lose the old green border too"); the last block holds the stylesheets
+ * to that.
  */
 describe('the main menu caption', () => {
     const menu: MenuOption[] = [
@@ -125,7 +127,7 @@ describe('the main menu caption', () => {
     });
 });
 
-describe('the old green menu border on the main menu caption and the hub Tab menu', () => {
+describe('the old green menu border on the main menu caption, the quiz and the hub Tab menu', () => {
     const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
     const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
@@ -137,18 +139,61 @@ describe('the old green menu border on the main menu caption and the hub Tab men
         return match![1];
     };
 
-    it('draws the caption as a HUD panel, and leaves the 9-slice to the quiz question box', () => {
-        const scss = read('src/app/shared/components/menu/menu-overlay/menu-overlay.component.scss');
-        const caption = rule(scss, '.menu-overlay-description');
+    const scss = () => read('src/app/shared/components/menu/menu-overlay/menu-overlay.component.scss');
+
+    it('draws the caption as a HUD panel', () => {
+        const caption = rule(scss(), '.menu-overlay-description');
         expect(caption).not.toMatch(/border-image/);
         expect(caption).toMatch(/border:\s*var\(--hud-panel-border\);/);
         expect(caption).toMatch(/background:\s*var\(--hud-panel-bg\);/);
         // The phone sheet is the same caption: it must not bring a frame back.
-        expect(rule(scss, '.menu-sheet .menu-overlay-description')).not.toMatch(/border/);
-        // The quiz's question box is a remaining use, by choice (see the PR).
-        expect(rule(scss, '.menu-overlay.dock-above .menu-overlay-description')).toMatch(
-            /border-image:\s*var\(--lib-game-menu-border-image, none\);/,
+        expect(rule(scss(), '.menu-sheet .menu-overlay-description')).not.toMatch(/border/);
+    });
+
+    it("draws the quiz's question box as that same HUD panel, with nothing of its own on top", () => {
+        // The dock's rule sets the question's size and place only: a border,
+        // padding, fill or 9-slice here would draw over the shared panel
+        // (and ui-scale.config.spec reads the question's frame from it).
+        const question = rule(scss(), '.menu-overlay.dock-above .menu-overlay-description');
+        expect(question).not.toMatch(/border|padding|background|text-shadow|image-rendering/);
+    });
+
+    it("frames the quiz's answers with the HUD panel, not the menus' 9-slice", () => {
+        const answers = rule(scss(), '.menu-overlay.dock-above .menu-overlay-menu');
+        expect(answers).toMatch(/--lib-game-menu-border-image:\s*none;/);
+        expect(answers).toMatch(/--lib-game-menu-bg:\s*var\(--hud-panel-bg\);/);
+        expect(answers).toMatch(/border:\s*var\(--hud-panel-border\);/);
+        expect(answers).toMatch(/border-radius:\s*8px;/);
+        expect(answers).not.toMatch(/(?:^|[;\s])border-image:/);
+        // The main menu's options box keeps the 9-slice (owner's call): the
+        // overlay still publishes it, and only the quiz dock turns it off.
+        expect(rule(scss(), '.menu-overlay-menu')).not.toMatch(/--lib-game-menu-border-image/);
+    });
+
+    it('leaves no border-image on any quiz surface', () => {
+        // The question, the answers and the quiz overlay around them. The
+        // verdict and the partner pick are dialogs on PmdDialogFrame's
+        // modern frame (its "classic" 9-slice is opt-in), so they carry
+        // none either.
+        const quizRules = withoutComments(scss())
+            .split('}')
+            .filter(block => /\.dock-above/.test(block.split('{')[0] ?? ''));
+        expect(quizRules.length, 'dock-above rules').toBeGreaterThan(3);
+        for (const block of quizRules) {
+            expect(block).not.toMatch(/border-image:\s*var\(--(?:lib-game-menu-border-image|pmd-menu-border)/);
+        }
+        const overlay = read(
+            'src/app/features/story/ui/personality-quiz-overlay/personality-quiz-overlay.component.ts',
         );
+        expect(overlay).not.toMatch(/border-image|--pmd-menu-border|borderState\$/);
+        for (const dialog of [
+            'src/app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts',
+            'src/app/features/story/ui/dialog/partner-select-dialog/partner-select-dialog.component.ts',
+        ]) {
+            const source = read(dialog);
+            expect(source, dialog).toMatch(/<app-pmd-dialog-frame/);
+            expect(source, dialog).not.toMatch(/variant="classic"|border-image|--pmd-menu-border/);
+        }
     });
 
     it("frames the hub's Tab menu with the HUD border, over the shared panel's 9-slice", () => {

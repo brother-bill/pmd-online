@@ -759,8 +759,21 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             return zoomed(load(chrome), seen.add(chrome));
         }
 
+        /**
+         * Screen-space surfaces mounted INSIDE a sibling rather than on a
+         * mount point, each carrying its own one magnified size: the 3D
+         * views' prompt, sign and name label (owner 2026-11-20: "[E] Your
+         * Door" in the room drew at the browser's 16px, a fifth of the
+         * HUD's). The camp and the room are each a canvas sibling's child,
+         * so the mount-point read never reached them.
+         */
+        const NESTED = ['app-view-3d-label'];
+
         const siblings = [
-            ...new Set(MOUNTS.flatMap(mount => [...read(mount).matchAll(/<(app-[\w-]+)/g)].map(([, tag]) => tag))),
+            ...new Set([
+                ...MOUNTS.flatMap(mount => [...read(mount).matchAll(/<(app-[\w-]+)/g)].map(([, tag]) => tag)),
+                ...NESTED,
+            ]),
         ].map(selector => load(selector));
 
         it('reads every sibling off the two mount points', () => {
@@ -819,6 +832,29 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             expect(both).toEqual([]);
             for (const name of ['app-chat-widget', 'app-dungeon-move-wheel']) {
                 expect(siblings.find(sibling => sibling.selector === name)?.css).toMatch(/env\(safe-area-inset/);
+            }
+        });
+
+        it("holds the 3D views' label to the canvas-label floor and the player's text size, and mounts it in both views", () => {
+            const label = load('app-view-3d-label');
+            const css = stripComments(label.css);
+            // The host's one size: the HUD's 12px x --ui-magnification (which
+            // carries the text size), never under the canvas-label floor.
+            expect(css).toMatch(/font-size:\s*max\(var\(--view3d-label-floor, 14px\), var\(--pmd-hud-text-floor, 12px\), calc\(12px \* var\(--ui-magnification, 3\)\)\);/);
+            // The floor is BALANCE.canvasTextMinCssPx times the preference, bound on the host.
+            const source = read(label.file);
+            expect(source).toMatch(/'\[style\.--view3d-label-floor\]': 'floor\(\)'/);
+            expect(source).toMatch(/BALANCE\.canvasTextMinCssPx \* this\.ui\.scale\(\)/);
+            // An explicit line box (screen space re-rounds `normal` at every size).
+            expect(css).toMatch(/line-height:\s*1\.2;/);
+            // Inside the editor's zoom: the same size through the zoom's inverse, never squared.
+            expect(css).toMatch(/:host\(\.in-pane\)\s*\{\s*font-size:\s*calc\(max\([^;]*\) \* var\(--ui-dialog-zoom-inv, 0\.3333\)\);/);
+            for (const view of ['app-camp-3d-view', 'app-home-3d-view']) {
+                const { template, css: viewCss } = load(view);
+                expect(template, view).toMatch(/<app-view-3d-label class="prompt-chip" kind="prompt"/);
+                // No hand-drawn chip of its own beside it.
+                expect(template, view).not.toMatch(/<span class="prompt-chip/);
+                expect(stripComments(viewCss), view).not.toMatch(/\.prompt-chip\s*\{/);
             }
         });
 
@@ -955,22 +991,23 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             /\.menu-overlay\.dock-above \.dock\s*\{[^}]*max-width:\s*(\d+)px/,
             'dock max-width',
         ),
-        // The QUESTION box: the 9-slice and its padding are this dock's own
-        // (the main menu's caption is a HUD panel since 2026-11-20, read
-        // in its own test below).
+        // The QUESTION box: the shared caption's HUD panel since 2026-11-20
+        // (the line's width out of styles.scss, the padding from the shared
+        // rule). The dock's own rule must not restate either, or these read
+        // the wrong one: asserted in the HUD-panel test below.
         descriptionBorder: number1(
-            MENU_SCSS,
-            /\.dock-above \.menu-overlay-description\s*\{[^}]*border:\s*(\d+)px solid transparent/,
-            'question border',
+            read('src/styles.scss'),
+            /--hud-panel-border:\s*(\d+)px solid/,
+            'HUD panel border width',
         ),
         descriptionPadY: number1(
             MENU_SCSS,
-            /\.dock-above \.menu-overlay-description\s*\{[^}]*padding:\s*(\d+)px \d+px/,
+            /\n\.menu-overlay-description\s*\{[^}]*padding:\s*(\d+)px \d+px/,
             'question padding',
         ),
         descriptionPadX: number1(
             MENU_SCSS,
-            /\.dock-above \.menu-overlay-description\s*\{[^}]*padding:\s*\d+px (\d+)px/,
+            /\n\.menu-overlay-description\s*\{[^}]*padding:\s*\d+px (\d+)px/,
             'question horizontal padding',
         ),
         questionFont: number1(
@@ -994,14 +1031,26 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             /--lib-game-menu-item-min-height:\s*calc\(([\d.]+)px \/ var\(--ui-scale/,
             'option min-height',
         ),
-        // The border token's lib default. The main menu does not set its
-        // own; if it ever does, this reads nothing and fails loudly, so the
-        // pattern moves to its stylesheet with it.
+        // The MAIN MENU's options box: the border token's lib default. The
+        // base .menu-overlay-menu rule does not set its own; if it ever
+        // does, this reads nothing and fails loudly, so the pattern moves to
+        // its stylesheet with it.
         panelBorder: number1(
-            /--lib-game-menu-border-width:/.test(MENU_SCSS) ? '' : LIB_MENU_SCSS,
+            /\n\.menu-overlay-menu\s*\{[^}]*--lib-game-menu-border-width:/.test(MENU_SCSS)
+                ? ''
+                : LIB_MENU_SCSS,
             /\.lib-game-menu-panel\s*\{[^}]*border:\s*var\(--lib-game-menu-border-width,\s*(\d+)px\)\s*solid transparent/,
             'menu panel border',
         ),
+        // The QUIZ's answers box (2026-11-20): the HUD line on lib-game-menu's
+        // host plus the lib's band inside it, which this dock sets.
+        answersFrame:
+            number1(read('src/styles.scss'), /--hud-panel-border:\s*(\d+)px solid/, 'HUD panel border width') +
+            number1(
+                MENU_SCSS,
+                /\.dock-above \.menu-overlay-menu\s*\{[^}]*--lib-game-menu-border-width:\s*(\d+)px/,
+                'quiz answers band',
+            ),
     };
 
     const advances = uiFontAdvances();
@@ -1244,7 +1293,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
                             .map(answer => lineBox(optionFontPx, answer) + 2 * dock.optionPadY),
                         dock.optionTargetPx / scale,
                     );
-                    const answers = 2 * dock.panelBorder + 4 * row;
+                    const answers = 2 * dock.answersFrame + 4 * row;
 
                     const needed =
                         dock.overlayPadTop +

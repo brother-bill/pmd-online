@@ -7,8 +7,8 @@ import { TestApiHooks } from './test-api-hooks.service';
 import { spriteLoadMeter } from '../../../shared/lib/sprites/sprite-load-meter';
 import type { TurnEngine } from '../../dungeon/lib/turn-system/turn-engine';
 import {
-    ADMIN_ACCESS_PERMISSION,
     DEBUG_TOOLS_DEV_BUILD,
+    DEV_TOOLS_ACCESS_PATH,
     DEV_TOOLS_WITHOUT_FLAG,
     DebugToolsService,
     TEST_API_BUILD,
@@ -20,7 +20,7 @@ import {
  * `__pmdTestApi` is a lazy chunk behind the debug-tools gate (audit PMD-06):
  * `DebugToolsService.installTestApi` fetches it (`TEST_API_LOADER`, the one
  * `import()` of `test-api.service.ts`) only in a dev or e2e build, or for a
- * signed-in admin under `?debug` once `/admin/rbac/me` has said so. A
+ * signed-in admin under `?debug` once `GET /pmd/dev-tools` has said so. A
  * player's boot never fetches it. `test-api-chunk.spec.ts` holds the other
  * half: nothing else imports the file.
  *
@@ -48,14 +48,14 @@ function fakeApi(): Mocked<LoadableTestApi> {
 
 function setup({ url, testApiBuild, signedIn = false, admin = false }: Setup) {
     window.history.replaceState(null, '', `/${url}`);
-    let answerRbac: () => void = () => undefined;
-    const rbacAnswered = new Promise<void>(resolve => (answerRbac = resolve));
+    let answerGrant: () => void = () => undefined;
+    const grantAnswered = new Promise<void>(resolve => (answerGrant = resolve));
     vi.stubGlobal(
         'fetch',
         vi.fn(async (input: RequestInfo | URL) => {
-            if (!String(input).endsWith('/admin/rbac/me')) throw new Error(`unexpected fetch ${String(input)}`);
-            await rbacAnswered;
-            return new Response(JSON.stringify({ permissions: admin ? [ADMIN_ACCESS_PERMISSION] : [] }), {
+            if (!String(input).endsWith(DEV_TOOLS_ACCESS_PATH)) throw new Error(`unexpected fetch ${String(input)}`);
+            await grantAnswered;
+            return new Response(JSON.stringify({ devTools: admin }), {
                 status: 200,
                 headers: { 'Content-Type': 'application/json' },
             });
@@ -112,7 +112,7 @@ function setup({ url, testApiBuild, signedIn = false, admin = false }: Setup) {
         loader,
         reported,
         user,
-        answerRbac,
+        answerGrant,
         load: async () => {
             loads(apiToken);
             await settle();
@@ -124,7 +124,7 @@ function setup({ url, testApiBuild, signedIn = false, admin = false }: Setup) {
     };
 }
 
-/** Run pending effects, then let promises (the rbac answer, the load) land. */
+/** Run pending effects, then let promises (the grant's answer, the load) land. */
 async function settle(): Promise<void> {
     TestBed.tick();
     for (let i = 0; i < 4; i++) await new Promise(resolve => setTimeout(resolve, 0));
@@ -197,9 +197,9 @@ describe('DebugToolsService.installTestApi — a dev or e2e build', () => {
 
 describe('DebugToolsService.installTestApi — a production build', () => {
     it('a player (no ?debug) never fetches the chunk, signed in as an admin or not', async () => {
-        const { tools, loader, answerRbac } = setup({ url: '?seed=4', testApiBuild: false, signedIn: true, admin: true });
+        const { tools, loader, answerGrant } = setup({ url: '?seed=4', testApiBuild: false, signedIn: true, admin: true });
         tools.installTestApi();
-        answerRbac();
+        answerGrant();
         await settle();
         expect(loader).not.toHaveBeenCalled();
         expect(spriteLoadMeter.isEnabled()).toBe(false);
@@ -213,15 +213,15 @@ describe('DebugToolsService.installTestApi — a production build', () => {
     });
 
     it('?debug, signed in but not an admin → never fetched', async () => {
-        const { tools, loader, answerRbac } = setup({ url: '?debug', testApiBuild: false, signedIn: true });
+        const { tools, loader, answerGrant } = setup({ url: '?debug', testApiBuild: false, signedIn: true });
         tools.installTestApi();
-        answerRbac();
+        answerGrant();
         await settle();
         expect(loader).not.toHaveBeenCalled();
     });
 
     it('?debug, an admin → fetched once the grant lands, and only once', async () => {
-        const { tools, hooks, api, loader, answerRbac, load, user } = setup({
+        const { tools, hooks, api, loader, answerGrant, load, user } = setup({
             url: '?debug',
             testApiBuild: false,
             signedIn: true,
@@ -232,7 +232,7 @@ describe('DebugToolsService.installTestApi — a production build', () => {
         // The grant is a round trip after boot: nothing is fetched before it.
         expect(loader).not.toHaveBeenCalled();
 
-        answerRbac();
+        answerGrant();
         await settle();
         expect(loader).toHaveBeenCalledTimes(1);
         await load();

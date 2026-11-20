@@ -143,6 +143,14 @@ cache after the first).
   outdoor plot's `campFacts` shares the pure part, so the two cannot drift.
   The room scene publishes it, and the lot's camp, to `Home3dOverlayService`
   while the editor is up.
+  _Built 2026-11-20:_ `scenes/yard-camp-view.ts` (`yardCampFacts`, and
+  `campPlotFacts`, which `PlotScene.campFacts` now ends in too). The room
+  scene's `syncYardCamp` attaches it through `attachYardCamp` while the
+  editor is open on a pilot camp, and takes it away when the editor closes,
+  on `leaveInterior`, in `teardownInterior` and on a failed handoff. A camp
+  map not yet cached when the editor opens is tried again on the switch to
+  the Yard. The dressing is stood from the map's raw colliders (the room
+  scene mounts no ground supports). No view reads it yet (A5).
 - **View and wiring (A5).** `Camp3dViewComponent` takes an editor source in
   place of `Camp3dWalkService`'s. In editor mode it feeds the scene the same
   cursor state, highlight and name chip as the room view (A1's helper). A
@@ -153,6 +161,15 @@ cache after the first).
   `INPUT_ACTION_GROUPS`' `home3d` group gains the camp turns, so a remap is
   checked against the editor's keys. The docked legend and the Controls
   dialog's 3D page name the turns on the yard.
+  _Built 2026-11-20 (the input half):_ `home3d` carries
+  `CAMP_3D_TURN_ACTIONS` and lists them in `listedBelow`, so their rows stay
+  under Camp in 3D and Home in 3D names them in a "set below" note, beside a
+  second intro line (`story.controls.intro.home3dCampTurn`). While
+  `Home3dOverlayService.campYard()` is true the docked legend gains a turn
+  line from the player's bindings, and `cameraHolds` (so the Free glyph and
+  Free's pad route) counts the turns' pad buttons as the camera's. No editor
+  action ships on `,` `.` or a right-stick flick
+  (`input-bindings.service.spec.ts`).
 - **Shared derivations (A1).** `cursorState`, `highlighted` and `namedPiece`
   move out of `Home3dViewComponent` into one pure helper both views read.
   Without it the camp would get a second copy of the editor's cursor rules.

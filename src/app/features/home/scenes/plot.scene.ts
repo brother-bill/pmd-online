@@ -82,6 +82,8 @@ import {
     yardOrigin,
 } from './base-ground';
 import { lotCampFacts, lotCampFrame } from './lot-camp-view';
+import { campDoor, campExitFacts, campPlotFacts, yardCampFacts } from './yard-camp-view';
+import type { CampHouse } from './yard-camp-view';
 import type { LotCamp } from './lot-camp-view';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { drawPlacedItem } from './placed-props';
@@ -675,6 +677,14 @@ export class PlotScene extends DistrictScene {
     private detachCamp3d?: () => void;
     /** What this scene last attached to `Camp3dWalkService`: its shutdown leaves only its own view. */
     private camp3dSource?: PlotSceneSource;
+    /**
+     * Withdraws the camp under the yard from the docked editor
+     * (`Home3dOverlayService.attachYardCamp`, doc 77 §2.2, A4): set while the
+     * editor is open in this room scene on a camp the 3D view draws.
+     */
+    private detachYardCamp?: () => void;
+    /** Follows the editor opening and closing, and publishes the yard's camp while it is open (`syncYardCamp`). */
+    private yardCampWatcher?: EffectRef;
 
     // ─── friend plots (doc 22 §6.4, ticket #2018) ───
     /** The three slots of the road on screen as last read; null where none can be. */
@@ -4461,6 +4471,7 @@ export class PlotScene extends DistrictScene {
                 lot: () => this.home3dLot(),
                 tap: () => this.walkTap(),
             });
+            this.watchYardCamp();
             const lot = this.lotView();
             if (lot?.sold) void this.loadLotHolder(lot).catch(this.crashReports.reportRejection('PlotScene.loadLotHolder'));
             this.applyRoomEffects();
@@ -4513,6 +4524,9 @@ export class PlotScene extends DistrictScene {
                     // The camp's 3D view `enterInterior` took down, on the same terms.
                     this.attachCamp3d();
                 } else {
+                    // A failed handoff publishes nothing it held: the watcher
+                    // hands the camp over again when the editor next opens.
+                    this.leaveYardCamp();
                     // The same door `mountRoom` opened: my house, or my own deed's lot.
                     const lot = this.lotView();
                     this.editor.setInsideHouse(this.houseOpen && (lot ? !!lot.edit?.mayDecorate : !this.visits.readOnly()));
@@ -4570,6 +4584,8 @@ export class PlotScene extends DistrictScene {
         // Walking the room in 3D, the curtain covers it before it goes, so
         // the 2D room it gives back is never on screen (owner 2026-11-04).
         await this.coverBefore3dLeaves(Scenes.Plot, this.home3dWalk.isOpen() || this.camp3dWalk.isOpen());
+        // The docked editor's camp goes with the room it was handed from.
+        this.leaveYardCamp();
         await this.home3dWalk.leaveRoom(true);
         await this.leaveLotCamp3d();
         this.editor.setInsideHouse(false);
@@ -4642,9 +4658,12 @@ export class PlotScene extends DistrictScene {
         this.roomWatcher = undefined;
         this.plotPermissionWatcher?.destroy();
         this.plotPermissionWatcher = undefined;
+        this.yardCampWatcher?.destroy();
+        this.yardCampWatcher = undefined;
         this.adoptOutdoorLighting(undefined);
         this.detachHome3d?.();
         this.detachHome3d = undefined;
+        this.leaveYardCamp();
         // Then effects: the ambience and the tint are drawn INTO the room,
         // and the bgm has to hand the plot's own theme back before the fade.
         this.clearRoomEffects();
@@ -5084,11 +5103,36 @@ export class PlotScene extends DistrictScene {
      */
     private yardOnCamp(room: RoomLayout): { descriptor: DistrictDescriptor; door: MapPoint; origin: MapPoint } | undefined {
         const descriptor = this.viewTerrain().descriptor;
-        const entry = this.cache.tilemap.get(districtCacheKey(descriptor)) as { data?: TiledMapJson } | undefined;
-        const station = entry?.data ? readDistrictMap(entry.data).stations.find(point => point.name === 'house') : undefined;
-        if (!station) return undefined;
-        const door = { x: station.x, y: station.y };
+        const map = this.cachedCampMap();
+        const door = map ? campDoor(map) : undefined;
+        if (!door) return undefined;
         return { descriptor, door, origin: yardOrigin(door, this.editor.tier(), { w: room.w, h: room.h }) };
+    }
+
+    /** The camp on screen's map as the tilemap cache holds it, read; undefined while it is not cached. */
+    private cachedCampMap(): DistrictMapData | undefined {
+        const entry = this.cache.tilemap.get(districtCacheKey(this.viewTerrain().descriptor)) as { data?: TiledMapJson } | undefined;
+        return entry?.data ? readDistrictMap(entry.data) : undefined;
+    }
+
+    /**
+     * The camp under the owner's yard, for the docked editor (doc 77 §2.2,
+     * A4): the outdoor plot's `campFacts` for the same camp, read off the
+     * cached map `yardOnCamp` reads (this scene never mounts it), with the
+     * yard at today's tier and the structure on the map's door. Undefined
+     * while visiting, or while the map is not cached.
+     */
+    private yardCampFacts(): PlotFacts | undefined {
+        if (this.visits.readOnly()) return undefined;
+        const map = this.cachedCampMap();
+        if (!map) return undefined;
+        return yardCampFacts({
+            terrain: this.viewTerrain(),
+            map,
+            tier: this.editor.tier(),
+            yard: this.yardRoom() ?? null,
+            house: this.campHouse(),
+        });
     }
 
     /** The cut of the camp painting under this yard, or null to draw generic grass. */
@@ -5720,6 +5764,76 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
+     * Publish the camp under the yard to the docked editor while it is open
+     * here (doc 77 §2.2, A4). Armed with the interior (`mountRoom`) and gone
+     * with it (`teardownInterior`). It follows the editor's room as well as
+     * its open flag: a camp map not cached when the editor opened (it lands
+     * with the yard pane's art) is tried again on the switch to the Yard.
+     */
+    private watchYardCamp(): void {
+        this.yardCampWatcher?.destroy();
+        this.yardCampWatcher = undefined;
+        if (!this.roomScene) return;
+        this.yardCampWatcher = this.sceneEffect(() => {
+            const open = this.editor.open();
+            this.editor.room();
+            untracked(() => this.syncYardCamp(open));
+        });
+    }
+
+    /** Attach the yard's camp once while the editor is open in a standing room; take it away otherwise. */
+    private syncYardCamp(open: boolean): void {
+        if (!open || this.departing || !this.interiorOpen) {
+            this.leaveYardCamp();
+            return;
+        }
+        if (this.detachYardCamp) return;
+        const source = this.yardCampSource();
+        if (source) this.detachYardCamp = this.home3d.attachYardCamp(source);
+    }
+
+    /**
+     * What the docked editor's 3D view is handed for the Yard: the camp's
+     * facts, no walker (`frame()` null: the editor has none), and the
+     * editor's yard as the garden, so the camp restages on each commit.
+     *
+     * On a deed holder's lot, the lot's camp (`lotCampFacts`) over the
+     * store's working copy, on the camp the sign was entered from. At home,
+     * the owner's camp (`yardCampFacts`). Null on a camp the 3D view does
+     * not draw (`Camp3dWalkService.pilots`), and while the camp's map is not
+     * cached. Facts are read when the view opens; a cache that has dropped
+     * the map since keeps the ones read here.
+     */
+    private yardCampSource(): PlotSceneSource | null {
+        const lot = this.lotView();
+        if (lot) {
+            const camp = lot.camp;
+            if (!camp || !this.camp3dWalk.pilots(camp.terrainId)) return null;
+            // The store's working copy while it edits the lot; the lot as read before that.
+            const room = () => (this.editor.plotMode() ? this.editor.room() : undefined) ?? this.lotRoom(lot);
+            return {
+                facts: () => lotCampFacts(camp, room(), this.lotCampHouse(lot, camp)),
+                frame: () => null,
+                garden: () => ({ yard: room(), day: null }),
+            };
+        }
+        if (!this.camp3dWalk.pilots(this.viewTerrain().id)) return null;
+        const first = this.yardCampFacts();
+        if (!first) return null;
+        return {
+            facts: () => this.yardCampFacts() ?? first,
+            frame: () => null,
+            garden: () => ({ yard: this.editor.room() ?? null, day: this.gardenDay ?? null }),
+        };
+    }
+
+    /** The docked editor's camp goes: the editor closed, the room is left, or a handoff failed. Nothing when none is attached. */
+    private leaveYardCamp(): void {
+        this.detachYardCamp?.();
+        this.detachYardCamp = undefined;
+    }
+
+    /**
      * Hand the walker the camp 3D camera's azimuth (`HubWorldPlayer.inputYaw`),
      * so up walks away from the camera as the screen shows it: for this
      * camp's own source and a slot's lot camp alike (`attachLotCamp3d`),
@@ -5829,8 +5943,9 @@ export class PlotScene extends DistrictScene {
      * than relative to the yard.
      */
     private campFacts(): PlotFacts {
-        const house = this.viewStructure();
-        return {
+        // The same pure part the room scene's `yardCampFacts` ends in, fed
+        // from the MOUNTED map: so the two cannot drift.
+        return campPlotFacts({
             terrainId: this.terrain.id,
             painting: {
                 key: belowTextureKey(this.descriptor),
@@ -5838,18 +5953,28 @@ export class PlotScene extends DistrictScene {
                 w: this.map.widthPx,
                 h: this.map.heightPx,
             },
-            yardOrigin: { ...this.yardOrigin },
-            // A new camp has no yard room until its first piece: the campfire
-            // still stands on the yard's grid, so it gets an empty one.
-            yard: this.yardRoom() ?? (this.dressingStanding.length ? { id: EXTERIOR_ID, ...this.yardSize(), placed: [] } : null),
-            dressing: this.dressingStanding.map(item => ({ ...item })),
-            house: this.sheetLoader.exists('objects', house.sheet)
-                ? home3dYardHouse(house, this.doorPoint(), this.loadedHouseVisual(house), this.standingStructure())
-                : null,
-            sign: this.anchors.sign ? { ...this.anchors.sign } : null,
-            exits: this.exitSignsHere.map(sign => ({ dir: sign.dir, trigger: { ...sign.trigger }, path: { ...sign.path } })),
+            door: this.doorPoint(),
+            sign: this.anchors.sign ?? null,
+            exits: campExitFacts(this.exitSignsHere),
             lotSigns: this.lotSignFacts(),
-        };
+        }, {
+            origin: this.yardOrigin,
+            size: this.yardSize(),
+            room: this.yardRoom() ?? null,
+            dressing: this.dressingStanding,
+        }, this.campHouse());
+    }
+
+    /**
+     * The structure on the door as the camp's 3D view stands it, or null
+     * while its sheet is not up; `intended` as the camp's facts carry it,
+     * so the view asks the camp's model chain (doc 77 §3.2, B1).
+     */
+    private campHouse(): CampHouse | null {
+        const house = this.viewStructure();
+        return this.sheetLoader.exists('objects', house.sheet)
+            ? { def: house, visual: this.loadedHouseVisual(house), intended: this.standingStructure() }
+            : null;
     }
 
     /**

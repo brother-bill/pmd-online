@@ -359,7 +359,7 @@ function gpuBytes(texture: THREE.Texture): number {
 }
 
 describe('Home3dRoom — the shell\'s cost (12x8, the house style\'s 24x24 floor and 24x48 wall)', () => {
-    it('draws the shell in 14 calls and holds its textures to 24 KB, the same on both tiers', async () => {
+    it('draws the shell in 16 calls and holds its textures to 24 KB, the same on both tiers', async () => {
         for (const anisotropy of [surfaces.anisotropy.light, surfaces.anisotropy.full]) {
             const room = buildRoom();
             room.setSurfaceAnisotropy(anisotropy);
@@ -384,7 +384,9 @@ describe('Home3dRoom — the shell\'s cost (12x8, the house style\'s 24x24 floor
             });
             // Before (2026-11-19): 15 calls (the painted shade strip was one) and
             // 11,136 B (Nearest, no mips, and the strip's own alpha ramp).
-            expect(calls).toBe(14);
+            // 16 since the doorway (2026-11-20): its lantern's glass and its
+            // spill; its wood is the dressing's, its spill the sun patch's map.
+            expect(calls).toBe(16);
             const bytes = [...uploads.values()].reduce((sum, next) => sum + next, 0);
             // After: 23,742 B (mipmaps, and the three R8 occlusion maps).
             expect(bytes).toBeLessThanOrEqual(24 * 1024);

@@ -25,9 +25,15 @@ The gate is one rule, `DebugToolsService.canUseDevTools()`
 | production, player | shut | shut |
 | production, signed-in admin | shut | open |
 
-"Admin" is api-time's `admin:access` permission, read from
-`GET /admin/rbac/me`, which is only asked in a production build opened with
-the flag. A player with the flag and no admin role gets nothing: no hub, no
+"Admin" is api-time's `admin:access` permission, as api-time answers it on
+`GET /pmd/dev-tools` (`{ devTools: boolean }`, `DevToolsAccessSchema` in
+`@singularity/pmd-contracts`, api-time ticket #4454), which is only asked in
+a production build opened with the flag. The game never calls an `/admin`
+route: api-time's admin origin check (`ADMIN_ORIGIN_CHECK=enforce`, which
+admits only `ADMIN_ORIGINS`, the admin console's host) refuses every cookie
+`/admin` request from pmd-online.com with `403 admin_origin_not_allowed`,
+which is why the old `GET /admin/rbac/me` read never opened the hub in
+production (owner report 2026-11-20). A player with the flag and no admin role gets nothing: no hub, no
 hotkeys, no switches, and no test-API chunk download.
 
 Opening the gate turns **no** noisy tool on. Everything that changes how the
@@ -60,11 +66,10 @@ with `history.replaceState` after boot (the e2e specs about the hub do) is
 read live, so it shuts again when taken off.
 
 If the hub still will not open for an admin, open the browser console: a
-refused or unanswered `GET /admin/rbac/me` is one `[dev-tools]` warning
-naming why, and nothing on screen. `403 admin_origin_not_allowed` is
-api-time's admin origin check (`ADMIN_ORIGIN_CHECK=enforce` admits only
-`ADMIN_ORIGINS`, the admin console's host), which refuses every cookie
-`/admin` request from pmd-online.com, this one included.
+refused, malformed or unanswered `GET /pmd/dev-tools` is one `[dev-tools]`
+warning naming why (the status and api-time's error `code` for a refusal),
+and nothing on screen. A plain `devTools: false` warns nothing: that account
+does not hold `admin:access`.
 
 Inside the hub the d-pad or the arrow keys walk the controls, A / Enter /
 Space press one, and B / Escape / F3 close it. While it is up the walker and

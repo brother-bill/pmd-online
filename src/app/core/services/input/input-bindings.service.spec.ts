@@ -2,7 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import {
     CAMP_3D_CAMERA_ACTIONS,
+    CAMP_3D_TURN_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
+    DIALOG_PAGE_ACTIONS,
+    DIALOG_TAB_ACTIONS,
+    HOME_3D_CAMERA_ACTIONS,
     HOME_EDITOR_ACTIONS,
     INPUT_ACTIONS,
     INPUT_ACTION_GROUPS,
@@ -98,6 +102,43 @@ describe('InputBindingsService', () => {
         expect(reloaded.actionFor(keydown('['), CAMP_3D_CAMERA_ACTIONS)).toBe(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT);
         reloaded.reset(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT);
         expect(freshService().buttonsFor(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT)).toEqual([PAD_STICK.RIGHT_LEFT]);
+    });
+
+    it("checks the camp's turns against the docked editor's keys, which ship clear of them (doc 77 §2.2)", () => {
+        const bindings = freshService();
+        // Once the yard is edited over the 3D camp, the turns are live beside
+        // the docked editor, its 3D camera and its pane tabs and pages.
+        const home3d = INPUT_ACTION_GROUPS.find(group => group.id === 'home3d')!;
+        const docked = [...HOME_3D_CAMERA_ACTIONS, ...HOME_EDITOR_ACTIONS, ...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS];
+        expect(home3d.actions).toEqual([...docked, ...CAMP_3D_TURN_ACTIONS]);
+        // Their rows stay the camp's; the docked editor's section notes them.
+        expect(home3d.listedBelow).toEqual(CAMP_3D_TURN_ACTIONS);
+        // No editor action ships on comma, full stop or the right stick.
+        for (const action of CAMP_3D_TURN_ACTIONS) {
+            const { keys, buttons } = DEFAULT_INPUT_BINDINGS[action];
+            expect(keys.length + buttons.length, action).toBeGreaterThan(0);
+            for (const key of keys) {
+                expect(bindings.actionFor(keydown(key), docked), `${action}: ${key}`).toBeNull();
+                expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, action, { key })).toBeNull();
+            }
+            for (const button of buttons) {
+                expect(bindings.actionForButton(button, docked), `${action}: ${button}`).toBeNull();
+                expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, action, { button })).toBeNull();
+            }
+        }
+        for (const action of docked) {
+            for (const key of DEFAULT_INPUT_BINDINGS[action].keys) expect([',', '.'], action).not.toContain(key);
+            for (const flick of Object.values(PAD_STICK)) expect(DEFAULT_INPUT_BINDINGS[action].buttons, action).not.toContain(flick);
+        }
+        // So a remap of either side onto the other's route is refused, by name.
+        expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_ROTATE, { key: ',' }))
+            .toEqual({ action: INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, group: 'home3d' });
+        expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_FREE, { button: PAD_STICK.RIGHT_RIGHT }))
+            .toEqual({ action: INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT, group: 'home3d' });
+        expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, { key: 'r' }))
+            .toEqual({ action: INPUT_ACTIONS.HOME_ROTATE, group: 'home3d' });
+        expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT, { button: LibGamepadButton.A }))
+            .toEqual({ action: INPUT_ACTIONS.HOME_CONFIRM, group: 'home3d' });
     });
 
     it('normalizes however the key was written', () => {

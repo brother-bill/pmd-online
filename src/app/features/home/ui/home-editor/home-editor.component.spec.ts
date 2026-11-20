@@ -22,6 +22,7 @@ import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../services/home-3d-capability';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
+import type { PlotFacts, PlotSceneSource } from '../../services/camp-3d-walk.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../services/home-renderer-preference.service';
 import { FakeHomeSave as FakeSave, FakeEditorPad as FakePad } from '../../../../../testing/home-editor-fakes';
@@ -2501,5 +2502,93 @@ describe('HomeEditorComponent — Free placement (doc 73 §6, H2)', () => {
         ui.fixture.detectChanges();
         expect(component['freeGlyph']()).toBe('');
         expect(component['dispatch'](INPUT_ACTIONS.HOME_FREE, 'pad', LibGamepadButton.L3)).toBe(true);
+    });
+});
+
+/**
+ * The yard edited over the 3D camp (doc 77 §2.2, A5's input half; §2.3):
+ * the camp's stop turns are live beside the docked editor there, so the
+ * reader's legend names them from the player's bindings, and a pad route
+ * the turns hold is the camera's, as the recentre's R3 is.
+ * `Home3dOverlayService.campYard` is the one rule for "on the camp".
+ */
+describe('HomeEditorComponent — docked on a yard over the 3D camp (doc 77 §2.3)', () => {
+    const turnLine = (input: InputDeviceService) =>
+        `${input.binding(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT)}/${input.binding(INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT)} story.home.editor.legend.turn`;
+
+    async function onTheYard(options: SetupOptions = {}) {
+        const ui = await setup([], options);
+        const home3d = TestBed.inject(Home3dOverlayService);
+        home3d.setForced(true);
+        ui.fixture.componentRef.setInput('docked', true);
+        for (let i = 0; i < ui.store.rooms().length && ui.store.room()?.id !== EXTERIOR_ID; i++) ui.store.nextRoom();
+        expect(ui.store.room()?.id).toBe(EXTERIOR_ID);
+        ui.fixture.detectChanges();
+        const yard = ui.store.room()!;
+        const source = { facts: () => ({}) as PlotFacts, frame: () => null, garden: () => ({ yard, day: null }) };
+        const attach = () => home3d.attachYardCamp(source as PlotSceneSource);
+        return { ...ui, home3d, attach, input: TestBed.inject(InputDeviceService), root: ui.fixture.nativeElement as HTMLElement };
+    }
+
+    it('names the turns in the legend only while the yard is drawn on the camp, keys and pad alike', async () => {
+        const ui = await onTheYard();
+        expect(ui.home3d.campYard()).toBe(false);
+        expect(legendOf(ui.root).some(line => line.endsWith('legend.turn'))).toBe(false);
+
+        const detach = ui.attach();
+        ui.fixture.detectChanges();
+        expect(ui.home3d.campYard()).toBe(true);
+        expect(legendOf(ui.root)).toContain(turnLine(ui.input));
+        expect(turnLine(ui.input)).not.toMatch(/^\/| \//);
+        // The line sits beside the room camera's, after the recentre.
+        const lines = legendOf(ui.root);
+        expect(lines.indexOf(turnLine(ui.input))).toBe(lines.findIndex(line => line.endsWith('legend.recentre')) + 1);
+
+        // On a pad it names the player's pad routes; a remap is followed.
+        ui.input.use('gamepad');
+        ui.fixture.detectChanges();
+        expect(legendOf(ui.root)).toContain(turnLine(ui.input));
+        ui.input.use('keyboard');
+        ui.bindings.setBinding(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, { keys: ['['] });
+        ui.fixture.detectChanges();
+        expect(legendOf(ui.root)).toContain(`[/${ui.input.binding(INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT)} story.home.editor.legend.turn`);
+
+        // An interior room, or the source gone: the flat yard, no turns.
+        ui.store.nextRoom();
+        ui.fixture.detectChanges();
+        expect(ui.home3d.campYard()).toBe(false);
+        expect(legendOf(ui.root).some(line => line.endsWith('legend.turn'))).toBe(false);
+        detach();
+    });
+
+    it("leaves a pad button a turn holds to the camera there, and the Free glyph stops naming it", async () => {
+        // A remap saved before the turns were checked against the editor's
+        // keys: Free and a turn both on L3.
+        const ui = await onTheYard({
+            remap: bindings => {
+                bindings.setBinding(INPUT_ACTIONS.HOME_FREE, { buttons: [LibGamepadButton.L3] });
+                bindings.setBinding(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, { buttons: [LibGamepadButton.L3] });
+            },
+        });
+        const component = ui.fixture.componentInstance;
+        ui.input.use('gamepad');
+        ui.fixture.detectChanges();
+        // The flat yard: L3 is Free's, as before.
+        expect(component['freeGlyph']()).not.toBe('');
+        expect(component['dispatch'](INPUT_ACTIONS.HOME_FREE, 'pad', LibGamepadButton.L3)).toBe(true);
+        expect(ui.store.freePlacement()).toBe(true);
+
+        const detach = ui.attach();
+        ui.fixture.detectChanges();
+        expect(component['dispatch'](INPUT_ACTIONS.HOME_FREE, 'pad', LibGamepadButton.L3)).toBe(false);
+        expect(ui.store.freePlacement()).toBe(true);
+        expect(component['freeGlyph']()).toBe('');
+        // The key is still Free's.
+        expect(component['dispatch'](INPUT_ACTIONS.HOME_FREE, 'key')).toBe(true);
+        expect(ui.store.freePlacement()).toBe(false);
+
+        detach();
+        ui.fixture.detectChanges();
+        expect(component['freeGlyph']()).not.toBe('');
     });
 });

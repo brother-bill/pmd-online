@@ -142,10 +142,6 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts': {
-            count: 1,
-            reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
-        },
         'src/app/features/dev-tools/ui/dialog/map-browser-dialog/map-browser-dialog.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
@@ -156,10 +152,6 @@ export const LIB_ALLOWLIST = {
         },
         'src/app/features/dungeon/ui/dialog/rescue-reward-dialog/rescue-reward-dialog.component.ts': {
             count: 2,
-            reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
-        },
-        'src/app/features/town/ui/dialog/storage-dialog/storage-dialog.component.ts': {
-            count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
         'src/app/features/town/ui/dialog/storage-dialog/travelling-pokemon-pane.component.ts': {

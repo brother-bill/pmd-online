@@ -18,6 +18,25 @@ export type PadTranslate = (key: string, params?: object) => string;
 export { padGlyph, type PadFamily } from './pad-glyphs';
 
 /**
+ * The one shape a bound prompt is written in: `[E] Your Door`, or the bare
+ * words when nothing is bound or the player is on touch (no shortcut).
+ */
+export function formatBoundPrompt(shortcut: string, label: string): string {
+    return shortcut ? `[${shortcut}] ${label}` : label;
+}
+
+/**
+ * A bound prompt's words without its binding (`[E] Your Door` → `Your
+ * Door`), for a surface that draws the key as a glyph of its own (the 3D
+ * views' `app-view-3d-label`). Text in any other shape comes back as it is.
+ * The binding is the SHORTEST bracket run, so a key named `]` still splits.
+ */
+export function boundPromptLabel(text: string): string {
+    const match = /^\[(.+?)\] ([\s\S]*)$/.exec(text);
+    return match ? match[2] : text;
+}
+
+/**
  * Presentation only: never dispatches actions or captures/default-prevents input.
  * LibGamepadService still owns menus; gamepad-poll still owns gameplay. Their
  * virtual pad intentionally looks like hardware, so neither one's connection /
@@ -158,12 +177,10 @@ export class InputDeviceService {
     }
 
     prompt(label: string, keys: readonly string[], buttons: readonly number[]): string {
-        const shortcut = this.shortcut(keys, buttons);
-        return shortcut ? `[${shortcut}] ${label}` : label;
+        return formatBoundPrompt(this.shortcut(keys, buttons), label);
     }
 
     boundPrompt(label: string, action: InputAction): string {
-        const shortcut = this.binding(action);
-        return shortcut ? `[${shortcut}] ${label}` : label;
+        return formatBoundPrompt(this.binding(action), label);
     }
 }

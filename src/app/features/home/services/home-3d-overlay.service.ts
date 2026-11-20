@@ -3,12 +3,13 @@ import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { HomeStyleId } from '../../../shared/config/home/home-style.config';
-import type { HouseDef, HouseId } from '../../../shared/config/home/house-registry';
-import type { ResolvedHouseVisual } from '../lib/house-visual';
 import type { Cell, RoomLayout } from '../../../shared/lib/home-layout/placement';
-import type { YardGroundCut } from '../../../shared/lib/home-draw/yard-ground';
+import { isOutdoorRoom, type YardGroundCut } from '../../../shared/lib/home-draw/yard-ground';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
+import { HomeEditorStore } from './home-editor.store';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';
+import type { Home3dYardHouse } from './home-3d-yard-house';
+import type { PlotSceneSource } from './plot-scene-source';
 import type {
     WalkActorFrame,
     WalkChatLine,
@@ -22,6 +23,8 @@ import type {
 } from './walk-frame';
 
 export type { WalkActorFrame, WalkChatLine, WalkKeyedActorFrame, WalkLeaderFrame, WalkPromptFrame } from './walk-frame';
+/** The yard's structure lives in `home-3d-yard-house.ts`, so the camp's types can share it without this service's imports. */
+export { home3dYardHouse, type Home3dYardHouse } from './home-3d-yard-house';
 
 /** A resident as the 3D view draws one: who, which coat, and the cell they stand on. */
 export interface Home3dResident {
@@ -52,56 +55,6 @@ export interface Home3dYardFacts {
     readonly supports?: readonly GroundSurfaceTile[];
     readonly ground: { readonly image: string; readonly cut: YardGroundCut } | null;
     readonly house: Home3dYardHouse | null;
-}
-
-export interface Home3dYardHouse {
-    /** Which structure this is (`HouseDef.id`): the camp's 3D view keys its model slot on it. */
-    readonly structure: HouseId;
-    /**
-     * The structure the plot stands for this owner, when the CDN lacks its
-     * sheets and `structure` is the stand-in drawn instead (a hero house
-     * drawn as the plain house, a starter tent as the plain tent). The
-     * camp asks its model first: a model needs no sheet (`camp3dHouseModelIds`).
-     */
-    readonly intended?: HouseId;
-    readonly sheet: string;
-    readonly w: number;
-    readonly h: number;
-    readonly door: { readonly x: number; readonly y: number };
-    /**
-     * The picture's column over the door, px from its left edge
-     * (`houseDoorX`). Absent, the middle: every structure but the dome and
-     * the hut draws its doorway there.
-     */
-    readonly doorX?: number;
-    readonly visual?: ResolvedHouseVisual;
-}
-
-/**
- * The yard's structure for the 3D view: sheet, display size, door, and the
- * resolved authored sheets — copied, with no clock and no pose in them.
- * `intended` is the structure before the CDN's stand-in (`drawableHouse`),
- * carried only when it differs from `house`.
- */
-export function home3dYardHouse(
-    house: HouseDef, door: { readonly x: number; readonly y: number }, visual: ResolvedHouseVisual | null, intended?: HouseDef,
-): Home3dYardHouse {
-    return {
-        structure: house.id,
-        ...(intended && intended.id !== house.id ? { intended: intended.id } : {}),
-        sheet: house.sheet,
-        w: house.art.w,
-        h: house.art.h,
-        door: { x: door.x, y: door.y },
-        ...(house.doorX !== undefined ? { doorX: house.doorX } : {}),
-        ...(visual && visual.day === house.sheet ? { visual: {
-            day: visual.day,
-            night: visual.night,
-            doorRows: [...visual.doorRows],
-            flickerColumns: visual.flickerColumns,
-            frame: { w: visual.frame.w, h: visual.frame.h },
-        } } : {}),
-    };
 }
 
 /**
@@ -254,8 +207,10 @@ export interface Home3dSceneSource {
 @Injectable({ providedIn: 'root' })
 export class Home3dOverlayService extends FullViewHost {
     private readonly preference = inject(HomeRendererPreferenceService);
+    private readonly editor = inject(HomeEditorStore);
     private readonly forced = signal(false);
     private readonly source = signal<Home3dSceneSource | null>(null);
+    private readonly _yardCamp = signal<PlotSceneSource | null>(null);
 
     /** The switch: the balance flag, or a test page that forced it on. */
     readonly enabled = computed(() => BALANCE.home3dEnabled || this.forced());
@@ -294,6 +249,37 @@ export class Home3dOverlayService extends FullViewHost {
             if (this.source() === source) this.source.set(null);
         };
     }
+
+    /**
+     * The camp under the owner's yard, as the room scene hands it to the
+     * docked editor (doc 77 §2.2, A4): the camp's facts for the yard, a
+     * `frame()` that is null (the editor has no walker) and a `garden()`
+     * that carries the editor's yard, so the camp restages on each commit.
+     * The returned function reports it gone, with `attachScene`'s rule: an
+     * old source detaching after its replacement detaches nothing.
+     */
+    attachYardCamp(source: PlotSceneSource): () => void {
+        this._yardCamp.set(source);
+        return () => {
+            if (this._yardCamp() === source) this._yardCamp.set(null);
+        };
+    }
+
+    /** The attached yard-camp source (`attachYardCamp`), or null with none. */
+    readonly yardCamp = this._yardCamp.asReadonly();
+
+    /**
+     * THE rule for "the docked yard is drawn on the camp" (doc 77 Option A):
+     * the 3D switch is on, the editor is open on an outdoor room, and a
+     * yard-camp source is attached. The overlay reads it to pick its view,
+     * and the editor's legend to name the camp's turns; nothing else
+     * restates it.
+     */
+    readonly campYard = computed(() => {
+        if (!this.enabled() || !this.editor.open()) return false;
+        const room = this.editor.room();
+        return !!room && isOutdoorRoom(room) && this._yardCamp() !== null;
+    });
 
     /**
      * The room the scene is drawing — the host's while visiting — or
