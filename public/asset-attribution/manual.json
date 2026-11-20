@@ -11228,6 +11228,26 @@
       ],
       "provenance": "Made for this project by the operator on 2026-11-19 from a model this project already ships, with no new generation and no new credits: the same three files as models/scenery_stump_small.glb, copied to this id and stood at this piece's size. The source model's own row gives its Tripo3D provenance; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
       "sha256": "9c72fe2d3207c4a1cf4d35682d8221b94e185b8a188440a840ec266351834e2e"
+    },
+    {
+      "path": "models/stump_chair_indoors.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-19 from a model this project already ships, with no new generation and no new credits: the Stump Chair's master (models/stump_chair.glb) with its texture recolored: the gray bark and pale top turned to sanded orange-brown and gold. The source model's own row gives its provenance. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "39ca97afb14272d685de84c3624c8984bbfade60ecac2fdab2e8779eb8f714d7"
+    },
+    {
+      "path": "models/stump_table_indoors.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-19 from a model this project already ships, with no new generation and no new credits: the same three files as models/stump_table.glb, copied to this id. The source model's own row gives its provenance. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "b5efee6e527442b0e2a2c1099ec3992e5ead536113e86c11eda99041eda7f41f"
     }
   ]
 }
