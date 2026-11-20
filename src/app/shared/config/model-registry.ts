@@ -187,9 +187,9 @@ export const MODEL_REGISTRY = {
     'sign': shipped('sign', 0.85, 0.5),
     'pot': shipped('pot', 0.41, 0.5),
     'tent': shipped('tent', 2.48, 0.411),
-    // Two cells long on a one-cell footprint, as the 48 px sprite overhangs its cell: a row's
-    // segments overlap by half, so their four evenly spaced posts land on each other.
-    'fence': shipped('fence', 1.0, 0.265),
+    // One panel: a post at each end and two rails. Its posts stand 0.618 of its length apart, so
+    // at 0.81 they are one cell (0.5) apart and a row's panels share the post between them.
+    'fence': shipped('fence', 0.81, 0.211),
     'campfire': shipped('campfire', 0.8, 0.163),
     'flowerpot_pink': shipped('flowerpot_pink', 0.55, 0.5),
     'flowerpot_white': shipped('flowerpot_white', 0.55, 0.5),
