@@ -1475,6 +1475,39 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         expect(legendOf(ui.root).some(entry => entry.includes('story.home.editor.action.view-3d'))).toBe(false);
     });
 
+    // Doc 77 §2.1 (A5, owner 2026-11-20): the flat 3D yard is no editor
+    // surface, so a yard with no camp under it is edited in 2D, untoggled.
+    it('is not offered on a yard with no camp under it, and comes back on a house room and over a camp', async () => {
+        const ui = await setup3d({ stored: '3d' });
+        expect(ui.home3d.isOpen()).toBe(true);
+        for (let i = 0; i < ui.store.rooms().length && ui.store.room()?.id !== EXTERIOR_ID; i++) ui.store.nextRoom();
+        expect(ui.store.room()?.id).toBe(EXTERIOR_ID);
+        ui.fixture.detectChanges();
+        await ui.fixture.whenStable();
+        expect(ui.home3d.dockedView()).toBe('none');
+        expect(ui.button()).toBeNull();
+        expect(legendOf(ui.root).some(entry => entry.includes('story.home.editor.action.view-3d'))).toBe(false);
+        // The key is left alone rather than swallowed.
+        expect(ui.press(ui.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0]).defaultPrevented).toBe(false);
+        // The device was asked once, as the editor opened: never on a room switch.
+        expect(ui.device).toHaveBeenCalledOnce();
+
+        // The camp under the yard lands (the room scene's yard camp): 3D is on offer again.
+        const yard = ui.store.room()!;
+        const detach = ui.home3d.attachYardCamp({ facts: () => ({}) as PlotFacts, frame: () => null, garden: () => ({ yard, day: null }) });
+        ui.fixture.detectChanges();
+        expect(ui.button()).not.toBeNull();
+        detach();
+        ui.fixture.detectChanges();
+        expect(ui.button()).toBeNull();
+        // A house room has the room view.
+        ui.store.nextRoom();
+        ui.fixture.detectChanges();
+        expect(ui.store.room()?.id).not.toBe(EXTERIOR_ID);
+        expect(ui.button()).not.toBeNull();
+        expect(ui.device).toHaveBeenCalledOnce();
+    });
+
     it('is a native, named toggle button that is not pressed in the 2D editor', async () => {
         const ui = await setup3d();
         const button = ui.button()!;
@@ -2294,12 +2327,14 @@ describe('HomeEditorComponent — my friend plot by keyboard alone (doc 22 §6.4
 /**
  * Friend-plot decorating in the docked 3D editor (doc 77 §4, C1; reverses
  * doc 58 §1.6). The toggle is offered on my deed's lot under the same switch
- * and device checks as at home, and the docked view draws the lot the store
- * is editing (`Home3dViewComponent` reads `editor.room()`; the lot spec
- * shows it drawn). A tap on the 3D room is `home3dTap` over the same store,
- * so it is the plot's layout PUT, never a save write. MP-1 stays the
- * store's: a visitor with no deed of their own on screen has no editor, so
- * no toggle and no view.
+ * and device checks as at home, when the lot has its camp under it: the
+ * docked view is the camp view in editor mode over the lot the store is
+ * editing (doc 77 §2.1, A5; `camp-3d-editor-mode.spec.ts` shows it drawn).
+ * A lot with no camp has no 3D editor surface, so no toggle, and the lot is
+ * edited in 2D. A tap on the 3D yard is `home3dTap` over the same store, so
+ * it is the plot's layout PUT, never a save write. MP-1 stays the store's: a
+ * visitor with no deed of their own on screen has no editor, so no toggle
+ * and no view.
  */
 describe('HomeEditorComponent — my friend plot in the docked 3D view (doc 77 §4, C1)', () => {
     const SHIPPED_HOME_3D = BALANCE.home3dEnabled;
@@ -2312,7 +2347,7 @@ describe('HomeEditorComponent — my friend plot in the docked 3D view (doc 77 �
         (BALANCE as { home3dEnabled: boolean }).home3dEnabled = SHIPPED_HOME_3D;
     });
 
-    async function standInLot(opts: { block?: Home3dDeviceBlock | null; visiting?: boolean; deed?: boolean } = {}) {
+    async function standInLot(opts: { block?: Home3dDeviceBlock | null; visiting?: boolean; deed?: boolean; camp?: boolean } = {}) {
         (BALANCE as { home3dEnabled: boolean }).home3dEnabled = true;
         const puts: { placed: unknown[]; baseVersion: number }[] = [];
         let version = 3;
@@ -2348,6 +2383,14 @@ describe('HomeEditorComponent — my friend plot in the docked 3D view (doc 77 �
         stopServer = startPmdApiServer(TestBed.inject(HttpTestingController), respond).stop;
         const home3d = TestBed.inject(Home3dOverlayService);
         home3d.setForced(true);
+        // The room scene's camp under the lot (`PlotScene.yardCampSource`), on a camp the 3D view draws.
+        if (opts.camp !== false) {
+            home3d.attachYardCamp({
+                facts: () => ({}) as PlotFacts,
+                frame: () => null,
+                garden: () => ({ yard: ui.store.room() ?? null, day: null }),
+            });
+        }
         await ui.store.loadForView();
         // What the slot view hands over: my deed, or (somebody else's slot) nothing.
         ui.store.setPlotTarget(opts.deed === false ? null : { host: 328, hostName: 'Team 328', slot: 1, mayDecorate: true });
@@ -2380,6 +2423,19 @@ describe('HomeEditorComponent — my friend plot in the docked 3D view (doc 77 �
         expect(ui.store.open()).toBe(true);
         expect(ui.store.plotMode()).toBe(true);
         docked.destroy();
+    });
+
+    it('a lot with no camp under it offers no 3D: no toggle, and the lot is edited in 2D (doc 77 A5)', async () => {
+        const ui = await standInLot({ camp: false });
+        await ui.store.openEditor();
+        ui.fixture.detectChanges();
+        expect(ui.store.plotMode()).toBe(true);
+        expect(ui.home3d.dockedView()).toBe('none');
+        expect(ui.home3d.isOpen()).toBe(false);
+        expect(ui.button()).toBeNull();
+        expect(legendOf(ui.root).some(entry => entry.includes('story.home.editor.action.view-3d'))).toBe(false);
+        // The player's 3D is still their choice for the next room that has a view.
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).not.toBe('2d');
     });
 
     it('a tap on the 3D lot places through the plot write, never the save', async () => {

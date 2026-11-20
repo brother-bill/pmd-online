@@ -25,7 +25,7 @@ import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { home3dFrameDistance } from './home-3d-frame';
 import { home3dShell, home3dYardShell } from './home-3d-layout';
-import { home3dEditorYardDistance, Home3dViewComponent } from './home-3d-view.component';
+import { home3dYardDistance, Home3dViewComponent } from './home-3d-view.component';
 import { fakeDialogService } from '../../../../../testing/fakes/dialog';
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 
@@ -574,7 +574,7 @@ describe('Home3dViewComponent mount notification', () => {
 });
 
 
-describe('native yard editor framing', () => {
+describe('native yard framing (a slot view)', () => {
     // Actual tier-one native house size and unchanged yard/door coordinates.
     const room = { id: 'yard', w: 5, h: 5, placed: [] };
     const shell = home3dShell(room);
@@ -582,7 +582,7 @@ describe('native yard editor framing', () => {
     for (const aspect of [390 / 310, 626 / 260, 1060 / 760]) {
         it(`keeps native facade corners inside the stage view at available aspect ${aspect}`, () => {
             const before = JSON.stringify({ shell, yard });
-            const distance = home3dEditorYardDistance(shell, yard, aspect);
+            const distance = home3dYardDistance(shell, yard, aspect);
             const camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, aspect, HOME_3D.cameraNear, HOME_3D.cameraFar);
             const house = yard.house!;
             placeOrbitCamera(camera, new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z), { az: 0, polar: HOME_3D_STAGE.pitch, dist: distance });
@@ -599,7 +599,7 @@ describe('native yard editor framing', () => {
     it('includes the roof omitted by fitting the zero-height outdoor room alone', () => {
         const aspect = 1.2;
         const old = home3dFrameDistance(shell, { aspect, pitches: [HOME_3D_STAGE.pitch], fitWidth: true });
-        const current = home3dEditorYardDistance(shell, yard, aspect);
+        const current = home3dYardDistance(shell, yard, aspect);
         expect(current).toBeGreaterThan(old);
         const camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, aspect, HOME_3D.cameraNear, HOME_3D.cameraFar);
         placeOrbitCamera(camera, new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z), { az: 0, polar: HOME_3D_STAGE.pitch, dist: old });

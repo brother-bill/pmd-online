@@ -769,6 +769,26 @@ describe('the outdoor plot and the camp 3D view', () => {
             expect(uncached.home3d.attachYardCamp).toHaveBeenCalledOnce();
         });
 
+        it("asks again when the yard pane's camp map lands after the switch (doc 77 A5: no camp, no 3D Yard)", async () => {
+            const f = yardCampFixture({ facts: undefined });
+            f.sync();
+            expect(f.home3d.attachYardCamp).not.toHaveBeenCalled();
+            // The yard pane's load, which is what caches the map: once it is in, the camp is handed over.
+            Object.assign(f.scene, {
+                stagingGeneration: 3,
+                scene: { isActive: () => true },
+                viewStructure: () => 'house',
+                textures: { exists: () => true },
+                yardHouseLevel: () => 1,
+                loadYardHouse: async () => undefined,
+                ensureDistrictAssets: vi.fn(async () => {
+                    Object.assign(f.scene, { yardCampFacts: () => ({ terrainId: 'forest' }) });
+                }),
+            });
+            await Reflect.get(PlotScene.prototype, 'loadYardArt').call(f.scene);
+            expect(f.home3d.attachYardCamp).toHaveBeenCalledOnce();
+        });
+
         it('hands nothing while the room is being left', () => {
             const f = yardCampFixture();
             Object.assign(f.scene, { departing: true });

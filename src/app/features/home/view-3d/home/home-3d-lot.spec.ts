@@ -266,38 +266,20 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
         });
     });
 
-    it("the deed holder's editor draws their lot: its pieces, its sign, and the canvas names the slot (doc 77 §4)", async () => {
-        const placed = [{ instanceId: 'holder-pot', furnitureId: 'pot', x: 2, y: 3, rot: 0 as const, layer: 'object' as const }];
-        const layout = friendLotRoom(1, { owner: holderCard as never, placed });
-        // The scene stands in the slot's view; the editor holds the working copy.
+    // A deed holder decorating their lot is no case here since doc 77 A5:
+    // every yard is edited over its 3D camp (camp-3d-editor-mode.spec.ts),
+    // or in 2D where it has none. The editor's room view never draws a slot.
+    it("the editor never draws a deed's lot here, even in plot mode: no sign, and the room is named as a room", async () => {
+        const layout = friendLotRoom(1, { owner: holderCard as never, placed: [] });
         room.set(layout);
         facts = { style: 'house', residents: [], yard: { ground: null, supports: [], house: null } };
         lot.set({ slot: 1, sold: true, holder: 'Team Five' });
-        const working = { ...layout, placed: [...layout.placed, { ...placed[0], instanceId: 'new-pot', x: 4, y: 4 }] };
-        editorRoom.set(working);
+        editorRoom.set(layout);
         plotMode.set(true);
-        const { fixture, el, canvas, view, drawn } = await mount(false);
-        // The editor's room, not the scene's: what the store holds is what is drawn.
-        expect(view.scene!.drawn().instanceIds).toEqual(['holder-pot', 'new-pot']);
-        expect(drawn('home-3d-yard-house')).toBeNull();
-        expect(drawn('home-3d-lot-sign')).not.toBeNull();
-        const name = canvas.getAttribute('aria-label')!;
-        expect(name).toContain('Plot 2 in three dimensions, 9 by 9 squares.');
-        expect(name).toContain("Its sign reads “Team Five's plot”.");
-        expect(name).toContain(enTranslation().instant(getFurnitureDef('pot')!.nameKey));
-        // Its words stand over it in the editor too, as a visual twin.
-        const scene = view.scene!;
-        vi.spyOn(scene, 'lotSignTop').mockReturnValue({ x: 0, y: 1, z: 0 });
-        vi.spyOn(scene, 'toCanvas').mockReturnValue({ x: 200, y: 80 });
-        view.updateSignChip();
-        fixture.detectChanges();
-        const chip = el.querySelector<HTMLElement>('.sign-chip')!;
-        expect(chip.textContent?.trim()).toBe("Team Five's plot");
-        expect(chip.getAttribute('aria-hidden')).toBe('true');
-        // A commit lands in the store and the view follows it.
-        editorRoom.set({ ...working, placed: [placed[0]] });
-        fixture.detectChanges();
-        expect(view.scene!.drawn().instanceIds).toEqual(['holder-pot']);
+        const { el, canvas, drawn } = await mount(false);
+        expect(drawn('home-3d-lot-sign')).toBeNull();
+        expect(canvas.getAttribute('aria-label')).not.toContain('Its sign reads');
+        expect(el.querySelector('.sign-chip')).toBeNull();
     });
 
     /** The library's answers by model id, the rest a miss: every ask recorded in order (doc 77 §3.2, B1). */
@@ -340,10 +322,9 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
         expect(asked).toEqual([`house_${facts.yard!.house!.structure}`]);
     });
 
-    it("the editor's yard asks a themed house's own model first, then the one it is drawn as", async () => {
+    it("a walked yard asks a themed house's own model first, then the one it is drawn as", async () => {
         const layout: RoomLayout = { id: EXTERIOR_ID, w: 5, h: 5, placed: [] };
         room.set(layout);
-        editorRoom.set(layout);
         const drawnAs = getHouse('house')!;
         const themed = getHouse('h1s04')!;
         facts = {
@@ -352,7 +333,7 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
             yard: { ground: null, supports: [], house: home3dYardHouse(drawnAs, { x: 40, y: 40 }, null, themed) },
         };
         const asked = stubModels(['house_house']);
-        const { drawn } = await mount(false);
+        const { drawn } = await mount();
         await vi.waitFor(() => expect(drawn('home-3d-yard-house:house_house')).not.toBeNull());
         expect(asked).toEqual(['house_h1s04', 'house_house']);
         expect(drawn('home-3d-yard-house')).toBeNull();

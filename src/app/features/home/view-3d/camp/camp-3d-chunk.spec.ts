@@ -24,8 +24,10 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    but GLTFLoader and DRACOLoader are its dynamic imports, a chunk of
  *    their own fetched only for a shipped slot
  *    (`pmd-model-library-chunk.spec.ts`); neither may be in this one.
- * 3. **One door.** Only the camp's walk host imports the view, inside
- *    @defer, so three.js stays out of the main chunk.
+ * 3. **Two doors.** Only the camp's walk host and the docked editor's
+ *    full view (`Home3dOverlayComponent`, the yard over the camp, doc 77
+ *    A5) import the view, each inside @defer, so three.js stays out of the
+ *    main chunk.
  */
 
 const APP_ROOT = ['.', 'apps/pmd-online']
@@ -36,6 +38,8 @@ const HOME_DIR = join(APP_ROOT, 'src/app/features/home/view-3d/home');
 const THREE_LIB_DIR = join(APP_ROOT, 'src/app/shared/lib/three');
 const ENTRY = join(FEATURE_DIR, 'camp-3d-view.component.ts');
 const HOST = join('src', 'app', 'features', 'home', 'ui', 'camp-3d', 'camp-3d-walk-host.component.ts');
+/** The docked editor's full view: the yard edited over the camp (doc 77 §2.1, A5). */
+const OVERLAY = join('src', 'app', 'features', 'home', 'ui', 'home-3d', 'home-3d-overlay.component.ts');
 /**
  * The Dev tools model viewer's stage reads the camp's lights and look. It is
  * a lazy chunk of its own, only ever the viewer dialog's dynamic import
@@ -108,7 +112,7 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         expect(loaders).toEqual([]);
     }, 60_000);
 
-    it('is imported only by the camp walk host, inside @defer', () => {
+    it('is imported only by the camp walk host and the docked editor, each inside @defer', () => {
         // The app's own code: `src/testing` builds specs' fixtures from the
         // pure heightfield, and a spec is never in a chunk.
         const imports = /from\s+['"][^'"]*view-3d\/camp\/|import\(\s*['"][^'"]*view-3d\/camp\//;
@@ -116,14 +120,20 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
             .filter(path => !path.startsWith(FEATURE_DIR + sep))
             .filter(path => imports.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
-        expect(importers.sort()).toEqual([HOST, MODEL_VIEWER_STAGE].sort());
-        const host = readFileSync(join(APP_ROOT, HOST), 'utf-8');
-        // Used in the template only inside the defer block: a second use
-        // outside it would make the compiler import it eagerly.
-        expect(host.match(/<app-camp-3d-view\b/g) ?? []).toHaveLength(1);
-        expect(host.indexOf('@defer')).toBeGreaterThan(-1);
-        expect(host.indexOf('@defer')).toBeLessThan(host.indexOf('<app-camp-3d-view'));
-        // …and by nothing else in the host: one import, the view's.
-        expect(host.match(/view-3d\/camp\/[\w-]+/g)).toEqual(['view-3d/camp/camp-3d-view']);
+        expect(importers.sort()).toEqual([HOST, OVERLAY, MODEL_VIEWER_STAGE].sort());
+        for (const site of [HOST, OVERLAY]) {
+            const host = readFileSync(join(APP_ROOT, site), 'utf-8');
+            // Used in the template only inside a defer block: a second use
+            // outside it would make the compiler import it eagerly.
+            const use = host.indexOf('<app-camp-3d-view');
+            expect(host.match(/<app-camp-3d-view\b/g) ?? [], site).toHaveLength(1);
+            const defer = host.lastIndexOf('@defer', use);
+            expect(defer, site).toBeGreaterThan(-1);
+            // That defer block's own, not one closed before it: nothing but
+            // its opening brace's content between the two.
+            expect(host.slice(defer, use), site).not.toMatch(/\}\s*@(loading|error|placeholder)\b/);
+            // …and by nothing else in the host: one import, the view's.
+            expect(host.match(/view-3d\/camp\/[\w-]+/g), site).toEqual(['view-3d/camp/camp-3d-view']);
+        }
     });
 });
