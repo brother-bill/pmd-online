@@ -343,6 +343,8 @@ describe('The home in 3D — full view', () => {
                 mode.set(null);
                 return true;
             }),
+            attachHost: vi.fn(() => () => undefined),
+            backOut: vi.fn(() => false),
         };
         const { fixture, el } = await render(60_000, undefined, [{ provide: HomePieceToolbarService, useValue: toolbar }]);
         const room = el.querySelector<HTMLElement>('.room')!;

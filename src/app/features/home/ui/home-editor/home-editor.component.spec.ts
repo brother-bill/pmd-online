@@ -1590,7 +1590,7 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         expect(show2d).toHaveBeenCalledOnce();
     });
 
-    it('docked, back (B / Escape) takes the 3D view down and stores nothing — the editor stays open, the piece in hand', async () => {
+    it('docked, back (B / Escape) steps out one layer a press: the piece in hand goes back, then the 3D view goes down and stores nothing (#4474)', async () => {
         const ui = await setup3d({ stored: null, stocked: [{ itemId: 'table', qty: 1 }] });
         expect(ui.home3d.isOpen()).toBe(true);
         ui.fixture.componentRef.setInput('docked', true);
@@ -1602,14 +1602,18 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         const close = vi.spyOn(ui.home3d, 'close');
         // B and Escape both reach `back()`; the docked copy's pad route
         // needs the real full-view claim, which this module does not mount.
-        ui.fixture.componentInstance['back']();
+        const back = () => ui.fixture.componentInstance['back']();
+        back();
+        expect(close, 'the first press is the piece in hand').not.toHaveBeenCalled();
+        expect(ui.store.heldFurnitureId()).toBeNull();
+        expect(ui.home3d.isOpen()).toBe(true);
+        back();
         expect(close).toHaveBeenCalledOnce();
         expect(setRenderer).not.toHaveBeenCalled();
         expect(preference.choice()).toBeNull();
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
         expect(ui.home3d.isOpen()).toBe(false);
         expect(ui.store.open()).toBe(true);
-        expect(ui.store.heldFurnitureId()).toBe('table');
     });
 
     it('after a 3D failure this session, opens in 2D with the choice kept, until its own "3D view" tries again (owner 2026-11-19)', async () => {

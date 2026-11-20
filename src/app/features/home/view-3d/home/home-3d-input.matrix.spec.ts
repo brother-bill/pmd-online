@@ -1,7 +1,7 @@
 import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -358,13 +358,169 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             }
         });
 
-        it('Escape goes back to 2D with the editor still open and the piece still in hand', async () => {
+        it('Escape puts the piece in hand back first, then goes back to 2D with the editor still open (#4474)', async () => {
             const ui = await setup();
             ui.take();
             ui.press('Escape');
+            expect(ui.home3d.isOpen(), 'the first Escape is the piece in hand').toBe(true);
+            expect(ui.store.heldFurnitureId()).toBeNull();
+            ui.press('Escape');
             expect(ui.home3d.isOpen()).toBe(false);
             expect(ui.store.open()).toBe(true);
-            expect(ui.store.heldFurnitureId()).toBe('table');
+        });
+    });
+
+    /**
+     * The piece's toolbar (#4474, the parity half): Enter and A select a
+     * placed piece, which opens its bar with focus on Move, and the docked
+     * editor stays the one input owner while it is up. The view's part is
+     * stood in for: it says it draws a bar (`attachView`) and where.
+     */
+    describe('the piece toolbar', () => {
+        async function withBar() {
+            const ui = await setup();
+            const toolbar = TestBed.inject(HomePieceToolbarService);
+            const undraw = toolbar.attachView();
+            toolbar.setAnchor({ x: 40, y: 40 });
+            const cell = { x: 2, y: 2 };
+            await ui.furnish(cell);
+            ui.store.setCursor(cell);
+            ui.canvas.focus();
+            ui.fixture.detectChanges();
+            const settle = async () => {
+                for (let i = 0; i < 3; i++) {
+                    ui.fixture.detectChanges();
+                    await ui.fixture.whenStable();
+                }
+                ui.fixture.detectChanges();
+            };
+            const item = (id: string) => ui.root.querySelector<HTMLButtonElement>(`app-home-piece-toolbar button[data-item="${id}"]`);
+            const legend = () => [...ui.root.querySelectorAll('.legend-entry')].map(entry => entry.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+            return { ...ui, toolbar, undraw, cell, settle, item, legend };
+        }
+
+        it('Enter over a placed piece opens its bar with focus on Move; a second Enter is Move\'s own (it lifts)', async () => {
+            const ui = await withBar();
+            const open = ui.press('Enter');
+            await ui.settle();
+            expect(open.defaultPrevented).toBe(true);
+            expect(ui.store.pieceMenu()).not.toBeNull();
+            expect(ui.store.lifting(), 'selecting is not lifting').toBe(false);
+            expect(document.activeElement).toBe(ui.item('move'));
+            // Enter on the focused item is the button's: the editor leaves
+            // it alone, and the browser's click (jsdom sends none) is Move.
+            const second = ui.press('Enter');
+            expect(second.defaultPrevented).toBe(false);
+            expect(ui.store.lifting()).toBe(false);
+            ui.item('move')!.click();
+            await vi.waitFor(() => expect(ui.store.lifting()).toBe(true));
+            ui.undraw();
+        });
+
+        it('Enter on an empty cell keeps Lift\'s refusal and opens nothing', async () => {
+            const ui = await withBar();
+            ui.store.setCursor({ x: 5, y: 4 });
+            ui.press('Enter');
+            await ui.settle();
+            expect(ui.store.pieceMenu()).toBeNull();
+            expect(ui.store.lifting()).toBe(false);
+            expect(ui.store.announcement()?.key).toBe('story.home.editor.nothing-here');
+            expect(ui.item('move')).toBeNull();
+            ui.undraw();
+        });
+
+        it('with no view drawing a bar, Enter lifts directly as before', async () => {
+            const ui = await withBar();
+            ui.undraw();
+            ui.press('Enter');
+            await vi.waitFor(() => expect(ui.store.lifting()).toBe(true));
+            expect(ui.store.pieceMenu()).toBeNull();
+        });
+
+        it('pad: A opens the bar on Move, left/right step it, A presses the focused item, and B closes it before anything else', async () => {
+            const ui = await withBar();
+            ui.pad.press(LibGamepadButton.A);
+            await ui.settle();
+            expect(document.activeElement).toBe(ui.item('move'));
+            ui.pad.press(LibGamepadButton.DPAD_RIGHT);
+            expect(document.activeElement).toBe(ui.item('rotate'));
+            expect(ui.store.cursor(), 'the bar steps, the cursor stays').toEqual(ui.cell);
+            ui.pad.press(LibGamepadButton.DPAD_LEFT);
+            expect(document.activeElement).toBe(ui.item('move'));
+            // B: the bar closes, the room keeps the 3D view and focus.
+            ui.pad.press(LibGamepadButton.B);
+            await ui.settle();
+            expect(ui.store.pieceMenu()).toBeNull();
+            expect(ui.home3d.isOpen()).toBe(true);
+            expect(document.activeElement).toBe(ui.canvas);
+            // Again, and A on Move lifts; B then puts it back; B then leaves 3D.
+            ui.pad.press(LibGamepadButton.A);
+            await ui.settle();
+            ui.pad.press(LibGamepadButton.A);
+            await vi.waitFor(() => expect(ui.store.lifting()).toBe(true));
+            ui.pad.press(LibGamepadButton.B);
+            expect(ui.store.heldFurnitureId()).toBeNull();
+            expect(ui.store.room()!.placed[0]).toMatchObject(ui.cell);
+            expect(ui.home3d.isOpen()).toBe(true);
+            ui.pad.press(LibGamepadButton.B);
+            expect(ui.home3d.isOpen()).toBe(false);
+            expect(ui.store.open()).toBe(true);
+            ui.undraw();
+        });
+
+        it('keyboard arrows inside the bar are its own; up/down close it and move the cursor', async () => {
+            const ui = await withBar();
+            ui.press('Enter');
+            await ui.settle();
+            expect(document.activeElement).toBe(ui.item('move'));
+            const right = ui.press('ArrowRight');
+            expect(right.defaultPrevented, 'the roving toolbar took it').toBe(true);
+            expect(document.activeElement).toBe(ui.item('rotate'));
+            expect(ui.store.cursor()).toEqual(ui.cell);
+            ui.press('ArrowDown');
+            await ui.settle();
+            expect(ui.store.pieceMenu()).toBeNull();
+            expect(ui.store.cursor()).toEqual({ x: ui.cell.x, y: ui.cell.y + 1 });
+            ui.undraw();
+        });
+
+        it('Escape closes the bar, then the surface: one layer a press', async () => {
+            const ui = await withBar();
+            ui.press('Enter');
+            await ui.settle();
+            ui.canvas.focus();
+            ui.press('Escape');
+            expect(ui.store.pieceMenu()).toBeNull();
+            expect(ui.home3d.isOpen()).toBe(true);
+            ui.press('Escape');
+            expect(ui.home3d.isOpen()).toBe(false);
+            ui.undraw();
+        });
+
+        it('R and Delete still act directly with the bar up', async () => {
+            const ui = await withBar();
+            ui.press('Enter');
+            await ui.settle();
+            ui.canvas.focus();
+            // R is the editor's rotate, as before the bar (with empty hands
+            // the store says there is nothing held); the bar's Rotate is the
+            // placed piece's.
+            const rotate = vi.spyOn(ui.store, 'rotate');
+            expect(ui.press('r').defaultPrevented).toBe(true);
+            expect(rotate).toHaveBeenCalledOnce();
+            ui.press('Delete');
+            await vi.waitFor(() => expect(ui.store.room()!.placed).toEqual([]));
+            ui.undraw();
+        });
+
+        it('the reader\'s legend says Select / Place, and that back closes the bar first', async () => {
+            const ui = await withBar();
+            expect(ui.legend().some(line => line.endsWith('story.controls.action.homeSelectPlace'))).toBe(true);
+            expect(ui.legend().some(line => line.endsWith('story.home.editor.action.lift'))).toBe(false);
+            ui.press('Enter');
+            await ui.settle();
+            expect(ui.legend().some(line => line.endsWith('story.home.editor.legend.close'))).toBe(true);
+            ui.undraw();
         });
     });
 

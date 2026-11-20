@@ -15,7 +15,9 @@ import { CAMP_3D } from '../../src/app/features/home/config/camp-3d.config';
  * (step 2), and since step 3 EDITING in 3D — a piece placed by keyboard
  * and one placed by a real pointer on the canvas (the raycaster, on a real
  * camera and a real layout), both drawn by the 2D room once Escape has
- * taken the player back to it.
+ * taken the player back to it. Since #4474 Enter over a placed piece
+ * SELECTS it: its toolbar opens with focus on Move, and the real button's
+ * Enter lifts it (jsdom sends no such click, so this is that seam).
  *
  * Everything else is a unit spec's: where each piece stands in 3D
  * (`home-3d-layout.spec.ts`), what the room is made of
@@ -297,6 +299,24 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
     const chair = (await placedPiece(page, 'chair_wood'))!;
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().instanceIds)).toContain(chair.instanceId);
 
+    // ── Select by keyboard (#4474): with empty hands over the chair, Enter
+    // opens its toolbar with focus on Move, Enter on Move (the button's own
+    // click, in a real browser) lifts it, and Escape puts it back and
+    // leaves the 3D view up. The routes' matrix is `home-3d-input.matrix.spec.ts`.
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBeNull();
+    await page.keyboard.press('Enter');
+    const pieceBar = dialog.getByRole('toolbar', { name: 'Actions for Wooden Chair', exact: true });
+    await expect(pieceBar).toBeVisible();
+    await expect(pieceBar.getByRole('button', { name: 'Lift', exact: true })).toBeFocused();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held), 'selecting is not lifting').toBeNull();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBe('chair_wood');
+    await expect(dialog.getByRole('toolbar', { name: 'Placing Wooden Chair', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBeNull();
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => placedPiece(page, 'chair_wood')).toMatchObject({ x: 3, y: 2 });
+
     // ── By pointer: take the table with a click, then click the room's
     // cell (1, 3) — a real mouse on the canvas, picked by the raycaster.
     // Taking the chair carried us to Cursor; the windowed Furniture list
@@ -327,7 +347,10 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().instanceIds)).toContain(table.instanceId);
 
     // ── Escape: back to 2D, the editor still open, and the 2D room draws
-    // both pieces where they were put down in 3D.
+    // both pieces where they were put down in 3D. Hands are empty (the
+    // last table went down), so one Escape is the whole way (#4474: back
+    // puts a piece in hand back first).
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBeNull();
     await canvas.focus();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -508,6 +531,8 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
 
     // ── Escape: back to the 2D editor, still open on the Yard, which draws
     // both pieces where they were put down over the camp; the camp is gone.
+    // Hands are empty, so one Escape is the whole way (#4474).
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBeNull();
     await canvas.focus();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
