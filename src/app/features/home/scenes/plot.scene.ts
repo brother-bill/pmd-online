@@ -99,6 +99,8 @@ import { Camp3dWalkService } from '../services/camp-3d-walk.service';
 import type { PlotFacts, PlotFrame, PlotLotSignFact, PlotLotSignFrame, PlotSceneSource } from '../services/camp-3d-walk.service';
 import { exitNameOfPromptKey } from '../../../core/scenes/district-kit/district-exit-signs';
 import { HomeEditorStore } from '../services/home-editor.store';
+import { HomePieceToolbarService } from '../services/home-piece-toolbar.service';
+import { roomPointToClient } from '../lib/piece-toolbar-anchor-2d';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
 import { Home3dOverlayService, home3dYardHouse } from '../services/home-3d-overlay.service';
@@ -473,6 +475,12 @@ export class PlotScene extends DistrictScene {
     private readonly tutorialReward = inject(TutorialRewardService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly editor = inject(HomeEditorStore);
+    /** The piece toolbar (#4474): this scene draws its anchor over the 2D room while the editor is open here. */
+    private readonly pieceToolbar = inject(HomePieceToolbarService);
+    /** Set while this scene is a view that draws the bar (`HomePieceToolbarService.attachView`). */
+    private undrawPieceToolbar: (() => void) | null = null;
+    /** The anchor this scene last published, so taking it down never clears another view's. */
+    private publishedToolbarAnchor: { x: number; y: number } | null = null;
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly home3d = inject(Home3dOverlayService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
@@ -1676,7 +1684,11 @@ export class PlotScene extends DistrictScene {
                 void this.editor.placeAt(cell).catch(this.crashReports.reportRejection('PlotScene.placeAt'));
                 return;
             }
-            if (this.inRoom(room, cell)) this.editor.setCursor(cell);
+            if (!this.inRoom(room, cell)) return;
+            this.editor.setCursor(cell);
+            // A tap on a piece also opens its toolbar (#4474), as a tap does
+            // in 3D (`home3dTap`): the bar's buttons are the editor's verbs.
+            if (this.pieceToolbar.drawable() && this.editor.itemUnderCursor()) this.editor.openPieceMenu();
         });
         // The camp's 3D camera turns the walker's keys and stick (doc 77
         // §6, W1). In PRE-update, so the walker's own update reads it the
@@ -4691,6 +4703,7 @@ export class PlotScene extends DistrictScene {
         this.houseSet?.destroy();
         this.houseSet = undefined;
         this.stagedRoom = undefined;
+        this.stopDrawingPieceToolbar();
         this.cursorRect?.destroy();
         this.cursorRect = undefined;
         this.cursorLabel?.destroy();
@@ -5328,6 +5341,11 @@ export class PlotScene extends DistrictScene {
      * ride above it, because validity is never colour alone (doc 22 §10).
      */
     private updateCursorVisual(): void {
+        this.drawCursor();
+        this.syncPieceToolbar();
+    }
+
+    private drawCursor(): void {
         if (!this.cursorRect || !this.cursorLabel || !this.houseOpen) return;
         const room = this.viewRoom();
         this.gridLines?.setVisible(this.editor.open());
@@ -5388,6 +5406,51 @@ export class PlotScene extends DistrictScene {
                 .setPosition(world.x + CELL_PX / 2, world.y - 2)
                 .setVisible(!!resident);
         }
+    }
+
+    /**
+     * The piece toolbar over the 2D room (#4474 part 3): while the editor
+     * is open here (not under the 3D view, which draws its own, and never
+     * for a visitor), this scene is a view that draws the bar, and it
+     * publishes where: above the cursor's outline and its label, in client
+     * px, through the camera and the canvas's on-page box. Every frame,
+     * because the camera follows; the service keeps only a change.
+     */
+    private syncPieceToolbar(): void {
+        const rect = this.cursorRect;
+        const drawn = !!rect && rect.visible && this.houseOpen && this.editor.open()
+            && !this.home3d.isOpen() && !this.visits.readOnly();
+        if (!drawn) {
+            this.stopDrawingPieceToolbar();
+            return;
+        }
+        this.undrawPieceToolbar ??= this.pieceToolbar.attachView();
+        const label = this.cursorLabel;
+        const top = label?.visible ? Math.min(rect.y, label.getBounds().top) : rect.y;
+        const camera = this.cameras.main;
+        const canvas = this.game.canvas?.getBoundingClientRect();
+        const anchor = this.pieceToolbar.mode() && camera && canvas
+            ? roomPointToClient(
+                { x: rect.x + rect.width / 2, y: top },
+                camera.worldView,
+                { x: camera.x, y: camera.y, width: camera.width, height: camera.height },
+                { width: this.scale.width, height: this.scale.height },
+                { x: canvas.left, y: canvas.top, width: canvas.width, height: canvas.height },
+            )
+            : null;
+        this.publishedToolbarAnchor = anchor;
+        this.pieceToolbar.setAnchor(anchor);
+    }
+
+    /** This scene stops drawing the bar: it says so, and takes down its own anchor (never another view's). */
+    private stopDrawingPieceToolbar(): void {
+        if (!this.undrawPieceToolbar) return;
+        this.undrawPieceToolbar();
+        this.undrawPieceToolbar = null;
+        const mine = this.publishedToolbarAnchor;
+        const now = this.pieceToolbar.anchor();
+        if (mine === null || (now && now.x === mine.x && now.y === mine.y)) this.pieceToolbar.setAnchor(null);
+        this.publishedToolbarAnchor = null;
     }
 
     /** The walker supplies interaction reach; only the editor uses a cursor. */

@@ -305,14 +305,17 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             const r = await editing(enTranslation());
             const canvas = r.el.querySelector('canvas')!;
             const named = canvas.getAttribute('aria-label')!;
-            expect(named).toMatch(/^Yard in three dimensions, 6 by 5 squares\. Furniture: .+\. Residents: none\.$/);
+            // …then where the cursor is and what stands there (#4474 part 3:
+            // the Cursor pane's last two lines are the canvas's name now).
+            expect(named).toMatch(/^Yard in three dimensions, 6 by 5 squares\. Furniture: .+\. Residents: none\. Cursor at column \d+, row \d+\. Under the cursor: .+\.$/);
             r.editor.room.set({ ...EDITOR_YARD, placed: [] });
             r.fixture.detectChanges();
-            expect(canvas.getAttribute('aria-label')).toBe('Yard in three dimensions, 6 by 5 squares. Furniture: none. Residents: none.');
+            const empty = 'Yard in three dimensions, 6 by 5 squares. Furniture: none. Residents: none. Cursor at column 2, row 2. Under the cursor: bare floor.';
+            expect(canvas.getAttribute('aria-label')).toBe(empty);
             // A camera turn changes nothing the name says.
             r.el.querySelector<HTMLButtonElement>('button[aria-label="Turn camera right"]')!.click();
             r.draw();
-            expect(canvas.getAttribute('aria-label')).toBe('Yard in three dimensions, 6 by 5 squares. Furniture: none. Residents: none.');
+            expect(canvas.getAttribute('aria-label')).toBe(empty);
         });
 
         it("a deed's lot is named by its sign, as the room editor view names it", async () => {

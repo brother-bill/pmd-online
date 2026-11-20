@@ -473,7 +473,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.home.layer.*': one(FURNITURE_LAYERS),
     'story.home.editor.section.*': one(members<SwatchSection>()(['wall', 'floor'])),
     // home-editor's private Pane.
-    'story.home.editor.tab.*': one(['cursor', 'palette', 'swatches', 'sets']),
+    'story.home.editor.tab.*': one(['palette', 'sets', 'swatches']),
     'story.home.editor.blocked.*': one(
         members<PlacementReason>()([
             'unknown-piece', 'out-of-bounds', 'occupied', 'wall-only-on-wall',

@@ -264,6 +264,24 @@ export class HomeEditorStore {
     private readonly _hasShovel = signal(false);
     readonly hasShovel = this._hasShovel.asReadonly();
 
+    /**
+     * The Bag drawer (#4474 part 3): the editor's one panel of things to
+     * put down, with Furniture, Sets and Wall & floor as its tabs. Open
+     * while the editor opens with empty hands; a piece taken into hand
+     * closes it (the room is where it goes next), and the Bag button or
+     * Back opens it again. Shared by the 2D editor and the docked one, so
+     * a switch of view keeps it as it was.
+     *
+     * The value is a fresh object per opening: `row` is the Furniture row
+     * it should land on (the piece just put back), and a reopening while
+     * already open is still a change the views can focus on.
+     */
+    private readonly _bag = signal<{ readonly row: string | null } | null>(null);
+    /** Is the Bag drawer open? Never while the editor is closed. */
+    readonly bagOpen = computed(() => this._open() && this._bag() !== null);
+    /** Each opening of the drawer (a new object), or null while it is shut. */
+    readonly bagOpening = computed(() => (this._open() ? this._bag() : null));
+
     /** Is the piece in hand one lifted off the floor (a move), not a palette take? */
     readonly lifting = computed(() => this._lifted() !== null);
     readonly heldFurnitureId = this._held.asReadonly();
@@ -491,6 +509,7 @@ export class HomeEditorStore {
         await this.save.normalizeStorageOverflow();
         // Every session opens in Snap (doc 73 §6): Free is never saved.
         this._free.set(false);
+        this._bag.set(this._held() === null ? { row: null } : null);
         this._open.set(true);
         if (this._announcement() === beforeLoad || this._announcement()?.tone !== 'refusal') {
             this.announce('story.home.editor.opened');
@@ -821,6 +840,7 @@ export class HomeEditorStore {
         this.putLiftedBack();
         this._pieceMenu.set(null);
         this._held.set(furnitureId);
+        this._bag.set(null);
         this.setTurn(0);
         this.announce('story.home.editor.selected', def.nameKey);
     }
@@ -907,6 +927,21 @@ export class HomeEditorStore {
     }
 
     /**
+     * Open the Bag drawer (the Bag button, Back with empty hands), landing
+     * on `row` in Furniture when it is given. Nothing while the editor is
+     * closed.
+     */
+    openBag(row: string | null = null): void {
+        if (!this._open()) return;
+        this._bag.set({ row });
+    }
+
+    /** Shut the Bag drawer (the Bag button again): the room has the whole view. */
+    closeBag(): void {
+        this._bag.set(null);
+    }
+
+    /**
      * The cursor moved: a menu whose piece it no longer covers closes for
      * good, so walking back onto the piece does not reopen it by surprise.
      */
@@ -926,6 +961,7 @@ export class HomeEditorStore {
     cancelHeld(): void {
         if (this.refuseWhileSaving()) return;
         if (!this._held()) return;
+        const held = this._held();
         const lifted = this.putLiftedBack();
         this._held.set(null);
         this.setTurn(0);
@@ -933,6 +969,8 @@ export class HomeEditorStore {
             this.announce('story.home.editor.lift-cancelled', getFurnitureDef(lifted.furnitureId)?.nameKey);
             return;
         }
+        // A palette piece goes back into the Bag, so the Bag opens on its row.
+        this._bag.set({ row: held });
         this.announce('story.home.editor.empty-hands');
     }
 
@@ -980,6 +1018,7 @@ export class HomeEditorStore {
         this._pieceMenu.set(null);
         this._lifted.set({ roomId: room.id, item: target });
         this._held.set(target.furnitureId);
+        this._bag.set(null);
         this.setTurn(target.rot, target.heading ?? null);
         this._cursor.set({ x: target.x, y: target.y });
         this.announce('story.home.editor.lifted', def?.nameKey);
@@ -1570,6 +1609,7 @@ export class HomeEditorStore {
         }
         await this.refreshCatalogue();
         this._free.set(false);
+        this._bag.set(this._held() === null ? { row: null } : null);
         this._open.set(true);
         this.announce('story.home.plots.editor.opened', undefined, { team: target.hostName });
         return true;

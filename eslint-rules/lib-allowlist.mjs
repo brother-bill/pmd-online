@@ -96,10 +96,6 @@ export const LIB_ALLOWLIST = {
             count: 3,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
-        'src/app/features/home/ui/home-editor/home-editor.component.ts': {
-            count: 5,
-            reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
-        },
         'src/app/features/town/ui/hub-menu/hub-menu.component.ts': {
             count: 1,
             reason: 'Rows are libGameBtn (2026-10-28); left is the aria-hidden pointer backdrop\'s (click) close, which Escape / B mirror. Goes with the ground menu\'s backdrop.',

@@ -319,13 +319,15 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
 
     // ── By pointer: take the table with a click, then click the room's
     // cell (1, 3) — a real mouse on the canvas, picked by the raycaster.
-    // Taking the chair carried us to Cursor; the windowed Furniture list
-    // is no longer rendered. Return through the editor's own tab before
-    // asking for a palette row, preserving the pointer placement below.
-    await expect(dialog.getByRole('tab', { name: 'Cursor', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(dialog.getByRole('tabpanel', { name: 'Cursor', exact: true })).toBeVisible();
+    // Taking the chair shut the Bag (#4474 part 3: no Cursor tab; the
+    // room is what is in front of the player), so the windowed Furniture
+    // list is not rendered. Open the Bag from its button before asking for
+    // a palette row, preserving the pointer placement below.
+    const bag = dialog.getByRole('button', { name: 'Bag', exact: true });
+    await expect(bag).toHaveAttribute('aria-expanded', 'false');
     await expect(dialog.getByRole('list', { name: 'Furniture', exact: true })).toHaveCount(0);
-    await dialog.getByRole('tab', { name: 'Furniture', exact: true }).click();
+    await bag.click();
+    await expect(bag).toHaveAttribute('aria-expanded', 'true');
     await expect(dialog.getByRole('tab', { name: 'Furniture', exact: true })).toHaveAttribute('aria-selected', 'true');
     const furniture = dialog.getByRole('tabpanel', { name: 'Furniture', exact: true });
     await expect(furniture.getByRole('list', { name: 'Furniture', exact: true })).toBeVisible();
@@ -348,9 +350,14 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
 
     // ── Escape: back to 2D, the editor still open, and the 2D room draws
     // both pieces where they were put down in 3D. Hands are empty (the
-    // last table went down), so one Escape is the whole way (#4474: back
-    // puts a piece in hand back first).
+    // last table went down) and the Bag shut, so the first Escape opens
+    // the Bag and the second is the way out (#4474: back puts a piece in
+    // hand back first, then opens the Bag).
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBeNull();
+    await canvas.focus();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().bag)).toBe(true);
+    await expect(dialog).toBeVisible();
     await canvas.focus();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -513,6 +520,8 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
 
     // ── By pointer: take the fence post with a click, then click the yard's
     // cell (3, 4) on the camp canvas, picked by the camp's yard pick.
+    // Taking the pot shut the Bag (#4474 part 3); its button opens it again.
+    await dialog.getByRole('button', { name: 'Bag', exact: true }).click();
     await dialog.getByRole('tab', { name: 'Furniture', exact: true }).click();
     const furniture = dialog.getByRole('tabpanel', { name: 'Furniture', exact: true });
     await furniture.getByRole('button', { name: /^Fence Post,/ }).click();
@@ -531,8 +540,12 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
 
     // ── Escape: back to the 2D editor, still open on the Yard, which draws
     // both pieces where they were put down over the camp; the camp is gone.
-    // Hands are empty, so one Escape is the whole way (#4474).
+    // Hands are empty and the Bag shut: one Escape opens the Bag, the next
+    // is the way out (#4474).
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBeNull();
+    await canvas.focus();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().bag)).toBe(true);
     await canvas.focus();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
