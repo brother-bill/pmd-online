@@ -9210,7 +9210,7 @@
                 "homeDown": "Move down",
                 "homeLeft": "Move left",
                 "homeRight": "Move right",
-                "homeConfirm": "Choose, place or pick up",
+                "homeSelectPlace": "Select / Place",
                 "homeBack": "Back",
                 "homeRotate": "Rotate",
                 "homeFree": "Free placement on or off",
