@@ -99,7 +99,9 @@ import {
 import {
     ACT3_NORTH_DEX_NOS,
     ALAKAZAM_CHARTER_CHOICE,
+    CHARIZARD_GOES_ANIMATIONS,
     CHARTER_FEE,
+    griefTalkAnimations,
     playCharizardGoes,
     playCharizardLetter,
     playCharter,
@@ -3130,7 +3132,7 @@ export class HubWorldScene extends DistrictScene {
                     // A3-4e: that night; the lead-in reads `yveltal-question`.
                     const question = await this.storyState.getChoice(YVELTAL_QUESTION_CHOICE_ID);
                     if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playGriefTalk(ctx, { question }), script, ACT3_NORTH_DEX_NOS);
+                    await this.playAct2Square(null, ctx => playGriefTalk(ctx, { question }), script, ACT3_NORTH_DEX_NOS, griefTalkAnimations(script));
                     await this.recordStoryBeat(due, beat);
                     return beat;
                 }
@@ -3145,7 +3147,7 @@ export class HubWorldScene extends DistrictScene {
                     const dragon = await this.northDragon();
                     if (!alive()) return null;
                     await this.storyState.setChoice(NORTH_DRAGON_CHOICE_ID, dragon);
-                    await this.playAct2Square(null, ctx => playCharizardGoes(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS);
+                    await this.playAct2Square(null, ctx => playCharizardGoes(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS, CHARIZARD_GOES_ANIMATIONS);
                     await this.recordStoryBeat(due, beat);
                     return beat;
                 }

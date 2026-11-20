@@ -1,8 +1,27 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import type { StoryScript } from '../../../story/lib/story-script';
+import { CUTSCENE_WALK_ANIMATIONS, HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
+import type { Direction8 } from '../../../../shared/types/grid';
+import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
+import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
+import {
+    castLines,
+    lightScene,
+    sceneLine,
+    STORY_LIGHT_TINTS,
+    type BackdropPoint,
+    type SceneCastMember,
+    type SceneLine,
+} from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
 import type { Act2SquareContext } from './act2-square-cutscenes';
+import { stageInPainting } from './act2-shore-cutscenes';
 import { ACT3_SQUARE_CAST, nibNameplate } from './act3-square-cutscenes';
+
+// stage-audit: features/town/scenes/hub-world/grief-talk-cutscene.spec.ts
+// stage-audit: features/town/scenes/hub-world/charizard-goes-cutscene.spec.ts
 
 /**
  * Act 3's square scenes, Movements 4 to 7 and the epilogue (doc 70 §7, §10,
@@ -13,11 +32,14 @@ import { ACT3_SQUARE_CAST, nibNameplate } from './act3-square-cutscenes';
  *   in the morning (the return jobs are not board missions yet, §14.1).
  * - A3-4c "The worst oath": Team Rascal at the guild desk (the guild station
  *   plays it, `openGuildStation`).
- * - A3-4e "The grief talk": that night, under a night grade (no plot set at
- *   night); the lead-in reads `yveltal-question`.
+ * - A3-4e "The grief talk": that night, the pair sitting on the square's
+ *   hill under a night grade, backs to the camera (no plot set at night);
+ *   the lead-in reads `yveltal-question` (`GRIEF_STAGING`).
  * - A3-7a "The Observatory": Team Alakazam's camp in the snow, over its
  *   painting from the square (§14 item 2). Opens the two dragon doors.
- * - A3-7c "Charizard goes": at dawn; one line reads the dragon.
+ * - A3-7c "Charizard goes": dawn at the camp, over the Observatory's
+ *   painting with the team on it; one line reads the dragon, and Charizard
+ *   flies off the top of the frame (`CHARIZARD_GOES_STAGING`).
  * - A3-7e "The Map": the summit, over a grey blizzard; Alakazam is
  *   Silenced mid-sentence (the box shows his unfinished line again under
  *   the ▯▯▯ nameplate), then the act card over Tyranitar walking home.
@@ -223,20 +245,89 @@ export async function playWorstOath(ctx: Act2SquareContext, opts: { nibName: str
     }
 }
 
-/** A3-4e: two sitting, backs to the camera, at night. The lead-in reads `yveltal-question`. */
+/**
+ * A3-4e's marks on the square, from its hill (`Act2SquareContext.hill`, world
+ * px): the two of them side by side on it, the hero on the left as at A1-6's
+ * bell, and the camera a little below them so the pair sits high in frame
+ * with the square behind the viewer.
+ */
+export const GRIEF_STAGING = {
+    hero: { dx: -12, dy: 0 },
+    partner: { dx: 12, dy: 0 },
+    camera: { dx: 0, dy: 28 },
+} as const satisfies Record<string, { dx: number; dy: number }>;
+
+/** The glyph over a head for each answer A3-4e reads (`yveltal-question`): who it is over, and what. */
+export const GRIEF_GLYPHS = {
+    /** "You said it really fast": the Partner did not believe the no. */
+    deny: { over: 'partner', glyph: '?' },
+    /** "I watched you not answer it": the hero's silence, shown. */
+    silent: { over: 'hero', glyph: '…' },
+} as const satisfies Record<string, { over: 'hero' | 'partner'; glyph: string }>;
+
+/** What A3-4e loads before it plays (the hub passes it to `playAct2Square`): the pair, who sit and turn and never walk. */
+export function griefTalkAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return [script.cast.hero.species, script.cast.partner.species].map(species => ({ species, animations: HUB_STATION_ANIMATIONS }));
+}
+
+const markFrom = (origin: StagePoint, mark: { dx: number; dy: number }): StagePoint => ({ x: origin.x + mark.dx, y: origin.y + mark.dy });
+
+/**
+ * A3-4e: two sitting, backs to the camera, at night. A cut to the square's
+ * hill under a night grade, the walker hidden and the pair spawned on it
+ * facing up (away from the camera). The Partner turns to the hero to ask;
+ * a deny or a silence (`yveltal-question`) each gets its glyph. They face
+ * the night again before the cut back. A pair that will not load leaves the
+ * lines to play over the empty hill.
+ */
 export async function playGriefTalk(ctx: Act2SquareContext, opts: { question: string | null }): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT3_NORTH_LINES.grief;
-    const light = lightScene(ctx.scene, 'night', { reducedMotion: ctx.reducedMotion() });
+    const camera = ctx.scene.cameras.main;
+    const cast: StageActor[] = [];
+    let light: { destroy(): void } | null = null;
+    await fadeCameraOut(camera, 500, CAMERA_FADE_EVENTS);
     try {
+        ctx.setPlayerVisible(false);
+        light = lightScene(ctx.scene, 'night', { reducedMotion: ctx.reducedMotion() });
+        const hill = ctx.hill();
+        const view = markFrom(hill, GRIEF_STAGING.camera);
+        camera.stopFollow();
+        camera.centerOn(view.x, view.y);
+        const { hero: heroMember, partner: partnerMember } = ctx.script.cast;
+        const [hero, partner] = await Promise.all([
+            ctx.stage.spawn(heroMember.species, markFrom(hill, GRIEF_STAGING.hero), { facing: 'up', depth: 40, variant: spriteVariantFor(heroMember) }),
+            ctx.stage.spawn(partnerMember.species, markFrom(hill, GRIEF_STAGING.partner), {
+                facing: 'up',
+                depth: 40,
+                variant: spriteVariantFor(partnerMember),
+            }),
+        ]);
+        for (const actor of [hero, partner]) if (actor) cast.push(actor);
+        camera.fadeIn(900, 0, 0, 0);
+        await ctx.director.wait(900);
         await ctx.say(say(L.open));
+        // The ask: the Partner turns to the hero.
+        if (partner && hero) partner.faceToward(hero.position);
         await ctx.say(say(L.ask));
-        if (opts.question === 'deny') await ctx.say(say(L.deny));
-        else if (opts.question === 'silent') await ctx.say(say(L.silent));
+        const answer = opts.question === 'deny' || opts.question === 'silent' ? opts.question : null;
+        if (answer) {
+            const { over, glyph } = GRIEF_GLYPHS[answer];
+            const target = over === 'hero' ? hero : partner;
+            if (target) await ctx.director.emote(target.sprite, glyph, 900, '#e8ecff');
+            await ctx.say(say(L[answer]));
+        }
         await ctx.say(say(L.talk));
+        // Back to the night, side by side, for the fade.
+        partner?.face('up');
+        await ctx.director.wait(900);
+        await fadeCameraOut(camera, 1200, CAMERA_FADE_EVENTS);
     } finally {
-        light.destroy();
+        for (const actor of cast) ctx.stage.remove(actor);
+        light?.destroy();
+        ctx.setPlayerVisible(true);
         ctx.restoreCamera();
+        camera.fadeIn(600, 0, 0, 0);
     }
 }
 
@@ -258,22 +349,100 @@ export async function playObservatory(ctx: Act2SquareContext): Promise<void> {
     }
 }
 
-/** A3-7c: dawn at the camp. Charizard reads the dragon in one line, and goes. */
+/**
+ * A3-7c's marks on the Observatory painting (painting px, each body's
+ * middle on the camp's snow, clear of the story box): Tyranitar on the
+ * snow between the crates and the telescope, Alakazam on the telescope's
+ * fire side, and Charizard across the fire from them, between the cabin's
+ * post and its crates, facing them. On "gone" he rises over the fire's
+ * smoke and goes off the top of the frame, up and to the north-east.
+ */
+export const CHARIZARD_GOES_STAGING = {
+    tyranitar: { x: 160, y: 127 },
+    alakazam: { x: 188, y: 124 },
+    charizard: { x: 222, y: 126 },
+    /** Up off the snow over the fire, the first beat of the wings (a flier: anywhere in frame). */
+    rise: { x: 206, y: 94 },
+    /** Off the top of the frame (not checked: it is where he leaves to). */
+    exit: { x: 262, y: -60 },
+} as const satisfies Record<string, BackdropPoint>;
+
+/** The dawn over the snow: the warm half of the square's dawn grade, flared over the painting. */
+const CHARIZARD_GOES_DAWN = STORY_LIGHT_TINTS.dawn[0].color;
+
+/** Who A3-7c puts on the painting. */
+const CHARIZARD_GOES_CAST = [ACT3_NORTH_CAST.charizard, ACT3_NORTH_CAST.alakazam, ACT3_NORTH_CAST.tyranitar];
+
+/** What A3-7c loads before it plays (the hub passes it to `playAct2Square`): Charizard's wings (the walk cycle), the other two stand. */
+export const CHARIZARD_GOES_ANIMATIONS: CutsceneAnimationDecl = CHARIZARD_GOES_CAST.map(member => ({
+    species: member.species,
+    animations: member === ACT3_NORTH_CAST.charizard ? CUTSCENE_WALK_ANIMATIONS : HUB_STATION_ANIMATIONS,
+}));
+
+/**
+ * A3-7c: dawn at the camp, over the Observatory's painting (A3-7a's) with a
+ * dawn flare, the team pinned on its snow (`CHARIZARD_GOES_STAGING`).
+ * Alakazam looks away for "I know" and back for the thanks; Charizard
+ * turns to the hero (toward the camera) for his last word to them, and on
+ * "gone" rises and leaves off the top. Under reduced motion he is gone at
+ * once. A sprite that will not load in time is left out; the lines still play.
+ */
 export async function playCharizardGoes(ctx: Act2SquareContext, opts: { dragon: NorthDragon }): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT3_NORTH_LINES.charizardGoes;
-    const light = lightScene(ctx.scene, 'dawn', { reducedMotion: ctx.reducedMotion() });
+    const S = CHARIZARD_GOES_STAGING;
+    const still = ctx.reducedMotion();
+    const black = await overBackdrop(ctx.scene, 'observatory', still ? 0 : 600);
+    const cast: StageActor[] = [];
+    const stand = (member: SceneCastMember, at: BackdropPoint, facing: Direction8) =>
+        stageInPainting(ctx, black, { species: member.species, facing, at }, still ? 0 : 500).then(actor => {
+            if (actor) cast.push(actor);
+            return actor;
+        });
     try {
+        void black.flare(CHARIZARD_GOES_DAWN, { peak: 0.25, inMs: still ? 0 : 900, holdMs: 1600, outMs: still ? 0 : 1200 });
+        const [charizard, alakazam, tyranitar] = await Promise.all([
+            stand(ACT3_NORTH_CAST.charizard, S.charizard, 'left'),
+            stand(ACT3_NORTH_CAST.alakazam, S.alakazam, 'right'),
+            stand(ACT3_NORTH_CAST.tyranitar, S.tyranitar, 'right'),
+        ]);
         await ctx.say(say(L.open));
-        await ctx.say(say(L.talk));
+        await ctx.say(say(L.talk.slice(0, 1)));
+        // "I know.": he looks away while he says it.
+        alakazam?.face('up');
+        await ctx.say(say(L.talk.slice(1, 3)));
+        alakazam?.face('right');
+        await ctx.say(say(L.talk.slice(3)));
         await ctx.say(say(opts.dragon === 'zekrom' ? L.zekrom : L.reshiram));
-        await ctx.say(say(L.last));
+        // "(to Tyranitar) Come with me." … "No. Stay." … "…Yeah. Course you do."
+        await ctx.say(say(L.last.slice(0, 3)));
+        // "(to the hero; quiet)": toward the camera, where the team stands.
+        charizard?.face('down');
+        await ctx.say(say(L.last.slice(3)));
+        // He goes: up off the snow, then off the top, and does not look back.
+        // Tyranitar watches him go.
+        const flight = charizard ? flyOff(black, charizard, still) : Promise.resolve();
+        tyranitar?.face('up-right');
         await ctx.say(say(L.gone));
+        await flight;
+        // "beside Tyranitar": he turns back to Alakazam, who stays.
+        tyranitar?.face('right');
         await ctx.say(say(L.stay));
+        await black.lift(still ? 0 : 700);
     } finally {
-        light.destroy();
+        black.destroy();
+        for (const actor of cast) ctx.stage.remove(actor);
         ctx.restoreCamera();
     }
+}
+
+/** Charizard's exit on "gone": facing away, wings going, up to `rise` and then off the top; at once under reduced motion. */
+async function flyOff(black: Awaited<ReturnType<typeof overBackdrop>>, charizard: StageActor, still: boolean): Promise<void> {
+    const S = CHARIZARD_GOES_STAGING;
+    charizard.face('up');
+    if (!still) charizard.driver.playWalk('up');
+    await black.moveTo(charizard.sprite, S.rise, still ? 0 : 900);
+    await black.moveTo(charizard.sprite, S.exit, still ? 0 : 2400, { alpha: 0 });
 }
 
 /**
