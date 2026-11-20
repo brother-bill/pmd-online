@@ -340,8 +340,31 @@ export const CAMP_3D = {
         /** Rock shows on slopes past this (1 − normal.y); brightness varies ± this. */
         rockSlope: 0.22,
         brightness: 0.07,
-        /** The bare dirt round the yard square, past its edge, before the grass. */
-        yardDirtMargin: 1.4,
+        /**
+         * The bare dirt's edge (`camp-world.ts`, `dirtEdge`), one rule for the
+         * path and the yard so the two read as one trodden ground: the weight
+         * falls from 1 to 0 between `inner` and `outer` world units off the
+         * feature, that distance first wobbled by the path's edge noise (fbm
+         * at `noiseScale` a world unit, ±`noise`). The ground shader then
+         * makes the edge crisp near the camera and jitters it again.
+         *
+         * The yard's distance is from its square with each corner rounded by
+         * `yardCornerRadius` (capped at half the yard's side), so the patch
+         * has round corners and no straight run along the cell lines. Its
+         * band is the path's own width, placed so that the yard's true cells,
+         * corners included, stay bare whatever the noise does: the true
+         * corner lies (√2 − 1) × `yardCornerRadius` past the rounded one,
+         * and the edge's 0.5 contour is at least `(inner + outer) / 2 − 0.75
+         * × noise` out. Out of the editor the yard is only trodden ground;
+         * its cell bounds are the editor's to draw (`home3dYardShell`'s veil).
+         */
+        dirtEdge: {
+            noiseScale: 0.8,
+            noise: 0.35,
+            path: { inner: 0.55, outer: 1.15 },
+            yard: { inner: 0.45, outer: 1.05 },
+            yardCornerRadius: 1,
+        },
         /** A camp texel this high is the tree bank under the 2D map's edge trees. */
         bankMinHeight: 0.64,
     },
