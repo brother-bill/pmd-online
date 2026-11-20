@@ -1,5 +1,23 @@
+// stage-audit: features/town/scenes/district/landing-cutscene-ground.spec.ts
+import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
+import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import { bounded } from '../../../../core/scenes/base/camera-fade';
+import type { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { castLines, floatLanterns, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import {
+    LANTERN,
+    castLines,
+    lightScene,
+    sceneLine,
+    setLanterns,
+    type LanternLaunch,
+    type LanternWater,
+    type SceneCastMember,
+    type SceneLine,
+} from '../../../story/scenes/story-staging';
+import { ACT2_FESTIVAL_MARKS, FESTIVAL_HOP, bankLantern, festivalLantern } from './act2-festival-cutscene';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 
 /**
@@ -10,10 +28,30 @@ import type { Act2LandingContext } from './act2-landing-cutscenes';
  * (`blank-lantern`), the hero's has a little dance drawn on it, and the town
  * says the Lamp oath together for the first time since Act 1.
  *
+ * Staged on the pond as A2-4b is (`act2-festival-cutscene.ts`): the screen
+ * dips to black and the scene is set at the pier, the hero standing in for
+ * the walker on the pier's boards with the Partner beside them. Every
+ * remembered choice is someone on the bank (`ACT4_FESTIVAL_BANK`, on A2-4b's
+ * proven marks): the narrator describes a lantern and its owner sets it on
+ * the water below where they stand (`bankLantern`), turning and reacting as
+ * it goes. Bidoof stands with the gang only when `bidoof-savings` was
+ * answered, Latias and Latios only when `latias-home` was; the Kecleon
+ * brothers carry one lantern between them or float two that bump. Whiscash
+ * is the Landing's own keeper at the pier's end: he is turned and emoted
+ * over, never staged twice, and his M lantern goes in off the pier's end.
+ * Celebi, when met, giggles from nowhere, then shows at the pond's far edge
+ * (`'air'`) and is gone before the scene moves on. The Partner's two
+ * lanterns go in off the pier's end: the blank one for Jirachi, then the
+ * full one, which lights brightest on the water (`bright`). For the oath the
+ * whole cast turns to the pond and a glyph runs along the row.
+ *
+ * Nobody walks. Under reduced motion there is no dip, pan or hop, the
+ * glyphs come all at once, and every lantern appears lit where it rests.
+ *
  * Staging gaps (doc 71 §15 item 8, recorded in item 20): the lantern wall's
  * closed vocabulary is not used (the lanterns are the authored set, said by
  * the narrator), and the oath is a narrated line, not the choral box with
- * every portrait in a row. Lanterns float with the festival helper.
+ * every portrait in a row.
  *
  * The descent opens the game day after (`ACT4_WALK_CLOCK`, doc 71 §16.3).
  */
@@ -29,6 +67,90 @@ export const ACT4_FESTIVAL_CAST = {
 
 export const ACT4_FESTIVAL_DEX_NOS = Object.values(ACT4_FESTIVAL_CAST).map(member => member.dexNo);
 
+/**
+ * Who stands on the bank, each the owner of a lantern the narrator describes
+ * (Ampharos stands at the water's edge with the guild's lamp instead).
+ * Celebi is not here: it comes and goes in its own beat.
+ */
+export const ACT4_FESTIVAL_BANK = {
+    bidoof: ACT4_FESTIVAL_CAST.bidoof,
+    sableye: ACT4_FESTIVAL_CAST.sableye,
+    zangoose: { species: 'Zangoose', dexNo: 335 },
+    nib: { species: 'Shuppet', dexNo: 353 },
+    tyranitar: { species: 'Tyranitar', dexNo: 248 },
+    ogerpon: ACT4_FESTIVAL_CAST.ogerpon,
+    ampharos: ACT4_FESTIVAL_CAST.ampharos,
+    tmshop: { species: 'Kecleon', dexNo: 352 },
+    kecleon: { species: 'Kecleon', dexNo: 352 },
+    latios: { species: 'Latios', dexNo: 381 },
+    latias: { species: 'Latias', dexNo: 380 },
+} as const satisfies Record<string, SceneCastMember>;
+export type Act4BankId = keyof typeof ACT4_FESTIVAL_BANK;
+
+/** Off the ground on purpose (`StageFooting` 'air'): Nib floats over the gang, as it does in the square. */
+export const ACT4_FESTIVAL_FLOATERS: readonly Act4BankId[] = ['nib'];
+
+const A2 = ACT2_FESTIVAL_MARKS;
+/**
+ * Where everyone stands, as offsets from the pond station (Whiscash at the
+ * pier's end). Every walker takes one of A2-4b's marks, which
+ * `landing-cutscene-ground.spec.ts` proves are ground from every arrival:
+ * the gang and Tyranitar on the west bank, Ampharos at the pier's foot, the
+ * Kecleon brothers and the two Lati on the east bank, the pair on the pier.
+ */
+export const ACT4_FESTIVAL_MARKS: Readonly<Record<Act4BankId | 'hero' | 'partner' | 'celebi', StagePoint>> = {
+    sableye: A2.smeargle,
+    bidoof: A2.sudowoodo,
+    zangoose: A2.chansey,
+    // Over the gang, between Bidoof and Zangoose.
+    nib: { x: -116, y: -90 },
+    tyranitar: A2.kangaskhan,
+    ogerpon: A2.persian,
+    ampharos: A2.marowak,
+    tmshop: A2.tmshop,
+    kecleon: A2.pachirisu,
+    latios: A2.wobbuffet,
+    latias: A2.munchlax,
+    hero: A2.hero,
+    partner: A2.partner,
+    celebi: A2.celebi,
+};
+
+/** The TM shop's brother wears his purple coat here too (`square-stations.ts` `npcVariant`). */
+const TMSHOP_COAT: SpriteVariant = { variantId: '0001' };
+
+/** Who can be turned and reacted over: the bank, the pair, and Whiscash (his station keeper). */
+export type Act4Actor = Act4BankId | 'whiscash' | 'hero' | 'partner';
+
+/**
+ * One lantern the narrator describes, and who sets it on the water. With
+ * two or more holders it is ONE lantern carried between them, unless its
+ * `kind` is `tied` (one each, side by side, drifting together) or `bump`
+ * (one each, drifting into each other). `blank` is white paper; `bright`
+ * the brightest on the water (the Partner's full lantern).
+ */
+export interface Act4Lantern {
+    by: readonly Act4Actor[];
+    kind?: 'blank' | 'bright' | 'tied' | 'bump';
+}
+
+/** A reaction as a beat plays: a turn (to the pond, the hero or the Partner), a glyph, and a hop. */
+export interface Act4Reaction {
+    who: Act4Actor;
+    glyph: string;
+    face?: 'pond' | 'hero' | 'partner';
+    hop?: true;
+}
+
+/** One stretch of the scene: its lines, the lanterns set as it begins, who reacts, and where the camera looks. */
+export interface Act4FestivalBeat {
+    id: string;
+    lines: readonly SceneLine[];
+    lanterns?: readonly Act4Lantern[];
+    react?: readonly Act4Reaction[];
+    view?: 'bank' | 'pier';
+}
+
 const whiscash = sceneLine('whiscash');
 const bidoof = sceneLine('bidoof');
 const sableye = sceneLine('sableye');
@@ -38,7 +160,6 @@ const ampharos = sceneLine('ampharos');
 const partner = sceneLine('partner');
 const hero = sceneLine('hero');
 const narrator = sceneLine('narrator');
-
 
 export const ACT4_FESTIVAL_LINES = {
     open: [narrator('story.act4.festival.open.1'), whiscash('story.act4.festival.whiscash.1', 'Happy')],
@@ -87,46 +208,388 @@ export interface Act4FestivalMemory {
     ribbon: boolean;
 }
 
-function linesFor(ctx: Act2LandingContext): (table: readonly SceneLine[]) => StoryLine[] {
-    return castLines(ctx.script, ACT4_FESTIVAL_CAST, ctx.speciesName);
+/** The glyph the oath runs along the row. */
+export const ACT4_OATH_GLYPH = '♪';
+/** How far apart, along the row, each glyph of the oath pops (0 under reduced motion: all at once). */
+const OATH_STAGGER_MS = 90;
+
+/** The camera's two looks, as in A2-4b: the bank's crowd, and the pier's end. */
+const BANK_VIEW_DY = -48;
+const PIER_VIEW_DY = -16;
+
+/** Who is on the bank for this save: Bidoof and the two Lati only when their choice was made. */
+export function act4FestivalBank(memory: Act4FestivalMemory): Act4BankId[] {
+    return (Object.keys(ACT4_FESTIVAL_BANK) as Act4BankId[]).filter(id =>
+        id === 'bidoof' ? memory.savings !== null : id === 'latias' || id === 'latios' ? memory.latias !== null : true,
+    );
 }
 
-/** The lines this save hears, in order (pure: the scene and the spec read the same list). */
-export function act4FestivalScript(memory: Act4FestivalMemory): (readonly SceneLine[])[] {
+/**
+ * The scene, beat by beat, for this save (pure: the scene and the spec read
+ * the same list). Celebi's beat (`celebi`) is played by its own code: it
+ * comes and goes. The oath and the close are the last two.
+ */
+export function act4FestivalBeats(memory: Act4FestivalMemory): Act4FestivalBeat[] {
     const L = ACT4_FESTIVAL_LINES;
-    return [
-        memory.savings === 'take' ? L.bidoofTake : memory.savings === 'refuse' ? L.bidoofRefuse : [],
-        L.town,
-        memory.kecleonDinner ? L.kecleonDinner : L.kecleonApart,
-        memory.latias === 'stay' ? L.latiasStay : memory.latias === 'come' ? L.latiasCome : [],
-        L.guests,
-        memory.celebiMet ? L.celebi : [],
-        L.jirachi,
-        memory.lantern ? L[memory.lantern] : L.fit,
-        memory.ribbon ? L.ribbon : [],
-        L.hero,
-    ].filter(block => block.length > 0);
+    const beats: (Act4FestivalBeat | null)[] = [
+        { id: 'open', lines: L.open, react: [{ who: 'whiscash', glyph: '♪', face: 'hero' }] },
+        memory.savings === 'take'
+            ? { id: 'bidoof', lines: L.bidoofTake, lanterns: [{ by: ['bidoof'] }], react: [{ who: 'bidoof', glyph: '♪', face: 'hero', hop: true }] }
+            : memory.savings === 'refuse'
+              ? {
+                    id: 'bidoof',
+                    lines: L.bidoofRefuse,
+                    lanterns: [{ by: ['bidoof', 'sableye', 'zangoose', 'nib'] }],
+                    react: [
+                        { who: 'bidoof', glyph: '!', face: 'hero', hop: true },
+                        { who: 'sableye', glyph: '♪', face: 'pond' },
+                    ],
+                }
+              : null,
+        { id: 'tyranitar', lines: [L.town[0]], lanterns: [{ by: ['tyranitar'] }], react: [{ who: 'tyranitar', glyph: '…', face: 'pond' }] },
+        { id: 'zangoose', lines: [L.town[1]], lanterns: [{ by: ['zangoose'] }], react: [{ who: 'zangoose', glyph: '♪', face: 'pond' }] },
+        {
+            id: 'rascal',
+            lines: [L.town[2], L.town[3]],
+            lanterns: [{ by: ['nib'], kind: 'blank' }],
+            react: [
+                { who: 'nib', glyph: '…', face: 'pond' },
+                { who: 'sableye', glyph: '…', face: 'hero' },
+            ],
+        },
+        { id: 'whiscash', lines: [L.town[4]], lanterns: [{ by: ['whiscash'] }], react: [{ who: 'whiscash', glyph: '♪', face: 'pond' }] },
+        memory.kecleonDinner
+            ? {
+                  id: 'kecleon',
+                  lines: L.kecleonDinner,
+                  lanterns: [{ by: ['tmshop', 'kecleon'] }],
+                  react: [
+                      { who: 'tmshop', glyph: '♪', face: 'pond' },
+                      { who: 'kecleon', glyph: '♪', face: 'pond' },
+                  ],
+              }
+            : {
+                  id: 'kecleon',
+                  lines: L.kecleonApart,
+                  lanterns: [{ by: ['tmshop', 'kecleon'], kind: 'bump' }],
+                  react: [
+                      { who: 'tmshop', glyph: '…', face: 'pond' },
+                      { who: 'kecleon', glyph: '…', face: 'pond' },
+                  ],
+              },
+        memory.latias === null
+            ? null
+            : {
+                  id: 'latias',
+                  lines: memory.latias === 'stay' ? L.latiasStay : L.latiasCome,
+                  lanterns: [{ by: ['latios', 'latias'], ...(memory.latias === 'stay' ? { kind: 'tied' as const } : {}) }],
+                  react: [
+                      { who: 'latios', glyph: '♪', face: 'pond' },
+                      { who: 'latias', glyph: '♪', face: 'pond' },
+                  ],
+              },
+        {
+            id: 'ogerpon',
+            lines: [L.guests[0], L.guests[1]],
+            lanterns: [{ by: ['ogerpon'] }],
+            react: [{ who: 'ogerpon', glyph: '!', face: 'hero', hop: true }],
+        },
+        { id: 'lanturn', lines: [L.guests[2]] },
+        memory.celebiMet ? { id: 'celebi', lines: L.celebi } : null,
+        {
+            id: 'jirachi',
+            view: 'pier',
+            lines: L.jirachi,
+            lanterns: [{ by: ['partner'], kind: 'blank' }],
+            react: [{ who: 'partner', glyph: '…', face: 'pond' }],
+        },
+        {
+            id: 'lantern',
+            lines: memory.lantern ? L[memory.lantern] : L.fit,
+            lanterns: [{ by: ['partner'], kind: 'bright' }],
+            react: [{ who: 'partner', glyph: '♪', face: 'hero' }],
+        },
+        memory.ribbon ? { id: 'ribbon', lines: L.ribbon } : null,
+        {
+            id: 'hero',
+            lines: L.hero,
+            lanterns: [{ by: ['hero'] }],
+            react: [{ who: 'partner', glyph: '…', face: 'hero' }],
+        },
+        { id: 'oath', view: 'bank', lines: L.oath, react: [{ who: 'ampharos', glyph: '…', face: 'hero' }] },
+        { id: 'close', lines: L.close },
+    ];
+    return beats.filter((beat): beat is Act4FestivalBeat => beat !== null);
 }
+
+/** The lines this save hears, in order. */
+export function act4FestivalScript(memory: Act4FestivalMemory): (readonly SceneLine[])[] {
+    return act4FestivalBeats(memory).map(beat => beat.lines);
+}
+
+/** How many lanterns this save sets on the water (the light reaches its level at the last). */
+export function act4LanternCount(memory: Act4FestivalMemory): number {
+    return act4FestivalBeats(memory)
+        .flatMap(beat => beat.lanterns ?? [])
+        .reduce((sum, lantern) => sum + (lantern.kind === 'tied' || lantern.kind === 'bump' ? lantern.by.length : 1), 0);
+}
+
+/**
+ * Where a lantern goes on the water. The bank's are set below their
+ * holders (`bankLantern`; one carried between several from below their
+ * middle). Whiscash's goes in off the pier's end, at his side; the hero's
+ * straight off its end; the Partner's either side of it, as Jirachi's and
+ * the Partner's blank ones did in A2-4b (`festivalLantern`).
+ */
+export function act4Lantern(lantern: Act4Lantern, at: (who: Act4Actor) => StagePoint, pond: StagePoint, index = 0): LanternLaunch[] {
+    const [first] = lantern.by;
+    if (first === 'whiscash') return [{ x: pond.x + 30, y: pond.y + 6, drift: { x: 8, y: 30 } }];
+    if (first === 'hero') return [{ x: pond.x, y: pond.y + 16, drift: { x: 0, y: 40 } }];
+    if (first === 'partner') {
+        return lantern.kind === 'blank'
+            ? [festivalLantern('jirachi', pond, pond)]
+            : [{ ...festivalLantern('partner', pond, pond), blank: false, bright: lantern.kind === 'bright' }];
+    }
+    const points = lantern.by.map(at);
+    const middle = { x: points.reduce((sum, p) => sum + p.x, 0) / points.length, y: points.reduce((sum, p) => sum + p.y, 0) / points.length };
+    const width = LANTERN.radius * 2;
+    switch (lantern.kind) {
+        case 'tied': {
+            // Side by side, a paper's width apart, drifting as one.
+            const base = bankLantern(middle, pond, index);
+            return points.map((_, i) => ({ ...base, x: base.x + (i - (points.length - 1) / 2) * (width + 1) }));
+        }
+        case 'bump':
+            // One each, from below each holder, drifting until their paper touches.
+            return points.map((point, i) => {
+                const set = bankLantern(point, pond, index + i);
+                const restX = middle.x + (i - (points.length - 1) / 2) * width;
+                return { ...set, drift: { x: restX - set.x, y: set.drift!.y } };
+            });
+        default:
+            return [{ ...bankLantern(middle, pond, index), ...(lantern.kind === 'blank' ? { blank: true } : {}) }];
+    }
+}
+
+/**
+ * What the festival asks of its cast (`CutsceneStage.ensureLoaded`): Idle,
+ * with Walk as `setIdle`'s fallback, for everyone on stage this save; `Hop`
+ * for those who hop (its fallback, Idle, is already in); Celebi only when it
+ * will appear.
+ */
+export function act4FestivalAnimations(script: StoryScript, memory: Act4FestivalMemory): CutsceneAnimationDecl {
+    const bank = act4FestivalBank(memory);
+    const hoppers = new Set<string>(
+        act4FestivalBeats(memory)
+            .flatMap(beat => beat.react ?? [])
+            .filter(reaction => reaction.hop && (bank as string[]).includes(reaction.who))
+            .map(reaction => ACT4_FESTIVAL_BANK[reaction.who as Act4BankId].species),
+    );
+    const species = new Set<string>([
+        ...bank.map(id => ACT4_FESTIVAL_BANK[id].species),
+        script.cast.hero.species,
+        script.cast.partner.species,
+        ...(memory.celebiMet ? [ACT4_FESTIVAL_CAST.celebi.species] : []),
+    ]);
+    return [...species].map(name => ({
+        species: name,
+        animations: hoppers.has(name) ? [...CUTSCENE_WALK_ANIMATIONS, FESTIVAL_HOP] : CUTSCENE_WALK_ANIMATIONS,
+    }));
+}
+
+const mark = (pond: StagePoint, offset: StagePoint): StagePoint => ({ x: pond.x + offset.x, y: pond.y + offset.y });
+
+/** Who is on stage, by id. */
+type Staged = Map<Act4BankId | 'hero' | 'partner', StageActor>;
 
 /** The scene, at the pond, at night. */
 export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4FestivalMemory): Promise<void> {
-    const say = linesFor(ctx);
-    const L = ACT4_FESTIVAL_LINES;
+    const say = castLines(ctx.script, ACT4_FESTIVAL_CAST, ctx.speciesName);
     const still = ctx.reducedMotion();
-    const light = lightScene(ctx.scene, 'night', { reducedMotion: still });
-    const pond = ctx.stationAt('pond') ?? { x: ctx.playerSprite.x, y: ctx.playerSprite.y - 40 };
+    const camera = ctx.scene.cameras.main;
+    const pond = ctx.stationAt('pond') ?? { x: ctx.playerSprite.x, y: ctx.playerSprite.y + 40 };
+    const { stage, director } = ctx;
+    const staged: Staged = new Map();
+
+    /** Camera moves are 0ms under reduced motion: a cut. */
+    const look = async (point: StagePoint, ms: number): Promise<void> => {
+        if (still) {
+            camera.stopFollow();
+            camera.centerOn(point.x, point.y);
+            return;
+        }
+        await bounded(director.panTo(point, ms));
+    };
+    const pointOf = (who: Act4Actor): StagePoint =>
+        who === 'whiscash' ? pond : (staged.get(who)?.sprite ?? mark(pond, ACT4_FESTIVAL_MARKS[who]));
+    const turn = (who: Act4Actor, toward: StagePoint): void => {
+        if (who === 'whiscash') ctx.faceStation?.('pond', toward);
+        else staged.get(who)?.faceToward(toward);
+    };
+    const emote = (who: Act4Actor, glyph: string): void => {
+        const target = who === 'whiscash' ? pond : staged.get(who)?.sprite;
+        if (target) void bounded(director.emote(target, glyph));
+    };
+    const hop = (actor: StageActor | undefined): void => {
+        if (!actor || still) return;
+        actor.driver.playNamed(FESTIVAL_HOP, actor.direction);
+        actor.sprite.once?.('animationcomplete', () => {
+            if (actor.sprite.active) actor.driver.setIdle(actor.direction);
+        });
+    };
+    const react = (reaction: Act4Reaction): void => {
+        if (reaction.face) {
+            const toward = reaction.face === 'pond' ? pond : pointOf(reaction.face);
+            turn(reaction.who, toward);
+        }
+        emote(reaction.who, reaction.glyph);
+        if (reaction.hop && reaction.who !== 'whiscash') hop(staged.get(reaction.who));
+    };
+
+    let faded = false;
+    let light: { destroy(): void } | null = null;
+    let water: LanternWater | null = null;
     ctx.playNightTheme?.();
-    let lanterns: { destroy(): void } | null = null;
     try {
-        await ctx.say(say(L.open));
-        lanterns = floatLanterns(ctx.scene, { x: pond.x, y: pond.y + 10 }, { count: 14, spreadPx: 160, reducedMotion: still });
-        for (const block of act4FestivalScript(memory)) await ctx.say(say(block));
-        await ctx.say(say(L.oath));
-        await ctx.say(say(L.close));
+        // Dip to black, and set the scene at the pier.
+        if (!still && ctx.fadeOut) {
+            await bounded(ctx.fadeOut(500));
+            faded = true;
+        }
+        light = lightScene(ctx.scene, 'night', { reducedMotion: still });
+        ctx.setPlayerVisible?.(false);
+        await bounded(stageCast(ctx, pond, act4FestivalBank(memory), staged));
+        const bank = mark(pond, { x: 0, y: BANK_VIEW_DY });
+        camera.stopFollow();
+        camera.centerOn(bank.x, bank.y);
+        if (faded) camera.fadeIn(700, 0, 0, 0);
+        water = setLanterns(ctx.scene, {
+            pond: { x: pond.x, y: pond.y - 8, radiusX: 170, radiusY: 46 },
+            expected: act4LanternCount(memory),
+            reducedMotion: still,
+        });
+
+        let launched = 0;
+        for (const beat of act4FestivalBeats(memory)) {
+            if (beat.view === 'pier') await look(mark(pond, { x: 0, y: PIER_VIEW_DY }), 900);
+            if (beat.view === 'bank') await look(bank, 900);
+            if (beat.id === 'celebi') {
+                await playCelebi(ctx, pond, staged, still, say, beat.lines);
+                continue;
+            }
+            const lanterns = (beat.lanterns ?? []).flatMap(lantern => {
+                const set = act4Lantern(lantern, pointOf, pond, launched);
+                launched += set.length;
+                return set;
+            });
+            if (lanterns.length > 0) void bounded(water.launch(lanterns, { staggerMs: 300 }));
+            for (const reaction of beat.react ?? []) react(reaction);
+            if (beat.id === 'oath') {
+                // Ampharos at the water's edge with the guild's lamp, then the town together.
+                await ctx.say(say([beat.lines[0]]));
+                oathRow(ctx, pond, staged, still);
+                await ctx.say(say(beat.lines.slice(1)));
+            } else if (beat.id === 'close') {
+                await ctx.say(say([beat.lines[0]]));
+                const partnerActor = staged.get('partner');
+                const heroActor = staged.get('hero');
+                if (partnerActor && heroActor) {
+                    partnerActor.faceToward(heroActor.sprite);
+                    heroActor.faceToward(partnerActor.sprite);
+                }
+                await ctx.say(say(beat.lines.slice(1)));
+            } else {
+                await ctx.say(say(beat.lines));
+            }
+        }
+        if (faded) await bounded(ctx.fadeOut!(900));
     } finally {
-        lanterns?.destroy();
-        light.destroy();
+        water?.destroy();
+        light?.destroy();
+        stage.destroyAll();
+        ctx.faceStation?.('pond', null);
+        ctx.setPlayerVisible?.(true);
         ctx.restoreTheme?.();
         ctx.restoreCamera();
+        if (faded) camera.fadeIn(700, 0, 0, 0);
+    }
+}
+
+/** The Lamp oath: everyone on stage turns to the pond, Whiscash to the row, and a glyph runs along it, west to east. */
+function oathRow(ctx: Act2LandingContext, pond: StagePoint, staged: Staged, still: boolean): void {
+    const row = [...staged.values()].sort((a, b) => a.sprite.x - b.sprite.x);
+    for (const actor of row) actor.faceToward(pond);
+    const heroActor = staged.get('hero');
+    if (heroActor) ctx.faceStation?.('pond', heroActor.sprite);
+    const pop = async (target: { x: number; y: number }, i: number): Promise<void> => {
+        if (!still && i > 0) await ctx.director.wait(i * OATH_STAGGER_MS);
+        await ctx.director.emote(target, ACT4_OATH_GLYPH);
+    };
+    for (const [i, actor] of row.entries()) void bounded(pop(actor.sprite, i));
+    void bounded(pop(pond, row.length));
+}
+
+/** Everyone on stage at once, each load in parallel; a sprite that will not load leaves its line to the box. */
+async function stageCast(
+    ctx: Act2LandingContext,
+    pond: StagePoint,
+    bank: readonly Act4BankId[],
+    staged: Staged,
+): Promise<void> {
+    const { stage, script } = ctx;
+    const at = (who: keyof typeof ACT4_FESTIVAL_MARKS) => mark(pond, ACT4_FESTIVAL_MARKS[who]);
+    const crowd = bank.map(async id => {
+        const floats = ACT4_FESTIVAL_FLOATERS.includes(id);
+        const actor = await stage.spawn(ACT4_FESTIVAL_BANK[id].species, at(id), {
+            facing: 'down',
+            ...(id === 'tmshop' ? { variant: TMSHOP_COAT } : {}),
+            ...(floats ? { depth: 41, footing: 'air' as const } : {}),
+        });
+        if (actor) {
+            actor.faceToward(pond);
+            staged.set(id, actor);
+        }
+    });
+    const pair = (async () => {
+        const heroActor = await stage.spawn(script.cast.hero.species, at('hero'), {
+            facing: 'down',
+            variant: spriteVariantFor(script.cast.hero),
+        });
+        if (heroActor) staged.set('hero', heroActor);
+        const partnerActor = await stage.spawn(script.cast.partner.species, at('partner'), {
+            facing: 'down',
+            variant: spriteVariantFor(script.cast.partner),
+        });
+        if (partnerActor) staged.set('partner', partnerActor);
+    })();
+    await Promise.all([...crowd, pair]);
+}
+
+/** Celebi: a giggle from nowhere, then at the pond's far edge for its lines, and gone before the scene moves on. */
+async function playCelebi(
+    ctx: Act2LandingContext,
+    pond: StagePoint,
+    staged: Staged,
+    still: boolean,
+    say: (table: readonly SceneLine[]) => StoryLine[],
+    lines: readonly SceneLine[],
+): Promise<void> {
+    const spot = mark(pond, ACT4_FESTIVAL_MARKS.celebi);
+    const partnerActor = staged.get('partner');
+    partnerActor?.faceToward(spot);
+    if (partnerActor) void bounded(ctx.director.emote(partnerActor.sprite, '?'));
+    await ctx.say(say([lines[0]]));
+    const celebiActor = await bounded(
+        ctx.stage.spawn(ACT4_FESTIVAL_CAST.celebi.species, spot, { facing: 'right', depth: 41, footing: 'air' }),
+    );
+    if (celebiActor && !still) {
+        celebiActor.setAlpha(0);
+        await bounded(celebiActor.fadeTo(1, 500));
+    }
+    await ctx.say(say(lines.slice(1)));
+    if (celebiActor) {
+        if (still) celebiActor.setAlpha(0);
+        else await bounded(celebiActor.fadeTo(0, 600));
+        ctx.stage.remove(celebiActor);
     }
 }

@@ -26,7 +26,7 @@ import {
     v4Stations,
 } from './square-v4-layout';
 import type { SquareV4Contract } from './square-v4-contract';
-import { contractTownsfolk, v5Colliders, v5Descriptor } from './square-v5-layout';
+import { contractTownsfolk, v5Colliders, v5Descriptor, v5Stations } from './square-v5-layout';
 import type { SquareV5Contract } from './square-v5-contract';
 import type { SquareV5Atlas } from './square-v5-atlas';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
@@ -213,9 +213,11 @@ export function squareV5Layout(
     url: (path: string) => string,
     atlas: SquareV5Atlas | null = null,
 ): SquareLayout {
-    // The counter fronts the contract's colliders miss (`v5Colliders`), on
-    // every reader of the layout's contract: the physics' map, the cast's ground.
-    const ground: SquareV5Contract = { ...contract, colliders: v5Colliders(contract) };
+    // The counter fronts the contract's colliders miss (`v5Colliders`) and
+    // the stations the app stands elsewhere (`v5Stations`: the Kecleon
+    // brothers' pixel), on every reader of the layout's contract: the
+    // physics' map, the stations, presence, the cast's ground.
+    const ground: SquareV5Contract = { ...contract, colliders: v5Colliders(contract), stations: v5Stations(contract) };
     const v4 = squareV4Layout(ground, url);
     const descriptor = v5Descriptor(ground, v4.roads, url);
     return {
