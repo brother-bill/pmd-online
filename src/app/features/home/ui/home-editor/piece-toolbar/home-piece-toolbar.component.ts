@@ -12,6 +12,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
+import { Directionality } from '@angular/cdk/bidi';
 import { LibGameActionBarComponent, LibGameActionBarItemDirective, type LibGameActionBarPoint } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -57,9 +58,14 @@ export function pieceToolbarLocalPoint(
  *   or puts the piece in hand back, and is consumed here, so the surface
  *   behind does not close as well.
  *
- * No pad here (the bar's `gamepad` stays off): the keyboard and pad half
- * is its own ticket, and the editor's footer and keys still do everything.
- * No UI state lives here either: every press is `HomePieceToolbarService.run`.
+ * - **The pad** is the docked editor's, never the bar's own (its `gamepad`
+ *   stays off): the editor is the one input owner, so this hands the bar's
+ *   host API (`step`, `activateFocused`) to `HomePieceToolbarService` while
+ *   the bar is drawn, and the editor's left/right, A and B reach it there.
+ *   Keyboard arrows inside the bar are the bar's roving focus, which
+ *   consumes them, so the editor never moves the cursor on them too.
+ *
+ * No UI state lives here: every press is `HomePieceToolbarService.run`.
  */
 @Component({
     selector: 'app-home-piece-toolbar',
@@ -129,6 +135,7 @@ export class HomePieceToolbarComponent {
     private readonly trans = inject(TranslationService);
     private readonly host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly injector = inject(Injector);
+    private readonly dir = inject(Directionality, { optional: true });
     private readonly bar = viewChild(LibGameActionBarComponent);
 
     /** Focus has been inside the bar since it last went: when it goes, focus goes back to the room. */
@@ -156,6 +163,17 @@ export class HomePieceToolbarComponent {
     });
 
     constructor() {
+        // The drawn bar's host API, for the pad the docked editor reads.
+        effect(onCleanup => {
+            const bar = this.bar();
+            if (!bar) return;
+            const detach = this.toolbar.attachHost({
+                // Visual left/right: in RTL the next item is to the left.
+                step: direction => bar.step(this.dir?.value === 'rtl' ? -direction : direction),
+                activate: () => bar.activateFocused(),
+            });
+            onCleanup(detach);
+        });
         let seen = untracked(this.toolbar.focusRequest);
         effect(() => {
             const seq = this.toolbar.focusRequest();

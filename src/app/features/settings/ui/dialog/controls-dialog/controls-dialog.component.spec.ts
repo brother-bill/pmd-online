@@ -812,7 +812,7 @@ describe('ControlsDialogComponent', () => {
             // … as is a pad button the editor holds; a free key goes straight in.
             h.pad(LibGamepadButton.A);
             expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual([]);
-            expect(h.notice()).toContain(enText('story.controls.action.homeConfirm'));
+            expect(h.notice()).toContain(enText('story.controls.action.homeSelectPlace'));
             h.press('k');
             expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual(['k']);
         });

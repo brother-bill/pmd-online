@@ -188,6 +188,35 @@ describe('HomePieceToolbarComponent (#4474)', () => {
         expect(document.activeElement).toBe(ui.button('move'));
     });
 
+    it('hands its host to the service while drawn, so the editor\'s pad steps and presses it; nothing once it goes', async () => {
+        const ui = setup();
+        expect(ui.toolbar.step(1), 'no bar drawn').toBe(false);
+        selected(ui);
+        await ui.render();
+        ui.toolbar.requestFocus();
+        await ui.render();
+        await ui.render();
+        expect(document.activeElement).toBe(ui.button('move'));
+        // Right one item, wrapping back round from the last; left again.
+        expect(ui.toolbar.step(1)).toBe(true);
+        expect(document.activeElement).toBe(ui.button('rotate'));
+        expect(ui.toolbar.step(-1)).toBe(true);
+        expect(ui.toolbar.step(-1)).toBe(true);
+        expect(document.activeElement).toBe(ui.buttons().at(-1));
+        expect(ui.toolbar.step(1)).toBe(true);
+        expect(document.activeElement).toBe(ui.button('move'));
+        // A presses the focused item: Move's one store verb.
+        expect(ui.toolbar.activate()).toBe(true);
+        await ui.render();
+        expect(ui.store.lift).toHaveBeenCalledOnce();
+        // The bar goes: the host goes with it.
+        ui.store.pieceMenu.set(null);
+        await ui.render();
+        expect(ui.bar()).toBeNull();
+        expect(ui.toolbar.step(1)).toBe(false);
+        expect(ui.toolbar.activate()).toBe(false);
+    });
+
     it('Escape closes the menu over a piece and is the bar\'s alone; the room takes focus back', async () => {
         const ui = setup();
         selected(ui);

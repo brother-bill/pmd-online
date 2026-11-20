@@ -34,6 +34,18 @@ export interface PieceToolbarAnchor {
 }
 
 /**
+ * The drawn bar's host API (ngx-ui's `lib-game-action-bar`), handed in by
+ * the component that draws it, so the docked editor can drive it from the
+ * pad it already reads (`HomeEditorComponent.dispatch`).
+ */
+export interface PieceToolbarHost {
+    /** One enabled item to the visual left (-1) or right (1), wrapping. False with none. */
+    step(direction: -1 | 1): boolean;
+    /** Press the item that holds the bar's Tab stop. False with none, or a disabled one. */
+    activate(): boolean;
+}
+
+/**
  * The piece toolbar's state (#4474): which bar is up, what is on it, and
  * the one route from a button to the editor. No UI here; the 2D and 3D
  * views draw it from these signals, so a button can do nothing that the
@@ -45,8 +57,10 @@ export interface PieceToolbarAnchor {
  * - 'carrying': a piece is in hand, from the palette or lifted.
  * - null: neither, or the editor is closed. No bar.
  *
- * The views publish two things into it: where the piece is on screen (the
- * anchor) and when the bar should take focus (the focus request).
+ * The views publish three things into it: that they draw a bar at all
+ * (`attachView`), where the piece is on screen (the anchor) and when the bar
+ * should take focus (the focus request). The component that draws the bar
+ * hands in its host API (`attachHost`), which is how the pad reaches it.
  */
 @Injectable({ providedIn: 'root' })
 export class HomePieceToolbarService {
@@ -88,6 +102,65 @@ export class HomePieceToolbarService {
     private readonly _focusRequest = signal(0);
     /** Bumped each time the bar should take focus; a view focuses its first button on a change. */
     readonly focusRequest = this._focusRequest.asReadonly();
+
+    private readonly _views = signal(0);
+    /**
+     * A view that publishes the anchor is up (the 3D room), so a bar opened
+     * now is one the player sees. Where none is (the 2D room, the Yard over
+     * the camp), Enter and A keep lifting directly.
+     */
+    readonly drawable = computed(() => this._views() > 0);
+
+    /** The piece menu's bar is open where the player can see it: B closes it, the pad drives it. */
+    readonly menuShown = computed(() => this.mode() === 'selected' && this.drawable());
+
+    private host: PieceToolbarHost | null = null;
+
+    /** A view that draws the bar is up; call the returned function as it goes. */
+    attachView(): () => void {
+        this._views.update(count => count + 1);
+        let attached = true;
+        return () => {
+            if (!attached) return;
+            attached = false;
+            this._views.update(count => count - 1);
+        };
+    }
+
+    /** The drawn bar's host API, while it is drawn; call the returned function as it goes. */
+    attachHost(host: PieceToolbarHost): () => void {
+        this.host = host;
+        return () => {
+            if (this.host === host) this.host = null;
+        };
+    }
+
+    /** The pad's left/right on the bar. False when no bar is drawn, or nothing on it is enabled. */
+    step(direction: -1 | 1): boolean {
+        return this.host?.step(direction) ?? false;
+    }
+
+    /** The pad's A on the bar: the focused item. False when no bar is drawn, or it is disabled. */
+    activate(): boolean {
+        return this.host?.activate() ?? false;
+    }
+
+    /**
+     * Back (B, Escape) one layer (#4474): the shown menu closes, else the
+     * piece in hand goes back (a lifted one to its own cell). False when
+     * neither was up, so the caller does what back did before the bar.
+     */
+    backOut(): boolean {
+        if (this.menuShown()) {
+            this.store.closePieceMenu();
+            return true;
+        }
+        if (this.store.heldFurnitureId()) {
+            this.store.cancelHeld();
+            return true;
+        }
+        return false;
+    }
 
     /** A view says where the piece is on screen (client px), or null when it cannot. */
     setAnchor(anchor: PieceToolbarAnchor | null): void {
