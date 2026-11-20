@@ -320,6 +320,28 @@ export const HOME_3D = {
              */
             frameLight: { strength: 0.32, moonStrength: 0.12, face: 0.3, lip: 0.22 },
         },
+        /**
+         * The way out (owner 2026-11-20: "I can't tell where the door to the
+         * house is when im indoors"), on the door cell (`roomDoor`, where
+         * [E] Leave fires) and never inside the floor. The front `lip` breaks
+         * there, as the 2D room's does, between two `jamb` stubs in the
+         * beam's wood, cut a little above the lip like the walls they stand
+         * for; a light `threshold` fills the gap, and outside it a `step`
+         * down off the slab carries a doormat (`mat`, a coir field inside a
+         * darker `border`). A small `lantern` on the right jamb is dark by
+         * day and glows by night, and a soft `spill` of light fans in from
+         * the opening over the door cell, `w` × `d` cells, its brightest at
+         * the front edge: daylight by day, the lantern's warmer and brighter
+         * by night.
+         */
+        door: {
+            jamb: { w: 0.06, h: 0.26 },
+            threshold: { h: 0.03, colour: 0xb07a48 },
+            step: { depth: 0.14, drop: 0.05, colour: 0x8a5a34 },
+            mat: { w: 0.36, d: 0.1, h: 0.012, border: 0.016, colour: 0xb5834a, borderColour: 0x6e4426 },
+            lantern: { size: 0.06, h: 0.07, glass: 0x5a4a32, glow: 0xffc070 },
+            spill: { w: 2, d: 1.6, dayColour: 0xfff0c8, dayAlpha: 0.2, nightColour: 0xffb860, nightAlpha: 0.34 },
+        },
     },
     /**
      * The chunk's budget: three, the shared lib and this view. 157 KB since
@@ -330,7 +352,9 @@ export const HOME_3D = {
      * (2026-11-19): 160,997 B. 159 KB since box sides and backs follow the
      * art's own silhouette and edge colors (2026-11-20): 161,782 B before,
      * 161,912 B after, with the atlas itself composed in the shared
-     * `home-draw/box-views.ts` beside the 2D box views.
+     * `home-draw/box-views.ts` beside the 2D box views. 160 KB since the
+     * room's doorway (2026-11-20): 162,112 B before, 162,769 B after, which
+     * left 47 B under 159.
      */
-    maxGzipBytes: 159 * 1024,
+    maxGzipBytes: 160 * 1024,
 } as const;

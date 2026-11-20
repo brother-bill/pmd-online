@@ -88,14 +88,17 @@ export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
 /**
  * What a section says above its rows, where a surface has more to it than
  * its bindable keys: the home editor's loop in one sentence and its touch
- * route, and the 3D view's pointer and touch gestures. These used to be
+ * route, and the 3D view's pointer and touch gestures (and, on a yard over
+ * the camp, its turns). These used to be
  * printed on the editor itself (owner playtest 2026-10-07: "the home editor
  * is already overwhelming"); the editor's "Controls" button opens this
  * dialog at the section.
  */
 export const GROUP_INTRO_KEYS: Readonly<Partial<Record<InputActionGroupId, readonly string[]>>> = {
     homeEditor: ['story.home.editor.how', 'story.controls.intro.homeTouch'],
-    home3d: ['story.controls.intro.home3d'],
+    // The second line: the camp's turns, live beside the docked editor once
+    // the yard is drawn on the 3D camp (doc 77 §2.3).
+    home3d: ['story.controls.intro.home3d', 'story.controls.intro.home3dCampTurn'],
     camp3d: ['story.controls.intro.camp3d'],
 };
 

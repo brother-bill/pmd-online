@@ -22,7 +22,7 @@ import type { PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dTurnaroundArt } from './home-3d-art';
 import { Home3dStrips } from './home-3d-strip';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
-import { home3dModelKey, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
+import { home3dModelKey, home3dSeat, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
 import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
 import { Home3dHouseFacade, type Home3dHouseLook } from './home-3d-house';
 import { home3dFloorOcclusion, home3dOcclusionTexture, home3dWallOcclusion } from './home-3d-surfaces';
@@ -667,6 +667,23 @@ export class Home3dRoom {
             this.models.set(key, visual);
             void this.askModel(key, visual, source);
         }
+        this.seatSurfaceModels();
+    }
+
+    /**
+     * Every surface piece's model onto the top of the model it stands on
+     * (a candle on its table), wherever that top came out once the host
+     * was scaled to its footprint. Run whenever a model lands or leaves.
+     */
+    private seatSurfaceModels(): void {
+        for (const visual of this.models.values()) {
+            const host = visual.spot.on;
+            if (host === undefined || !visual.holder) continue;
+            let under: THREE.Group | null = null;
+            for (const other of this.models.values()) if (other.spot.instanceId === host && other.holder) under = other.holder;
+            const seat = home3dSeat(visual.spot, under);
+            visual.holder.position.set(seat.x, seat.y, seat.z);
+        }
     }
 
     /**
@@ -717,6 +734,7 @@ export class Home3dRoom {
                 visual.model = model;
                 this.group.add(holder);
                 this.showModel(spot.instanceId);
+                this.seatSurfaceModels();
             },
             () => undefined,
         );
