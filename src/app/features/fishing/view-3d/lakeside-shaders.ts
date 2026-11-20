@@ -81,6 +81,8 @@ uniform vec3 uShallow;
 uniform vec3 uFoam;
 uniform float uShininess;
 uniform float uSpecular;
+uniform float uSpecularFloor;
+uniform float uSpecularMax;
 uniform float uRipple;
 uniform float uFogNear;
 uniform float uFogFar;
@@ -121,7 +123,13 @@ void main() {
 #endif
     refl = mix(refl, uBank, (1.0 - smoothstep(0.015, 0.075, r.y)) * 0.8);
     vec3 col = mix(body, refl, fres * 0.85);
-    col += uLightColor * pow(max(dot(r, uLightDir), 0.0), uShininess) * uSpecular;
+    // The sun's glint, weighted by the same Fresnel as the mirrored sky:
+    // whole on the grazing water of the glitter path, a small share on the
+    // steep water at the jetty, where the near ripples would otherwise catch
+    // the sun as a blown-out blob. Capped, so it never clips to a sheet.
+    float glint = pow(max(dot(r, uLightDir), 0.0), uShininess) * uSpecular;
+    glint *= mix(uSpecularFloor, 1.0, smoothstep(0.1, 0.6, fres));
+    col += uLightColor * min(glint, uSpecularMax);
     // The shore line, stepped like a PMD tile edge: the distance to the
     // beach is read on the pixel-art grid (uTexels to the unit), so the
     // shallow band and the broken foam line both break on whole texels,
