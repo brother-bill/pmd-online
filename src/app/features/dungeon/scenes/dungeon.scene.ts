@@ -417,6 +417,7 @@ import { PhoneLayoutService } from '../services/phone-layout/phone-layout.servic
 import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
+import { DungeonPointerWalk, pickupTally, type PointerWalkHost } from './dungeon-pointer-walk';
 
 /**
  * A party run id the acquisition run may carry (`openAcquisitionRun`): the
@@ -1161,6 +1162,8 @@ export class DungeonScene extends BaseScene {
     private turnEngine?: TurnEngine;
     private playerAdapter?: PlayerEntityAdapter;
     private enemies: EnemyEntity[] = [];
+    /** Left-click / tap to walk, the right button held to face (#4540). One per visit. */
+    private pointerWalk?: DungeonPointerWalk;
 
     /** `this.time.now` of the last refused-zoom line, for its cooldown. */
     private zoomRefusedAt = -Infinity;
@@ -1372,6 +1375,13 @@ export class DungeonScene extends BaseScene {
         // camera back on the world-pixel grid, which is the walk judder).
         this.followLeader();
         this.cameras.main.setZoom(BALANCE.dungeonZoom.base);
+
+        // Click or tap to walk, the right button held to face (#4540); bound
+        // to each leader in `initTurnSystem`.
+        this.pointerWalk?.dispose();
+        this.pointerWalk = new DungeonPointerWalk(this, this.pointerWalkHost());
+        this.pointerWalk.install();
+        this.onFrame('update', () => this.pointerWalk?.tick());
 
         // Mouse wheel zoom — gated (doc 06 §3.8). Both routes below ask
         // `zoomUnlocked()`, which is the ONE predicate; neither reads the
@@ -2828,8 +2838,10 @@ export class DungeonScene extends BaseScene {
         // Ground menu OR any open DOM dialog OR a focused chat input owns
         // input (doc 10 input worlds): typing never walks the player
         this.player.isUiCaptured = () => this.isDungeonInputCaptured();
-        // The HUD toolbar's Face-in-place toggle (doc 69 §3 [E])
+        // The HUD toolbar's Face-in-place toggle (doc 69 §3 [E]), or the
+        // right button held; and the click walk's hooks (#4540)
         this.player.isFaceToggled = () => this.dungeonTurnStore.faceInPlaceToggled();
+        this.pointerWalk?.bind(this.player);
         // PMD's run: hold Sprint (Shift / B / pad Ⓑ, remappable in Controls).
         this.player.sprintHeld = pad => this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, pad);
 
@@ -3235,21 +3247,7 @@ export class DungeonScene extends BaseScene {
         // first, then the 2026-07-21 sight union it was lifted out of. The
         // scene's job here is only to say what a wall is and where the rooms
         // are; that split is what made the rule assertable in a spec.
-        this.player.getVisibleEnemies = () => {
-            const playerPos = this.player!.currentGridPosition;
-            const deps = {
-                isWalkable: (pos: GridPosition) => {
-                    const tile = this.dungeonRenderer?.getDataManager().getTileAt(pos.x, pos.y);
-                    return !!tile && tile.type !== 0;
-                },
-                roomIndexAt: (pos: GridPosition) => this.roomIndexAt(pos),
-                area: this.turnEngine?.visibleArea(playerPos) ?? null,
-            };
-            return this.enemies
-                .filter(e => e.stats.hp > 0 && !e.isAlly)
-                .filter(e => canTarget(playerPos, e.position, deps))
-                .map(e => ({ x: e.position.x, y: e.position.y }));
-        };
+        this.player.getVisibleEnemies = () => this.visibleEnemies().map(e => ({ x: e.position.x, y: e.position.y }));
 
         // Hidden staircase (doc 30 §1.3): stepping on it OFFERS the detour,
         // it never takes it. Declining costs nothing and leaves the (now
@@ -5919,6 +5917,62 @@ export class DungeonScene extends BaseScene {
 
         // Re-initialize turn system with new player
         await this.initTurnSystem(startX, startY, !midRun);
+    }
+
+    /** The enemies the leader can see: Z-targeting's rule, and what stops a click walk. */
+    private visibleEnemies(): EnemyEntity[] {
+        const player = this.player;
+        if (!player) return [];
+        const playerPos = player.currentGridPosition;
+        const deps = {
+            isWalkable: (pos: GridPosition) => {
+                const tile = this.dungeonRenderer?.getDataManager().getTileAt(pos.x, pos.y);
+                return !!tile && tile.type !== 0;
+            },
+            roomIndexAt: (pos: GridPosition) => this.roomIndexAt(pos),
+            area: this.turnEngine?.visibleArea(playerPos) ?? null,
+        };
+        return this.enemies
+            .filter(e => e.stats.hp > 0 && !e.isAlly)
+            .filter(e => canTarget(playerPos, e.position, deps));
+    }
+
+    /** What the click walk asks of the floor (`DungeonPointerWalk`). */
+    private pointerWalkHost(): PointerWalkHost {
+        let explored: { tiles: readonly string[]; keys: Set<string> } | null = null;
+        const tile = (x: number, y: number) => this.dungeonState?.getTileStateAt(x, y);
+        return {
+            blockedBy: () => {
+                if (!this.player || !this.run.isActive() || this.cutsceneActive || this.bossFloor.bossScene) return 'floor';
+                return this.isDungeonInputCaptured() ? 'menu' : null;
+            },
+            floor: {
+                isKnown: (x, y) => {
+                    const tiles = this.dungeonTurnStore.exploredTiles();
+                    if (explored?.tiles !== tiles) explored = { tiles, keys: new Set(tiles) };
+                    return explored.keys.has(`${x},${y}`);
+                },
+                knownTrapAt: (x, y) => tile(x, y)?.hasTrap?.revealed === true,
+                isStairs: (x, y) => {
+                    const stairs = tile(x, y)?.hasStairs;
+                    return !!stairs && (!stairs.hidden || stairs.seen);
+                },
+                occupantAt: (x, y) => {
+                    const body = this.entityGrid?.getAt({ x, y });
+                    if (!body || body === this.playerAdapter || body.isPlayer) return false;
+                    // An enemy the leader cannot see is nobody to walk up to.
+                    const foe = this.enemies.find(e => e === body);
+                    return !foe || foe.isAlly || this.visibleEnemies().includes(foe);
+                },
+            },
+            snapshot: () => ({
+                visibleEnemyIds: this.visibleEnemies().map(e => e.id),
+                leaderHp: this.dungeonTurnStore.playerEntity()?.stats.hp ?? 0,
+                pickupTally: pickupTally(this.dungeonTurnStore.inventory(), this.dungeonTurnStore.runMoney()),
+            }),
+            faceToggled: () => this.dungeonTurnStore.faceInPlaceToggled(),
+            levelUpDismissible: () => this.dungeonTurnStore.levelUpDismissible(),
+        };
     }
 
     private isDungeonInputCaptured(): boolean {
@@ -11911,6 +11965,8 @@ export class DungeonScene extends BaseScene {
 
     protected override onShutdown(): void {
         this.dungeonActionService.setInputGate(null);
+        this.pointerWalk?.dispose();
+        this.pointerWalk = undefined;
         this.disposeTutorialSkip?.(); this.disposeTutorialSkip = undefined;
         this.rescueVisit = {};
         this.clearTutorialCoach();

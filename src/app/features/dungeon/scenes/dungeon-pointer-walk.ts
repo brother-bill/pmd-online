@@ -1,0 +1,362 @@
+import { isWalkPress, suppressCanvasContextMenu } from '../../../core/scenes/district-kit/click-walk';
+import { tileToWorld, worldToTile } from '../../../shared/config/dungeon-grid/dungeon.config';
+import { activeGamepad } from '../../../shared/lib/input/gamepad-poll';
+import type { GridPosition } from '../../../shared/types/grid';
+import {
+    DungeonClickWalk,
+    resolveClickGoal,
+    type ClickGoal,
+    type ClickWalkCancelCause,
+    type ClickWalkEnd,
+    type ClickWalkGrid,
+    type ClickWalkSnapshot,
+} from '../lib/click-walk/dungeon-click-walk';
+import { faceTowardPointer } from '../lib/click-walk/pointer-face';
+import type { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
+
+/**
+ * The dungeon's pointer (#4540): a left click or a tap on the bare canvas
+ * walks the leader there, the left button held steers the walk, and the
+ * right button held turns the leader toward the pointer without moving.
+ * The browser's context menu stays shut over the canvas.
+ *
+ * This is the glue between the scene's pointer and two Phaser-free pieces:
+ * `DungeonClickWalk` (where a click goes, the path, when a walk stops) and
+ * `DungeonPlayer`'s hooks (`autoStep`, `onStepLanded`, `faceToward`,
+ * `canWalkStep`, `isRotationLocked`). A walk's steps go through the
+ * leader's own move, one a turn, so a held key or stick always wins and
+ * every lock a key press obeys holds for a click too.
+ *
+ * Lifetime: one controller per scene visit. `install` registers its
+ * listeners (Phaser drops a scene's input listeners at shutdown; the window
+ * ones are taken off by `dispose`), and `bind` points it at whichever leader
+ * is current, which the scene rebuilds on every floor, a boss floor's entry
+ * and a leader switch. A rebind ends any walk the old leader was on.
+ *
+ * What stops a walk besides the walk's own rules (an enemy in view, lost HP,
+ * a pickup): any key that is not an auto-repeat, any pad button or stick
+ * press, a second finger (a pinch), anything that captures dungeon input, a
+ * boss scene or cutscene, a floor advance, a leader switch and leaving the
+ * scene. A click is refused in every one of those states, and so is the
+ * press that puts the level-up panel away.
+ */
+
+/** The bits of a Phaser pointer this reads. */
+export interface WalkPointer {
+    readonly button: number;
+    /** Held buttons as a bit mask: 1 left, 2 right (`MouseEvent.buttons`). */
+    readonly buttons: number;
+    readonly wasTouch?: boolean;
+    readonly isDown: boolean;
+    readonly downElement?: unknown;
+    /** Screen (canvas) px. */
+    readonly x: number;
+    readonly y: number;
+}
+
+type PointerHandler = (pointer: WalkPointer) => void;
+
+/** The bits of the scene this reads. */
+export interface PointerWalkScene {
+    readonly input: {
+        on(event: string, fn: PointerHandler): unknown;
+        off(event: string, fn: PointerHandler): unknown;
+        readonly pointer1?: { readonly isDown: boolean } | null;
+        readonly pointer2?: { readonly isDown: boolean } | null;
+    };
+    readonly cameras: { readonly main: { getWorldPoint(x: number, y: number): { x: number; y: number } } };
+    readonly game?: { readonly canvas?: HTMLCanvasElement | null } | null;
+}
+
+/** The leader's hooks this wires and reads. */
+export type PointerWalkLeader = Pick<
+    DungeonPlayer,
+    'autoStep' | 'onStepLanded' | 'isFaceToggled' | 'faceToward' | 'canWalkStep' | 'isRotationLocked' | 'currentGridPosition'
+>;
+
+/** What the floor looks like to a click (`dungeonClickGrid` builds the planner's grid from it). */
+export interface PointerWalkFloor {
+    /** The tile has been explored (the minimap's `exploredTiles`). */
+    isKnown(x: number, y: number): boolean;
+    knownTrapAt(x: number, y: number): boolean;
+    isStairs(x: number, y: number): boolean;
+    /** Somebody other than the leader the player may know of stands there. */
+    occupantAt(x: number, y: number): boolean;
+}
+
+/** What the scene answers for the controller. */
+export interface PointerWalkHost {
+    /**
+     * Why a click is refused and a walk dropped right now, or null when the
+     * floor is the player's: `menu` while anything captures dungeon input,
+     * `floor` while a boss scene or a cutscene owns the floor or no run is live.
+     */
+    blockedBy(): ClickWalkCancelCause | null;
+    /** The floor's facts, for the planner. */
+    readonly floor: PointerWalkFloor;
+    /** The state a walk watches after each step (`DungeonClickWalk.observe`). */
+    snapshot(): ClickWalkSnapshot;
+    /** The HUD toolbar's Face-in-place toggle. */
+    faceToggled(): boolean;
+    /** The level-up panel would take the next press (`DungeonTurnStore.levelUpDismissible`). */
+    levelUpDismissible(): boolean;
+}
+
+export interface PointerWalkOptions {
+    /** Where keys and the capture-phase press are heard. Default `window`. */
+    readonly domTarget?: EventTarget;
+    /** The pad to watch for a press. Default `activeGamepad`. */
+    readonly readPad?: () => Gamepad | null;
+}
+
+/** A stick past this on any axis is a press (edge-detected). */
+const STICK_PRESS = 0.5;
+
+const LEFT = 1;
+const RIGHT = 2;
+
+/**
+ * A count that rises with every pickup: the bag's items plus the run's
+ * money. Using or dropping an item lowers it, which never reads as a pickup
+ * (`DungeonClickWalk.observe` stops only on a rise).
+ */
+export function pickupTally(inventory: readonly { readonly count: number }[], money: number): number {
+    let total = money;
+    for (const item of inventory) total += item.count;
+    return total;
+}
+
+/** The planner's grid over a leader and the floor's facts. */
+export function dungeonClickGrid(leader: Pick<PointerWalkLeader, 'canWalkStep'>, floor: PointerWalkFloor): ClickWalkGrid {
+    return {
+        stepLegal: (from, dx, dy, ignoreBodies) => leader.canWalkStep(from.x, from.y, dx, dy, ignoreBodies),
+        isKnown: (x, y) => floor.isKnown(x, y),
+        knownTrapAt: (x, y) => floor.knownTrapAt(x, y),
+        isStairs: (x, y) => floor.isStairs(x, y),
+        occupantAt: (x, y) => floor.occupantAt(x, y),
+    };
+}
+
+export class DungeonPointerWalk {
+    readonly walk = new DungeonClickWalk(end => this.onWalkEnd(end));
+
+    private leader: PointerWalkLeader | null = null;
+    private grid: ClickWalkGrid | null = null;
+    /** The pointer that started the walk, while its button (or finger) stays down. */
+    private steering: WalkPointer | null = null;
+    private rightDown = false;
+    /** The press being handled was the one that put the level-up panel away. */
+    private swallowPress = false;
+    private padWas: { buttons: boolean[]; stick: boolean } | null = null;
+    private installed = false;
+
+    private readonly domTarget: EventTarget | undefined;
+    private readonly readPad: () => Gamepad | null;
+
+    constructor(
+        private readonly scene: PointerWalkScene,
+        private readonly host: PointerWalkHost,
+        options: PointerWalkOptions = {},
+    ) {
+        this.domTarget = options.domTarget ?? (typeof window === 'undefined' ? undefined : window);
+        this.readPad = options.readPad ?? activeGamepad;
+    }
+
+    /** The right button is held on the canvas: the leader faces instead of walking. */
+    get rightHeld(): boolean {
+        return this.rightDown;
+    }
+
+    /** Register this visit's listeners. Once; `dispose` takes them off. */
+    install(): void {
+        if (this.installed) return;
+        this.installed = true;
+        suppressCanvasContextMenu(this.scene.game?.canvas);
+        const input = this.scene.input;
+        input.on('pointerdown', this.onPointerDown);
+        input.on('pointermove', this.onPointerMove);
+        input.on('pointerup', this.onPointerUp);
+        input.on('pointerupoutside', this.onPointerUp);
+        this.domTarget?.addEventListener('keydown', this.onKeyDown);
+        this.domTarget?.addEventListener('pointerdown', this.onDomPointerDown, { capture: true });
+    }
+
+    /**
+     * Point the controller at the current leader, and wire its click-walk
+     * hooks. Whatever the last leader was walking ends: a new floor, a boss
+     * floor's entry and a leader switch each build a new one.
+     */
+    bind(leader: PointerWalkLeader): void {
+        this.walk.cancel('floor');
+        this.steering = null;
+        this.leader = leader;
+        this.grid = dungeonClickGrid(leader, this.host.floor);
+        leader.isFaceToggled = () => this.host.faceToggled() || this.rightDown;
+        leader.autoStep = () => this.nextStep(leader);
+        leader.onStepLanded = () => {
+            if (this.leader === leader) this.walk.observe(this.host.snapshot());
+        };
+    }
+
+    /**
+     * Once a frame: drop the walk when something took the floor, a second
+     * finger came down, or a pad button or the stick was pressed.
+     */
+    tick(): void {
+        const padPressed = this.padPressed();
+        if (!this.walk.active) return;
+        const blocked = this.host.blockedBy();
+        if (blocked) this.cancel(blocked);
+        else if (this.pinching()) this.cancel('input');
+        else if (padPressed) this.cancel('input');
+    }
+
+    /** Leaving the scene: end the walk and take every listener off. */
+    dispose(): void {
+        this.walk.cancel('floor');
+        this.steering = null;
+        this.rightDown = false;
+        const leader = this.leader;
+        if (leader) {
+            leader.autoStep = undefined;
+            leader.onStepLanded = undefined;
+            leader.isFaceToggled = () => this.host.faceToggled();
+        }
+        this.leader = null;
+        this.grid = null;
+        if (!this.installed) return;
+        this.installed = false;
+        const input = this.scene.input;
+        input.off('pointerdown', this.onPointerDown);
+        input.off('pointermove', this.onPointerMove);
+        input.off('pointerup', this.onPointerUp);
+        input.off('pointerupoutside', this.onPointerUp);
+        this.domTarget?.removeEventListener('keydown', this.onKeyDown);
+        this.domTarget?.removeEventListener('pointerdown', this.onDomPointerDown, { capture: true });
+    }
+
+    private cancel(cause: ClickWalkCancelCause): void {
+        this.steering = null;
+        this.walk.cancel(cause);
+    }
+
+    /** The leader's `autoStep`: steer to the held pointer, then the planner's next step. */
+    private nextStep(leader: PointerWalkLeader): { dx: number; dy: number } | null {
+        const grid = this.grid;
+        if (this.leader !== leader || !grid || !this.walk.active) return null;
+        const at = leader.currentGridPosition;
+        const steering = this.steering;
+        if (steering && this.leftOrFingerDown(steering)) {
+            const goal = this.goalAt(steering, at, grid);
+            if (goal) this.walk.retarget(goal);
+        } else {
+            this.steering = null;
+        }
+        return this.walk.nextStep(at, grid);
+    }
+
+    private onWalkEnd(end: ClickWalkEnd): void {
+        this.steering = null;
+        if (end.reason === 'arrived' && end.goal.face) this.leader?.faceToward(end.goal.face);
+    }
+
+    /** Where a click at the pointer sends a leader on `at`, or null for a wall or the unknown. */
+    private goalAt(pointer: WalkPointer, at: GridPosition, grid: ClickWalkGrid): ClickGoal | null {
+        const world = this.worldPoint(pointer);
+        return resolveClickGoal(at, { x: worldToTile(world.x), y: worldToTile(world.y) }, grid);
+    }
+
+    private worldPoint(pointer: WalkPointer): { x: number; y: number } {
+        const point = this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        return { x: point.x, y: point.y };
+    }
+
+    /** Turn the leader toward the pointer (nothing while it is over the leader's own tile). */
+    private face(pointer: WalkPointer): void {
+        const leader = this.leader;
+        if (!leader) return;
+        const at = leader.currentGridPosition;
+        const facing = faceTowardPointer({ x: tileToWorld(at.x), y: tileToWorld(at.y) }, this.worldPoint(pointer));
+        if (facing) leader.faceToward(facing);
+    }
+
+    private leftOrFingerDown(pointer: WalkPointer): boolean {
+        if (!pointer.isDown) return false;
+        return !!pointer.wasTouch || (pointer.buttons & LEFT) !== 0;
+    }
+
+    private pinching(): boolean {
+        return !!this.scene.input.pointer1?.isDown && !!this.scene.input.pointer2?.isDown;
+    }
+
+    private readonly onPointerDown = (pointer: WalkPointer): void => {
+        const swallow = this.swallowPress;
+        this.swallowPress = false;
+        const canvas = this.scene.game?.canvas;
+        if (pointer.wasTouch && this.pinching()) {
+            this.cancel('input');
+            return;
+        }
+        if (!isWalkPress(pointer, canvas) || swallow) return;
+        const leader = this.leader;
+        const grid = this.grid;
+        if (!leader || !grid || this.host.blockedBy()) return;
+
+        if (!pointer.wasTouch && pointer.button === 2) {
+            // Face-only mode: the right button held. Never a snap to an enemy.
+            this.cancel('input');
+            this.rightDown = true;
+            this.face(pointer);
+            return;
+        }
+        // Facing in place by any route turns the leader instead of walking.
+        if (this.rightDown || leader.isRotationLocked) {
+            this.face(pointer);
+            return;
+        }
+        const goal = this.goalAt(pointer, leader.currentGridPosition, grid);
+        if (!goal) return;
+        this.walk.start(goal, this.host.snapshot());
+        this.steering = pointer;
+    };
+
+    private readonly onPointerMove = (pointer: WalkPointer): void => {
+        if (!this.rightDown || pointer.wasTouch) return;
+        if ((pointer.buttons & RIGHT) === 0) {
+            this.rightDown = false;
+            return;
+        }
+        if (this.host.blockedBy()) return;
+        this.face(pointer);
+    };
+
+    private readonly onPointerUp = (pointer: WalkPointer): void => {
+        if (!pointer.wasTouch && (pointer.buttons & RIGHT) === 0) this.rightDown = false;
+        if (this.steering === pointer && !this.leftOrFingerDown(pointer)) this.steering = null;
+    };
+
+    private readonly onKeyDown = (event: Event): void => {
+        if ((event as KeyboardEvent).repeat) return;
+        this.cancel('input');
+    };
+
+    /**
+     * Capture phase, ahead of the level-up panel's `document:pointerdown`
+     * and of the mousedown / touchstart Phaser turns into `pointerdown`:
+     * note whether this press is the one the panel will take.
+     */
+    private readonly onDomPointerDown = (): void => {
+        this.swallowPress = this.host.levelUpDismissible();
+    };
+
+    /** A pad button or the stick went down since last frame. */
+    private padPressed(): boolean {
+        const pad = this.readPad();
+        const buttons = pad ? pad.buttons.map(b => b.pressed) : [];
+        const stick = pad ? pad.axes.some(axis => Math.abs(axis) > STICK_PRESS) : false;
+        const was = this.padWas;
+        this.padWas = { buttons, stick };
+        if (!was) return false;
+        return (stick && !was.stick) || buttons.some((down, i) => down && !was.buttons[i]);
+    }
+}

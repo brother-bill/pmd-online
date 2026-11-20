@@ -100,6 +100,9 @@ export const GROUP_INTRO_KEYS: Readonly<Partial<Record<InputActionGroupId, reado
     // the yard is drawn on the 3D camp (doc 77 §2.3).
     home3d: ['story.controls.intro.home3d', 'story.controls.intro.home3dCampTurn'],
     camp3d: ['story.controls.intro.camp3d'],
+    // The pointer's routes in a dungeon (#4540): click or tap to walk, the
+    // right button held to turn, and what stops a walk.
+    dungeon: ['story.controls.intro.dungeon'],
 };
 
 /** Keys whose `keyToken` is not already readable as written. */
