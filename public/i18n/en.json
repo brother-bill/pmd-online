@@ -4729,17 +4729,10 @@
                 "under-cursor-empty": "Under the cursor: bare floor",
                 "in-hand": "in hand",
                 "rooms": "Rooms",
-                "move": "Move the cursor",
-                "move-up": "Move the cursor up",
-                "move-down": "Move the cursor down",
-                "move-left": "Move the cursor left",
-                "move-right": "Move the cursor right",
-                "holding": "Holding {{item}}.",
                 "heading": "Facing {{degrees}}°",
                 "save-failed": "Could not save {{item}}. It is still in your hand. Try again.",
                 "saving": "Finishing the previous change. Please wait.",
                 "empty-hands": "Nothing in hand. Pick something from the palette.",
-                "pick-something": "Pick a piece from the palette to place it.",
                 "selected": "{{item}} in hand.",
                 "placed": "{{item}} placed.",
                 "set-complete": "Set complete: {{set}} ({{effect}})",
@@ -4782,9 +4775,8 @@
                 "row-label": "{{item}}, {{layer}}, {{count}} owned",
                 "swatch-label": "{{item}}, {{section}}",
                 "tab": {
-                    "cursor": "Cursor",
                     "palette": "Furniture",
-                    "swatches": "Swatches",
+                    "swatches": "Wall & floor",
                     "sets": "Sets"
                 },
                 "section": {
@@ -4804,7 +4796,8 @@
                     "controls": "Controls",
                     "place-another": "Place another",
                     "put-back": "Put back",
-                    "close": "Close"
+                    "close": "Close",
+                    "bag": "Bag"
                 },
                 "toolbar": {
                     "selected": "Actions for {{item}}",
@@ -4834,12 +4827,12 @@
                     "take": "Take",
                     "apply": "Apply",
                     "room": "Next room",
-                    "back": "Back",
                     "put-back": "Put back",
                     "close": "Close",
                     "zoom": "Zoom",
                     "recentre": "Recenter",
-                    "turn": "Turn"
+                    "turn": "Turn",
+                    "bag": "Open the Bag"
                 },
                 "view-3d-off": {
                     "no-webgl": "The 3D view needs WebGL 2, which this device does not offer."

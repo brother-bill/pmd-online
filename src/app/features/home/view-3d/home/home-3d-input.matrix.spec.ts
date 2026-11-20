@@ -223,8 +223,10 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             pointed: () => pointed,
             /**
              * Put the first palette row (a table) down at `cell` by keys, and
-             * empty the hands; its picture also covers the cell BEHIND it, as
-             * a tall card's top does. Returns its instance id.
+             * empty the hands with the Bag shut (a piece put back opens it,
+             * #4474 part 3), so the room is what the keys steer; its picture
+             * also covers the cell BEHIND it, as a tall card's top does.
+             * Returns its instance id.
              */
             async furnish(cell: Cell): Promise<string> {
                 this.take();
@@ -232,6 +234,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
                 this.press('Enter');
                 await expect.poll(() => store.room()!.placed.length).toBe(1);
                 if (store.heldFurnitureId()) store.cancelHeld();
+                store.closeBag();
                 fixture.detectChanges();
                 const id = store.room()!.placed[0].instanceId;
                 pictures.set(`${cell.x},${cell.y}`, id);
@@ -453,7 +456,8 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.store.pieceMenu()).toBeNull();
             expect(ui.home3d.isOpen()).toBe(true);
             expect(document.activeElement).toBe(ui.canvas);
-            // Again, and A on Move lifts; B then puts it back; B then leaves 3D.
+            // Again, and A on Move lifts; B then puts it back; B then opens
+            // the shut Bag (#4474 part 3); B then leaves 3D.
             ui.pad.press(LibGamepadButton.A);
             await ui.settle();
             ui.pad.press(LibGamepadButton.A);
@@ -461,6 +465,9 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             ui.pad.press(LibGamepadButton.B);
             expect(ui.store.heldFurnitureId()).toBeNull();
             expect(ui.store.room()!.placed[0]).toMatchObject(ui.cell);
+            expect(ui.home3d.isOpen()).toBe(true);
+            ui.pad.press(LibGamepadButton.B);
+            expect(ui.store.bagOpen()).toBe(true);
             expect(ui.home3d.isOpen()).toBe(true);
             ui.pad.press(LibGamepadButton.B);
             expect(ui.home3d.isOpen()).toBe(false);
@@ -484,7 +491,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             ui.undraw();
         });
 
-        it('Escape closes the bar, then the surface: one layer a press', async () => {
+        it('Escape closes the bar, then opens the shut Bag, then the surface: one layer a press', async () => {
             const ui = await withBar();
             ui.press('Enter');
             await ui.settle();
@@ -492,6 +499,11 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             ui.press('Escape');
             expect(ui.store.pieceMenu()).toBeNull();
             expect(ui.home3d.isOpen()).toBe(true);
+            ui.canvas.focus();
+            ui.press('Escape');
+            expect(ui.store.bagOpen()).toBe(true);
+            expect(ui.home3d.isOpen()).toBe(true);
+            ui.canvas.focus();
             ui.press('Escape');
             expect(ui.home3d.isOpen()).toBe(false);
             ui.undraw();
@@ -675,15 +687,15 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(legend().filter(entry => entry.includes('orbit') || entry.startsWith('RS '))).toEqual([]);
         });
 
-        it('the touch d-pad stays, and moves the cursor', async () => {
+        it('draws no touch d-pad (#4474 part 3): a tap on the room aims the cursor there', async () => {
             const ui = await setup();
             TestBed.inject(InputDeviceService).use('touch');
             ui.fixture.detectChanges();
-            const from = ui.store.cursor();
-            const right = ui.root.querySelector<HTMLButtonElement>('.touch-dpad .pad.right')!;
-            expect(right.getAttribute('aria-label')).toBe('story.home.editor.move-right');
-            right.click();
-            expect(ui.store.cursor()).toEqual({ x: from.x + 1, y: from.y });
+            expect(ui.root.querySelector('.touch-dpad')).toBeNull();
+            const target = { x: 3, y: 2 };
+            ui.canvas.dispatchEvent(pointer('pointerdown', { type: 'touch', ...at(target) }));
+            ui.canvas.dispatchEvent(pointer('pointerup', { type: 'touch', ...at(target) }));
+            expect(ui.store.cursor()).toEqual(target);
         });
 
         it('every gesture has a camera button twin (WCAG 2.5.7): each press zooms one step and turns nothing', async () => {

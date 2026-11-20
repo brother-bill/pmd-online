@@ -507,6 +507,41 @@ placed item → it returns to the palette), **swatch** (wallpaper/floor picker),
 `SyncService.markDirty()` (`sync.service.ts:62`) — the same throttle every
 other hub write uses.
 
+**Decluttered (2026-11-20, #4474 part 3).** The owner found the decorating
+UI "cluttered and complex". What changed, and where each line went:
+
+- **Removed: the Cursor tab and pane.** Its lines moved: the room and slot
+  count to the Bag's header; what is held to the carry bar's name ("Placing
+  Table"); the heading and the fit ("Fits here." or why not) to the live
+  line, beside the last announcement; the cursor position and what stands
+  under it ("Under the cursor: …") to the room's description — the 3D
+  canvas's name, and in 2D a screen-reader-only description that is also
+  where focus is parked while a piece is carried (`editorCursorWords`).
+- **Removed: the footer's verb row** (Rotate, Free, Place / Lift, Put away,
+  Undo). Every verb on a piece is the **piece toolbar's**, drawn over the
+  room in 2D now as well as in 3D: the plot scene is a view that draws it
+  (`HomePieceToolbarService.attachView`) and publishes its anchor above the
+  cursor in client px (`roomPointToClient`). So Enter / A with empty hands
+  selects in 2D too, and a tap on a piece opens its bar, as in 3D. The keys
+  (R, G, Delete, Backspace, X, R3, SELECT) still act directly.
+- **Removed: the touch d-pad.** Taps aim, place and select.
+- **Merged: Furniture, Sets and Wall & floor** are the tabs of ONE Bag
+  drawer (`HomeEditorStore.bagOpen`, shared by the 2D and docked editors).
+  It is open when the editor opens with empty hands, shuts when a piece is
+  taken (focus to the room), and opens again from the header's Bag button
+  (`icon/Editor_Bag.None.png`) or Back. Back walks out one layer a press:
+  the bar closes, the piece in hand goes back (a palette piece into the Bag,
+  which opens on its row; a lifted one to its cell), a shut Bag opens, and
+  only Back from the open Bag with empty hands leaves (the 2D editor closes;
+  the docked one leads to the 2D editor).
+- **Kept:** the live announcement line, the one-time controls hint, and ONE
+  header row: Done (`icon/Editor_Done.None.png` and its label), the room
+  switch, the 2D/3D toggle (2D only; docked, the surface's quick-actions row
+  holds it) and Controls. The heading the region is named by is off screen.
+- In 3D a shut Bag publishes `--home3d-dock-inset: 0`, so the room frames at
+  full width and the header row sits at the room's bottom right; on a phone
+  the dock below the canvas takes room only while the Bag is open.
+
 **Transfers are journalled, because a compensating write is not a
 transaction.** Placing and picking up each move one piece between two RxDB
 collections — the layout (`pmdHome`) and the player's things (`pmdBag` /
@@ -554,12 +589,13 @@ applies without reopening the editor. (A Controls settings screen is still
 missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
 
 - **The loop** (owner, 2026-09-23 — "pressing A on a controller does not
-  place an item"): taking a palette row carries the player to the Cursor pane
-  with the piece in hand, so the pad loop is A, aim, A. Back (B / Esc) walks
-  out one step at a time: from the Cursor pane the piece goes back and the
-  player lands on its palette row; on a list pane a piece in hand goes back;
-  with empty hands on a list pane the editor closes.
-- **Panes are tabs of the shared strip** (`PmdTabStripComponent`,
+  place an item"): taking a row shuts the Bag and carries the player to the
+  room with the piece in hand, so the pad loop is A, aim, A. Back (B / Esc)
+  walks out one step at a time (§5.4, "Decluttered"): the piece toolbar,
+  then the piece in hand (a palette piece back into the Bag, on its row),
+  then a shut Bag opens; from the open Bag with empty hands the editor
+  closes.
+- **The Bag's tabs are tabs of the shared strip** (`PmdTabStripComponent`,
   `owner="overlay"`), so LB/RB and `Q`/`E` switch them exactly as they switch
   tabs in every dialog, with the same device-following cue beside them.
 - **A held button is one command.** `LibGamepadService` auto-repeats every
@@ -586,9 +622,10 @@ missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
   in one press from a held piece, the Cursor pane, or a panel over the
   editor, including the B (or Escape) that closed that panel
   (`DialogService.handledPadPress`).
-- **Touch**: every verb is a named button in the editor's action bar or a
-  tappable tab / room, and the deck's buttons send the pad's. SELECT is the
-  one editor default the deck does not render; the Undo button is its twin.
+- **Touch**: every verb is a named button on the piece toolbar (a tap on a
+  piece opens it; carrying, it is up), a tappable tab, room or header
+  button, and the deck's buttons send the pad's. SELECT is the one editor
+  default the deck does not render; the toolbar's Undo is its twin.
 - **The legend** is built from the bindings on the device in hand
   (`InputDeviceService.binding()`), per pane and per state — A reads "Take" on
   the palette, "Place" with a piece in hand, "Pick up" with empty hands — so
@@ -614,10 +651,9 @@ missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
   is not keyboard modality, so the selection would otherwise be audible and
   invisible (the ticket #232 class of bug).
 - **Touch** (`TouchDeviceService`, `touch-device.service.ts:15`): tap a cell
-  to move the cursor there, drag a placed item, and an on-screen action bar
-  (Rotate · Place · Pick up · Undo · Done) replaces the pad face buttons;
-  the virtual pad is hidden while the editor is open so the deck does not
-  fight the drag.
+  to move the cursor there (with a piece in hand, to put it down; on a placed
+  piece, to open its toolbar), drag in Free placement, and the piece toolbar
+  holds the verbs. There is no on-screen d-pad since #4474 part 3.
 - The editor sets a third term on the plot scene's `isUiCaptured` closure
   (**shipped as `this.editor.open()` in `plot.scene.ts:566-567`, not a local
   `editorOpen()`**), exactly as the hub adds `chat.inputCaptured()` and

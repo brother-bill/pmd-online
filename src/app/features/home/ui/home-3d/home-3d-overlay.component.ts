@@ -4,6 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
 import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
+import { HomeEditorStore } from '../../services/home-editor.store';
 import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from '../../services/view-3d-fallback';
 import { View3dChunkFailedComponent } from '../view-3d-hint/view-3d-chunk-failed.component';
 import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component';
@@ -38,7 +39,8 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
  * quick-actions row over the framed room at the dock's roaming size, and
  * the docked editor draws none of its own. Escape and the pad's B step
  * out one layer a press first (#4474): the piece's toolbar closes, then
- * the piece in hand goes back. Past those, they and the lost-context alert
+ * the piece in hand goes back, then a shut Bag opens. Past those, they and
+ * the lost-context alert
  * only take it down: they store nothing, so the next room visit and the
  * next editor still open in the view the player last CHOSE (doc 56
  * section 4). Every route out lands in the 2D editor, still open; the
@@ -70,9 +72,11 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
  * (`Home3dWalkService.fail`): one notice, and neither the editor nor walk
  * mode asks for 3D again this session until the player toggles.
  *
- * The docked palette covers the room's right-hand side; this surface owns
- * both, so it publishes that inset (`--home3d-dock-inset` on `.room`) and
- * the view frames the room in the rest.
+ * The docked palette covers the room's right-hand side while its Bag is
+ * open; this surface owns both, so it publishes that inset
+ * (`--home3d-dock-inset` on `.room`) and the view frames the room in the
+ * rest. A shut Bag (#4474 part 3) leaves the header row alone at the room's
+ * bottom right, and the inset is 0: the room frames at full width.
  */
 @Component({
     selector: 'app-home-3d-overlay',
@@ -103,7 +107,7 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                      the editor). The one toggle is the quick-actions row's,
                      over the room below. -->
             </div>
-            <div class="room" [attr.data-view]="home3d.dockedView()">
+            <div class="room" [class.bag-open]="editor.bagOpen()" [attr.data-view]="home3d.dockedView()">
                 <!-- One view at a time, for the editor's room (doc 77 A5):
                      the Yard over its 3D camp, a house room in the room
                      view. Each is its own dynamic import site, so three.js
@@ -204,6 +208,11 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                 display: flex;
                 flex-direction: column;
                 container-type: inline-size;
+                --home3d-dock-inset: 0px;
+            }
+            /* The Bag open: the palette's footprint. Shut, the header row
+               alone floats at the bottom right and the inset stays 0. */
+            .room.bag-open {
                 --home3d-dock-inset: calc(
                     (min(560px, 100cqw * var(--ui-design-font-scale, 3) - 32px) + 32px) / var(--ui-design-font-scale, 3)
                 );
@@ -253,8 +262,8 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                existing palette its own definite box; it never covers the
                canvas and its auto-sized list still measures real space. */
             @media (max-width: 600px) {
-                .room { --home3d-dock-inset: 0px; }
-                .editor-dock {
+                .room.bag-open { --home3d-dock-inset: 0px; }
+                .room.bag-open .editor-dock {
                     position: relative;
                     inset: auto;
                     flex: 0 0 42%;
@@ -264,8 +273,14 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                 }
                 /* The palette is below the room here: the bar stays above it
                    (the dock's own basis and floor, restated). */
-                .room > app-home-piece-toolbar {
+                .room.bag-open > app-home-piece-toolbar {
                     bottom: max(42%, calc(220px * var(--ui-dialog-zoom-inv, 1)));
+                }
+                /* The Bag shut takes no room below the scene: the header row
+                   floats over the room's bottom edge, full width. */
+                .room:not(.bag-open) .editor-dock {
+                    --home3d-editor-gutter: 8px;
+                    --home3d-editor-width: calc(100% - 16px);
                 }
             }
             .room-status {
@@ -284,6 +299,7 @@ export class Home3dOverlayComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly walk = inject(Home3dWalkService);
     private readonly toolbar = inject(HomePieceToolbarService);
+    protected readonly editor = inject(HomeEditorStore);
     private readonly injector = inject(Injector);
     private destroyed = false;
     /** A view that never says it is ready (a chunk that hangs) is a failure too. */
@@ -360,11 +376,17 @@ export class Home3dOverlayComponent {
 
     /**
      * The surface's Escape: one layer a press, as the docked editor's B
-     * (#4474). The piece's bar closes, then the piece in hand goes back, and
+     * (#4474). The piece's bar closes, then the piece in hand goes back,
+     * then a shut Bag opens (the docked editor moves focus into it), and
      * only then does the surface go down (`dismiss`).
      */
     protected back(): Promise<void> {
-        return this.toolbar.backOut() ? Promise.resolve() : this.dismiss();
+        if (this.toolbar.backOut()) return Promise.resolve();
+        if (this.editor.open() && !this.editor.bagOpen()) {
+            this.editor.openBag();
+            return Promise.resolve();
+        }
+        return this.dismiss();
     }
 
     /** The view's leave, its lost-context alert, or back past every layer: down to the 2D editor for now, nothing stored. */

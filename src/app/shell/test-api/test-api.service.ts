@@ -2771,6 +2771,8 @@ export class TestApiService implements TestApiHookSink {
                     placed: (this.homeEditor.room()?.placed ?? []).map(p => ({ ...p })),
                     held: this.homeEditor.heldDef()?.id ?? null,
                     free: this.homeEditor.freePlacement(),
+                    /** Is the Bag drawer open (#4474 part 3)? */
+                    bag: this.homeEditor.bagOpen(),
                     cursor: { ...this.homeEditor.cursor() },
                     heading: this.homeEditor.heldHeading(),
                     announcement: this.homeEditor.announcement()?.key ?? null,

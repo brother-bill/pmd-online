@@ -405,7 +405,7 @@ const VARIANTS = [
     // its line, because the family is enumerated here and checked below.
     ...furnitureIds().map(id => `story.home.furniture.${id}`),
     ...['floor', 'rug', 'object', 'wall', 'surface'].map(l => `story.home.layer.${l}`),
-    ...['cursor', 'palette', 'swatches'].map(t => `story.home.editor.tab.${t}`),
+    ...['palette', 'sets', 'swatches'].map(t => `story.home.editor.tab.${t}`),
     ...['wall', 'floor'].map(s => `story.home.editor.section.${s}`),
     ...['main', 'ext', 'yard'].map(r => `story.home.room.${r}`),
     // The garden (doc 31 §2.1, D4). Species, colours and stages are all

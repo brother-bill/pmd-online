@@ -258,17 +258,19 @@ describe('The home in 3D — accessibility', () => {
             expect(chip.getAttribute('aria-hidden')).toBe('true');
             expect(chip.hasAttribute('aria-live')).toBe(false);
             expect(chip.hasAttribute('role')).toBe(false);
-            // The docked editor says it already; nothing else here speaks, or is renamed.
+            // The canvas's name says it already (#4474 part 3: "Under the
+            // cursor"); nothing here speaks, and the chip is its twin.
             expect(speaking()).toEqual(before);
             expect(store.announcement()).toBe(said);
-            expect(canvas.getAttribute('aria-label')).toBe(name);
+            expect(canvas.getAttribute('aria-label')).not.toBe(name);
+            expect(canvas.getAttribute('aria-label')).toContain('story.home.editor.under-cursor');
             // Off the piece, the chip goes, and still nothing is said.
             store.setCursor({ x: 6, y: 4 });
             component.updateNameChip();
             fixture.detectChanges();
             expect(el.querySelector('.name-chip')).toBeNull();
             expect(store.announcement()).toBe(said);
-            expect(canvas.getAttribute('aria-label')).toBe(name);
+            expect(canvas.getAttribute('aria-label')).toContain('story.home.editor.under-cursor-empty');
             component.scene = null;
         });
 

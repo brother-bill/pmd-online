@@ -49,8 +49,15 @@ import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list
 import { HomeResidentsDialogComponent } from '../dialog/home-residents-dialog/home-residents-dialog.component';
 import { openControlsDialog } from '../../../../core/dialogs/controls.dialog';
 import { AutoScrollOverflowDirective } from '../../../../shared/directives/auto-scroll-overflow.directive';
+import { HomePieceToolbarComponent } from './piece-toolbar/home-piece-toolbar.component';
+import { editorCursorWords } from '../../lib/editor-cursor-words';
 
-type Pane = 'cursor' | 'palette' | 'swatches' | 'sets';
+/** The Bag drawer's tabs (#4474 part 3), in the strip's order: Furniture, Sets, Wall & floor. */
+type BagTab = 'palette' | 'sets' | 'swatches';
+
+/** The header's icons, CDN asset keys (the piece toolbar's art). */
+const DONE_ICON = 'icon/Editor_Done.None.png';
+const BAG_ICON = 'icon/Editor_Bag.None.png';
 
 /** Why the 3D view is off, in words — literal keys, so `i18n-keys.spec.ts` sees each. */
 const VIEW_3D_BLOCK_KEYS: Readonly<Record<Home3dDeviceBlock, string>> = {
@@ -147,13 +154,16 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
  * the browser's focus order (2.1.2).
  *
  * THE LOOP ON A PAD (owner, 2026-09-23: "pressing A on a controller does not
- * place an item"). It did place — on the cursor pane — but A on a palette
- * row only put the piece in hand and left the player on the palette, so the
- * next A took the row again and nothing on screen said which button led to
- * the room. Taking a piece now CARRIES the player to the cursor pane, so the
- * pad loop is A, aim, A; B walks back out one step at a time. The panes are
- * tabs of the shared `PmdTabStripComponent`, so LB/RB (Q/E) switch them as
- * they switch tabs in every dialog, and undo left RB for SELECT.
+ * place an item"). Taking a piece CARRIES the player to the room, so the pad
+ * loop is A, aim, A; B walks back out one step at a time. Since #4474 part 3
+ * (owner: the decorating UI was "cluttered and complex") the room is not a
+ * pane any more: the Bag drawer (Furniture, Sets, Wall & floor, tabs of the
+ * shared `PmdTabStripComponent`, so LB/RB and Q/E switch them as in every
+ * dialog) is open while the hands are empty and shuts when a piece is taken;
+ * the Bag button or B opens it again. Every verb on a piece (Rotate, Free,
+ * Place, Lift, Put away, Undo) is the piece toolbar's, drawn over the room
+ * in 2D and in 3D; the header is one row: Done, the room switch, the 2D/3D
+ * toggle, the Bag and Controls.
  */
 @Component({
     selector: 'app-home-editor',
@@ -171,6 +181,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
         PmdCursorRailComponent,
         AutoScrollOverflowDirective,
         HudDockItemDirective,
+        HomePieceToolbarComponent,
     ],
     template: `
         <!-- The house's two actions, for keyboard, pad and touch. Each is an
@@ -199,19 +210,83 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
         <div class="editor-root">
             <app-pmd-dialog-frame
                 class="palette-frame"
+                [class.bag-shut]="!store.bagOpen()"
                 role="region"
                 [attr.aria-label]="editorTitle()"
-                [scroll]="activePane() === 'cursor' ? 'body' : 'none'">
+                scroll="none">
                 <div pmdDialogHeader>
-                    <!-- The header is the title and ONE small Controls button
-                         (owner playtest 2026-10-07: the controls "should be in
-                         an options menu and not clog up the space for the
-                         UI"). The key legend, the "how to decorate" sentence
-                         and the 3D gestures live in the Controls dialog,
-                         opened at the home's section. The room and slot count
-                         moved to the Cursor pane, where placing happens. -->
-                    <div class="title-row">
-                        <h2 class="title">{{ editorTitle() }}</h2>
+                    <!-- The heading the region is named by, for a reader's
+                         heading list. Off screen since #4474 part 3 (owner:
+                         the decorating UI was "cluttered and complex"): the
+                         header is ONE row of buttons. -->
+                    <h2 class="title sr-only">{{ editorTitle() }}</h2>
+                    <!-- The header row: Done, the room switch, the 2D/3D
+                         toggle (2D only: docked, the surface's quick-actions
+                         row holds the one toggle), the Bag and Controls.
+                         Every verb on a piece is the piece toolbar's. -->
+                    <div class="header-row">
+                        <button type="button" libGameBtn variant="secondary" class="action done" [disabled]="store.saving()" (click)="done()">
+                            @if (!brokenIcons().has(DONE_ICON)) {
+                            <img class="action-icon" alt="" [src]="iconUrl(DONE_ICON)" (error)="iconFailed(DONE_ICON)" />
+                            }
+                            {{ t('story.home.editor.action.done') }}
+                        </button>
+                        @if (store.rooms().length > 1) {
+                        <div class="rooms" role="group" [attr.aria-label]="t('story.home.editor.rooms')">
+                            @for (room of store.rooms(); track room.id; let i = $index) {
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary" class="action"
+                                [attr.aria-pressed]="i === store.activeRoomIndex()"
+                                [class.active]="i === store.activeRoomIndex()"
+                                [disabled]="store.saving()"
+                                (click)="store.selectRoom(i)">
+                                {{ roomLabel(room.id) }}
+                            </button>
+                            }
+                        </div>
+                        }
+                        <!-- The 2D/3D toggle (ticket #1583), in the 2D editor
+                             only. Absent unless the feature is on; disabled,
+                             with the reason in words below, on a device that
+                             cannot draw it. -->
+                        @if (view3dButton(); as view) {
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary" class="action view-3d"
+                            [attr.aria-pressed]="home3d.isOpen()"
+                            [disabled]="view.block !== null"
+                            [attr.aria-describedby]="view.block ? 'home-editor-view-3d-reason' : null"
+                            (click)="toggle3d()">
+                            @if (view3dGlyph()) {
+                            <span class="glyph" aria-hidden="true">{{ view3dGlyph() }}</span>
+                            }
+                            {{ t('story.home.editor.action.view-3d') }}
+                        </button>
+                        }
+                        <!-- The Bag: opens and shuts the drawer. An icon, named
+                             in words (and its words drawn when the icon does
+                             not load); expanded says which. -->
+                        <button
+                            #bagButton
+                            type="button"
+                            libGameBtn variant="secondary" class="action bag"
+                            [class.text-only]="brokenIcons().has(BAG_ICON)"
+                            [attr.aria-label]="t('story.home.editor.action.bag')"
+                            [attr.title]="t('story.home.editor.action.bag')"
+                            [attr.aria-expanded]="store.bagOpen()"
+                            (click)="toggleBag()">
+                            @if (brokenIcons().has(BAG_ICON)) {
+                            <span aria-hidden="true">{{ t('story.home.editor.action.bag') }}</span>
+                            } @else {
+                            <img class="action-icon" alt="" [src]="iconUrl(BAG_ICON)" (error)="iconFailed(BAG_ICON)" />
+                            }
+                        </button>
+                        <!-- The one way to the key list (owner playtest
+                             2026-10-07: the controls "should be in an options
+                             menu"). The key legend, the "how to decorate"
+                             sentence and the 3D gestures are the Controls
+                             dialog's, opened at the home's section. -->
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="controls-button"
@@ -222,21 +297,31 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                             {{ t('story.home.editor.action.controls') }}
                         </button>
                     </div>
-                    <!-- The shared strip, so LB/RB (Q/E) switch panes here
-                         exactly as they switch tabs in every dialog, with the
-                         same device-following cue beside it. owner="overlay"
-                         because this is not a CDK pane (see the strip). -->
-                    <app-pmd-tab-strip
-                        #strip="pmdTabStrip"
-                        class="tabs"
-                        [owner]="docked() ? 'surface' : 'overlay'"
-                        [tabs]="tabs()"
-                        [selected]="activePane()"
-                        [ariaLabel]="editorTitle()"
-                        (selectedChange)="showPane($event)" />
                 </div>
 
-                @switch (activePane()) { @case ('palette') {
+                @if (store.bagOpen()) {
+                <!-- The Bag drawer (#4474 part 3): Furniture, Sets and Wall &
+                     floor as the tabs of ONE panel, open while the hands are
+                     empty and shut while a piece is carried to the room. -->
+                <div class="bag" role="group" [attr.aria-label]="t('story.home.editor.action.bag')">
+                <!-- The Bag's header: the room and its slots. -->
+                <p class="status">
+                    {{ roomName() }} ·
+                    {{ t('story.home.editor.slots', slotParams()) }}
+                </p>
+                <!-- The shared strip, so LB/RB (Q/E) switch the Bag's tabs
+                     exactly as they switch tabs in every dialog, with the
+                     same device-following cue beside it. owner="overlay"
+                     because this is not a CDK pane. -->
+                <app-pmd-tab-strip
+                    #strip="pmdTabStrip"
+                    class="tabs"
+                    [owner]="docked() ? 'surface' : 'overlay'"
+                    [tabs]="tabs()"
+                    [selected]="activeTab()"
+                    [ariaLabel]="t('story.home.editor.action.bag')"
+                    (selectedChange)="showTab($event)" />
+                @switch (activeTab()) { @case ('palette') {
                 <!-- A list of BUTTONS, not a listbox: role="option" may not
                      own an interactive descendant, and the row has to stay a
                      real button so Enter/Space/click are the browser's. The
@@ -441,62 +526,30 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 </ul>
                 <app-pmd-cursor-rail [list]="list" />
                 </div>
-                } @default {
-                <!-- A tab stop of its own (the APG's advice for a tabpanel
-                     with nothing focusable inside), and not a decoration:
-                     it is where focus lands when a piece is taken, so Enter
-                     here is the editor's "place" rather than some button's. -->
-                <div
-                    #cursorPane
-                    class="rows cursor-pane"
-                    role="tabpanel"
-                    tabindex="0"
-                    [id]="strip.panelId('cursor')"
-                    [attr.aria-labelledby]="strip.tabId('cursor')">
-                    <p class="status">
-                        {{ roomName() }} ·
-                        {{ t('story.home.editor.slots', slotParams()) }}
-                    </p>
-                    <p class="held">
-                        {{ heldName() }}
-                    </p>
-                    <!-- The held piece's true angle in words (doc 73 §6):
-                         2D draws a free heading as its nearest quarter-turn,
-                         so the difference is never invisible. -->
-                    @if (headingText()) {
-                    <p class="cursor-pos heading">{{ headingText() }}</p>
-                    }
-                    <!-- "fits" / "blocked, because…" as TEXT, so validity is
-                         never carried by the cursor's colour alone (1.4.1) -->
-                    <p class="validity" [class.bad]="!validOk()">{{ validityText() }}</p>
-                    <p class="cursor-pos">
-                        {{ t('story.home.editor.cursor-at', cursorParams()) }}
-                    </p>
-                    <!-- Names what the cursor is standing on. A room of
-                         16px props is otherwise a guessing game about which
-                         one Lift or Put away would take. -->
-                    <p class="cursor-pos">{{ underCursorText() }}</p>
-                </div>
                 } }
+                </div>
+                }
 
                 <div class="footer" pmdDialogFooter>
-                    <!-- What the editor just DID or just refused, on screen
-                         and in the live region at once (WCAG 4.1.3). It used
-                         to be sr-only, so a sighted player clicking a cell
-                         that the rules refuse got a cursor tint on the canvas
-                         and nothing else — and the tint is on the pane they
-                         are not looking at. Playtest 2026-09-15: "it just
-                         dead clicks a lot". A refusal that says why is the
-                         difference between a rule and a bug. -->
-                    <!-- One live region at a time: while the 3D view is up,
-                         the docked copy speaks and this one, under the
-                         surface, is silent, or every line was read twice. -->
+                    <!-- The live line: what the editor just DID or just
+                         refused, on screen and in the live region at once
+                         (WCAG 4.1.3; playtest 2026-09-15: "it just dead
+                         clicks a lot"), and, while a piece is in hand,
+                         whether it fits here and which way it faces (doc 73
+                         §6: 2D draws a free heading as its nearest
+                         quarter-turn). Those were the Cursor pane's; the
+                         piece's own name is the carry bar's. One live region
+                         at a time: while the 3D view is up the docked copy
+                         speaks and this one, under the surface, is silent. -->
                     <p
                         class="announce"
                         [class.bad]="announcementIsRefusal()"
                         [attr.role]="speaks() ? 'status' : null"
                         [attr.aria-live]="speaks() ? 'polite' : 'off'">
-                        {{ announcement() }}
+                        <span class="announce-text">{{ announcement() }}</span>
+                        @if (carryStatus(); as status) {
+                        <span class="carry-status" [class.bad]="!validOk()">{{ status }}</span>
+                        }
                     </p>
                     <!-- The first-time tip: one line, once per device
                          (HomeEditorControlsHintService), never a panel. -->
@@ -513,12 +566,9 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     </p>
                     }
                     <!-- The legend, for a screen reader only: what each
-                         button does on THIS pane, read off the player's
-                         bindings, as the Controls button's description. It
-                         was on screen until 2026-10-07 and is the Controls
-                         dialog's job now; a reader keeps the state-following
-                         version, which costs no space. "hidden" and still
-                         read: aria-describedby names it directly. -->
+                         button does here, read off the player's bindings, as
+                         the Controls button's description. "hidden" and
+                         still read: aria-describedby names it directly. -->
                     @if (legend().length > 0) {
                     <ul class="legend" hidden [id]="legendId" [attr.aria-label]="t('story.home.editor.legend.label')">
                         @for (entry of legend(); track entry.label) {
@@ -526,126 +576,26 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         }
                     </ul>
                     }
-                    <!-- Touch action bar: every pad face button has a visible
-                         twin, so no operation is pad- or drag-only (2.5.7) -->
-                    <div class="actions" [class.touch]="isTouch()">
-                        <button type="button" libGameBtn variant="secondary" class="action" [disabled]="store.saving()" (click)="rotate()">
-                            {{ t('story.home.editor.action.rotate') }}
-                        </button>
-                        <!-- Free placement (doc 73 §6): fine nudges and 15°
-                             turns instead of tiles and quarter-turns. Pressed
-                             means on, in aria-pressed AND in the game's own
-                             selected look, and the cap names the player's key
-                             or pad button like the 3D toggle's. Not a commit,
-                             so it stays live while a save finishes. -->
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="action free"
-                            [attr.aria-pressed]="store.freePlacement()"
-                            [attr.aria-keyshortcuts]="freeShortcut()"
-                            (click)="toggleFree()">
-                            @if (freeGlyph()) {
-                            <span class="glyph" aria-hidden="true">{{ freeGlyph() }}</span>
-                            }
-                            {{ t('story.home.editor.action.free') }}
-                        </button>
-                        <!-- The confirm route's verb follows the hand, as A's
-                             and Enter's do: Place with a piece in it, Lift
-                             (pick a placed piece up to move it) without. -->
-                        <button type="button" libGameBtn variant="secondary" class="action confirm" [disabled]="store.saving()" (click)="confirm()">
-                            {{ t(store.heldFurnitureId() ? 'story.home.editor.action.place' : 'story.home.editor.action.lift') }}
-                        </button>
-                        <button type="button" libGameBtn variant="secondary" class="action put-away" [disabled]="store.saving()" (click)="putAway()">
-                            {{ t('story.home.editor.action.put-away') }}
-                        </button>
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="action"
-                            [disabled]="store.saving() || !store.canUndo()"
-                            (click)="undo()">
-                            {{ t('story.home.editor.action.undo') }}
-                        </button>
-                        <button type="button" libGameBtn variant="secondary" class="action done" [disabled]="store.saving()" (click)="done()">
-                            {{ t('story.home.editor.action.done') }}
-                        </button>
-                        <!-- The 2D/3D toggle (ticket #1583), in the 2D editor
-                             only. Absent unless the feature is on; disabled,
-                             with the reason in words beside it, on a device
-                             that cannot draw it. Docked, the 3D surface's
-                             quick-actions row holds the one toggle ("2D
-                             view", owner 2026-11-20: two of them was one too
-                             many), and its key stays this one's. -->
-                        @if (view3dButton(); as view) {
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="action view-3d"
-                            [attr.aria-pressed]="home3d.isOpen()"
-                            [disabled]="view.block !== null"
-                            [attr.aria-describedby]="view.block ? 'home-editor-view-3d-reason' : null"
-                            (click)="toggle3d()">
-                            @if (view3dGlyph()) {
-                            <span class="glyph" aria-hidden="true">{{ view3dGlyph() }}</span>
-                            }
-                            {{ t('story.home.editor.action.view-3d') }}
-                        </button>
-                        }
-                    </div>
                     @if (view3d()?.block; as block) {
                     <p id="home-editor-view-3d-reason" class="view-reason">{{ t(VIEW_3D_BLOCK_KEYS[block]) }}</p>
-                    }
-                    @if (store.rooms().length > 1) {
-                    <div class="rooms" role="group" [attr.aria-label]="t('story.home.editor.rooms')">
-                        @for (room of store.rooms(); track room.id; let i = $index) {
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="action"
-                            [attr.aria-pressed]="i === store.activeRoomIndex()"
-                            [class.active]="i === store.activeRoomIndex()"
-                            [disabled]="store.saving()"
-                            (click)="store.selectRoom(i)">
-                            {{ roomLabel(room.id) }}
-                        </button>
-                        }
-                    </div>
                     }
                 </div>
             </app-pmd-dialog-frame>
 
-            @if (isTouch()) {
-            <!-- Tap-to-move d-pad: the touch twin of the arrow keys, so the
-                 cursor is reachable without dragging anything. The group's
-                 aria-label names the GROUP; each button still needs its own,
-                 or its accessible name is the character "▲" (4.1.2). -->
-            <div class="touch-dpad" role="group" [attr.aria-label]="t('story.home.editor.move')">
-                <button
-                    type="button"
-                    class="pad up"
-                    [attr.aria-label]="t('story.home.editor.move-up')"
-                    (click)="store.moveCursor(0, -1)">
-                    ▲
-                </button>
-                <button
-                    type="button"
-                    class="pad left"
-                    [attr.aria-label]="t('story.home.editor.move-left')"
-                    (click)="store.moveCursor(-1, 0)">
-                    ◀
-                </button>
-                <button
-                    type="button"
-                    class="pad right"
-                    [attr.aria-label]="t('story.home.editor.move-right')"
-                    (click)="store.moveCursor(1, 0)">
-                    ▶
-                </button>
-                <button
-                    type="button"
-                    class="pad down"
-                    [attr.aria-label]="t('story.home.editor.move-down')"
-                    (click)="store.moveCursor(0, 1)">
-                    ▼
-                </button>
-            </div>
+            @if (!docked()) {
+            <!-- The 2D room's description, for a reader only: where the
+                 cursor is and what stands there (the Cursor pane's last two
+                 lines; the 3D canvas's name says them in 3D). It is where
+                 focus is parked when a piece is taken, so a reader hears
+                 the room, and the keys that reach it are the editor's own
+                 (document listener). -->
+            <p #roomFocus class="room-focus sr-only" tabindex="-1" data-lib-focus-target>{{ roomDescription() }}</p>
+            @if (!home3d.isOpen()) {
+            <!-- The piece toolbar (#4474) over the 2D room, at the anchor
+                 the plot scene publishes. Under the 3D view the surface
+                 draws its own. -->
+            <app-home-piece-toolbar class="piece-toolbar-2d" (left)="focusRoom()" />
+            }
             }
         </div>
         }
@@ -679,6 +629,17 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 right: var(--home3d-editor-gutter, 16px);
                 bottom: var(--home3d-editor-gutter, 16px);
                 width: var(--home3d-editor-width, min(560px, calc(var(--ui-box-w, 1920px) - 32px)));
+            }
+
+            /* The Bag shut, docked (#4474 part 3): the header row alone, at
+               the room's BOTTOM right, so the room frames at full width
+               (the overlay publishes --home3d-dock-inset: 0) and the
+               quick-actions row keeps the top right. Content-sized, and as
+               narrow as its buttons. */
+            :host(.docked) .palette-frame.bag-shut {
+                top: auto;
+                width: auto;
+                max-width: var(--home3d-editor-width, calc(var(--ui-box-w, 1920px) - 32px));
             }
 
             .editor-root {
@@ -801,12 +762,46 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 line-height: 1.1;
             }
 
-            .title-row {
+            /* The Bag shut (#4474 part 3): the panel is the header row and
+               the live line, content-sized at the top right of the room.
+               Nothing in it measures the box, so no definite height. */
+            .palette-frame.bag-shut {
+                bottom: auto;
+                width: auto;
+            }
+
+            /* ONE row: Done, the room switch, the 2D/3D toggle, the Bag and
+               Controls. Wraps rather than clips on a narrow box. */
+            .header-row {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                margin-bottom: 4px;
+                justify-content: flex-end;
+                gap: 3px;
+            }
+
+            /* The Done and Bag icons: the toolbar's pixel art, a line of the
+               button's own text tall. */
+            .action-icon {
+                width: 1.5em;
+                height: 1.5em;
+                vertical-align: middle;
+                image-rendering: pixelated;
+                object-fit: contain;
+            }
+
+            .action.bag {
+                flex: 0 0 auto;
+            }
+
+            /* The Bag drawer: the status line, the strip and the list, in
+               the frame's body. A flex column with a definite share of it,
+               so the list below still measures a real box (doc 29 §3.6). */
+            .bag {
+                display: flex;
+                flex-direction: column;
+                flex: 1 1 0;
+                min-height: 0;
             }
 
             /* The one way to the key list (Controls dialog). A 24 CSS px
@@ -823,7 +818,9 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             }
 
             .status {
+                margin: 2px 0;
                 color: var(--pmd-gold-bright);
+                font-size: calc(9px * var(--ui-font-scale, 1));
                 line-height: 1.3;
             }
 
@@ -841,6 +838,9 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 .palette-frame {
                     top: calc(16px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
                     bottom: 16px;
+                }
+                .palette-frame.bag-shut {
+                    bottom: auto;
                 }
             }
 
@@ -1135,24 +1135,6 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 padding: 0 3px;
             }
 
-            .cursor-pane p {
-                margin: 3px 0;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-            }
-
-            .validity {
-                color: #8fe08f;
-            }
-
-            .validity.bad {
-                color: #ff9a8f;
-            }
-
-            .cursor-pos {
-                color: rgba(255, 255, 255, 0.7);
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                line-height: 1.35;
-            }
 
             /* The first-time tip: one line that gives way before the
                buttons do (the footer is capped and clips). Its flex-shrink
@@ -1222,6 +1204,25 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 color: #ff9a8f;
             }
 
+            /* The live line holds the announcement and, with a piece in
+               hand, whether it fits and which way it faces: two runs on one
+               line, wrapping rather than clipping. The fit is said in words
+               and tinted, never tinted alone (1.4.1). */
+            .announce {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0 8px;
+            }
+
+            .carry-status {
+                color: #8fe08f;
+            }
+
+            .carry-status.bad,
+            .announce.bad .announce-text {
+                color: #ff9a8f;
+            }
+
             /* The key cap is a SHADOW on an inline box, not a border on an
                inline-block: a border grows every line it wraps to. */
             .glyph {
@@ -1238,26 +1239,23 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 margin-top: 6px;
             }
 
-            .actions,
             .rooms {
                 display: flex;
                 flex-wrap: wrap;
                 gap: 3px;
-                /* The buttons are the last thing to give: the footer region
-                   is capped and clips, and the prose above yields first. */
-                flex: 0 0 auto;
+                flex: 0 1 auto;
             }
 
+            /* The header's buttons: a 24 CSS px target (2.5.8) stated the
+               way the Controls button states it, in design px over
+               --ui-scale. */
             .action {
-                flex: 1 1 auto;
+                flex: 0 1 auto;
+                min-width: calc(24.5px / var(--ui-scale, 1));
+                min-height: calc(24.5px / var(--ui-scale, 1));
                 font-size: calc(9px * var(--ui-font-scale, 1));
-                padding: 3px 8px;
-            }
-
-            .actions.touch .action {
-                /* 24×24 CSS px minimum target (WCAG 2.5.8) */
-                min-width: 44px;
-                min-height: 28px;
+                line-height: 1.2;
+                padding: 2px 8px;
             }
 
             .action.active {
@@ -1275,43 +1273,32 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 line-height: 1.3;
             }
 
-            .touch-dpad {
+            /* The piece toolbar over the 2D room (#4474): its box is the
+               design box less the palette when the Bag is open, so the bar
+               is clamped clear of it. Clicks pass to the canvas; the bar
+               takes its own. Sized as it is over the 3D room: 44 px items,
+               28 px icons and 4 px of padding, magnified (design space is
+               --ui-scale times --ui-font-scale; the full view's zoom is the
+               two together), so the two views draw one bar. */
+            .piece-toolbar-2d {
                 position: absolute;
-                left: 20px;
-                bottom: 20px;
-                display: grid;
-                grid-template-areas: '. up .' 'left . right' '. down .';
-                gap: 4px;
-                pointer-events: auto;
+                inset: 0;
+                z-index: 1;
+                pointer-events: none;
+                --lib-game-action-bar-item-size: calc(44px * var(--ui-font-scale, 1));
+                --lib-game-action-bar-icon-size: calc(28px * var(--ui-font-scale, 1));
+                --lib-game-action-bar-padding: calc(4px * var(--ui-font-scale, 1));
+                --lib-game-action-bar-gap: calc(4px * var(--ui-font-scale, 1));
             }
 
-            .touch-dpad .pad {
-                width: 40px;
-                height: 40px;
-                background: rgba(20, 24, 40, 0.75);
-                /* --hud-panel-border, NOT --pmd-menu-border: the latter is a
-                   border-IMAGE value (url(...) 8), and substituting it into a
-                   border shorthand makes the whole declaration invalid at
-                   computed-value time — every longhand resets and
-                   border-style lands on its initial "none". So the d-pad had
-                   a border only until the CDN asset finished loading. */
-                border: var(--hud-panel-border, 1px solid rgba(255, 255, 255, 0.4));
-                border-radius: 6px;
-                color: #fff;
-                font-size: 14px;
+            .palette-frame:not(.bag-shut) ~ .piece-toolbar-2d {
+                right: calc(min(560px, calc(var(--ui-box-w, 1920px) - 32px)) + 32px);
             }
 
-            .pad.up {
-                grid-area: up;
-            }
-            .pad.down {
-                grid-area: down;
-            }
-            .pad.left {
-                grid-area: left;
-            }
-            .pad.right {
-                grid-area: right;
+            /* Above the toolbar's box, so a bar clamped to the top right
+               never covers Done or the Bag. */
+            .palette-frame {
+                z-index: 2;
             }
         `,
     ],
@@ -1351,16 +1338,19 @@ export class HomeEditorComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /**
-     * Tab-strip order, and therefore the order LB/RB cycle in. The palette
-     * comes first because it is where the editor opens and because "pick a
-     * piece, then put it down" is one step forward, not two.
+     * The Bag's tab order, and therefore the order LB/RB cycle in.
+     * Furniture first, because it is where the Bag opens.
      */
-    protected readonly panes: Pane[] = ['palette', 'cursor', 'swatches', 'sets'];
-    protected readonly tabs = computed<readonly PmdTab<Pane>[]>(() => this.panes
+    protected readonly bagTabs: readonly BagTab[] = ['palette', 'sets', 'swatches'];
+    protected readonly tabs = computed<readonly PmdTab<BagTab>[]>(() => this.bagTabs
         // A friend plot is a yard: no wall, no floor, nothing to re-skin.
         .filter(key => key !== 'swatches' || !this.store.plotMode())
         .map(key => ({ key, label: this.t(`story.home.editor.tab.${key}`) })),
     );
+    protected readonly DONE_ICON = DONE_ICON;
+    protected readonly BAG_ICON = BAG_ICON;
+    /** Header icons whose image failed: those buttons show their words alone. */
+    protected readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     /** Whose ground is being decorated, said in the heading the region is named by. */
     protected readonly editorTitle = computed(() => {
         const target = this.store.plotMode() ? this.store.plotTarget() : null;
@@ -1368,7 +1358,7 @@ export class HomeEditorComponent {
             ? this.t('story.home.plots.editor.title', { team: target.hostName })
             : this.t('story.home.editor.title');
     });
-    protected readonly activePane = signal<Pane>('palette');
+    protected readonly activeTab = signal<BagTab>('palette');
     protected readonly isTouch = this.inputDevice.isTouch;
 
     /**
@@ -1378,8 +1368,10 @@ export class HomeEditorComponent {
      * the same split the hub menu makes). One roving model, not two.
      */
     private readonly list = viewChild(PmdCursorListDirective);
-    /** Where focus goes on the cursor pane, which has no rows to hold it. */
-    private readonly cursorPane = viewChild<ElementRef<HTMLElement>>('cursorPane');
+    /** The 2D room's description: where focus is parked while a piece is carried. */
+    private readonly roomFocus = viewChild<ElementRef<HTMLElement>>('roomFocus');
+    /** The header's Bag button: an opening it made leaves focus on it. */
+    private readonly bagButton = viewChild<ElementRef<HTMLButtonElement>>('bagButton');
     /** The dock's Decorate button: rendered by the HUD dock, still this view's. */
     private readonly decorateButton = viewChild<ElementRef<HTMLButtonElement>>('decorateButton');
     /**
@@ -1387,7 +1379,7 @@ export class HomeEditorComponent {
      * the close gives focus to the one that comes back (see `openEditor`).
      */
     private returnFocusToDecorate = false;
-    /** For the one afterNextRender this component needs (see showPane). */
+    /** For the afterNextRender calls that move focus (see showTab). */
     private readonly injector = inject(Injector);
 
     /** Pad actions whose button is down right now (see REPEATING_ACTIONS). */
@@ -1396,17 +1388,16 @@ export class HomeEditorComponent {
     /** Rows whose CDN image 404s fall back to the labelled placeholder. */
     private readonly brokenAssets = signal<ReadonlySet<string>>(new Set());
 
-    /** How many rows the active pane has; 0 on the cursor pane. */
+    /** How many rows the Bag's tab has; 0 while the Bag is shut (the arrows are the room's). */
     protected readonly rowCount = computed(() => {
-        switch (this.activePane()) {
+        if (!this.store.bagOpen()) return 0;
+        switch (this.activeTab()) {
             case 'palette':
                 return this.store.catalogue().length;
             case 'swatches':
                 return this.store.swatches().length;
             case 'sets':
                 return this.store.sets().length;
-            default:
-                return 0;
         }
     });
 
@@ -1458,31 +1449,29 @@ export class HomeEditorComponent {
 
     protected readonly validOk = computed(() => this.store.validity()?.ok !== false);
 
-    protected readonly validityText = computed(() => {
+    /**
+     * The live line's second run while a piece is in hand: "Fits here." or
+     * why not, then "Facing 30°" (doc 73 §6: 2D draws a free heading as its
+     * nearest quarter-turn, so the true angle is said in words). Empty with
+     * nothing in hand. These were the Cursor pane's; the piece's name is the
+     * carry bar's ("Placing Table").
+     */
+    protected readonly carryStatus = computed(() => {
+        if (!this.store.heldFurnitureId()) return '';
         const key = this.store.validityKey();
-        return key ? this.t(key) : this.t('story.home.editor.pick-something');
+        return [key ? this.t(key) : '', this.headingText()].filter(part => part !== '').join(' · ');
     });
 
     /**
-     * What the cursor is standing on, by name. The store already knows —
-     * `itemUnderCursor` is what Lift and Put away act on — and saying it is the
-     * cheapest answer to "hard to distinguish things": the room is 16px
-     * props with no labels once real art replaces the placeholders.
+     * The 2D room's description, for a reader: the room, its slots, where
+     * the cursor is and what stands there (`editorCursorWords`, the 3D
+     * canvas's words too). What the cursor stands on is the cheapest answer
+     * to "hard to distinguish things": the room is 16px props.
      */
-    protected readonly underCursorText = computed(() => {
-        const item = this.store.itemUnderCursor();
-        if (!item) return this.t('story.home.editor.under-cursor-empty');
-        const def = getFurnitureDef(item.furnitureId);
-        return this.t('story.home.editor.under-cursor', {
-            item: def ? this.t(def.nameKey) : item.furnitureId,
-        });
-    });
-
-    protected readonly heldName = computed(() => {
-        const def = this.store.heldDef();
-        return def
-            ? this.t('story.home.editor.holding', { item: this.t(def.nameKey) })
-            : this.t('story.home.editor.empty-hands');
+    protected readonly roomDescription = computed(() => {
+        const lang = this.host.nativeElement.ownerDocument.documentElement.lang || undefined;
+        const words = editorCursorWords(this.store, (key, params) => this.t(key, params), lang);
+        return `${this.roomName()}, ${this.t('story.home.editor.slots', this.slotParams())}. ${words}`;
     });
 
     /**
@@ -1497,11 +1486,12 @@ export class HomeEditorComponent {
      * B puts a piece back before it ever closes anything.
      */
     protected readonly legend = computed<readonly LegendEntry[]>(() => {
-        const pane = this.activePane();
+        const bag = this.store.bagOpen();
+        const tab = this.activeTab();
         const held = this.store.heldFurnitureId() !== null;
         const glyph = (action: InputAction) => this.inputDevice.binding(action);
         const entries: { glyph: string; key: string }[] = [];
-        if (pane === 'cursor') {
+        if (!bag) {
             entries.push({
                 glyph: [
                     INPUT_ACTIONS.HOME_UP,
@@ -1520,9 +1510,9 @@ export class HomeEditorComponent {
         entries.push({
             glyph: glyph(INPUT_ACTIONS.HOME_CONFIRM),
             key:
-                pane === 'palette' || pane === 'sets'
+                bag && (tab === 'palette' || tab === 'sets')
                     ? 'story.home.editor.legend.take'
-                    : pane === 'swatches'
+                    : bag
                       ? 'story.home.editor.legend.apply'
                       : this.selectsOnCursor()
                         ? 'story.controls.action.homeSelectPlace'
@@ -1533,10 +1523,8 @@ export class HomeEditorComponent {
         if (held) {
             entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_ROTATE), key: 'story.home.editor.action.rotate' });
         }
-        if (pane === 'cursor') {
+        if (!bag) {
             entries.push({ glyph: this.freeGlyph(), key: 'story.home.editor.action.free' });
-        }
-        if (pane === 'cursor') {
             entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_PUT_AWAY), key: 'story.home.editor.action.put-away' });
         }
         entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_UNDO), key: 'story.home.editor.action.undo' });
@@ -1560,13 +1548,16 @@ export class HomeEditorComponent {
                 });
             }
             // In 3D, back steps out of the piece's bar, then puts the piece
-            // in hand back (#4474); past those it leads to the 2D editor, as
-            // the toggle always does, and the two are one entry.
+            // in hand back (#4474), then opens the Bag; past those it leads
+            // to the 2D editor, as the toggle always does, and the two are
+            // one entry.
             const backLayer = this.toolbar.menuShown()
                 ? 'story.home.editor.legend.close'
                 : held
                   ? 'story.home.editor.legend.put-back'
-                  : null;
+                  : !bag
+                    ? 'story.home.editor.legend.bag'
+                    : null;
             if (backLayer) entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_BACK), key: backLayer });
             entries.push({
                 glyph: (backLayer ? [glyph(INPUT_ACTIONS.HOME_VIEW_3D)] : [glyph(INPUT_ACTIONS.HOME_BACK), glyph(INPUT_ACTIONS.HOME_VIEW_3D)])
@@ -1577,11 +1568,13 @@ export class HomeEditorComponent {
         } else {
             entries.push({
                 glyph: glyph(INPUT_ACTIONS.HOME_BACK),
-                key: held
-                    ? 'story.home.editor.legend.put-back'
-                    : pane === 'cursor'
-                      ? 'story.home.editor.legend.back'
-                      : 'story.home.editor.legend.close',
+                key: this.toolbar.menuShown()
+                    ? 'story.home.editor.legend.close'
+                    : held
+                      ? 'story.home.editor.legend.put-back'
+                      : !bag
+                        ? 'story.home.editor.legend.bag'
+                        : 'story.home.editor.legend.close',
             });
         }
         entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_DONE), key: 'story.home.editor.action.done' });
@@ -1680,18 +1673,6 @@ export class HomeEditorComponent {
         total: String(this.store.slotsTotal()),
     }));
 
-    /**
-     * Column and row from 1. A Free cursor between grid lines says where in
-     * tiles, to two places (a nudge is 0.0625, so every press still changes
-     * the number), in the player's language's digits.
-     */
-    protected readonly cursorParams = computed(() => {
-        const cursor = this.store.cursor();
-        // `<html lang>` follows the active pack (`provideDocumentLanguage`).
-        const lang = this.host.nativeElement.ownerDocument.documentElement.lang || undefined;
-        const format = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
-        return { x: format.format(cursor.x + 1), y: format.format(cursor.y + 1) };
-    });
 
     constructor() {
         this.registerPadActions();
@@ -1790,12 +1771,37 @@ export class HomeEditorComponent {
                 );
             });
         });
-        // A friend plot has no Swatches tab; a pane left there at home opens
-        // on the palette instead of on a tab the strip no longer shows.
+        // A friend plot has no Wall & floor tab; a Bag left there at home
+        // opens on Furniture instead of on a tab the strip no longer shows.
         effect(() => {
-            if (this.store.plotMode() && this.activePane() === 'swatches') {
-                untracked(() => this.activePane.set('palette'));
+            if (this.store.plotMode() && this.activeTab() === 'swatches') {
+                untracked(() => this.activeTab.set('palette'));
             }
+        });
+        // The Bag opening or shutting while the editor is up moves focus
+        // with it, in the copy the player is driving: a piece taken shuts
+        // it and focus goes to the room (where the piece goes next); Back,
+        // Escape or Put back open it again on the row to land on. The
+        // editor's own opening is not a move (focus was on Decorate, which
+        // the open destroyed, and the first press enters the list), and an
+        // opening or shutting made by the Bag button leaves focus on it.
+        let seenBag: object | null | undefined;
+        effect(() => {
+            const bag = this.store.bagOpening();
+            const open = this.store.open();
+            untracked(() => {
+                if (!open) {
+                    seenBag = undefined;
+                    return;
+                }
+                const first = seenBag === undefined;
+                const changed = bag !== seenBag;
+                seenBag = bag;
+                if (first || !changed || !this.speaks()) return;
+                if (this.bagButtonHoldsFocus()) return;
+                if (bag) this.showTab(this.activeTab(), (bag as { row: string | null }).row);
+                else this.focusRoomAfterRender();
+            });
         });
         // The first-time "Press ? for controls": offered when the editor
         // opens (once per device), gone when it closes. The 2D copy owns it;
@@ -1908,9 +1914,9 @@ export class HomeEditorComponent {
             }
             return false;
         }
-        // The piece's bar (#4474), while it is up in the docked view: this
-        // copy stays the one input owner and drives it (`HomePieceToolbarService`).
-        const bar = this.docked() && this.toolbar.menuShown();
+        // The piece's bar (#4474), while it is up over the room: this copy
+        // stays the one input owner and drives it (`HomePieceToolbarService`).
+        const bar = this.toolbar.menuShown();
         switch (action) {
             case INPUT_ACTIONS.HOME_UP:
             case INPUT_ACTIONS.HOME_DOWN:
@@ -1935,9 +1941,9 @@ export class HomeEditorComponent {
             case INPUT_ACTIONS.HOME_CONFIRM:
                 // A presses the bar's focused item (Move, as it opens). Enter
                 // on a focused item is that button's own click and never gets
-                // here; from the room it presses the bar too, but on a list
-                // pane it is the row's.
-                if (bar && (source === 'pad' || this.activePane() === 'cursor')) {
+                // here; from the room it presses the bar too, but in the open
+                // Bag it is the row's.
+                if (bar && (source === 'pad' || !this.store.bagOpen())) {
                     this.toolbar.activate();
                     return true;
                 }
@@ -2044,33 +2050,30 @@ export class HomeEditorComponent {
     }
 
     /**
-     * Back out one step (pad B / Esc) — the reverse of `takeRow`. From the
-     * cursor pane the piece in hand goes back and the player is returned to
-     * the palette, on that piece's row. On a list pane a piece in hand goes
-     * back, and with empty hands the editor closes. Before the first of
-     * these there was no way at all to put a piece down again without
-     * placing it somewhere. A LIFTED piece goes back to its own cell and the
-     * player stays where they are: it came off the room, not the palette.
+     * Back out one step (pad B / Esc) — the reverse of `takeRow`, one layer
+     * a press (#4474): the piece's bar closes; then the piece in hand goes
+     * back (a lifted one to its own cell, a palette one into the Bag, which
+     * opens on its row: the store's `cancelHeld`); then, with empty hands
+     * and the Bag shut, the Bag opens; and only from the open Bag with
+     * empty hands does it leave — the 2D editor closes, and the docked one
+     * leads to the 2D editor, still open (ticket #1583, step 3), storing
+     * nothing: only the toggle remembers a view. The surface's Escape takes
+     * the same steps (`Home3dOverlayComponent.back`).
      */
     protected back(): void {
-        // In 3D, back steps out one layer a press (#4474): the piece's bar
-        // closes, then the piece in hand goes back (a lifted one to its own
-        // cell), and only then is it the way to the 2D editor, which stays
-        // open (ticket #1583, step 3). That last step stores nothing: only
-        // the toggle remembers a view, so walk mode comes back after. The
-        // surface's Escape takes the same steps (`Home3dOverlayComponent.back`).
-        if (this.docked()) {
-            if (!this.toolbar.backOut()) void this.home3d.close();
+        if (this.toolbar.backOut()) return;
+        if (!this.store.bagOpen()) {
+            this.store.openBag();
             return;
         }
-        if (this.store.lifting()) {
-            this.store.cancelHeld();
-            return;
-        }
-        const held = this.store.heldFurnitureId();
-        if (held) this.store.cancelHeld();
-        if (this.activePane() === 'cursor') this.showPane('palette', held);
-        else if (!held) this.done();
+        if (this.docked()) void this.home3d.close();
+        else this.done();
+    }
+
+    /** The Bag button: open the drawer, or shut it so the room has the whole view. */
+    protected toggleBag(): void {
+        if (this.store.bagOpen()) this.store.closeBag();
+        else this.store.openBag();
     }
 
     /**
@@ -2108,19 +2111,19 @@ export class HomeEditorComponent {
     }
 
     /**
-     * Take a piece out of the palette and carry it to the room. The ONLY
-     * route there used to be this row's `(click)`, which is what made the
-     * editor unusable without a mouse; it is shared with `activate()` below,
-     * so the click, the Enter and the pad's A button all run the same line.
+     * Take a piece out of the Bag and carry it to the room. The ONLY route
+     * there used to be this row's `(click)`, which is what made the editor
+     * unusable without a mouse; it is shared with `activate()` below, so the
+     * click, the Enter and the pad's A button all run the same line.
      *
-     * The pane switch is the fix for "A does not place": taking a piece used
-     * to leave the player on the palette, where the next A took it again.
-     * A refused take (none left) stays put, so the refusal is read where the
+     * The take SHUTS the Bag (the store's `select`) and focus goes to the
+     * room, which is the fix for "A does not place": taking a piece used to
+     * leave the player on the palette, where the next A took it again. A
+     * refused take (none left) stays put, so the refusal is read where the
      * row is.
      */
     protected takeRow(furnitureId: string): void {
         this.store.select(furnitureId);
-        if (this.store.heldFurnitureId() === furnitureId) this.showPane('cursor');
     }
 
     /**
@@ -2129,12 +2132,12 @@ export class HomeEditorComponent {
      * does. Nothing to take stays put, so the refusal is read on the row.
      */
     protected takeSetRow(setId: string): void {
-        if (this.store.takeFromSet(setId)) this.showPane('cursor');
+        this.store.takeFromSet(setId);
     }
 
     /**
-     * Up/down: the rows on a list pane, the cursor on the cursor pane. The
-     * pane the player is looking at is the thing the arrows steer.
+     * Up/down: the rows in the open Bag, the cursor while it is shut. What
+     * the player is looking at is the thing the arrows steer.
      */
     private navigate(step: number): void {
         if (this.rowCount() === 0) {
@@ -2171,9 +2174,13 @@ export class HomeEditorComponent {
         list.moveCursor(step < 0 ? -1 : 1);
     }
 
-    /** Enter / pad A: what the active pane does with "yes". */
+    /** Enter / pad A: what the open Bag's tab does with "yes", or the room's confirm while it is shut. */
     private activate(): void {
-        switch (this.activePane()) {
+        if (!this.store.bagOpen()) {
+            this.confirmOnCursor();
+            return;
+        }
+        switch (this.activeTab()) {
             case 'palette': {
                 const row = this.store.catalogue()[this.highlight()];
                 if (row) this.takeRow(row.furnitureId);
@@ -2189,28 +2196,27 @@ export class HomeEditorComponent {
                 if (row) this.takeSetRow(row.set.id);
                 break;
             }
-            default:
-                this.confirmOnCursor();
         }
     }
 
     /**
-     * Is Enter / A on the Cursor pane "Select / Place" here? Docked, in a
-     * view that draws the piece's bar (#4474): with empty hands it selects
-     * (`opensToolbar`), with a piece in hand it places.
+     * Is Enter / A on the room "Select / Place" here? Wherever a view draws
+     * the piece's bar (#4474: the 3D room, and the 2D room through the plot
+     * scene): with empty hands it selects (`opensToolbar`), with a piece in
+     * hand it places.
      */
     private selectsOnCursor(): boolean {
-        return this.docked() && this.toolbar.drawable();
+        return this.toolbar.drawable();
     }
 
-    /** Does Enter / A on the Cursor pane open the piece's bar rather than lift? */
+    /** Does Enter / A on the room open the piece's bar rather than lift? */
     private opensToolbar(): boolean {
         return this.selectsOnCursor() && this.store.heldFurnitureId() === null;
     }
 
     /**
-     * Enter / pad A on the Cursor pane. Docked over the 3D room with empty
-     * hands it SELECTS: the piece's bar opens, focus on Move, and the next
+     * Enter / pad A on the room. Where the bar is drawn, with empty hands it
+     * SELECTS: the piece's bar opens, focus on Move, and the next
      * press runs Move (#4474). With nothing under the cursor that is the
      * same refusal Lift gives. Otherwise it is the store's confirm: place
      * the piece in hand, or lift the one under the cursor.
@@ -2224,9 +2230,9 @@ export class HomeEditorComponent {
     }
 
     /**
-     * Show a pane — the strip's LB/RB/Q/E/tap, a taken piece, a B back out —
-     * and put focus in it, because the switch destroyed whatever held focus
-     * and a pad's next press must land in the new pane, not on `<body>`.
+     * Show a Bag tab — the strip's LB/RB/Q/E/tap, or the Bag opening — and
+     * put focus in its list, because the switch destroyed whatever held
+     * focus and a pad's next press must land in the new tab, not on `<body>`.
      *
      * A switch made FROM the strip (a tapped tab, an arrow along the tabs)
      * leaves focus on the tab, as the strip does in every dialog. The strip
@@ -2234,12 +2240,12 @@ export class HomeEditorComponent {
      * this component knows the row to land on: the piece in hand, or
      * `landOn` — the one just put back — rather than the top of the list.
      */
-    protected showPane(pane: Pane, landOn: string | null = this.store.heldFurnitureId()): void {
+    protected showTab(tab: BagTab, landOn: string | null = this.store.heldFurnitureId()): void {
         const fromStrip = this.stripHoldsFocus();
-        this.activePane.set(pane);
+        this.activeTab.set(tab);
         const at = this.store.catalogue().findIndex(r => r.furnitureId === landOn);
-        const target = pane === 'palette' && at >= 0 ? at : 0;
-        // After render, not now: each pane owns its own cursor list, so the
+        const target = tab === 'palette' && at >= 0 ? at : 0;
+        // After render, not now: each tab owns its own cursor list, so the
         // one to place the cursor in does not exist yet.
         afterNextRender(
             () => {
@@ -2247,10 +2253,7 @@ export class HomeEditorComponent {
                 // Focus FIRST, then move: the list only carries focus along
                 // with its cursor when focus is already inside it, and a row
                 // gaining focus points the cursor at itself.
-                if (!fromStrip) {
-                    if (list) list.focusCursor();
-                    else this.cursorPane()?.nativeElement.focus();
-                }
+                if (!fromStrip) list?.focusCursor();
                 // `moveTo` rather than `pointTo` because the window has to
                 // come along — a cursor on row 40 over an offset of 0 is the
                 // "Page 1 while showing page two" bug from the other end
@@ -2259,6 +2262,43 @@ export class HomeEditorComponent {
             },
             { injector: this.injector },
         );
+    }
+
+    /**
+     * Focus the room: the 3D canvas when docked (the surface's), the 2D
+     * room's description otherwise — the parking point a reader hears the
+     * cursor on. The piece toolbar's `left` comes here too.
+     */
+    protected focusRoom(): void {
+        const canvas = this.docked()
+            ? this.host.nativeElement.closest('.room')?.querySelector<HTMLElement>('canvas')
+            : null;
+        (canvas ?? this.roomFocus()?.nativeElement)?.focus();
+    }
+
+    /** After the Bag has gone: the room takes focus unless something else already did (a dialog, a click). */
+    private focusRoomAfterRender(): void {
+        afterNextRender(
+            () => {
+                const active = this.host.nativeElement.ownerDocument.activeElement;
+                if (active && active !== this.host.nativeElement.ownerDocument.body && active.isConnected) return;
+                this.focusRoom();
+            },
+            { injector: this.injector },
+        );
+    }
+
+    private bagButtonHoldsFocus(): boolean {
+        const button = this.bagButton()?.nativeElement;
+        return !!button && button === this.host.nativeElement.ownerDocument.activeElement;
+    }
+
+    protected iconUrl(key: string): string {
+        return this.assets.getAssetUrl(key);
+    }
+
+    protected iconFailed(key: string): void {
+        this.brokenIcons.update(keys => (keys.has(key) ? keys : new Set([...keys, key])));
     }
 
     private stripHoldsFocus(): boolean {

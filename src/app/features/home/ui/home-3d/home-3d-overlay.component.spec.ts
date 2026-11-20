@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { Home3dOverlayComponent } from './home-3d-overlay.component';
+import { HomeEditorStore } from '../../services/home-editor.store';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../services/home-renderer-preference.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
@@ -371,9 +372,9 @@ describe('The home in 3D — full view', () => {
         // published inset, and above the palette where a phone docks it below.
         const source = readFileSync(join(process.cwd(), 'src/app/features/home/ui/home-3d/home-3d-overlay.component.ts'), 'utf-8');
         expect(source).toMatch(/\.room > app-home-piece-toolbar \{[^}]*inset: 0 var\(--home3d-dock-inset, 0px\) 0 0;/);
-        const dock = /\.editor-dock \{[^}]*flex: 0 0 (\d+%);\s*min-height: (calc\([^;]*\));/.exec(source);
+        const dock = /\.room\.bag-open \.editor-dock \{[^}]*flex: 0 0 (\d+%);\s*min-height: (calc\([^;]*\));/.exec(source);
         expect(dock, 'the phone dock rule moved: restate the toolbar\'s bottom').not.toBeNull();
-        expect(source).toContain(`.room > app-home-piece-toolbar {\n                    bottom: max(${dock![1]}, ${dock![2]});`);
+        expect(source).toContain(`.room.bag-open > app-home-piece-toolbar {\n                    bottom: max(${dock![1]}, ${dock![2]});`);
     });
 
     it('"2D view" goes back to 2D through its own host, and remembers 2D', async () => {
@@ -406,6 +407,22 @@ describe('The home in 3D — full view', () => {
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
         expect(home3d.isOpen()).toBe(false);
         expect(pondClose).not.toHaveBeenCalled();
+    });
+
+    it('Escape opens a shut Bag before it leaves, as the docked editor\'s B does (#4474 part 3)', async () => {
+        const { fixture, home3d } = await render();
+        const editor = TestBed.inject(HomeEditorStore);
+        const close = vi.spyOn(home3d, 'close').mockResolvedValue();
+        vi.spyOn(editor, 'open').mockReturnValue(true);
+        const bagOpen = vi.spyOn(editor, 'bagOpen').mockReturnValue(false);
+        const openBag = vi.spyOn(editor, 'openBag').mockImplementation(() => {
+            bagOpen.mockReturnValue(true);
+        });
+        await fixture.componentInstance['back']();
+        expect(openBag).toHaveBeenCalledTimes(1);
+        expect(close).not.toHaveBeenCalled();
+        await fixture.componentInstance['back']();
+        expect(close).toHaveBeenCalledTimes(1);
     });
 
     it("the toggle's own key comes back to 2D too — but not from a prompt raised over it", async () => {
@@ -447,7 +464,11 @@ describe('The home in 3D — full view', () => {
         const palette = /\.palette-frame \{[^}]*?right: (\d+)px;[^}]*?width: min\((\d+)px, calc\(var\(--ui-box-w, 1920px\) - (\d+)px\)\);/.exec(editor);
         expect(palette, 'the docked palette rule moved: re-derive --home3d-dock-inset').not.toBeNull();
         const [, right, cap, gutter] = palette!.map(Number);
-        const inset = /--home3d-dock-inset: calc\(\s*\(min\((\d+)px, 100cqw \* var\(--ui-design-font-scale, 3\) - (\d+)px\) \+ (\d+)px\) \/ var\(--ui-design-font-scale, 3\)\s*\);/.exec(overlay);
+        // Only while the Bag is open (#4474 part 3): shut, the header row
+        // alone floats at the bottom right and the room frames full width.
+        expect(overlay).toMatch(/\n\s*\.room \{[^}]*--home3d-dock-inset: 0px;/);
+        expect(overlay).toContain('[class.bag-open]="editor.bagOpen()"');
+        const inset = /\.room\.bag-open \{\s*--home3d-dock-inset: calc\(\s*\(min\((\d+)px, 100cqw \* var\(--ui-design-font-scale, 3\) - (\d+)px\) \+ (\d+)px\) \/ var\(--ui-design-font-scale, 3\)\s*\);/.exec(overlay);
         expect(inset, '--home3d-dock-inset is not where the view expects it').not.toBeNull();
         const [, insetCap, insetGutter, reach] = inset!.map(Number);
         expect(insetCap).toBe(cap);
@@ -456,5 +477,7 @@ describe('The home in 3D — full view', () => {
         expect(reach).toBe(right * 2);
         // The design font scale the docked editor zooms by.
         expect(editor).toContain('zoom: calc(1 / var(--ui-design-font-scale, 3));');
+        // …and a shut Bag's panel is content-sized, off the top, docked.
+        expect(editor).toMatch(/:host\(\.docked\) \.palette-frame\.bag-shut \{[^}]*top: auto;/);
     });
 });

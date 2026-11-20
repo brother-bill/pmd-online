@@ -2847,17 +2847,10 @@
                 "slots": "{{used}} de {{total}} espacios ocupados",
                 "cursor-at": "Cursor en la columna {{x}}, fila {{y}}",
                 "rooms": "Habitaciones",
-                "move": "Mover el cursor",
-                "move-up": "Mover el cursor arriba",
-                "move-down": "Mover el cursor abajo",
-                "move-left": "Mover el cursor a la izquierda",
-                "move-right": "Mover el cursor a la derecha",
-                "holding": "Tienes {{item}} en la mano.",
                 "heading": "Orientación: {{degrees}}°",
                 "save-failed": "No se pudo guardar {{item}}. Sigue en tu mano. Inténtalo de nuevo.",
                 "saving": "Terminando el cambio anterior. Espera un momento.",
                 "empty-hands": "No tienes nada en la mano. Elige algo de la paleta.",
-                "pick-something": "Elige una pieza de la paleta para colocarla.",
                 "selected": "{{item}} en la mano.",
                 "placed": "{{item}}: colocado.",
                 "set-complete": "Conjunto completo: {{set}} ({{effect}})",
@@ -2900,9 +2893,8 @@
                 "row-label": "{{item}}, {{layer}}, tienes {{count}}",
                 "swatch-label": "{{item}}, {{section}}",
                 "tab": {
-                    "cursor": "Cursor",
                     "palette": "Muebles",
-                    "swatches": "Muestras",
+                    "swatches": "Pared y suelo",
                     "sets": "Conjuntos"
                 },
                 "section": {
@@ -2922,7 +2914,8 @@
                     "controls": "Controles",
                     "place-another": "Colocar otro",
                     "put-back": "Devolver",
-                    "close": "Cerrar"
+                    "close": "Cerrar",
+                    "bag": "Bolsa"
                 },
                 "toolbar": {
                     "selected": "Acciones para {{item}}",
@@ -2956,12 +2949,12 @@
                     "take": "Tomar",
                     "apply": "Aplicar",
                     "room": "Otra sala",
-                    "back": "Atrás",
                     "put-back": "Devolver",
                     "close": "Cerrar",
                     "zoom": "Zoom",
                     "recentre": "Centrar",
-                    "turn": "Girar"
+                    "turn": "Girar",
+                    "bag": "Abrir la bolsa"
                 },
                 "view-3d-off": {
                     "no-webgl": "La vista 3D necesita WebGL 2, y este dispositivo no lo ofrece."
