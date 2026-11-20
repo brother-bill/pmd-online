@@ -16,6 +16,91 @@ export interface SteppableLoop {
 export interface SimulableGame {
     readonly loop?: SteppableLoop;
     headlessStep(time: number, delta: number): void;
+    /** The game's canvas, which `simulate`'s `hideCanvas` hides while the hold is out. */
+    readonly canvas?: { readonly style: { visibility: string } } | null;
+    /** The game's emitter: `POST_RENDER` says a real frame reached the canvas. */
+    readonly events?: GameRenderEvents;
+}
+
+/** The slice of Phaser's game emitter the canvas reveal listens on. */
+export interface GameRenderEvents {
+    on(event: string, fn: (renderer: unknown) => void): unknown;
+    off(event: string, fn: (renderer: unknown) => void): unknown;
+}
+
+/** What a `simulate` hold takes besides the loop. */
+export interface SimulateOptions {
+    /**
+     * Hide Phaser's canvas while the hold is out (a 3D view drawing in its
+     * place), and show it again only once Phaser has DRAWN a frame after
+     * the hold is released (`revealOnFreshFrame`).
+     */
+    readonly hideCanvas?: boolean;
+}
+
+/**
+ * `Phaser.Core.Events.POST_RENDER`, written out because this file may not
+ * import the bundle (a spec's Phaser stub carries no events). The real step
+ * emits it with the renderer; `Game.headlessStep` emits it with null.
+ */
+export const PHASER_POST_RENDER = 'postrender';
+
+/**
+ * Every hide on one canvas, across every park: the visibility it had before
+ * the first, how many are still out, and the reveal waiting on a fresh frame
+ * once the last went. Keyed on the canvas, as `simulateHolds` is on the loop.
+ */
+const canvasHolds = new WeakMap<object, { visibility: string; holds: number; cancelReveal?: () => void }>();
+
+/**
+ * Hide a game's canvas until the returned release is called, then keep it
+ * hidden until Phaser has drawn a fresh frame onto it.
+ *
+ * A canvas Phaser stopped drawing on (a headless hold) keeps its last frame,
+ * which is the picture from BEFORE the 3D view went up: the walker where it
+ * stood then, and none of the camera fade drawn since. Shown at once, that
+ * frame is on screen until the loop's next draw. Leaving the plot by the
+ * west road did exactly that (owner playtest 2026-11-20): the camp faded to
+ * black in 3D, the view went, the stale 2D road showed for a frame, Phaser
+ * drew the faded camera black again, and then the square came up. So the
+ * canvas comes back in the first `POST_RENDER` that carries a renderer,
+ * which is inside the same animation frame as that draw: the first picture
+ * shown is the current one. A game with no emitter to say so (a spec's
+ * double) is shown at once.
+ */
+function hideCanvasUntilFreshFrame(game: SimulableGame): (() => void) | null {
+    const canvas = game.canvas;
+    if (!canvas?.style) return null;
+    let held = canvasHolds.get(canvas);
+    if (!held) {
+        held = { visibility: canvas.style.visibility, holds: 0 };
+        canvasHolds.set(canvas, held);
+    }
+    // A reveal still waiting on its frame is called off: a new view covers it.
+    held.cancelReveal?.();
+    held.cancelReveal = undefined;
+    held.holds++;
+    canvas.style.visibility = 'hidden';
+    const hold = held;
+    return () => {
+        if (--hold.holds > 0) return;
+        const show = (): void => {
+            hold.cancelReveal?.();
+            hold.cancelReveal = undefined;
+            canvasHolds.delete(canvas);
+            canvas.style.visibility = hold.visibility;
+        };
+        const events = game.events;
+        if (!events) {
+            show();
+            return;
+        }
+        const onRender = (renderer: unknown): void => {
+            if (renderer) show();
+        };
+        events.on(PHASER_POST_RENDER, onRender);
+        hold.cancelReveal = () => { events.off(PHASER_POST_RENDER, onRender); };
+    };
 }
 
 /**
@@ -78,10 +163,13 @@ export class PhaserLoopPark {
     /**
      * Keep this game's loop running, but step it with `Game.headlessStep`:
      * every scene updates, nothing renders. A game with no loop is left alone.
+     * With `hideCanvas` the canvas is hidden too, and on `wake` it comes
+     * back on Phaser's first drawn frame, never on the stale one it kept.
      */
-    simulate(game: SimulableGame | null | undefined): void {
+    simulate(game: SimulableGame | null | undefined, options: SimulateOptions = {}): void {
         const loop = game?.loop;
         if (!game || !loop || this.release) return;
+        const showCanvas = options.hideCanvas ? hideCanvasUntilFreshFrame(game) : null;
         let held = simulateHolds.get(loop);
         if (!held) {
             held = { own: loop.callback, holds: 0 };
@@ -92,9 +180,12 @@ export class PhaserLoopPark {
         const hold = held;
         for (const listener of [...simulatedListeners]) listener();
         this.release = () => {
-            if (--hold.holds > 0) return;
-            simulateHolds.delete(loop);
-            loop.callback = hold.own;
+            // The step first: the canvas waits for a frame that step draws.
+            if (--hold.holds <= 0) {
+                simulateHolds.delete(loop);
+                loop.callback = hold.own;
+            }
+            showCanvas?.();
         };
     }
 

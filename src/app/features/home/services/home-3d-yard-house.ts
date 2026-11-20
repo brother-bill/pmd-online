@@ -1,0 +1,59 @@
+import type { HouseDef, HouseId } from '../../../shared/config/home/house-registry';
+import type { ResolvedHouseVisual } from '../lib/house-visual';
+
+/*
+ * The yard's structure as a 3D view stands it: the room's yard pane
+ * (`Home3dYardFacts.house`) and the camp (`PlotFacts.house`) read the same
+ * shape. Its own file so the camp's types (`plot-scene-source.ts`) need not
+ * import `Home3dOverlayService`'s module, which sits above them.
+ */
+
+export interface Home3dYardHouse {
+    /** Which structure this is (`HouseDef.id`): the camp's 3D view keys its model slot on it. */
+    readonly structure: HouseId;
+    /**
+     * The structure the plot stands for this owner, when the CDN lacks its
+     * sheets and `structure` is the stand-in drawn instead (a hero house
+     * drawn as the plain house, a starter tent as the plain tent). The
+     * camp asks its model first: a model needs no sheet (`camp3dHouseModelIds`).
+     */
+    readonly intended?: HouseId;
+    readonly sheet: string;
+    readonly w: number;
+    readonly h: number;
+    readonly door: { readonly x: number; readonly y: number };
+    /**
+     * The picture's column over the door, px from its left edge
+     * (`houseDoorX`). Absent, the middle: every structure but the dome and
+     * the hut draws its doorway there.
+     */
+    readonly doorX?: number;
+    readonly visual?: ResolvedHouseVisual;
+}
+
+/**
+ * The yard's structure for the 3D view: sheet, display size, door, and the
+ * resolved authored sheets — copied, with no clock and no pose in them.
+ * `intended` is the structure before the CDN's stand-in (`drawableHouse`),
+ * carried only when it differs from `house`.
+ */
+export function home3dYardHouse(
+    house: HouseDef, door: { readonly x: number; readonly y: number }, visual: ResolvedHouseVisual | null, intended?: HouseDef,
+): Home3dYardHouse {
+    return {
+        structure: house.id,
+        ...(intended && intended.id !== house.id ? { intended: intended.id } : {}),
+        sheet: house.sheet,
+        w: house.art.w,
+        h: house.art.h,
+        door: { x: door.x, y: door.y },
+        ...(house.doorX !== undefined ? { doorX: house.doorX } : {}),
+        ...(visual && visual.day === house.sheet ? { visual: {
+            day: visual.day,
+            night: visual.night,
+            doorRows: [...visual.doorRows],
+            flickerColumns: visual.flickerColumns,
+            frame: { w: visual.frame.w, h: visual.frame.h },
+        } } : {}),
+    };
+}

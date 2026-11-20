@@ -759,8 +759,21 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             return zoomed(load(chrome), seen.add(chrome));
         }
 
+        /**
+         * Screen-space surfaces mounted INSIDE a sibling rather than on a
+         * mount point, each carrying its own one magnified size: the 3D
+         * views' prompt, sign and name label (owner 2026-11-20: "[E] Your
+         * Door" in the room drew at the browser's 16px, a fifth of the
+         * HUD's). The camp and the room are each a canvas sibling's child,
+         * so the mount-point read never reached them.
+         */
+        const NESTED = ['app-view-3d-label'];
+
         const siblings = [
-            ...new Set(MOUNTS.flatMap(mount => [...read(mount).matchAll(/<(app-[\w-]+)/g)].map(([, tag]) => tag))),
+            ...new Set([
+                ...MOUNTS.flatMap(mount => [...read(mount).matchAll(/<(app-[\w-]+)/g)].map(([, tag]) => tag)),
+                ...NESTED,
+            ]),
         ].map(selector => load(selector));
 
         it('reads every sibling off the two mount points', () => {
@@ -819,6 +832,29 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             expect(both).toEqual([]);
             for (const name of ['app-chat-widget', 'app-dungeon-move-wheel']) {
                 expect(siblings.find(sibling => sibling.selector === name)?.css).toMatch(/env\(safe-area-inset/);
+            }
+        });
+
+        it("holds the 3D views' label to the canvas-label floor and the player's text size, and mounts it in both views", () => {
+            const label = load('app-view-3d-label');
+            const css = stripComments(label.css);
+            // The host's one size: the HUD's 12px x --ui-magnification (which
+            // carries the text size), never under the canvas-label floor.
+            expect(css).toMatch(/font-size:\s*max\(var\(--view3d-label-floor, 14px\), var\(--pmd-hud-text-floor, 12px\), calc\(12px \* var\(--ui-magnification, 3\)\)\);/);
+            // The floor is BALANCE.canvasTextMinCssPx times the preference, bound on the host.
+            const source = read(label.file);
+            expect(source).toMatch(/'\[style\.--view3d-label-floor\]': 'floor\(\)'/);
+            expect(source).toMatch(/BALANCE\.canvasTextMinCssPx \* this\.ui\.scale\(\)/);
+            // An explicit line box (screen space re-rounds `normal` at every size).
+            expect(css).toMatch(/line-height:\s*1\.2;/);
+            // Inside the editor's zoom: the same size through the zoom's inverse, never squared.
+            expect(css).toMatch(/:host\(\.in-pane\)\s*\{\s*font-size:\s*calc\(max\([^;]*\) \* var\(--ui-dialog-zoom-inv, 0\.3333\)\);/);
+            for (const view of ['app-camp-3d-view', 'app-home-3d-view']) {
+                const { template, css: viewCss } = load(view);
+                expect(template, view).toMatch(/<app-view-3d-label class="prompt-chip" kind="prompt"/);
+                // No hand-drawn chip of its own beside it.
+                expect(template, view).not.toMatch(/<span class="prompt-chip/);
+                expect(stripComments(viewCss), view).not.toMatch(/\.prompt-chip\s*\{/);
             }
         });
 
@@ -955,20 +991,23 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             /\.menu-overlay\.dock-above \.dock\s*\{[^}]*max-width:\s*(\d+)px/,
             'dock max-width',
         ),
+        // The QUESTION box: the 9-slice and its padding are this dock's own
+        // (the main menu's caption is a HUD panel since 2026-11-20, read
+        // in its own test below).
         descriptionBorder: number1(
             MENU_SCSS,
-            /\n\.menu-overlay-description\s*\{[^}]*border:\s*(\d+)px solid transparent/,
-            'description border',
+            /\.dock-above \.menu-overlay-description\s*\{[^}]*border:\s*(\d+)px solid transparent/,
+            'question border',
         ),
         descriptionPadY: number1(
             MENU_SCSS,
-            /\n\.menu-overlay-description\s*\{[^}]*padding:\s*(\d+)px \d+px/,
-            'description padding',
+            /\.dock-above \.menu-overlay-description\s*\{[^}]*padding:\s*(\d+)px \d+px/,
+            'question padding',
         ),
         descriptionPadX: number1(
             MENU_SCSS,
-            /\n\.menu-overlay-description\s*\{[^}]*padding:\s*\d+px (\d+)px/,
-            'description horizontal padding',
+            /\.dock-above \.menu-overlay-description\s*\{[^}]*padding:\s*\d+px (\d+)px/,
+            'question horizontal padding',
         ),
         questionFont: number1(
             MENU_SCSS,
@@ -1346,6 +1385,29 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
                 /\n\.menu-overlay-description\s*\{[^}]*font-size:\s*calc\((\d+)px \* var\(--ui-font-scale/,
                 'description font size',
             ) * UI_DESIGN_FONT_SCALE;
+        // The caption's frame: the HUD panel's line (its width out of
+        // styles.scss) and the caption's own padding.
+        const caption = {
+            border: number1(
+                read('src/styles.scss'),
+                /--hud-panel-border:\s*(\d+)px solid/,
+                'HUD panel border width',
+            ),
+            padY: number1(
+                MENU_SCSS,
+                /\n\.menu-overlay-description\s*\{[^}]*padding:\s*(\d+)px \d+px/,
+                'caption padding',
+            ),
+            padX: number1(
+                MENU_SCSS,
+                /\n\.menu-overlay-description\s*\{[^}]*padding:\s*\d+px (\d+)px/,
+                'caption horizontal padding',
+            ),
+        };
+        expect(
+            MENU_SCSS,
+            'the caption draws the HUD border the width above is read from',
+        ).toMatch(/\n\.menu-overlay-description\s*\{[^}]*border:\s*var\(--hud-panel-border\);/);
 
         // The four options and the caption each one puts in the description
         // panel, from the scene that opens the menu.
@@ -1361,17 +1423,17 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
         const column = box.height - padTop - padBottom;
         const textWidth =
             descriptionWidthFraction * (box.width - 2 * dock.overlayPadX) -
-            2 * dock.descriptionBorder -
-            2 * dock.descriptionPadX;
+            2 * caption.border -
+            2 * caption.padX;
 
-        for (const caption of descriptions) {
+        for (const line of descriptions) {
             const description =
-                2 * dock.descriptionBorder +
-                2 * dock.descriptionPadY +
-                wrappedLines(caption, descriptionFontPx, textWidth) * lineBox(descriptionFontPx, caption);
+                2 * caption.border +
+                2 * caption.padY +
+                wrappedLines(line, descriptionFontPx, textWidth) * lineBox(descriptionFontPx, line);
             const region = column - description - gap;
             const why =
-                `"${caption.slice(0, 24)}": region ${region.toFixed(1)} design px for a ` +
+                `"${line.slice(0, 24)}": region ${region.toFixed(1)} design px for a ` +
                 `${row.toFixed(1)}px row (list ${list.toFixed(1)}, column ${column.toFixed(1)})`;
             // Every option can be scrolled WHOLLY into the painted region —
             // what the probe's focus walk asserts per row in the browser.

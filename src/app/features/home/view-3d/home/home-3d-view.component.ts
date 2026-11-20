@@ -82,7 +82,9 @@ import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
 import { Home3dStageCamera } from './home-3d-stage-camera';
 import { LibGameButtonDirective, type LibIconName } from '@singularity/ngx-ui';
 import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
-import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
+import { labelFootY, promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
+import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
+import { documentLabelEmPx, signAimed, signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from './home-3d-walk-overlay';
 
 /** The editor's keys the canvas answers to: its four directions and confirm. W/A/S/D are fixed beside them. */
@@ -194,7 +196,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  * Every camera gesture has a named button.
  */
 @Component({
-    imports: [LibGameButtonDirective, View3dCameraToolsComponent],
+    imports: [LibGameButtonDirective, View3dCameraToolsComponent, View3dLabelComponent],
     selector: 'app-home-3d-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -216,7 +218,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
             @if (walk() && promptChip(); as prompt) {
                 <!-- The 2D Phaser text has no live region. The canvas names
                      the prompt; this visual twin must not announce it again. -->
-                <span class="prompt-chip" aria-hidden="true" [style.left.px]="prompt.x" [style.top.px]="prompt.y">{{ prompt.text }}</span>
+                <app-view-3d-label class="prompt-chip" kind="prompt" [text]="prompt.text" [x]="prompt.x" [y]="prompt.y" />
             }
             @if (walk()) {
                 @for (line of chatChips(); track line.speaker) {
@@ -237,15 +239,16 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
             <div #shade class="screen-shade" aria-hidden="true"></div>
             @if (signChip(); as sign) {
                 <!-- The slot's sign, its words over it as the 2D road paints
-                     them. The canvas's name already reads them; this is
-                     their visual twin, and is never read a second time. -->
-                <span class="prompt-chip sign-chip" aria-hidden="true" [style.left.px]="sign.x" [style.top.px]="sign.y">{{ sign.text }}</span>
+                     them (walking, only near it). The canvas's name already
+                     reads them; this is their visual twin, aria-hidden, and
+                     is never read a second time. -->
+                <app-view-3d-label class="sign-chip" kind="sign" [text]="sign.text" [x]="sign.x" [y]="sign.y" [fade]="sign.fade" [inPane]="!walk()" />
             }
             @if (!walk() && nameChip(); as name) {
                 <!-- The piece the cursor is on, over its top. The docked
                      editor already says it (its "On:" line); this is that
                      line's visual twin, and is never read a second time. -->
-                <span class="prompt-chip name-chip" aria-hidden="true" [style.left.px]="name.x" [style.top.px]="name.y">{{ name.text }}</span>
+                <app-view-3d-label class="name-chip" kind="name" [text]="name.text" [x]="name.x" [y]="name.y" inPane />
             }
             @if (interrupted()) {
                 <div class="interrupted" role="alert">
@@ -289,8 +292,9 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
            the camp's and the HUD dock's. */
         .stage-tools { position: relative; flex: 0 0 auto; align-self: flex-start; z-index: 3; max-width: calc(100% - var(--home3d-dock-inset, 0px)); margin: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); font-size: calc(16px * var(--ui-dialog-zoom-inv, 0.3333)); --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.walk-view) .stage-tools { position: absolute; top: 0; left: 0; margin: 0.65em; max-width: 45%; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); --view3d-tool-min: 44px; }
-        .prompt-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; padding: 6px 10px; background: var(--hud-panel-bg); color: var(--pmd-gold); border: var(--hud-panel-border); line-height: 1.35; }
-        .sign-chip { color: var(--pmd-info); }
+        /* The prompt, the slot sign and the name are app-view-3d-label: it
+           sizes itself as a canvas sibling, or through the editor's zoom
+           (inPane), and draws its own panel. */
         /* A speech bubble: dark text on white, as the 2D room draws it (well over 4.5:1). */
         .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 4px 8px; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 6px; line-height: 1.35; overflow-wrap: anywhere; text-align: center; }
         /* An emoji run moved onto the capitals' middle (emojiInkSegments): relative, so the line box stays put. */
@@ -319,7 +323,6 @@ export class Home3dViewComponent {
     private readonly editor = inject(HomeEditorStore);
     private readonly scenes = inject(SceneService);
     private readonly park = new PhaserLoopPark();
-    private restoreCanvas = (): void => undefined;
     private readonly overlay = inject(Home3dOverlayService);
     private readonly bindings = inject(InputBindingsService);
     private readonly sheets = inject(SheetLoaderService);
@@ -464,7 +467,15 @@ export class Home3dViewComponent {
     private chipFontFamily: string | null = null;
     private readonly chatPoint = new THREE.Vector3();
     /** The slot sign's words over it, in walk mode and on a lot the editor decorates. Set as sparingly. */
-    protected readonly signChip = signal<{ text: string; x: number; y: number } | null>(null);
+    protected readonly signChip = signal<{ text: string; x: number; y: number; fade: number } | null>(null);
+    /**
+     * Walk mode's leader this frame, for the sign's fade and clearance: its
+     * feet in room world units and its head on the canvas; null in the
+     * editor or before a frame.
+     */
+    private leaderSpot: { worldX: number; worldZ: number; head: { x: number; y: number }; prompt: string | null } | null = null;
+    /** One label em in CSS px, and the canvas size and text size it was read at. */
+    private labelEm: { key: string; px: number } | null = null;
     /** What `nameChip` was last worded from, so a still frame does not word it again. */
     private nameSaid: { key: string; lang: string; text: string } | null = null;
     private readonly walkPosition = signal('');
@@ -692,15 +703,9 @@ export class Home3dViewComponent {
         if (!this.scene) return false;
         // In both modes Phaser steps headless (residents keep moving) behind
         // a hidden canvas: two WebGL renderers drawing every frame is what
-        // a phone cannot afford.
-        const game = this.scenes.getCurrentScene()?.game;
-        this.park.simulate(game);
-        const phaserCanvas = game?.canvas;
-        if (phaserCanvas) {
-            const visibility = phaserCanvas.style.visibility;
-            phaserCanvas.style.visibility = 'hidden';
-            this.restoreCanvas = () => { phaserCanvas.style.visibility = visibility; };
-        }
+        // a phone cannot afford. The park shows the canvas again on
+        // Phaser's first drawn frame, never the stale one.
+        this.park.simulate(this.scenes.getCurrentScene()?.game, { hideCanvas: true });
         return true;
     }
 
@@ -810,8 +815,6 @@ export class Home3dViewComponent {
 
     private releasePhaser(): void {
         this.park.wake();
-        this.restoreCanvas();
-        this.restoreCanvas = () => undefined;
     }
 
     /** Keys, buttons and gestures for this mode's camera; walk mode's pointer means nothing to the editor. */
@@ -883,6 +886,7 @@ export class Home3dViewComponent {
         const room = this.room();
         const shell = this.shell();
         this.shadeLook.apply(this.shade().nativeElement, this.walk() ? frame?.shade : null);
+        this.leaderSpot = null;
         if (!this.walk() || !frame || !room || !shell) {
             this.walkSaid = null;
             this.walkPosition.set('');
@@ -920,6 +924,19 @@ export class Home3dViewComponent {
         this.promptCamera.updateMatrixWorld();
         this.updateChatChips(frame, room, canvas);
         this.updateEmoteChips(frame, room, canvas);
+        // The walker's head, through the same camera: no label hangs over
+        // the walker (promptChipFootY, labelFootY), and the sign fades with
+        // the feet's distance from it (updateSignChip, after this).
+        const leaderWorldX = frame.leader.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2;
+        const leaderWorldZ = frame.leader.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2;
+        this.chatPoint.set(leaderWorldX, HOME_3D.chatHeadWorld, leaderWorldZ).project(this.promptCamera);
+        const headY = (1 - this.chatPoint.y) / 2 * canvas.clientHeight;
+        this.leaderSpot = {
+            worldX: leaderWorldX,
+            worldZ: leaderWorldZ,
+            head: { x: (this.chatPoint.x + 1) / 2 * canvas.clientWidth, y: headY },
+            prompt: prompt?.text ?? null,
+        };
         if (!prompt) {
             this.promptChip.set(null);
             return;
@@ -930,14 +947,6 @@ export class Home3dViewComponent {
         // Whole px: a camera easing to rest moves the point by fractions of
         // one for many frames, and each would be a change-detection pass.
         const chipX = Math.round((this.promptPoint.x + 1) / 2 * canvas.clientWidth);
-        // The walker's head, through the same camera: the chip never hangs
-        // over the walker (promptChipFootY).
-        this.chatPoint.set(
-            frame.leader.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2,
-            HOME_3D.chatHeadWorld,
-            frame.leader.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2,
-        ).project(this.promptCamera);
-        const headY = (1 - this.chatPoint.y) / 2 * canvas.clientHeight;
         const chipY = Math.round(promptChipFootY((1 - this.promptPoint.y) / 2 * canvas.clientHeight, headY));
         const chip = this.promptChip();
         if (chip?.text === prompt.text && chip.x === chipX && chip.y === chipY) return;
@@ -1037,15 +1046,29 @@ export class Home3dViewComponent {
         const top = text ? this.scene?.lotSignTop() ?? null : null;
         const canvas = this.canvas().nativeElement;
         const at = top && this.scene ? this.scene.toCanvas(top, canvas.clientWidth, canvas.clientHeight) : null;
-        if (!text || !at) {
+        // Walking, the words show near the sign and fade with distance, as the
+        // camp's do, and step aside while the prompt names the sign; the
+        // editor, which is looking at the lot rather than walking it, keeps
+        // them, and so does a walk before its first frame has a leader.
+        const leader = this.walk() ? this.leaderSpot : null;
+        const fade = !text || !top || !leader ? 1 : signAimed(leader.prompt, text) ? 0
+            : signLabelFade(Math.hypot(top.x - leader.worldX, top.z - leader.worldZ) / HOME_3D.cellWorld);
+        if (!text || !at || fade <= 0) {
             this.signChip.set(null);
             return;
         }
         const x = Math.round(at.x);
-        const y = Math.round(at.y);
+        const y = Math.round(leader ? labelFootY(at, leader.head, this.labelEmPx(canvas) * HOME_3D_WALK.labelLeaderClearanceEm) : at.y);
         const chip = this.signChip();
-        if (chip?.text === text && chip.x === x && chip.y === y) return;
-        this.signChip.set({ text, x, y });
+        if (chip?.text === text && chip.x === x && chip.y === y && chip.fade === fade) return;
+        this.signChip.set({ text, x, y, fade });
+    }
+
+    /** One label em, CSS px (`documentLabelEmPx`), read again only when the canvas or the text size changes. */
+    private labelEmPx(canvas: HTMLCanvasElement): number {
+        const key = `${canvas.clientWidth}x${canvas.clientHeight}@${this.ui.scale()}`;
+        if (this.labelEm?.key !== key) this.labelEm = { key, px: documentLabelEmPx(this.host.nativeElement.ownerDocument, this.ui.scale()) };
+        return this.labelEm.px;
     }
 
     /** Is this surface the thing input is for (no prompt raised over it)? */

@@ -459,9 +459,19 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                a 0.9 fill they read across the rows (hub UI audit
                2026-11-06: a townsfolk line over Moves at 1440x900). The
                floor under the ground menu is tiles, which a 0.9 fill hides
-               well enough; a sentence is not. */
+               well enough; a sentence is not.
+
+               And the HUD panel's frame (--hud-panel-border), not the
+               menus' green 9-slice the shared panel wears (owner,
+               2026-11-20: the old pixel border here should match the newer
+               UI). The fill stays the solid navy, for the reason above:
+               --hud-panel-bg is the translucent one. The dungeon's ground
+               menu keeps the 9-slice for now. */
             .ground-menu {
                 background: var(--pmd-menu-panel-solid-bg);
+                border: var(--hud-panel-border);
+                border-image: none;
+                border-radius: 8px;
             }
 
             .menu-title {
