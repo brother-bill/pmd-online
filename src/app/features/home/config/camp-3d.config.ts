@@ -117,6 +117,22 @@ export const CAMP_3D = {
         turnSec: 0.45,
     },
     /**
+     * The yard editor over the camp (doc 77 §2.2 and §2.5, A2): the camera's
+     * distance while the editor's cursor is up, `distancePerSpan` world
+     * units of distance a world unit of the yard's larger side, held to
+     * `minDistance`..`maxDistance` (inside `camera`'s clamps). The top
+     * tier's 13-cell yard (6.5 units) comes out at about 10.4, which holds
+     * it beside a docked palette; a starter's 5 cells at the floor, 7, so
+     * the house and the yard's edge stay in the frame. Recentre comes back
+     * to it while the editor is up, and the walk's own distance comes back
+     * when it closes.
+     */
+    editor: {
+        distancePerSpan: 1.6,
+        minDistance: 7,
+        maxDistance: 12,
+    },
+    /**
      * Keeping the lens out of the forest (owner playtest 2026-11-04: a turn
      * from the east road put it inside a conifer, a flat green frame).
      * `arm` (`clearArm`, camp-3d-camera-clear.ts): the arm from the leader
@@ -644,7 +660,10 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 158,823 B
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 171,414 B
+     * (2026-11-20: the yard editor's layer, doc 77 A2: the room's cursor,
+     * picker and see-through, `camp-3d-editor.ts`, a modelled piece's kept
+     * picture and the scenery's see-through twins); 158,823 B
      * (2026-11-19: the surfaces' detail, the ground's grain and crisp dirt
      * edge, the beds' soil and the water's shore, all shader text); 156,263 B
      * (2026-11-19: the yard's parity effects, `camp-3d-effects.ts`, the
@@ -667,5 +686,5 @@ export const CAMP_3D = {
      * never above 175 KB. The spec holds it to that rounding both ways,
      * so a chunk that shrinks a whole step re-records it too.
      */
-    maxGzipBytes: 160 * 1024,
+    maxGzipBytes: 170 * 1024,
 } as const;

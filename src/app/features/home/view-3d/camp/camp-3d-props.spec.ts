@@ -785,7 +785,7 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
         props.dispose();
     });
 
-    it('swaps a shipped slot\'s model in on the placeholder\'s feet, turned by the placement, and frees the placeholder', async () => {
+    it('swaps a shipped slot\'s model in on the placeholder\'s feet, turned by the placement, and keeps the placeholder off the walk until dispose', async () => {
         const field = campTestField();
         const models = modelSource({ bench: () => fakeModel(3), flower_sprout: () => fakeModel(1) });
         const props = new Camp3dProps(facts({ yard: MODEL_YARD }), field, textures(), { sheets, gardenDay: DAY, defs, models });
@@ -801,9 +801,11 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
         expect(model.rotation.y).toBeCloseTo(-Math.PI / 2, 12);
         // A flower's model carries the stage it was asked for.
         expect(props.modelObjects().find(object => object.userData['model'] === 'flower_sprout')!.userData['flower']).toBe('sprout');
+        // The picture is kept for the editor's looks (doc 77 §2.2), drawn nowhere and off every list the walk reads.
         expect(placeholder.parent).toBeNull();
-        for (const spy of freed) expect(spy).toHaveBeenCalled();
+        for (const spy of freed) expect(spy).not.toHaveBeenCalled();
         expect(props.pieceMeshes()).not.toContain(placeholder);
+        expect(props.cardMeshes()).not.toContain(placeholder);
         model.traverse(child => {
             if ((child as THREE.Mesh).isMesh) expect([child.castShadow, child.receiveShadow]).toEqual([true, true]);
         });
@@ -811,6 +813,7 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
         // and the 2×2 flower bed's one plant on each of its four cells.
         expect(props.counts()).toMatchObject({ pieces: 5, models: 2, modelMeshes: 7 });
         props.dispose();
+        for (const spy of freed) expect(spy).toHaveBeenCalled();
     });
 
     it('sways a flower model on the scene\'s wind, each plant out of step, and holds it still with no wind', async () => {
@@ -1265,5 +1268,95 @@ describe('the seat under a sitter (doc 77 §6)', () => {
         } finally {
             props.dispose();
         }
+    });
+});
+
+describe('Camp3dProps — the yard editor\'s looks (doc 77 §2.2, A2)', () => {
+    const lambert = (mesh: THREE.Mesh) => mesh.material as THREE.MeshLambertMaterial;
+    const pictureOf = (props: Camp3dProps, id: string) => props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === id)!;
+
+    it('lists the owner\'s standing pieces by instance id: a picture, or the model standing for it; never a decal or the dressing', async () => {
+        const models = modelSource({ bench: () => fakeModel(2) });
+        const dressing = [{ ...item('table', 0, 5), instanceId: 'camp-table' }];
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD, dressing }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        await settle();
+        const standing = props.editorStanding();
+        expect([...standing.keys()].sort()).toEqual([bench.instanceId, card.instanceId, table.instanceId].sort());
+        expect(standing.get(bench.instanceId)!.userData['model']).toBe('bench');
+        expect(standing.get(card.instanceId)).toBe(pictureOf(props, card.instanceId));
+        expect(props.editorYard()).toEqual({ layout: MODEL_YARD, origin: FLAT_YARD_ORIGIN });
+        props.dispose();
+    });
+
+    it('brightens the lit piece and fades the see-through one, cut scaled to match, and gives the walk\'s look back exactly', async () => {
+        const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
+        await settle();
+        const lit = lambert(pictureOf(props, card.instanceId));
+        const faded = lambert(pictureOf(props, table.instanceId));
+        const walk = (m: THREE.MeshLambertMaterial) => ({ color: m.color.getHex(), opacity: m.opacity, alphaTest: m.alphaTest, transparent: m.transparent, depthWrite: m.depthWrite });
+        const before = [walk(lit), walk(faded)];
+        props.setPieceLooks(card.instanceId, new Set([table.instanceId]));
+        expect(lit.color.r).toBeCloseTo(new THREE.Color(before[0].color).r * HOME_3D.highlight.brighten, 6);
+        expect(faded.opacity).toBeCloseTo(HOME_3D.seeThrough.opacity, 6);
+        expect(faded.alphaTest).toBeCloseTo(before[1].alphaTest * HOME_3D.seeThrough.opacity, 6);
+        expect([faded.transparent, faded.depthWrite]).toEqual([true, false]);
+        expect(props.pieceLooks()).toMatchObject({ lit: card.instanceId, faded: [table.instanceId] });
+        props.setPieceLooks(null, new Set());
+        expect([walk(lit), walk(faded)]).toEqual(before);
+        props.dispose();
+    });
+
+    it('shows a modelled piece\'s picture while it is lit or faded, its model hidden, and the model again after (the room\'s showModel)', async () => {
+        const models = modelSource({ bench: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        await settle();
+        const model = props.modelObjects().find(object => object.userData['model'] === 'bench')!;
+        const counts = props.counts();
+        props.setPieceLooks(bench.instanceId, new Set());
+        const [picture] = props.shownPictures();
+        expect(picture.userData['instanceId']).toBe(bench.instanceId);
+        expect(picture.parent).toBe(props.group);
+        expect(model.visible).toBe(false);
+        const litRed = lambert(picture).color.r;
+        props.setPieceLooks(null, new Set([bench.instanceId]));
+        expect(props.shownPictures()).toEqual([picture]);
+        expect(lambert(picture).opacity).toBeCloseTo(HOME_3D.seeThrough.opacity, 6);
+        props.setPieceLooks(null, new Set());
+        expect(props.shownPictures()).toEqual([]);
+        expect(picture.parent).toBeNull();
+        expect(model.visible).toBe(true);
+        expect(litRed).toBeCloseTo(lambert(picture).color.r * HOME_3D.highlight.brighten, 6);
+        // The walk counts what it counted before the editor looked.
+        expect(props.counts()).toEqual(counts);
+        props.dispose();
+    });
+
+    it('fades the house by its sight lines in its own copies of a model\'s materials, and frees the copies with it', async () => {
+        const house = fakeModel(1);
+        const shared = (house.children[0].children[0] as THREE.Mesh).material as THREE.Material;
+        const models = modelSource({ house_house: () => house });
+        const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        await settle();
+        props.setHouseSeeThrough(() => true);
+        expect(props.houseSeeThrough).toBe(true);
+        const own = (house.children[0].children[0] as THREE.Mesh).material as THREE.Material;
+        expect(own).not.toBe(shared);
+        expect([own.opacity, own.transparent, own.depthWrite]).toEqual([HOME_3D.seeThrough.opacity, true, false]);
+        expect(shared.opacity).toBe(1);
+        props.setHouseSeeThrough(() => false);
+        expect(props.houseSeeThrough).toBe(false);
+        expect([own.opacity, own.transparent, own.depthWrite]).toEqual([1, false, true]);
+        const freed = vi.spyOn(own, 'dispose');
+        props.dispose();
+        expect(freed).toHaveBeenCalled();
+    });
+
+    it('never fades a house that is not drawn', () => {
+        const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
+        // The plain house waits for its picture, hidden.
+        const hides = vi.fn(() => true);
+        props.setHouseSeeThrough(hides);
+        expect(props.houseSeeThrough).toBe(false);
+        props.dispose();
     });
 });
