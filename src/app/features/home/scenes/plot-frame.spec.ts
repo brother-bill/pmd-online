@@ -126,6 +126,16 @@ describe('plotFrame (ticket #3303, step 2)', () => {
         expect(plotFrame(input({ prompt: null })).prompt).toBeNull();
     });
 
+    it('carries what the prompt is about, for the 3D outline, and nothing for a prompt about no one object', () => {
+        const shown = { text: '[E] Door', visible: true, anchor: { x: 556, y: 404 } };
+        expect(plotFrame(input({ prompt: { ...shown, target: { kind: 'house' } } })).prompt)
+            .toEqual({ text: '[E] Door', x: 556, y: 404, target: { kind: 'house' } });
+        expect(plotFrame(input({ prompt: { ...shown, target: { kind: 'lot', slot: 2 } } })).prompt?.target).toEqual({ kind: 'lot', slot: 2 });
+        expect(plotFrame(input({ prompt: { ...shown, target: null } })).prompt).not.toHaveProperty('target');
+        // A hidden prompt outlines nothing either.
+        expect(plotFrame(input({ prompt: { ...shown, visible: false, target: { kind: 'sign' } } })).prompt).toBeNull();
+    });
+
     it("carries the 2D camp's chat lines through for the view to hang (doc 23 §2)", () => {
         const chat = [{ speaker: 'self', text: 'nice camp' }, { speaker: 'p-bob', text: 'thanks' }];
         expect(plotFrame(input({ chat })).chat).toEqual(chat);

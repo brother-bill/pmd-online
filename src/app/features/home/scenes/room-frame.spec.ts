@@ -146,6 +146,12 @@ describe('roomFrame (doc 58 §1.2)', () => {
         expect(roomFrame(input({ prompt: null })).prompt).toBeNull();
     });
 
+    it('carries the piece the prompt is about, for the 3D outline', () => {
+        const shown = { text: '[E] Bed', visible: true, anchor: null, target: { kind: 'piece', instanceId: 'bed-1' } } as const;
+        expect(roomFrame(input({ prompt: shown })).prompt?.target).toEqual({ kind: 'piece', instanceId: 'bed-1' });
+        expect(roomFrame(input({ prompt: { ...shown, target: null } })).prompt).not.toHaveProperty('target');
+    });
+
     it('carries the 2D room\'s chat lines through for walk mode to hang (doc 23 §2)', () => {
         const chat = [{ speaker: 'self', text: 'welcome in!' }, { speaker: 'p-bob', text: 'nice rug' }];
         expect(roomFrame(input({ chat })).chat).toEqual(chat);

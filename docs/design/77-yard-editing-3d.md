@@ -177,9 +177,14 @@ only).
   the camp camera moved back by that offset, into the room's `Home3dPicker`
   and `Home3dOccluders` unchanged. The pieces are `Camp3dProps.editorStanding`:
   a picture through a proxy with its own geometry and alpha, and a model
-  through a box over its world bounds. A modeled piece's picture is now kept
-  (out of the group, freed with the props), so a lit or faded piece shows it
-  (`setPieceLooks`). The house fades in its own copies of a model's materials.
+  through a box over its world bounds. A modeled piece's picture was kept
+  so a lit or faded piece could show it; the owner's playtest of 2026-11-20
+  ("when hovering over a 3d object in my base, it switches to the 2d sprite
+  of that object which is very jarring") retired that. A modeled piece is
+  its model from the moment it lands: lit, it is ringed by the scene's
+  `ObjectOutline` (`home3dOutlineTarget`, gold, `HOME_3D.highlight.outlinePx`
+  CSS px), and faded, it fades in place in its own copies of the library's
+  materials, as the house does. The picture is freed when the model lands.
   Scenery standing inside `campYardSquare` fades in see-through twins of its
   kind's instanced meshes, which are made the first time a piece of that
   kind fades. While the cursor is up the camera follows its center at

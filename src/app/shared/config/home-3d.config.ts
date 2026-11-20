@@ -357,7 +357,10 @@ export const HOME_3D = {
      * 161,912 B after, with the atlas itself composed in the shared
      * `home-draw/box-views.ts` beside the 2D box views. 160 KB since the
      * room's doorway (2026-11-20): 162,112 B before, 162,769 B after, which
-     * left 47 B under 159.
+     * left 47 B under 159. 164 KB since the hover outline (2026-11-20,
+     * `ObjectOutline`: a hull and a cut-out ring shader, ~2.9 KB gzip of
+     * its own): 166,512 B after, the walk-up target and the in-place model
+     * fade with it.
      */
-    maxGzipBytes: 160 * 1024,
+    maxGzipBytes: 164 * 1024,
 } as const;

@@ -9,6 +9,7 @@ import {
     home3dEditorCursorState,
     home3dEditorHighlight,
     home3dEditorNamedPiece,
+    home3dOutlineTarget,
     type Home3dEditorReads,
 } from './home-3d-editor-surface';
 import { home3dCursorRect, home3dEmptyHandCursor, home3dPiece, home3dPieceTop } from './home-3d-layout';
@@ -111,6 +112,20 @@ describe('home3dEditorHighlight', () => {
 
     it('lights nothing with a piece in hand', () => {
         expect(home3dEditorHighlight(reads({ heldDef: TABLE, itemUnderCursor: placedTable }), 'table-1')).toBeNull();
+    });
+});
+
+describe('home3dOutlineTarget', () => {
+    it('outlines the highlight\'s piece while editing, never the walk\'s prompt', () => {
+        const prompt = { target: { kind: 'house' } } as const;
+        expect(home3dOutlineTarget(true, 'bench-1', prompt)).toEqual({ kind: 'piece', instanceId: 'bench-1' });
+        expect(home3dOutlineTarget(true, null, prompt)).toBeNull();
+    });
+
+    it('outlines the walk-up prompt\'s target while walking, never a highlight left from the editor', () => {
+        expect(home3dOutlineTarget(false, 'bench-1', { target: { kind: 'sign' } })).toEqual({ kind: 'sign' });
+        expect(home3dOutlineTarget(false, 'bench-1', {})).toBeNull();
+        expect(home3dOutlineTarget(false, null, null)).toBeNull();
     });
 });
 
