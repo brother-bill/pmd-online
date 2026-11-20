@@ -33,6 +33,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import {
+    CAMP_3D_TURN_ACTIONS,
     HOME_EDITOR_ACTIONS,
     INPUT_ACTIONS,
 } from '../../../../shared/config/input-bindings.config';
@@ -1539,12 +1540,19 @@ export class HomeEditorComponent {
         if (this.docked()) {
             // The 3D camera's own actions (doc 56 §4): never an editor key,
             // so they are listed beside the editor's, not instead of them.
-            // Zoom and recentre only: nothing turns the camera.
+            // The room's camera zooms and recentres; on a yard drawn over the
+            // 3D camp (doc 77 §2.3) the camp's stop turns are live too.
             const pair = (a: InputAction, b: InputAction) => [glyph(a), glyph(b)].filter(part => part !== '').join('/');
             entries.push(
                 { glyph: pair(INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT, INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN), key: 'story.home.editor.legend.zoom' },
                 { glyph: glyph(INPUT_ACTIONS.HOME_CAMERA_RECENTRE), key: 'story.home.editor.legend.recentre' },
             );
+            if (this.home3d.campYard()) {
+                entries.push({
+                    glyph: pair(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT),
+                    key: 'story.home.editor.legend.turn',
+                });
+            }
             // In 3D, back and the toggle both lead to the 2D editor: one entry.
             entries.push({
                 glyph: [glyph(INPUT_ACTIONS.HOME_BACK), glyph(INPUT_ACTIONS.HOME_VIEW_3D)]
@@ -1592,8 +1600,9 @@ export class HomeEditorComponent {
 
     /**
      * The Free toggle's prompt: the player's key, or pad button on a pad.
-     * Docked, a button the camera's recentre holds is left out, because it
-     * recentres there (`dispatch`); with none left the toggle names nothing.
+     * Docked, a button the 3D camera holds (`cameraHolds`) is left out,
+     * because the camera acts on it there (`dispatch`); with none left the
+     * toggle names nothing.
      */
     protected readonly freeGlyph = computed(() => {
         this.bindings.bindings();
@@ -1892,9 +1901,10 @@ export class HomeEditorComponent {
                 this.rotate();
                 return true;
             case INPUT_ACTIONS.HOME_FREE:
-                // Docked, a button the 3D camera's recentre also holds is the
-                // camera's (R3 by default): the HUD's Free button is the
-                // pad's way to the toggle in that view.
+                // Docked, a button the 3D camera also holds is the camera's
+                // (the recentre's R3 by default, and a turn's on a yard over
+                // the camp): the HUD's Free button is the pad's way to the
+                // toggle in that view.
                 if (source === 'pad' && this.docked() && this.cameraHolds(button)) return false;
                 this.toggleFree();
                 return true;
@@ -1938,9 +1948,19 @@ export class HomeEditorComponent {
         this.store.toggleFreePlacement();
     }
 
-    /** Does the 3D camera's recentre answer to this pad button? */
+    /**
+     * Does the docked 3D camera answer to this pad button? Its recentre
+     * always; the camp's turns too while the yard is drawn on the 3D camp
+     * (`Home3dOverlayService.campYard`). The shipped turns are right-stick
+     * flicks no editor action holds, so this matters for a remap saved
+     * before the two were checked against each other.
+     */
     private cameraHolds(button: number): boolean {
-        return button >= 0 && this.bindings.buttonsFor(INPUT_ACTIONS.HOME_CAMERA_RECENTRE).includes(button);
+        if (button < 0) return false;
+        const camera = this.home3d.campYard()
+            ? [INPUT_ACTIONS.HOME_CAMERA_RECENTRE, ...CAMP_3D_TURN_ACTIONS]
+            : [INPUT_ACTIONS.HOME_CAMERA_RECENTRE];
+        return camera.some(action => this.bindings.buttonsFor(action).includes(button));
     }
 
     protected confirm(): void {

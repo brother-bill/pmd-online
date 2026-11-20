@@ -21,6 +21,7 @@ import {
 } from '../../../../../shared/config/input-bindings.config';
 import type {
     InputAction,
+    InputActionGroup,
     InputActionGroupId,
     InputRoute,
 } from '../../../../../shared/config/input-bindings.config';
@@ -62,6 +63,8 @@ interface ControlsSection {
     readonly actions: readonly InputAction[];
     /** The ones it shares with an earlier section, named in a note instead. */
     readonly shared: readonly InputAction[];
+    /** The ones a later section lists (`InputActionGroup.listedBelow`), named in a note. */
+    readonly below: readonly InputAction[];
 }
 
 /**
@@ -125,6 +128,9 @@ interface ControlsSection {
                     }
                     @if (section.shared.length > 0) {
                         <p class="hint">{{ sharedNote(section) }}</p>
+                    }
+                    @if (section.below.length > 0) {
+                        <p class="hint">{{ belowNote(section) }}</p>
                     }
                     <ul class="bindings">
                         @for (action of section.actions; track action) {
@@ -326,11 +332,15 @@ export class ControlsDialogComponent {
     protected readonly sections: readonly ControlsSection[] = INPUT_ACTION_GROUPS.map(
         (group, index) => {
             const earlier = INPUT_ACTION_GROUPS.slice(0, index);
-            const listed = (action: InputAction) => earlier.some(g => g.actions.includes(action));
+            const listsHere = (g: InputActionGroup, action: InputAction) =>
+                g.actions.includes(action) && !(g.listedBelow ?? []).includes(action);
+            const listed = (action: InputAction) => earlier.some(g => listsHere(g, action));
+            const below = (action: InputAction) => (group.listedBelow ?? []).includes(action);
             return {
                 id: group.id,
-                actions: group.actions.filter(action => this.offered(action) && !listed(action)),
-                shared: group.actions.filter(action => this.offered(action) && listed(action)),
+                actions: group.actions.filter(action => this.offered(action) && !listed(action) && !below(action)),
+                shared: group.actions.filter(action => this.offered(action) && listed(action) && !below(action)),
+                below: group.actions.filter(action => this.offered(action) && below(action)),
             };
         },
     ).filter(section => section.actions.length > 0);
@@ -418,6 +428,13 @@ export class ControlsDialogComponent {
     protected sharedNote(section: ControlsSection): string {
         return this.t('story.controls.sharedNote', {
             actions: section.shared.map(action => this.actionName(action)).join(', '),
+        });
+    }
+
+    /** The note for actions live here whose rows a later section lists. */
+    protected belowNote(section: ControlsSection): string {
+        return this.t('story.controls.sharedNoteBelow', {
+            actions: section.below.map(action => this.actionName(action)).join(', '),
         });
     }
 
