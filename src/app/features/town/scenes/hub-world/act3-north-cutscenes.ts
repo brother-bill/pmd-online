@@ -384,8 +384,9 @@ export const CHARIZARD_GOES_ANIMATIONS: CutsceneAnimationDecl = CHARIZARD_GOES_C
  * dawn flare, the team pinned on its snow (`CHARIZARD_GOES_STAGING`).
  * Alakazam looks away for "I know" and back for the thanks; Charizard
  * turns to the hero (toward the camera) for his last word to them, and on
- * "gone" rises and leaves off the top. Under reduced motion he is gone at
- * once. A sprite that will not load in time is left out; the lines still play.
+ * "gone" rises and leaves off the top. Under reduced motion there is no
+ * flare and no flight: he is simply gone, where he stood, on "gone". A
+ * sprite that will not load in time is left out; the lines still play.
  */
 export async function playCharizardGoes(ctx: Act2SquareContext, opts: { dragon: NorthDragon }): Promise<void> {
     const say = linesFor(ctx);
@@ -400,7 +401,8 @@ export async function playCharizardGoes(ctx: Act2SquareContext, opts: { dragon: 
             return actor;
         });
     try {
-        void black.flare(CHARIZARD_GOES_DAWN, { peak: 0.25, inMs: still ? 0 : 900, holdMs: 1600, outMs: still ? 0 : 1200 });
+        // The dawn comes up over the snow; under reduced motion, no flare at all.
+        if (!still) void black.flare(CHARIZARD_GOES_DAWN, { peak: 0.25, inMs: 900, holdMs: 1600, outMs: 1200 });
         const [charizard, alakazam, tyranitar] = await Promise.all([
             stand(ACT3_NORTH_CAST.charizard, S.charizard, 'left'),
             stand(ACT3_NORTH_CAST.alakazam, S.alakazam, 'right'),
@@ -436,13 +438,21 @@ export async function playCharizardGoes(ctx: Act2SquareContext, opts: { dragon: 
     }
 }
 
-/** Charizard's exit on "gone": facing away, wings going, up to `rise` and then off the top; at once under reduced motion. */
+/**
+ * Charizard's exit on "gone": facing away, wings going, up to `rise` and
+ * then off the top. Under reduced motion nothing moves: he turns away and
+ * is gone from his mark at once.
+ */
 async function flyOff(black: Awaited<ReturnType<typeof overBackdrop>>, charizard: StageActor, still: boolean): Promise<void> {
     const S = CHARIZARD_GOES_STAGING;
     charizard.face('up');
-    if (!still) charizard.driver.playWalk('up');
-    await black.moveTo(charizard.sprite, S.rise, still ? 0 : 900);
-    await black.moveTo(charizard.sprite, S.exit, still ? 0 : 2400, { alpha: 0 });
+    if (still) {
+        charizard.sprite.setAlpha(0);
+        return;
+    }
+    charizard.driver.playWalk('up');
+    await black.moveTo(charizard.sprite, S.rise, 900);
+    await black.moveTo(charizard.sprite, S.exit, 2400, { alpha: 0 });
 }
 
 /**

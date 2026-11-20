@@ -41,9 +41,16 @@ import type { Act2LandingContext } from './act2-landing-cutscenes';
  * over, never staged twice, and his M lantern goes in off the pier's end.
  * Celebi, when met, giggles from nowhere, then shows at the pond's far edge
  * (`'air'`) and is gone before the scene moves on. The Partner's two
- * lanterns go in off the pier's end: the blank one for Jirachi, then the
- * full one, which lights brightest on the water (`bright`). For the oath the
- * whole cast turns to the pond and a glyph runs along the row.
+ * lanterns go in off the pier's end in front of where the Partner stands:
+ * the blank one for Jirachi, then the full one, which comes to rest nearer
+ * the pier and lights brightest on the water (`bright`). The hero's goes in
+ * in front of the hero. For the oath the whole cast turns to the pond and a
+ * glyph runs along the row.
+ *
+ * Every speaker gets a glyph where their block opens: the bank's and
+ * Whiscash's are the beat's reactions, Celebi's comes as it shows, and the
+ * Partner's and the hero's in the close as they turn to each other
+ * (`ACT4_CLOSE_GLYPHS`).
  *
  * Nobody walks. Under reduced motion there is no dip, pan or hop, the
  * glyphs come all at once, and every lantern appears lit where it rests.
@@ -208,6 +215,11 @@ export interface Act4FestivalMemory {
     ribbon: boolean;
 }
 
+/** Celebi's glyph as it shows at the pond's far edge (it giggled from nowhere). */
+export const ACT4_CELEBI_GLYPH = '♪';
+/** The close's two glyphs, as the pair turn to each other before "Tomorrow, then." */
+export const ACT4_CLOSE_GLYPHS = { partner: '…', hero: '!' } as const;
+
 /** The glyph the oath runs along the row. */
 export const ACT4_OATH_GLYPH = '♪';
 /** How far apart, along the row, each glyph of the oath pops (0 under reduced motion: all at once). */
@@ -337,18 +349,26 @@ export function act4LanternCount(memory: Act4FestivalMemory): number {
 /**
  * Where a lantern goes on the water. The bank's are set below their
  * holders (`bankLantern`; one carried between several from below their
- * middle). Whiscash's goes in off the pier's end, at his side; the hero's
- * straight off its end; the Partner's either side of it, as Jirachi's and
- * the Partner's blank ones did in A2-4b (`festivalLantern`).
+ * middle). Whiscash's goes in off the pier's end, at his side. The hero's
+ * goes straight off the pier's end in the hero's own column, and the
+ * Partner's two in the Partner's (`festivalLantern`, as the Partner's blank
+ * one did in A2-4b): `at` is the actor where it stands, so a sprite the
+ * ground moved off its mark still floats its own. The Partner's full one
+ * goes in where the blank one did and comes to rest nearer the pier
+ * (`FULL_LANTERN_REST_DY`), so the two never sit on each other.
  */
+/** How much nearer the pier the Partner's full lantern rests than the blank one set from the same spot (two papers and a gap). */
+const FULL_LANTERN_REST_DY = LANTERN.radius * 4 + 2;
+
 export function act4Lantern(lantern: Act4Lantern, at: (who: Act4Actor) => StagePoint, pond: StagePoint, index = 0): LanternLaunch[] {
     const [first] = lantern.by;
     if (first === 'whiscash') return [{ x: pond.x + 30, y: pond.y + 6, drift: { x: 8, y: 30 } }];
-    if (first === 'hero') return [{ x: pond.x, y: pond.y + 16, drift: { x: 0, y: 40 } }];
+    if (first === 'hero') return [{ x: at('hero').x, y: pond.y + 16, drift: { x: 0, y: 40 } }];
     if (first === 'partner') {
-        return lantern.kind === 'blank'
-            ? [festivalLantern('jirachi', pond, pond)]
-            : [{ ...festivalLantern('partner', pond, pond), blank: false, bright: lantern.kind === 'bright' }];
+        const set = festivalLantern('partner', at('partner'), pond);
+        if (lantern.kind === 'blank') return [set];
+        const drift = set.drift ?? { x: 0, y: 0 };
+        return [{ ...set, blank: false, bright: lantern.kind === 'bright', drift: { x: drift.x, y: drift.y - FULL_LANTERN_REST_DY } }];
     }
     const points = lantern.by.map(at);
     const middle = { x: points.reduce((sum, p) => sum + p.x, 0) / points.length, y: points.reduce((sum, p) => sum + p.y, 0) / points.length };
@@ -497,6 +517,8 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
                     partnerActor.faceToward(heroActor.sprite);
                     heroActor.faceToward(partnerActor.sprite);
                 }
+                emote('partner', ACT4_CLOSE_GLYPHS.partner);
+                emote('hero', ACT4_CLOSE_GLYPHS.hero);
                 await ctx.say(say(beat.lines.slice(1)));
             } else {
                 await ctx.say(say(beat.lines));
@@ -586,6 +608,7 @@ async function playCelebi(
         celebiActor.setAlpha(0);
         await bounded(celebiActor.fadeTo(1, 500));
     }
+    if (celebiActor) void bounded(ctx.director.emote(celebiActor.sprite, ACT4_CELEBI_GLYPH));
     await ctx.say(say(lines.slice(1)));
     if (celebiActor) {
         if (still) celebiActor.setAlpha(0);

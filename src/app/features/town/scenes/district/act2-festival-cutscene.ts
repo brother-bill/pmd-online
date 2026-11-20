@@ -305,7 +305,7 @@ const BLANK_LANTERN_MIN_DX = 12;
  * owner's own column (where they stand, not where their mark is), on their
  * side of the pier, never nearer its middle than `BLANK_LANTERN_MIN_DX`.
  * `side` breaks the tie for an owner at the pier's middle (Jirachi left,
- * the Partner right), which is how A4-4a's lone ones fall either side.
+ * the Partner right).
  */
 function blankLantern(side: -1 | 1, at: StagePoint, pond: StagePoint): LanternLaunch {
     const dx = at.x - pond.x;

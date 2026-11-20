@@ -25,6 +25,7 @@ import { ModelPrefetchService } from '../../../../core/services/graphics/model-p
 import { Home3dOverlayService, type Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
+import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { PageOwnerService, type PageOwner } from '../../../../core/services/input/page-owner.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -49,7 +50,7 @@ import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
 import { home3dFurnitureArt, home3dHouseArt, home3dLotSignArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
 import type { Home3dCursorState } from './home-3d-cursor';
-import { home3dEditorCursorState, home3dEditorHighlight, home3dEditorNamedPiece, home3dPieceList } from './home-3d-editor-surface';
+import { home3dEditorCursorState, home3dEditorHighlight, home3dEditorNamedPiece, home3dEditorToolbarAnchor, home3dPieceList } from './home-3d-editor-surface';
 import { home3dFrameDistance, home3dVisibleHalfWidth } from './home-3d-frame';
 import {
     HOME_3D_CAMERA_COMMANDS,
@@ -243,10 +244,12 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
                      is never read a second time. -->
                 <app-view-3d-label class="sign-chip" kind="sign" [text]="sign.text" [x]="sign.x" [y]="sign.y" [fade]="sign.fade" [inPane]="!walk()" />
             }
-            @if (!walk() && nameChip(); as name) {
+            @if (!walk() && !toolbar.anchor() && nameChip(); as name) {
                 <!-- The piece the cursor is on, over its top. The docked
                      editor already says it (its "On:" line); this is that
-                     line's visual twin, and is never read a second time. -->
+                     line's visual twin, and is never read a second time.
+                     Not while the piece toolbar stands there: it names the
+                     piece itself. -->
                 <app-view-3d-label class="name-chip" kind="name" [text]="name.text" [x]="name.x" [y]="name.y" inPane />
             }
             @if (interrupted()) {
@@ -322,6 +325,8 @@ export class Home3dViewComponent {
     private readonly crashReports = inject(CrashReportService);
     private readonly dialogs = inject(DialogService);
     private readonly editor = inject(HomeEditorStore);
+    /** The piece toolbar (#4474): drawn by the overlay over the room, at the anchor this view publishes. */
+    protected readonly toolbar = inject(HomePieceToolbarService);
     private readonly scenes = inject(SceneService);
     private readonly park = new PhaserLoopPark();
     private readonly overlay = inject(Home3dOverlayService);
@@ -508,6 +513,9 @@ export class Home3dViewComponent {
     /** What the name chip names, empty-handed, and its top (`home3dEditorNamedPiece`). */
     private readonly namedPiece = computed(() => this.walk() ? null : home3dEditorNamedPiece(this.editor));
 
+    /** Where the piece toolbar stands, world units (`home3dEditorToolbarAnchor`); null with no bar. */
+    private readonly toolbarTop = computed(() => this.walk() ? null : home3dEditorToolbarAnchor(this.editor, this.toolbar.mode()));
+
     private readonly lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
     private scene: Home3dScene | null = null;
     private destroyed = false;
@@ -592,6 +600,7 @@ export class Home3dViewComponent {
             uninstallProbe();
             this.scene?.dispose();
             this.scene = null;
+            this.toolbar.setAnchor(null);
             this.releasePhaser();
         });
     }
@@ -641,6 +650,7 @@ export class Home3dViewComponent {
                     framed: frame => {
                         this.updateWalkFrame(frame);
                         this.updateNameChip();
+                        this.updateToolbarAnchor();
                         this.updateSignChip();
                     },
                     camera,
@@ -1034,6 +1044,22 @@ export class Home3dViewComponent {
         const chip = this.nameChip();
         if (chip?.text === text && chip.x === x && chip.y === y) return;
         this.nameChip.set({ text, x, y });
+    }
+
+    /**
+     * The piece toolbar's anchor: the top of its piece, projected as the
+     * name chip's is, in CLIENT px (the bar is drawn outside this view).
+     * The service keeps it only when it moves.
+     */
+    private updateToolbarAnchor(): void {
+        const top = this.toolbarTop();
+        const canvas = this.canvas().nativeElement;
+        const at = top && this.scene?.toCanvas(top, canvas.clientWidth, canvas.clientHeight);
+        if (!at) return this.toolbar.setAnchor(null);
+        const rect = canvas.getBoundingClientRect();
+        // Canvas px to client px: the surface's zoom is the rect over the layout box.
+        const k = canvas.clientWidth ? rect.width / canvas.clientWidth : 1;
+        this.toolbar.setAnchor({ x: Math.round(rect.left + at.x * k), y: Math.round(rect.top + at.y * k) });
     }
 
     /**
