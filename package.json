@@ -91,7 +91,9 @@
         "test:e2e-config": "node --test scripts/e2e-build.test.mjs scripts/e2e-serve.test.mjs scripts/playwright-ci-policy.test.mjs",
         "test:ng-test": "node --test scripts/ng-test.test.mjs",
         "test:boot-js": "node --test scripts/boot-js.test.mjs",
-        "test:no-eval": "node --test scripts/no-eval.test.mjs"
+        "test:no-eval": "node --test scripts/no-eval.test.mjs",
+        "secrets:scan": "bash scripts/gitleaks/scan.sh",
+        "postinstall": "if [ -z \"$GITHUB_ACTIONS\" ]; then git config core.hooksPath .githooks || true; fi"
     },
     "dependencies": {
         "@angular/aria": "catalog:",

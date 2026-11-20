@@ -46,6 +46,10 @@ cd e2e && npx playwright test
 agent: the verification checklist, the shared helpers, and the rules the
 specs enforce.
 
+Commits are scanned for secrets with gitleaks: `pnpm install` turns on the
+pre-commit hook in `.githooks/`, and `bash scripts/gitleaks/install.sh`
+installs the pinned gitleaks it runs (`scripts/gitleaks/pin.env`).
+
 Some data tables (`*.generated.ts`) were generated from community reference
 guides. The guides are not in the repository. `docs/faq/README.md` says which
 ones they are and how to re-run a generator with your own copy.

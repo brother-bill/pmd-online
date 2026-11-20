@@ -1218,3 +1218,18 @@ bug, because it hand-rolled its buttons and focus CSS. So:
   no flag; the e2e build wants `?dev` (`?debug` is an alias); production wants
   `?dev` and an admin. Overlays and hotkeys are switches in the hub, off by
   default. Settings has no developer rows. Table: `docs/debug-tools.md`.
+- **Secret scanning: gitleaks** (owner, 2026-11-19; the superproject's
+  `guidelines/workflow/secret-scanning.md` is the reference). The pin,
+  installer, scan wrapper and `.githooks/pre-commit` are singularity's copies,
+  byte for byte: never edit them here; change them in singularity and copy
+  them again (`node scripts/gitleaks/check-copies.mjs` there compares). `pnpm
+  install` points `core.hooksPath` at `.githooks` (not under GitHub Actions),
+  so every commit runs `scan.sh staged`; with no gitleaks it says so and lets
+  the commit through (`bash scripts/gitleaks/install.sh` installs the pinned
+  one). Default rules, no `.gitleaks.toml`. A false positive gets a
+  `gitleaks:allow` comment on its line. `.gitleaks-baseline.json` is the
+  redacted record of what `main` already held (30 `generic-api-key` hits on
+  2026-11-20, all asset keys, storage keys and test fixtures, none real); it
+  only hides committed history, it is regenerated with `bash
+  scripts/gitleaks/scan.sh baseline`, and never edited by hand.
+  `pnpm run secrets:scan <staged|range <revs>|history|baseline>`.
