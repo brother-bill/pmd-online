@@ -7,6 +7,7 @@ import {
     WorldAwaySchema,
     WorldCafeClientFrameSchema,
     WorldPayloadSchema,
+    WorldPeerIdSchema,
     WorldReportFrameSchema,
     WorldRoomKeySchema,
     parseWorldServerFrame,
@@ -15,6 +16,7 @@ import {
     type WorldByeReason,
     type WorldCafeClientFrame,
     type WorldCafeServerFrame,
+    type WorldCardServerFrame,
     type WorldClientFrame,
     type WorldPayload,
     type WorldPhase,
@@ -61,6 +63,8 @@ import { BALANCE } from '../../../shared/config/balance.config';
  *  - `cafe` (a signal) and `onCafe`, and `sendCafe(frame)`: the Zosma café
  *    (#4189, doc 75 §2), the one state the relay holds. Its `t: 'cafe'`
  *    frames ride only `CAFE_ROOM`, and only behind `BALANCE.worldCafe`.
+ *  - `requestCard(peer)`: the relay's card token for a peer's player card
+ *    (#4541, doc 50 §8), the one client frame the relay answers to us alone.
  *
  * The phase allow-list (`WORLD_ACTIONS`) is enforced HERE, on send: an action
  * outside it is inert, so party-only traffic never reaches the socket. The
@@ -240,6 +244,12 @@ export class WorldRoom implements Room {
     private heartbeat: ReturnType<typeof setInterval> | null = null;
     private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
+    /** Each peer's card token request still waiting for the relay's `card` answer. */
+    private readonly cardRequests = new Map<string, {
+        promise: Promise<string | null>;
+        settle: (token: string | null) => void;
+    }>();
+
     /** When the request whose answer times `ping` went out, and the last such round trip. */
     private rttSince: number | null = null;
     private rttMs: number | null = null;
@@ -325,6 +335,44 @@ export class WorldRoom implements Room {
         if (!BALANCE.worldCafe || this.closed || !this.welcomed || this.room !== CAFE_ROOM) return false;
         const parsed = WorldCafeClientFrameSchema.safeParse(frame);
         return parsed.success && this.sendFrame(parsed.data);
+    }
+
+    /**
+     * Ask the relay for a card token opening `peer`'s player card (#4541,
+     * doc 50 §8). The token is opaque here: `PlayerProfileService` trades it
+     * with api-time for the card, or `FriendsService` for a friend request,
+     * and the peer's account id never reaches this client.
+     *
+     * One request per peer: a second ask while one is out gets the same
+     * promise. It resolves with the relay's `card` answer, which is `null`
+     * when the peer is not in our room (or world), or with `null` after
+     * `BALANCE.playerCard.tokenTimeoutMs` (the relay drops a frame past its
+     * `card` bucket unanswered), when the socket drops, or at once when no
+     * frame can leave: not welcomed, ourselves, or not a peer id. Never
+     * rejects.
+     *
+     * No flag: the relay that answers `card` ships first (an older one
+     * strikes the frame as malformed), so the client build that sends it
+     * merges after that deploy.
+     */
+    requestCard(peer: string): Promise<string | null> {
+        const pending = this.cardRequests.get(peer);
+        if (pending) return pending.promise;
+        if (this.closed || !this.welcomed || peer === this.self || !WorldPeerIdSchema.safeParse(peer).success) {
+            return Promise.resolve(null);
+        }
+        if (!this.sendFrame({ t: 'card', peer })) return Promise.resolve(null);
+        let settle!: (token: string | null) => void;
+        const promise = new Promise<string | null>(resolve => {
+            const timer = setTimeout(() => settle(null), BALANCE.playerCard.tokenTimeoutMs);
+            settle = token => {
+                clearTimeout(timer);
+                if (this.cardRequests.get(peer)?.promise === promise) this.cardRequests.delete(peer);
+                resolve(token);
+            };
+        });
+        this.cardRequests.set(peer, { promise, settle });
+        return promise;
     }
 
     makeAction<T extends DataPayload = DataPayload>(
@@ -523,6 +571,8 @@ export class WorldRoom implements Room {
         this.rttSince = null;
         if (this.heartbeat !== null) clearInterval(this.heartbeat);
         this.heartbeat = null;
+        // A request asked on this socket is answered on it or not at all.
+        for (const { settle } of [...this.cardRequests.values()]) settle(null);
         if (!socket) return;
         socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
         if (socket.readyState === SOCKET_CONNECTING || socket.readyState === SOCKET_OPEN) {
@@ -573,7 +623,15 @@ export class WorldRoom implements Room {
             case 'cafe':
                 this.cafeFrame(frame);
                 return;
+            case 'card':
+                this.cardFrame(frame);
+                return;
         }
+    }
+
+    /** The relay's answer to our `card`: settles that peer's request. One nobody asked for is dropped. */
+    private cardFrame(frame: WorldCardServerFrame): void {
+        this.cardRequests.get(frame.peer)?.settle(frame.token);
     }
 
     private welcome(frame: Extract<WorldServerFrame, { t: 'welcome' }>): void {

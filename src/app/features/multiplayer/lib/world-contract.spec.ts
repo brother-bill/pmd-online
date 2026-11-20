@@ -18,7 +18,10 @@ import {
     WORLD_PROTOCOL_VERSION,
     WORLD_PUBLIC_ROOMS,
     WORLD_CHAT_TEXT_MAX_CHARS,
+    WORLD_CARD_TOKEN_MAX_CHARS,
     WorldCafeClientFrameSchema,
+    WorldCardClientFrameSchema,
+    WorldCardServerFrameSchema,
     WorldChatKindSchema,
     WorldClientFrameSchema,
     WorldReportFrameSchema,
@@ -223,6 +226,7 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             whisper: { t: 'msg', a: 'emote', d: { move: 'Tackle' }, to: 'p-7' },
             report: { t: 'report', peer: 'p-7', line: 'what a ♪♪♪ thing to say' },
             longestReport: { t: 'report', peer: 'p-7', line: 'x'.repeat(WORLD_CHAT_TEXT_MAX_CHARS) },
+            card: { t: 'card', peer: 'p-7' },
         };
 
         for (const [name, frame] of Object.entries(valid)) {
@@ -260,6 +264,8 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             },
             'report naming no peer': { t: 'report', line: 'mean words' },
             'report naming something that is not a peer id': { t: 'report', peer: 'p 7!', line: 'mean words' },
+            'card naming no peer': { t: 'card' },
+            'card naming something that is not a peer id': { t: 'card', peer: 'p 7!' },
             'an unknown frame': { t: 'roster' },
             'a server frame': { t: 'bye', reason: 'idle' },
         };
@@ -318,6 +324,33 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             await room.leave();
         });
 
+        it('fits the card request WorldRoom really sends into one frame the relay parses (#4541)', async () => {
+            const socket = new FakeWorldSocket();
+            const room = new WorldRoom({
+                url: 'wss://world.test',
+                getTicket: () => Promise.resolve('ticket'),
+                build: 'test',
+                createSocket: () => socket,
+            });
+            await vi.waitFor(() => expect(socket.onopen).not.toBeNull());
+            socket.open();
+            socket.frame({ t: 'welcome', self: 'me', world: { id: 'zosma', name: 'Zosma', capacity: 50 }, resume: 'r.tok' });
+            // The longest peer id the contract allows.
+            const peer = 'P'.repeat(32);
+            const token = room.requestCard(peer);
+            const sent = socket.framesOf('card');
+            expect(sent).toEqual([{ t: 'card', peer }]);
+            expect(parseWorldClientFrame(JSON.stringify(sent[0]))).toEqual(sent[0]);
+            expect(Object.keys(WorldCardClientFrameSchema.shape).sort()).toEqual(['peer', 't']);
+            // The widest answer the relay can send settles it, through the client's own parser.
+            const widest = 'x'.repeat(WORLD_CARD_TOKEN_MAX_CHARS);
+            const answer = JSON.stringify({ t: 'card', peer, token: widest });
+            expect(byteLength(answer)).toBeLessThanOrEqual(WORLD_MAX_FRAME_BYTES);
+            socket.raw(answer);
+            await expect(token).resolves.toBe(widest);
+            await room.leave();
+        });
+
         it('accepts another protocol version, so the server can refuse it by name', () => {
             expect(parseWorldClientFrame(JSON.stringify({ ...valid.hello, v: 2 }))).not.toBeNull();
         });
@@ -353,6 +386,8 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             },
             rosterDelta: { t: 'roster', set: [], drop: ['p-4'] },
             bye: { t: 'bye', reason: 'moved' },
+            card: { t: 'card', peer: 'p-2', token: 'header.claims.signature' },
+            noCard: { t: 'card', peer: 'p-2', token: null },
         };
 
         for (const [name, frame] of Object.entries(valid)) {
@@ -377,6 +412,14 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             },
             'msg without a sender': { t: 'msg', a: 'chat', d: QUICK_CHAT },
             'roster dropping more than a world holds': { t: 'roster', set: [], drop: crowd },
+            'card without a token (null says "no card")': { t: 'card', peer: 'p-2' },
+            'card with an empty token': { t: 'card', peer: 'p-2', token: '' },
+            'card with a token over WORLD_CARD_TOKEN_MAX_CHARS': {
+                t: 'card',
+                peer: 'p-2',
+                token: 'x'.repeat(WORLD_CARD_TOKEN_MAX_CHARS + 1),
+            },
+            'card for something that is not a peer id': { t: 'card', peer: 'p 2!', token: 'h.c.s' },
             'a client frame': { t: 'room', key: 'hub' },
             'a frame type this build does not know': { t: 'brandNew', x: 1 },
         };
@@ -417,6 +460,31 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                 expect(parseWorldServerFrame(JSON.stringify(frame))).toEqual(read);
             });
         }
+
+        it('reads a card answer with a key this build does not know, the key stripped (#4541)', () => {
+            const frame = { t: 'card', peer: 'p-2', token: 'h.c.s', exp: 60 };
+            expect(parseWorldServerFrame(JSON.stringify(frame))).toEqual({ t: 'card', peer: 'p-2', token: 'h.c.s' });
+            // Its token is never forgiven into anything: a bad one costs the
+            // frame, and the request it answers times out to "no card".
+            expect(parseWorldServerFrame(JSON.stringify({ t: 'card', peer: 'p-2', token: 7 }))).toBeNull();
+            expect(Object.keys(WorldCardServerFrameSchema.shape).sort()).toEqual(['peer', 't', 'token']);
+        });
+    });
+
+    describe('frame names (#4541)', () => {
+        /** A frame object, or a union of them (the café's client frames are one, inside the union). */
+        interface FrameSchema { shape?: { t: { value: string } }; options?: readonly FrameSchema[] }
+        const kinds = (schema: FrameSchema): string[] =>
+            schema.shape ? [schema.shape.t.value] : [...new Set((schema.options ?? []).flatMap(kinds))];
+
+        it('names every frame kind, both ways, within 12 bytes, the card frames among them', () => {
+            const client = kinds(WorldClientFrameSchema as unknown as FrameSchema);
+            const server = kinds(WorldServerFrameSchema as unknown as FrameSchema);
+            expect(client).toEqual(['hello', 'room', 'state', 'msg', 'report', 'cafe', 'card']);
+            expect(client).toContain('card');
+            expect(server).toContain('card');
+            for (const t of [...client, ...server]) expect(byteLength(t), t).toBeLessThanOrEqual(12);
+        });
     });
 
     describe('parties in the world (§6, §7a, #1114)', () => {

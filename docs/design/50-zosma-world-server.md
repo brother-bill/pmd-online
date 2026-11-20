@@ -793,6 +793,26 @@ or Team Talk needs.
   The Zosma row says "Sign in to join Zosma".
 - The account id never leaves the world server. Clients see a per-connection
   peer id and the pseudonym.
+- **The card token (#4541) is the one place a client reaches the account
+  behind a world peer, and it never learns that account's id.** The client
+  sends `card { peer }` (§13); the relay answers it alone with a card token
+  for that peer, or `token: null` when the peer is not in the asker's world
+  and room. The token is an HS256 JWT signed with the same
+  `PMD_WORLD_TICKET_SECRET`, `aud: 'pmd-card'` (never `pmd-world`, so a card token is
+  never a ticket, nor a ticket a card token), claims `{ sub: <their id>, by: <my id>,
+  iat, exp, jti }` (`WorldCardTokenClaimsSchema`), live for at most 60 s.
+  The client treats it as opaque and spends it only on api-time, in a POST
+  body (never a URL): `POST /api/pmd/players/world-card`
+  (`pmdGetWorldPlayerCard`) for the card, `stats` and the caller's
+  `relation`, and `POST /api/pmd/friends/world`
+  (`pmdSendWorldFriendRequest`) for a friend request. api-time refuses a
+  token that does not verify, has expired or names another caller as `by`
+  with one `player-gone` 404, and its answer omits `userId`. In the client
+  that is `WorldRoom.requestCard` → `PartySessionService.requestWorldCard`
+  → `PlayerProfileService.load` (one request per peer, the card reused for
+  `BALANCE.playerCard.cacheMs`, under the token's life, so its token still
+  sends the friend request) → `FriendsService.sendToWorldPeer(token)` and
+  `FriendActionComponent`'s `world` target.
 
 ## §9 Names
 
@@ -808,6 +828,14 @@ see those same members under their pseudonyms. An invite prompt names the
 inviter by pseudonym, because until you accept they are a stranger.
 The client already knows its own pseudonym (`PlayerAliasService`,
 `GET /pmd/players/me`).
+
+**A stranger's player card (#4541) shows their team name under their
+pseudonym.** Opening the card is a choice to look someone up, and the card
+comes from api-time through the card token (§8), so the team name there is
+the one their account synced, held to the presence rule (Team Talk's word
+filter, then `TEAM_NAME_MAX_LENGTH`, `presenceName` in `parse.ts`) before
+it is shown. Nothing else changes: ghosts, bubbles, the chat log and the
+sidebar still label a stranger by pseudonym alone.
 
 ## §10 Moderation and limits
 
@@ -1048,6 +1076,13 @@ room, refuse reason or bye reason needs no bump at all.
 | S→C | `msg` | `a, d, from` |
 | S→C | `roster` | `full?: 1, set: [{ id, alias, room: WorldRoomKey \| null, away?: string, pt?: string }], drop: [id]` (#1114). World-wide, not per room. A full snapshot comes after `welcome`, then deltas coalesced onto the tick. It costs about 3 KB at 50 players once, then rare deltas |
 | S→C | `bye` | `reason: 'restart' \| 'moved' \| 'abuse' \| 'idle'` (`idle` never for an away peer, §5.1) |
+| C→S | `card` | `peer: peerId` (#4541, §8): ask for a card token opening that peer's player card. Never relayed |
+| S→C | `card` | `peer, token: string \| null` (#4541): to the asker alone. `token` is opaque, at most `WORLD_CARD_TOKEN_MAX_CHARS` (2048), live at most 60 s; `null` when the peer is not in the asker's world and room. Past the relay's `card` bucket (2/s, burst 10) a request is dropped unanswered and without a strike, so the client gives up after `BALANCE.playerCard.tokenTimeoutMs` |
+
+`card` shipped relay first: a relay older than #4541 strikes it as malformed,
+so the client that sends it merged after that relay was deployed, with no
+protocol bump (an older client never sends one, and its
+`parseWorldServerFrame` drops the unknown `t` of the answer).
 
 The presence pose, inside `d` and opaque to the relay (doc 73 §2–§3). Every
 sender quantizes, so the relay's equality merge sends no delta for a peer
@@ -1072,6 +1107,8 @@ The contract also exports:
 - `WORLD_PARTY_TAG_RE` (`^[0-9a-f]{3}$`) and `WORLD_AWAY_RE` (#1114)
 - `WORLD_CHAT_KINDS`
 - `WorldTicketClaimsSchema`
+- `WorldCardTokenClaimsSchema`, `WORLD_CARD_TOKEN_AUDIENCE`,
+  `WORLD_CARD_TOKEN_TTL_S` and `WORLD_CARD_TOKEN_MAX_CHARS` (#4541, §8)
 - `WorldDirectoryEntrySchema`
 - the default limits: `WORLD_CAPACITY_DEFAULT = 50`, `WORLD_TICK_MS = 100`,
   `WORLD_MAX_FRAME_BYTES = 4096`

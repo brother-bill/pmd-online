@@ -31,6 +31,11 @@ interface FriendsState {
     retryAt: number;
 }
 
+/** The in-flight key of a world friend request (`sendToWorldPeer`): its token, since there is no account id. */
+export function worldFriendTarget(token: string): string {
+    return `world:${token}`;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FriendsService {
     private readonly auth = inject(PmdAuthService);
@@ -145,6 +150,25 @@ export class FriendsService {
     send(toUserId: number): Promise<FriendsActionResult> {
         return this.act(`player:${toUserId}`, context =>
             this.api.pmdSendFriendRequest({ pmdSendFriendRequest: { toUserId } }, 'response', false, { context }));
+    }
+    /**
+     * `send` for a world stranger (#4541, doc 50 §8), named by the card token
+     * the relay minted for them (`PlayerProfileService.load`), since this
+     * client never learns their account id. The same busy, outcome and
+     * refresh path; a token that has expired or does not verify is refused
+     * as `player-gone`. Busy under `worldFriendTarget(token)`.
+     */
+    sendToWorldPeer(token: string): Promise<FriendsActionResult> {
+        return this.act(worldFriendTarget(token), context =>
+            this.api.pmdSendWorldFriendRequest({ pmdSendWorldFriendRequest: { token } }, 'response', false, { context }));
+    }
+    /** An answer (accept or decline) to request `id` is out. */
+    isRequestBusy(id: number): boolean {
+        return this.busy().includes(this.requestTarget(id));
+    }
+    /** A `sendToWorldPeer(token)` is out. */
+    isWorldBusy(token: string): boolean {
+        return this.busy().includes(worldFriendTarget(token));
     }
     accept(id: number): Promise<FriendsActionResult> {
         return this.act(this.requestTarget(id), context => this.api.pmdAcceptFriendRequest({ id }, 'response', false, { context }));

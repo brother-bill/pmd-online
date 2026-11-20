@@ -267,6 +267,95 @@ describe('WorldRoom (doc 50 §7)', () => {
         });
     });
 
+    describe('requestCard (#4541, doc 50 §8)', () => {
+        it('sends one card frame and resolves with the token the relay answers', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            const before = h.socket().sent.length;
+            const token = h.room.requestCard('alice');
+            expect(h.socket().sent.slice(before)).toEqual([{ t: 'card', peer: 'alice' }]);
+            h.socket().frame({ t: 'card', peer: 'alice', token: 'h.c.s' });
+            await expect(token).resolves.toBe('h.c.s');
+        });
+
+        it('resolves null when the relay has no card for the peer', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            const token = h.room.requestCard('elsewhere');
+            h.socket().frame({ t: 'card', peer: 'elsewhere', token: null });
+            await expect(token).resolves.toBeNull();
+        });
+
+        it('keeps one request per peer: a second ask shares the first, and an answer settles only its own peer', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }, { id: 'bob', d: BOB }]);
+            const first = h.room.requestCard('alice');
+            const again = h.room.requestCard('alice');
+            const bob = h.room.requestCard('bob');
+            expect(again).toBe(first);
+            expect(h.socket().framesOf('card')).toEqual([{ t: 'card', peer: 'alice' }, { t: 'card', peer: 'bob' }]);
+            h.socket().frame({ t: 'card', peer: 'bob', token: 'bob.tok.en' });
+            await expect(bob).resolves.toBe('bob.tok.en');
+            h.socket().frame({ t: 'card', peer: 'alice', token: 'alice.tok.en' });
+            await expect(first).resolves.toBe('alice.tok.en');
+            // Settled: the next ask is a new frame.
+            void h.room.requestCard('alice');
+            expect(h.socket().framesOf('card')).toHaveLength(3);
+        });
+
+        it('resolves null after tokenTimeoutMs when the relay drops the frame unanswered (its card bucket)', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            let settled: string | null | undefined;
+            void h.room.requestCard('alice').then(token => (settled = token));
+            await vi.advanceTimersByTimeAsync(BALANCE.playerCard.tokenTimeoutMs - 1);
+            expect(settled).toBeUndefined();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(settled).toBeNull();
+            // A late answer settles nothing.
+            h.socket().frame({ t: 'card', peer: 'alice', token: 'late.tok.en' });
+            expect(settled).toBeNull();
+        });
+
+        it('resolves null when the socket drops or the room is left, the answer never coming on a new socket', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            const dropped = h.room.requestCard('alice');
+            h.socket().drop();
+            await expect(dropped).resolves.toBeNull();
+
+            const g = harness();
+            await g.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            const left = g.room.requestCard('alice');
+            await g.room.leave();
+            await expect(left).resolves.toBeNull();
+            await expect(g.room.requestCard('alice')).resolves.toBeNull();
+        });
+
+        it('sends nothing before welcome, for ourselves, or for something that is not a peer id', async () => {
+            const h = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            await expect(h.room.requestCard('alice')).resolves.toBeNull();
+            h.socket().frame(WELCOME);
+            await expect(h.room.requestCard('me')).resolves.toBeNull();
+            await expect(h.room.requestCard('not a peer id!')).resolves.toBeNull();
+            expect(h.socket().framesOf('card')).toEqual([]);
+        });
+
+        it('drops a card answer nobody asked for, and one before welcome', async () => {
+            const h = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            h.socket().frame({ t: 'card', peer: 'alice', token: 'early.tok.en' });
+            h.socket().frame(WELCOME);
+            const token = h.room.requestCard('alice');
+            h.socket().frame({ t: 'card', peer: 'bob', token: 'bob.tok.en' });
+            h.socket().frame({ t: 'card', peer: 'alice', token: 'alice.tok.en' });
+            await expect(token).resolves.toBe('alice.tok.en');
+        });
+    });
+
     describe('the café (#4189, doc 75 §2)', () => {
         function cafeFlag(on: boolean): void {
             const flags = BALANCE as { worldCafe: boolean };

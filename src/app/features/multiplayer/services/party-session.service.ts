@@ -2205,6 +2205,17 @@ export class PartySessionService {
     }
 
     /**
+     * The relay's card token for a world peer's player card (#4541, doc 50
+     * §8, `WorldRoom.requestCard`): opaque, live for at most
+     * `WORLD_CARD_TOKEN_TTL_S`, and the only way this client reaches a
+     * stranger's account. Null when there is no world to ask through, or the
+     * relay gave none (the peer is not in our room) or did not answer in time.
+     */
+    requestWorldCard(worldPeerId: string): Promise<string | null> {
+        return this.worldRoom?.requestCard(worldPeerId) ?? Promise.resolve(null);
+    }
+
+    /**
      * Send one café request through the world room (doc 75 §2,
      * `WorldRoom.sendCafe`). False when there is no world, or the frame did
      * not leave. The relay answers with the café's next state, never a reply.
