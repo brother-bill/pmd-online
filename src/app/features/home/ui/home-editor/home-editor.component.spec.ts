@@ -22,6 +22,7 @@ import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../services/home-3d-capability';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
+import { Home3dWalkService } from '../../services/home-3d-walk.service';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../services/home-renderer-preference.service';
 import { FakeHomeSave as FakeSave, FakeEditorPad as FakePad } from '../../../../../testing/home-editor-fakes';
 import { CONTROLS_DIALOG } from '../../../../core/dialogs/controls.dialog';
@@ -1533,11 +1534,6 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         expect(legendOf(ui.root).some(entry => entry.includes('view-3d'))).toBe(false);
     });
 
-    it('says so when the browser asked to save data', async () => {
-        const ui = await setup3d({ block: 'save-data' });
-        expect(ui.root.querySelector('.view-reason')?.textContent?.trim()).toBe('story.home.editor.view-3d-off.save-data');
-    });
-
     it('asks the device once per editor visit, not per change detection', async () => {
         const ui = await setup3d();
         ui.fixture.detectChanges();
@@ -1566,6 +1562,28 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         expect(ui.home3d.isOpen()).toBe(false);
         expect(ui.store.open()).toBe(true);
         expect(ui.store.heldFurnitureId()).toBe('table');
+    });
+
+    it('after a 3D failure this session, opens in 2D with the choice kept, until its own "3D view" tries again (owner 2026-11-19)', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const ui = await setup3d({ stored: '3d' });
+        expect(ui.home3d.isOpen()).toBe(true);
+        // The full view's failure (`Home3dOverlayComponent.failed`): the room's hold, and down onto the 2D editor.
+        const walk = TestBed.inject(Home3dWalkService);
+        walk.fail('context-lost');
+        await ui.home3d.close();
+        ui.store.close();
+        ui.fixture.detectChanges();
+        await ui.store.openEditor();
+        ui.fixture.detectChanges();
+        TestBed.tick();
+        expect(ui.store.open()).toBe(true);
+        expect(ui.home3d.isOpen(), 'no automatic retry').toBe(false);
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY), 'a failure is not a choice').toBe('3d');
+        ui.button()!.click();
+        ui.fixture.detectChanges();
+        expect(walk.held()).toBe(false);
+        expect(ui.home3d.isOpen()).toBe(true);
     });
 
     it('reopens in 3D for a player who left it in 3D — on a device that can', async () => {

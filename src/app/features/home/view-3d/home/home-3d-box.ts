@@ -1,22 +1,46 @@
 import * as THREE from 'three';
-import { boxBack } from '../../../../shared/lib/home-draw/box-views';
+import { boxAtlas, boxAtlasWidth, boxSilhouette, type BoxSilhouette } from '../../../../shared/lib/home-draw/box-views';
 import { turnOnPlan } from '../../../../shared/lib/three/grid-world';
 import type { RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { home3dBoxFaces, HOME_3D_WORLD_PER_PX, type Home3dBox } from './home-3d-layout';
 
-/** Original art and opaque back share one atlas, material and draw call. */
-export function home3dBoxAtlas(box: Home3dBox, image: RgbaImage): RgbaImage {
+/**
+ * Where each face's texels sit in a box's one atlas (one material, one draw
+ * call): the source picture, then the back (`boxBack`, as wide as the
+ * picture), then one column for the left side and one for the right
+ * (`boxSide`). Before the picture is in, `home3dBoxUncut` stands in for it.
+ */
+export interface Home3dBoxFrame {
+    /** The source picture's size. */
+    readonly width: number;
+    readonly height: number;
+    /** The source columns the sides stand on: the left side's left edge, the right side's right edge. */
+    readonly left: number;
+    readonly right: number;
+}
+
+/** A box's front strip, in source rows. */
+function sourceCut(box: Home3dBox, sourceHeight: number): { top: number; bottom: number } {
     const artHeight = box.h / HOME_3D_WORLD_PER_PX;
-    const back = boxBack(image, box.cut.top * image.height / artHeight, box.cut.bottom * image.height / artHeight);
-    const width = image.width * 2;
-    const data = new Uint8Array(width * image.height * 4);
-    for (let y = 0; y < image.height; y++) {
-        data.set(image.data.subarray(y * image.width * 4, (y + 1) * image.width * 4), y * width * 4);
-    }
-    for (let y = 0; y < back.height; y++) {
-        data.set(back.data.subarray(y * back.width * 4, (y + 1) * back.width * 4), (y * width + image.width) * 4);
-    }
-    return { width, height: image.height, data };
+    return { top: box.cut.top * sourceHeight / artHeight, bottom: box.cut.bottom * sourceHeight / artHeight };
+}
+
+/** The loaded picture's silhouette over the box's front strip (`boxSilhouette`). */
+export function home3dBoxSilhouette(box: Home3dBox, image: RgbaImage): BoxSilhouette {
+    const cut = sourceCut(box, image.height);
+    return boxSilhouette(image, cut.top, cut.bottom);
+}
+
+/** The frame a box draws on before its picture is in: the art's own size, sides on the canvas edges. */
+export function home3dBoxUncut(box: Home3dBox): Home3dBoxFrame {
+    const width = Math.max(1, Math.round(box.w / HOME_3D_WORLD_PER_PX));
+    return { width, height: Math.max(1, Math.round(box.h / HOME_3D_WORLD_PER_PX)), left: 0, right: width };
+}
+
+/** Picture, back and both sides in one atlas (`boxAtlas`, laid out as `Home3dBoxFrame` says). */
+export function home3dBoxAtlas(box: Home3dBox, image: RgbaImage): RgbaImage {
+    const cut = sourceCut(box, image.height);
+    return boxAtlas(image, cut.top, cut.bottom);
 }
 
 /**
@@ -40,55 +64,67 @@ export function home3dBoxSourceInset(box: Home3dBox, image: RgbaImage): number {
     return inset;
 }
 
-/** Five quads, including a back rotated with the other four faces. */
+/**
+ * Five quads: the top and the front from `home3dBoxFaces`, the two sides
+ * moved in to the art's own edges (`frame.left` / `frame.right`), and the
+ * back, all turned by the box's heading.
+ */
 export function home3dFiveFaceBoxGeometry(
     box: Home3dBox,
-    sourceHeight: number,
+    frame: Home3dBoxFrame,
     validatedTopSourceInset = 0,
 ): THREE.BufferGeometry {
     const positions: number[] = [];
     const uvs: number[] = [];
-    const colours: number[] = [];
+    const colors: number[] = [];
     const indices: number[] = [];
-    const sourceCut = box.cut.top * sourceHeight / (box.h / HOME_3D_WORLD_PER_PX);
+    const sourceHeight = frame.height;
+    const atlasWidth = boxAtlasWidth(frame.width);
+    const pictureU = frame.width / atlasWidth;
+    const cutTop = sourceCut(box, sourceHeight).top;
     const adjustTop = Number.isSafeInteger(validatedTopSourceInset) &&
-        validatedTopSourceInset > 0 && validatedTopSourceInset < sourceCut &&
+        validatedTopSourceInset > 0 && validatedTopSourceInset < cutTop &&
         Number.isFinite(sourceHeight) && sourceHeight > 0;
-    const faces = home3dBoxFaces(box).map(face => ({
-        corners: face.corners,
-        // Only the rear top edge changes; atlas pixels and every other UV stay put.
-        uv: face.uv.map((uv, index) => ({
-            u: uv.u / 2,
-            v: adjustTop && face.face === 'top' && index >= 2
-                ? 1 - validatedTopSourceInset / sourceHeight : uv.v,
-        })),
-        shade: face.shade,
-    }));
-    const corners = [
-        { x: box.w / 2, y: 0, z: -box.depth / 2 },
-        { x: -box.w / 2, y: 0, z: -box.depth / 2 },
-        { x: -box.w / 2, y: box.height, z: -box.depth / 2 },
-        { x: box.w / 2, y: box.height, z: -box.depth / 2 },
-    ].map(corner => {
-        const turned = turnOnPlan(corner.x, corner.z, box.heading);
-        return { x: turned.x, y: corner.y, z: turned.z };
+    const faces = home3dBoxFaces(box).map(face => {
+        const side = face.face === 'left' || face.face === 'right';
+        // A side moves in from the canvas's edge to the art's own and samples its own atlas column.
+        const shift = turnOnPlan(side ? box.w * (face.face === 'left' ? frame.left : frame.right - frame.width) / frame.width : 0, 0, box.heading);
+        const sideU = (frame.width * 2 + (face.face === 'left' ? 0.5 : 1.5)) / atlasWidth;
+        return {
+            corners: face.corners.map(corner => ({ x: corner.x + shift.x, y: corner.y, z: corner.z + shift.z })),
+            // Only the rear top edge changes; atlas pixels and every other UV stay put.
+            uv: face.uv.map((uv, index) => ({
+                u: side ? sideU : uv.u * pictureU,
+                v: adjustTop && face.face === 'top' && index >= 2
+                    ? 1 - validatedTopSourceInset / sourceHeight : uv.v,
+            })),
+            shade: face.shade,
+        };
+    });
+    const corners = [[1, 0], [-1, 0], [-1, box.height], [1, box.height]].map(([x, y]) => {
+        const turned = turnOnPlan(x * box.w / 2, -box.depth / 2, box.heading);
+        return { x: turned.x, y, z: turned.z };
     });
     const backHeight = Math.max(1, Math.round((box.cut.bottom - box.cut.top) * sourceHeight / (box.h / HOME_3D_WORLD_PER_PX)));
     const bottom = 1 - backHeight / sourceHeight;
-    faces.push({ corners, uv: [{ u: 0.5, v: bottom }, { u: 1, v: bottom }, { u: 1, v: 1 }, { u: 0.5, v: 1 }], shade: 1 });
+    faces.push({
+        corners,
+        uv: [{ u: pictureU, v: bottom }, { u: 2 * pictureU, v: bottom }, { u: 2 * pictureU, v: 1 }, { u: pictureU, v: 1 }],
+        shade: 1,
+    });
     for (const face of faces) {
         const first = positions.length / 3;
         face.corners.forEach((corner, i) => {
             positions.push(corner.x, corner.y, corner.z);
             uvs.push(face.uv[i].u, face.uv[i].v);
-            colours.push(face.shade, face.shade, face.shade);
+            colors.push(face.shade, face.shade, face.shade);
         });
         indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geometry.setIndex(indices);
     return geometry;
 }

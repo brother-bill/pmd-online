@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
@@ -14,6 +13,8 @@ import { camp3dPrefetchModelIds } from '../../lib/camp-model-ids';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
 import { View3dHintComponent } from '../view-3d-hint/view-3d-hint.component';
 import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component';
+import { View3dChunkFailedComponent } from '../view-3d-hint/view-3d-chunk-failed.component';
+import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-notice.component';
 
 /**
  * The camp's 3D view, in place below the HUD (ticket #3303, B3D-10) —
@@ -28,8 +29,13 @@ import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component'
  *   to 2D" (`View3dHintComponent`, `Home3dWalkHintService`).
  * - **In 2D** on a pilot camp (`offered`): the dock's "3D view (preview)",
  *   the touch way in. J / L3 are the plot scene's, both ways.
- * - **Interrupted**: the lost context's alert. Its button only dismisses
- *   it; nothing is stored (doc 56 §4).
+ * - **Fallen back** (`interrupted`): the one notice a failure gets
+ *   (`View3dFallbackNoticeComponent`). Every failure falls back by itself
+ *   (owner 2026-11-19): a chunk that does not download (`@error`), a view
+ *   that loses its context or cannot build (`lostContext`), or one that
+ *   never says it is ready (`Camp3dWalkService.viewReady`, the mount
+ *   deadline) is `Camp3dWalkService.fail`. The notice's button only
+ *   dismisses it; nothing is stored (doc 56 §4).
  *
  * While the 2D camp offers 3D, the camp's models are fetched ahead at the
  * video preset's tier (`ModelPrefetchService`, #3531), so the switch finds
@@ -41,18 +47,16 @@ import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component'
 @Component({
     selector: 'app-camp-3d-walk-host',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, HudDockItemDirective, Camp3dViewComponent, View3dHintComponent, View3dToggleComponent],
+    imports: [HudDockItemDirective, Camp3dViewComponent, View3dHintComponent, View3dToggleComponent, View3dChunkFailedComponent,
+        View3dFallbackNoticeComponent],
     template: `
         @if (walk.isOpen()) {
             @defer (on immediate) {
-                <app-camp-3d-view (ready)="hint.offer()" (lostContext)="walk.contextLost()" />
+                <app-camp-3d-view (ready)="mounted()" (lostContext)="walk.contextLost()" />
             } @loading {
                 <p class="status" role="status">{{ t('story.home.view3d.camp.loading') }}</p>
             } @error {
-                <div class="interrupted" role="alert">
-                    <p>{{ t('story.home.view3d.load-failed') }}</p>
-                    <button libGameBtn variant="secondary" type="button" (click)="walk.to2d()">{{ t('story.home.view3d.to-2d') }}</button>
-                </div>
+                <app-view-3d-chunk-failed (failed)="walk.fail('chunk')" />
             }
             <!-- The HUD dock's slot 10 (hud-dock.service.ts), the room walk
                  view's "2D view" slot: the two are never up at once. Named
@@ -75,10 +79,7 @@ import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component'
             </ng-template>
         }
         @if (walk.interrupted()) {
-            <div class="interrupted" role="alert">
-                <p>{{ t('story.home.view3d.interrupted') }}</p>
-                <button libGameBtn variant="secondary" type="button" (click)="walk.dismissInterruption()">{{ t('story.home.view3d.to-2d') }}</button>
-            </div>
+            <app-view-3d-fallback-notice (dismissed)="walk.dismissInterruption()" />
         }
     `,
     styles: [`
@@ -94,10 +95,7 @@ import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component'
            --ui-magnification on each block, em for the rest. On the blocks
            rather than the host, so the view, which magnifies its own, is
            not pulled up twice. */
-        .status, .interrupted { font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; }
-        .status { margin: auto; }
-        .interrupted { pointer-events: auto; margin: auto; background: var(--hud-panel-bg); padding: 1em; }
-        button { min-width: 44px; min-height: 44px; }
+        .status { font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; margin: auto; }
     `],
 })
 export class Camp3dWalkHostComponent {
@@ -118,6 +116,12 @@ export class Camp3dWalkHostComponent {
                 if (facts) void this.prefetch.prefetch(camp3dPrefetchModelIds(facts), tier);
             });
         });
+    }
+
+    /** The view built the camp and took its input: the mount deadline is met, and the hint may show. */
+    protected mounted(): void {
+        this.walk.viewReady();
+        this.hint.offer();
     }
 
     /** "[J] 2D view" (or "[L3] …" on a pad, the bare words on touch): the toggle's own binding. */

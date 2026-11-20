@@ -1108,18 +1108,24 @@ describe('Camp3dScene — model slots (#3303, steps 5 and 6)', () => {
                 // The house's roof, and each piece as it stands (a card's normal leans to the camera's side).
                 house: shownUnder(three, gpu.toneMappingExposure, house!.material as THREE.Material, up),
                 pieces: pieces.map(mesh => shownUnder(three, gpu.toneMappingExposure, mesh.material as THREE.Material, worldNormal(mesh))),
+                // The house's material turned as each piece stands: the moon (azimuth 150°) and the
+                // sun (200°) light a face by its own turn, so a piece is held to the house at its normal.
+                houseAt: pieces.map(mesh => shownUnder(three, gpu.toneMappingExposure, house!.material as THREE.Material, worldNormal(mesh))),
             };
         };
         const day = shown('day');
         const night = shown('night');
         const houseGrade = night.house / day.house;
         // The night is a real dimming for the house, through the exposure the tone mapper adds back.
-        expect(houseGrade).toBeLessThan(0.6);
+        // Under 0.8 of the day's light, not 0.6, since the night's floor (2026-11-20) made the moonlit
+        // house read near the 2D night's; ACES's toe makes that a deeper fall on screen.
+        expect(houseGrade).toBeLessThan(0.8);
         for (const [index, mesh] of pieces.entries()) {
             const grade = night.pieces[index] / day.pieces[index];
             const name = String(mesh.userData['furnitureId']);
-            expect(grade, name).toBeLessThan(0.6);
-            expect(Math.abs(grade - houseGrade), `${name} at night ${grade.toFixed(3)} of its day, the house ${houseGrade.toFixed(3)}`).toBeLessThan(0.1);
+            expect(grade, name).toBeLessThan(0.8);
+            const houseThere = night.houseAt[index] / day.houseAt[index];
+            expect(Math.abs(grade - houseThere), `${name} at night ${grade.toFixed(3)} of its day, the house turned so ${houseThere.toFixed(3)}`).toBeLessThan(0.1);
         }
         expect(scene.counts()).toMatchObject({ unlitPieces: 0 });
         scene.dispose();
@@ -1628,4 +1634,103 @@ describe('Camp3dScene — the bell\'s rock, the watering and the dig target, fra
         expect(effectDraws(missing.three)).toBe(0);
         missing.scene.dispose();
     });
+});
+
+/**
+ * Nothing with straight edges lies over the camp's ground outside the
+ * editor (operator screenshots 2026-11-19: a gold square over the Forest
+ * yard at noon, and at 01:30 a white band and a yellow square, the
+ * campfire's and two lanterns' glow pools drawn as full quads on the
+ * software preset). Every ground overlay the scene draws, in every preset,
+ * by night and by day: a see-through flat quad (or an instance of one)
+ * wider than one yard cell must fade to clear at its edge in the channel
+ * three reads (an `alphaMap`'s green, a `map`'s alpha). A shader draws its
+ * own falloff (the water, a light shaft) and is not a quad of this kind.
+ */
+describe('Camp3dScene — no straight-edged quad on the ground outside the editor', () => {
+    const CELL = 16;
+    const lit = (furnitureId: string, x: number, y: number) => item(furnitureId, x, y);
+    /** The operator's yard: the campfire before the house and two lanterns beside it. */
+    const litYard = (): RoomLayout => ({
+        id: EXTERIOR_ID, w: 6, h: 6,
+        placed: [lit('campfire', 2, 3), lit('garden_lantern_post', 0, 3), lit('guild_lantern', 4, 3)],
+    });
+
+    /** A hard edge is 255 there; a soft falloff ends within a few levels of clear. */
+    const CLEAR = 16;
+    /** Whether a texture is (all but) clear on every edge texel in the channel three reads from it. */
+    function fadesAtEdge(texture: THREE.Texture | null, channel: 1 | 3): boolean {
+        const image = texture?.image as { data?: ArrayLike<number>; width?: number; height?: number } | undefined;
+        if (!image?.data || !image.width || !image.height) return false;
+        const { data, width, height } = image as { data: ArrayLike<number>; width: number; height: number };
+        for (let i = 0; i < Math.max(width, height); i++) {
+            for (const [x, y] of [[Math.min(i, width - 1), 0], [Math.min(i, width - 1), height - 1], [0, Math.min(i, height - 1)], [width - 1, Math.min(i, height - 1)]]) {
+                if (data[(y * width + x) * 4 + channel] > CLEAR) return false;
+            }
+        }
+        return true;
+    }
+
+    /** Each see-through flat quad drawn, as its footprint in painting px and whether its picture fades. */
+    function groundQuads(three: THREE.Scene, perPx: number) {
+        const out: { name: string; w: number; d: number; fades: boolean }[] = [];
+        three.updateMatrixWorld(true);
+        three.traverseVisible(object => {
+            const mesh = object as THREE.Mesh;
+            if (!mesh.isMesh || mesh.geometry.getAttribute('position')?.count !== 4) return;
+            const material = [mesh.material].flat()[0] as THREE.MeshBasicMaterial;
+            if (material instanceof THREE.ShaderMaterial) return;
+            if (!material.transparent && material.blending === THREE.NormalBlending) return;
+            const fades = fadesAtEdge(material.alphaMap, 1) || fadesAtEdge(material.map, 3);
+            const instanced = (mesh as THREE.InstancedMesh).isInstancedMesh ? (mesh as THREE.InstancedMesh) : null;
+            const count = instanced ? instanced.count : 1;
+            const position = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+            for (let i = 0; i < count; i++) {
+                const world = mesh.matrixWorld.clone();
+                if (instanced) {
+                    const local = new THREE.Matrix4();
+                    instanced.getMatrixAt(i, local);
+                    world.multiply(local);
+                }
+                const box = new THREE.Box3();
+                for (let v = 0; v < 4; v++) box.expandByPoint(new THREE.Vector3().fromBufferAttribute(position, v).applyMatrix4(world));
+                const size = box.getSize(new THREE.Vector3());
+                // Flat on the ground: far wider than it is tall.
+                if (size.y > 0.05 * Math.max(size.x, size.z)) continue;
+                out.push({ name: mesh.name, w: size.x / perPx, d: size.z / perPx, fades });
+            }
+        });
+        return out;
+    }
+
+    for (const preset of ['software', ...GRAPHICS_PRESET_ORDER] as const) {
+        for (const time of ['night', 'day'] as const) {
+            it(`${preset}, ${time}: every overlay wider than a cell fades at its edge`, async () => {
+                const yard = litYard();
+                const field = campTestField();
+                const source: PlotSceneSource = {
+                    facts: () => ({
+                        ...facts(yard),
+                        exits: [{ dir: 'right', trigger: { x: 300, y: 200, w: 8, h: 16 }, path: { x: 260, y: 200, w: 40, h: 16 } }],
+                        lotSigns: [{ slot: 0, x: 240, y: 250, label: 'For sale: plot 1' }],
+                    }),
+                    frame: plotFrame,
+                };
+                const scene = new HeadlessCamp3dScene(document.createElement('canvas'), {
+                    source, field, resolveAssetUrl: path => path, sheets, defs, gardenDay: DAY,
+                    onContextLost: vi.fn(), onFrameError: vi.fn(), reducedMotion: true, ...SLIVER,
+                    graphics: graphicsPreset(preset), timeOfDay: time,
+                });
+                const internals = scene as unknown as { scene: THREE.Scene; sprites: { load(): Promise<unknown> } };
+                vi.spyOn(internals.sprites, 'load').mockImplementation(async () => sheet());
+                await run(scene, 4);
+                const quads = groundQuads(internals.scene, field.worldPerPx);
+                // The software night is the operator's: its three glow pools are there to be checked.
+                if (preset === 'software' && time === 'night') expect(quads.filter(quad => quad.name === 'home-3d-lamp-glow')).toHaveLength(3);
+                const straight = quads.filter(quad => Math.max(quad.w, quad.d) > CELL && !quad.fades);
+                expect(straight).toEqual([]);
+                scene.dispose();
+            });
+        }
+    }
 });

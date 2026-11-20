@@ -4,7 +4,7 @@ import { EXTERIOR_ID, type PlacedItem } from '../../../shared/lib/home-layout/pl
 import { plantedFlower } from '../../../shared/lib/garden/garden';
 import { HERO_HOUSE_CODES } from '../../../shared/config/home/house-registry';
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
-import { camp3dHouseModelIds, camp3dPrefetchModelIds } from './camp-model-ids';
+import { CAMP_3D_LOT_SIGN_MODEL, camp3dHouseModelIds, camp3dPrefetchModelIds } from './camp-model-ids';
 
 /**
  * The camp's model slots worth fetching before its 3D view opens (#3531):
@@ -32,6 +32,21 @@ describe('camp3dPrefetchModelIds', () => {
 
     it('is empty for a camp with no house and no yard', () => {
         expect(camp3dPrefetchModelIds({ house: null, yard: null })).toEqual([]);
+    });
+
+    it('adds the slot signs\' one model when the camp places a slot sign, and only then', () => {
+        const lotSigns = [{ slot: 0, x: 60, y: 200, label: 'For sale: plot 1' }, { slot: 1, x: 100, y: 200, label: null }];
+        expect(camp3dPrefetchModelIds({ house: null, yard: null, lotSigns })).toEqual([CAMP_3D_LOT_SIGN_MODEL]);
+        expect(camp3dPrefetchModelIds({ house: null, yard: null, lotSigns: [] })).toEqual([]);
+        expect(CAMP_3D_LOT_SIGN_MODEL).toBe('sign_crossroads');
+    });
+
+    it('adds the same model for the road sign alone: every signpost on the camp is the crossroads model', () => {
+        const sign = { x: 340, y: 344 };
+        expect(camp3dPrefetchModelIds({ house: null, yard: null, sign })).toEqual([CAMP_3D_LOT_SIGN_MODEL]);
+        expect(camp3dPrefetchModelIds({ house: null, yard: null, sign, lotSigns: [{ slot: 0, x: 60, y: 200, label: 'For sale: plot 1' }] }))
+            .toEqual([CAMP_3D_LOT_SIGN_MODEL]);
+        expect(camp3dPrefetchModelIds({ house: null, yard: null, sign: null })).toEqual([]);
     });
 });
 

@@ -5,7 +5,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import { campBiome } from '../../config/camp-biome.config';
-import { campWorld } from './camp-world';
+import { campWorld, roundedRectDistance, type WorldRect } from './camp-world';
 
 /**
  * The world round the camp (ticket #3338): the authored heightfield where
@@ -143,6 +143,126 @@ describe('campWorld', () => {
         const bare = campWorld(field, { yard: null, yardOrigin: FLAT_YARD_ORIGIN });
         expect(bare.yard).toBeNull();
         expect(bare.dirtWeight(4.5, 4.5)).toBeLessThan(world.dirtWeight(4.5, 4.5));
+    });
+});
+
+describe('the yard\'s dirt edge (operator screenshots 2026-11-19: a hard-edged orange rectangle)', () => {
+    const edge = CAMP_3D.world.dirtEdge;
+    // A long yard, so each side has a straight run the corners do not reach: 12 × 8 cells, 6 × 4 world units.
+    const long = { id: EXTERIOR_ID, w: 12, h: 8, placed: [] };
+    const yards = [
+        { name: '6 × 6', world },
+        { name: '12 × 8', world: campWorld(field, { yard: long, yardOrigin: { x: 64, y: 64 } }) },
+    ];
+    /** The ground shader's crisp step: dirt where the weight is past a half. */
+    const CRISP = 0.5;
+    /** The edge noise's reach: a two-octave fbm is within ±0.75, times the amplitude. */
+    const reach = 0.75 * edge.noise;
+
+    /** Points along a rect's outline, `step` apart, corners included. */
+    function outline(rect: WorldRect, step: number): [number, number][] {
+        const out: [number, number][] = [];
+        for (let x = rect.x0; x <= rect.x1 + 1e-9; x += step) out.push([x, rect.z0], [x, rect.z1]);
+        for (let z = rect.z0; z <= rect.z1 + 1e-9; z += step) out.push([rect.x0, z], [rect.x1, z]);
+        return out;
+    }
+
+    it('bares every cell of the yard, its four corners included, whatever the edge noise does', () => {
+        for (const { name, world: w } of yards) {
+            const rect = w.yard!;
+            for (const [x, z] of outline(rect, 0.05)) expect(w.dirtWeight(x, z), `${name} at ${x}, ${z}`).toBeGreaterThan(CRISP);
+            for (let x = rect.x0; x <= rect.x1; x += 0.25) {
+                for (let z = rect.z0; z <= rect.z1; z += 0.25) expect(w.dirtWeight(x, z)).toBeGreaterThan(CRISP);
+            }
+        }
+        // By construction: the true corner lies inside the edge's nearest reach.
+        expect((Math.SQRT2 - 1) * edge.yardCornerRadius).toBeLessThan((edge.yard.inner + edge.yard.outer) / 2 - reach);
+    });
+
+    it('falls off across the path\'s own band, and is grass past it and the noise', () => {
+        expect(edge.yard.outer - edge.yard.inner).toBeCloseTo(edge.path.outer - edge.path.inner, 12);
+        const noYard = campWorld(field, { yard: null, yardOrigin: FLAT_YARD_ORIGIN });
+        for (const { world: w } of yards) {
+            const rect = w.yard!;
+            // Round the rounded outline, past the band and the noise, the yard bares nothing: what is left is the path's.
+            const grown = { x0: rect.x0 - 3, z0: rect.z0 - 3, x1: rect.x1 + 3, z1: rect.z1 + 3 };
+            for (let x = grown.x0; x <= grown.x1; x += 0.05) {
+                for (let z = grown.z0; z <= grown.z1; z += 0.05) {
+                    const d = roundedRectDistance(rect, edge.yardCornerRadius, x, z);
+                    if (d >= edge.yard.outer + reach) expect(w.dirtWeight(x, z)).toBe(noYard.dirtWeight(x, z));
+                    // Inside the band's near side the weight is 1 again: no slope across the yard.
+                    if (d <= edge.yard.inner - reach) expect(w.dirtWeight(x, z)).toBe(1);
+                }
+            }
+        }
+    });
+
+    it('rounds its corners: off a corner\'s diagonal the grass comes in where a side\'s middle is still dirt', () => {
+        for (const { name, world: w } of yards) {
+            const { x0, z0, x1, z1 } = w.yard!;
+            const out = 0.55;
+            for (const [cx, cz, sx, sz] of [[x0, z0, -1, -1], [x1, z0, 1, -1], [x0, z1, -1, 1], [x1, z1, 1, 1]]) {
+                // A square-cornered mask is as bare here as a side's middle 0.78 out.
+                expect(w.dirtWeight(cx + sx * out, cz + sz * out), `${name} corner ${cx}, ${cz}`).toBeLessThan(0.25);
+            }
+            const mx = (x0 + x1) / 2;
+            const mz = (z0 + z1) / 2;
+            for (const [x, z] of [[mx, z0 - 0.3], [mx, z1 + 0.3], [x0 - 0.3, mz], [x1 + 0.3, mz]]) {
+                expect(w.dirtWeight(x, z), `${name} side at ${x}, ${z}`).toBeGreaterThan(CRISP);
+            }
+        }
+    });
+
+    it('wanders off the cell lines on every straight run, as the path\'s edge does', () => {
+        const { world: w } = yards[1];
+        const rect = w.yard!;
+        /** How far out from `from` along (`dx`, `dz`) the weight first drops past a half. */
+        const crossing = (fx: number, fz: number, dx: number, dz: number): number => {
+            let t = 0;
+            while (w.dirtWeight(fx + dx * t, fz + dz * t) > CRISP) t += 0.005;
+            return t;
+        };
+        const sides = [
+            { along: (t: number) => [t, rect.z0] as const, n: [0, -1], lo: rect.x0, hi: rect.x1 },
+            { along: (t: number) => [t, rect.z1] as const, n: [0, 1], lo: rect.x0, hi: rect.x1 },
+            { along: (t: number) => [rect.x0, t] as const, n: [-1, 0], lo: rect.z0, hi: rect.z1 },
+            { along: (t: number) => [rect.x1, t] as const, n: [1, 0], lo: rect.z0, hi: rect.z1 },
+        ];
+        for (const side of sides) {
+            const offsets: number[] = [];
+            // The straight run only, clear of the rounded corners.
+            for (let t = side.lo + edge.yardCornerRadius; t <= side.hi - edge.yardCornerRadius; t += 0.1) {
+                const [x, z] = side.along(t);
+                offsets.push(crossing(x, z, side.n[0], side.n[1]));
+            }
+            expect(offsets.length).toBeGreaterThan(10);
+            expect(Math.max(...offsets) - Math.min(...offsets)).toBeGreaterThan(0.1);
+        }
+    });
+
+    it('paints the yard with the path\'s own dirt and grain: no color of its own, so no step where they meet', () => {
+        const trail = { points: [[96, 160], [320, 160]] as const, halfWidth: 12 };
+        const config = { ...campBiome('forest').world, trails: [trail] };
+        const withYard = campWorld(field, { yard, yardOrigin: FLAT_YARD_ORIGIN }, config);
+        const without = campWorld(field, { yard: null, yardOrigin: FLAT_YARD_ORIGIN }, config);
+        const [bareA, dirtA, bareB, dirtB] = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
+        const [a, b] = [new THREE.Color(), new THREE.Color()];
+        const surface = { dirt: 0, rock: 0, sand: 0, mud: 0 };
+        let both = 0;
+        for (let x = 2; x <= 9; x += 0.1) {
+            for (let z = 3.5; z <= 6.5; z += 0.1) {
+                withYard.groundPaint(x, z, 0, bareA, dirtA, surface);
+                without.groundPaint(x, z, 0, bareB, dirtB, surface);
+                // The same dirt, the same grass, wherever: the yard only says how much of it is bare.
+                expect(dirtA.equals(dirtB)).toBe(true);
+                expect(bareA.equals(bareB)).toBe(true);
+                if (withYard.dirtWeight(x, z) === 1 && without.dirtWeight(x, z) === 1) {
+                    both++;
+                    expect(withYard.groundColour(x, z, 0, a).equals(without.groundColour(x, z, 0, b))).toBe(true);
+                }
+            }
+        }
+        expect(both).toBeGreaterThan(20);
     });
 });
 

@@ -1,5 +1,5 @@
 import { MediaMatcher } from '@angular/cdk/layout';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 
 import { UI_PHONE_LAYOUT_QUERY } from '../../../shared/config/ui-scale.config';
 import {
@@ -25,7 +25,20 @@ import {
     type GraphicsPreset,
     type GraphicsSettings,
 } from '../../../shared/lib/graphics/graphics-settings';
+import { prefersReducedData } from '../../../shared/lib/three/three-view-capability';
 import { isRecord } from '../../../shared/lib/util/is-record';
+
+/**
+ * Whether the browser asks for less data (`prefersReducedData`). A factory,
+ * so a spec can say "data saver is on" without stubbing `navigator`.
+ */
+export const GRAPHICS_REDUCED_DATA = new InjectionToken<() => boolean>('GRAPHICS_REDUCED_DATA', {
+    providedIn: 'root',
+    factory: () => prefersReducedData,
+});
+
+/** Auto's preset while the browser asks for less data: the phone model tier and 512 textures. */
+const REDUCED_DATA_PRESET = 'low' satisfies GraphicsPreset;
 
 const STORAGE_KEY = 'pmd:graphics';
 /** The two-step setting this one replaces for the camp: its pinned choice seeds a first visit. */
@@ -78,10 +91,21 @@ export interface GraphicsStepDown {
  * earlier visit stored (`noteSoftwareRenderer`). It is not a choice in
  * Settings → Video: the player there can still pick Low to Ultra, and
  * Auto (or "Reset to Auto") brings the software row back.
+ *
+ * **When the browser asks for less data** (data saver, `prefers-reduced-data`)
+ * Auto stands at Low: the phone model tier and 512 textures, the smallest
+ * download that still draws the home room and the camp in 3D (owner,
+ * 2026-11-19: save-data no longer sends those views to 2D). Auto neither
+ * guesses nor probes then (`autoWanted` is false), so no fps reading can
+ * climb above Low, and a device with a stored verdict keeps it for when
+ * the browser stops asking. A software rasterizer still gets its row, below
+ * Low. A preset or Custom row the player chose is theirs and is not touched.
  */
 @Injectable({ providedIn: 'root' })
 export class GraphicsSettingsService {
     private readonly media = inject(MediaMatcher);
+    /** Read once: the browser's data-saver answer for this session. */
+    private readonly reducedData = inject(GRAPHICS_REDUCED_DATA)();
 
     private readonly _mode = signal<GraphicsMode>('auto');
     private readonly _custom = signal<GraphicsSettings>(graphicsPreset('high'));
@@ -108,8 +132,10 @@ export class GraphicsSettingsService {
     readonly preset = computed<GraphicsPreset | null>(() => {
         const mode = this._mode();
         if (mode === 'custom') return null;
-        if (mode === 'auto') return this._auto()?.preset ?? this.blindGuess();
-        return mode;
+        if (mode !== 'auto') return mode;
+        const verdict = this._auto()?.preset ?? this.blindGuess();
+        if (this.reducedData && verdict !== SOFTWARE_PRESET) return REDUCED_DATA_PRESET;
+        return verdict;
     });
 
     /** The row a 3D view draws at. */
@@ -148,9 +174,13 @@ export class GraphicsSettingsService {
         this.setMode('auto');
     }
 
-    /** Does Auto still want its guess or its probe on this device? */
+    /**
+     * Does Auto still want its guess or its probe on this device? Never while
+     * the browser asks for less data: Auto stands at Low then, and a probe
+     * timed at Low would step a guess it never drew.
+     */
     autoWanted(): boolean {
-        return this._mode() === 'auto' && !this._auto()?.probed;
+        return this._mode() === 'auto' && !this.reducedData && !this._auto()?.probed;
     }
 
     /** What Auto reads off this device, given the GPU string a 3D view's context tells. */
@@ -177,14 +207,14 @@ export class GraphicsSettingsService {
 
     /** Auto's guess, made once per verdict: a guess already standing is kept. */
     recordAutoGuess(device: GraphicsDevice): void {
-        if (this._mode() !== 'auto' || this._auto()) return;
+        if (this._mode() !== 'auto' || this.reducedData || this._auto()) return;
         this._auto.set({ preset: guessGraphicsPreset(device), probed: false });
         this.save();
     }
 
     /** Auto's probe: one step from its guess, and the verdict is final until the watchdog or a reset. */
     recordAutoProbe(fps: number, device: GraphicsDevice): void {
-        if (this._mode() !== 'auto') return;
+        if (this._mode() !== 'auto' || this.reducedData) return;
         const guess = this._auto()?.preset ?? guessGraphicsPreset(device);
         this._auto.set({ preset: probeGraphicsPreset(guess, fps, device), probed: true });
         this.save();

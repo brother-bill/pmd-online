@@ -550,8 +550,23 @@ export class Camp3dViewComponent {
             this.interrupt();
             return false;
         }
+        // Phaser goes hidden and headless below, so a throw in what is left
+        // of the build must give it back: uncaught, it left a frozen camp
+        // behind a 3D canvas that never drew (owner 2026-11-19).
+        try {
+            this.startScene(canvas, this.scene);
+        } catch (error) {
+            this.crashReports.reportRejection('camp-3d/build')(error);
+            this.interrupt();
+            return false;
+        }
+        return true;
+    }
+
+    /** The rest of the build once the scene exists: its controls, Phaser handed over, the first size, the loop. */
+    private startScene(canvas: HTMLCanvasElement, scene: Camp3dScene): void {
         this.controls = new Camp3dControls(
-            this.scene.stageCamera,
+            scene.stageCamera,
             camp3dCameraRoutes(this.bindings),
             () => this.touchPrefs.markPinchLearned(),
             // A tap is the 2D plot's pointerdown (doc 77 §6, W2): the scene stands a sitter up.
@@ -561,7 +576,7 @@ export class Camp3dViewComponent {
         );
         // The first frame counts as drawn (the door's curtain lifts) once the
         // house and the yard have their models, never on their 2D-art stand-ins.
-        this.walk.holdFirstFrame(this.scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs);
+        this.walk.holdFirstFrame(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs);
         // Phaser steps headless (the walker, the ghosts and the prompt keep
         // living) behind a hidden canvas: two WebGL renderers drawing every
         // frame is what a phone cannot afford.
@@ -575,9 +590,8 @@ export class Camp3dViewComponent {
         }
         this.fit(canvas);
         this.lastStepMs = performance.now();
-        this.scene.start();
+        scene.start();
         this.building.set(false);
-        return true;
     }
 
     /** A probe's pinned time of day (`camp3d.setTimeOfDay`), for screenshots at one light; null follows the town. */
@@ -794,6 +808,12 @@ export class Camp3dViewComponent {
                 timeBlend: this.scene?.timeBlend ?? null,
                 camera: this.scene?.cameraState() ?? null,
                 stop: this.scene?.stageCamera.stop ?? null,
+                /**
+                 * What the plot turns its walker's keys by (`Camp3dWalkService.inputYaw`,
+                 * doc 77 §6, W1): the azimuth the last drawn frame reported, so a walk
+                 * that wants grid-aligned keys waits for 0 here, not for `stop`.
+                 */
+                inputYaw: this.walk.inputYaw(),
                 dist: this.scene?.stageCamera.goal.dist ?? null,
                 prompt: this.promptChip()?.text ?? null,
                 counts: this.scene?.counts() ?? null,

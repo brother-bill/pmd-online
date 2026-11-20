@@ -4844,7 +4844,6 @@
                     "recentre": "Recenter"
                 },
                 "view-3d-off": {
-                    "save-data": "The 3D view is off because this browser asked to save data.",
                     "no-webgl": "The 3D view needs WebGL 2, which this device does not offer."
                 },
                 "controls-hint": "Press {{key}} for controls.",
@@ -5668,8 +5667,8 @@
                 "intro": "Decorate your room in 3D. Everything you place here is in the 2D view too.",
                 "to-2d": "2D view",
                 "loading": "Building the room.",
-                "load-failed": "The 3D view could not load. The 2D view still works.",
-                "interrupted": "The 3D view stopped because the graphics device was reset.",
+                "fallback": "The 3D view stopped working, so you are in the 2D view.",
+                "fallback-dismiss": "OK",
                 "recentre": "Recenter camera",
                 "description": "{{room}} in three dimensions, {{w}} by {{h}} squares. Furniture: {{pieces}}. Residents: {{residents}}.",
                 "several": "{{item}} ({{count}})",

@@ -1,6 +1,8 @@
 import { GROUND_TIMBER } from '../../../../shared/lib/home-draw/yard-ground';
 import type { YardRect } from '../../../../shared/lib/home-draw/yard-ground';
-import { home3dBoxPixels, home3dBoxSourceInset, home3dBoxTexture, home3dFiveFaceBoxGeometry } from './home-3d-box';
+import {
+    home3dBoxPixels, home3dBoxSilhouette, home3dBoxSourceInset, home3dBoxTexture, home3dBoxUncut, home3dFiveFaceBoxGeometry,
+} from './home-3d-box';
 import * as THREE from 'three';
 
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -206,7 +208,7 @@ const PIECE_ALPHA_TEST = 0.5;
 
 /** Five quads in one geometry, rotated about the placement's pivot. */
 export function home3dBoxGeometry(box: Home3dBox): THREE.BufferGeometry {
-    return home3dFiveFaceBoxGeometry(box, Math.round(box.h / HOME_3D_WORLD_PER_PX));
+    return home3dFiveFaceBoxGeometry(box, home3dBoxUncut(box));
 }
 
 /**
@@ -287,7 +289,7 @@ export function home3dPieceMesh(
                     const pixels = home3dBoxPixels(texture);
                     boxTexture = home3dBoxTexture(piece, pixels);
                     const inset = home3dBoxSourceInset(piece, pixels);
-                    const composed = home3dFiveFaceBoxGeometry(piece, pixels.height, inset);
+                    const composed = home3dFiveFaceBoxGeometry(piece, home3dBoxSilhouette(piece, pixels), inset);
                     if (look.lit) faceNormalsUp(composed);
                     mesh.geometry.dispose();
                     mesh.geometry = composed;

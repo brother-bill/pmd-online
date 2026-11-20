@@ -27,6 +27,12 @@ import type { ModelTier } from '../../../shared/config/model-registry';
  *   (clear of it in the depth buffer, over the contact blobs'
  *   `CAMP_3D.view.shadowLift`, so a piece's pool lights its own blob).
  *   `max` is the largest yard's slot cap and a dressing campfire, with room.
+ *   Each pool is a soft disc (`home3dSoftPatchTexture`), sized by its own
+ *   piece's light, never the yard's, and `glowAlpha` at the flicker's high
+ *   stays under the campfire's own glow (`CAMP_3D.fire.glow.opacity`):
+ *   0.55 put three lanterns' pools far over anything else in the night
+ *   (operator screenshots 2026-11-19, the Forest at 01:30 on the software
+ *   preset), so a lamp never outshines the fire.
  * - **`actorTint`**: on a glow tier an actor standing in a piece's reach
  *   takes its colour through the billboard's tint, up to `gain` over white
  *   (`Home3dLamps.glowTintAt`); on a lit tier the pool's lights light it
@@ -39,7 +45,7 @@ import type { ModelTier } from '../../../shared/config/model-registry';
 export const CAMP_3D_LIGHTS = {
     pointLights: { phone: 0, desktop: 4, high: 6 } satisfies Readonly<Record<ModelTier, number>>,
     daylight: { day: 1, golden: 0.55, night: 0 },
-    glow: { max: 16, glowOfReach: 1.2, glowAlpha: 0.55, glowLift: 0.012 },
+    glow: { max: 16, glowOfReach: 1.2, glowAlpha: 0.3, glowLift: 0.012 },
     actorTint: { gain: 0.6 },
     campFirePieces: ['explorer_campfire_set'] as readonly string[],
 } as const;

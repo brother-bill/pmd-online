@@ -156,14 +156,17 @@ export const CAMP_3D = {
      * smoke) from this much ground cover up: Medium (0.6) and higher; Low
      * (0.35) shows the glow alone. Ground cover is the video setting that
      * already says "this device can afford the extra draws", so a Custom
-     * slider set below it puts the fire out with the grass. `timeFactor`: the light by time of day.
+     * slider set below it puts the fire out with the grass. `timeFactor`: the light by time of day;
+     * the night's was raised from 1.5 when the night's floor lifted the
+     * moonlight (2026-11-20), so at the ring the fire still lights the
+     * ground at least as much as the whole night does, and its pool reads.
      * `baseLift`: the flames' base over the ground, on the ring's logs.
      */
     fire: {
         scale: 0.6,
         fromDensity: 0.5,
         baseLift: 0.08,
-        timeFactor: { day: 0.6, golden: 1, night: 1.5 },
+        timeFactor: { day: 0.6, golden: 1, night: 2.2 },
         light: { colour: 0xff8a3a, intensity: 3.2, distance: 7, decay: 1.8, lift: 0.6 },
         flames: { count: 46, size: 0.32, rise: 0.75, speed: 1.3, spread: 0.06, radius: 0.16 },
         embers: { count: 30, size: 0.05, rise: 2.4, speed: 0.35, spread: 0.5, radius: 0.16 },
@@ -198,6 +201,22 @@ export const CAMP_3D = {
      * regrade; Neutral kept the authored sky but pushed the grass to
      * saturation 0.83-0.93; ACES with the warmer golden row takes the
      * golden horizon from a gray h212 s0.04 to a warm h34 s0.13).
+     *
+     * The night has a floor (2026-11-20). On the operator's screenshots of
+     * the Forest camp at 01:30 (software preset: no shadow map, no bloom)
+     * the 2D house averaged 87/255 under the night tint and the 3D house
+     * model 15/255, black, the yard's pieces beside it unseen: the moon was
+     * 0.8 and the fill 0.55 of a dark sky, and ACES's toe crushed the rest.
+     * The moon is now 2.0 and higher (56°, so the camera-facing walls take
+     * some of it) and the fill a brighter moonlit blue over a cool bounce,
+     * so a mid-gray house, its roof and its front wall averaged, reads ~64
+     * at deep night on every camp (dusk ~69, golden hour ~82): blue, darker
+     * than dusk, readable on Low. Each intensity is at or under golden
+     * hour's, so the fall from dusk to night has no dip, and the sky and
+     * fog (`horizon`, `zenith`) stay the night's own dark. The floors, and
+     * the checks that the curve has no jump, the High and Ultra presets do
+     * not blow out and the campfire's pool stays distinct, are
+     * `camp-3d-look.spec.ts` ("the night's floor").
      */
     look: {
         defaultTime: 'golden',
@@ -214,10 +233,11 @@ export const CAMP_3D = {
                 horizon: 0xe2c6a8, zenith: 0x7ea2d0, sunGlow: 0xffa050, exposure: 1.12,
                 rim: 0xffa860, rimStrength: 0.7, actorTint: 0xffe8d4,
             },
-            // The directional light is the moon here: cool, high, faint.
+            // The directional light is the moon here: cool and high. It and
+            // the fill hold the night's floor (the look's doc above).
             night: {
-                sun: 0x9db4ff, sunIntensity: 0.8, elevationDeg: 46, azimuthDeg: 150,
-                hemiSky: 0x2c3c6e, hemiGround: 0x161a22, hemiIntensity: 0.55,
+                sun: 0x9db4ff, sunIntensity: 2.0, elevationDeg: 56, azimuthDeg: 150,
+                hemiSky: 0x6c88c8, hemiGround: 0x4c5674, hemiIntensity: 1.6,
                 horizon: 0x1a2440, zenith: 0x0b1430, sunGlow: 0x30406a, exposure: 1.25,
                 rim: 0x7890ff, rimStrength: 0.5, actorTint: 0x8c9ad0,
             },
@@ -340,8 +360,31 @@ export const CAMP_3D = {
         /** Rock shows on slopes past this (1 − normal.y); brightness varies ± this. */
         rockSlope: 0.22,
         brightness: 0.07,
-        /** The bare dirt round the yard square, past its edge, before the grass. */
-        yardDirtMargin: 1.4,
+        /**
+         * The bare dirt's edge (`camp-world.ts`, `dirtEdge`), one rule for the
+         * path and the yard so the two read as one trodden ground: the weight
+         * falls from 1 to 0 between `inner` and `outer` world units off the
+         * feature, that distance first wobbled by the path's edge noise (fbm
+         * at `noiseScale` a world unit, ±`noise`). The ground shader then
+         * makes the edge crisp near the camera and jitters it again.
+         *
+         * The yard's distance is from its square with each corner rounded by
+         * `yardCornerRadius` (capped at half the yard's side), so the patch
+         * has round corners and no straight run along the cell lines. Its
+         * band is the path's own width, placed so that the yard's true cells,
+         * corners included, stay bare whatever the noise does: the true
+         * corner lies (√2 − 1) × `yardCornerRadius` past the rounded one,
+         * and the edge's 0.5 contour is at least `(inner + outer) / 2 − 0.75
+         * × noise` out. Out of the editor the yard is only trodden ground;
+         * its cell bounds are the editor's to draw (`home3dYardShell`'s veil).
+         */
+        dirtEdge: {
+            noiseScale: 0.8,
+            noise: 0.35,
+            path: { inner: 0.55, outer: 1.15 },
+            yard: { inner: 0.45, outer: 1.05 },
+            yardCornerRadius: 1,
+        },
         /** A camp texel this high is the tree bank under the 2D map's edge trees. */
         bankMinHeight: 0.64,
     },

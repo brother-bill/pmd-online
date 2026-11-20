@@ -49,9 +49,9 @@ describe('Home3dWalkService', () => {
         expect(walk.isOpen()).toBe(false);
     });
 
-    it.each(['save-data', 'no-webgl'] as const)('stays in 2D when the device says %s', block => {
+    it('stays in 2D on a device without WebGL2', () => {
         localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '3d');
-        const { walk, preference, flush } = setup(block);
+        const { walk, preference, flush } = setup('no-webgl');
         walk.enterRoom();
         flush();
         walk.toggle();
@@ -206,7 +206,7 @@ describe('Home3dWalkService', () => {
         expect(settled).toHaveBeenCalledOnce();
     });
 
-    it('a lost context closes walk for the visit with an alert, and stores nothing', () => {
+    it('a lost context closes walk with one notice, and stores nothing', () => {
         const { walk, preference, flush } = setup();
         walk.enterRoom();
         flush();
@@ -217,7 +217,7 @@ describe('Home3dWalkService', () => {
         expect(preference.choice()).toBeNull();
         expect(preference.renderer()).toBe('3d');
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
-        // The alert goes; the room stays 2D until the visit ends, still unstored.
+        // The notice goes; the room stays 2D, still unstored.
         walk.dismissInterruption();
         flush();
         expect(walk.interrupted()).toBe(false);
@@ -225,7 +225,7 @@ describe('Home3dWalkService', () => {
         expect(preference.choice()).toBeNull();
     });
 
-    it('a lost context leaves a stored 3D choice as it was, and the next visit walks in 3D again', async () => {
+    it('a lost context leaves a stored 3D choice as it was, and the next visit stays 2D this session (owner 2026-11-19)', async () => {
         localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '3d');
         const { walk, preference, flush } = setup();
         walk.enterRoom();
@@ -236,9 +236,13 @@ describe('Home3dWalkService', () => {
         expect(preference.choice()).toBe('3d');
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
         await walk.leaveRoom();
+        // The notice goes with the room; the hold does not.
+        expect(walk.interrupted()).toBe(false);
         walk.enterRoom();
         flush();
-        expect(walk.isOpen()).toBe(true);
+        expect(walk.isOpen()).toBe(false);
+        expect(walk.held()).toBe(true);
+        expect(preference.choice()).toBe('3d');
     });
 
     it('after a lost context the toggle leads to 3D, the view not on screen', () => {

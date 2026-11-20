@@ -280,8 +280,10 @@ opens in 3D for a player who has never chosen.**
   that room visit). With nothing stored the editor
   opens in 3D; a stored choice wins once made. The 3D chunk is still fetched
   only when the editor opens. On a device that
-  fails the gate (`features/home/services/home-3d-capability.ts`: save-data, or no
-  WebGL 2) the button is disabled and the reason is shown beside it. With the
+  fails the gate (`features/home/services/home-3d-capability.ts`: no WebGL 2)
+  the button is disabled and the reason is shown beside it. Save-data is not
+  a block since 2026-11-19 (owner: 3D is the primary view, 2D the last
+  resort): on Auto it opens 3D at the Low preset (`GraphicsSettingsService`). With the
   flag off, neither the button nor its Controls row exists.
 - **The surface** is `Home3dOverlayService`, a `FullViewHost`. Its overlay's
   `@defer` is the only import of `features/home/view-3d/home/`, which

@@ -405,7 +405,7 @@ const SPRING: CampBiome = {
         times: {
             day: { ...CAMP_3D.look.times.day, hemiSky: 0xc2dcec, hemiGround: 0x4e6a5c, horizon: 0xbcd6da, zenith: 0x5e98c8 },
             golden: { ...CAMP_3D.look.times.golden, hemiGround: 0x6a6a4e, horizon: 0xd0c6b4 },
-            night: { ...CAMP_3D.look.times.night, hemiGround: 0x14222a, horizon: 0x16283c },
+            night: { ...CAMP_3D.look.times.night, hemiGround: 0x3e6470, horizon: 0x16283c },
         },
         fog: { nearCap: 16, nearOfDraw: 0.3, farOfDraw: 0.95 },
     },
@@ -485,7 +485,8 @@ const SNOW: CampBiome = {
     look: {
         // Cold and bright: a white sun, a strong blue bounce off the snow,
         // the exposure held down so the field keeps its shading; at night a
-        // brighter, bluer moon on the snow. Golden hour is a rose alpenglow.
+        // bluer moon and fill, the snow the night's brightest ground. Golden
+        // hour is a rose alpenglow.
         times: {
             day: {
                 ...CAMP_3D.look.times.day,
@@ -500,8 +501,8 @@ const SNOW: CampBiome = {
             },
             night: {
                 ...CAMP_3D.look.times.night,
-                sun: 0x9cb6ff, sunIntensity: 1.0,
-                hemiSky: 0x34508a, hemiGround: 0x283446, hemiIntensity: 0.65,
+                sun: 0x9cb6ff, sunIntensity: 2.0,
+                hemiSky: 0x6e8ccc, hemiGround: 0x546684, hemiIntensity: 1.6,
                 horizon: 0x1c2a4c, zenith: 0x0a1634, sunGlow: 0x3a4c80, exposure: 1.2,
                 rim: 0x88a4ff, actorTint: 0x9aaad8,
             },

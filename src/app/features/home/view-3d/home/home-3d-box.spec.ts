@@ -76,12 +76,12 @@ describe('five-face box renderer', () => {
             expect(position.getY(16)).toBe(0);
             expect(position.getZ(16)).toBeCloseTo(z, 6);
             const uv = mesh.geometry.getAttribute('uv');
-            expect([uv.getX(16), uv.getX(17), uv.getY(18)]).toEqual([0.5, 1, 1]);
+            expect([uv.getX(16), uv.getX(17), uv.getY(18)]).toEqual([32 / 66, 64 / 66, 1].map(Math.fround));
             expect(Array.isArray(mesh.material)).toBe(false);
             const material = mesh.material as THREE.MeshBasicMaterial;
             const atlas = material.map!.image as { width: number; data: Uint8Array };
-            expect(atlas.width).toBe(64);
-            expect(Array.from(atlas.data.slice(31 * 64 * 4, 31 * 64 * 4 + 4))).toEqual([123, 45, 67, 255]);
+            expect(atlas.width).toBe(66);
+            expect(Array.from(atlas.data.slice(31 * 66 * 4, 31 * 66 * 4 + 4))).toEqual([123, 45, 67, 255]);
             expect(mesh.position.toArray()).toEqual([box.x, box.y, box.z]);
             mesh.geometry.dispose();
             material.dispose();
@@ -216,7 +216,7 @@ describe('top source inset validation and loaded rendering', () => {
         const image = insetPixels();
         for (const rot of [0, 1, 2, 3] as const) for (const flipY of [false, true]) {
             const box = insetBox(10, rot);
-            const legacy = home3dFiveFaceBoxGeometry(box, image.height);
+            const legacy = home3dFiveFaceBoxGeometry(box, { width: image.width, height: image.height, left: 0, right: image.width });
             const source = insetTexture(image, flipY);
             const cachedDisposed = vi.spyOn(source, 'dispose');
             const mesh = home3dPieceMesh(box, { kind: 'image', image: 'inset.png', region: null }, { load: () => Promise.resolve(source) }, () => true);

@@ -18,7 +18,8 @@ async function render() {
     const detach = vi.fn();
     const input = vi.fn(() => binding());
     const boundPrompt = vi.fn((label: string) => (binding() ? `[${binding()}] ${label}` : label));
-    const walk = { isOpen: open, interrupted: signal(false), attach: () => detach, to2d: vi.fn(), contextLost: vi.fn(), dismissInterruption: vi.fn() };
+    const walk = { isOpen: open, interrupted: signal(false), attach: () => detach, to2d: vi.fn(), contextLost: vi.fn(), dismissInterruption: vi.fn(),
+        fail: vi.fn(), viewReady: vi.fn() };
     TestBed.configureTestingModule({
         imports: [Home3dWalkHostComponent],
         deferBlockBehavior: DeferBlockBehavior.Manual,
@@ -57,13 +58,16 @@ describe('Home3dWalkHostComponent hint', () => {
     afterEach(() => TestBed.resetTestingModule());
 
     it('does not consume the hint while loading or after an unsuccessful entry', async () => {
-        const { fixture, open, el, mounted } = await render();
+        const { fixture, open, el, mounted, walk } = await render();
         const [block] = await fixture.getDeferBlocks();
         await block.render(DeferBlockState.Loading);
         expect(el.querySelector('.walk-hint')).toBeNull();
         expect(localStorage.getItem(HOME_3D_WALK_HINT_KEY)).toBeNull();
         await block.render(DeferBlockState.Error);
-        expect(el.querySelector('[role="alert"]')?.textContent).toContain('story.home.view3d.load-failed');
+        await fixture.whenStable();
+        // A chunk that will not load falls back by itself: no button to press, nothing stored.
+        expect(walk.fail).toHaveBeenCalledExactlyOnceWith('chunk');
+        expect(walk.to2d).not.toHaveBeenCalled();
         expect(localStorage.getItem(HOME_3D_WALK_HINT_KEY)).toBeNull();
         open.set(false);
         fixture.detectChanges();
@@ -106,22 +110,43 @@ describe('Home3dWalkHostComponent hint', () => {
     });
 
     it('sets its own text colour, since #game-container gives it none', async () => {
-        const { fixture, el } = await render();
+        const { fixture, open, el, walk } = await render();
         const [block] = await fixture.getDeferBlocks();
-        await block.render(DeferBlockState.Error);
+        await block.render(DeferBlockState.Loading);
         // Not the browser's black: nothing above the host sets a colour.
         expect(getComputedStyle(el).color).toBe('rgb(255, 255, 255)');
+        expect(getComputedStyle(el.querySelector('[role="status"]')!).color).toBe('rgb(255, 255, 255)');
+        open.set(false);
+        walk.interrupted.set(true);
+        fixture.detectChanges();
         expect(getComputedStyle(el.querySelector('[role="alert"]')!).color).toBe('rgb(255, 255, 255)');
     });
 
-    it("the lost-context alert's button only dismisses it — it stores no 2D choice", async () => {
+    it("the fallback notice says so once, and its button only dismisses it — it stores no 2D choice", async () => {
         const { fixture, open, el, walk } = await render();
         open.set(false);
         walk.interrupted.set(true);
         fixture.detectChanges();
-        el.querySelector<HTMLButtonElement>('.interrupted button')!.click();
+        const alerts = el.querySelectorAll('[role="alert"]');
+        expect(alerts).toHaveLength(1);
+        expect(alerts[0].textContent).toContain('story.home.view3d.fallback');
+        const button = alerts[0].querySelector<HTMLButtonElement>('button')!;
+        expect(button.textContent?.trim()).toBe('story.home.view3d.fallback-dismiss');
+        // Not a dialog: it takes no focus from the walker's keys.
+        expect(el.contains(document.activeElement)).toBe(false);
+        button.click();
         expect(walk.dismissInterruption).toHaveBeenCalledOnce();
         expect(walk.to2d).not.toHaveBeenCalled();
+    });
+
+    it('a successful mount meets the mount deadline; an unsuccessful one never does', async () => {
+        const { mounted, walk, open, fixture } = await render();
+        mounted();
+        expect(walk.viewReady).toHaveBeenCalledOnce();
+        open.set(false);
+        fixture.detectChanges();
+        mounted();
+        expect(walk.viewReady).toHaveBeenCalledOnce();
     });
 
     it('puts "2D view" in the HUD dock while walk mode is open, whatever the view\'s chunk is doing', async () => {

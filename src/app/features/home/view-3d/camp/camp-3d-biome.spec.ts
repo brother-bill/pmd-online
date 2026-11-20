@@ -61,7 +61,9 @@ describe('CAMP_BIOMES — the grade (2026-11-18)', () => {
         expect(hue(golden('snow').horizon)).toBeLessThan(hue(golden('forest').horizon));
     });
 
-    it('makes dusk deep in every camp: under half golden hour\'s light and its sky darker than half way', () => {
+    // Dusk's light was under half golden hour's until the night's floor (2026-11-20) lifted the
+    // moonlight the dusk is mostly made of; its depth is its sky's now, and the light only has to fall.
+    it('makes dusk deep in every camp: under three quarters of golden hour\'s light and its sky darker than half way', () => {
         for (const [id, biome] of Object.entries(CAMP_BIOMES)) {
             const look = new CampLook(new THREE.Scene(), foliageUniforms(), biome!.look);
             look.setTime('golden');
@@ -69,7 +71,7 @@ describe('CAMP_BIOMES — the grade (2026-11-18)', () => {
             const goldenSky = luma(look.horizon);
             look.setTime(CAMP_3D.timeCurve.dusk);
             const dusk = luma(look.meanLight()) * look.exposure;
-            expect(dusk / golden, `${id} dusk light`).toBeLessThan(0.5);
+            expect(dusk / golden, `${id} dusk light`).toBeLessThan(0.75);
             look.setTime('night');
             const nightSky = luma(look.horizon);
             look.setTime(CAMP_3D.timeCurve.dusk);

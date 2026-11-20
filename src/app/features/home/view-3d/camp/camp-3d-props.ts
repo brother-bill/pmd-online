@@ -13,7 +13,7 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import { pickupModelId } from '../../../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
-import { camp3dHouseModelIds, camp3dPieceModelId } from '../../lib/camp-model-ids';
+import { CAMP_3D_LOT_SIGN_MODEL, camp3dHouseModelIds, camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { footprintSize, poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
@@ -84,11 +84,12 @@ export interface Camp3dModelSlot {
     readonly cells: { readonly w: number; readonly h: number };
 }
 
-/** How a standing model was asked for: its slots in order, where it stands, and whether it is still wanted. */
+/** How a standing model was asked for: its slots in order, where it stands, whether it is still wanted, and what it stands in. */
 interface ModelSlotRequest {
     readonly ids: readonly string[];
     readonly place: (model: THREE.Object3D) => void;
     readonly wanted: () => boolean;
+    readonly into: THREE.Object3D;
 }
 
 /** Where the props' models come from: `PmdModelLibrary`, or a spec's own. */
@@ -227,6 +228,34 @@ export function camp3dLotSignId(slot: number): string {
     return `camp-lot-sign:${slot}`;
 }
 
+/**
+ * Stand a signpost's model (`CAMP_3D_LOT_SIGN_MODEL`, the road sign's or a
+ * slot's) where its card stands: its lowest point on the ground at the
+ * card's feet, centered there across and deep, and scaled whole so its height is the card's
+ * (`PLOT_SIGN_ART`'s cut, `camp3dSignCard`), so the label chip's lift
+ * (`CAMP_3D_LOT_SIGN_CHIP_LIFT`) clears it as it clears the card. Its front
+ * (+Z, doc 73) faces the camp's open front, as the house does; it never
+ * turns to the view. A model with no extent stands on the feet as it came.
+ */
+export function camp3dStandLotSignModel(
+    model: THREE.Object3D, at: { readonly x: number; readonly y: number; readonly z: number }, height: number,
+): void {
+    model.position.set(0, 0, 0);
+    model.rotation.set(0, 0, 0);
+    model.scale.setScalar(1);
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    if (box.isEmpty() || size.y <= 0 || height <= 0) {
+        model.position.set(at.x, at.y, at.z);
+        return;
+    }
+    const scale = height / size.y;
+    const center = box.getCenter(new THREE.Vector3());
+    model.scale.setScalar(scale);
+    model.position.set(at.x - center.x * scale, at.y - box.min.y * scale, at.z - center.z * scale);
+}
+
 export interface Camp3dPropsOptions {
     /** The objects manifest, for an animated piece's strip and the authored house's sheets. */
     readonly sheets: Home3dSheetLookup;
@@ -264,9 +293,14 @@ export interface Camp3dPropsCounts {
     readonly modelMeshes: number;
 }
 
-/** A friend-plot slot's sign: its card, in the group only while the 2D camp stands it, and the blob under it. */
-interface Camp3dLotSignCard {
-    readonly mesh: THREE.Mesh;
+/**
+ * A friend-plot slot's sign: its post, in the group only while the 2D camp
+ * stands it, holding the sign's model once that is in (its card until then,
+ * held out while the model is asked for, and for good on a miss), and the
+ * blob under it.
+ */
+interface Camp3dLotSign {
+    readonly post: THREE.Group;
     readonly blob: ContactBlob;
 }
 
@@ -315,9 +349,14 @@ function isUnlit(mesh: THREE.Mesh): boolean {
  *   stand-in for the house's model (`camp3dHouseModelIds`: a themed house's
  *   own, then the one it is drawn as), which is lit by the scene like every
  *   other model, so the night is the camp's grade and never the night sheet.
- * - The sign is a card, turned to the view plane with the pieces. So is
- *   each friend-plot slot's sign (`PlotFacts.lotSigns`), built once and
- *   stood or taken down as the 2D camp stands it (`syncLotSigns`).
+ * - Every signpost is the crossroads signpost's model
+ *   (`CAMP_3D_LOT_SIGN_MODEL`, one file cloned for every sign,
+ *   `camp3dStandLotSignModel`): the road sign (`PlotFacts.sign`) and each
+ *   friend-plot slot's (`PlotFacts.lotSigns`), the road's card, turned to
+ *   the view plane with the pieces, the placeholder of each by the yard
+ *   pieces' rule. The road sign always stands; each slot sign is built once,
+ *   on its own post, and the post stood or taken down as the 2D camp stands
+ *   it (`syncLotSigns`).
  * - Every contact shadow is one soft instance of ONE mesh (`ContactShadows`):
  *   one draw call however big the yard. Every standing piece and its model,
  *   every pickup and the sign stands on one at every tier, so nothing
@@ -343,8 +382,8 @@ export class Camp3dProps {
     private readonly fixedBlobs: ContactBlob[] = [];
     private shadowMapped = false;
     private readonly pickups = new Map<string, Camp3dPickup>();
-    /** Every slot sign the facts place, by slot; standing while its mesh is in the group. */
-    private readonly lotSigns = new Map<number, Camp3dLotSignCard>();
+    /** Every slot sign the facts place, by slot; standing while its post is in the group. */
+    private readonly lotSigns = new Map<number, Camp3dLotSign>();
     /** Every model standing in a placeholder's place. */
     private readonly models = new Set<THREE.Object3D>();
     /** How each standing model was asked for: what `reloadModels` asks again. */
@@ -503,10 +542,16 @@ export class Camp3dProps {
             this.group.add(this.signMesh);
             const w = sign.w * CONTACT_WIDTH;
             this.fixedBlobs.push({ x: sign.x, y: sign.y + CAMP_3D.view.shadowLift, z: sign.z, w, d: w * CONTACT_DEPTH });
+            // The crossroads model, as every slot's sign stands (operator
+            // screenshots 2026-11-19: the road sign was the last flat
+            // signpost); the card stands only if no model comes.
+            const feet = new THREE.Vector3(sign.x, sign.y, sign.z);
+            void this.swapIn(CAMP_3D_LOT_SIGN_MODEL, this.signMesh, model => camp3dStandLotSignModel(model, feet, sign.h), undefined, true);
         }
 
-        // The friend-plot slots' signs, the road sign's card each; those the
-        // 2D camp stood by the time the facts were read stand now.
+        // The friend-plot slots' signs, each the crossroads model on its own
+        // post, the road's card standing in only if no model comes;
+        // those the 2D camp stood by the time the facts were read stand now.
         for (const fact of facts.lotSigns ?? []) {
             const card = camp3dSignCard(fact, field, camp3dLotSignId(fact.slot));
             const mesh = home3dPieceMesh(card, home3dLotSignArt(), textures, alive, { lit: true });
@@ -515,9 +560,18 @@ export class Camp3dProps {
             mesh.name = card.instanceId;
             mesh.userData['lotSign'] = fact.slot;
             this.cards.push(mesh);
+            const post = new THREE.Group();
+            post.name = `${card.instanceId}:post`;
+            post.add(mesh);
             const w = card.w * CONTACT_WIDTH;
-            this.lotSigns.set(fact.slot, { mesh, blob: { x: card.x, y: card.y + CAMP_3D.view.shadowLift, z: card.z, w, d: w * CONTACT_DEPTH } });
-            if (fact.label !== null) this.group.add(mesh);
+            const sign: Camp3dLotSign = { post, blob: { x: card.x, y: card.y + CAMP_3D.view.shadowLift, z: card.z, w, d: w * CONTACT_DEPTH } };
+            this.lotSigns.set(fact.slot, sign);
+            if (fact.label !== null) this.group.add(post);
+            const feet = new THREE.Vector3(card.x, card.y, card.z);
+            void this.swapIn(
+                CAMP_3D_LOT_SIGN_MODEL, mesh, model => camp3dStandLotSignModel(model, feet, card.h),
+                () => this.lotSigns.get(fact.slot) === sign, true, post,
+            );
         }
         this.layBlobs();
         this.group.add(this.shadows.group);
@@ -542,8 +596,8 @@ export class Camp3dProps {
         const shadows = this.shadows;
         shadows.begin();
         for (const blob of this.fixedBlobs) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d, blob.yaw);
-        for (const { mesh, blob } of this.lotSigns.values()) {
-            if (mesh.parent) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d);
+        for (const { post, blob } of this.lotSigns.values()) {
+            if (post.parent) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d);
         }
         for (const pickup of this.pickups.values()) {
             shadows.push(pickup.feet.x, pickup.feet.y + CAMP_3D.view.shadowLift, pickup.feet.z, pickup.blobWidth, pickup.blobWidth * CONTACT_DEPTH);
@@ -675,16 +729,17 @@ export class Camp3dProps {
      * Stand the friend-plot slot signs the 2D camp stands now (`camp3dLotSigns`)
      * and take down the rest: a sign stood after the view opened (the road
      * read late) comes, one the road stopped showing goes. Called every
-     * draw; idempotent. A slot the facts never placed has no card.
+     * draw; idempotent. A slot the facts never placed has no sign. The
+     * post comes and goes whole, so its model (or its card) goes with it.
      */
     syncLotSigns(standing: readonly number[]): void {
         if (this.disposed) return;
         let moved = false;
-        for (const [slot, { mesh }] of this.lotSigns) {
+        for (const [slot, { post }] of this.lotSigns) {
             const wanted = standing.includes(slot);
-            if (wanted === (mesh.parent === this.group)) continue;
-            if (wanted) this.group.add(mesh);
-            else this.group.remove(mesh);
+            if (wanted === (post.parent === this.group)) continue;
+            if (wanted) this.group.add(post);
+            else this.group.remove(post);
             moved = true;
         }
         if (moved) this.layBlobs();
@@ -692,7 +747,7 @@ export class Camp3dProps {
 
     /** The slots whose signs stand now, in slot order: for a spec and the probe. */
     standingLotSigns(): number[] {
-        return [...this.lotSigns].filter(([, { mesh }]) => mesh.parent === this.group).map(([slot]) => slot).sort((a, b) => a - b);
+        return [...this.lotSigns].filter(([, { post }]) => post.parent === this.group).map(([slot]) => slot).sort((a, b) => a - b);
     }
 
     /** The authored house's flicker cell for this draw; reduced motion holds its first phase. */
@@ -828,6 +883,8 @@ export class Camp3dProps {
     traverseAll(visit: (object: THREE.Object3D) => void): void {
         this.group.traverse(visit);
         for (const placeholder of this.held) placeholder.traverse(visit);
+        // A slot sign the 2D camp has not stood yet.
+        for (const { post } of this.lotSigns.values()) if (!post.parent) post.traverse(visit);
     }
 
     /** Is the house's placeholder waiting out of the scene for its model? */
@@ -837,7 +894,9 @@ export class Camp3dProps {
 
     counts(): Camp3dPropsCounts {
         let modelMeshes = 0;
-        for (const model of this.models) {
+        // A slot sign's model on a post that is down is not drawn.
+        const drawn = [...this.models].filter(model => this.inGroup(model));
+        for (const model of drawn) {
             model.traverse(child => {
                 if ((child as THREE.Mesh).isMesh) modelMeshes += 1;
             });
@@ -853,10 +912,16 @@ export class Camp3dProps {
             unlitPieces: this.pieces.filter(isUnlit).length,
             houseHeld: this.houseHeld(),
             pickups: this.pickups.size,
-            models: this.models.size,
+            models: drawn.length,
             modelMeshes,
             fires: this.fires.length,
         };
+    }
+
+    /** Is `object` under the props' group (a slot sign's model counts only while its post stands)? */
+    private inGroup(object: THREE.Object3D): boolean {
+        for (let parent = object.parent; parent; parent = parent.parent) if (parent === this.group) return true;
+        return false;
     }
 
     /**
@@ -871,10 +936,10 @@ export class Camp3dProps {
         this.models.clear();
         this.slots.clear();
         // A placeholder held out of the group is the props' own to free too,
-        // as is a slot sign taken down.
+        // as is a slot sign taken down (its post, its model already out).
         for (const placeholder of this.held) disposeObject(placeholder);
         this.held.clear();
-        for (const { mesh } of this.lotSigns.values()) if (!mesh.parent) disposeObject(mesh);
+        for (const { post } of this.lotSigns.values()) if (!post.parent) disposeObject(post);
         this.lotSigns.clear();
         this.shadows.dispose();
         for (const material of this.petals.values()) material.dispose();
@@ -902,7 +967,7 @@ export class Camp3dProps {
     reloadModels(): Promise<void> {
         if (this.disposed) return Promise.resolve();
         const asks = [...this.slots].map(([standing, slot]) =>
-            this.swapIn(slot.ids, standing, slot.place, () => this.models.has(standing) && slot.wanted()));
+            this.swapIn(slot.ids, standing, slot.place, () => this.models.has(standing) && slot.wanted(), false, slot.into));
         return Promise.all(asks).then(() => undefined);
     }
 
@@ -917,6 +982,9 @@ export class Camp3dProps {
      * until the answer, so the 2D-art stand-in is never seen before the
      * model replaces it; it goes back only when no model comes. Without it
      * (a reload) what stands keeps standing until its replacement lands.
+     *
+     * `into`: what the model stands in, the group itself unless the slot has
+     * a holder of its own (a slot sign's post, which comes and goes).
      */
     private swapIn(
         slot: string | readonly string[],
@@ -924,6 +992,7 @@ export class Camp3dProps {
         place: (model: THREE.Object3D) => void,
         wanted: () => boolean = () => true,
         hold = false,
+        into: THREE.Object3D = this.group,
     ): Promise<void> {
         const models = this.options.models;
         if (!models) return Promise.resolve();
@@ -960,9 +1029,9 @@ export class Camp3dProps {
                     child.receiveShadow = true;
                 });
                 place(model);
-                this.group.add(model);
+                into.add(model);
                 this.models.add(model);
-                this.slots.set(model, { ids, place, wanted });
+                this.slots.set(model, { ids, place, wanted, into });
                 this.held.delete(placeholder);
                 this.takeDown(placeholder);
             },
