@@ -3725,7 +3725,8 @@
                     "to-3d": "Vista 3D (prueba)",
                     "turn-left": "Girar la cámara a la izquierda",
                     "turn-right": "Girar la cámara a la derecha",
-                    "controls": "Camina con las flechas o con W, A, S, D. Usa {{interact}} para interactuar, {{turnLeft}} y {{turnRight}} para girar la cámara, y {{view}} para volver a 2D."
+                    "controls": "Camina con las flechas o con W, A, S, D. Usa {{interact}} para interactuar, {{turnLeft}} y {{turnRight}} para girar la cámara, y {{view}} para volver a 2D.",
+                    "editor-controls": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{turnLeft}} y {{turnRight}} giran la cámara. {{controls}} muestra todos los controles."
                 }
             }
         },

@@ -660,8 +660,12 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 172,230 B
-     * (2026-11-20: the yard restaged per piece, doc 77 A3,
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 174,917 B
+     * (2026-11-20: the view's editor mode, doc 77 A5's view half: the
+     * room's cursor, highlight and name-chip rules and pointer verbs,
+     * `home-3d-editor-surface.ts`; the last 5 KB step under the 175 KB
+     * ceiling, so the next growth in this chunk has to pay for itself);
+     * 172,230 B (2026-11-20: the yard restaged per piece, doc 77 A3,
      * `Camp3dProps.restage`); 171,414 B (2026-11-20: the yard editor's layer, doc 77 A2: the room's cursor,
      * picker and see-through, `camp-3d-editor.ts`, a modelled piece's kept
      * picture and the scenery's see-through twins); 158,823 B
@@ -687,5 +691,5 @@ export const CAMP_3D = {
      * never above 175 KB. The spec holds it to that rounding both ways,
      * so a chunk that shrinks a whole step re-records it too.
      */
-    maxGzipBytes: 170 * 1024,
+    maxGzipBytes: 175 * 1024,
 } as const;
