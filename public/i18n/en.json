@@ -5683,7 +5683,8 @@
                     "to-3d": "3D view (preview)",
                     "turn-left": "Turn camera left",
                     "turn-right": "Turn camera right",
-                    "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, {{turnLeft}} and {{turnRight}} to turn the camera, and {{view}} to return to 2D."
+                    "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, {{turnLeft}} and {{turnRight}} to turn the camera, and {{view}} to return to 2D.",
+                    "editor-controls": "Aim with {{aim}} or W A S D; {{place}} places. {{turnLeft}} and {{turnRight}} turn the camera. {{controls}} lists every control."
                 }
             }
         },
