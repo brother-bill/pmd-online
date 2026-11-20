@@ -653,6 +653,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             sheetLoader: { exists: (_kind: string, key: string) => key === 'Tent.None' },
             loadedHouseVisual: () => null,
             yardRoom: () => yard,
+            yardSize: () => ({ w: 5, h: 5 }),
             dressingStanding: [],
             // The road home as the 2D map draws it (district-exit-signs.ts).
             exitSignsHere: [{
@@ -692,8 +693,172 @@ describe('the outdoor plot and the camp 3D view', () => {
         expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene)).toMatchObject({ house: null, sign: null, yard: null });
         // A new camp with no yard room yet still stands its campfire, on an empty yard of its tier's size.
         const fire = { instanceId: 'dressing:campfire', furnitureId: 'campfire', x: 4, y: 5, rot: 0, layer: 'object' };
-        Object.assign(f.scene, { dressingStanding: [fire], yardSize: () => ({ w: 5, h: 5 }) });
+        Object.assign(f.scene, { dressingStanding: [fire] });
         expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene)).toMatchObject({ yard: { id: 'yard', w: 5, h: 5, placed: [] }, dressing: [fire] });
+    });
+
+    describe("the docked editor's camp under the yard (doc 77 §2.2, A4)", () => {
+        /** A room scene with its interior up; `open` is the editor, `room` its room, `facts` what `yardCampFacts` reads. */
+        function yardCampFixture(opts: { pilot?: readonly TerrainId[]; facts?: unknown } = {}) {
+            const f = campFixture({ roomScene: true, pilot: opts.pilot });
+            const detachYard = vi.fn();
+            const home3d = { attachYardCamp: vi.fn((_source: unknown) => detachYard) };
+            const yard = { id: 'yard', w: 5, h: 5, placed: [] };
+            const state = { open: true, room: yard as { id: string; w: number; h: number; placed: unknown[] } | undefined, plotMode: false };
+            const facts = 'facts' in opts ? opts.facts : { terrainId: 'forest', yard };
+            Object.assign(f.scene, {
+                home3d,
+                editor: { open: () => state.open, room: () => state.room, plotMode: () => state.plotMode, tier: () => 1 },
+                visits: { readOnly: () => false },
+                viewTerrain: () => terrainFor('forest'),
+                lotView: () => null,
+                yardCampFacts: vi.fn(() => facts),
+                gardenDay: '2026-11-20',
+                departing: false,
+                interiorOpen: true,
+            });
+            const sync = () => Reflect.get(PlotScene.prototype, 'syncYardCamp').call(f.scene, state.open);
+            const attached = () => home3d.attachYardCamp.mock.calls.at(-1)?.[0] as {
+                facts: () => unknown; frame: () => unknown; garden: () => unknown;
+            };
+            return { ...f, home3d, detachYard, yard, state, sync, attached };
+        }
+
+        it('hands the overlay the yard camp while the editor is open: its facts, no walker, the editor\'s yard as the garden', () => {
+            const f = yardCampFixture();
+            f.sync();
+            expect(f.home3d.attachYardCamp).toHaveBeenCalledOnce();
+            const source = f.attached();
+            expect(source.facts()).toEqual({ terrainId: 'forest', yard: f.yard });
+            expect(source.frame()).toBeNull();
+            expect(source.garden()).toEqual({ yard: f.yard, day: '2026-11-20' });
+            // A commit replaces the editor's room: the garden follows it by identity.
+            const next = { id: 'yard', w: 5, h: 5, placed: [{}] };
+            f.state.room = next;
+            expect((source.garden() as { yard: unknown }).yard).toBe(next);
+            // Once attached, a re-run (a room switch) attaches nothing more.
+            f.sync();
+            expect(f.home3d.attachYardCamp).toHaveBeenCalledOnce();
+            expect(f.detachYard).not.toHaveBeenCalled();
+        });
+
+        it('takes it away when the editor closes, and hands it again when it reopens', () => {
+            const f = yardCampFixture();
+            f.sync();
+            f.state.open = false;
+            f.sync();
+            expect(f.detachYard).toHaveBeenCalledOnce();
+            expect(Reflect.get(f.scene, 'detachYardCamp')).toBeUndefined();
+            f.state.open = true;
+            f.sync();
+            expect(f.home3d.attachYardCamp).toHaveBeenCalledTimes(2);
+        });
+
+        it('hands nothing on a camp the 3D view does not draw, and nothing while the map is not cached', () => {
+            const offPilot = yardCampFixture({ pilot: [] });
+            offPilot.sync();
+            expect(offPilot.camp3dWalk.pilots).toHaveBeenCalledWith('forest');
+            expect(offPilot.home3d.attachYardCamp).not.toHaveBeenCalled();
+
+            const uncached = yardCampFixture({ facts: undefined });
+            uncached.sync();
+            expect(uncached.home3d.attachYardCamp).not.toHaveBeenCalled();
+            // The map lands with the yard pane's art; the switch to the Yard tries again.
+            Object.assign(uncached.scene, { yardCampFacts: () => ({ terrainId: 'forest' }) });
+            uncached.sync();
+            expect(uncached.home3d.attachYardCamp).toHaveBeenCalledOnce();
+        });
+
+        it('hands nothing while the room is being left', () => {
+            const f = yardCampFixture();
+            Object.assign(f.scene, { departing: true });
+            f.sync();
+            expect(f.home3d.attachYardCamp).not.toHaveBeenCalled();
+        });
+
+        it("on a deed holder's lot, hands the lot's camp over the store's working copy", () => {
+            const f = yardCampFixture();
+            const camp = { terrainId: 'forest', painting: { key: 'below-forest', image: null, w: 640, h: 480 }, door: { x: 312, y: 200 } };
+            const lotRoom = { id: 'yard', w: 9, h: 9, placed: [] };
+            const working = { id: 'yard', w: 9, h: 9, placed: [{ instanceId: 'a', furnitureId: 'campfire', x: 1, y: 1, rot: 0, layer: 'object' }] };
+            Object.assign(f.scene, {
+                lotView: () => ({ slot: 1, room: lotRoom, sold: true, operation: 0, camp }),
+                lotRoom: () => lotRoom,
+                lotCampHouse: () => null,
+            });
+            f.state.plotMode = true;
+            f.state.room = working;
+            f.sync();
+            const source = f.attached();
+            const facts = source.facts() as { yard: unknown; terrainId: string; house: unknown };
+            expect(facts).toMatchObject({ terrainId: 'forest', house: null });
+            expect(facts.yard).toBe(working);
+            expect(source.frame()).toBeNull();
+            expect(source.garden()).toEqual({ yard: working, day: null });
+            // The owner's yard facts are never read on a lot.
+            expect(Reflect.get(f.scene, 'yardCampFacts')).not.toHaveBeenCalled();
+            // Before the store holds the lot, the lot as read.
+            f.state.plotMode = false;
+            expect((source.facts() as { yard: unknown }).yard).toBe(lotRoom);
+        });
+
+        it("a lot entered without a camp, or from a camp the 3D view does not draw, hands nothing", () => {
+            const f = yardCampFixture({ pilot: [] });
+            const camp = { terrainId: 'forest', painting: { key: 'k', image: null, w: 1, h: 1 }, door: { x: 0, y: 0 } };
+            Object.assign(f.scene, { lotView: () => ({ slot: 1, sold: true, operation: 0, camp }) });
+            f.sync();
+            Object.assign(f.scene, { lotView: () => ({ slot: 1, sold: true, operation: 0 }) });
+            f.sync();
+            expect(f.home3d.attachYardCamp).not.toHaveBeenCalled();
+        });
+
+        it('goes with the interior (teardownInterior: shutdown, a failed mount)', () => {
+            const f = yardCampFixture();
+            f.sync();
+            const watcher = { destroy: vi.fn() };
+            Object.assign(f.scene, {
+                yardCampWatcher: watcher,
+                adoptOutdoorLighting: vi.fn(),
+                clearRoomEffects: vi.fn(),
+                residentSprites: new Map(),
+            });
+            Reflect.get(PlotScene.prototype, 'teardownInterior').call(f.scene);
+            expect(watcher.destroy).toHaveBeenCalledOnce();
+            expect(Reflect.get(f.scene, 'yardCampWatcher')).toBeUndefined();
+            expect(f.detachYard).toHaveBeenCalledOnce();
+        });
+
+        it('goes before the room is left (leaveInterior), and after a failed handoff', async () => {
+            const f = yardCampFixture();
+            f.sync();
+            const failure = new Error('handoff failed');
+            Object.assign(f.scene, {
+                player: { inputLocked: false },
+                scene: { isActive: () => true },
+                cameras: { main: { fadeIn: vi.fn() } },
+                houseSet: {},
+                walkRoom: () => undefined,
+                attachLotCamp3d: () => false,
+                coverBefore3dLeaves: vi.fn(async () => {}),
+                leaveLotCamp3d: vi.fn(async () => {}),
+                fadeOut: vi.fn(async () => { throw failure; }),
+                suspendOutdoorLighting: vi.fn(),
+            });
+            Object.assign(f.scene, {
+                editor: { ...Reflect.get(f.scene, 'editor'), setInsideHouse: vi.fn() },
+            });
+            await expect(Reflect.get(PlotScene.prototype, 'leaveInterior').call(f.scene)).rejects.toBe(failure);
+            expect(f.detachYard).toHaveBeenCalledOnce();
+            expect(Reflect.get(f.scene, 'detachYardCamp')).toBeUndefined();
+            // The room stayed up: the editor opening again hands the camp over again.
+            f.sync();
+            expect(f.home3d.attachYardCamp).toHaveBeenCalledTimes(2);
+            // A handoff failing with the camp attached takes it away too.
+            Object.assign(f.scene, { departing: false });
+            await expect(Reflect.get(PlotScene.prototype, 'handoffInterior').call(f.scene,
+                async () => { throw failure; }, () => undefined, async () => undefined)).rejects.toBe(failure);
+            expect(f.detachYard).toHaveBeenCalledTimes(2);
+        });
     });
 
     it('the frame is the walker, the ghosts on this plot, the prompt, the chat and the camera, in plot px', () => {

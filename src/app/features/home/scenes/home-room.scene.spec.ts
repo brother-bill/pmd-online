@@ -92,8 +92,12 @@ describe('dedicated base room input', () => {
 
 
 /** The walk helpers the door's 3D hand-off calls (owner 2026-11-04), off the real prototype for the plain subjects below. */
-const WALK_HELPERS = Object.fromEntries(['walkRoom', 'enterWalk', 'hold3dReveal', 'coverBefore3dLeaves', 'attachLotCamp3d', 'leaveLotCamp3d']
-    .map(name => [name, Reflect.get(PlotScene.prototype, name) as unknown]));
+const WALK_HELPERS = {
+    ...Object.fromEntries(['walkRoom', 'enterWalk', 'hold3dReveal', 'coverBefore3dLeaves', 'attachLotCamp3d', 'leaveLotCamp3d', 'leaveYardCamp']
+        .map(name => [name, Reflect.get(PlotScene.prototype, name) as unknown])),
+    // The docked editor's camp watcher is an Angular effect: its rules are plot.scene.spec's.
+    watchYardCamp: () => undefined,
+};
 
 const staging = PlotScene.prototype as unknown as {
     mountRoom(): Promise<void>;

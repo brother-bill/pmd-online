@@ -143,6 +143,14 @@ cache after the first).
   outdoor plot's `campFacts` shares the pure part, so the two cannot drift.
   The room scene publishes it, and the lot's camp, to `Home3dOverlayService`
   while the editor is up.
+  _Built 2026-11-20:_ `scenes/yard-camp-view.ts` (`yardCampFacts`, and
+  `campPlotFacts`, which `PlotScene.campFacts` now ends in too). The room
+  scene's `syncYardCamp` attaches it through `attachYardCamp` while the
+  editor is open on a pilot camp, and takes it away when the editor closes,
+  on `leaveInterior`, in `teardownInterior` and on a failed handoff. A camp
+  map not yet cached when the editor opens is tried again on the switch to
+  the Yard. The dressing is stood from the map's raw colliders (the room
+  scene mounts no ground supports). No view reads it yet (A5).
 - **View and wiring (A5).** `Camp3dViewComponent` takes an editor source in
   place of `Camp3dWalkService`'s. In editor mode it feeds the scene the same
   cursor state, highlight and name chip as the room view (A1's helper). A
