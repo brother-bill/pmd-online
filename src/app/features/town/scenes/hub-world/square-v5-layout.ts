@@ -1,5 +1,5 @@
 import { HUB_DESCRIPTOR } from './square-stations';
-import type { SquareRoad } from './square-stations';
+import type { SquareRoad, SquareStationKey } from './square-stations';
 import type { SquareTownsfolk } from './square-pois';
 import type { SquarePresenceMap } from './square-presence';
 import { rosterTownsfolk } from './square-roster';
@@ -174,6 +174,47 @@ export function v5Colliders(contract: Pick<SquareV5Contract, 'colliders' | 'obje
         contract.objects.some(o => o.id === object.id && o.x === object.x && o.y === object.y && o.footY === object.footY),
     ).map(({ front }) => front);
     return [...contract.colliders, ...fronts];
+}
+
+/**
+ * A station the app stands somewhere other than the contract's point: where
+ * the contract puts it (`at`; the nudge holds only while it is still there)
+ * and where it stands instead (`to`).
+ */
+export interface SquareV5StationNudge {
+    readonly key: SquareStationKey;
+    readonly at: MapPoint;
+    readonly to: MapPoint;
+}
+
+/**
+ * Owner playtest 2026-11-20: "the kecleons in the shop in the pokemon
+ * square, should both be moved 1 pixel to the right." The r5 export stands
+ * the brothers at x 283 and 299 behind their counter; each stands a pixel
+ * right of that. A station's point is where its keeper's sprite (and the
+ * shadow under it) is drawn, where its walk-up prompt is anchored and
+ * measured from, the no-stand spot the cast keeps off, and a presence anchor
+ * (the shipped square's `SQUARE_STATIONS` moved the same pixel, so the wire
+ * mapping between the two is unchanged), so moving the point moves all of it.
+ * The counter's collider ([264,256,56,8]) is the counter's, not theirs.
+ *
+ * Like `SQUARE_V5_COUNTER_FRONTS`, the contract is authored outside this
+ * repo: a re-export that already moved them (or moved them anywhere else)
+ * drops the nudge rather than adding a second pixel.
+ */
+export const SQUARE_V5_STATION_NUDGES: readonly SquareV5StationNudge[] = [
+    { key: 'shop', at: { x: 283, y: 237 }, to: { x: 284, y: 237 } },
+    { key: 'tmshop', at: { x: 299, y: 237 }, to: { x: 300, y: 237 } },
+];
+
+/** v5's station points: the contract's, with `SQUARE_V5_STATION_NUDGES` applied where they still hold. */
+export function v5Stations(contract: Pick<SquareV5Contract, 'stations'>): Record<string, MapPoint> {
+    const stations: Record<string, MapPoint> = { ...contract.stations };
+    for (const { key, at, to } of SQUARE_V5_STATION_NUDGES) {
+        const point = stations[key];
+        if (point && point.x === at.x && point.y === at.y) stations[key] = { ...point, x: to.x, y: to.y };
+    }
+    return stations;
 }
 
 /** The ground the cast may stand on: v4's or v5's contract alike. */
