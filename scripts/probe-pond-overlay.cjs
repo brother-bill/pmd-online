@@ -116,7 +116,15 @@ function edges(file, barPx) {
         await auto.bootToHub(page, { beats: BEATS });
         if (process.env.DOOR === 'landing') {
             await auto.enterSouth(page);
-            await page.evaluate(() => window.__pmdTestApi.openDistrictStation('pond'));
+            // The Landing's arrival (the pond's unlock beat) runs first; the
+            // door is answered once the walker is the player's again.
+            await auto.waitForPlayerControl(page);
+            // Ask ONCE. A save whose pond door is still shut gets Whiscash's
+            // "the pond is closed" line in the story box instead, and asking
+            // again stacked the pond under that box (and its backdrop).
+            await page.evaluate(() => void window.__pmdTestApi.openDistrictStation('pond'));
+            const opened = await page.waitForSelector('app-pond-overlay', { timeout: 10_000 }).catch(() => null);
+            if (!opened) throw new Error("the Landing's pond door is shut for this save (Whiscash's closed line); use the default door");
         } else {
             await page.evaluate(() => window.__pmdTestApi.openHubStation('pond'));
         }
