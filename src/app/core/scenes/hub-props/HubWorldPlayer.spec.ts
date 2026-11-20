@@ -648,3 +648,75 @@ describe('owned player resource failures', () => {
         f.player.destroy();
     });
 });
+
+/**
+ * Click to walk (`click-walk.ts`): the walker follows `autoWalk` only while
+ * no key or stick is held, at its own pace, and anything that takes input
+ * away ends the walk. The path itself is `click-walk.spec.ts`.
+ */
+describe('HubWorldPlayer click walk', () => {
+    function steerer(direction = { x: 1, y: 0 }) {
+        return { active: true, steer: vi.fn(() => direction), cancel: vi.fn(function (this: { active: boolean }) { this.active = false; }) };
+    }
+
+    function lastVelocity(f: ReturnType<typeof mount>): [number, number] {
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        return setVelocity.mock.lastCall as [number, number];
+    }
+
+    it('walks where the click walk steers, at the walk pace, with a step sized by the frame', async () => {
+        const f = mount();
+        await initialized(f);
+        const playWalk = vi.spyOn(PMDAnimationDriver.prototype, 'playWalk');
+        const walk = steerer();
+        f.player.autoWalk = walk;
+        f.events.emit('update', 1000, 20);
+        expect(lastVelocity(f)).toEqual([BALANCE.walkerWalkPxPerSecond, 0]);
+        expect(walk.steer).toHaveBeenCalledWith({ x: f.player.sprite.x, y: f.player.sprite.y }, BALANCE.walkerWalkPxPerSecond * 0.02, 1000);
+        expect(playWalk).toHaveBeenLastCalledWith('right', false);
+        expect(f.player.isMoving).toBe(true);
+    });
+
+    it('a held key wins and cancels the walk', async () => {
+        const f = mount();
+        await initialized(f);
+        const walk = steerer();
+        f.player.autoWalk = walk;
+        f.key.isDown = true; // every direction key in the fake: up-left
+        f.events.emit('update', 0, 16);
+        expect(walk.cancel).toHaveBeenCalled();
+        expect(walk.steer).not.toHaveBeenCalled();
+        const [vx, vy] = lastVelocity(f);
+        expect(vx).toBeLessThan(0);
+        expect(vy).toBeLessThan(0);
+    });
+
+    it('a dialog or a cutscene taking input cancels the walk and stops the walker', async () => {
+        const f = mount();
+        await initialized(f);
+        const walk = steerer();
+        f.player.autoWalk = walk;
+        f.player.isUiCaptured = () => true;
+        f.events.emit('update', 0, 16);
+        expect(walk.cancel).toHaveBeenCalledTimes(1);
+        expect(lastVelocity(f)).toEqual([0, 0]);
+
+        const locked = steerer();
+        f.player.isUiCaptured = () => false;
+        f.player.autoWalk = locked;
+        f.player.inputLocked = true;
+        f.events.emit('update', 16, 16);
+        expect(locked.cancel).toHaveBeenCalledTimes(1);
+        expect(locked.steer).not.toHaveBeenCalled();
+    });
+
+    it('stands still once the walk has ended', async () => {
+        const f = mount();
+        await initialized(f);
+        const walk = { active: true, steer: vi.fn(() => null), cancel: vi.fn() };
+        f.player.autoWalk = walk;
+        f.events.emit('update', 0, 16);
+        expect(lastVelocity(f)).toEqual([0, 0]);
+        expect(f.player.isMoving).toBe(false);
+    });
+});
