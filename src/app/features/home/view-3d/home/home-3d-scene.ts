@@ -25,7 +25,9 @@ import { home3dActors, type Home3dActor } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
+import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
+import { ObjectOutline } from '../../../../shared/lib/three/object-outline';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
@@ -40,6 +42,7 @@ import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench
 import type { Home3dArt } from './home-3d-art';
 import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
+import { home3dOutlineTarget } from './home-3d-editor-surface';
 import { EmoteParticles } from './home-3d-emote-particles';
 import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampState } from './home-3d-lamps';
 import { HOME_3D_WORLD_PER_PX, home3dFreePoint, home3dPieces, home3dPiecesOn, home3dShell, type Home3dShell } from './home-3d-layout';
@@ -259,6 +262,12 @@ export class Home3dScene {
     /** The selection highlight's piece, carried into a rebuilt room. */
     private highlight: string | null = null;
     /**
+     * The hover outline (`home3dOutlineTarget`): the highlight's piece while
+     * editing, the walk-up prompt's target while walking, ringed in gold as
+     * drawn, a model as its model. Nothing stands while nothing is ringed.
+     */
+    private readonly outline = new ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'home-3d-outline' });
+    /**
      * A loaded billboard joins the scene once, when its sheet lands;
      * `dispose` takes it out. Each stands on a soft contact shadow on the
      * floor, the whole room's residents one draw.
@@ -462,6 +471,8 @@ export class Home3dScene {
             return;
         }
         this.surfaceKey = surfaceKey;
+        // The rings come off the room going; the next draw rings the new one's.
+        this.outline.set([]);
         this.room.dispose();
         this.room = this.buildRoom(layout, art);
         this.room.setHighlight(this.highlight);
@@ -645,6 +656,11 @@ export class Home3dScene {
             highlighted: this.room.highlightedPiece(),
             seeThrough: this.room.seenThrough(),
         };
+    }
+
+    /** The outline's meshes standing now (`ObjectOutline.meshes`), and what they ring: for a spec and the probe. */
+    outlined(): { readonly objects: readonly THREE.Object3D[]; readonly meshes: readonly THREE.Mesh[] } {
+        return { objects: this.outline.outlined, meshes: this.outline.meshes() };
     }
 
     /** What the yard's authored house shows now (cell, night share), or null without one — for a spec and the probe. */
@@ -854,6 +870,7 @@ export class Home3dScene {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        this.outline.dispose();
         this.actors.dispose();
         this.cursor.dispose();
         this.clearAmbience();
@@ -1040,6 +1057,15 @@ export class Home3dScene {
         });
     };
 
+    /** What this draw outlines (`home3dOutlineTarget`), as the room draws it: a piece, the yard's house, a slot's sign. */
+    private outlineObjects(roomFrame: Home3dRoomFrame | null): THREE.Object3D[] {
+        const target = home3dOutlineTarget(this.cursorState !== null, this.highlight, roomFrame?.prompt);
+        if (!target) return [];
+        if (target.kind === 'piece') return this.room.pieceObjects(target.instanceId);
+        const object = target.kind === 'house' ? this.room.houseObject() : target.kind === 'lot' ? this.room.signObject() : null;
+        return object ? [object] : [];
+    }
+
     /** One frame's placing, before the stage renders it. */
     private draw(dt: number, nowMs: number): void {
         // The room frame, once: the camera follows its walker, the view
@@ -1076,6 +1102,8 @@ export class Home3dScene {
         const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / this.cssHeight;
         this.cursor.frame(worldPerPx, pose.az);
         this.seeThrough();
+        // The outline rings what is drawn of its subject now, so a model that lands mid-hover is the one ringed.
+        this.outline.set(this.outlineObjects(roomFrame));
         this.options.framed?.(roomFrame);
         this.actors.sync(home3dActors(this.layout, roomFrame), this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.

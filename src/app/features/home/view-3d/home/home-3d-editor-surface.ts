@@ -1,6 +1,7 @@
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { home3dFurnitureArt, type Home3dSheetLookup } from './home-3d-art';
+import type { WalkPromptFrame, WalkPromptTarget } from '../../services/walk-frame';
 import type { Home3dCursorState } from './home-3d-cursor';
 import { home3dCursorRect, home3dEmptyHandCursor, home3dPiece, home3dPieceTop } from './home-3d-layout';
 
@@ -29,11 +30,13 @@ export interface Home3dNamedPiece {
 
 /**
  * The editor surface's derivations (doc 77 §2.2, A1): the 3D cursor, the
- * selection highlight and the name chip, from the editor store, for every 3D
- * view that edits (the room's `Home3dViewComponent`, and the camp's editor
- * view after it). Pure and THREE-free, so the views cannot carry two copies
- * of the cursor's rules. A view not editing (walk mode) does not call these;
- * it draws no cursor, highlight or chip.
+ * selection highlight, the outline's subject and the name chip, from the
+ * editor store, for every 3D view that edits (the room's
+ * `Home3dViewComponent`, and the camp's editor view after it). Pure and
+ * THREE-free, so the views cannot carry two copies of the cursor's rules. A
+ * view not editing (walk mode) draws no cursor, highlight or chip; the one
+ * derivation it shares is the outline's (`home3dOutlineTarget`), whose
+ * subject there is the walk-up prompt's.
  */
 
 /**
@@ -76,6 +79,24 @@ export function home3dEditorCursorState(editor: Home3dEditorReads, sheets: Home3
 export function home3dEditorHighlight(editor: Home3dEditorReads, pointed: string | null): string | null {
     if (editor.heldDef()) return null;
     return pointed ?? editor.itemUnderCursor()?.instanceId ?? null;
+}
+
+/**
+ * What a 3D view outlines (`ObjectOutline`, owner 2026-11-20: "a nice
+ * outline hover effect over objects that are interactive"), in the camp and
+ * the room alike: editing, the selection highlight's piece
+ * (`home3dEditorHighlight`); walking, what the walk-up prompt is about
+ * (`WalkPromptTarget`: the piece, the house's door, a sign, a pickup),
+ * while the prompt is shown. Null for nothing. `editing` is the view's
+ * mode, so a highlight left from the editor never rings a piece on the walk.
+ */
+export function home3dOutlineTarget(
+    editing: boolean,
+    highlight: string | null,
+    prompt: Pick<WalkPromptFrame, 'target'> | null | undefined,
+): WalkPromptTarget | null {
+    if (editing) return highlight ? { kind: 'piece', instanceId: highlight } : null;
+    return prompt?.target ?? null;
 }
 
 /**

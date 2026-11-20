@@ -3,6 +3,7 @@ import type {
     WalkChatLine,
     WalkKeyedActorFrame,
     WalkPickupFrame,
+    WalkPromptTarget,
     WalkStageActorFrame,
 } from '../services/walk-frame';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
@@ -25,6 +26,8 @@ export interface PlotFrameInput extends RoomPeerFilter, WalkExtrasInput {
         readonly text: string;
         readonly visible: boolean;
         readonly anchor: { readonly x: number; readonly y: number } | null;
+        /** What it is about, for a 3D view's outline (`WalkPromptTarget`); absent or null for nothing drawn as one object. */
+        readonly target?: WalkPromptTarget | null;
     } | null;
     /** The plot's chat bubbles as its layer floats them (`ChatBubbleManager.describe`). */
     readonly chat?: readonly WalkChatLine[];
@@ -57,7 +60,7 @@ export function plotFrame(input: PlotFrameInput): PlotFrame {
         ghosts: ghostFrames(input.peers, input, input.ghostAnimation),
         residents: input.residents.map((resident): WalkKeyedActorFrame => ({ ...resident })),
         prompt: prompt?.visible && prompt.text.trim()
-            ? { text: prompt.text, x: anchor.x, y: anchor.y }
+            ? { text: prompt.text, x: anchor.x, y: anchor.y, ...(prompt.target ? { target: prompt.target } : {}) }
             : null,
         chat: input.chat ?? [],
         // Only what the frame names, and copies: a node is authored config,

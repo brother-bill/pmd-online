@@ -20,6 +20,7 @@ import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card
 import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { headingYaw } from '../../../../shared/lib/three/grid-world';
+import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
 import { expandByVisibleObject } from '../../../../shared/lib/three/visible-bounds';
 import { seatItemAt } from '../../lib/home-interact';
@@ -445,16 +446,7 @@ export class Camp3dProps {
     /** The placeholders held out of the group meanwhile. */
     private readonly held = new Set<THREE.Object3D>();
     private disposed = false;
-    /**
-     * A modelled yard piece's picture (doc 77 §2.2): kept out of the group
-     * when its model takes its place, never freed until the props are, so
-     * a lit or faded piece can show it by the room's rule
-     * (`Home3dRoom.showModel`, `setPieceLooks`). By instance id.
-     */
-    private readonly pictures = new Map<string, THREE.Mesh[]>();
-    /** The kept pictures standing in for their models now: a lit or a faded piece's. */
-    private readonly picturesShown = new Set<THREE.Mesh>();
-    /** The editor's selection highlight (`setPieceLooks`), by instance id, or null. */
+    /** The editor's selection highlight (`setPieceLooks`), by instance id, or null: the scene outlines it. */
     private litPiece: string | null = null;
     /** The pieces the editor draws see-through (`setPieceLooks`), by instance id. */
     private readonly fadedPieces = new Set<string>();
@@ -462,8 +454,14 @@ export class Camp3dProps {
     private standingCache: Map<string, THREE.Object3D> | null = null;
     /** The house as drawn see-through now (`setHouseSeeThrough`), or null. */
     private fadedHouse: THREE.Object3D | null = null;
-    /** A house model's own copies of the library's materials, made the first time it fades and freed with it. */
-    private readonly houseCopies = new Map<THREE.Object3D, THREE.Material[]>();
+    /**
+     * A model's own copies of the library's materials (the house's, a yard
+     * piece's), made the first time it fades and freed with it: a fade
+     * never touches what the library shares with every other placement.
+     */
+    private readonly modelCopies = new Map<THREE.Object3D, THREE.Material[]>();
+    /** The road sign as it stands: its card, or the crossroads model that took its place. */
+    private signStanding: THREE.Object3D | null = null;
     /** The owner's yard, without the camp's dressing: the editor's room (`editorYard`). */
     private ownerYard: RoomLayout | null = null;
     /** The camp's own pieces (the campfire), stood on the yard's grid beside the owner's. */
@@ -566,13 +564,17 @@ export class Camp3dProps {
             this.signMesh.name = 'camp-3d-sign';
             this.cards.push(this.signMesh);
             this.group.add(this.signMesh);
+            this.signStanding = this.signMesh;
             const w = sign.w * CONTACT_WIDTH;
             this.fixedBlobs.push({ x: sign.x, y: sign.y + CAMP_3D.view.shadowLift, z: sign.z, w, d: w * CONTACT_DEPTH });
             // The crossroads model, as every slot's sign stands (operator
             // screenshots 2026-11-19: the road sign was the last flat
             // signpost); the card stands only if no model comes.
             const feet = new THREE.Vector3(sign.x, sign.y, sign.z);
-            void this.swapIn(CAMP_3D_LOT_SIGN_MODEL, this.signMesh, model => camp3dStandLotSignModel(model, feet, sign.h), undefined, true);
+            void this.swapIn(CAMP_3D_LOT_SIGN_MODEL, this.signMesh, model => {
+                camp3dStandLotSignModel(model, feet, sign.h);
+                this.signStanding = model;
+            }, undefined, true);
         }
 
         // The friend-plot slots' signs, each the crossroads model on its own
@@ -718,8 +720,8 @@ export class Camp3dProps {
             this.stands.set(stand.id, stand);
             if (fire) this.standFire(fire);
         }
-        // The editor's looks reach a rebuilt piece under the same id.
-        if (this.litPiece === stand.id || this.fadedPieces.has(stand.id)) lookPiece(mesh, this.litPiece === stand.id, this.fadedPieces.has(stand.id));
+        // The editor's see-through reaches a rebuilt piece under the same id.
+        if (this.fadedPieces.has(stand.id)) fadePicture(mesh, true);
         if (!model) {
             if (pending) this.land(stand);
             return stand;
@@ -784,13 +786,6 @@ export class Camp3dProps {
         const { mesh, fire, model } = stand;
         if (model && this.models.has(model)) this.takeDown(model);
         this.held.delete(mesh);
-        const kept = this.pictures.get(stand.id);
-        const at = kept ? kept.indexOf(mesh) : -1;
-        if (kept && at >= 0) {
-            kept.splice(at, 1);
-            if (kept.length === 0) this.pictures.delete(stand.id);
-        }
-        this.picturesShown.delete(mesh);
         this.pieceKinds.delete(mesh);
         // Freeing its material takes its strip out too (`Home3dStrips.add`).
         this.takeDown(mesh);
@@ -841,7 +836,6 @@ export class Camp3dProps {
     /** Turn every card and the sign to the view plane, at the camera's yaw (the room's `faceView`). */
     faceView(yaw: number): void {
         for (const mesh of this.cards) mesh.rotation.y = yaw;
-        for (const mesh of this.picturesShown) if (isCardKind(this.pieceKinds.get(mesh))) mesh.rotation.y = yaw;
     }
 
     /** The owner's yard as these props stand it (the camp's dressing left out), and its grid's top-left on the plot. */
@@ -854,8 +848,8 @@ export class Camp3dProps {
      * instance id, camp world space: the model standing for each, else its
      * picture (`Home3dRoom.standingPieces`' camp twin). What the editor
      * picks and tests its sight lines against (`Camp3dEditor`). A piece
-     * whose model came is its model even while it is lit or faded, so its
-     * own fade never changes the shape the next frame's test reads. The
+     * whose model came is its model, lit or faded (it fades in place), so
+     * its own fade never changes the shape the next frame's test reads. The
      * camp's dressing is not the editor's.
      */
     editorStanding(): ReadonlyMap<string, THREE.Object3D> {
@@ -880,12 +874,15 @@ export class Camp3dProps {
 
     /**
      * The editor's looks, by the room's rules (`Home3dRoom.setHighlight`,
-     * `setSeeThrough`, `showModel`): `lit` is brightened by
-     * `HOME_3D.highlight.brighten`, each of `faded` drawn at
-     * `HOME_3D.seeThrough.opacity` with its cut scaled to match, and a lit
-     * or faded piece shows its picture in place of its model. Every other
-     * piece is as the walk draws it. Idempotent: only a piece whose look
-     * changed is touched.
+     * `setSeeThrough`): `lit` is the piece the scene outlines
+     * (`pieceObjects`, `ObjectOutline`), its model or picture drawn exactly
+     * as before, and each of `faded` is drawn at
+     * `HOME_3D.seeThrough.opacity` with its cut scaled to match, a model
+     * in its own copies of the library's materials. A piece is NEVER
+     * swapped for its 2D picture by a look (owner 2026-11-20: hovering a
+     * piece "switches to the 2d sprite of that object which is very
+     * jarring"). Every other piece is as the walk draws it. Idempotent:
+     * only a piece whose look changed is touched.
      */
     setPieceLooks(lit: string | null, faded: ReadonlySet<string>): void {
         if (this.disposed) return;
@@ -904,17 +901,46 @@ export class Camp3dProps {
     }
 
     /** The highlighted piece and the see-through ones, as drawn now: for a spec and the probe. */
-    pieceLooks(): { readonly lit: string | null; readonly faded: readonly string[]; readonly pictures: readonly string[] } {
-        return {
-            lit: this.litPiece,
-            faded: [...this.fadedPieces],
-            pictures: [...this.picturesShown].map(mesh => mesh.userData['instanceId'] as string),
-        };
+    pieceLooks(): { readonly lit: string | null; readonly faded: readonly string[] } {
+        return { lit: this.litPiece, faded: [...this.fadedPieces] };
     }
 
-    /** The kept pictures standing in for their models now (a lit or faded piece's): not surfaces GTAO's normal pass may see. */
-    shownPictures(): readonly THREE.Mesh[] {
-        return [...this.picturesShown];
+    /**
+     * What is drawn of one yard piece now, by instance id: its model where
+     * one stands, else its picture (a restage waiting on its model is not
+     * drawn: the piece it replaces is). Empty for a piece not standing.
+     * What the scene's outline rings (`ObjectOutline`).
+     */
+    pieceObjects(instanceId: string): THREE.Object3D[] {
+        if (this.disposed) return [];
+        const models = [...this.models].filter(model =>
+            model.userData['yardPiece'] === true && model.userData['instanceId'] === instanceId && model.parent !== null && model.visible);
+        if (models.length) return models;
+        return this.pieces.filter(mesh => mesh.userData['instanceId'] === instanceId && mesh.parent !== null && !this.isPending(mesh));
+    }
+
+    /** The camp's house as it stands now (its model, else its facade or card); null with none standing. */
+    houseObject(): THREE.Object3D | null {
+        const house = this.house;
+        return !this.disposed && house && inScene(house, this.group) ? house : null;
+    }
+
+    /** The road sign as it stands now (its model, else its card); null with none. */
+    signObject(): THREE.Object3D | null {
+        const sign = this.signStanding;
+        return !this.disposed && sign && inScene(sign, this.group) ? sign : null;
+    }
+
+    /** A friend-plot slot's sign as it stands now (its post, the model or card on it); null with none standing. */
+    lotSignObject(slot: number): THREE.Object3D | null {
+        const post = this.lotSigns.get(slot)?.post;
+        return !this.disposed && post && inScene(post, this.group) ? post : null;
+    }
+
+    /** A ground pickup as it lies now (its model, else its card); null for one not lying here. */
+    pickupObject(id: string): THREE.Object3D | null {
+        const object = this.pickups.get(id)?.object;
+        return !this.disposed && object && inScene(object, this.group) ? object : null;
     }
 
     /**
@@ -930,8 +956,8 @@ export class Camp3dProps {
         const fade = !this.disposed && house !== null && inScene(house, this.group) && house.visible && hides(house) ? house : null;
         if (fade === this.fadedHouse) return;
         // A house its model replaced went with its materials; the one standing is opaque.
-        if (this.fadedHouse && this.fadedHouse === house) this.fadeHouse(house, false);
-        if (fade) this.fadeHouse(fade, true);
+        if (this.fadedHouse && this.fadedHouse === house) this.fadeModel(house, false);
+        if (fade) this.fadeModel(fade, true);
         this.fadedHouse = fade;
     }
 
@@ -981,8 +1007,6 @@ export class Camp3dProps {
         for (const model of this.models) {
             if (model.userData['yardPiece'] === true && model.userData['instanceId'] === seat.instanceId && model.parent) expandByVisibleObject(out, model);
         }
-        // A lit or faded piece's picture, standing in for its model.
-        for (const mesh of this.picturesShown) if (mesh.userData['instanceId'] === seat.instanceId) expandByVisibleObject(out, mesh);
         return !out.isEmpty();
     }
 
@@ -1299,12 +1323,10 @@ export class Camp3dProps {
         this.fires.length = 0;
         this.stands.clear();
         this.pending.clear();
-        // A kept picture out of the group, and a faded house model's copies, are the props' own too.
-        for (const meshes of this.pictures.values()) for (const mesh of meshes) if (!mesh.parent) disposeObject(mesh);
-        this.pictures.clear();
-        this.picturesShown.clear();
-        for (const copies of this.houseCopies.values()) for (const material of copies) material.dispose();
-        this.houseCopies.clear();
+        // A faded model's material copies are the props' own too.
+        for (const copies of this.modelCopies.values()) for (const material of copies) material.dispose();
+        this.modelCopies.clear();
+        this.signStanding = null;
         this.fadedHouse = null;
         this.standingCache = null;
         disposeObject(this.group);
@@ -1389,13 +1411,12 @@ export class Camp3dProps {
                 this.models.add(model);
                 this.slots.set(model, { ids, place, wanted, into });
                 this.held.delete(placeholder);
-                // A yard piece's picture is kept for the editor's looks; anything else goes.
-                if (yardPiece && !this.models.has(placeholder) && this.pieces.includes(placeholder as THREE.Mesh)) this.keepPicture(placeholder as THREE.Mesh);
-                else this.takeDown(placeholder);
+                // The model is the piece now; its picture goes, and no look ever brings it back.
+                this.takeDown(placeholder);
                 this.standingCache = null;
                 const instanceId: unknown = model.userData['instanceId'];
-                // A piece lit or faded as its model comes keeps its picture up.
-                if (yardPiece && typeof instanceId === 'string' && (this.litPiece === instanceId || this.fadedPieces.has(instanceId))) this.showPiece(instanceId);
+                // A piece faded as its model comes fades its model.
+                if (yardPiece && typeof instanceId === 'string' && this.fadedPieces.has(instanceId)) this.showPiece(instanceId);
             },
             standBack,
         );
@@ -1425,8 +1446,8 @@ export class Camp3dProps {
         if (this.models.delete(object)) {
             this.slots.delete(object);
             this.standingCache = null;
-            for (const material of this.houseCopies.get(object) ?? []) material.dispose();
-            this.houseCopies.delete(object);
+            for (const material of this.modelCopies.get(object) ?? []) material.dispose();
+            this.modelCopies.delete(object);
             this.modelRest.delete(object);
             this.flowerSway.remove(object);
             object.removeFromParent();
@@ -1439,54 +1460,33 @@ export class Camp3dProps {
         disposeObject(object);
     }
 
-    /** A yard piece's picture its model replaced: out of the group and off every list the walk reads, kept for `showPiece`. */
-    private keepPicture(mesh: THREE.Mesh): void {
-        const card = this.cards.indexOf(mesh);
-        if (card >= 0) this.cards.splice(card, 1);
-        const piece = this.pieces.indexOf(mesh);
-        if (piece >= 0) this.pieces.splice(piece, 1);
-        mesh.removeFromParent();
-        const id = mesh.userData['instanceId'] as string;
-        const kept = this.pictures.get(id);
-        if (kept) kept.push(mesh);
-        else this.pictures.set(id, [mesh]);
+    /**
+     * One piece's see-through now (`Home3dRoom.showModel`'s rule): what of
+     * it is drawn — its model, else its picture — at
+     * `HOME_3D.seeThrough.opacity` while faded, else as the walk draws it.
+     * A model fades in place, in its own copies of the library's materials;
+     * it is never hidden for its picture.
+     */
+    private showPiece(instanceId: string): void {
+        const faded = this.fadedPieces.has(instanceId);
+        for (const model of this.models) {
+            if (model.userData['yardPiece'] !== true || model.userData['instanceId'] !== instanceId) continue;
+            this.fadeModel(model, faded);
+        }
+        for (const mesh of this.pieces) if (mesh.userData['instanceId'] === instanceId) fadePicture(mesh, faded);
     }
 
     /**
-     * One piece's look now (`Home3dRoom.showModel`'s rule): its model where
-     * one stands and the piece is neither lit nor faded, else its picture,
-     * brightened while lit and see-through while faded.
+     * A model (or the house's facade) drawn see-through, or back as the
+     * walk draws it, in materials it may change: a model's own copies,
+     * made the first time it fades. An outline's ring is left alone.
      */
-    private showPiece(instanceId: string): void {
-        const lit = this.litPiece === instanceId;
-        const faded = this.fadedPieces.has(instanceId);
-        let models = 0;
-        for (const model of this.models) {
-            if (model.userData['yardPiece'] !== true || model.userData['instanceId'] !== instanceId) continue;
-            models += 1;
-            model.visible = !lit && !faded;
-        }
-        const modelled = models > 0 && !lit && !faded;
-        for (const mesh of this.pictures.get(instanceId) ?? []) {
-            if (modelled) {
-                mesh.removeFromParent();
-                this.picturesShown.delete(mesh);
-            } else {
-                if (!mesh.parent) this.group.add(mesh);
-                this.picturesShown.add(mesh);
-            }
-            lookPiece(mesh, lit, faded);
-        }
-        for (const mesh of this.pieces) if (mesh.userData['instanceId'] === instanceId) lookPiece(mesh, lit, faded);
-    }
-
-    /** The house drawn see-through, or back as the walk draws it, in materials it may change (a model's own copies). */
-    private fadeHouse(house: THREE.Object3D, faded: boolean): void {
-        if (faded && this.models.has(house) && !this.houseCopies.has(house)) {
+    private fadeModel(object: THREE.Object3D, faded: boolean): void {
+        if (faded && this.models.has(object) && !this.modelCopies.has(object)) {
             const copies: THREE.Material[] = [];
-            house.traverse(node => {
+            object.traverse(node => {
                 const mesh = node as THREE.Mesh;
-                if (!mesh.isMesh) return;
+                if (!mesh.isMesh || isOutlineMesh(mesh)) return;
                 const copy = (material: THREE.Material) => {
                     const own = material.clone();
                     copies.push(own);
@@ -1494,9 +1494,10 @@ export class Camp3dProps {
                 };
                 mesh.material = Array.isArray(mesh.material) ? mesh.material.map(copy) : copy(mesh.material);
             });
-            this.houseCopies.set(house, copies);
+            this.modelCopies.set(object, copies);
         }
-        house.traverse(node => {
+        object.traverse(node => {
+            if (isOutlineMesh(node)) return;
             for (const material of [(node as THREE.Mesh).material ?? []].flat()) seeThroughMaterial(material, faded);
         });
     }
@@ -1615,7 +1616,6 @@ function inScene(object: THREE.Object3D, root: THREE.Object3D): boolean {
 
 /** What a material was as the walk drew it, before the editor's look: kept on it while a look holds. */
 interface WalkLook {
-    readonly color: number | null;
     readonly opacity: number;
     readonly alphaTest: number;
     readonly transparent: boolean;
@@ -1630,9 +1630,7 @@ function walkLookOf(material: THREE.Material): WalkLook {
     const kept = material.userData[WALK_LOOK] as WalkLook | undefined;
     if (kept) return kept;
     const uniform = (material as THREE.ShaderMaterial).uniforms?.['uOpacity'];
-    const color = (material as THREE.MeshLambertMaterial).color;
     const look: WalkLook = {
-        color: color ? color.getHex() : null,
         opacity: material.opacity,
         alphaTest: material.alphaTest,
         transparent: material.transparent,
@@ -1665,15 +1663,7 @@ function seeThroughMaterial(material: THREE.Material, faded: boolean, release = 
     if (release) delete material.userData[WALK_LOOK];
 }
 
-/** A yard piece's picture lit (`HOME_3D.highlight.brighten`) and faded or not, over its walk look; neither gives the walk's look back exactly. */
-function lookPiece(mesh: THREE.Mesh, lit: boolean, faded: boolean): void {
-    for (const material of [mesh.material].flat()) {
-        const walk = walkLookOf(material);
-        const color = (material as THREE.MeshLambertMaterial).color;
-        if (color && walk.color !== null) {
-            color.setHex(walk.color);
-            if (lit) color.multiplyScalar(HOME_3D.highlight.brighten);
-        }
-        seeThroughMaterial(material, faded, !lit && !faded);
-    }
+/** A yard piece's picture faded or not, over its walk look. */
+function fadePicture(mesh: THREE.Mesh, faded: boolean): void {
+    for (const material of [mesh.material].flat()) seeThroughMaterial(material, faded);
 }

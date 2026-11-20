@@ -73,8 +73,9 @@ const MIN_EXTENT = 1e-3;
  *   geometry and material at the moved matrix, or a box over the model's
  *   bounds. Proxies are never drawn.
  * - **Looks.** By the room's rules (`Camp3dProps.setPieceLooks`): the
- *   highlighted piece brightened, what stands between the lens and the
- *   cursor see-through, a lit or faded piece showing its picture. What
+ *   highlighted piece outlined by the scene (`home3dOutlineTarget`), what
+ *   stands between the lens and the cursor see-through, a model fading in
+ *   place and never swapped for its picture. What
  *   stands on the cursor's cells is its subject and never fades. The house
  *   fades by the same sight lines (`Home3dOccluders.hides`), and so does
  *   the scenery standing inside the yard square.
@@ -126,6 +127,11 @@ export class Camp3dEditor {
     /** Is the editor's cursor up? */
     get active(): boolean {
         return this.state !== null;
+    }
+
+    /** The selection highlight's piece as last set: the scene outlines it while the cursor is up. */
+    get highlighted(): string | null {
+        return this.highlight;
     }
 
     /** The editor's room on screen: the owner's yard, or null on a camp with none. */
@@ -388,7 +394,7 @@ export class Camp3dEditor {
             proxy = this.newProxy(this.unitBox, this.proxyMaterial);
             this.boundsProxies.set(source, proxy);
         }
-        // A lit or faded piece's model is hidden, but its bounds still stand for it.
+        // A faded piece's model fades in place; its bounds stand for it either way.
         this.box.setFromObject(source);
         proxy.visible = !this.box.isEmpty() && inScene(source, this.host.scene);
         if (proxy.visible) {

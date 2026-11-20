@@ -232,36 +232,31 @@ describe('Home3dRoom — the room the 3D view draws', () => {
         room.dispose();
     });
 
-    it('lights one piece by brightening its picture, keeps it lit through a re-draw and the yard\'s light, and lets it go', () => {
+    it('highlights one piece without touching its picture, names what is drawn of it for the outline, keeps it through a re-draw, and lets it go', async () => {
         const room = build();
-        const colour = (instanceId: string) => {
-            const mesh = room.group.getObjectByName(`home-3d-card:${instanceId}`) as THREE.Mesh;
-            return (mesh.material as THREE.MeshBasicMaterial).color.clone();
-        };
+        await settle();
+        const mesh = (instanceId: string) => room.group.getObjectByName(`home-3d-card:${instanceId}`) as THREE.Mesh;
+        const colour = (instanceId: string) => (mesh(instanceId).material as THREE.MeshBasicMaterial).color.clone();
         const [card, table] = ROOM.placed;
-        const lit = new THREE.Color(0xffffff).multiplyScalar(HOME_3D.highlight.brighten);
         room.setHighlight(table.instanceId);
         expect(room.highlightedPiece()).toBe(table.instanceId);
-        expect(colour(table.instanceId).equals(lit)).toBe(true);
-        expect(colour(card.instanceId).getHex()).toBe(0xffffff);
-        // The pieces are lit: the town's light reaches them through the
-        // scene's lights, never a second time as a multiply here.
-        room.setLightTint(0x6070a0);
-        expect(colour(table.instanceId).equals(lit)).toBe(true);
-        room.setLightTint(0xffffff);
-        // Moved, it is a new mesh under the same id, and still lit.
+        // The outline is the scene's (`pieceObjects`): the picture's own colour stays the walk's.
+        expect(colour(table.instanceId).getHex()).toBe(0xffffff);
+        expect(room.pieceObjects(table.instanceId)).toEqual([mesh(table.instanceId)]);
+        // Moved, it is a new mesh under the same id, and still the highlight's.
         const moved = ROOM.placed.map(item => (item === table ? { ...item, x: 5 } : item));
         room.sync(home3dPieces({ ...ROOM, placed: moved }, fixtureDefs));
-        expect(colour(table.instanceId).equals(lit)).toBe(true);
+        await settle();
+        expect(room.highlightedPiece()).toBe(table.instanceId);
+        expect(room.pieceObjects(table.instanceId)).toEqual([mesh(table.instanceId)]);
         room.setHighlight(card.instanceId);
-        expect(colour(table.instanceId).getHex()).toBe(0xffffff);
-        expect(colour(card.instanceId).equals(lit)).toBe(true);
+        expect([colour(table.instanceId).getHex(), colour(card.instanceId).getHex()]).toEqual([0xffffff, 0xffffff]);
         room.setHighlight(null);
-        expect(colour(card.instanceId).getHex()).toBe(0xffffff);
         expect(room.highlightedPiece()).toBeNull();
         // An id the room does not draw lights nothing.
         room.setHighlight('gone-1');
         expect(room.highlightedPiece()).toBeNull();
+        expect(room.pieceObjects('gone-1')).toEqual([]);
         room.dispose();
     });
 
@@ -1417,17 +1412,16 @@ describe('Home3dCursor — selection and depth cues', () => {
         c.dispose();
     });
 
-    it('lights the snapped piece\'s own mesh and no other', () => {
+    it('names the snapped piece\'s own mesh for the outline, and changes no piece\'s colour', () => {
         const room = new Home3dRoom(home3dShell(BENCH_ROOM), home3dPieces(BENCH_ROOM, fixtureDefs), {
             floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null,
         }, textures());
         const meshes = () => ['home-3d-card:', 'home-3d-turnaround:', 'home-3d-box:', 'home-3d-floor:', 'home-3d-wall:'].flatMap(prefix => named(room, prefix));
         const before = new Map(meshes().map(mesh => [mesh, (mesh.material as THREE.MeshBasicMaterial).color.getHex()]));
-        room.setHighlight(home3dEmptyHandCursor(BENCH_ROOM, { x: 5, y: 3 }).instanceId);
-        const changed = meshes().filter(mesh => (mesh.material as THREE.MeshBasicMaterial).color.getHex() !== before.get(mesh));
-        expect(changed.map(mesh => mesh.userData['instanceId'])).toEqual([bench.instanceId]);
-        const colour = (changed[0].material as THREE.MeshBasicMaterial).color;
-        expect(colour.equals(new THREE.Color(BENCH.tint).multiplyScalar(HOME_3D.highlight.brighten))).toBe(true);
+        const id = home3dEmptyHandCursor(BENCH_ROOM, { x: 5, y: 3 }).instanceId!;
+        room.setHighlight(id);
+        expect(meshes().filter(mesh => (mesh.material as THREE.MeshBasicMaterial).color.getHex() !== before.get(mesh))).toEqual([]);
+        expect(room.pieceObjects(id).map(object => object.userData['instanceId'])).toEqual([bench.instanceId]);
         room.dispose();
     });
 

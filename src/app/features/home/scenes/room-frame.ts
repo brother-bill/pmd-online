@@ -2,7 +2,7 @@ import type { Direction8 } from '../../../shared/types/grid';
 import { peerSpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { Home3dChatLine, Home3dKeyedActorFrame, Home3dRoomFrame } from '../services/home-3d-overlay.service';
-import type { WalkDigFrame, WalkEffectFrame, WalkEmoteFrame, WalkShadeFrame } from '../services/walk-frame';
+import type { WalkDigFrame, WalkEffectFrame, WalkEmoteFrame, WalkPromptTarget, WalkShadeFrame } from '../services/walk-frame';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import { peerFacing } from '../../multiplayer/lib/presence-pose';
 import { ROOM_ORIGIN } from './room-map';
@@ -77,6 +77,8 @@ export interface RoomFrameInput extends RoomPeerFilter, WalkExtrasInput {
         readonly text: string;
         readonly visible: boolean;
         readonly anchor: { readonly x: number; readonly y: number } | null;
+        /** What it is about, for a 3D view's outline (`WalkPromptTarget`); absent or null for nothing drawn as one object. */
+        readonly target?: WalkPromptTarget | null;
     } | null;
     /** The room's chat bubbles as its layer floats them (`ChatBubbleManager.describe`). */
     readonly chat?: readonly Home3dChatLine[];
@@ -134,7 +136,7 @@ export function roomFrame(input: RoomFrameInput): Home3dRoomFrame {
         ghosts: ghostFrames(input.peers, input, input.ghostAnimation).map(cellSpace),
         residents: input.residents.map((resident): Home3dKeyedActorFrame => cellSpace(resident)),
         prompt: prompt?.visible && prompt.text.trim()
-            ? { text: prompt.text, x: anchor.x, y: anchor.y }
+            ? { text: prompt.text, x: anchor.x, y: anchor.y, ...(prompt.target ? { target: prompt.target } : {}) }
             : null,
         chat: input.chat ?? [],
         ...walkExtras(input, cellSpace),
