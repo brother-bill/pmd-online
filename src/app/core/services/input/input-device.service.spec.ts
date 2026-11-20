@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { InputBindingsService } from './input-bindings.service';
-import { InputDeviceService } from './input-device.service';
+import { InputDeviceService, boundPromptLabel, formatBoundPrompt } from './input-device.service';
 import { enInstant } from '../../../../testing/en-pack';
 
 const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
@@ -115,6 +115,20 @@ describe('InputDeviceService', () => {
         input.use('gamepad');
         bindings.setBinding(INPUT_ACTIONS.HOME_INTERACT, { buttons: [] });
         expect(input.boundPrompt('Leave', INPUT_ACTIONS.HOME_INTERACT)).toBe('Leave');
+    });
+
+    it("hands back a bound prompt's words without the binding, for a surface that draws the key itself", () => {
+        // Every shape boundPrompt writes, on every device, comes apart again.
+        for (const device of ['keyboard', 'gamepad', 'touch'] as const) {
+            input.use(device);
+            expect(boundPromptLabel(input.boundPrompt('Your Door', INPUT_ACTIONS.HOME_INTERACT))).toBe('Your Door');
+        }
+        expect(boundPromptLabel(formatBoundPrompt(']', 'Sit'))).toBe('Sit');
+        expect(boundPromptLabel('[Shift+E] Leave [now]')).toBe('Leave [now]');
+        // Words in no bound shape are left as they are.
+        expect(boundPromptLabel('For sale: plot 3')).toBe('For sale: plot 3');
+        expect(boundPromptLabel('[E]Door')).toBe('[E]Door');
+        expect(formatBoundPrompt('', 'Leave')).toBe('Leave');
     });
 
     describe('the pad in hand names its own buttons', () => {

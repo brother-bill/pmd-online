@@ -14,3 +14,19 @@ export function promptChipFootY(anchorY: number, leaderHeadY: number | null, gap
     if (leaderHeadY === null || !Number.isFinite(leaderHeadY)) return anchorY;
     return Math.min(anchorY, leaderHeadY - gapPx);
 }
+
+/**
+ * `promptChipFootY` for a label that is not the prompt (a slot sign's
+ * words): it hangs over its own thing, and only a label close to the
+ * walker across the screen, within `clearancePx` of the head's x, can
+ * cover it. That one is raised over the head; any other keeps its place.
+ */
+export function labelFootY(
+    anchor: { readonly x: number; readonly y: number },
+    leaderHead: { readonly x: number; readonly y: number } | null,
+    clearancePx: number,
+    gapPx = 4,
+): number {
+    if (!leaderHead || !Number.isFinite(leaderHead.x) || Math.abs(anchor.x - leaderHead.x) > clearancePx) return anchor.y;
+    return promptChipFootY(anchor.y, leaderHead.y, gapPx);
+}
