@@ -773,10 +773,12 @@ async function arrive(ctx: BossEncounterContext, spec: KeeperSceneSpec): Promise
         case 'unseen': {
             // Invisible until it chooses not to be: a shimmer, then there.
             const actor = await stageKeeper(ctx);
+            // A Keeper with no body (no sprite anywhere, or one a slow link
+            // never delivered) still announces itself.
+            entrance();
             if (actor) {
                 actor.sprite.setAlpha(0);
                 actor.shadow.setAlpha(0);
-                entrance();
                 await bounded(director.sparkle(actor.sprite, 6, 16, 500));
                 await bounded(
                     new Promise<void>(resolve =>
