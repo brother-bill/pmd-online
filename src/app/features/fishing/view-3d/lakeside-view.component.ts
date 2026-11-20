@@ -7,12 +7,14 @@ import {
     computed,
     effect,
     inject,
+    isDevMode,
     output,
     signal,
     untracked,
     viewChild,
 } from '@angular/core';
 import {
+    ConnectionHealthService,
     LibGameButtonDirective,
     LibGamepadHapticsService,
     LibProgressBarComponent,
@@ -28,6 +30,8 @@ import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { AssetService } from '../../../core/services/asset.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { GraphicsAutoRun } from '../../../core/services/graphics/graphics-auto-run';
+import { ModelPrefetchService } from '../../../core/services/graphics/model-prefetch.service';
+import { environment } from '../../../../environments/environment';
 import { GraphicsSettingsService, type GraphicsStepDown } from '../../../core/services/graphics/graphics-settings.service';
 import {
     type CatchDestination,
@@ -64,6 +68,7 @@ import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamep
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { PhaserLoopPark } from '../../../shared/lib/three/phaser-park';
+import { previewModelRegistry, storedModelPreview } from '../../../shared/lib/three/model-preview';
 import { StageSetCamera } from '../../../shared/lib/three/stage-set-camera';
 import {
     LAKE_ACTION_KEYS,
@@ -742,6 +747,9 @@ export class LakesideViewComponent {
     readonly leave = output<void>();
 
     private readonly graphics = inject(GraphicsSettingsService);
+    /** The tier manifest and any model bytes fetched ahead, as the camp's view reads them. */
+    private readonly prefetch = inject(ModelPrefetchService);
+    private readonly connectionHealth = inject(ConnectionHealthService, { optional: true });
     private readonly crashReports = inject(CrashReportService);
     private readonly clock = inject(ServerClock);
     private readonly bindings = inject(InputBindingsService);
@@ -980,6 +988,15 @@ export class LakesideViewComponent {
                     limits: this.graphics.limits(),
                     onTacklePose: pose => this.tacklePose.set(pose),
                     resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
+                    // The near scenery's models (doc 44 §13), wired as the camp's view wires them.
+                    models: {
+                        // A model's HEAD or download past its bound is a slow edge: the banner's business.
+                        onTimeout: (_url, elapsedMs) => this.connectionHealth?.record('timeout', elapsedMs),
+                        manifest: () => this.prefetch.manifest(),
+                        prefetched: this.prefetch,
+                        // A staged model previewed as shipped (`model-preview.ts`): dev and the e2e build only.
+                        registry: isDevMode() || environment.debugHooks ? previewModelRegistry(storedModelPreview()) : undefined,
+                    },
                 });
             } catch (error) {
                 console.error('[Lakeside] renderer could not start', error);
@@ -1412,6 +1429,8 @@ export class LakesideViewComponent {
                 preset: this.graphics.preset(),
                 drawn: this.scene?.graphicsState() ?? null,
             }),
+            /** Resolves once every near-scenery model asked for has loaded or stayed its placeholder. */
+            modelsSettled: () => this.scene?.modelsSettled() ?? Promise.resolve(),
             phase: () => this.phase(),
             tacklePose: () => this.tacklePose(),
             description: () => this.description(),

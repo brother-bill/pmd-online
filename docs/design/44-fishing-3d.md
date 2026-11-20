@@ -980,3 +980,74 @@ cast → wait → bite → **reel** → landed / missed:
   the rest.
 - Multiplayer is unchanged: the reel is local, peers see only the presence
   pose (`fs`) and the outcome.
+
+## §13 The near scenery as models (2026-11-20)
+
+The jetty, the shore and the near bank are 3D models now, loaded through
+`PmdModelLibrary` over `MODEL_REGISTRY` at the video preset's
+`modelTier`, wired exactly as the camp's view wires it (`onTimeout` to
+`ConnectionHealthService.record`, `ModelPrefetchService` for the tier
+manifest and the bytes fetched ahead, and the dev and e2e preview registry
+of `model-preview.ts`). The water, the sky and the far bank are unchanged:
+the far bank stays fogged low-poly (D2's (a) half).
+
+- **Where things stand** is `FISHING_3D.dressing`, laid out by
+  `view-3d/lake-layout.ts` (pure) and drawn by `view-3d/lakeside-dressing.ts`,
+  one instanced draw per mesh of a slot however many pieces stand it.
+- **Three kinds of piece.** The lake's own slots (`lake_*`, below) are
+  placeholders until their files are up. The jetty, both reed slots and the
+  pebbles draw today's procedural piece meanwhile, from the same seeds, so
+  the lake looks as it did; the other lake slots draw nothing yet. The
+  camp's shipped landscape models stand on the near bank (grass, ferns,
+  bushes, mossy rocks, boulders, stumps) and as the near trees (pine,
+  conifer C, conifer A for the procedural trees' three sizes, which are
+  their placeholders while a file loads or on a miss). The camp's bench,
+  crate, barrel and iron lantern stand at the fisher's spot.
+- **Units.** Registry sizes are camp units (1/32 a texel). The lake's world
+  is 1/24 a texel, so a camp model stands at (1/24) / (1/32) = **4/3** its
+  row's size (`dressing.campToLake`). A `lake_*` row is sized in lake units
+  already and stands at its row's size. A pebble model stands the width of
+  the procedural rock it replaces.
+- **Out of the shot.** Every piece but the jetty keeps off the leader's spot,
+  and off each camera stop's lines (nearest, opening and farthest zoom) to
+  the leader's head and feet and to the bobber, plus the leader's own line
+  out to the bobber (`lakeSightClear`). The scatters draw again where a
+  piece would block; the hand-placed ones are held to it by
+  `lake-layout.spec.ts`. Every camera stop swings right (+x), so the
+  fisher's things sit on the jetty's left.
+- **Detail.** The scatter and the bank thin by Settings → Video's density
+  (`foliageDensity × coverShare`, `lakeSceneryCount`, per batch); the jetty
+  and the fisher's things always stand. A tier change asks again and frees
+  the old tier's files once the new ones stand.
+- **Color.** The lake is pixels in, pixels out (§5.3): a model's textures
+  are read as stored and its linear color factors as the display values
+  they stand for (`lakeModelLook`), with three's color management switch
+  untouched. Models render smooth, as everywhere (`smoothModel`).
+- **Chunk.** GLTF, Draco and KTX2 stay the library's dynamic imports, so
+  the lake's chunk holds no loader: 125.6 KB gzip with the library, under
+  the 150 KB line (`lakeside-chunk.spec.ts`, which counts a dynamic import
+  as the chunk of its own it is).
+
+### 13.1 The operator's model list (the Tripo set)
+
+Each is one master, derived into the `phone`, `desktop` and `high` tiers
+(`pnpm run models:tiers`), uploaded as `models/<id>.<tier>.glb`. Size is the
+model's **longest side in lake units** (1/24 a texel; the leader is about
+one unit tall). The **front faces +Z**, towards the shore and the camera.
+Its base, the lowest point, is where it is placed. Shipping one is swapping
+its `lakeSlot('<id>')` row for `shipped('<id>', <size>, <base>)` with the
+base measured off the desktop tier, plus its `kind: "model"` credit row in
+`public/asset-attribution/manual.json`.
+
+| id | what it is | size | notes |
+|---|---|---|---|
+| `lake_jetty` | The wooden jetty: a plank deck 1.6 wide on two stringers and three pairs of posts | 7.5 | Long axis along Z, the shore end at +Z. The deck's top 1.6 above the posts' feet (placed at y −1.15, so the deck is at the leader's 0.45). Replaces the procedural jetty. |
+| `lake_mooring_post` | A weathered mooring post with a coil of rope, standing in the shallows | 0.9 | Beside the jetty's left side. |
+| `lake_reeds_a` | A tall clump of reeds and cattails | 1.8 | Stands in the shallows; alternates with `_b` along the shore. Replaces the reed cards. |
+| `lake_reeds_b` | A shorter, wider clump of reeds | 1.4 | As `_a`. |
+| `lake_lily_pads` | A floating cluster of lily pads, one flower | 1.2 | Flat on the water (y 0.02), the size across. |
+| `lake_pebbles` | A small cluster of smooth shore pebbles | 0.8 | Across. Stood at each procedural rock's width (0.7 to 1.9 times). Replaces the rocks. |
+| `lake_driftwood` | A bleached, branching driftwood log lying on the sand | 2.0 | On the beach left of the jetty. |
+| `lake_tackle_box` | An open tackle box with lures | 0.45 | On the deck beside the leader. |
+| `lake_bait_bucket` | A small tin bait bucket | 0.35 | On the deck beside the leader. |
+| `lake_signboard` | A wooden signboard on a post, its face blank (no lettering) | 1.4 | At the jetty's foot. |

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadHapticsService, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
 
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
@@ -1181,6 +1182,53 @@ describe('LakesideScene — on a ThreeStage, under Settings → Video', () => {
         } finally {
             lake.dispose();
         }
+    });
+
+    it('stands the shipped camp models through its library at the preset\'s tier, and swaps the tier live', async () => {
+        stubFrames();
+        const urls: string[] = [];
+        const fetcher = vi.fn(async (url: string | URL | Request) => {
+            urls.push(String(url));
+            return new Response(new ArrayBuffer(8), { status: 200 });
+        });
+        const freed: ReturnType<typeof vi.fn>[] = [];
+        const createParser = async () => ({
+            parse: async () => {
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+                freed.push(vi.spyOn(mesh.geometry, 'dispose') as unknown as ReturnType<typeof vi.fn>);
+                return mesh;
+            },
+            dispose: () => undefined,
+        });
+        const { lake } = build({
+            graphics: { settings: graphicsPreset('low'), preset: 'low' },
+            resolveAssetUrl: rel => `https://cdn.test/${rel}`,
+            models: { fetch: fetcher as typeof fetch, createParser, misses: new Set() },
+        });
+        try {
+            await lake.modelsSettled();
+            const low = lake.graphicsState();
+            // Low's tier, and only shipped rows asked for: the lake's own wait for their upload.
+            expect(low.models.tier).toBe('phone');
+            expect(urls.length).toBeGreaterThan(0);
+            expect(urls.every(url => url.endsWith('.phone.glb'))).toBe(true);
+            expect(urls.some(url => url.includes('/models/lake_'))).toBe(false);
+            for (const slot of ['scenery_conifer_a', 'bench', 'crate', 'barrel', 'iron_lantern']) {
+                expect(urls.some(url => url.includes(`/models/${slot}.`)), slot).toBe(true);
+            }
+            expect(low.dressing.models).toBeGreaterThan(0);
+            lake.setGraphics(graphicsPreset('ultra'), 'ultra');
+            await lake.modelsSettled();
+            const ultra = lake.graphicsState();
+            expect(ultra.models.tier).toBe('high');
+            expect(ultra.models.files.some(file => file.tier === 'high')).toBe(true);
+            expect(ultra.scenery).toBeGreaterThan(low.scenery);
+        } finally {
+            lake.dispose();
+        }
+        // Every file the library parsed is freed: the phone tier's once swapped away, the rest with the lake.
+        expect(freed.length).toBeGreaterThan(0);
+        expect(freed.every(spy => spy.mock.calls.length > 0)).toBe(true);
     });
 
     it('holds the fps cap: an early frame is neither drawn nor rendered, and the bench counts drawn frames', async () => {

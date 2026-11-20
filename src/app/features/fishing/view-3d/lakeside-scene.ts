@@ -21,6 +21,9 @@ import { aimBillboardRim, PmdBillboard, type BillboardView } from '../../../shar
 import { PmdSpriteSheets, type PmdSpriteSheetsOptions } from '../../../shared/lib/three/pmd-sprite-sheets';
 import { orbitPosition } from '../../../shared/lib/three/orbit-placement';
 import { createStageRenderer, ThreeStage, webglGpuRenderer } from '../../../shared/lib/three/three-stage';
+import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../shared/lib/three/pmd-model-library';
+import { lakeLayout, lakeProps, landHeight } from './lake-layout';
+import { LakesideDressing, type LakeDressingCounts, type LakePlaceholders } from './lakeside-dressing';
 import { type LakeBench, summariseBench } from './lake-bench';
 import { lakePaletteLeg, lakeStarWeight, stepNightBlend, type LakePaletteStop, type LakeTwilight } from './lake-time';
 import type { OrbitPose } from '../../../shared/lib/three/pmd-orbit-camera';
@@ -115,6 +118,14 @@ export interface LakesideSceneOptions {
     readonly onTacklePose?: (pose: TacklePose) => void;
     /** `AssetService.getAssetUrl`: where the leader's sprite sheet comes from. */
     readonly resolveAssetUrl: (rel: string) => string;
+    /**
+     * The model library's wiring past the asset URL, as the camp's view
+     * passes it: `onTimeout` (the connection banner's), the tier manifest
+     * and the prefetched bytes (`ModelPrefetchService`), the dev and e2e
+     * preview registry, and a spec's fetch and parser. The library is the
+     * lake's, fetching at the preset's model tier, disposed with it.
+     */
+    readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl' | 'tier' | 'textureSupport'>;
     /** Seams for specs: a headless renderer, and the sheets' fetchers. The defaults are the browser's. */
     readonly createRenderer?: (canvas: HTMLCanvasElement) => THREE.WebGLRenderer;
     readonly spriteSheets?: Omit<PmdSpriteSheetsOptions, 'resolveUrl'>;
@@ -196,12 +207,6 @@ function withRenderLists(renderer: THREE.WebGLRenderer): THREE.WebGLRenderer {
 export interface LakeGraphicsChoice {
     readonly settings: GraphicsSettings;
     readonly preset: GraphicsPreset | null;
-}
-
-/** One scattered instanced mesh of the near shore, and how many instances it was built with. */
-interface SceneryMesh {
-    readonly mesh: THREE.InstancedMesh;
-    readonly full: number;
 }
 
 const START_POSE: Readonly<OrbitPose> = {
@@ -318,16 +323,6 @@ function waterGeometry(segments: number): THREE.PlaneGeometry {
     return geo;
 }
 
-/** Height of the land at (x, z): the beach slope, then rolling inland. */
-function landHeight(x: number, z: number): number {
-    const s = z - shoreZ(x);
-    const inland = THREE.MathUtils.smoothstep(s, 8, 40);
-    return (
-        THREE.MathUtils.clamp(s * 0.22, -1, 0.45) +
-        inland * (0.8 * Math.sin(x * 0.05) + 0.6 * Math.sin(z * 0.09 + x * 0.02) + 0.9)
-    );
-}
-
 export class LakesideScene {
     readonly camera: THREE.PerspectiveCamera;
     private readonly stage: ThreeStage<LakeWater>;
@@ -353,8 +348,14 @@ export class LakesideScene {
     private frameSkipped = false;
     /** The seconds of the frames the cap skipped, handed to the next one it draws. */
     private skippedSec = 0;
-    /** The near shore's reeds, rocks and trees, thinned by the row's density. */
-    private readonly scenery: SceneryMesh[] = [];
+    /**
+     * The near scenery (doc 44 §13): the jetty, the shore, the bank and the
+     * fisher's things, each its model once in and its procedural piece (or
+     * nothing) until then, the scatter thinned by the row's density.
+     */
+    private readonly dressing: LakesideDressing;
+    /** Where the dressing's models come from, at the preset's model tier. */
+    private readonly models: PmdModelLibrary;
 
     /** The four stops of the sky lerp (§7), by name. */
     private readonly stops: Record<LakePaletteStop, LivePalette> = {
@@ -436,7 +437,9 @@ export class LakesideScene {
                 this.gateRender(options.createRenderer ? withRenderLists(options.createRenderer(next)) : createStageRenderer(next)),
         });
         // The context exists from here: a throw while the lake is built
-        // would leave the view no scene to dispose, so free it first.
+        // would leave the view no scene to dispose, so free it first, and
+        // the models and the dressing if they were made.
+        const built: { dispose(): void }[] = [];
         try {
             // The stage draws in sRGB; the lake is pixels in, pixels out (doc 44 §5.3, above).
             this.stage.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -448,6 +451,14 @@ export class LakesideScene {
                 this.settings = choice.settings;
                 this.detail = lakeGraphics(choice.settings, choice.preset);
             }
+            // A tiered model is fetched at the preset's tier; `setGraphics` swaps it live.
+            this.models = new PmdModelLibrary({
+                ...options.models,
+                tier: this.settings.modelTier,
+                textureSupport: this.stage.renderer,
+                resolveUrl: options.resolveAssetUrl,
+            });
+            built.push(this.models);
 
             this.sprites = new PmdSpriteSheets({ ...options.spriteSheets, resolveUrl: options.resolveAssetUrl });
             this.spriteView = {
@@ -529,9 +540,9 @@ export class LakesideScene {
             this.scene.add(this.hemi, this.sun);
             this.scene.fog = new THREE.Fog(0xffffff, 60, 190);
             this.scene.add(this.buildLand());
-            this.buildJetty();
-            this.buildShore();
-            this.buildScenery();
+            this.dressing = new LakesideDressing(lakeLayout(), this.models, this.buildPlaceholders());
+            built.unshift(this.dressing);
+            this.scene.add(this.dressing.group);
             this.buildFarBank();
             this.tackle = new LakesideTackle({ reducedMotion: this.reducedMotion });
             this.reportedTacklePose = this.tackle.pose;
@@ -544,6 +555,7 @@ export class LakesideScene {
             this.placeCamera(START_POSE);
             void this.loadWildlife();
         } catch (error) {
+            for (const part of built) part.dispose();
             this.stage.dispose();
             throw error;
         }
@@ -680,11 +692,12 @@ export class LakesideScene {
      * Settings → Video's row (#3531), applied live, `preset` naming it (null
      * for Custom): the water (`lakeGraphics`: Light at Low and on a
      * software rasterizer, one shader recompile on a change), the share of
-     * the near shore's reeds, rocks and trees drawn, the fog's reach, and the
-     * pixel ratio (the row's render scale).
+     * the near shore's scenery drawn, the models' tier, the fog's reach, and
+     * the pixel ratio (the row's render scale).
      */
     setGraphics(settings: GraphicsSettings, preset: GraphicsPreset | null): void {
         if (this.disposed) return;
+        const tierChanged = settings.modelTier !== this.settings.modelTier;
         this.settings = settings;
         const detail = lakeGraphics(settings, preset);
         const before = this.detail;
@@ -696,6 +709,13 @@ export class LakesideScene {
             this.water.material.needsUpdate = true;
         }
         this.applyScenery();
+        if (tierChanged) {
+            // Each model stays until its file at the new tier is in; then the old tier's files go.
+            this.models.setTier(settings.modelTier);
+            void this.dressing.reloadModels().then(() => {
+                if (!this.disposed) this.models.releaseUnused(this.dressing.modelObjects());
+            });
+        }
         if (detail.fogFarMax !== before.fogFarMax) this.applyPalette();
         this.stage.setQuality(detail.water);
         this.stage.refit();
@@ -713,19 +733,30 @@ export class LakesideScene {
     graphicsState(): {
         readonly water: LakeWater;
         readonly waterSegments: number;
+        /** Near-scenery pieces drawn: as models, placeholders, or a lake slot still waiting for its file. */
         readonly scenery: number;
+        readonly dressing: LakeDressingCounts;
+        readonly models: PmdModelLibraryStats;
         readonly fogFar: number;
         readonly renderScale: number;
         readonly limits: GraphicsLimits;
     } {
+        const dressing = this.dressing.counts();
         return {
             water: this.detail.water,
             waterSegments: this.detail.waterSegments,
-            scenery: this.scenery.reduce((n, entry) => n + entry.mesh.count, 0),
+            scenery: dressing.shown,
+            dressing,
+            models: this.models.stats(),
             fogFar: (this.scene.fog as THREE.Fog | null)?.far ?? 0,
             renderScale: this.settings.renderScale,
             limits: this.limits,
         };
+    }
+
+    /** Resolves once every model the dressing asked for has answered (loaded, or stays its placeholder): for the probe. */
+    modelsSettled(): Promise<void> {
+        return this.dressing.settled();
     }
 
     /** Start drawing (the stage's rAF loop). */
@@ -774,6 +805,9 @@ export class LakesideScene {
         this.clearCatch();
         this.tackle.dispose();
         this.sprites.dispose();
+        // The dressing's instances and placeholders, then the models' files.
+        this.dressing.dispose();
+        this.models.dispose();
         for (const tex of Object.values(this.textures)) tex.texture.dispose();
         const geometries = new Set<THREE.BufferGeometry>();
         const materials = new Set<THREE.Material>();
@@ -791,7 +825,6 @@ export class LakesideScene {
             }
             m.dispose();
         }
-        this.scenery.length = 0;
         this.stage.dispose();
     }
 
@@ -946,7 +979,7 @@ export class LakesideScene {
      */
     private applyScenery(): void {
         const share = this.detail.sceneryShare;
-        for (const { mesh, full } of this.scenery) mesh.count = lakeSceneryCount(full, share);
+        this.dressing.applyShare(full => lakeSceneryCount(full, share));
     }
 
     private applyPalette(): void {
@@ -1058,139 +1091,91 @@ export class LakesideScene {
     }
 
     /**
-     * The deck the leader stands at the end of: cross-laid planks on two
-     * stringers, three pairs of posts, all textured in the same wood ramp.
+     * The procedural pieces the dressing's slots stand until their models
+     * are in (doc 44 §13), each built as it always was, at its own size, so
+     * the lake looks as it did while a file is missing: the jetty
+     * (`lake_jetty`), the reed clump (both reed slots), the three rocks
+     * (`lake_pebbles`) and the three trees (one conifer slot a size). Each is
+     * built at its piece's origin; the dressing draws it once per piece.
      */
-    private buildJetty(): void {
-        const { planks, bark } = this.textures;
-        const deckMat = pixelLambert(planks);
-        const woodMat = pixelLambert(bark);
-        const deckGeo = new THREE.BoxGeometry(1.6, 0.12, 7.5);
-        deckGeo.translate(0, 0.39, 0.25);
-        // Offset so the deck's left edge is the texture's first column: the
-        // nails land near both edges rather than down the middle.
-        worldBoxUv(deckGeo, planks, { x: 0.8 });
-        this.scene.add(new THREE.Mesh(deckGeo, deckMat));
-        for (const x of [-0.7, 0.7]) {
-            const stringer = new THREE.BoxGeometry(0.12, 0.16, 7.4);
-            stringer.translate(x, 0.25, 0.25);
-            worldBoxUv(stringer, bark);
-            this.scene.add(new THREE.Mesh(stringer, woodMat));
-        }
-        for (const z of [-3.4, -1, 1.4]) {
-            for (const x of [-0.72, 0.72]) {
-                const post = new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6);
-                post.translate(x, -0.35, z);
-                worldBoxUv(post, bark);
-                this.scene.add(new THREE.Mesh(post, woodMat));
-            }
-        }
-    }
+    private buildPlaceholders(): LakePlaceholders {
+        const { planks, bark, reeds, rock, leaves } = this.textures;
+        const d = F.dressing;
+        const placeholders: Record<string, THREE.Object3D> = { jetty: this.buildJetty(planks, bark) };
 
-    /**
-     * The water's edge: reed clumps along the near shore (two crossed,
-     * alpha-tested cards each) and rocks on the beach and in the shallows,
-     * kept clear of the jetty and the leader's view of the bobber.
-     */
-    private buildShore(): void {
-        const rand = mulberry32(F.sceneryScatterSeed + 1);
-        const { reeds, rock } = this.textures;
-        const a = F.art;
-
+        // A reed clump: two crossed, alpha-tested cards, one draw.
         const card = new THREE.PlaneGeometry(1, 2);
         card.translate(0, 1, 0);
         const crossed = card.clone().rotateY(Math.PI / 2);
         const clumpGeo = mergeCards([card, crossed]);
         card.dispose();
         crossed.dispose();
-        const reedMesh = new THREE.InstancedMesh(
-            clumpGeo,
-            pixelLambert(reeds, { alphaTest: 0.5, side: THREE.DoubleSide }),
-            a.reedClumps,
-        );
-        const m = new THREE.Matrix4();
-        const q = new THREE.Quaternion();
-        const up = new THREE.Vector3(0, 1, 0);
-        const at = new THREE.Vector3();
-        const one = new THREE.Vector3(1, 1, 1);
-        for (let i = 0; i < a.reedClumps; i++) {
-            let x = 0;
-            do x = (rand() - 0.5) * 90;
-            while (Math.abs(x) < 2.2);
-            // Standing in the shallows, just off the waterline.
-            const z = shoreZ(x) - 0.2 - rand() * 0.9;
-            q.setFromAxisAngle(up, rand() * Math.PI);
-            m.compose(at.set(x, -0.25, z), q, one);
-            reedMesh.setMatrixAt(i, m);
-        }
-        this.scene.add(reedMesh);
-        this.scenery.push({ mesh: reedMesh, full: a.reedClumps });
+        placeholders['reeds'] = new THREE.Mesh(clumpGeo, pixelLambert(reeds, { alphaTest: 0.5, side: THREE.DoubleSide }));
 
-        // Three sizes, never scaled, so every rock keeps 16 texels to the unit.
+        // Three rock sizes, never scaled, so every rock keeps 16 texels to the unit.
         const rockMat = pixelLambert(rock, { flatShading: true });
-        const sizes = [0.28, 0.45, 0.75];
-        for (let k = 0; k < sizes.length; k++) {
-            const geo = new THREE.IcosahedronGeometry(sizes[k], 0);
+        d.rockSizes.forEach((size, k) => {
+            const geo = new THREE.IcosahedronGeometry(size, 0);
             geo.scale(1, 0.6, 1);
             worldBoxUv(geo, rock);
-            const n = Math.ceil(a.rockCount / sizes.length);
-            const rocks = new THREE.InstancedMesh(geo, rockMat, n);
-            for (let i = 0; i < n; i++) {
-                let x = 0;
-                do x = (rand() - 0.5) * 70;
-                while (Math.abs(x) < 1.8);
-                const z = shoreZ(x) - 0.6 + rand() * 3.2;
-                q.setFromAxisAngle(up, rand() * Math.PI * 2);
-                m.compose(at.set(x, Math.max(landHeight(x, z), -0.15) - sizes[k] * 0.1, z), q, one);
-                rocks.setMatrixAt(i, m);
-            }
-            this.scene.add(rocks);
-            this.scenery.push({ mesh: rocks, full: n });
-        }
-    }
+            placeholders[`rock:${k}`] = new THREE.Mesh(geo, rockMat);
+        });
 
-    /**
-     * Trees on the near bank: pixel-textured crowns and trunks in three
-     * fixed sizes (never scaled, so the texel density holds), clear of the
-     * jetty's end of the beach.
-     */
-    private buildScenery(): void {
-        const rand = mulberry32(F.sceneryScatterSeed);
-        const { leaves, bark } = this.textures;
+        // Pixel-textured crowns and trunks in three fixed sizes (never scaled,
+        // so the texel density holds), standing on the piece's ground.
         const crownMat = pixelLambert(leaves, { flatShading: true });
         const trunkMat = pixelLambert(bark);
-        const sizes = [0.85, 1.15, 1.5];
-        const perSize = Math.ceil(F.treeCount / sizes.length);
-        const m = new THREE.Matrix4();
-        const q = new THREE.Quaternion();
-        const up = new THREE.Vector3(0, 1, 0);
-        const at = new THREE.Vector3();
-        const one = new THREE.Vector3(1, 1, 1);
-        for (const s of sizes) {
+        d.treeSizes.forEach((s, k) => {
             const crownGeo = new THREE.ConeGeometry(1.1 * s, 3.2 * s, 7);
             worldBoxUv(crownGeo, leaves);
             const trunkGeo = new THREE.CylinderGeometry(0.16 * s, 0.2 * s, s, 5);
             worldBoxUv(trunkGeo, bark);
-            const crowns = new THREE.InstancedMesh(crownGeo, crownMat, perSize);
-            const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, perSize);
-            for (let i = 0; i < perSize; i++) {
-                let x = 0;
-                let z = 0;
-                // Keep the jetty's end of the beach clear.
-                do {
-                    x = (rand() - 0.5) * 140;
-                    z = shoreZ(x) + 7 + rand() * 45;
-                } while (Math.abs(x) < 5 && z < 16);
-                const ground = landHeight(x, z);
-                q.setFromAxisAngle(up, rand() * Math.PI * 2);
-                m.compose(at.set(x, ground + 0.5 * s, z), q, one);
-                trunks.setMatrixAt(i, m);
-                m.compose(at.set(x, ground + 2.6 * s, z), q, one);
-                crowns.setMatrixAt(i, m);
-            }
-            this.scene.add(crowns, trunks);
-            this.scenery.push({ mesh: crowns, full: perSize }, { mesh: trunks, full: perSize });
+            const tree = new THREE.Group();
+            const crown = new THREE.Mesh(crownGeo, crownMat);
+            crown.position.y = 2.6 * s;
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 0.5 * s;
+            tree.add(crown, trunk);
+            placeholders[`tree:${k}`] = tree;
+        });
+        return placeholders;
+    }
+
+    /**
+     * The deck the leader stands at the end of: cross-laid planks on two
+     * stringers, three pairs of posts, all textured in the same wood ramp,
+     * laid out in the world as it always was and shifted onto the jetty
+     * slot's piece (`lake_jetty` in `FISHING_3D.dressing.props`).
+     */
+    private buildJetty(planks: LakeTextures['planks'], bark: LakeTextures['bark']): THREE.Object3D {
+        const deckMat = pixelLambert(planks);
+        const woodMat = pixelLambert(bark);
+        const jetty = new THREE.Group();
+        const deckGeo = new THREE.BoxGeometry(1.6, 0.12, 7.5);
+        deckGeo.translate(0, 0.39, 0.25);
+        // Offset so the deck's left edge is the texture's first column: the
+        // nails land near both edges rather than down the middle.
+        worldBoxUv(deckGeo, planks, { x: 0.8 });
+        jetty.add(new THREE.Mesh(deckGeo, deckMat));
+        for (const x of [-0.7, 0.7]) {
+            const stringer = new THREE.BoxGeometry(0.12, 0.16, 7.4);
+            stringer.translate(x, 0.25, 0.25);
+            worldBoxUv(stringer, bark);
+            jetty.add(new THREE.Mesh(stringer, woodMat));
         }
+        for (const z of [-3.4, -1, 1.4]) {
+            for (const x of [-0.72, 0.72]) {
+                const post = new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6);
+                post.translate(x, -0.35, z);
+                worldBoxUv(post, bark);
+                jetty.add(new THREE.Mesh(post, woodMat));
+            }
+        }
+        // The pieces are world-placed (their texels line up across the deck);
+        // the jetty's piece puts them back where they were.
+        const piece = lakeProps().find(p => p.slot === 'lake_jetty');
+        if (piece) for (const part of jetty.children) part.position.set(-piece.x, -piece.y, -piece.z);
+        return jetty;
     }
 
     /**
