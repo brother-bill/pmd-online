@@ -163,9 +163,9 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.isOpen()).toBe(true);
     });
 
-    it.each(['save-data', 'no-webgl'] as const)('stays in 2D when the device says %s, and the toggle is inert', block => {
+    it('stays in 2D on a device without WebGL2, and the toggle is inert', () => {
         localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
-        const { walk, preference, flush } = setup({ block });
+        const { walk, preference, flush } = setup({ block: 'no-webgl' });
         walk.attachSource(source());
         flush();
         expect(walk.isOpen()).toBe(false);

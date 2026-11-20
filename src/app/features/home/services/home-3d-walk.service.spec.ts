@@ -49,9 +49,9 @@ describe('Home3dWalkService', () => {
         expect(walk.isOpen()).toBe(false);
     });
 
-    it.each(['save-data', 'no-webgl'] as const)('stays in 2D when the device says %s', block => {
+    it('stays in 2D on a device without WebGL2', () => {
         localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '3d');
-        const { walk, preference, flush } = setup(block);
+        const { walk, preference, flush } = setup('no-webgl');
         walk.enterRoom();
         flush();
         walk.toggle();

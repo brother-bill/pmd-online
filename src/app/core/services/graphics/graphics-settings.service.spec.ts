@@ -3,7 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../../shared/lib/graphics/graphics-settings';
-import { GraphicsSettingsService } from './graphics-settings.service';
+import { GraphicsAutoRun } from './graphics-auto-run';
+import { GRAPHICS_REDUCED_DATA, GraphicsSettingsService } from './graphics-settings.service';
 
 /**
  * Settings → Video's store (#3531): the row a 3D view draws at, kept per
@@ -13,17 +14,20 @@ import { GraphicsSettingsService } from './graphics-settings.service';
 
 const KEY = 'pmd:graphics';
 
-function make(phone = false): GraphicsSettingsService {
+function make(phone = false, reducedData = false): GraphicsSettingsService {
     TestBed.configureTestingModule({
-        providers: [{ provide: MediaMatcher, useValue: { matchMedia: () => ({ matches: phone }) } }],
+        providers: [
+            { provide: MediaMatcher, useValue: { matchMedia: () => ({ matches: phone }) } },
+            { provide: GRAPHICS_REDUCED_DATA, useValue: () => reducedData },
+        ],
     });
     return TestBed.inject(GraphicsSettingsService);
 }
 
 /** A second visit: a fresh service reading what the first one stored. */
-function reopen(phone = false): GraphicsSettingsService {
+function reopen(phone = false, reducedData = false): GraphicsSettingsService {
     TestBed.resetTestingModule();
-    return make(phone);
+    return make(phone, reducedData);
 }
 
 const stored = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, unknown> | null;
@@ -133,6 +137,59 @@ describe('GraphicsSettingsService', () => {
             const next = reopen();
             expect(next.autoVerdict()).toEqual({ preset: 'high', probed: true });
             expect(next.autoWanted()).toBe(false);
+        });
+
+        describe('while the browser asks to save data (owner, 2026-11-19)', () => {
+            it('stands at Low, the phone model tier and 512 textures, before any verdict', () => {
+                const service = make(false, true);
+                expect(service.mode()).toBe('auto');
+                expect(service.preset()).toBe('low');
+                expect(service.settings()).toEqual(graphicsPreset('low'));
+                expect(service.settings()).toMatchObject({ modelTier: 'phone', textureSize: 512 });
+                expect(service.autoWanted()).toBe(false);
+            });
+
+            it('never climbs above Low from the fps probe, and records no verdict for it', () => {
+                const service = make(false, true);
+                const run = new GraphicsAutoRun(service, () => undefined);
+                run.begin(rtx.gpu);
+                // A fast desktop: 120 fps across the probe's whole window and well past it.
+                for (let frame = 0; frame <= 200; frame++) run.frame(frame * (1000 / 120));
+                run.stop();
+                expect(service.preset()).toBe('low');
+                expect(service.autoVerdict()).toBeNull();
+                // Called directly, the store refuses too.
+                service.recordAutoGuess(rtx);
+                service.recordAutoProbe(120, rtx);
+                expect(service.autoVerdict()).toBeNull();
+                expect(service.preset()).toBe('low');
+                expect(service.autoStepDown()).toBeNull();
+            });
+
+            it('caps a stored verdict at Low and keeps it for when the browser stops asking', () => {
+                make().recordAutoProbe(120, rtx);
+                const saving = reopen(false, true);
+                expect(saving.autoVerdict()).toEqual({ preset: 'ultra', probed: true });
+                expect(saving.preset()).toBe('low');
+                expect(reopen().preset()).toBe('ultra');
+            });
+
+            it('keeps the software row below Low', () => {
+                const service = make(false, true);
+                service.noteSoftwareRenderer(service.device('Google SwiftShader'));
+                expect(service.preset()).toBe('software');
+            });
+
+            it('leaves a preset or a Custom row the player chose alone', () => {
+                const service = make(false, true);
+                service.setMode('ultra');
+                expect(service.settings()).toEqual(graphicsPreset('ultra'));
+                expect(reopen(false, true).preset()).toBe('ultra');
+                const custom = reopen(false, true);
+                custom.setControl('foliageDensity', 0.5);
+                expect(custom.preset()).toBeNull();
+                expect(custom.settings()).toEqual({ ...graphicsPreset('ultra'), foliageDensity: 0.5 });
+            });
         });
 
         it('records nothing while a preset is chosen', () => {

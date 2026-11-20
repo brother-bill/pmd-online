@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { COLOSSEUM_RENDERER_STORAGE_KEY } from '../config/colosseum-3d.config';
 import { COLOSSEUM_3D_AVAILABLE, Colosseum3dViewService, type Colosseum3dSource } from './colosseum-3d-view.service';
@@ -117,5 +117,22 @@ describe('Colosseum3dViewService', () => {
         first();
         TestBed.tick();
         expect(view.isOpen()).toBe(true);
+    });
+
+    describe('the device gate', () => {
+        afterEach(() => {
+            vi.unstubAllGlobals();
+            vi.restoreAllMocks();
+        });
+
+        it('stays off under save-data on a capable device: the Colosseum is an optional view', () => {
+            const gl = { MAX_TEXTURE_SIZE: 0x0d33, getParameter: () => 4096, getExtension: () => null };
+            vi.stubGlobal('WebGL2RenderingContext', class {});
+            vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(gl as never);
+            const available = TestBed.inject(COLOSSEUM_3D_AVAILABLE);
+            expect(available()).toBe(true);
+            vi.stubGlobal('navigator', { ...navigator, connection: { saveData: true } });
+            expect(available()).toBe(false);
+        });
     });
 });

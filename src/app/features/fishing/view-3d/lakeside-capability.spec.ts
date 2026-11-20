@@ -28,4 +28,12 @@ describe('Lakeside capability gate (doc 44 §8.4)', () => {
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(gl as never);
         expect(lakesideAvailable()).toBe(true);
     });
+
+    it('stays off on a capable device whose browser asks to save data', () => {
+        const gl = { MAX_TEXTURE_SIZE: 0x0d33, getParameter: () => 4096, getExtension: () => null };
+        vi.stubGlobal('WebGL2RenderingContext', class {});
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(gl as never);
+        vi.stubGlobal('navigator', { ...navigator, connection: { saveData: true } });
+        expect(lakesideAvailable()).toBe(false);
+    });
 });

@@ -2956,7 +2956,6 @@
                     "recentre": "Centrar"
                 },
                 "view-3d-off": {
-                    "save-data": "La vista 3D está desactivada porque este navegador pidió ahorrar datos.",
                     "no-webgl": "La vista 3D necesita WebGL 2, y este dispositivo no lo ofrece."
                 },
                 "controls-hint": "Pulsa {{key}} para ver los controles.",

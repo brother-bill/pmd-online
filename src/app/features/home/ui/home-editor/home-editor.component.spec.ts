@@ -1533,11 +1533,6 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         expect(legendOf(ui.root).some(entry => entry.includes('view-3d'))).toBe(false);
     });
 
-    it('says so when the browser asked to save data', async () => {
-        const ui = await setup3d({ block: 'save-data' });
-        expect(ui.root.querySelector('.view-reason')?.textContent?.trim()).toBe('story.home.editor.view-3d-off.save-data');
-    });
-
     it('asks the device once per editor visit, not per change detection', async () => {
         const ui = await setup3d();
         ui.fixture.detectChanges();

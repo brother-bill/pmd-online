@@ -4844,7 +4844,6 @@
                     "recentre": "Recenter"
                 },
                 "view-3d-off": {
-                    "save-data": "The 3D view is off because this browser asked to save data.",
                     "no-webgl": "The 3D view needs WebGL 2, which this device does not offer."
                 },
                 "controls-hint": "Press {{key}} for controls.",
