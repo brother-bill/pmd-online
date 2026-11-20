@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { LIB_ICON_NAMES } from '@singularity/ngx-ui';
 import { PIECE_TOOLBAR_ITEMS, PIECE_TOOLBAR_NAME_KEYS, PIECE_TOOLBAR_ORDER } from './piece-toolbar.config';
 import type { PieceToolbarItemId } from './piece-toolbar.config';
 
@@ -14,12 +15,15 @@ function lookup(pack: Pack, key: string): unknown {
 describe('piece toolbar config (#4474)', () => {
     const ids = Object.keys(PIECE_TOOLBAR_ITEMS) as PieceToolbarItemId[];
 
-    it('every verb has its own Editor icon, named after the verb', () => {
-        const icons = ids.map(id => PIECE_TOOLBAR_ITEMS[id].iconKey);
+    it('every verb has its own icon, a glyph in ngx-ui\'s sprite (never CDN art, never a placeholder)', () => {
+        const icons = ids.map(id => PIECE_TOOLBAR_ITEMS[id].icon);
         expect(new Set(icons).size).toBe(icons.length);
-        for (const icon of icons) expect(icon).toMatch(/^icon\/Editor_[A-Z][A-Za-z]*(_[A-Z][a-z]+)*\.None\.png$/);
-        expect(PIECE_TOOLBAR_ITEMS['place-another'].iconKey).toBe('icon/Editor_Place_Another.None.png');
-        expect(PIECE_TOOLBAR_ITEMS['put-back'].iconKey).toBe('icon/Editor_Put_Back.None.png');
+        const sprite = new Set<string>(LIB_ICON_NAMES);
+        for (const icon of icons) expect(sprite.has(icon), icon).toBe(true);
+        expect(PIECE_TOOLBAR_ITEMS.move.icon).toBe('open_with');
+        expect(PIECE_TOOLBAR_ITEMS.rotate.icon).toBe('rotate_right');
+        expect(PIECE_TOOLBAR_ITEMS.undo.icon).toBe('undo');
+        expect(PIECE_TOOLBAR_ITEMS.close.icon).toBe('close');
     });
 
     it('every label and bar name is a string in all three packs', () => {

@@ -99,8 +99,8 @@ import { Camp3dWalkService } from '../services/camp-3d-walk.service';
 import type { PlotFacts, PlotFrame, PlotLotSignFact, PlotLotSignFrame, PlotSceneSource } from '../services/camp-3d-walk.service';
 import { exitNameOfPromptKey } from '../../../core/scenes/district-kit/district-exit-signs';
 import { HomeEditorStore } from '../services/home-editor.store';
-import { HomePieceToolbarService } from '../services/home-piece-toolbar.service';
-import { roomPointToClient } from '../lib/piece-toolbar-anchor-2d';
+import { HomePieceToolbarService, samePieceToolbarAnchor, type PieceToolbarAnchor } from '../services/home-piece-toolbar.service';
+import { roomBoxToClient } from '../lib/piece-toolbar-anchor-2d';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
 import { Home3dOverlayService, home3dYardHouse } from '../services/home-3d-overlay.service';
@@ -480,7 +480,7 @@ export class PlotScene extends DistrictScene {
     /** Set while this scene is a view that draws the bar (`HomePieceToolbarService.attachView`). */
     private undrawPieceToolbar: (() => void) | null = null;
     /** The anchor this scene last published, so taking it down never clears another view's. */
-    private publishedToolbarAnchor: { x: number; y: number } | null = null;
+    private publishedToolbarAnchor: PieceToolbarAnchor | null = null;
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly home3d = inject(Home3dOverlayService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
@@ -5412,9 +5412,11 @@ export class PlotScene extends DistrictScene {
      * The piece toolbar over the 2D room (#4474 part 3): while the editor
      * is open here (not under the 3D view, which draws its own, and never
      * for a visitor), this scene is a view that draws the bar, and it
-     * publishes where: above the cursor's outline and its label, in client
-     * px, through the camera and the canvas's on-page box. Every frame,
-     * because the camera follows; the service keeps only a change.
+     * publishes where: the box of the cursor's outline and its label, in
+     * client px, through the camera and the canvas's on-page box, so the bar
+     * centres on it and stands above it (below it, at the top of the
+     * view). Every frame, because the camera follows; the service keeps
+     * only a change.
      */
     private syncPieceToolbar(): void {
         const rect = this.cursorRect;
@@ -5430,8 +5432,8 @@ export class PlotScene extends DistrictScene {
         const camera = this.cameras.main;
         const canvas = this.game.canvas?.getBoundingClientRect();
         const anchor = this.pieceToolbar.mode() && camera && canvas
-            ? roomPointToClient(
-                { x: rect.x + rect.width / 2, y: top },
+            ? roomBoxToClient(
+                { left: rect.x, top, right: rect.x + rect.width, bottom: rect.y + rect.height },
                 camera.worldView,
                 { x: camera.x, y: camera.y, width: camera.width, height: camera.height },
                 { width: this.scale.width, height: this.scale.height },
@@ -5449,7 +5451,7 @@ export class PlotScene extends DistrictScene {
         this.undrawPieceToolbar = null;
         const mine = this.publishedToolbarAnchor;
         const now = this.pieceToolbar.anchor();
-        if (mine === null || (now && now.x === mine.x && now.y === mine.y)) this.pieceToolbar.setAnchor(null);
+        if (mine === null || samePieceToolbarAnchor(now, mine)) this.pieceToolbar.setAnchor(null);
         this.publishedToolbarAnchor = null;
     }
 

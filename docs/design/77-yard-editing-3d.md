@@ -270,11 +270,14 @@ and F were sometimes gone in the house.
   action ships on `,` `.` or a right-stick flick
   (`input-bindings.service.spec.ts`).
   _Built 2026-11-20 (the piece toolbar, #4474, §2.4's both surfaces):_ in
-  editor mode the camp view publishes `home3dEditorToolbarAnchor` (the
-  piece's top, or the ghost's while carrying) through
-  `Camp3dScene.yardToCanvas`, as its name chip is placed, in client px into
-  `HomePieceToolbarService`. It takes the anchor down when the bar goes, when the point
-  is behind the lens and when the view goes. The name chip hides while the
+  editor mode the camp view publishes the piece's box on screen (the
+  corners `home3dEditorToolbarAnchor` gives, the ghost's while carrying,
+  each through `Camp3dScene.yardToCanvas` as its name chip is placed, then
+  `home3dScreenBox`), in client px into `HomePieceToolbarService`; the bar
+  centers on it, stands a small gap over its top and flips below its base
+  (owner 2026-11-20: "a small toolbar above the object you clicked"). It
+  takes the anchor down when the bar goes, when every corner is behind the
+  lens and when the view goes. The name chip hides while the
   bar stands. The overlay's `app-home-piece-toolbar` sits outside the view
   switch, so it draws over either view. A tap opens the menu through
   `home3dTap`, as in the room. The anchor code adds a few hundred bytes to

@@ -50,7 +50,7 @@ import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
 import { home3dFurnitureArt, home3dHouseArt, home3dLotSignArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
 import type { Home3dCursorState } from './home-3d-cursor';
-import { home3dEditorCursorState, home3dEditorHighlight, home3dEditorNamedPiece, home3dEditorToolbarAnchor, home3dPieceList } from './home-3d-editor-surface';
+import { home3dClientBox, home3dEditorCursorState, home3dEditorHighlight, home3dEditorNamedPiece, home3dEditorToolbarAnchor, home3dPieceList, home3dScreenBox } from './home-3d-editor-surface';
 import { home3dFrameDistance, home3dVisibleHalfWidth } from './home-3d-frame';
 import {
     HOME_3D_CAMERA_COMMANDS,
@@ -519,8 +519,8 @@ export class Home3dViewComponent {
     /** What the name chip names, empty-handed, and its top (`home3dEditorNamedPiece`). */
     private readonly namedPiece = computed(() => this.walk() ? null : home3dEditorNamedPiece(this.editor));
 
-    /** Where the piece toolbar stands, world units (`home3dEditorToolbarAnchor`); null with no bar. */
-    private readonly toolbarTop = computed(() => this.walk() ? null : home3dEditorToolbarAnchor(this.editor, this.toolbar.mode()));
+    /** Where the piece toolbar stands: its piece's corners, world units (`home3dEditorToolbarAnchor`); null with no bar. */
+    private readonly toolbarCorners = computed(() => this.walk() ? null : home3dEditorToolbarAnchor(this.editor, this.toolbar.mode()));
 
     private readonly lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
     private scene: Home3dScene | null = null;
@@ -1056,19 +1056,22 @@ export class Home3dViewComponent {
     }
 
     /**
-     * The piece toolbar's anchor: the top of its piece, projected as the
-     * name chip's is, in CLIENT px (the bar is drawn outside this view).
-     * The service keeps it only when it moves.
+     * The piece toolbar's anchor: its piece's box on screen, every corner
+     * projected as the name chip's top is (`home3dScreenBox`), in CLIENT px
+     * (the bar is drawn outside this view). The service keeps it only when
+     * it moves, so a still camera costs nothing.
      */
     private updateToolbarAnchor(): void {
-        const top = this.toolbarTop();
+        const corners = this.toolbarCorners();
+        const scene = this.scene;
         const canvas = this.canvas().nativeElement;
-        const at = top && this.scene?.toCanvas(top, canvas.clientWidth, canvas.clientHeight);
-        if (!at) return this.toolbar.setAnchor(null);
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        const box = corners && scene ? home3dScreenBox(corners, point => scene.toCanvas(point, w, h)) : null;
+        if (!box) return this.toolbar.setAnchor(null);
         const rect = canvas.getBoundingClientRect();
         // Canvas px to client px: the surface's zoom is the rect over the layout box.
-        const k = canvas.clientWidth ? rect.width / canvas.clientWidth : 1;
-        this.toolbar.setAnchor({ x: Math.round(rect.left + at.x * k), y: Math.round(rect.top + at.y * k) });
+        this.toolbar.setAnchor(home3dClientBox(box, rect, w ? rect.width / w : 1));
     }
 
     /**

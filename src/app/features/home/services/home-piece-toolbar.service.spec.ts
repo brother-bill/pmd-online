@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HomeEditorStore } from './home-editor.store';
-import { HomePieceToolbarService } from './home-piece-toolbar.service';
+import { HomePieceToolbarService, samePieceToolbarAnchor } from './home-piece-toolbar.service';
 import type { PieceToolbarItemId } from '../config/piece-toolbar.config';
 
 /**
@@ -71,7 +71,7 @@ describe('HomePieceToolbarService (#4474)', () => {
         expect(ids(toolbar)).toEqual(['move', 'rotate', 'put-away', 'place-another', 'undo', 'close']);
         expect(toolbar.items().every(item => !item.disabled)).toBe(true);
         expect(toolbar.items()[0]).toEqual({
-            id: 'move', labelKey: 'story.home.editor.action.lift', iconKey: 'icon/Editor_Move.None.png', disabled: false,
+            id: 'move', labelKey: 'story.home.editor.action.lift', icon: 'open_with', disabled: false,
         });
     });
 
@@ -154,14 +154,28 @@ describe('HomePieceToolbarService (#4474)', () => {
         expect(toolbar.focusRequest()).toBe(before + 2);
     });
 
-    it('publishes the anchor the views hand in, only while there is a bar', () => {
+    it('publishes the anchor box the views hand in, only while there is a bar', () => {
         const { store, toolbar } = setup();
-        toolbar.setAnchor({ x: 120, y: 48 });
+        const box = { left: 100, top: 48, right: 140, bottom: 96 };
+        toolbar.setAnchor(box);
         expect(toolbar.anchor()).toBeNull();
         selected(store);
-        expect(toolbar.anchor()).toEqual({ x: 120, y: 48 });
+        expect(toolbar.anchor()).toEqual(box);
         toolbar.setAnchor(null);
         expect(toolbar.anchor()).toBeNull();
+    });
+
+    it('keeps the anchor it has when a view publishes the same box again (no signal churn per frame)', () => {
+        const { store, toolbar } = setup();
+        selected(store);
+        toolbar.setAnchor({ left: 1, top: 2, right: 3, bottom: 4 });
+        const first = toolbar.anchor();
+        toolbar.setAnchor({ left: 1, top: 2, right: 3, bottom: 4 });
+        expect(toolbar.anchor()).toBe(first);
+        toolbar.setAnchor({ left: 1, top: 2, right: 3, bottom: 5 });
+        expect(toolbar.anchor()).not.toBe(first);
+        expect(samePieceToolbarAnchor(null, null)).toBe(true);
+        expect(samePieceToolbarAnchor(first, null)).toBe(false);
     });
 
     it('is drawable while a view that draws it is up, and the menu is shown only then', () => {

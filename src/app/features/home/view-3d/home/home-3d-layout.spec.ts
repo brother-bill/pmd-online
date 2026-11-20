@@ -23,6 +23,8 @@ import {
     home3dPickCell,
     home3dPiecesOn,
     home3dPiece,
+    home3dPieceCorners,
+    home3dPieceTop,
     home3dPieces,
     home3dShell,
     home3dYardShell,
@@ -30,6 +32,7 @@ import {
     type Home3dBoxFace,
     type Home3dCard,
     type Home3dDefLookup,
+    type Home3dPiece,
 } from './home-3d-layout';
 
 /**
@@ -775,5 +778,51 @@ describe('home 3D on float anchors and true headings (doc 73 H3)', () => {
         expect(cursor.cells).toEqual({ x: 2.5, y: 2.5, w: 1.375, h: 1.375 });
         expect(home3dPiecesOn(r, { x: 3, y: 3, w: 1, h: 1 }).has('free-1')).toBe(true);
         expect(home3dPiecesOn(r, { x: 4, y: 3, w: 1, h: 1 }).has('free-1')).toBe(false);
+    });
+});
+
+describe('home3dPieceCorners (the piece toolbar\'s box, #4474)', () => {
+    const base = { instanceId: 'p', furnitureId: 'p', sheet: null, animated: false, flipX: false, tint: 0, w: 2, h: 3 };
+    const span = (piece: Home3dPiece, axis: 'x' | 'y' | 'z') => {
+        const values = home3dPieceCorners(piece).map(c => c[axis]);
+        return [Math.min(...values), Math.max(...values)];
+    };
+
+    it('a card is its picture upright on its bottom-centre, topped where the name chip stands', () => {
+        const card = { ...base, kind: 'card', x: 5, y: 0.5, z: 4, surface: false, shadow: null } as Home3dPiece;
+        expect(home3dPieceCorners(card)).toHaveLength(4);
+        expect(span(card, 'x')).toEqual([4, 6]);
+        expect(span(card, 'y')).toEqual([0.5, 3.5]);
+        expect(span(card, 'z')).toEqual([4, 4]);
+        expect(span(card, 'y')[1]).toBe(home3dPieceTop(card).y);
+    });
+
+    it('a box is its eight corners, turned with its heading about its pivot', () => {
+        const box = {
+            ...base, kind: 'box', x: 5, y: 0, z: 4, depth: 1, height: 1.5, rot: 0, heading: 0,
+            cut: { top: 6, bottom: 20 }, shadow: null,
+        } as Home3dPiece;
+        expect(home3dPieceCorners(box)).toHaveLength(8);
+        expect(span(box, 'x')).toEqual([4, 6]);
+        expect(span(box, 'y')).toEqual([0, 1.5]);
+        expect(span(box, 'z')).toEqual([3.5, 4.5]);
+        // A quarter turn swaps its width and depth on the plan.
+        const turned = { ...box, rot: 1, heading: 90 } as Home3dPiece;
+        const [x0, x1] = span(turned, 'x');
+        const [z0, z1] = span(turned, 'z');
+        expect(x1 - x0).toBeCloseTo(1);
+        expect(z1 - z0).toBeCloseTo(2);
+        expect((x0 + x1) / 2).toBeCloseTo(5);
+    });
+
+    it('a wall decal is its rectangle on the wall, a floor decal its rectangle on the floor', () => {
+        const wall = { ...base, kind: 'wall', x: 5, y: 2, z: -1 } as Home3dPiece;
+        expect(span(wall, 'x')).toEqual([4, 6]);
+        expect(span(wall, 'y')).toEqual([0.5, 3.5]);
+        expect(span(wall, 'z')).toEqual([-1, -1]);
+        const floor = { ...base, kind: 'floor', x: 5, y: 0.01, z: 4 } as Home3dPiece;
+        expect(span(floor, 'x')).toEqual([4, 6]);
+        expect(span(floor, 'y')).toEqual([0.01, 0.01]);
+        expect(span(floor, 'z')).toEqual([2.5, 5.5]);
     });
 });

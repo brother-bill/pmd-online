@@ -188,7 +188,7 @@ function showPane(fixture: ComponentFixture<HomeEditorComponent>, pane: ViewPane
 function drawBar(ui: { fixture: ComponentFixture<HomeEditorComponent> }) {
     const bar = TestBed.inject(HomePieceToolbarService);
     bar.attachView();
-    bar.setAnchor({ x: 120, y: 80 });
+    bar.setAnchor({ left: 100, top: 80, right: 140, bottom: 120 });
     ui.fixture.detectChanges();
     return bar;
 }

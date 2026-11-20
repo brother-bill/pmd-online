@@ -333,10 +333,10 @@ describe('The home in 3D — full view', () => {
 
     it('draws the piece toolbar over the room, clamped in the room less the docked palette, and hands the room focus back as it goes (#4474)', async () => {
         const mode = signal<PieceToolbarMode | null>('selected');
-        const close: PieceToolbarItem = { id: 'close', labelKey: 'story.home.editor.action.close', iconKey: 'icon/Editor_Close.None.png', disabled: false };
+        const close: PieceToolbarItem = { id: 'close', labelKey: 'story.home.editor.action.close', icon: 'close', disabled: false };
         const toolbar = {
             mode,
-            anchor: computed(() => (mode() ? { x: 40, y: 40 } : null)),
+            anchor: computed(() => (mode() ? { left: 30, top: 40, right: 50, bottom: 70 } : null)),
             items: computed(() => (mode() ? [close] : [])),
             name: computed(() => (mode() ? { key: 'story.home.editor.toolbar.selected' } : null)),
             focusRequest: signal(0),
