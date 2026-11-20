@@ -16,10 +16,10 @@ import type { StoryScript } from '../lib/story-script';
  *   copying it (`story-script-catalog.ts`), the Jirachi's Week pattern.
  * - **Light** (`lightScene`): a dawn, dusk or night tint over the live map,
  *   and rain, the Tier 1 staging the bell vignette and Jirachi's Week use.
- * - **Lanterns** (`setLanterns`, and `floatLanterns` over it): paper
- *   lanterns set on the water, lit from dark, drifting out and bobbing, and
- *   the light they give the place, the festival scene helper (doc 61 §5
- *   item 18, doc 68 A2-4b).
+ * - **Lanterns** (`setLanterns`): paper lanterns set on the water, lit
+ *   from dark, drifting out and bobbing, and the light they give the place,
+ *   the festival scene helper (doc 61 §5 item 18, doc 68 A2-4b, doc 71
+ *   A4-4a).
  * - **Black** (`overBlack`): the screen held black (with a light that can
  *   flare in it) while the dialog box narrates, with a painting of the place
  *   over the black (`backdrop`; scenes call `overBackdrop` in
@@ -364,7 +364,9 @@ export async function overBlack(
  * A lantern on the water: warm paper, lit above the night tint so it reads
  * as light. `blank` is the white paper of a lantern with nothing written on
  * it (Jirachi's and the Partner's, doc 68 A2-4b); `dark` is the paper before
- * its candle is lit; `ink` is the name written on the rest.
+ * its candle is lit; `ink` is the name written on the rest. A `bright` one
+ * (the Partner's full lantern, doc 71 A4-4a) throws a wider, stronger glow
+ * than any other on the water.
  */
 export const LANTERN = {
     color: 0xffc46b,
@@ -374,7 +376,7 @@ export const LANTERN = {
     glow: 0xffe2a8,
     /** Half the paper's width, in world px. */
     radius: 3,
-    /** How far `floatLanterns`' lanterns drift, in world px. */
+    /** How far a lantern set with no `drift` of its own drifts (up the screen), in world px. */
     drift: 26,
     durationMs: 9000,
     /** From dark to lit: the glow blooms from `bloomFrom` of its size over this. */
@@ -386,6 +388,10 @@ export const LANTERN = {
     /** How high a lantern bobs on the water, and how long one bob takes. */
     bobPx: 1.5,
     bobMs: 1100,
+    /** A `bright` lantern's glow: this much wider, and its steady and flicker alphas. */
+    brightGlowScale: 1.8,
+    brightGlowAlpha: 0.6,
+    brightFlickerAlpha: 0.75,
 } as const;
 
 /**
@@ -407,10 +413,12 @@ export const LANTERN_LIGHT = {
 export interface LanternLaunch {
     x: number;
     y: number;
-    /** World px it drifts once lit; `floatLanterns`' default is up the screen. */
+    /** World px it drifts once lit; the default is `LANTERN.drift` up the screen. */
     drift?: { x: number; y: number };
     /** Nothing written on it: white paper, no ink. */
     blank?: boolean;
+    /** The brightest on the water: a wider, stronger glow (`LANTERN.bright*`). */
+    bright?: boolean;
 }
 
 /** One lantern on the water, as a spec or a probe reads it. */
@@ -419,6 +427,7 @@ export interface LanternState {
     setAt: { x: number; y: number };
     restsAt: { x: number; y: number };
     blank: boolean;
+    bright: boolean;
 }
 
 export interface LanternWater {
@@ -504,11 +513,15 @@ export function setLanterns(
         const drift = lantern.drift ?? { x: 0, y: -LANTERN.drift };
         const rest = { x: lantern.x + drift.x, y: lantern.y + drift.y };
         const blank = lantern.blank === true;
-        states.push({ setAt: { x: lantern.x, y: lantern.y }, restsAt: rest, blank });
+        const bright = lantern.bright === true;
+        const glowAlpha = bright ? LANTERN.brightGlowAlpha : LANTERN.glowAlpha;
+        const flickerAlpha = bright ? LANTERN.brightFlickerAlpha : LANTERN.flickerAlpha;
+        states.push({ setAt: { x: lantern.x, y: lantern.y }, restsAt: rest, blank, bright });
         const at = still ? rest : { x: lantern.x, y: lantern.y };
         const w = LANTERN.radius * 2;
         const h = LANTERN.radius * 2 + 1;
-        const glow = scene.add.circle(0, 0, LANTERN.radius * 2.6, LANTERN.glow, 1).setAlpha(still ? LANTERN.glowAlpha : 0);
+        const glowRadius = LANTERN.radius * 2.6 * (bright ? LANTERN.brightGlowScale : 1);
+        const glow = scene.add.circle(0, 0, glowRadius, LANTERN.glow, 1).setAlpha(still ? glowAlpha : 0);
         if (!still) glow.setScale(LANTERN.bloomFrom);
         const dark = scene.add.rectangle(0, 0, w, h, LANTERN.dark).setAlpha(0.9);
         const lit = scene.add.rectangle(0, 0, w, h, blank ? LANTERN.blank : LANTERN.color).setAlpha(still ? 0.95 : 0);
@@ -524,7 +537,7 @@ export function setLanterns(
                 resolve();
             };
             pending.add(done);
-            scene.tweens.add({ targets: glow, alpha: LANTERN.glowAlpha, scale: 1, duration: LANTERN.lightMs, delay, ease: 'Sine.easeOut' });
+            scene.tweens.add({ targets: glow, alpha: glowAlpha, scale: 1, duration: LANTERN.lightMs, delay, ease: 'Sine.easeOut' });
             scene.tweens.add({
                 targets: ink ? [lit, ink] : [lit],
                 alpha: 0.95,
@@ -549,7 +562,7 @@ export function setLanterns(
                         repeat: -1,
                         ease: 'Sine.easeInOut',
                     });
-                    scene.tweens.add({ targets: glow, alpha: LANTERN.flickerAlpha, duration: 900 + index * 60, yoyo: true, repeat: -1 });
+                    scene.tweens.add({ targets: glow, alpha: flickerAlpha, duration: 900 + index * 60, yoyo: true, repeat: -1 });
                     done();
                 },
             });
@@ -577,40 +590,4 @@ export function setLanterns(
             pending.clear();
         },
     };
-}
-
-export interface FloatedLanterns {
-    destroy(): void;
-}
-
-/**
- * Float `count` paper lanterns out from `from` (a pier's edge, in world
- * space), fanned across `spreadPx`, drifting `LANTERN.drift` px away and
- * bobbing: `setLanterns` on a fixed lattice, never Math.random, so every
- * screen sees the same pond. Under reduced motion they sit still, lit,
- * where they land.
- */
-export function floatLanterns(
-    scene: Phaser.Scene,
-    from: { x: number; y: number },
-    opts: { count?: number; spreadPx?: number; reducedMotion?: boolean } = {},
-): FloatedLanterns {
-    const count = opts.count ?? 9;
-    const spread = opts.spreadPx ?? 120;
-    const water = setLanterns(scene, {
-        pond: { x: from.x, y: from.y - LANTERN.drift / 2, radiusX: spread / 2 + 24, radiusY: 28 },
-        expected: count,
-        reducedMotion: opts.reducedMotion,
-    });
-    const lanterns: LanternLaunch[] = [];
-    for (let i = 0; i < count; i++) {
-        const t = count === 1 ? 0.5 : i / (count - 1);
-        lanterns.push({
-            x: from.x - spread / 2 + t * spread,
-            y: from.y + ((i * 7) % 5) * 3,
-            drift: { x: (((i * 3) % 5) - 2) * 3, y: -LANTERN.drift - ((i * 5) % 4) * 4 },
-        });
-    }
-    void water.launch(lanterns, { staggerMs: 350 });
-    return { destroy: () => water.destroy() };
 }
