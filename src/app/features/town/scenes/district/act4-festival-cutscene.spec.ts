@@ -5,6 +5,8 @@ import { StoryScript } from '../../../story/lib/story-script';
 import { LANTERN, setLanterns } from '../../../story/scenes/story-staging';
 import { FESTIVAL_HOP } from './act2-festival-cutscene';
 import {
+    ACT4_CELEBI_GLYPH,
+    ACT4_CLOSE_GLYPHS,
     ACT4_FESTIVAL_BANK,
     ACT4_FESTIVAL_LINES,
     ACT4_FESTIVAL_MARKS,
@@ -25,8 +27,8 @@ import type { Act2LandingContext } from './act2-landing-cutscenes';
 /**
  * A4-4a staged: who stands on the bank for which save, whose lantern goes
  * where, the Partner's lighting brightest, the oath along the row, what
- * reduced motion turns off, and that the set comes down in a `finally` even
- * when the box fails. Where the cast stands on the real map is
+ * reduced motion turns off, a glyph over every speaker where their block
+ * opens, and that the set comes down in a `finally` even when the box fails. Where the cast stands on the real map is
  * `landing-cutscene-ground.spec.ts`.
  */
 
@@ -110,9 +112,13 @@ function harness(opts: { still: boolean; failAtSay?: number } = { still: true })
         remove: vi.fn(),
         destroyAll: vi.fn(),
     };
+    /** Every glyph and every line, in the order the scene played them. */
+    const events: ({ emote: { x: number; y: number }; glyph: string } | { line: string })[] = [];
     const director = {
         panTo: vi.fn(async () => undefined),
-        emote: vi.fn(async (_target: unknown, _glyph: string) => undefined),
+        emote: vi.fn(async (target: { x: number; y: number }, glyph: string) => {
+            events.push({ emote: target, glyph });
+        }),
         wait: vi.fn(async () => undefined),
     };
     const said: StoryLine[] = [];
@@ -127,6 +133,7 @@ function harness(opts: { still: boolean; failAtSay?: number } = { still: true })
             calls++;
             if (opts.failAtSay === calls) throw new Error('the box failed');
             said.push(...(lines as StoryLine[]));
+            for (const line of lines as StoryLine[]) events.push({ line: line.text });
             return {};
         }),
         stationAt: (key: string) => (key === 'pond' ? { ...POND } : null),
@@ -140,7 +147,7 @@ function harness(opts: { still: boolean; failAtSay?: number } = { still: true })
         faceStation: vi.fn(),
         bubbleOver: vi.fn(() => null),
     };
-    return { ctx: ctx as unknown as Act2LandingContext, raw: ctx, fake, actors, stage, director, said };
+    return { ctx: ctx as unknown as Act2LandingContext, raw: ctx, fake, actors, stage, director, said, events };
 }
 
 const mark = (id: keyof typeof ACT4_FESTIVAL_MARKS) => ({ x: POND.x + ACT4_FESTIVAL_MARKS[id].x, y: POND.y + ACT4_FESTIVAL_MARKS[id].y });
@@ -206,6 +213,46 @@ describe('A4-4a on stage: every remembered choice is someone on the bank', () =>
         for (const id of act4FestivalBank(FULL)) {
             if (id !== 'ampharos') expect(owners.has(id), id).toBe(true);
         }
+    });
+
+    it('puts a glyph over every speaker where their block opens, before their first line of it, for every save', async () => {
+        const same = (a: { x: number; y: number }, b: { x: number; y: number }) => a.x === b.x && a.y === b.y;
+        for (const memory of [FULL, BARE, OTHER]) {
+            const { ctx, actors, events } = harness({ still: true });
+            await playAct4Festival(ctx, memory);
+            const targetOf = (who: string) =>
+                who === 'whiscash'
+                    ? POND
+                    : who === 'celebi'
+                      ? actors.find(actor => actor.species === 'Celebi')!.sprite
+                      : actorAt(actors, who as keyof typeof ACT4_FESTIVAL_MARKS)!.sprite;
+            // The block opens after the previous beat's last line.
+            let opens = 0;
+            for (const beat of act4FestivalBeats(memory)) {
+                const lineAt = (key: string) => events.findIndex((event, i) => i >= opens && 'line' in event && event.line === key);
+                const speakers = [...new Set(beat.lines.map(line => line.who).filter(who => who !== 'narrator'))];
+                for (const who of speakers) {
+                    const first = lineAt(beat.lines.find(line => line.who === who)!.key);
+                    expect(first, `${beat.id}: ${who}`).toBeGreaterThanOrEqual(opens);
+                    const glyphs = events.slice(opens, first).filter(event => 'emote' in event && same(event.emote, targetOf(who)));
+                    expect(glyphs.length, `${beat.id}: ${who}`).toBeGreaterThan(0);
+                }
+                opens = lineAt(beat.lines.at(-1)!.key) + 1;
+            }
+        }
+    });
+
+    it('gives Celebi its glyph as it shows, and the pair theirs as they turn to each other in the close', async () => {
+        const { ctx, actors, director } = harness({ still: false });
+        await playAct4Festival(ctx, FULL);
+        const celebi = actors.find(actor => actor.species === 'Celebi')!;
+        expect(director.emote).toHaveBeenCalledWith(celebi.sprite, ACT4_CELEBI_GLYPH);
+        const heroActor = actorAt(actors, 'hero')!;
+        const partnerActor = actorAt(actors, 'partner')!;
+        expect(director.emote).toHaveBeenCalledWith(partnerActor.sprite, ACT4_CLOSE_GLYPHS.partner);
+        expect(director.emote).toHaveBeenCalledWith(heroActor.sprite, ACT4_CLOSE_GLYPHS.hero);
+        expect(partnerActor.faceToward).toHaveBeenLastCalledWith(heroActor.sprite);
+        expect(heroActor.faceToward).toHaveBeenLastCalledWith(partnerActor.sprite);
     });
 
     it('says every line once, in order, with no text of its own, for every save', async () => {
@@ -283,6 +330,45 @@ describe('A4-4a on stage: the lanterns', () => {
             const middle = holders.reduce((sum, who) => sum + mark(who).x, 0) / holders.length;
             if (Math.abs(middle - POND.x) >= 26) expect(set[0].x, lantern.by.join('+')).toBeCloseTo(middle);
         }
+    });
+
+    it("floats the Partner's two and the hero's off the pier's end from where each actually stands, not from their marks", async () => {
+        const { ctx, stage, fake } = harness({ still: false });
+        // The ground moves both off their marks (`StageGround`): the hero 6px
+        // west along the boards, the Partner 8px east.
+        const moved: Record<string, number> = { [HERO.species]: -6, [PARTNER.species]: 8 };
+        const spawn = stage.spawn.getMockImplementation()!;
+        stage.spawn.mockImplementation(async (species, at, spawnOpts) => {
+            const actor = await spawn(species, at, spawnOpts);
+            actor.sprite.x += moved[species] ?? 0;
+            return actor;
+        });
+        await playAct4Festival(ctx, FULL);
+        const lanterns = fake.objects.filter(obj => obj.kind === 'container');
+        expect(lanterns).toHaveLength(act4LanternCount(FULL));
+        // The last three set: the Partner's blank one, the Partner's full one, the hero's.
+        const [blank, full, heroLantern] = lanterns.slice(-3);
+        const partnerX = mark('partner').x + 8;
+        const heroX = mark('hero').x - 6;
+        expect([blank.x, blank.y]).toEqual([partnerX, POND.y + 12]);
+        expect([full.x, full.y]).toEqual([partnerX, POND.y + 12]);
+        expect([heroLantern.x, heroLantern.y]).toEqual([heroX, POND.y + 16]);
+        // The hero's and the Partner's on their own sides of the pier.
+        expect(heroX).toBeLessThan(POND.x);
+        expect(partnerX).toBeGreaterThan(POND.x);
+    });
+
+    it("rests the Partner's full lantern nearer the pier than the blank one, so the two never sit on each other", () => {
+        const at = (who: Act4Actor) => (who === 'partner' ? { x: POND.x + 30, y: POND.y - 34 } : pointOf(who));
+        const [blank] = act4Lantern({ by: ['partner'], kind: 'blank' }, at, POND);
+        const [full] = act4Lantern({ by: ['partner'], kind: 'bright' }, at, POND);
+        expect([blank.x, blank.y]).toEqual([full.x, full.y]);
+        const rest = (lantern: typeof blank) => ({ x: lantern.x + lantern.drift!.x, y: lantern.y + lantern.drift!.y });
+        expect(rest(full).x).toBe(rest(blank).x);
+        expect(rest(blank).y - rest(full).y).toBeGreaterThan(LANTERN.radius * 2 + 1);
+        expect(full.x).toBe(POND.x + 30);
+        const [heroLantern] = act4Lantern({ by: ['hero'] }, who => (who === 'hero' ? { x: POND.x - 20, y: POND.y } : pointOf(who)), POND);
+        expect(heroLantern.x).toBe(POND.x - 20);
     });
 
     it('ties the Lati pair side by side on `stay`, carries one between them on `come`', () => {
