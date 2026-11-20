@@ -27,6 +27,9 @@ import { type InputDevice, InputDeviceService } from '../../../core/services/inp
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { AssetService } from '../../../core/services/asset.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { GraphicsAutoRun } from '../../../core/services/graphics/graphics-auto-run';
+import { GraphicsSettingsService, type GraphicsStepDown } from '../../../core/services/graphics/graphics-settings.service';
 import {
     type CatchDestination,
     type FishingCatchView,
@@ -39,19 +42,13 @@ import { View3dTouchService } from '../../../core/services/touch-device/view-3d-
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { View3dPinchHintComponent } from '../../home/ui/view-3d-hint/view-3d-pinch-hint.component';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
-import {
-    FISHING_3D,
-    LAKE_QUALITY_MODES,
-    type LakeQuality,
-    type LakeQualityMode,
-} from '../config/fishing-3d.config';
+import { FISHING_3D } from '../config/fishing-3d.config';
 import type { FishTier } from '../../../shared/config/fishing/fishing.config';
 import { UI_SFX_VOLUME, type UiSfxKey } from '../../../shared/config/ui-sfx.config';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { bindOrbitInput } from '../../../shared/lib/three/orbit-input';
 import { PhaserLoopPark } from '../../../shared/lib/three/phaser-park';
-import { ThreeAutoQuality } from '../../../shared/lib/three/three-auto-quality';
 import {
     LAKE_ACTION_KEYS,
     LAKE_PHASE_SCENE_KEYS,
@@ -63,15 +60,8 @@ import {
 } from './lake-reel';
 import { lakeCanvasDevicePixels } from './lake-canvas-size';
 import { lakeLightingPhase, lakeNightTarget, lakeTwilightAt } from './lake-time';
-import { LakeQualitySettingService } from './lake-quality-setting.service';
 import { LakesideCamera } from './lakeside-camera';
 import { LakesideScene } from './lakeside-scene';
-
-const QUALITY_LABEL_KEYS: Record<LakeQualityMode, string> = {
-    auto: 'story.fishing.ui.lake.quality.auto',
-    full: 'story.fishing.ui.lake.quality.full',
-    light: 'story.fishing.ui.lake.quality.light',
-};
 
 /** The help line under the scene follows the device in the player's hands. */
 const CONTROLS_KEYS: Record<InputDevice, string> = {
@@ -160,7 +150,13 @@ const SCENE_KEYS = {
  *   renderer, and the context itself; Phaser wakes.
  * - **Context loss:** "The lake view was interrupted", and a button to
  *   leave the pond. No retry loop. A renderer that cannot be built at all
- *   (the gate passed, the driver said no) lands on the same message.
+ *   (the gate passed, the driver said no) lands on the same message, and so
+ *   does a frame that throws, reported to `CrashReportService` first.
+ * - **Detail** is Settings → Video's (#3531), the store the camp and the
+ *   home room read, applied live by two effects (`setGraphics`,
+ *   `setLimits`). Auto runs here as in the camp (`GraphicsAutoRun`): it
+ *   guesses from the context's GPU before the first frame, probes the first
+ *   frames, then watches, and a step down is said once per device.
  *
  * Accessibility (§3.4): the canvas is `role="img"` with a name that states
  * the scene. `setSceneDescription()` is the hook later phases use to say
@@ -244,9 +240,9 @@ const SCENE_KEYS = {
                     (contextmenu)="$event.preventDefault()"></div>
             }
             <div class="stage-tools">
-                <!-- The controls help (and the settings that change how the
-                     lake plays), one press away rather than under the fold
-                     (owner, 2026-09-24): a disclosure over the scene. -->
+                <!-- The controls help, one press away rather than under the
+                     fold (owner, 2026-09-24): a disclosure over the scene.
+                     Detail is Settings → Video's, as for every 3D view. -->
                 <button
                     #controlsButton
                     type="button"
@@ -289,20 +285,6 @@ const SCENE_KEYS = {
                     </button>
                 </div>
                 <p id="lake-controls-hint" class="controls-text">{{ controlsText() }}</p>
-                <!-- D9's quality step (F3D-7): Auto measures, Full and Light pin. -->
-                <div class="time" role="group" [attr.aria-label]="t('story.fishing.ui.lake.quality.label')" aria-describedby="lake-quality-hint">
-                    <span class="time-label" aria-hidden="true">{{ t('story.fishing.ui.lake.quality.label') }}</span>
-                    @for (mode of qualityModes; track mode) {
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="time-button"
-                            [attr.aria-pressed]="lakeQuality.mode() === mode"
-                            (click)="lakeQuality.setMode(mode)">
-                            {{ t(qualityLabelKeys[mode]) }}
-                        </button>
-                    }
-                </div>
-                <p id="lake-quality-hint" class="controls-text hint">{{ qualityHint() }}</p>
             </div>
             <!-- The session log (§3.4): the service's lines, newest last.
                  Tracked by an id, not an index, so a full log dropping its
@@ -403,6 +385,18 @@ const SCENE_KEYS = {
                 (click)="actionClick($event)">
                 {{ t(actionKeys[action()]) }}
             </button>
+            <!-- Auto's step down (#3531), said once on this device, as the
+                 camp says it. The line's region is always in the DOM, so it
+                 is announced as it appears; its button sits outside it, so
+                 the button is not read twice. -->
+            <div class="graphics-notice" [class.shown]="stepDownNotice() !== null">
+                <p role="status" class="graphics-notice-text">{{ stepDownText() }}</p>
+                @if (stepDownNotice() !== null) {
+                    <button type="button" libGameBtn variant="secondary" class="stage-button" (click)="dismissStepDown()">
+                        {{ t('story.settings.video.stepDown.dismiss') }}
+                    </button>
+                }
+            </div>
             @if (interrupted()) {
                 <div class="interrupted" role="alert">
                     <p class="interrupted-text">{{ t('story.fishing.ui.lake.interrupted') }}</p>
@@ -481,8 +475,8 @@ const SCENE_KEYS = {
                 z-index: 2;
                 max-width: min(300px, calc(100% - 12px));
                 /* Capped by the stage and scrolling inside itself: where the
-                   scene is short (200% on a small screen) the settings under
-                   the controls line must stay reachable (1.4.10). */
+                   scene is short (200% on a small screen) the whole controls
+                   line must stay reachable (1.4.10). */
                 max-height: calc(100% - 20px - max(24px, 44px * var(--ui-dialog-zoom-inv, 1)));
                 overflow-y: auto;
                 box-sizing: border-box;
@@ -521,8 +515,29 @@ const SCENE_KEYS = {
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
-            .controls-text.hint {
-                opacity: 0.75;
+            /* Under the controls panel and the interrupted overlay. */
+            .graphics-notice {
+                position: absolute;
+                left: 6px;
+                bottom: 8px;
+                z-index: 1;
+                max-width: min(300px, 45%);
+                box-sizing: border-box;
+                display: none;
+                align-items: center;
+                gap: 8px;
+                padding: 6px 10px;
+                background: rgba(8, 14, 28, 0.92);
+                /* White at 0.5 over this panel is >= 4.4:1 (1.4.11), as the controls panel. */
+                border: 1px solid rgba(255, 255, 255, 0.5);
+            }
+            .graphics-notice.shown {
+                display: flex;
+            }
+            .graphics-notice-text {
+                margin: 0;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.35;
             }
             .interrupted {
                 position: absolute;
@@ -739,26 +754,11 @@ const SCENE_KEYS = {
                 filter: brightness(1.2);
                 outline: 2px solid var(--pmd-gold, #ffd54a);
             }
-            .time {
-                display: flex;
-                align-items: center;
-                flex-wrap: wrap;
-                gap: 6px;
-            }
-            .time-label {
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1.35;
-                color: var(--pmd-gold);
-            }
-            .time-button,
             .action {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1.35;
                 padding: 4px 10px;
                 min-height: 24px;
-            }
-            .time-button[aria-pressed='true'] {
-                outline: 1px solid var(--pmd-gold, #ffd54a);
             }
         `,
     ],
@@ -767,7 +767,8 @@ export class LakesideViewComponent {
     /** The renderer failed; the only fallback is to leave the pond. */
     readonly leave = output<void>();
 
-    protected readonly lakeQuality = inject(LakeQualitySettingService);
+    private readonly graphics = inject(GraphicsSettingsService);
+    private readonly crashReports = inject(CrashReportService);
     private readonly clock = inject(ServerClock);
     private readonly bindings = inject(InputBindingsService);
     private readonly uiSettings = inject(UiSettingsService);
@@ -847,21 +848,15 @@ export class LakesideViewComponent {
     private readonly phaseLine = signal<string | null>(null);
     private lastPhase: LakePhase = 'idle';
 
-    protected readonly qualityModes = LAKE_QUALITY_MODES;
-    protected readonly qualityLabelKeys = QUALITY_LABEL_KEYS;
-    /** What the lake draws at: the pinned choice, or Auto's verdict (Full until it has one). */
-    private readonly quality = computed<LakeQuality>(() => {
-        const mode = this.lakeQuality.mode();
-        return mode === 'auto' ? (this.lakeQuality.autoPicked() ?? 'full') : mode;
+    /** Auto for this lake's life: the guess, the probe and the watch (#3531). */
+    private readonly autoRun = new GraphicsAutoRun(this.graphics, step => this.onAutoStepDown(step));
+    /** The preset Auto stepped down to, while its once-a-device notice is up. */
+    protected readonly stepDownNotice = signal<GraphicsStepDown['preset'] | null>(null);
+    /** The notice's line; empty with none, so the always-present status region reads nothing. */
+    protected readonly stepDownText = computed(() => {
+        const preset = this.stepDownNotice();
+        return preset ? this.t('story.settings.video.stepDown.line', { preset: this.t(`story.settings.video.preset.${preset}.name`) }) : '';
     });
-    /** The detail hint, and under Auto what it settled on. */
-    protected readonly qualityHint = computed(() => {
-        const hint = this.t('story.fishing.ui.lake.quality.hint');
-        const picked = this.lakeQuality.mode() === 'auto' ? this.lakeQuality.autoPicked() : null;
-        if (!picked) return hint;
-        return `${hint} ${this.t('story.fishing.ui.lake.quality.autoPicked', { mode: this.t(QUALITY_LABEL_KEYS[picked]) })}`;
-    });
-    private readonly autoQuality = new ThreeAutoQuality(this.lakeQuality, FISHING_3D.autoQuality);
     protected readonly interrupted = signal(false);
 
     /** The orbit controls are presentation only; the rod is not player-steered. */
@@ -934,16 +929,15 @@ export class LakesideViewComponent {
             this.scene?.setNightTarget(target, twilight);
         });
 
+        // Settings → Video applies live: the store's row and caps, whoever moved them.
         effect(() => {
-            const quality = this.quality();
-            this.scene?.setQuality(quality);
+            const settings = this.graphics.settings();
+            const preset = this.graphics.preset();
+            untracked(() => this.scene?.setGraphics(settings, preset));
         });
-        // Auto with no verdict yet (the first lake of the session, or a
-        // player who had pinned a choice from the start going back to Auto).
         effect(() => {
-            if (this.lakeQuality.mode() === 'auto' && this.lakeQuality.autoPicked() === null) {
-                untracked(() => this.autoQuality.measure(() => this.scene));
-            }
+            const limits = this.graphics.limits();
+            untracked(() => this.scene?.setLimits(limits));
         });
 
         // Both answers count (§3.1): the setting defaults from
@@ -970,6 +964,20 @@ export class LakesideViewComponent {
                     reducedMotion: this.uiSettings.reduceMotion(),
                     camera: { step: dt => this.frame(dt) },
                     onContextLost: () => this.interrupt(),
+                    // A throwing frame stopped the loop: report it, then the
+                    // lost context's way out.
+                    onFrameError: error => {
+                        this.crashReports.reportRejection('lakeside/frame')(error);
+                        this.interrupt();
+                    },
+                    // Auto guesses from the new context's GPU before the lake
+                    // is built, so its first frame is the guess's: on a
+                    // software rasterizer, the software row's.
+                    graphics: gpu => {
+                        this.autoRun.begin(gpu);
+                        return { settings: this.graphics.settings(), preset: this.graphics.preset() };
+                    },
+                    limits: this.graphics.limits(),
                     onTacklePose: pose => this.tacklePose.set(pose),
                     resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
                 });
@@ -978,7 +986,6 @@ export class LakesideViewComponent {
                 this.interrupt();
                 return;
             }
-            this.scene.setQuality(this.quality());
             this.phaser.park(this.scenes.getCurrentScene()?.game);
             this.fit(canvas);
             if (typeof ResizeObserver !== 'undefined') {
@@ -986,7 +993,6 @@ export class LakesideViewComponent {
                 observer.observe(canvas);
             }
             this.scene.start();
-            this.autoQuality.measure(() => this.scene);
             // No cast here (owner playtest 2026-09-27): the lake opens at
             // rest, with Cast focused, and the player throws the line.
             void this.showLeader();
@@ -1012,11 +1018,21 @@ export class LakesideViewComponent {
             this.releaseControlsClaim?.();
             this.releaseControlsClaim = null;
             observer?.disconnect();
-            this.autoQuality.cancel();
+            this.autoRun.stop();
             this.scene?.dispose();
             this.scene = null;
             this.phaser.wake();
         });
+    }
+
+    /** The step-down notice's button: it has been read, and it goes. */
+    protected dismissStepDown(): void {
+        this.stepDownNotice.set(null);
+    }
+
+    /** Auto stepped down: say so, the first time on this device. */
+    private onAutoStepDown(step: GraphicsStepDown): void {
+        if (step.tell) this.stepDownNotice.set(step.preset);
     }
 
     /**
@@ -1184,6 +1200,7 @@ export class LakesideViewComponent {
 
     /** One frame advances the camera and the shared fishing session. */
     private frame(dtSec: number): ReturnType<LakesideCamera['step']> {
+        this.autoRun.frame(performance.now());
         const raw = activeGamepad();
         const drives = this.dialogs.drivesInput(this.host.nativeElement);
         const pose = this.camera.step(dtSec, drives ? raw : null);
@@ -1394,6 +1411,11 @@ export class LakesideViewComponent {
         if (!api) return () => undefined;
         const probe = {
             bench: (ms = 5_000) => this.scene?.bench(ms) ?? Promise.resolve(null),
+            graphics: () => ({
+                mode: this.graphics.mode(),
+                preset: this.graphics.preset(),
+                drawn: this.scene?.graphicsState() ?? null,
+            }),
             phase: () => this.phase(),
             tacklePose: () => this.tacklePose(),
             description: () => this.description(),
@@ -1417,7 +1439,7 @@ export class LakesideViewComponent {
 
     private interrupt(): void {
         if (this.fishing.active()) void this.fishing.leave();
-        this.autoQuality.cancel();
+        this.autoRun.stop();
         this.scene?.dispose();
         this.scene = null;
         this.interrupted.set(true);

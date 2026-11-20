@@ -21,8 +21,11 @@ import {
 import type { FishingSnapshot3d } from '../lib/fishing-machine-3d';
 import type { ReelView } from '../lib/reel-sim';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
-import { LakeQualitySettingService } from './lake-quality-setting.service';
+import { GraphicsSettingsService } from '../../../core/services/graphics/graphics-settings.service';
+import { GRAPHICS } from '../../../shared/config/graphics.config';
+import { graphicsPreset, withGraphicsControl, type GraphicsPreset } from '../../../shared/lib/graphics/graphics-settings';
 import { LakesideViewComponent } from './lakeside-view.component';
+import { lakeFogRange, lakeGraphics, lakeSceneryCount, LakesideScene } from './lakeside-scene';
 
 function fakeFishing() {
     const phase = signal<FishingUiPhase>('idle');
@@ -186,7 +189,6 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         const alert = el.querySelector('[role="alert"]')!;
         expect(alert.textContent).toContain('story.fishing.ui.lake.interrupted');
         expect(alert.querySelector('button')?.textContent).toContain('story.fishing.ui.leave');
-        expect(el.querySelector('.time')?.getAttribute('aria-label')).toBe('story.fishing.ui.lake.quality.label');
         expect(el.querySelector('.time-of-day')).toBeNull();
         expect(loop.sleep).not.toHaveBeenCalled();
         expect(loop.wake).not.toHaveBeenCalled();
@@ -319,7 +321,6 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         const { el } = render();
         const panel = el.querySelector<HTMLElement>('#lake-controls-panel')!;
         expect(panel.querySelector('input[type="checkbox"]')).toBeNull();
-        expect(panel.textContent).toContain('story.fishing.ui.lake.quality.label');
         expect(panel.querySelector('#lake-controls-hint')).not.toBeNull();
     });
 
@@ -424,15 +425,50 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         expect(el.querySelector('app-view-3d-pinch-hint .hint')?.classList.contains('fading')).toBe(true);
     });
 
-    it('preserves quality settings as presentation controls only, inside the Controls panel', () => {
+    it('has no Detail of its own: Settings → Video is where the lake’s detail is chosen', () => {
+        const { el } = render();
+        const panel = el.querySelector<HTMLElement>('#lake-controls-panel')!;
+        expect(panel.querySelector('[role="group"]')).toBeNull();
+        expect(panel.querySelectorAll('button')).toHaveLength(1);
+        expect(el.textContent).not.toContain('story.fishing.ui.lake.quality');
+    });
+
+    it('applies Settings → Video live: the row with its preset, and the caps', () => {
+        const { fixture } = render();
+        const lake = fixture.componentInstance as unknown as { scene: unknown };
+        const setGraphics = vi.fn();
+        const setLimits = vi.fn();
+        lake.scene = { setGraphics, setLimits, dispose: vi.fn() };
+        const store = TestBed.inject(GraphicsSettingsService);
+        store.setMode('low');
+        TestBed.tick();
+        expect(setGraphics).toHaveBeenLastCalledWith(graphicsPreset('low'), 'low');
+        store.setLimit('devicePixelRatioCap', 1);
+        store.setLimit('fpsCap', 30);
+        TestBed.tick();
+        expect(setLimits).toHaveBeenLastCalledWith({ devicePixelRatioCap: 1, fpsCap: 30 });
+        lake.scene = null;
+    });
+
+    it('says Auto’s step down once, with the preset’s name, and the notice goes on OK', () => {
         const { fixture, el } = render();
-        const group = el.querySelector('#lake-controls-panel [role="group"]')!;
-        expect(group.getAttribute('aria-label')).toBe('story.fishing.ui.lake.quality.label');
-        const buttons = [...group.querySelectorAll<HTMLButtonElement>('button')];
-        expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
-        buttons[1].click();
+        const lake = fixture.componentInstance as unknown as { onAutoStepDown(step: { preset: string; tell: boolean }): void };
+        const notice = el.querySelector<HTMLElement>('.graphics-notice')!;
+        expect(notice.classList.contains('shown')).toBe(false);
+        expect(notice.querySelector('[role="status"]')?.textContent?.trim()).toBe('');
+        lake.onAutoStepDown({ preset: 'medium', tell: false });
         fixture.detectChanges();
-        expect(TestBed.inject(LakeQualitySettingService).mode()).toBe('full');
+        expect(notice.classList.contains('shown')).toBe(false);
+        lake.onAutoStepDown({ preset: 'medium', tell: true });
+        fixture.detectChanges();
+        expect(notice.classList.contains('shown')).toBe(true);
+        expect(notice.querySelector('[role="status"]')?.textContent).toContain('story.settings.video.stepDown.line');
+        const ok = notice.querySelector<HTMLButtonElement>('button')!;
+        expect(ok.textContent).toContain('story.settings.video.stepDown.dismiss');
+        ok.click();
+        fixture.detectChanges();
+        expect(notice.classList.contains('shown')).toBe(false);
+        expect(notice.querySelector('button')).toBeNull();
     });
 
     it('offers no Full screen button — the pond already fills the view', () => {
@@ -865,5 +901,178 @@ describe('LakesideViewComponent — the reel: hold to lift the band', () => {
         fixture.detectChanges();
         expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.phase.escaped');
         expect(el.querySelector('.result-tip')).toBeNull();
+    });
+});
+
+const PRESETS = Object.keys(GRAPHICS.presets) as GraphicsPreset[];
+
+/** The lake under Settings → Video (#3531): the store's rows, read as the lake's levers. */
+describe('lakeGraphics — the store’s presets at the lake', () => {
+    it('has a water row for every preset the store has, software included', () => {
+        expect(Object.keys(FISHING_3D.graphics.water).sort()).toEqual([...PRESETS].sort());
+    });
+
+    it('draws the Light plane at Low and on a software rasterizer, Full from Medium up', () => {
+        const water = Object.fromEntries(PRESETS.map(p => [p, lakeGraphics(graphicsPreset(p), p).water]));
+        expect(water).toEqual({ software: 'light', low: 'light', medium: 'full', high: 'full', ultra: 'full' });
+        expect(lakeGraphics(graphicsPreset('low'), 'low').waterSegments).toBe(64);
+        expect(lakeGraphics(graphicsPreset('high'), 'high').waterSegments).toBe(FISHING_3D.water.segments);
+    });
+
+    it('scales the scenery by the row’s own foliage density and cover share', () => {
+        for (const preset of PRESETS) {
+            const row = graphicsPreset(preset);
+            expect(lakeGraphics(row, preset).sceneryShare).toBeCloseTo(row.foliageDensity * row.coverShare, 9);
+        }
+        expect(lakeGraphics(graphicsPreset('software'), 'software').sceneryShare).toBeCloseTo(0.35 * 0.25, 9);
+        expect(lakeGraphics(graphicsPreset('ultra'), 'ultra').sceneryShare).toBe(1);
+    });
+
+    it('bounds the fog by the row’s draw distance: as designed from Medium up, pulled in at Low', () => {
+        const palettes = Object.values(FISHING_3D.palettes);
+        for (const preset of PRESETS) {
+            const row = graphicsPreset(preset);
+            expect(lakeGraphics(row, preset).fogFarMax).toBe(row.drawDistance * FISHING_3D.graphics.fogPerDrawDistance);
+        }
+        for (const preset of ['medium', 'high', 'ultra'] as const) {
+            const { fogFarMax } = lakeGraphics(graphicsPreset(preset), preset);
+            for (const p of palettes) expect(lakeFogRange(p.fogNear, p.fogFar, fogFarMax)).toEqual({ near: p.fogNear, far: p.fogFar });
+        }
+        const low = lakeGraphics(graphicsPreset('low'), 'low').fogFarMax;
+        for (const p of palettes) expect(lakeFogRange(p.fogNear, p.fogFar, low).far).toBe(low);
+        // The ramp keeps its shape as the far edge comes in.
+        expect(lakeFogRange(60, 190, 95).near).toBeCloseTo(30, 9);
+    });
+
+    it('reads a Custom row’s water off its render scale, as Low’s 0.75 reads', () => {
+        expect(lakeGraphics(withGraphicsControl(graphicsPreset('low'), 'renderScale', 1), null).water).toBe('full');
+        expect(lakeGraphics(withGraphicsControl(graphicsPreset('high'), 'renderScale', 0.5), null).water).toBe('light');
+    });
+
+    it('draws all of a scatter at a full share, none at nothing, and at least one between', () => {
+        expect(lakeSceneryCount(38, 1)).toBe(38);
+        expect(lakeSceneryCount(38, 0)).toBe(0);
+        expect(lakeSceneryCount(6, 0.0875)).toBe(1);
+        expect(lakeSceneryCount(24, 0.85)).toBe(21);
+    });
+});
+
+describe('LakesideScene — on a ThreeStage, under Settings → Video', () => {
+    /** The GPU fake: what the stage and the lake ask of a `WebGLRenderer`. */
+    function headless() {
+        const css = { width: 1, height: 1 };
+        let ratio = 1;
+        return {
+            outputColorSpace: '',
+            render: vi.fn(),
+            setPixelRatio: vi.fn((r: number) => { ratio = r; }),
+            setSize: vi.fn((w: number, h: number) => { css.width = w; css.height = h; }),
+            getDrawingBufferSize: (target: { set(x: number, y: number): unknown }) => target.set(Math.floor(css.width * ratio), Math.floor(css.height * ratio)),
+            info: { render: { calls: 3, triangles: 9 } },
+            getContext: () => ({ getExtension: () => null, getParameter: () => '' }),
+            dispose: vi.fn(),
+            forceContextLoss: vi.fn(),
+        };
+    }
+    let frames: FrameRequestCallback[] = [];
+
+    function build(options: Partial<ConstructorParameters<typeof LakesideScene>[1]> = {}) {
+        const gpu = headless();
+        // The lake gates `render` behind its fps cap: keep the GPU's own.
+        const render = gpu.render;
+        const offline = (): Promise<never> => Promise.reject(new Error('no sprites in this spec'));
+        const lake = new LakesideScene(document.createElement('canvas'), {
+            night: 0,
+            twilight: 'dusk',
+            reducedMotion: true,
+            resolveAssetUrl: rel => rel,
+            createRenderer: () => gpu as never,
+            spriteSheets: { fetchJson: offline, loadImage: offline },
+            ...options,
+        });
+        return { lake, gpu, render };
+    }
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        frames = [];
+    });
+
+    function stubFrames(): void {
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+        vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(frame => {
+            frames.push(frame);
+            return frames.length;
+        });
+        vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    }
+
+    it('keeps linear output over the stage’s sRGB, and frees the stage’s context on dispose', () => {
+        stubFrames();
+        const { lake, gpu } = build();
+        expect(gpu.outputColorSpace).toBe('srgb-linear');
+        lake.dispose();
+        expect(gpu.dispose).toHaveBeenCalledOnce();
+        expect(gpu.forceContextLoss).toHaveBeenCalledOnce();
+    });
+
+    it('builds at the row Auto guessed from the context’s GPU, and moves with the store live', () => {
+        stubFrames();
+        const asked: string[] = [];
+        const { lake } = build({
+            graphics: gpu => {
+                asked.push(gpu);
+                return { settings: graphicsPreset('low'), preset: 'low' };
+            },
+        });
+        try {
+            expect(asked).toEqual(['']);
+            const low = lake.graphicsState();
+            expect(low).toMatchObject({ water: 'light', waterSegments: 64, renderScale: 0.75 });
+            expect(low.fogFar).toBe(45 * FISHING_3D.graphics.fogPerDrawDistance);
+            lake.setGraphics(graphicsPreset('ultra'), 'ultra');
+            const ultra = lake.graphicsState();
+            expect(ultra).toMatchObject({ water: 'full', waterSegments: FISHING_3D.water.segments, renderScale: 1.5 });
+            expect(ultra.scenery).toBeGreaterThan(low.scenery);
+            expect(ultra.fogFar).toBe(FISHING_3D.palettes.day.fogFar);
+        } finally {
+            lake.dispose();
+        }
+    });
+
+    it('draws at the preset’s render scale under the player’s DPR cap', () => {
+        stubFrames();
+        const { lake, gpu } = build({ graphics: { settings: graphicsPreset('low'), preset: 'low' } });
+        try {
+            lake.resize(1920, 1080, 3);
+            expect(gpu.setPixelRatio).toHaveBeenLastCalledWith(2 * 0.75);
+            lake.setLimits({ devicePixelRatioCap: 1, fpsCap: 0 });
+            expect(gpu.setPixelRatio).toHaveBeenLastCalledWith(0.75);
+        } finally {
+            lake.dispose();
+        }
+    });
+
+    it('holds the fps cap: an early frame is neither drawn nor rendered, and the bench counts drawn frames', async () => {
+        stubFrames();
+        const step = vi.fn(() => ({ az: 0.35, polar: 1.3, dist: 9 }));
+        const { lake, render } = build({ camera: { step }, limits: { devicePixelRatioCap: 2, fpsCap: 30 } });
+        try {
+            lake.start();
+            const bench = lake.bench(0);
+            // A 60 Hz display under a 30 cap: every other frame draws.
+            for (let i = 0; i < 6; i++) frames[i]!(1000 + i * (1000 / 60));
+            expect(render).toHaveBeenCalledTimes(3);
+            expect(step).toHaveBeenCalledTimes(3);
+            // The skipped frame's time is not lost: the next draw takes both.
+            expect((step.mock.calls as unknown as number[][])[1]![0]).toBeCloseTo(2 / 60, 6);
+            expect((await bench)?.frames).toBe(2);
+            lake.setLimits({ devicePixelRatioCap: 2, fpsCap: 0 });
+            frames[6]!(1100);
+            frames[7]!(1110);
+            expect(render).toHaveBeenCalledTimes(5);
+        } finally {
+            lake.dispose();
+        }
     });
 });

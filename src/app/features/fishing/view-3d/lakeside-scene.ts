@@ -1,7 +1,16 @@
 import * as THREE from 'three';
 import { mulberry32 } from '@singularity/pmd-contracts';
-import { FISHING_3D as F, type LakePalette, type LakeQuality, type Rgb } from '../config/fishing-3d.config';
+import { FISHING_3D as F, type LakePalette, type LakeWater, type Rgb } from '../config/fishing-3d.config';
 import { BALANCE } from '../../../shared/config/balance.config';
+import {
+    DEFAULT_GRAPHICS_LIMITS,
+    GraphicsFrameCap,
+    graphicsPixelRatio,
+    graphicsPreset,
+    type GraphicsLimits,
+    type GraphicsPreset,
+    type GraphicsSettings,
+} from '../../../shared/lib/graphics/graphics-settings';
 import {
     FISHING_ANIMATIONS,
     FISHING_CATCH_ANIMATIONS,
@@ -11,7 +20,7 @@ import type { LakePhase, TacklePose } from './lake-reel';
 import { aimBillboardRim, PmdBillboard, type BillboardView } from '../../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets, type PmdSpriteSheetsOptions } from '../../../shared/lib/three/pmd-sprite-sheets';
 import { orbitPosition } from '../../../shared/lib/three/orbit-placement';
-import { webglGpuRenderer } from '../../../shared/lib/three/three-stage';
+import { createStageRenderer, ThreeStage, webglGpuRenderer } from '../../../shared/lib/three/three-stage';
 import { type LakeBench, summariseBench } from './lake-bench';
 import { lakePaletteLeg, lakeStarWeight, stepNightBlend, type LakePaletteStop, type LakeTwilight } from './lake-time';
 import type { OrbitPose } from './lakeside-camera';
@@ -47,7 +56,15 @@ import {
  * of the sky's light on the edge facing the sun or moon (§5.4).
  *
  * Plain three.js, no Angular — `LakesideViewComponent` owns it and decides
- * WHEN (open, resize, close, context loss); this decides WHAT is drawn.
+ * WHEN (open, resize, close, context loss); this decides WHAT is drawn. The
+ * renderer, the frame loop, sizing, the context and its disposal are a
+ * `ThreeStage`'s (doc 67 §3.1), composed as the home room composes it; the
+ * lake keeps its scene graph and frees it before the stage.
+ *
+ * Detail is Settings → Video's (#3531), applied live: `setGraphics` takes
+ * the store's row (`lakeGraphics`: the water, the near shore's scenery and
+ * the fog's reach) and its render scale, `setLimits` the DPR and fps caps.
+ *
  * Only this folder and `shared/lib/three/` import three, and both are only
  * reachable through the pond overlay's `@defer` block, so the renderer never
  * lands in the main chunk (`lakeside-chunk.spec.ts` holds that line).
@@ -77,6 +94,20 @@ export interface LakesideSceneOptions {
     /** Fired once when the browser takes the GL context away. */
     readonly onContextLost?: () => void;
     /**
+     * A frame threw: the loop has stopped, and the owner reports it and
+     * takes the lost context's way out. Absent, `onContextLost` hears it.
+     */
+    readonly onFrameError?: (error: unknown) => void;
+    /**
+     * Settings → Video's row and the preset it is (null for Custom). A
+     * function is asked once, with the GPU the new context runs on, before
+     * the first frame: Auto guesses from it (`GraphicsAutoRun.begin`), so the
+     * lake is built at the guess. `setGraphics` moves it live. Absent, High.
+     */
+    readonly graphics?: LakeGraphicsChoice | ((gpu: string) => LakeGraphicsChoice);
+    /** The DPR and fps caps beside the preset; `setLimits` moves them. */
+    readonly limits?: GraphicsLimits;
+    /**
      * Fired when the line and bobber change pose — on the phase edge itself
      * (synchronously, inside `setReelPhase`) and when a reel-in finishes on
      * a frame — so the view can hold Cast back until the tackle is stowed.
@@ -87,6 +118,90 @@ export interface LakesideSceneOptions {
     /** Seams for specs: a headless renderer, and the sheets' fetchers. The defaults are the browser's. */
     readonly createRenderer?: (canvas: HTMLCanvasElement) => THREE.WebGLRenderer;
     readonly spriteSheets?: Omit<PmdSpriteSheetsOptions, 'resolveUrl'>;
+}
+
+/**
+ * Settings → Video as the lake reads it (#3531): the store's row
+ * (`GraphicsSettingsService.settings`, and the preset it is, null for
+ * Custom) turned into the lake's own levers by `FISHING_3D.graphics`.
+ * Three-free and pure, so a spec pins every row without a renderer.
+ *
+ * What is not here: the pixel ratio is `graphicsPixelRatio` over the same
+ * row (the stage's rule), and the fps cap is a limit beside the row
+ * (`GraphicsFrameCap`), both as in the camp.
+ */
+export interface LakeGraphics {
+    /** Full, or D9's Light plane with `LAKE_LIGHT` compiled in. */
+    readonly water: LakeWater;
+    /** The water plane's segments a side. */
+    readonly waterSegments: number;
+    /** The share of the near shore's reeds, rocks and trees drawn: the row's foliage density times its cover share. */
+    readonly sceneryShare: number;
+    /** World units: the fog closes no further out than this. */
+    readonly fogFarMax: number;
+}
+
+export function lakeGraphics(settings: GraphicsSettings, preset: GraphicsPreset | null): LakeGraphics {
+    const g = F.graphics;
+    const water: LakeWater = preset
+        ? g.water[preset]
+        : settings.renderScale < g.customLightWaterBelowRenderScale
+          ? 'light'
+          : 'full';
+    return {
+        water,
+        waterSegments: water === 'light' ? g.lightWaterSegments : F.water.segments,
+        sceneryShare: share(settings.foliageDensity) * share(settings.coverShare),
+        fogFarMax: settings.drawDistance * g.fogPerDrawDistance,
+    };
+}
+
+/**
+ * How many of `full` scattered instances to draw at `share`: all at 1 or
+ * over, none at 0, and otherwise at least one, so a sparse row still has a
+ * reed on the shore rather than an empty beach.
+ */
+export function lakeSceneryCount(full: number, share: number): number {
+    if (!(share > 0)) return 0;
+    if (share >= 1) return full;
+    return Math.min(full, Math.max(1, Math.ceil(full * share)));
+}
+
+/**
+ * A palette's fog under the preset's bound: the far edge pulled in to
+ * `fogFarMax`, and the near edge with it in proportion, so the fog's ramp
+ * keeps its shape. Within the bound, the palette's own.
+ */
+export function lakeFogRange(near: number, far: number, fogFarMax: number): { readonly near: number; readonly far: number } {
+    if (!(fogFarMax > 0) || far <= fogFarMax) return { near, far };
+    return { near: near * (fogFarMax / far), far: fogFarMax };
+}
+
+function share(value: number): number {
+    return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
+}
+
+/**
+ * A spec's headless renderer (`createRenderer`), given the render lists the
+ * stage frees on dispose, which a fake built for the lake's own renderer
+ * never needed. A real renderer has them and is untouched.
+ */
+function withRenderLists(renderer: THREE.WebGLRenderer): THREE.WebGLRenderer {
+    const lists = renderer as { renderLists?: Pick<THREE.WebGLRenderer['renderLists'], 'dispose'> };
+    lists.renderLists ??= { dispose: () => undefined };
+    return renderer;
+}
+
+/** What Settings → Video has the lake draw at: the store's row, and which preset it is (null for Custom). */
+export interface LakeGraphicsChoice {
+    readonly settings: GraphicsSettings;
+    readonly preset: GraphicsPreset | null;
+}
+
+/** One scattered instanced mesh of the near shore, and how many instances it was built with. */
+interface SceneryMesh {
+    readonly mesh: THREE.InstancedMesh;
+    readonly full: number;
 }
 
 const START_POSE: Readonly<OrbitPose> = {
@@ -216,18 +331,32 @@ function landHeight(x: number, z: number): number {
 }
 
 export class LakesideScene {
-    readonly renderer: THREE.WebGLRenderer;
     readonly camera: THREE.PerspectiveCamera;
-    private readonly scene = new THREE.Scene();
+    private readonly stage: ThreeStage<LakeWater>;
+    /** The stage's scene, which the lake fills and frees. */
+    private readonly scene: THREE.Scene;
     private readonly sky: THREE.Mesh;
     private readonly hemi = new THREE.HemisphereLight();
     private readonly sun = new THREE.DirectionalLight();
     private readonly skyUniforms;
     private readonly waterUniforms;
     private readonly water: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-    private quality: LakeQuality = 'full';
-    /** The last `resize()`, re-applied when the quality step changes the ratio cap. */
-    private lastSize: [number, number, number] | null = null;
+    /** Settings → Video's row (`setGraphics`), and what the lake reads of it. */
+    private settings: GraphicsSettings = graphicsPreset('high');
+    private detail: LakeGraphics = lakeGraphics(this.settings, 'high');
+    /** The caps beside it (`setLimits`). */
+    private limits: GraphicsLimits;
+    private readonly frameCap = new GraphicsFrameCap();
+    /**
+     * The fps cap said this animation frame is early: `draw` did nothing,
+     * and the render that follows it is skipped (`gateRender`), which leaves
+     * the last drawn frame on the canvas.
+     */
+    private frameSkipped = false;
+    /** The seconds of the frames the cap skipped, handed to the next one it draws. */
+    private skippedSec = 0;
+    /** The near shore's reeds, rocks and trees, thinned by the row's density. */
+    private readonly scenery: SceneryMesh[] = [];
 
     /** The four stops of the sky lerp (§7), by name. */
     private readonly stops: Record<LakePaletteStop, LivePalette> = {
@@ -270,11 +399,11 @@ export class LakesideScene {
     private catchToken = 0;
 
     private readonly startedAt = performance.now();
-    private last = this.startedAt;
+    /** The RAF time of the last drawn frame, for the bench's intervals. */
+    private lastDrawMs: number | null = null;
     private disposed = false;
     /** Frame intervals (ms) while a `bench()` is open; null otherwise. */
     private benchFrames: number[] | null = null;
-    private readonly onLost: (e: Event) => void;
 
     constructor(canvas: HTMLCanvasElement, options: LakesideSceneOptions) {
         // Pixels in, pixels out (doc 44 §5.3), WITHOUT touching three's
@@ -292,133 +421,146 @@ export class LakesideScene {
         this.night = this.nightTarget = THREE.MathUtils.clamp(options.night, 0, 1);
         this.twilight = options.twilight;
         this.textures = paintLakeTextures(F.sceneryScatterSeed);
-
-        this.renderer = options.createRenderer?.(canvas) ?? new THREE.WebGLRenderer({
-            canvas,
-            antialias: false,
-            powerPreference: 'high-performance',
-        });
-        this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-        this.onLost = () => {
-            if (this.disposed) return;
-            this.renderer.setAnimationLoop(null);
-            options.onContextLost?.();
-        };
-        canvas.addEventListener('webglcontextlost', this.onLost);
+        this.limits = options.limits ?? DEFAULT_GRAPHICS_LIMITS;
+        this.frameCap.setFps(this.limits.fpsCap);
 
         this.camera = new THREE.PerspectiveCamera(F.cameraFovDeg, 1, F.cameraNear, F.cameraFar);
-        this.sprites = new PmdSpriteSheets({ ...options.spriteSheets, resolveUrl: options.resolveAssetUrl });
-        this.spriteView = {
+        this.stage = new ThreeStage<LakeWater>(canvas, {
             camera: this.camera,
-            viewportPx: new THREE.Vector2(1, 1),
-            // The live palette's own Color: the billboard reads the tint as
-            // the day/night blend moves it.
-            tint: this.palette.spriteTint,
-            worldPerTexel: F.worldPerTexel,
-            rim: this.rim,
-        };
-        const anchor = new THREE.Vector3(...F.leaderAnchor);
-        this.pivot = anchor.clone().add(new THREE.Vector3(0, F.orbit.pivotRise, 0));
+            draw: (dt, nowMs) => this.draw(dt, nowMs),
+            onFrameError: error => (options.onFrameError ? options.onFrameError(error) : options.onContextLost?.()),
+            onContextLost: () => options.onContextLost?.(),
+            // The camp's rule: the preset's render scale over the device's
+            // ratio under the player's cap (Settings → Video).
+            pixelRatio: dpr => graphicsPixelRatio(this.settings, dpr, this.limits.devicePixelRatioCap),
+            quality: 'full',
+            createRenderer: next =>
+                this.gateRender(options.createRenderer ? withRenderLists(options.createRenderer(next)) : createStageRenderer(next)),
+        });
+        // The context exists from here: a throw while the lake is built
+        // would leave the view no scene to dispose, so free it first.
+        try {
+            // The stage draws in sRGB; the lake is pixels in, pixels out (doc 44 §5.3, above).
+            this.stage.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+            this.scene = this.stage.scene;
+            // The row, once the context can say which GPU it runs on.
+            const graphics = options.graphics;
+            const choice = typeof graphics === 'function' ? graphics(webglGpuRenderer(this.stage.renderer)) : graphics;
+            if (choice) {
+                this.settings = choice.settings;
+                this.detail = lakeGraphics(choice.settings, choice.preset);
+            }
 
-        // ── sky ──
-        this.skyUniforms = {
-            uZenith: { value: new THREE.Color() },
-            uHorizon: { value: new THREE.Color() },
-            uFogColor: { value: new THREE.Color() },
-            uLightDir: { value: new THREE.Vector3() },
-            uLightColor: { value: new THREE.Color() },
-            uDiscSize: { value: 0.001 },
-            uGlow: { value: 0 },
-            uNight: { value: 0 },
-            uTwinkle: { value: this.reducedMotion ? 0 : 1 },
-            uTime: { value: 0 },
-        };
-        this.sky = new THREE.Mesh(
-            new THREE.SphereGeometry(400, 32, 16),
-            new THREE.ShaderMaterial({
-                uniforms: this.skyUniforms,
-                vertexShader: SKY_VERTEX,
-                fragmentShader: SKY_FRAGMENT,
-                side: THREE.BackSide,
-                depthWrite: false,
-            }),
-        );
-        this.sky.renderOrder = -1;
-        this.sky.frustumCulled = false;
-        this.scene.add(this.sky);
+            this.sprites = new PmdSpriteSheets({ ...options.spriteSheets, resolveUrl: options.resolveAssetUrl });
+            this.spriteView = {
+                camera: this.camera,
+                viewportPx: new THREE.Vector2(1, 1),
+                // The live palette's own Color: the billboard reads the tint as
+                // the day/night blend moves it.
+                tint: this.palette.spriteTint,
+                worldPerTexel: F.worldPerTexel,
+                rim: this.rim,
+            };
+            const anchor = new THREE.Vector3(...F.leaderAnchor);
+            this.pivot = anchor.clone().add(new THREE.Vector3(0, F.orbit.pivotRise, 0));
 
-        // ── water ──
-        const w = F.water;
-        this.waterUniforms = {
-            uTime: this.skyUniforms.uTime,
-            uWaveAmp: { value: this.reducedMotion ? w.reducedMotionWaveAmp : w.waveAmp },
-            uZenith: this.skyUniforms.uZenith,
-            uHorizon: this.skyUniforms.uHorizon,
-            uFogColor: this.skyUniforms.uFogColor,
-            uLightDir: this.skyUniforms.uLightDir,
-            uLightColor: this.skyUniforms.uLightColor,
-            uDiscSize: this.skyUniforms.uDiscSize,
-            uGlow: this.skyUniforms.uGlow,
-            uBank: { value: new THREE.Color() },
-            uTexels: { value: F.art.texelsPerUnit as number },
-            uDeep: { value: new THREE.Color() },
-            uShallow: { value: new THREE.Color() },
-            uFoam: { value: new THREE.Color() },
-            uShininess: { value: w.shininess },
-            uSpecular: { value: w.specular as number },
-            uRipple: { value: this.reducedMotion ? w.reducedMotionRippleStrength : w.rippleStrength },
-            uFogNear: { value: 60 },
-            uFogFar: { value: 190 },
-        };
-        const water = new THREE.Mesh(
-            waterGeometry(w.segments),
-            new THREE.ShaderMaterial({
-                uniforms: this.waterUniforms,
-                vertexShader: WATER_VERTEX,
-                fragmentShader: WATER_FRAGMENT,
-            }),
-        );
-        water.position.set(0, 0, -140);
-        this.water = water;
-        this.scene.add(water);
+            // ── sky ──
+            this.skyUniforms = {
+                uZenith: { value: new THREE.Color() },
+                uHorizon: { value: new THREE.Color() },
+                uFogColor: { value: new THREE.Color() },
+                uLightDir: { value: new THREE.Vector3() },
+                uLightColor: { value: new THREE.Color() },
+                uDiscSize: { value: 0.001 },
+                uGlow: { value: 0 },
+                uNight: { value: 0 },
+                uTwinkle: { value: this.reducedMotion ? 0 : 1 },
+                uTime: { value: 0 },
+            };
+            this.sky = new THREE.Mesh(
+                new THREE.SphereGeometry(400, 32, 16),
+                new THREE.ShaderMaterial({
+                    uniforms: this.skyUniforms,
+                    vertexShader: SKY_VERTEX,
+                    fragmentShader: SKY_FRAGMENT,
+                    side: THREE.BackSide,
+                    depthWrite: false,
+                }),
+            );
+            this.sky.renderOrder = -1;
+            this.sky.frustumCulled = false;
+            this.scene.add(this.sky);
 
-        // ── land, lit (Lambert: the cheapest lit material three has) ──
-        this.scene.add(this.hemi, this.sun);
-        this.scene.fog = new THREE.Fog(0xffffff, 60, 190);
-        this.scene.add(this.buildLand());
-        this.buildJetty();
-        this.buildShore();
-        this.buildScenery();
-        this.buildFarBank();
-        this.tackle = new LakesideTackle({ reducedMotion: this.reducedMotion });
-        this.reportedTacklePose = this.tackle.pose;
-        this.onTacklePose = options.onTacklePose;
-        this.scene.add(this.tackle.group);
+            // ── water ──
+            const w = F.water;
+            this.waterUniforms = {
+                uTime: this.skyUniforms.uTime,
+                uWaveAmp: { value: this.reducedMotion ? w.reducedMotionWaveAmp : w.waveAmp },
+                uZenith: this.skyUniforms.uZenith,
+                uHorizon: this.skyUniforms.uHorizon,
+                uFogColor: this.skyUniforms.uFogColor,
+                uLightDir: this.skyUniforms.uLightDir,
+                uLightColor: this.skyUniforms.uLightColor,
+                uDiscSize: this.skyUniforms.uDiscSize,
+                uGlow: this.skyUniforms.uGlow,
+                uBank: { value: new THREE.Color() },
+                uTexels: { value: F.art.texelsPerUnit as number },
+                uDeep: { value: new THREE.Color() },
+                uShallow: { value: new THREE.Color() },
+                uFoam: { value: new THREE.Color() },
+                uShininess: { value: w.shininess },
+                uSpecular: { value: w.specular as number },
+                uRipple: { value: this.reducedMotion ? w.reducedMotionRippleStrength : w.rippleStrength },
+                uFogNear: { value: 60 },
+                uFogFar: { value: 190 },
+            };
+            const water = new THREE.Mesh(
+                waterGeometry(this.detail.waterSegments),
+                new THREE.ShaderMaterial({
+                    uniforms: this.waterUniforms,
+                    vertexShader: WATER_VERTEX,
+                    fragmentShader: WATER_FRAGMENT,
+                    defines: this.detail.water === 'light' ? { LAKE_LIGHT: '' } : {},
+                }),
+            );
+            water.position.set(0, 0, -140);
+            this.water = water;
+            this.scene.add(water);
 
-        this.applyPalette();
-        this.placeCamera(START_POSE);
-        void this.loadWildlife();
+            // ── land, lit (Lambert: the cheapest lit material three has) ──
+            this.scene.add(this.hemi, this.sun);
+            this.scene.fog = new THREE.Fog(0xffffff, 60, 190);
+            this.scene.add(this.buildLand());
+            this.buildJetty();
+            this.buildShore();
+            this.buildScenery();
+            this.buildFarBank();
+            this.tackle = new LakesideTackle({ reducedMotion: this.reducedMotion });
+            this.reportedTacklePose = this.tackle.pose;
+            this.onTacklePose = options.onTacklePose;
+            this.scene.add(this.tackle.group);
+
+            this.stage.setQuality(this.detail.water);
+            this.applyScenery();
+            this.applyPalette();
+            this.placeCamera(START_POSE);
+            void this.loadWildlife();
+        } catch (error) {
+            this.stage.dispose();
+            throw error;
+        }
     }
 
     /**
      * Size the drawing buffer to `deviceWidth` x `deviceHeight` DEVICE
-     * pixels (what the canvas really covers, pane zoom included), capped at
-     * `maxPixelRatio` device pixels per CSS pixel.
+     * pixels (what the canvas really covers, pane zoom included); the pixel
+     * ratio is the preset's under the player's cap (`graphicsPixelRatio`).
      */
     resize(deviceWidth: number, deviceHeight: number, devicePixelRatio: number): void {
-        if (this.disposed || deviceWidth <= 0 || deviceHeight <= 0) return;
-        this.lastSize = [deviceWidth, deviceHeight, devicePixelRatio];
-        const maxRatio = this.quality === 'light' ? F.light.maxPixelRatio : F.maxPixelRatio;
-        const cap = Math.min(1, maxRatio / Math.max(devicePixelRatio, 1));
-        this.renderer.setPixelRatio(1);
-        this.renderer.setSize(
-            Math.max(1, Math.round(deviceWidth * cap)),
-            Math.max(1, Math.round(deviceHeight * cap)),
-            false,
-        );
+        if (this.disposed || !this.stage.resize(deviceWidth, deviceHeight, devicePixelRatio)) return;
         this.camera.aspect = deviceWidth / deviceHeight;
         this.camera.updateProjectionMatrix();
-        this.renderer.getDrawingBufferSize(this.spriteView.viewportPx);
+        this.spriteView.viewportPx.copy(this.stage.viewport);
     }
 
     /**
@@ -537,74 +679,96 @@ export class LakesideScene {
     }
 
     /**
-     * D9's quality step (F3D-7). Light draws the water on a coarser plane
-     * with its ripple layers and sky lookup compiled out, into a drawing
-     * buffer at half the ratio cap; Full is the lake as designed. The
-     * shader recompiles once, on the change.
+     * Settings → Video's row (#3531), applied live, `preset` naming it (null
+     * for Custom): the water (`lakeGraphics`: Light at Low and on a
+     * software rasterizer, one shader recompile on a change), the share of
+     * the near shore's reeds, rocks and trees drawn, the fog's reach, and the
+     * pixel ratio (the row's render scale).
      */
-    setQuality(quality: LakeQuality): void {
-        if (this.disposed || quality === this.quality) return;
-        this.quality = quality;
-        const light = quality === 'light';
-        this.water.geometry.dispose();
-        this.water.geometry = waterGeometry(light ? F.light.waterSegments : F.water.segments);
-        this.water.material.defines = light ? { LAKE_LIGHT: '' } : {};
-        this.water.material.needsUpdate = true;
-        if (this.lastSize) this.resize(...this.lastSize);
+    setGraphics(settings: GraphicsSettings, preset: GraphicsPreset | null): void {
+        if (this.disposed) return;
+        this.settings = settings;
+        const detail = lakeGraphics(settings, preset);
+        const before = this.detail;
+        this.detail = detail;
+        if (detail.water !== before.water || detail.waterSegments !== before.waterSegments) {
+            this.water.geometry.dispose();
+            this.water.geometry = waterGeometry(detail.waterSegments);
+            this.water.material.defines = detail.water === 'light' ? { LAKE_LIGHT: '' } : {};
+            this.water.material.needsUpdate = true;
+        }
+        this.applyScenery();
+        if (detail.fogFarMax !== before.fogFarMax) this.applyPalette();
+        this.stage.setQuality(detail.water);
+        this.stage.refit();
     }
 
-    /** Start drawing (three's rAF loop). */
+    /** The caps beside the preset (Settings → Video, Advanced): the pixel ratio cap and the fps cap. */
+    setLimits(limits: GraphicsLimits): void {
+        if (this.disposed) return;
+        this.limits = limits;
+        this.frameCap.setFps(limits.fpsCap);
+        this.stage.refit();
+    }
+
+    /** What the video settings draw now, for the probe. */
+    graphicsState(): {
+        readonly water: LakeWater;
+        readonly waterSegments: number;
+        readonly scenery: number;
+        readonly fogFar: number;
+        readonly renderScale: number;
+        readonly limits: GraphicsLimits;
+    } {
+        return {
+            water: this.detail.water,
+            waterSegments: this.detail.waterSegments,
+            scenery: this.scenery.reduce((n, entry) => n + entry.mesh.count, 0),
+            fogFar: (this.scene.fog as THREE.Fog | null)?.far ?? 0,
+            renderScale: this.settings.renderScale,
+            limits: this.limits,
+        };
+    }
+
+    /** Start drawing (the stage's rAF loop). */
     start(): void {
         if (this.disposed) return;
-        this.last = performance.now();
-        this.renderer.setAnimationLoop(() => this.frame());
-    }
-
-    stop(): void {
-        if (!this.disposed) this.renderer.setAnimationLoop(null);
+        this.stage.start();
     }
 
     /** The GPU behind the lake, for Auto's first guess. */
     gpuRenderer(): string {
-        return webglGpuRenderer(this.renderer);
+        return this.stage.gpuRenderer();
     }
 
     /**
      * Frame statistics over the next `ms` (doc 44 §9.2): the rate, the
-     * interval spread, the buffer and the draw cost. Instrumentation only —
+     * interval spread, the buffer and the draw cost, over the frames drawn
+     * (a frame the fps cap skipped is not one). Instrumentation only —
      * reached through `__pmdTestApi.lakeside` behind the debug-hooks gate.
      * Null when the lake closes first.
      */
-    bench(ms: number): Promise<LakeBench | null> {
-        if (this.disposed) return Promise.resolve(null);
+    async bench(ms: number): Promise<LakeBench | null> {
+        if (this.disposed) return null;
         const frames: number[] = [];
         this.benchFrames = frames;
         const from = performance.now();
-        return new Promise(resolve =>
-            setTimeout(() => {
-                if (this.benchFrames === frames) this.benchFrames = null;
-                if (this.disposed) {
-                    resolve(null);
-                    return;
-                }
-                const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-                const { calls, triangles } = this.renderer.info.render;
-                resolve(
-                    summariseBench(frames, performance.now() - from, { width: buffer.x, height: buffer.y }, calls, triangles),
-                );
-            }, ms),
-        );
+        const stage = await this.stage.bench(ms);
+        if (this.benchFrames === frames) this.benchFrames = null;
+        if (!stage || this.disposed) return null;
+        return summariseBench(frames, performance.now() - from, stage.bufferPx, stage.drawCalls, this.stage.renderer.info.render.triangles);
     }
 
     /**
-     * Free the GPU side: every geometry and material, the renderer, and the
-     * context itself (`forceContextLoss`) — iOS Safari caps live contexts
-     * and reclaims abandoned ones late (doc 44 §8.3). Idempotent.
+     * Free the lake's side — every geometry, material and texture it built
+     * — and then the stage: the renderer, and the context itself
+     * (`forceContextLoss`), since iOS Safari caps live contexts and reclaims
+     * abandoned ones late (doc 44 §8.3). Idempotent.
      */
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
-        this.renderer.setAnimationLoop(null);
+        this.benchFrames = null;
         this.leader?.dispose();
         this.leader = null;
         for (const flyer of this.flyers) flyer.dispose();
@@ -613,7 +777,6 @@ export class LakesideScene {
         this.tackle.dispose();
         this.sprites.dispose();
         for (const tex of Object.values(this.textures)) tex.texture.dispose();
-        this.renderer.domElement.removeEventListener('webglcontextlost', this.onLost);
         const geometries = new Set<THREE.BufferGeometry>();
         const materials = new Set<THREE.Material>();
         this.scene.traverse(object => {
@@ -630,19 +793,42 @@ export class LakesideScene {
             }
             m.dispose();
         }
-        this.scene.clear();
-        this.renderer.dispose();
-        this.renderer.forceContextLoss();
+        this.scenery.length = 0;
+        this.stage.dispose();
     }
 
-    private frame(): void {
-        const now = performance.now();
-        this.benchFrames?.push(now - this.last);
-        const dtMs = Math.min(now - this.last, 100);
-        this.last = now;
-        const dt = dtMs / 1000;
+    /**
+     * The stage's renderer with the fps cap's gate on its `render`. The
+     * stage renders every animation frame it draws, so a frame the cap
+     * (`GraphicsFrameCap`, Settings → Video's `fpsCap`) says is early skips
+     * the render here, and the canvas keeps the last frame drawn.
+     */
+    private gateRender(renderer: THREE.WebGLRenderer): THREE.WebGLRenderer {
+        const render = renderer.render.bind(renderer);
+        renderer.render = (scene, camera) => {
+            if (!this.frameSkipped) render(scene, camera);
+        };
+        return renderer;
+    }
 
-        this.placeCamera(this.orbit?.step(dt) ?? START_POSE);
+    /**
+     * One animation frame (the stage's `draw`): `frameSec` clamped to 0.1 s,
+     * `nowMs` the RAF clock. A frame the fps cap says is early does nothing
+     * and is not rendered; the next one it draws takes its seconds.
+     */
+    private draw(frameSec: number, nowMs: number): void {
+        this.frameSkipped = !this.frameCap.due(nowMs);
+        if (this.frameSkipped) {
+            this.skippedSec += frameSec;
+            return;
+        }
+        const dtSec = Math.min(0.1, frameSec + this.skippedSec);
+        this.skippedSec = 0;
+        if (this.benchFrames && this.lastDrawMs !== null) this.benchFrames.push(nowMs - this.lastDrawMs);
+        this.lastDrawMs = nowMs;
+        const dtMs = dtSec * 1000;
+
+        this.placeCamera(this.orbit?.step(dtSec) ?? START_POSE);
 
         if (this.night !== this.nightTarget) {
             this.night = stepNightBlend(
@@ -655,7 +841,7 @@ export class LakesideScene {
             this.applyPalette();
         }
 
-        const clock = now - this.startedAt;
+        const clock = nowMs - this.startedAt;
         if (clock >= this.leaderRoleUntilMs) this.playLeader('Idle', clock);
         if (this.catchBillboard && this.catchHopUntilMs > 0 && clock >= this.catchHopUntilMs) {
             this.catchHopUntilMs = 0;
@@ -678,7 +864,6 @@ export class LakesideScene {
         this.reportTacklePose();
         this.catchBillboard?.update(clock, this.spriteView);
         this.skyUniforms.uTime.value = clock / 1000;
-        this.renderer.render(this.scene, this.camera);
     }
 
     /** Load one approved small atlas, then reuse it for two distant flybys. */
@@ -756,6 +941,16 @@ export class LakesideScene {
         aimBillboardRim(this.rim, p.lightDir, this.camera, p.rim, p.rimStrength);
     }
 
+    /**
+     * Draw the row's share of the near shore's scenery: the first instances
+     * of each scattered mesh. The scatter is seeded and in no order, so a
+     * smaller share is the same shore, thinned evenly, not one end of it.
+     */
+    private applyScenery(): void {
+        const share = this.detail.sceneryShare;
+        for (const { mesh, full } of this.scenery) mesh.count = lakeSceneryCount(full, share);
+    }
+
     private applyPalette(): void {
         const p = this.palette;
         const leg = lakePaletteLeg(this.night, this.twilight);
@@ -774,14 +969,14 @@ export class LakesideScene {
         water.uShallow.value.copy(p.shallow);
         water.uFoam.value.copy(p.foam);
         water.uSpecular.value = p.specular;
-        water.uFogNear.value = p.fogNear;
-        water.uFogFar.value = p.fogFar;
         water.uBank.value.copy(p.bankReflection);
         this.farBankMaterial?.color.copy(p.farBank);
         const fog = this.scene.fog as THREE.Fog;
         fog.color.copy(p.horizon);
-        fog.near = p.fogNear;
-        fog.far = p.fogFar;
+        // The preset's draw distance bounds how far out the air stays clear.
+        const range = lakeFogRange(p.fogNear, p.fogFar, this.detail.fogFarMax);
+        fog.near = water.uFogNear.value = range.near;
+        fog.far = water.uFogFar.value = range.far;
         this.hemi.color.copy(p.hemiSky);
         this.hemi.groundColor.copy(p.hemiGround);
         this.hemi.intensity = p.hemiIntensity * Math.PI;
@@ -931,6 +1126,7 @@ export class LakesideScene {
             reedMesh.setMatrixAt(i, m);
         }
         this.scene.add(reedMesh);
+        this.scenery.push({ mesh: reedMesh, full: a.reedClumps });
 
         // Three sizes, never scaled, so every rock keeps 16 texels to the unit.
         const rockMat = pixelLambert(rock, { flatShading: true });
@@ -951,6 +1147,7 @@ export class LakesideScene {
                 rocks.setMatrixAt(i, m);
             }
             this.scene.add(rocks);
+            this.scenery.push({ mesh: rocks, full: n });
         }
     }
 
@@ -994,6 +1191,7 @@ export class LakesideScene {
                 crowns.setMatrixAt(i, m);
             }
             this.scene.add(crowns, trunks);
+            this.scenery.push({ mesh: crowns, full: perSize }, { mesh: trunks, full: perSize });
         }
     }
 

@@ -5820,20 +5820,12 @@
                     "loadFailed": "The 3D lake could not be loaded. Close the pond and try again.",
                     "interrupted": "The lake view was interrupted.",
                     "unavailableTitle": "The 3D lake is unavailable",
-                    "unavailable": "This browser may not support WebGL, or reduced-data mode is preventing the lake from loading. Turn off reduced-data mode or try a WebGL-compatible browser. You can close the pond below.",
+                    "unavailable": "This browser may not support WebGL, which the 3D lake needs. Try a WebGL-compatible browser. You can close the pond below.",
                     "scene": {
                         "day": "A wooden jetty running out over a lake by day, reeds and rocks along the near shore, trees behind, and a wooded far bank in the haze beyond.",
                         "dawn": "A wooden jetty running out over a lake at dawn, the sun just up on the left and a pink mist over the far bank.",
                         "dusk": "A wooden jetty running out over a lake at dusk, the sun setting beyond the far bank and the water turned to copper.",
                         "night": "A wooden jetty running out over a lake at night, under the moon and stars."
-                    },
-                    "quality": {
-                        "label": "Detail",
-                        "auto": "Auto",
-                        "full": "Full",
-                        "light": "Light",
-                        "hint": "Light draws the water more simply, for a smoother picture on slower devices. It changes the view only, never what bites.",
-                        "autoPicked": "Auto is using {{mode}} on this device."
                     },
                     "recentre": "Recenter",
                     "controls": {
@@ -6446,7 +6438,7 @@
             },
             "video": {
                 "title": "Video",
-                "hint": "For the camp in 3D. Changes apply right away and are remembered on this device.",
+                "hint": "For the 3D views: your camp, your home and Whiscash Pond. Changes apply right away and are remembered on this device.",
                 "qualityLabel": "Quality",
                 "preset": {
                     "auto": {
@@ -6524,7 +6516,7 @@
                     "none": "Unlimited"
                 },
                 "stepDown": {
-                    "line": "The camp was running slowly, so Auto lowered the video quality to {{preset}}. You can change it in Settings, under Video.",
+                    "line": "This 3D view was running slowly, so Auto lowered the video quality to {{preset}}. You can change it in Settings, under Video.",
                     "dismiss": "OK"
                 }
             },
