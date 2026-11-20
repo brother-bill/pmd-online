@@ -2,6 +2,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject } fr
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
+import { Home3dWalkService } from '../../services/home-3d-walk.service';
+import { VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from '../../services/view-3d-fallback';
+import { View3dChunkFailedComponent } from '../view-3d-hint/view-3d-chunk-failed.component';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -35,6 +38,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * The view is behind `@defer`, the only import of `features/home/view-3d/home`, so
  * three.js is fetched when a player first switches and never before.
  *
+ * Any failure falls back by itself (owner 2026-11-19): a chunk that does
+ * not download (`@error`), a view that cannot draw (`lostContext`), or one
+ * not ready within `HOME_3D_WALK.mountDeadlineMs` (`VIEW_3D_MOUNT_DEADLINE_MS`) takes the surface down
+ * onto the 2D editor, still open, and is the room's failure
+ * (`Home3dWalkService.fail`): one notice, and neither the editor nor walk
+ * mode asks for 3D again this session until the player toggles.
+ *
  * The docked palette covers the room's right-hand side; this surface owns
  * both, so it publishes that inset (`--home3d-dock-inset` on `.room`) and
  * the view frames the room in the rest.
@@ -43,7 +53,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     selector: 'app-home-3d-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, FullViewComponent, Home3dViewComponent, HomeEditorComponent],
+    imports: [LibGameButtonDirective, FullViewComponent, Home3dViewComponent, HomeEditorComponent, View3dChunkFailedComponent],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
@@ -74,11 +84,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 <!-- The one dynamic import site, so three.js stays in the
                      home chunk and is fetched only when the toggle is used. -->
                 @defer (on immediate) {
-                    <app-home-3d-view (leave)="dismiss()" />
+                    <app-home-3d-view (leave)="dismiss()" (ready)="deadline.disarm()" (lostContext)="failed('context-lost')" />
                 } @loading (minimum 200ms) {
                     <p class="room-status" role="status">{{ t('story.home.view3d.loading') }}</p>
                 } @error {
-                    <p class="room-status" role="alert">{{ t('story.home.view3d.load-failed') }}</p>
+                    <app-view-3d-chunk-failed (failed)="failed('chunk')" />
                 }
                 <!-- The editor, docked over the room with no scrim (the
                      café planner's way), so the room stays live beside it. -->
@@ -190,10 +200,24 @@ export class Home3dOverlayComponent {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslationService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly walk = inject(Home3dWalkService);
+    /** A view that never says it is ready (a chunk that hangs) is a failure too. */
+    protected readonly deadline = new View3dMountDeadline(inject(VIEW_3D_MOUNT_DEADLINE_MS), () => void this.failed('timeout'));
 
     constructor() {
         const detach = this.home3d.attach();
-        inject(DestroyRef).onDestroy(detach);
+        this.deadline.arm();
+        inject(DestroyRef).onDestroy(() => {
+            this.deadline.disarm();
+            detach();
+        });
+    }
+
+    /** The room's 3D failed here: hold it off for the session, say so once, and land in the 2D editor. Nothing is stored. */
+    protected failed(reason: View3dFailure): Promise<void> {
+        this.deadline.disarm();
+        this.walk.fail(reason);
+        return this.home3d.close();
     }
 
     /** The toggle's binding on the device last touched, or '' with none bound there. */

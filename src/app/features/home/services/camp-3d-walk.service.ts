@@ -6,6 +6,7 @@ import type { Cell, PlacedItem, RoomLayout } from '../../../shared/lib/home-layo
 import { onPhaserSimulated } from '../../../shared/lib/rendering/phaser-park';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
 import { CampRendererPreferenceService } from './camp-renderer-preference.service';
+import { VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from './view-3d-fallback';
 import { HOME_3D_DEVICE } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import type { Home3dYardHouse } from './home-3d-overlay.service';
@@ -213,8 +214,15 @@ export const CAMP_3D_PILOT_TERRAINS = new InjectionToken<readonly TerrainId[]>('
  * It shows when ALL of these hold: a source is attached (the plot is
  * standing on a camp), the camp is in the pilot, the device can draw it
  * (`HOME_3D_DEVICE`), the 3D switch is on (`Home3dOverlayService.enabled`),
- * the camp preference is 3D, the editor is closed, and the context has not
- * been lost this visit.
+ * the camp preference is 3D, the editor is closed, and the camp's 3D has not
+ * failed this session (`held`).
+ *
+ * **The last resort** (owner 2026-11-19), as for the room
+ * (`Home3dWalkService`): any failure — the chunk, the renderer, the context,
+ * the heightmap, the build, a frame, a mount past
+ * `HOME_3D_WALK.mountDeadlineMs` — is `fail()`: the 2D camp, one notice, and
+ * no 3D again this session until the player's own toggle or a reload.
+ * Nothing is stored.
  */
 @Injectable({ providedIn: 'root' })
 export class Camp3dWalkService extends FullViewHost {
@@ -226,10 +234,13 @@ export class Camp3dWalkService extends FullViewHost {
     private readonly source = signal<PlotSceneSource | null>(null);
     /** The device's answer, asked once per attach (the check makes a trial WebGL context). */
     private readonly capable = signal(false);
-    /** A lost context keeps the view closed for the rest of this plot visit. */
-    private readonly lost = signal(false);
-    /** The lost-context alert is up. */
+    private readonly _held = signal(false);
+    /** The camp's 3D failed this session: it stays 2D until the player toggles or the page reloads. */
+    readonly held = this._held.asReadonly();
+    /** The one fallback notice is up (`fail`), until dismissed or the plot is left. */
     readonly interrupted = signal(false);
+    /** A view that never reports itself ready in time is a failure too. */
+    private readonly deadline = new View3dMountDeadline(inject(VIEW_3D_MOUNT_DEADLINE_MS), () => this.fail('timeout'));
     /** The open view's camera azimuth, radians, as it last drew (`reportCameraYaw`). */
     private cameraYaw = 0;
     /** What the mounted view's first frame waits for before it counts as drawn (`holdFirstFrame`). */
@@ -262,14 +273,29 @@ export class Camp3dWalkService extends FullViewHost {
             this.firstFrameHold = null;
             void hold.then(() => afterFrames(2, () => this.reportDrawn()));
         });
-        inject(DestroyRef).onDestroy(stopListening);
+        inject(DestroyRef).onDestroy(() => {
+            stopListening();
+            this.deadline.disarm();
+        });
         effect(() => {
             const show = this.shows();
             untracked(() => {
-                if (show && !this.isOpen()) void this.open();
-                else if (!show && this.isOpen()) void this.close();
+                if (show && !this.isOpen()) {
+                    void this.open();
+                    this.deadline.arm();
+                } else if (!show && this.isOpen()) void this.close();
             });
         });
+    }
+
+    override close(): Promise<void> {
+        this.deadline.disarm();
+        return super.close();
+    }
+
+    /** The mounted view built the camp and took its input (`Camp3dViewComponent.ready`): the mount deadline is met. */
+    viewReady(): void {
+        this.deadline.disarm();
     }
 
     /**
@@ -299,7 +325,7 @@ export class Camp3dWalkService extends FullViewHost {
     }
 
     private shows(): boolean {
-        return this.offered() && this.preference.renderer() === '3d' && !this.lost();
+        return this.offered() && this.preference.renderer() === '3d' && !this._held();
     }
 
     /** Is this camp in the pilot? The scene asks before attaching, so the two agree. */
@@ -311,11 +337,10 @@ export class Camp3dWalkService extends FullViewHost {
      * The outdoor plot reports what it is drawing once it stands on a pilot
      * camp; the returned function reports it gone. A new attach replaces the
      * old source and asks the device again; an old source detaching after
-     * its replacement detaches nothing.
+     * its replacement detaches nothing. A failure's hold (`held`) stays.
      */
     attachSource(source: PlotSceneSource): () => void {
         this.capable.set(this.device() === null);
-        this.recover();
         this.source.set(source);
         return () => {
             if (this.source() === source) this.source.set(null);
@@ -329,7 +354,7 @@ export class Camp3dWalkService extends FullViewHost {
      */
     leavePlot(): Promise<void> {
         this.source.set(null);
-        this.recover();
+        this.interrupted.set(false);
         return this.close();
     }
 
@@ -343,15 +368,15 @@ export class Camp3dWalkService extends FullViewHost {
         return !!now && now !== mine;
     }
 
-    /** J / L3 outdoors: to the OTHER view than the one on screen, stored. After a lost context that is 3D. */
+    /** J / L3 outdoors: to the OTHER view than the one on screen, stored. After a failure that is 3D, tried again. */
     toggle(): void {
         if (!untracked(this.offered)) return;
-        const showing3d = this.preference.renderer() === '3d' && !this.lost();
+        const showing3d = this.preference.renderer() === '3d' && !untracked(this._held);
         this.recover();
         this.preference.setRenderer(showing3d ? '2d' : '3d');
     }
 
-    /** The dock's "3D view (preview)": an explicit choice, so it is stored, and it clears a lost context's hold. */
+    /** The dock's "3D view (preview)": an explicit choice, so it is stored, and it lifts a failure's hold. */
     to3d(): void {
         if (!untracked(this.offered)) return;
         this.recover();
@@ -366,17 +391,27 @@ export class Camp3dWalkService extends FullViewHost {
     }
 
     /**
-     * The device lost the context. The view stays closed until the player
-     * leaves the plot or presses the toggle, and nothing is stored (doc 56
-     * §4): a backgrounded phone tab is not a choice.
+     * The camp's 3D failed (`View3dFailure`): the view closes and Phaser
+     * draws the 2D camp, one notice says so, and the camp stays 2D for the
+     * session until the player toggles (`held`). Nothing is stored (doc 56
+     * §4): a backgrounded phone tab is not a choice. A second report of the
+     * same failure changes nothing.
      */
-    contextLost(): void {
-        this.lost.set(true);
-        this.interrupted.set(true);
+    fail(reason: View3dFailure): void {
+        if (!untracked(this._held)) {
+            console.warn(`[Camp3D] 3D view failed (${reason}); the camp stays 2D this session`);
+            this._held.set(true);
+            this.interrupted.set(true);
+        }
         void this.close();
     }
 
-    /** The alert's button: the alert goes, the camp stays 2D for this visit, nothing is stored. */
+    /** The view's `lostContext`: a lost context, a failed mount, a throwing build or frame. */
+    contextLost(): void {
+        this.fail('context-lost');
+    }
+
+    /** The notice's button: the notice goes, the camp stays 2D, nothing is stored. */
     dismissInterruption(): void {
         this.interrupted.set(false);
     }
@@ -419,7 +454,7 @@ export class Camp3dWalkService extends FullViewHost {
     }
 
     private recover(): void {
-        this.lost.set(false);
+        this._held.set(false);
         this.interrupted.set(false);
     }
 }

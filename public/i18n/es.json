@@ -3701,8 +3701,6 @@
                 "intro": "Decora tu habitación en 3D. Todo lo que coloques aquí también está en la vista 2D.",
                 "to-2d": "Vista 2D",
                 "loading": "Construyendo la habitación.",
-                "load-failed": "No se pudo cargar la vista 3D. La vista 2D sigue funcionando.",
-                "interrupted": "La vista 3D se detuvo porque se reinició el dispositivo gráfico.",
                 "recentre": "Centrar la cámara",
                 "description": "{{room}} en tres dimensiones, {{w}} por {{h}} casillas. Muebles: {{pieces}}. Residentes: {{residents}}.",
                 "several": "{{item}} ({{count}})",

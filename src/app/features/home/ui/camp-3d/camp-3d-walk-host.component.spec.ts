@@ -32,6 +32,8 @@ async function render() {
         to3d: vi.fn(),
         contextLost: vi.fn(),
         dismissInterruption: vi.fn(),
+        fail: vi.fn(),
+        viewReady: vi.fn(),
         plotFacts: vi.fn((): PlotFacts | null => FACTS),
     };
     const prefetch = { prefetch: vi.fn(async () => undefined) };
@@ -98,16 +100,16 @@ describe('Camp3dWalkHostComponent (ticket #3303, B3D-10)', () => {
         expect(prefetch.prefetch).toHaveBeenCalledTimes(2);
     });
 
-    it('says the camp is building while the chunk loads, and offers 2D if it never does', async () => {
+    it('says the camp is building while the chunk loads, and falls back to 2D by itself if it never does', async () => {
         const { fixture, el, walk } = await render();
         const [block] = await fixture.getDeferBlocks();
         await block.render(DeferBlockState.Loading);
         expect(el.querySelector('[role="status"]')?.textContent).toContain('story.home.view3d.camp.loading');
         await block.render(DeferBlockState.Error);
-        const alert = el.querySelector('[role="alert"]')!;
-        expect(alert.textContent).toContain('story.home.view3d.load-failed');
-        alert.querySelector<HTMLButtonElement>('button')!.click();
-        expect(walk.to2d).toHaveBeenCalledOnce();
+        await fixture.whenStable();
+        expect(walk.fail).toHaveBeenCalledExactlyOnceWith('chunk');
+        // A failure is not a choice: nothing is stored.
+        expect(walk.to2d).not.toHaveBeenCalled();
     });
 
     it('defers exactly one view, only while the camp is in 3D', async () => {
@@ -156,14 +158,15 @@ describe('Camp3dWalkHostComponent (ticket #3303, B3D-10)', () => {
         expect(dock.buttons()).toHaveLength(0);
     });
 
-    it("the lost-context alert's button only dismisses it — it stores no 2D choice", async () => {
+    it("the fallback notice's button only dismisses it — it stores no 2D choice", async () => {
         const { fixture, open, interrupted, el, walk } = await render();
         open.set(false);
         interrupted.set(true);
         fixture.detectChanges();
-        const alert = el.querySelector('.interrupted[role="alert"]')!;
-        expect(alert.textContent).toContain('story.home.view3d.interrupted');
-        alert.querySelector<HTMLButtonElement>('button')!.click();
+        const alerts = el.querySelectorAll('[role="alert"]');
+        expect(alerts).toHaveLength(1);
+        expect(alerts[0].textContent).toContain('story.home.view3d.fallback');
+        alerts[0].querySelector<HTMLButtonElement>('button')!.click();
         expect(walk.dismissInterruption).toHaveBeenCalledOnce();
         expect(walk.to2d).not.toHaveBeenCalled();
     });
@@ -171,7 +174,7 @@ describe('Camp3dWalkHostComponent (ticket #3303, B3D-10)', () => {
     it('sets its own text colour and lets the 2D camp under it take the pointer', async () => {
         const { fixture, el } = await render();
         const [block] = await fixture.getDeferBlocks();
-        await block.render(DeferBlockState.Error);
+        await block.render(DeferBlockState.Loading);
         expect(getComputedStyle(el).color).toBe('rgb(255, 255, 255)');
         expect(getComputedStyle(el).pointerEvents).toBe('none');
     });

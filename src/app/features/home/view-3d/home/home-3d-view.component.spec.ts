@@ -185,7 +185,8 @@ describe('Home3dViewComponent mount notification', () => {
             expect(reported).toHaveBeenCalledExactlyOnceWith('home-3d/frame', failure);
             expect(renderer.dispose).toHaveBeenCalledOnce();
             expect(offerHint).not.toHaveBeenCalled();
-            expect(lost).toHaveBeenCalledTimes(walk ? 1 : 0);
+            // Both modes tell the host, which falls back to 2D (owner 2026-11-19).
+            expect(lost).toHaveBeenCalledOnce();
             expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).not.toBeNull();
             expect(game.canvas.style.visibility).toBe('visible');
             expect(game.loop.callback).toBe(originalStep);
@@ -479,12 +480,14 @@ describe('Home3dViewComponent mount notification', () => {
         expect(game.loop.callback).toBe(originalStep);
     });
 
-    it('does not offer a hint without a room', async () => {
+    it('does not offer a hint without a room, and tells the host it cannot draw (its way back to 2D)', async () => {
         room.set(undefined);
-        const { fixture, offerHint } = view();
+        const { fixture, offerHint, lost } = view();
         await render(fixture);
         expect(renderer.create).not.toHaveBeenCalled();
         expect(offerHint).not.toHaveBeenCalled();
+        expect(lost).toHaveBeenCalledOnce();
+        expect(game.loop.callback).toBe(originalStep);
     });
 
     it('does not mount or offer a hint for a destroyed pending view', async () => {

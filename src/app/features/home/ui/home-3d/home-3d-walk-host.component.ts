@@ -7,16 +7,28 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
 import { Home3dViewComponent } from '../../view-3d/home/home-3d-view.component';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
 import { View3dHintComponent } from '../view-3d-hint/view-3d-hint.component';
 import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component';
+import { View3dChunkFailedComponent } from '../view-3d-hint/view-3d-chunk-failed.component';
+import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-notice.component';
 
-/** In-place renderer below the HUD, without a modal gate or a pad claim. */
+/**
+ * In-place renderer below the HUD, without a modal gate or a pad claim.
+ *
+ * Every failure falls back by itself (owner 2026-11-19): a chunk that does
+ * not download (`@error`), a view that loses its context or cannot mount
+ * (`lostContext`), or one that never says it is ready
+ * (`Home3dWalkService.viewReady`, the mount deadline) is
+ * `Home3dWalkService.fail`, which takes the view down onto the 2D room and
+ * puts up the one notice (`View3dFallbackNoticeComponent`). No button has to
+ * be pressed to get the 2D room back, and none stores 2D.
+ */
 @Component({
     selector: 'app-home-3d-walk-host',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, HudDockItemDirective, Home3dViewComponent, View3dHintComponent, View3dToggleComponent],
+    imports: [HudDockItemDirective, Home3dViewComponent, View3dHintComponent, View3dToggleComponent, View3dChunkFailedComponent,
+        View3dFallbackNoticeComponent],
     template: `
         @if (walk.isOpen()) {
             @defer (on immediate) {
@@ -24,8 +36,7 @@ import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component'
             } @loading {
                 <p class="status" role="status">{{ t('story.home.view3d.loading') }}</p>
             } @error {
-                <p class="status" role="alert">{{ t('story.home.view3d.load-failed') }}</p>
-                <button libGameBtn variant="secondary" type="button" (click)="walk.to2d()">{{ t('story.home.view3d.to-2d') }}</button>
+                <app-view-3d-chunk-failed (failed)="walk.fail('chunk')" />
             }
             <!-- In the HUD dock (#3112), beside the chat's corner item, rather
                  than in the stage's own bottom-right corner where the chat
@@ -43,10 +54,7 @@ import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component'
             <app-view-3d-hint />
         }
         @if (walk.interrupted()) {
-            <div class="interrupted" role="alert">
-                <p>{{ t('story.home.view3d.interrupted') }}</p>
-                <button libGameBtn variant="secondary" type="button" (click)="walk.dismissInterruption()">{{ t('story.home.view3d.to-2d') }}</button>
-            </div>
+            <app-view-3d-fallback-notice (dismissed)="walk.dismissInterruption()" />
         }
     `,
     styles: [`
@@ -60,9 +68,7 @@ import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component'
            --ui-magnification on each block, em for the rest. On the blocks
            rather than the host, so the view's text, which inherits, is not
            pulled up with it. */
-        .status, .interrupted { font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; }
-        .interrupted { pointer-events: auto; margin: auto; background: var(--hud-panel-bg); padding: 1em; }
-        button { min-width: 44px; min-height: 44px; }
+        .status { font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; }
     `],
 })
 export class Home3dWalkHostComponent {
@@ -93,7 +99,9 @@ export class Home3dWalkHostComponent {
 
     /** The view's successful-mount notification; creation alone is insufficient. */
     protected mounted(): void {
-        if (this.walk.isOpen()) this.hint.offer();
+        if (!this.walk.isOpen()) return;
+        this.walk.viewReady();
+        this.hint.offer();
     }
 
     protected t(key: string, params?: Record<string, string>): string {

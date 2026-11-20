@@ -1,13 +1,28 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { isOutdoorRoom } from '../../../shared/lib/home-draw/yard-ground';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
+import { VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from './view-3d-fallback';
 import { HOME_3D_DEVICE } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
 import { HomeRendererPreferenceService, type HomeRenderer } from './home-renderer-preference.service';
 
-/** Non-modal room renderer. The scene still owns every movement and verb. */
+/**
+ * Non-modal room renderer. The scene still owns every movement and verb.
+ *
+ * **The last resort** (owner 2026-11-19: "if base building doesn't work, we
+ * at least want the room to load for players to go to the hub"). Any way
+ * the room's 3D can fail — its chunk, its renderer, its context, its build,
+ * its frame loop, a mount that never finishes (`HOME_3D_WALK.mountDeadlineMs`),
+ * in walk mode or in the docked editor — ends in `fail()`: the view closes,
+ * Phaser draws the 2D room again, and one notice says so (`interrupted`).
+ * The room's 3D then stays down for the rest of the SESSION (`held`): no
+ * door, no editor, no new visit asks for it again, so a device that cannot
+ * draw it is never sent round a loop of failing mounts. Only the player's
+ * own toggle (J / L3, the editor's "3D view") or a reload tries again.
+ * Nothing is stored: a failure is not a choice.
+ */
 @Injectable({ providedIn: 'root' })
 export class Home3dWalkService extends FullViewHost {
     private readonly editor = inject(HomeEditorStore);
@@ -16,10 +31,16 @@ export class Home3dWalkService extends FullViewHost {
     private readonly device = inject(HOME_3D_DEVICE);
     private readonly inside = signal(false);
     private readonly capable = signal(false);
-    /** A lost context keeps walk mode closed for the rest of this room visit. */
-    private readonly lost = signal(false);
-    /** The lost-context alert is up. */
+    private readonly _held = signal(false);
+    /**
+     * The room's 3D failed this session: walk mode and the editor's 3D stay
+     * down until the player toggles or the page reloads.
+     */
+    readonly held = this._held.asReadonly();
+    /** The one fallback notice is up (`fail`), until dismissed or the room is left. */
     readonly interrupted = signal(false);
+    /** A view that never reports itself ready in time is a failure too. */
+    private readonly deadline = new View3dMountDeadline(inject(VIEW_3D_MOUNT_DEADLINE_MS), () => this.fail('timeout'));
     /** The renderer carried in through the door for this visit, or null to follow the preference. */
     private readonly visitRenderer = signal<HomeRenderer | null>(null);
     /** Carried by a door that has not reached `enterRoom` yet. */
@@ -27,13 +48,26 @@ export class Home3dWalkService extends FullViewHost {
 
     constructor() {
         super();
+        inject(DestroyRef).onDestroy(() => this.deadline.disarm());
         effect(() => {
             const show = this.shows();
             untracked(() => {
-                if (show && !this.isOpen()) void this.open();
-                else if (!show && this.isOpen()) void this.close();
+                if (show && !this.isOpen()) {
+                    void this.open();
+                    this.deadline.arm();
+                } else if (!show && this.isOpen()) void this.close();
             });
         });
+    }
+
+    override close(): Promise<void> {
+        this.deadline.disarm();
+        return super.close();
+    }
+
+    /** The mounted view drew and took its input (`Home3dViewComponent.ready`): the mount deadline is met. */
+    viewReady(): void {
+        this.deadline.disarm();
     }
 
     /**
@@ -75,7 +109,7 @@ export class Home3dWalkService extends FullViewHost {
         const indoorsOrLot = !!room && (!isOutdoorRoom(room) || this.overlay.sceneLot() !== null);
         return indoorsOrLot && this.inside() && this.capable() && this.overlay.enabled()
             && this.renderer() === '3d' && !this.editor.open()
-            && !this.overlay.isOpen() && !this.lost();
+            && !this.overlay.isOpen() && !this._held();
     }
 
     /** Called after the room has published its frame; never for the yard (a slot's view is not the yard). */
@@ -85,14 +119,14 @@ export class Home3dWalkService extends FullViewHost {
             this.pendingCarry = null;
         }
         this.capable.set(this.device() === null);
-        this.recover();
         this.inside.set(true);
     }
 
     /**
      * Await disposal and loop restoration before handing off the room scene.
      * `endVisit` is the way OUT of the house: the choice carried in through
-     * the door goes with it. A door between rooms keeps it.
+     * the door goes with it. A door between rooms keeps it. The notice goes
+     * with the room; a failure's hold (`held`) does not.
      */
     leaveRoom(endVisit = false): Promise<void> {
         if (endVisit) {
@@ -100,17 +134,25 @@ export class Home3dWalkService extends FullViewHost {
             this.pendingCarry = null;
         }
         this.inside.set(false);
-        this.recover();
+        this.interrupted.set(false);
         return this.close();
     }
 
-    /** J / L3 in the room: to the OTHER view than the one on screen, stored. After a lost context that is 3D. */
+    /** J / L3 in the room: to the OTHER view than the one on screen, stored. After a failure that is 3D, tried again. */
     toggle(): void {
         if (!this.inside() || !this.capable() || !this.overlay.enabled() || this.editor.open()) return;
-        const showing3d = this.renderer() === '3d' && !this.lost();
+        const showing3d = this.renderer() === '3d' && !this._held();
         this.recover();
         this.visitRenderer.set(null);
         this.preference.setRenderer(showing3d ? '2d' : '3d');
+    }
+
+    /**
+     * The player asked for the room's 3D themselves (the editor's "3D
+     * view"): a failure's hold is lifted and the notice goes.
+     */
+    retry(): void {
+        this.recover();
     }
 
     /** The walk chip's "2D view": an explicit choice, so it is stored. */
@@ -122,24 +164,35 @@ export class Home3dWalkService extends FullViewHost {
     }
 
     /**
-     * The device lost the context. Walk mode stays closed until the player
-     * leaves the room or presses the toggle, and nothing is stored (doc 56
-     * section 4): a backgrounded phone tab is not a choice, and storing 2D
-     * here turned walk mode and the 3D editor off on that device for good.
+     * The room's 3D failed (`View3dFailure`): the view closes and Phaser
+     * draws the 2D room, one notice says so, and the room stays 2D for the
+     * session until the player toggles (`held`). Nothing is stored (doc 56
+     * section 4): a backgrounded phone tab or a stale deploy is not a
+     * choice, and storing 2D here turned walk mode and the 3D editor off on
+     * that device for good. A second report of the same failure (the view's
+     * own, after the deadline's) changes nothing.
      */
-    contextLost(): void {
-        this.lost.set(true);
-        this.interrupted.set(true);
+    fail(reason: View3dFailure): void {
+        if (!untracked(this._held)) {
+            console.warn(`[Home3D] 3D view failed (${reason}); the room stays 2D this session`);
+            this._held.set(true);
+            this.interrupted.set(true);
+        }
         void this.close();
     }
 
-    /** The alert's button: the alert goes, the room stays 2D for this visit, nothing is stored. */
+    /** The view's `lostContext`: a lost context, a failed mount, a throwing build or frame. */
+    contextLost(): void {
+        this.fail('context-lost');
+    }
+
+    /** The notice's button: the notice goes, the room stays 2D, nothing is stored. */
     dismissInterruption(): void {
         this.interrupted.set(false);
     }
 
     private recover(): void {
-        this.lost.set(false);
+        this._held.set(false);
         this.interrupted.set(false);
     }
 }
