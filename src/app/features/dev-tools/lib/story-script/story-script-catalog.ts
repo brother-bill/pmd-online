@@ -27,14 +27,16 @@
  * (like the rest of the story browser). Pure: no Angular.
  */
 import type {
+    KeeperActorId,
     KeeperBeat,
     KeeperBlock,
     KeeperChoice,
     KeeperCondition,
     KeeperLine,
     KeeperSceneSpec,
+    KeeperStagingDirection,
 } from '../../../dungeon/scenes/keeper-scene';
-import { isKeeperDirection, isKeeperVariant, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
+import { isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
 import {
     ACT1_KEEPER_SCENES,
     ENTEI_FIRST,
@@ -333,10 +335,42 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
             options: [{ id: KEEPER_PROMPT_OPTION, key: optionLabelKey(entry.prompt, KEEPER_PROMPT_OPTION), replies: [] }],
         };
     }
-    const id = 'enter' in entry ? entry.enter : entry.leave;
-    const member = spec.cast?.find(candidate => candidate.id === id);
-    const name = id === 'keeper' ? keeper : (member?.name ?? member?.species ?? id);
+    if (isKeeperStagingDirection(entry)) return stage(keeperStaging(spec, entry, keeper));
+    const name = keeperActorName(spec, 'enter' in entry ? entry.enter : entry.leave, keeper);
     return stage('enter' in entry ? `${name} arrives.` : `${name} is gone.`);
+}
+
+/** Who a direction names, as the reader says it: the Keeper by its name, a cast member by its name or species. */
+function keeperActorName(spec: KeeperSceneSpec, id: KeeperActorId, keeper: string): string {
+    if (id === 'keeper') return keeper;
+    if (id === 'hero') return 'The hero';
+    if (id === 'partner') return 'The Partner';
+    const member = spec.cast?.find(candidate => candidate.id === id);
+    return member?.name ?? member?.species ?? id;
+}
+
+/** A tile offset from the Keeper's own tile, in words ("2 left and 1 down of the Keeper"). */
+function keeperOffsetWords(to: { x: number; y: number }, keeper: string): string {
+    const parts = [
+        to.x ? `${Math.abs(to.x)} ${to.x < 0 ? 'left' : 'right'}` : '',
+        to.y ? `${Math.abs(to.y)} ${to.y < 0 ? 'up' : 'down'}` : '',
+    ].filter(Boolean);
+    return parts.length ? `${parts.join(' and ')} of ${keeper}` : `${keeper}'s own tile`;
+}
+
+/** A staging direction (`KeeperStagingDirection`) as the stage direction a reader sees. */
+function keeperStaging(spec: KeeperSceneSpec, entry: KeeperStagingDirection, keeper: string): string {
+    const who = (id: KeeperActorId) => keeperActorName(spec, id, keeper);
+    if ('walk' in entry) return `${who(entry.walk)} walks to ${keeperOffsetWords(entry.to, keeper)}.`;
+    if ('face' in entry) {
+        const lead = entry.to === 'hero' || entry.to === 'partner' || entry.to === 'keeper';
+        return `${who(entry.face)} turns ${lead ? `to ${who(entry.to)}` : entry.to}.`;
+    }
+    if ('emote' in entry) return `${who(entry.emote)}: ${entry.glyph}`;
+    if ('pan' in entry) return `The camera pans to ${who(entry.pan)}.`;
+    if ('shake' in entry) return entry.shake === 'heavy' ? 'The ground shakes hard.' : 'The ground shakes.';
+    if ('flash' in entry) return entry.flash === 2 ? 'Two white flashes.' : 'A white flash.';
+    return `${who(entry.anim)} plays ${entry.name}${entry.fallback ? ` (or ${entry.fallback})` : ''}.`;
 }
 
 function keeperBlock(spec: KeeperSceneSpec, block: KeeperBlock, keeper: string): ScriptEntry[] {

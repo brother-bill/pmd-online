@@ -30,7 +30,8 @@ import {
 } from '../lib/boss/boss-cutscene-staging';
 import { BossSceneCamera } from '../lib/cutscene/boss-scene-camera';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
-import type { CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
+import type { CutsceneAnimationDecl, CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
+import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { CanvasBox, Cover, Rect } from '../lib/cutscene/cutscene-framing';
 import { cssToViewRect, rectAround, spriteBounds } from '../lib/cutscene/cutscene-framing';
 import type { CssRect } from '../lib/cutscene/scene-covers';
@@ -58,7 +59,7 @@ import { bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progressio
 import { floorSeedFrom } from '../../../shared/lib/util/rng';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
-import { keeperCastOf } from './cutscene-assets';
+import { keeperCastOf, keeperSceneAnimations, keeperStageAnimationsOf } from './cutscene-assets';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import type { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
 import {
@@ -115,6 +116,7 @@ import type {
     BossPartyChoice,
     BossPassOptions,
     CutsceneActor,
+    CutsceneBody,
 } from './boss-cutscene';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 
@@ -214,7 +216,9 @@ export interface BossFloorHost {
     /** Warm the speakers' portraits, waiting at most `BALANCE.cutsceneAssets.portraitWaitMs`. */
     preloadCutscenePortraits(dexNos: number[]): Promise<void>;
     /** Start a coming cutscene's sprite and portrait downloads; waits for none. */
-    prewarmCutscene?(assets: { species?: readonly string[]; dexNos?: readonly number[] }): void;
+    prewarmCutscene?(assets: { species?: readonly string[]; dexNos?: readonly number[]; animations?: CutsceneAnimationDecl }): void;
+    /** Declare a scene's animations on the cutscene stage before its spawns (`CutsceneStage.ensureLoaded`); waits for none. */
+    declareCutsceneAnimations?(decl: CutsceneAnimationDecl): void;
     /** "Loading scene…" while a cutscene waits on assets (`CutsceneLoadingCueService`). */
     readonly cutsceneCue?: Pick<CutsceneLoadingCueService, 'track' | 'clear'>;
     spawnCutsceneActor(species: string, pos: GridPosition, variant?: SpriteVariant): Promise<CutsceneActor | null>;
@@ -768,6 +772,9 @@ export class BossFloor {
         const cast = keeperCastOf(def.id);
         this.host.prewarmCutscene({
             species: [def.boss.species, ...cast.species.filter(species => getPMDSpriteInfo(species).hasSprite)],
+            // The one-shots its scenes' `{ anim }` directions play, so the
+            // first one is the pose and not the stand-in while it loads.
+            animations: keeperStageAnimationsOf(def.id, def.boss.species).filter(need => getPMDSpriteInfo(need.species).hasSprite),
         });
         const leaderDexNo = this.host.leaderEntry?.dexNo ?? (parseInt(this.host.currentPokemonId, 10) || 1);
         void this.host.buildDungeonStoryScript().then(
@@ -888,6 +895,43 @@ export class BossFloor {
             scene: this.host.stage,
             setGraypatch: on => this.host.setGraypatch(on),
             healGraypatch: ms => this.host.healGraypatch(ms),
+            reducedMotion: () => this.host.uiSettings.reduceMotion(),
+            partnerBody: () => (isActive() ? this.partnerCutsceneBody() : null),
+            reframe: () => this.bossScene?.camera.refresh(),
+            declareKeeperAnimations: spec => {
+                if (!isActive()) return;
+                const needs = keeperSceneAnimations(spec, def.boss.species);
+                this.host.declareCutsceneAnimations?.(needs.stage.filter(need => getPMDSpriteInfo(need.species).hasSprite));
+                if (needs.hero.length) void player.preloadAnimations(needs.hero);
+                if (needs.partner.length) void this.partnerCutsceneBody()?.preloadAnimations(needs.partner);
+            },
+        };
+    }
+
+    /**
+     * The Partner as a Keeper scene directs it: the run's first ally (the
+     * party's slot 1, the story's Partner), walked straight to its tile with
+     * the entity grid kept in step, as the walk-in does
+     * (`walkAlliesToFlank`). Null with no ally on the floor (a co-op run is
+     * leader-only).
+     */
+    private partnerCutsceneBody(): CutsceneBody | null {
+        const ally = (this.host.entityGrid?.getAllAllies() ?? [])[0] as EnemyEntity | undefined;
+        if (!ally || typeof ally.cinematicTarget !== 'function') return null;
+        const moveOnGrid = (from: GridPosition) => this.host.entityGrid?.moveEntity(ally, from, { ...ally.position });
+        return {
+            target: () => ally.cinematicTarget(),
+            facing: () => ally.direction,
+            face: direction => ally.cinematicFace(direction),
+            walkTo: async (tile, { speedPxPerSec, snap }) => {
+                const from = { ...ally.position };
+                if (from.x === tile.x && from.y === tile.y) return;
+                if (snap) ally.warpTo(tile, stageDirection(tile.x - from.x, tile.y - from.y));
+                else await ally.cinematicWalkTo(tile, speedPxPerSec);
+                moveOnGrid(from);
+            },
+            playOnce: (name, fallback, maxMs) => ally.cinematicPlayOnce(name, fallback, maxMs),
+            preloadAnimations: names => ally.preloadAnimations(names),
         };
     }
 

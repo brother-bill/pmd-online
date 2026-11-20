@@ -800,6 +800,32 @@ export const BALANCE = {
     cutsceneBeatDeadlineMs: 8_000,
 
     /**
+     * A Keeper scene's in-dialogue directions (`keeper-scene.ts`,
+     * `KeeperStagingDirection`). Presentation, not balance; the numbers are
+     * the ones the scenes already used by hand.
+     *
+     * - `walkPxPerSec`: a `{ walk }`, the party's walk-in pace (72 px/s).
+     * - `panMs`: a `{ pan }`, the director's default pan.
+     * - `shake`: a `{ shake }`, the swift mood's rumble (`light`) and the
+     *   loud mood's thunderclap (`heavy`), each `[ms, intensity]`.
+     * - `flash`: a `{ flash }`'s white, the loud mood's (ms each, gap).
+     * - `emoteHoldMs`: an `{ emote }` glyph's hold, the director's default.
+     * - `animMaxMs`: the longest an `{ anim }` holds the scene; a sprite
+     *   with no timing for it waits this long.
+     */
+    keeperDirections: {
+        walkPxPerSec: 72,
+        panMs: 800,
+        shake: {
+            light: [180, 0.006],
+            heavy: [400, 0.01],
+        },
+        flash: { ms: 120, gapMs: 90 },
+        emoteHoldMs: 550,
+        animMaxMs: 1_600,
+    },
+
+    /**
      * How far out of the camera's view a cast member waits to walk on, or
      * walks to when it walks off (`offViewPoint`, owner report 2026-11-06):
      * the widest sprite's whole drawn width plus `marginPx`, world px. The

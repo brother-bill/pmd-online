@@ -92,6 +92,47 @@ describe('story script catalog', () => {
         expect(directions.some(text => /Nib is gone/.test(text))).toBe(true);
     });
 
+    it("renders the runner's staging directions as stage directions, by name", () => {
+        const rows = scriptRows(
+            keeperSceneEntries(
+                {
+                    mood: 'calm',
+                    cast: [{ id: 'cub', species: 'Pichu', dexNo: 172, name: 'Nib', offset: { x: 2, y: 0 } }],
+                    intro: [
+                        { walk: 'cub', to: { x: -2, y: 1 } },
+                        { walk: 'hero', to: { x: 0, y: 0 } },
+                        { face: 'partner', to: 'keeper' },
+                        { face: 'keeper', to: 'left' },
+                        { emote: 'hero', glyph: '!' },
+                        { pan: 'cub' },
+                        { shake: 'heavy' },
+                        { flash: 2 },
+                        { anim: 'keeper', name: 'Nod', fallback: 'Idle' },
+                        { when: { flag: 'f' }, lines: [{ anim: 'cub', name: 'Hop' }] },
+                    ],
+                    challenge: [],
+                    outro: [],
+                },
+                'Suicune',
+            ),
+        );
+        const directions = rows.filter(row => row.kind === 'direction').map(row => ('text' in row ? row.text : ''));
+        expect(directions).toEqual([
+            'Suicune arrives (calm).',
+            'Nib walks to 2 left and 1 down of Suicune.',
+            "The hero walks to Suicune's own tile.",
+            'The Partner turns to Suicune.',
+            'Suicune turns left.',
+            'The hero: !',
+            'The camera pans to Nib.',
+            'The ground shakes hard.',
+            'Two white flashes.',
+            'Suicune plays Nod (or Idle).',
+            'Nib plays Hop.',
+            'The fight.',
+        ]);
+    });
+
     it('labels options as the story box does', () => {
         expect(optionLabelKey('story.act1.bell.5', 'ask')).toBe('story.act1.bell.5-opt.ask');
         expect(optionLabelKey('story.act1.mew.offer.prompt', 'story.act1.mew.offer.quiz')).toBe('story.act1.mew.offer.quiz');

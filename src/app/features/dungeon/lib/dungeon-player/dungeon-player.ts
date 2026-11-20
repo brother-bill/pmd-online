@@ -26,6 +26,7 @@ import { movementCornersClear } from '../turn-system/movement-corners';
 import { HIT_BLINK_COUNT, HIT_BLINK_INTERVAL_MS, playHitBlink } from '../hit-flash';
 import { followDungeonLeader } from '../../../../shared/lib/rendering/camera-pixel-grid';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
+import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
 import type { LoggerService } from '../../../../core/services/logger/logger.service';
 import type { DevToolSwitches } from '../dungeon-debugger';
 
@@ -44,6 +45,8 @@ export class DungeonPlayer {
     private isMoving = false;
     private isAttacking = false;
     private currentDirection = 'down';
+    /** A cutscene one-shot is playing (`cinematicPlayOnce`): the idle settle waits. */
+    private cinematicOneShot = false;
     /** In the sleep family (`setAsleep`) — kept here so a new driver inherits it. */
     private asleep = false;
 
@@ -1145,7 +1148,7 @@ export class DungeonPlayer {
      * Uses the `animationrepeat` event for looping walk animations.
      */
     private scheduleIdleAfterWalkCycle(): void {
-        if (this.pendingWalkToIdle) return;
+        if (this.pendingWalkToIdle || this.cinematicOneShot) return;
 
         // Only delay for animation driver path with looping walk animations
         if (this.animationDriver && this.sprite.anims.isPlaying) {
@@ -1679,6 +1682,55 @@ export class DungeonPlayer {
         });
         this.currentGridPosition = { x: targetX, y: targetY };
         this.setIdleFrame();
+    }
+
+    /**
+     * Cutscene: stand on a grid tile at once, facing `direction` (a walk cut
+     * short under Reduce motion). Bypasses the turn system as
+     * `cinematicWalkTo` does, so the caller resyncs the entity grid.
+     */
+    public cinematicStandAt(targetX: number, targetY: number, direction?: Direction8): void {
+        if (direction) this.currentDirection = direction;
+        this.scene.tweens.killTweensOf([this.sprite, this.shadow]);
+        const worldX = tileToWorld(targetX);
+        const worldY = tileToWorld(targetY);
+        this.sprite.setPosition(worldX, worldY);
+        this.shadow.setPosition(worldX, worldY);
+        this.currentGridPosition = { x: targetX, y: targetY };
+        this.setIdleFrame();
+    }
+
+    /**
+     * Cutscene: play one animation once (`name`, else `fallback` when the
+     * manifest lacks it, else nothing) and stand back at rest
+     * (`playOneShot`). The idle settle that runs every frame the player
+     * stands still is held off for it, so the pose is not cut on frame one.
+     * Not a turn action: nothing is reported when it ends.
+     */
+    public async cinematicPlayOnce(name: string, fallback: string | undefined, maxMs: number): Promise<void> {
+        const driver = this.animationDriver;
+        if (!driver || !this.sprite?.scene) return;
+        this.cinematicOneShot = true;
+        try {
+            await playOneShot(
+                driver,
+                { name, fallback, direction: this.currentDirection as Direction8, maxMs },
+                ms => new Promise(resolve => this.scene.time.delayedCall(ms, resolve)),
+                () => !!this.sprite?.scene,
+            );
+        } finally {
+            this.cinematicOneShot = false;
+        }
+    }
+
+    /**
+     * Cutscene: fetch the animations a scene will play on this body before
+     * it plays them (`keeperSceneAnimations`), so the first play is the
+     * pose and not the stand-in while it loads. Only what the manifest
+     * lists; never a full load. Never throws.
+     */
+    public preloadAnimations(names: readonly string[]): Promise<void> {
+        return this.animationDriver?.preloadAnimations?.(names) ?? Promise.resolve();
     }
 
     public async playSpeedUpAnim(): Promise<void> {

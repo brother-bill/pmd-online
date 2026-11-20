@@ -2,6 +2,9 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { bossEncounter } from '../config/boss-encounters.config';
 import type { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import { bounded } from '../../../core/scenes/base/camera-fade';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import type { CutsceneAnimationDecl } from '../../../shared/lib/cutscene-stage/cutscene-stage';
+import { isKeeperDirection, keeperSceneBeats, type KeeperSceneSpec } from './keeper-scene';
 
 /**
  * A boss cutscene's downloads (owner playtest 2026-11-04: on a slow link
@@ -42,4 +45,55 @@ export function keeperCastOf(dungeonId: string): { species: string[]; dexNos: nu
         species: [...new Set(members.map(member => member.species))],
         dexNos: [...new Set(members.map(member => member.dexNo))],
     };
+}
+
+/**
+ * What a Keeper scene plays on whom (`keeper-scene.ts`'s `{ anim }`): every
+ * staged body's declared set, and the one-shots the hero and the Partner
+ * play on their own (combat) sprites. Full sprite loads are not allowed, so
+ * a name a direction plays is a name declared here, fallbacks included.
+ */
+export interface KeeperSceneAnimations {
+    /**
+     * The bodies the scene spawns on the cutscene stage, by species: the
+     * Keeper and every cast member, each the walk set (what
+     * `spawnCutsceneActor` declares anyway) plus its one-shots.
+     */
+    stage: CutsceneAnimationDecl;
+    /** One-shots on the hero's sprite. */
+    hero: readonly string[];
+    /** One-shots on the Partner's sprite. */
+    partner: readonly string[];
+}
+
+/** Every `{ anim }` a spec can play (both sides of every variant, every reply), as `keeperSceneAnimations` declares them. */
+export function keeperSceneAnimations(spec: KeeperSceneSpec, keeperSpecies: string): KeeperSceneAnimations {
+    const named = new Map<string, Set<string>>();
+    for (const beat of keeperSceneBeats(spec)) {
+        if (!isKeeperDirection(beat) || !('anim' in beat)) continue;
+        const names = named.get(beat.anim) ?? new Set<string>();
+        names.add(beat.name);
+        if (beat.fallback) names.add(beat.fallback);
+        named.set(beat.anim, names);
+    }
+    const oneShots = (id: string) => [...(named.get(id) ?? [])].sort();
+    const bodies = [
+        { species: keeperSpecies, id: 'keeper' },
+        ...(spec.cast ?? []).map(member => ({ species: member.species, id: member.id })),
+    ];
+    return {
+        stage: bodies.map(({ species, id }) => ({
+            species,
+            animations: [...new Set([...CUTSCENE_WALK_ANIMATIONS, ...oneShots(id)])],
+        })),
+        hero: oneShots('hero'),
+        partner: oneShots('partner'),
+    };
+}
+
+/** A story Keeper's staged bodies, both its scenes, for the prewarm (`BossFloor.prewarmBossIntro`). Empty with no story scene. */
+export function keeperStageAnimationsOf(dungeonId: string, keeperSpecies: string): CutsceneAnimationDecl {
+    const story = bossEncounter(dungeonId).story;
+    if (!story) return [];
+    return [story.first, story.revisit].flatMap(spec => keeperSceneAnimations(spec, keeperSpecies).stage);
 }
