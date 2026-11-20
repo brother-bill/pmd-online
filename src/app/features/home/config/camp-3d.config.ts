@@ -117,6 +117,22 @@ export const CAMP_3D = {
         turnSec: 0.45,
     },
     /**
+     * The yard editor over the camp (doc 77 §2.2 and §2.5, A2): the camera's
+     * distance while the editor's cursor is up, `distancePerSpan` world
+     * units of distance a world unit of the yard's larger side, held to
+     * `minDistance`..`maxDistance` (inside `camera`'s clamps). The top
+     * tier's 13-cell yard (6.5 units) comes out at about 10.4, which holds
+     * it beside a docked palette; a starter's 5 cells at the floor, 7, so
+     * the house and the yard's edge stay in the frame. Recentre comes back
+     * to it while the editor is up, and the walk's own distance comes back
+     * when it closes.
+     */
+    editor: {
+        distancePerSpan: 1.6,
+        minDistance: 7,
+        maxDistance: 12,
+    },
+    /**
      * Keeping the lens out of the forest (owner playtest 2026-11-04: a turn
      * from the east road put it inside a conifer, a flat green frame).
      * `arm` (`clearArm`, camp-3d-camera-clear.ts): the arm from the leader
