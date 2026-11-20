@@ -20,6 +20,7 @@ import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/pla
 import { CAMP_FACTS, FakeCamp3dScene, campFrame } from '../../../../testing/camp-3d-view-harness';
 import { campTestField } from '../../../../testing/camp-3d-field';
 import { fakeDialogService } from '../../../../testing/fakes/dialog';
+import { ManualTimer } from '../../../../testing/fakes/manual-timer';
 import { keyEchoTranslation } from '../../../../testing/fakes/translation';
 import { Camp3dWalkHostComponent } from '../ui/camp-3d/camp-3d-walk-host.component';
 import { Home3dWalkHostComponent } from '../ui/home-3d/home-3d-walk-host.component';
@@ -37,7 +38,7 @@ import { Home3dOverlayService } from './home-3d-overlay.service';
 import { Home3dWalkService } from './home-3d-walk.service';
 import { HomeEditorStore } from './home-editor.store';
 import { HOME_RENDERER_STORAGE_KEY } from './home-renderer-preference.service';
-import { VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline } from './view-3d-fallback';
+import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline } from './view-3d-fallback';
 import { GardenService } from './garden.service';
 
 /**
@@ -59,6 +60,11 @@ import { GardenService } from './garden.service';
  *    until the player's own toggle does.
  *
  * The findings table is `docs/handoffs/view-3d-fallback.md`.
+ *
+ * No case waits on the wall clock. Each rig's mount deadline runs on a
+ * `ManualTimer` (`VIEW_3D_DEADLINE_TIMER`), and a case that needs the
+ * deadline to pass says so with `rig.timer.advance(ms)`. A 20ms real
+ * deadline and a 40ms real wait failed under a loaded full run (2026-11-19).
  */
 
 /** Phaser's game as the views reach it (`SceneService.getCurrentScene().game`). */
@@ -88,7 +94,11 @@ async function settle(fixture: ComponentFixture<unknown>, rounds = 6): Promise<v
     fixture.detectChanges();
 }
 
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+/** One turn of the event loop: a yield for promises already settled, not a wait on time. */
+const nextMacrotask = () => new Promise(resolve => setTimeout(resolve, 0));
+
+/** The rigs' mount deadline unless a case names its own; it passes only when a case advances the rig's timer. */
+const DEADLINE_MS = 60_000;
 
 interface FallbackRig {
     readonly fixture: ComponentFixture<unknown>;
@@ -178,6 +188,7 @@ async function roomRig(options: RoomRigOptions = {}) {
     const editorRoom = signal<RoomLayout | undefined>({ id: 'main', w: 8, h: 6, placed: [...(options.placed ?? [])] });
     const heldDef = signal<FurnitureDef | null>(null);
     const device = vi.fn(() => options.device ?? null);
+    const timer = new ManualTimer();
     await TestBed.configureTestingModule({
         imports: [RoomStageComponent],
         deferBlockBehavior: options.defer ?? DeferBlockBehavior.Playthrough,
@@ -202,7 +213,8 @@ async function roomRig(options: RoomRigOptions = {}) {
                 },
             },
             { provide: HOME_3D_DEVICE, useValue: device },
-            { provide: VIEW_3D_MOUNT_DEADLINE_MS, useValue: options.deadlineMs ?? 60_000 },
+            { provide: VIEW_3D_MOUNT_DEADLINE_MS, useValue: options.deadlineMs ?? DEADLINE_MS },
+            { provide: VIEW_3D_DEADLINE_TIMER, useValue: timer },
             InputBindingsService,
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
             { provide: SheetLoaderService, useValue: { get: () => undefined } },
@@ -228,7 +240,7 @@ async function roomRig(options: RoomRigOptions = {}) {
         await settle(fixture);
         return { curtain };
     };
-    return { ...rig, enter };
+    return { ...rig, enter, timer };
 }
 
 /** Is the walk service's mount deadline still running? (`View3dMountDeadline.armed`) */
@@ -316,7 +328,10 @@ describe('the home room falls back to a playable 2D room (owner 2026-11-19)', ()
         await block.render(DeferBlockState.Loading);
         // While it loads, Phaser was never handed over: the 2D room is live underneath.
         expect(rig.game.loop.callback).toBe(rig.ownStep);
-        await wait(40);
+        rig.timer.advance(19);
+        await settle(rig.fixture);
+        expect(rig.walk.isOpen(), 'not before its time').toBe(true);
+        rig.timer.advance(1);
         await expectPlayable2d(rig, curtain);
         await expectRoomHeldUntilToggle(rig, () => createRenderer.mock.calls.length);
     });
@@ -340,8 +355,9 @@ describe('the home room falls back to a playable 2D room (owner 2026-11-19)', ()
         canvas.dispatchEvent(lost);
         expect(lost.defaultPrevented).toBe(true);
         await expectPlayable2d(rig, curtain);
-        // Never restored: nothing waits on a `webglcontextrestored`, and nothing builds another renderer.
-        await wait(20);
+        // Never restored: nothing waits on a `webglcontextrestored`, and nothing
+        // builds another renderer, not even once the mount deadline's time is up.
+        rig.timer.advance(DEADLINE_MS);
         await settle(rig.fixture);
         expect(rig.walk.isOpen()).toBe(false);
         expect(createRenderer).toHaveBeenCalledOnce();
@@ -436,7 +452,7 @@ describe('furniture whose model is missing, rejects or hangs stands as its flat 
                 furniture: () => null,
             }, { load: () => new Promise(() => undefined) });
             room.syncModels(home3dModelSpots(layout), source);
-            await wait(0);
+            await nextMacrotask();
             await expect(room.ready).resolves.toBe(true);
             expect(room.modelled()).toEqual([]);
             for (const item of items) {
@@ -470,6 +486,7 @@ async function campRig(options: CampRigOptions = {}) {
         return made as unknown as Camp3dScene;
     });
     const frame = signal<PlotFrame | null>(campFrame());
+    const timer = new ManualTimer();
     await TestBed.configureTestingModule({
         imports: [CampStageComponent],
         deferBlockBehavior: options.defer ?? DeferBlockBehavior.Playthrough,
@@ -479,7 +496,8 @@ async function campRig(options: CampRigOptions = {}) {
             { provide: DialogService, useValue: fakeDialogService() },
             { provide: HomeEditorStore, useValue: { open: signal(false), room: signal(undefined) } },
             { provide: HOME_3D_DEVICE, useValue: () => options.device ?? null },
-            { provide: VIEW_3D_MOUNT_DEADLINE_MS, useValue: options.deadlineMs ?? 60_000 },
+            { provide: VIEW_3D_MOUNT_DEADLINE_MS, useValue: options.deadlineMs ?? DEADLINE_MS },
+            { provide: VIEW_3D_DEADLINE_TIMER, useValue: timer },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             { provide: ModelPrefetchService, useValue: { prefetch: vi.fn(async () => undefined), manifest: async () => null, take: () => null } },
             InputBindingsService,
@@ -509,7 +527,7 @@ async function campRig(options: CampRigOptions = {}) {
     const rig: FallbackRig & { readonly walk: Camp3dWalkService } = {
         fixture, el, game, ownStep, walk, viewSelector: 'app-camp-3d-view', reported,
     };
-    return { ...rig, arrive, createScene, scene: () => made };
+    return { ...rig, arrive, createScene, scene: () => made, timer };
 }
 
 /** No loop: back onto the camp stays 2D, and builds nothing; the dock's "3D view (preview)" tries again (after `heal`). */
@@ -575,7 +593,10 @@ describe('the camp falls back to a playable 2D camp (owner 2026-11-19)', () => {
         const [block] = await rig.fixture.getDeferBlocks();
         await block.render(DeferBlockState.Loading);
         expect(rig.game.loop.callback, 'the 2D camp is live underneath while it loads').toBe(rig.ownStep);
-        await wait(40);
+        rig.timer.advance(19);
+        await settle(rig.fixture);
+        expect(rig.walk.isOpen(), 'not before its time').toBe(true);
+        rig.timer.advance(1);
         await expectPlayable2d(rig, curtain);
         await expectCampHeldUntilToggle(rig);
     });
@@ -600,7 +621,7 @@ describe('the camp falls back to a playable 2D camp (owner 2026-11-19)', () => {
         expect(rig.walk.isOpen()).toBe(true);
         rig.scene()!.options.onContextLost();
         await expectPlayable2d(rig, curtain);
-        await wait(20);
+        rig.timer.advance(DEADLINE_MS);
         await settle(rig.fixture);
         expect(rig.walk.isOpen()).toBe(false);
         expect(rig.createScene).toHaveBeenCalledOnce();
@@ -648,7 +669,10 @@ describe('the camp falls back to a playable 2D camp (owner 2026-11-19)', () => {
         expect(rig.walk.isOpen()).toBe(true);
         expect(rig.el.querySelector('app-camp-3d-view [role="status"]')?.textContent).toContain('story.home.view3d.camp.loading');
         expect(rig.game.loop.callback, 'Phaser is not handed over before the camp is built').toBe(rig.ownStep);
-        await wait(300);
+        rig.timer.advance(249);
+        await settle(rig.fixture);
+        expect(rig.walk.isOpen(), 'not before its time').toBe(true);
+        rig.timer.advance(1);
         await expectPlayable2d(rig, curtain);
         await expectCampHeldUntilToggle(rig);
     });
@@ -688,17 +712,42 @@ describe('the camp falls back to a playable 2D camp (owner 2026-11-19)', () => {
 });
 
 describe('View3dMountDeadline', () => {
-    it('fires once after its time, never once disarmed, and restarts when armed again', async () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('fires once after its time, never once disarmed, and restarts when armed again (on the app\'s own setTimeout)', () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         const fired = vi.fn();
         const deadline = new View3dMountDeadline(10, fired);
         deadline.arm();
         expect(deadline.armed).toBe(true);
-        await wait(25);
+        vi.advanceTimersByTime(9);
+        expect(fired).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(fired).toHaveBeenCalledOnce();
+        expect(deadline.armed).toBe(false);
+        deadline.arm();
+        vi.advanceTimersByTime(5);
+        deadline.arm();
+        vi.advanceTimersByTime(5);
+        expect(fired, 'arming again restarts the time').toHaveBeenCalledOnce();
+        deadline.disarm();
+        vi.advanceTimersByTime(25);
+        expect(fired).toHaveBeenCalledOnce();
+    });
+
+    it('runs on the scheduler it is given', () => {
+        const timer = new ManualTimer();
+        const fired = vi.fn();
+        const deadline = new View3dMountDeadline(10, fired, timer);
+        deadline.arm();
+        expect(timer.pending).toBe(1);
+        timer.advance(10);
         expect(fired).toHaveBeenCalledOnce();
         expect(deadline.armed).toBe(false);
         deadline.arm();
         deadline.disarm();
-        await wait(25);
-        expect(fired).toHaveBeenCalledOnce();
+        expect(timer.pending).toBe(0);
     });
 });

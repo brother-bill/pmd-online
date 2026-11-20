@@ -2,6 +2,7 @@ import { firstValueFrom } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { enText } from '../en-pack';
 import { fakeDialogService } from './dialog';
+import { ManualTimer } from './manual-timer';
 import { makeElementsVisible } from './offset-parent';
 import { settle } from './settle';
 import { enTranslation, keyEchoTranslation } from './translation';
@@ -83,6 +84,39 @@ describe('shared spec fakes', () => {
             await settle(fixture, 2);
             expect(landed).toBe(true);
             expect(fixture.detectChanges).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe('ManualTimer', () => {
+        it('fires nothing until advanced, then each callback at its time, earliest first', () => {
+            const timer = new ManualTimer();
+            const fired: string[] = [];
+            timer.set(() => fired.push('late'), 30);
+            timer.set(() => fired.push('early'), 10);
+            const cleared = timer.set(() => fired.push('cleared'), 5);
+            timer.clear(cleared);
+            expect(timer.pending).toBe(2);
+            timer.advance(9);
+            expect(fired).toEqual([]);
+            timer.advance(1);
+            expect(fired).toEqual(['early']);
+            timer.advance(100);
+            expect(fired).toEqual(['early', 'late']);
+            expect(timer.pending).toBe(0);
+        });
+
+        it('counts from its own now, and runs a callback set while firing if it falls due in the same advance', () => {
+            const timer = new ManualTimer();
+            const fired: number[] = [];
+            timer.advance(50);
+            timer.set(() => {
+                fired.push(1);
+                timer.set(() => fired.push(2), 5);
+            }, 10);
+            timer.advance(14);
+            expect(fired).toEqual([1]);
+            timer.advance(1);
+            expect(fired).toEqual([1, 2]);
         });
     });
 });

@@ -3,7 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
-import { VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from '../../services/view-3d-fallback';
+import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from '../../services/view-3d-fallback';
 import { View3dChunkFailedComponent } from '../view-3d-hint/view-3d-chunk-failed.component';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
@@ -202,7 +202,8 @@ export class Home3dOverlayComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly walk = inject(Home3dWalkService);
     /** A view that never says it is ready (a chunk that hangs) is a failure too. */
-    protected readonly deadline = new View3dMountDeadline(inject(VIEW_3D_MOUNT_DEADLINE_MS), () => void this.failed('timeout'));
+    protected readonly deadline = new View3dMountDeadline(
+        inject(VIEW_3D_MOUNT_DEADLINE_MS), () => void this.failed('timeout'), inject(VIEW_3D_DEADLINE_TIMER));
 
     constructor() {
         const detach = this.home3d.attach();

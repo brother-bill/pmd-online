@@ -22,12 +22,35 @@ export type View3dFailure = 'chunk' | 'context-lost' | 'timeout';
 
 /**
  * How long a 3D view may take to report itself ready
- * (`HOME_3D_WALK.mountDeadlineMs`). A token so a spec can run the deadline
- * on the real clock in milliseconds; the app never provides it.
+ * (`HOME_3D_WALK.mountDeadlineMs`). A token so a spec can name a short
+ * deadline it then runs out on `VIEW_3D_DEADLINE_TIMER`; the app never
+ * provides it.
  */
 export const VIEW_3D_MOUNT_DEADLINE_MS = new InjectionToken<number>('VIEW_3D_MOUNT_DEADLINE_MS', {
     providedIn: 'root',
     factory: () => HOME_3D_WALK.mountDeadlineMs,
+});
+
+/**
+ * What a mount deadline schedules on: `setTimeout` in the app. A spec
+ * provides a manual one (`ManualTimer`, `src/testing/fakes/manual-timer.ts`)
+ * and runs the time out itself, so no case races the real clock (a 20ms
+ * deadline under a loaded full run fired late, 2026-11-19).
+ */
+export interface View3dDeadlineTimer {
+    set(callback: () => void, ms: number): unknown;
+    clear(handle: unknown): void;
+}
+
+const REAL_DEADLINE_TIMER: View3dDeadlineTimer = {
+    set: (callback, ms) => setTimeout(callback, ms),
+    clear: handle => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
+
+/** The scheduler every walk service's and the overlay's mount deadline runs on; the app never provides it. */
+export const VIEW_3D_DEADLINE_TIMER = new InjectionToken<View3dDeadlineTimer>('VIEW_3D_DEADLINE_TIMER', {
+    providedIn: 'root',
+    factory: () => REAL_DEADLINE_TIMER,
 });
 
 /**
@@ -36,11 +59,12 @@ export const VIEW_3D_MOUNT_DEADLINE_MS = new InjectionToken<number>('VIEW_3D_MOU
  * `onTimeout` once. Re-arming restarts it.
  */
 export class View3dMountDeadline {
-    private timer: ReturnType<typeof setTimeout> | null = null;
+    private timer: unknown = null;
 
     constructor(
         private readonly ms: number,
         private readonly onTimeout: () => void,
+        private readonly scheduler: View3dDeadlineTimer = REAL_DEADLINE_TIMER,
     ) {}
 
     get armed(): boolean {
@@ -49,7 +73,7 @@ export class View3dMountDeadline {
 
     arm(): void {
         this.disarm();
-        this.timer = setTimeout(() => {
+        this.timer = this.scheduler.set(() => {
             this.timer = null;
             this.onTimeout();
         }, Math.max(0, this.ms));
@@ -57,7 +81,7 @@ export class View3dMountDeadline {
 
     disarm(): void {
         if (this.timer === null) return;
-        clearTimeout(this.timer);
+        this.scheduler.clear(this.timer);
         this.timer = null;
     }
 }

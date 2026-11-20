@@ -6,7 +6,7 @@ import type { Cell, PlacedItem, RoomLayout } from '../../../shared/lib/home-layo
 import { onPhaserSimulated } from '../../../shared/lib/rendering/phaser-park';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
 import { CampRendererPreferenceService } from './camp-renderer-preference.service';
-import { VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from './view-3d-fallback';
+import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from './view-3d-fallback';
 import { HOME_3D_DEVICE } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import type { Home3dYardHouse } from './home-3d-overlay.service';
@@ -240,7 +240,8 @@ export class Camp3dWalkService extends FullViewHost {
     /** The one fallback notice is up (`fail`), until dismissed or the plot is left. */
     readonly interrupted = signal(false);
     /** A view that never reports itself ready in time is a failure too. */
-    private readonly deadline = new View3dMountDeadline(inject(VIEW_3D_MOUNT_DEADLINE_MS), () => this.fail('timeout'));
+    private readonly deadline = new View3dMountDeadline(
+        inject(VIEW_3D_MOUNT_DEADLINE_MS), () => this.fail('timeout'), inject(VIEW_3D_DEADLINE_TIMER));
     /** The open view's camera azimuth, radians, as it last drew (`reportCameraYaw`). */
     private cameraYaw = 0;
     /** What the mounted view's first frame waits for before it counts as drawn (`holdFirstFrame`). */
