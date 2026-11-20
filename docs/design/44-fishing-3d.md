@@ -889,6 +889,17 @@ Vulkan, Subzero) — the software floor, never a phone. Day scene, idle line.
   layers and the reflected-sky lookup compiled out (`LAKE_LIGHT`), and the
   pixel-ratio cap at 1 instead of 2. On SwiftShader Auto picks Light at both
   sizes; on a GPU it should keep Full, but no real phone has been measured.
+- **Superseded (2026-11-20):** the lake's own Detail row,
+  `LakeQualitySettingService` and `ThreeAutoQuality` are gone. Detail is
+  Settings → Video's (`GraphicsSettingsService`, #3531), as for the camp and
+  the home room, read through `FISHING_3D.graphics` (`lakeGraphics` in `lakeside-scene.ts`):
+  Light water at Low and on a software rasterizer, the near shore's reeds,
+  rocks and trees scaled by the row's foliage density and cover share, the
+  fog bounded by its draw distance, the pixel ratio its render scale under
+  the player's DPR cap, and the fps cap holding the frame rate. Auto is
+  `GraphicsAutoRun`, as in the camp. The renderer is a `ThreeStage`
+  (doc 67 §3.1), and the gate no longer refuses a data-saving browser: the
+  pond has no 2D fallback, and data saver is Auto at Low.
 - **Fixed on the way:** the phone's buffer was 203×185 for a canvas covering
   955×877 device px — `devicePixelContentBoxSize` inside the zoomed pane
   under-reported by 3× (`lake-canvas-size.ts`), and the earlier 44–48 fps

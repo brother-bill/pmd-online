@@ -1156,6 +1156,19 @@ who wished:
 The bell, held in the Partner's paw, does not ring. The camera holds on it
 anyway. Cut to the act card (§3.6): **ACT 2: THE TOLL. Complete.**
 
+*Staging (2026-11-20, CS-4).* `act2-well-cutscene.ts`, `OLD_WELL_MARKS`.
+The Partner sits on the well's rim (a post, its feet just under the art's
+foot so it draws in front of the ring), and the hero stands on the cobbles
+west of the rim in place of the hidden walker, before the camera pans
+there. The bell lines turn the Partner up toward the bell. The `sit` reply
+walks the hero onto the rim beside them: the hero is a walker whose spawn
+carries the rim seat as its post (`CutsceneStage.spawn`'s `post`), so the
+ground audit judges the spot it starts on and allows the one step onto the
+stone. At the close the Partner turns to the hero, then both look up for
+the last line while the camera holds. Reduced motion: the camera cuts, no walk, the
+hero set down on the rim at once. No text changed;
+`square-old-well.spec.ts` holds the pair to both squares' ground.
+
 **A2-5e, epilogue beats** (A, after the card, in the following days):
 - **Mewtwo pays off** (revisit recognition): "So. You found who called you."
   "It was the small one." "…Of course it was. The small ones are always

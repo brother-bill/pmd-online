@@ -11,6 +11,7 @@ import { ACT4_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { CLASH_STAGING } from './act2-shore-cutscenes';
 import { STASH_BELL, STASH_STAGING } from './act3-square-cutscenes';
+import { CHARIZARD_GOES_STAGING } from './act3-north-cutscenes';
 import { EVENSONG_LAMPS, LASTLIGHT_BOARD_AT, MASKS_ON_THE_ROAD } from './act4-square-cutscenes';
 
 /**
@@ -63,6 +64,12 @@ const FLOOR: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
         [181, 66, 32],
         [158, 53, 28],
         [130, 29, 18],
+    ],
+    // The camp's snow, lit and in the tents' shade (A3-7c's team).
+    observatory: [
+        [241, 251, 254],
+        [228, 246, 253],
+        [166, 202, 228],
     ],
     // The middle shelf's top board, where the Partner's bell stands (A3-3b).
     hideout: [
@@ -148,6 +155,10 @@ const SQUARE_ANCHORS: Anchor[] = [
     ...MASKS_ON_THE_ROAD.map(mask => ({ what: `mask ${mask.prop}`, backdrop: 'lastlight' as const, at: mask.at, footing: 'ground' as const })),
     ...EVENSONG_LAMPS.map((at, i) => ({ what: `Evensong lamp ${i}`, backdrop: 'partner-town-dusk' as const, at, footing: 'ground' as const })),
     ...stashAnchors(),
+    { what: 'Charizard goes: Tyranitar on the snow', backdrop: 'observatory', at: CHARIZARD_GOES_STAGING.tyranitar, footing: 'ground' },
+    { what: 'Charizard goes: Alakazam by his telescope', backdrop: 'observatory', at: CHARIZARD_GOES_STAGING.alakazam, footing: 'ground' },
+    { what: 'Charizard goes: Charizard across the fire', backdrop: 'observatory', at: CHARIZARD_GOES_STAGING.charizard, footing: 'ground' },
+    { what: 'Charizard goes: Charizard rising', backdrop: 'observatory', at: CHARIZARD_GOES_STAGING.rise, footing: 'air' },
 ];
 
 /** A3-3b on the hideout: every block's marks (Nib and Magnemite float), and the bell on its shelf. */

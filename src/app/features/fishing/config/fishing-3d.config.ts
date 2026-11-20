@@ -12,6 +12,8 @@
  * This file contains lake presentation and performance settings only.
  */
 
+import type { GraphicsPreset } from '../../../shared/lib/graphics/graphics-settings';
+
 /** Display-space RGB, 0..1 per channel. */
 export type Rgb = readonly [number, number, number];
 
@@ -168,8 +170,6 @@ export const FISHING_3D = {
     cameraFovDeg: 45,
     cameraNear: 0.1,
     cameraFar: 1000,
-    /** Drawing-buffer pixel ratio cap; phones report 3, and 3 costs 2.25x of 2. */
-    maxPixelRatio: 2,
     /**
      * The spike's camera, which the owner called great (2026-09-24) — kept
      * as it was. `LakesideCamera` (features/fishing/view-3d) turns input into it.
@@ -294,30 +294,49 @@ export const FISHING_3D = {
         itemSize: 0.45,
     },
     /**
-     * D9's quality step (F3D-7): what "Light" draws. Measured under
-     * SwiftShader on a 390x844 DPR-3 phone profile (the floor, doc 44 §9.2):
-     * Full held 26-27 fps; the water is the whole cost (hidden, 54 fps), so
-     * Light is a coarser plane (64x64: 35 fps alone), half the drawing
-     * buffer per axis, and the water's two ripple layers and sky lookup off.
+     * What Settings → Video draws at the lake (#3531): the store's presets
+     * (`GRAPHICS.presets`) read as the lake's levers, never presets of its
+     * own. The pixel ratio is the preset's render scale under the player's
+     * DPR cap (`graphicsPixelRatio`), and the fps cap holds the frame rate,
+     * as in the camp. Read by `lakeGraphics` (`view-3d/lakeside-scene.ts`).
      */
-    light: {
-        maxPixelRatio: 1,
-        waterSegments: 64,
-    },
-    /**
-     * Auto (the default): after the lake has drawn for `warmupMs`, bench
-     * `sampleMs` of frames and step down to Light under `minFps` — D9's
-     * "automatic step from the first seconds of frame times".
-     */
-    autoQuality: {
-        warmupMs: 1_000,
-        sampleMs: 2_000,
-        minFps: 30,
+    graphics: {
+        /**
+         * Each preset's water. Light is D9's step (F3D-7), measured under
+         * SwiftShader on a 390x844 DPR-3 phone profile (the floor, doc 44
+         * §9.2): Full held 26-27 fps and the water is the whole cost (hidden,
+         * 54 fps), so Light is a coarser plane (64x64: 35 fps alone) with the
+         * water's two ripple layers and sky lookup compiled out (`LAKE_LIGHT`).
+         * Low and the software row draw it; the lake's old half-resolution
+         * buffer is Low's 0.75 render scale now.
+         */
+        water: {
+            software: 'light',
+            low: 'light',
+            medium: 'full',
+            high: 'full',
+            ultra: 'full',
+        } satisfies Record<GraphicsPreset, LakeWater>,
+        /** Light water's plane: segments a side. */
+        lightWaterSegments: 64,
+        /**
+         * A Custom row (one Advanced control moved off a preset) has no
+         * preset to look up: it draws Light water below this render scale,
+         * as Low's 0.75 does, and Full from it.
+         */
+        customLightWaterBelowRenderScale: 1,
+        /**
+         * The fog closes no further out than the preset's draw distance
+         * times this. The lake is a bigger world than the camp: its far
+         * shore stands ~110 units off the camera, where the camp's whole
+         * forest is inside 90. So Low's 45 closes the fog at 135, the hills
+         * gone and the far shore dim in it, and Medium's 65 (195) already
+         * passes every palette's own fog (160-190), so from Medium up the
+         * lake is as designed.
+         */
+        fogPerDrawDistance: 3,
     },
 } as const;
 
-/** How much the lake draws (D9, F3D-7): measured for the device, or pinned. */
-export type LakeQualityMode = 'auto' | 'full' | 'light';
-export const LAKE_QUALITY_MODES: readonly LakeQualityMode[] = ['auto', 'full', 'light'];
-/** What a frame is actually drawn at, once Auto has decided. */
-export type LakeQuality = Exclude<LakeQualityMode, 'auto'>;
+/** How the lake's water is drawn: as designed, or D9's Light plane. */
+export type LakeWater = 'full' | 'light';

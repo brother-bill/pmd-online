@@ -115,7 +115,7 @@ export const LIB_ALLOWLIST = {
     },
     'pmd/no-component-interaction-styles': {
         'src/app/features/fishing/view-3d/lakeside-view.component.ts': {
-            count: 3,
+            count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
         'src/app/features/home/view-3d/home/home-3d-view.component.ts': {

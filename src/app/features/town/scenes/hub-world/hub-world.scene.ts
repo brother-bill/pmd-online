@@ -87,7 +87,7 @@ import {
 } from './act2-square-cutscenes';
 import { castLines, lightScene, type StagedLight } from '../../../story/scenes/story-staging';
 import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers } from './act2-shore-cutscenes';
-import { playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
+import { oldWellAnimations, playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
 import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';
 import { KECLEON_DINNER_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import type { SquareWeather } from '../../../story/lib/square-weather';
@@ -99,7 +99,9 @@ import {
 import {
     ACT3_NORTH_DEX_NOS,
     ALAKAZAM_CHARTER_CHOICE,
+    CHARIZARD_GOES_ANIMATIONS,
     CHARTER_FEE,
+    griefTalkAnimations,
     playCharizardGoes,
     playCharizardLetter,
     playCharter,
@@ -3031,7 +3033,14 @@ export class HubWorldScene extends DistrictScene {
                     // The scene pans to the well: draw it first (the entry's own refresh runs after the beat).
                     await this.refreshOldWell();
                     if (!alive()) return null;
-                    const reply = await this.playAct2Square(null, ctx => playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise }), script);
+                    // Only the pair are on stage (`playAct2Square` adds their portraits).
+                    const reply = await this.playAct2Square(
+                        null,
+                        ctx => playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise }),
+                        script,
+                        [],
+                        oldWellAnimations(script),
+                    );
                     if (!alive()) return null;
                     if (reply) await this.storyState.setChoice(WELL_REPLY_CHOICE.id, reply);
                     // The well's first visit: the Charter row's own beat.
@@ -3130,7 +3139,7 @@ export class HubWorldScene extends DistrictScene {
                     // A3-4e: that night; the lead-in reads `yveltal-question`.
                     const question = await this.storyState.getChoice(YVELTAL_QUESTION_CHOICE_ID);
                     if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playGriefTalk(ctx, { question }), script, ACT3_NORTH_DEX_NOS);
+                    await this.playAct2Square(null, ctx => playGriefTalk(ctx, { question }), script, ACT3_NORTH_DEX_NOS, griefTalkAnimations(script));
                     await this.recordStoryBeat(due, beat);
                     return beat;
                 }
@@ -3145,7 +3154,7 @@ export class HubWorldScene extends DistrictScene {
                     const dragon = await this.northDragon();
                     if (!alive()) return null;
                     await this.storyState.setChoice(NORTH_DRAGON_CHOICE_ID, dragon);
-                    await this.playAct2Square(null, ctx => playCharizardGoes(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS);
+                    await this.playAct2Square(null, ctx => playCharizardGoes(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS, CHARIZARD_GOES_ANIMATIONS);
                     await this.recordStoryBeat(due, beat);
                     return beat;
                 }
