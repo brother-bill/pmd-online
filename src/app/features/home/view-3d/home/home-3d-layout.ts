@@ -800,6 +800,68 @@ export function home3dPiecesOn(room: RoomLayout, cells: Home3dCells, defs: Home3
     return on;
 }
 
+/** A point in world units. */
+export interface Home3dPoint {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+}
+
+/**
+ * The corners of a piece's extent as drawn, world units: what a view
+ * projects to find the piece's box on screen (the piece toolbar stands
+ * centred on it, above its top or below its base).
+ *
+ * - a card (and a turnaround) is its picture's rectangle, upright at its
+ *   bottom-centre. It turns to face the camera, so the rectangle is only
+ *   exact square-on, but it stays symmetric about the card's middle, which
+ *   is what the bar centres on;
+ * - a box is its eight corners, turned with its heading (`home3dBoxFaces`);
+ * - a wall decal is its rectangle on the wall, a floor decal its rectangle
+ *   flat on the floor.
+ */
+export function home3dPieceCorners(piece: Home3dPiece): Home3dPoint[] {
+    const hw = piece.w / 2;
+    switch (piece.kind) {
+        case 'card':
+        case 'turnaround':
+            return [
+                { x: piece.x - hw, y: piece.y, z: piece.z },
+                { x: piece.x + hw, y: piece.y, z: piece.z },
+                { x: piece.x + hw, y: piece.y + piece.h, z: piece.z },
+                { x: piece.x - hw, y: piece.y + piece.h, z: piece.z },
+            ];
+        case 'box': {
+            const seen = new Map<string, Home3dPoint>();
+            for (const face of home3dBoxFaces(piece)) {
+                for (const c of face.corners) {
+                    const point = { x: piece.x + c.x, y: piece.y + c.y, z: piece.z + c.z };
+                    seen.set(`${point.x.toFixed(4)},${point.y.toFixed(4)},${point.z.toFixed(4)}`, point);
+                }
+            }
+            return [...seen.values()];
+        }
+        case 'wall': {
+            const hh = piece.h / 2;
+            return [
+                { x: piece.x - hw, y: piece.y - hh, z: piece.z },
+                { x: piece.x + hw, y: piece.y - hh, z: piece.z },
+                { x: piece.x + hw, y: piece.y + hh, z: piece.z },
+                { x: piece.x - hw, y: piece.y + hh, z: piece.z },
+            ];
+        }
+        case 'floor': {
+            const hd = piece.h / 2;
+            return [
+                { x: piece.x - hw, y: piece.y, z: piece.z - hd },
+                { x: piece.x + hw, y: piece.y, z: piece.z - hd },
+                { x: piece.x + hw, y: piece.y, z: piece.z + hd },
+                { x: piece.x - hw, y: piece.y, z: piece.z + hd },
+            ];
+        }
+    }
+}
+
 /**
  * The top of a piece as drawn, at its middle: a card's or box's top edge,
  * a decal's centre. The name chip stands on it.

@@ -20,7 +20,7 @@ import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
-import { home3dCursorRect, home3dPiece, home3dPieceTop } from './home-3d-layout';
+import { home3dCursorRect, home3dPiece, home3dPieceCorners, home3dPieceTop } from './home-3d-layout';
 import { Home3dScene } from './home-3d-scene';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
@@ -486,13 +486,15 @@ describe('Home3dViewComponent mount notification', () => {
         walk.fixture.destroy();
     });
 
-    it('publishes the piece toolbar\'s anchor in client px over the piece, hides the name chip under it, and takes it down as it goes (#4474)', async () => {
+    it('publishes the piece toolbar\'s anchor, the piece\'s projected box in client px, hides the name chip under it, and takes it down as it goes (#4474)', async () => {
         const table: PlacedItem = { instanceId: 'table-1', furnitureId: 'table', x: 2, y: 2, rot: 0, layer: 'object' };
         const layout: RoomLayout = { id: 'main', w: 8, h: 6, placed: [table] };
         room.set(layout);
         cursor.set({ x: 2, y: 2 });
         itemUnderCursor.set(table);
-        const toCanvas = vi.spyOn(Home3dScene.prototype, 'toCanvas').mockReturnValue({ x: 120.4, y: 80.6 });
+        // A stand-in lens: x right, y up the screen, z down it a little.
+        const project = (point: { x: number; y: number; z: number }) => ({ x: 120.4 + point.x * 10, y: 80.6 - point.y * 10 + point.z * 2 });
+        const toCanvas = vi.spyOn(Home3dScene.prototype, 'toCanvas').mockImplementation(point => project(point as { x: number; y: number; z: number }));
         const { fixture } = view(false);
         await render(fixture);
         const el = fixture.nativeElement as HTMLElement;
@@ -507,22 +509,39 @@ describe('Home3dViewComponent mount notification', () => {
             component.updateToolbarAnchor();
             fixture.detectChanges();
         };
+        /** The box the bar should stand on: every corner through the lens, then canvas to client px. */
+        const expected = (item: PlacedItem) => {
+            const corners = home3dPieceCorners(home3dPiece(layout, item)!);
+            const xs = corners.map(c => project(c).x);
+            const ys = corners.map(c => project(c).y);
+            return {
+                left: 10 + Math.round(Math.min(...xs) * 2),
+                top: 20 + Math.round(Math.min(...ys) * 2),
+                right: 10 + Math.round(Math.max(...xs) * 2),
+                bottom: 20 + Math.round(Math.max(...ys) * 2),
+            };
+        };
 
         // No bar: nothing published, and the name chip names the piece.
         frame();
         expect(toolbarAnchor()).toBeNull();
         expect(el.querySelector('.name-chip')).not.toBeNull();
 
-        // The menu opens: the bar stands over the piece's top, in client px.
+        // The menu opens: the bar stands on the piece's whole box, in client px.
         toolbarMode.set('selected');
+        toCanvas.mockClear();
         frame();
-        expect(toCanvas.mock.lastCall![0]).toEqual(home3dPieceTop(home3dPiece(layout, table)!));
-        expect(toolbarAnchor()).toEqual({ x: 10 + Math.round(120.4 * 2), y: 20 + Math.round(80.6 * 2) });
+        const corners = home3dPieceCorners(home3dPiece(layout, table)!);
+        for (const corner of corners) expect(toCanvas).toHaveBeenCalledWith(corner, 400, 300);
+        const box = expected(table);
+        expect(toolbarAnchor()).toEqual(box);
+        expect(box.right - box.left).toBeGreaterThan(0);
+        expect(box.bottom - box.top).toBeGreaterThan(0);
         expect(el.querySelector('.name-chip')).toBeNull();
-        // A still frame publishes the same point (the service drops a repeat).
+        // A still frame publishes the same box (the service drops a repeat).
         setAnchor.mockClear();
         frame();
-        expect(setAnchor).toHaveBeenCalledWith({ x: 251, y: 181 });
+        expect(setAnchor).toHaveBeenCalledWith(box);
 
         // Carrying: over the ghost at the cursor.
         heldDef.set(getFurnitureDef('table')!);
@@ -530,12 +549,13 @@ describe('Home3dViewComponent mount notification', () => {
         cursor.set({ x: 4, y: 3 });
         frame();
         const ghost: PlacedItem = { instanceId: 'home-3d-ghost', furnitureId: 'table', x: 4, y: 3, rot: 0, layer: 'object' };
-        expect(toCanvas.mock.lastCall![0]).toEqual(home3dPieceTop(home3dPiece(layout, ghost)!));
+        expect(toolbarAnchor()).toEqual(expected(ghost));
 
         // Behind the lens, or the bar gone: no anchor.
-        toCanvas.mockReturnValueOnce(null);
+        toCanvas.mockReturnValue(null);
         frame();
         expect(toolbarAnchor()).toBeNull();
+        toCanvas.mockImplementation(point => project(point as { x: number; y: number; z: number }));
         frame();
         expect(toolbarAnchor()).not.toBeNull();
         toolbarMode.set(null);

@@ -995,9 +995,9 @@ the far bank stays fogged low-poly (D2's (a) half).
   `view-3d/lake-layout.ts` (pure) and drawn by `view-3d/lakeside-dressing.ts`,
   one instanced draw per mesh of a slot however many pieces stand it.
 - **Three kinds of piece.** The lake's own slots (`lake_*`, below) are
-  placeholders until their files are up. The jetty, both reed slots and the
-  pebbles draw today's procedural piece meanwhile, from the same seeds, so
-  the lake looks as it did; the other lake slots draw nothing yet. The
+  shipped on 2026-11-20 (the Tripo set). While a file loads, or on a miss,
+  the jetty, both reed slots and the pebbles draw the procedural piece from
+  the same seeds, and the other lake slots draw nothing. The
   camp's shipped landscape models stand on the near bank (grass, ferns,
   bushes, mossy rocks, boulders, stumps) and as the near trees (pine,
   conifer C, conifer A for the procedural trees' three sizes, which are

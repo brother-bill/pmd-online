@@ -384,7 +384,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             const ui = await setup();
             const toolbar = TestBed.inject(HomePieceToolbarService);
             const undraw = toolbar.attachView();
-            toolbar.setAnchor({ x: 40, y: 40 });
+            toolbar.setAnchor({ left: 30, top: 40, right: 50, bottom: 70 });
             const cell = { x: 2, y: 2 };
             await ui.furnish(cell);
             ui.store.setCursor(cell);

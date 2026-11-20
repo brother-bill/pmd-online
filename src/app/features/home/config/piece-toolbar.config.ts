@@ -7,8 +7,14 @@
  * reused so the two never name one verb two ways. "Move" is the action
  * bar's Lift: it lifts the piece to carry it.
  *
- * Icons are CDN asset keys (`AssetService.getAssetUrl`), one per verb.
+ * Icons are ngx-ui's `lib-icon` names (Material Symbols Rounded, the
+ * sprite the camera strip's zoom and recentre buttons draw from), one per
+ * verb. Never CDN art: the `icon/Editor_*.png` keys this used to name were
+ * never uploaded, so every button fell back to its words (owner,
+ * 2026-11-20: "large text buttons"). A missing glyph is added to ngx-ui's
+ * `icon-names.json`, never drawn locally.
  */
+import type { LibIconName } from '@singularity/ngx-ui';
 
 /** Every verb the toolbar can offer, in no particular order. */
 export type PieceToolbarItemId =
@@ -28,20 +34,26 @@ export type PieceToolbarMode = 'selected' | 'carrying';
 export interface PieceToolbarItemDef {
     /** i18n key of the button's words. */
     labelKey: string;
-    /** CDN asset key of the button's icon. */
-    iconKey: string;
+    /** The button's icon (`lib-icon`). */
+    icon: LibIconName;
 }
 
 export const PIECE_TOOLBAR_ITEMS: Readonly<Record<PieceToolbarItemId, PieceToolbarItemDef>> = {
-    move: { labelKey: 'story.home.editor.action.lift', iconKey: 'icon/Editor_Move.None.png' },
-    rotate: { labelKey: 'story.home.editor.action.rotate', iconKey: 'icon/Editor_Rotate.None.png' },
-    'put-away': { labelKey: 'story.home.editor.action.put-away', iconKey: 'icon/Editor_Put_Away.None.png' },
-    'place-another': { labelKey: 'story.home.editor.action.place-another', iconKey: 'icon/Editor_Place_Another.None.png' },
-    undo: { labelKey: 'story.home.editor.action.undo', iconKey: 'icon/Editor_Undo.None.png' },
-    close: { labelKey: 'story.home.editor.action.close', iconKey: 'icon/Editor_Close.None.png' },
-    place: { labelKey: 'story.home.editor.action.place', iconKey: 'icon/Editor_Place.None.png' },
-    free: { labelKey: 'story.home.editor.action.free', iconKey: 'icon/Editor_Free.None.png' },
-    'put-back': { labelKey: 'story.home.editor.action.put-back', iconKey: 'icon/Editor_Put_Back.None.png' },
+    // Four-way arrows: pick it up to carry it somewhere else.
+    move: { labelKey: 'story.home.editor.action.lift', icon: 'open_with' },
+    rotate: { labelKey: 'story.home.editor.action.rotate', icon: 'rotate_right' },
+    // The storage box: back to the storeroom.
+    'put-away': { labelKey: 'story.home.editor.action.put-away', icon: 'inventory_2' },
+    // A stack with a plus: one more of the same.
+    'place-another': { labelKey: 'story.home.editor.action.place-another', icon: 'library_add' },
+    undo: { labelKey: 'story.home.editor.action.undo', icon: 'undo' },
+    close: { labelKey: 'story.home.editor.action.close', icon: 'close' },
+    // A box set down on a surface.
+    place: { labelKey: 'story.home.editor.action.place', icon: 'place_item' },
+    // Off the grid (a toggle, aria-pressed).
+    free: { labelKey: 'story.home.editor.action.free', icon: 'grid_off' },
+    // Back where it came from.
+    'put-back': { labelKey: 'story.home.editor.action.put-back', icon: 'restore' },
 };
 
 /**

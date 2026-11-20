@@ -8,28 +8,36 @@ import { PlotScene } from './plot.scene';
  * is gone, so the 2D room draws the same bar the 3D views do: while the
  * editor is open here, the plot scene is a view that draws it
  * (`HomePieceToolbarService.attachView`, which is also what makes Enter and
- * A select), and it publishes the anchor above the cursor's outline and its
- * label, in client px. Under the 3D view, for a visitor, or with the editor
+ * A select), and it publishes the anchor, the box of the cursor's outline
+ * and its label, in client px, which the bar centres on. Under the 3D view, for a visitor, or with the editor
  * closed, it draws none, and takes down only its own anchor.
  */
+/** The anchor: a box, client px. */
+interface Box {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
 interface Toolbar {
     mode: ReturnType<typeof signal<'selected' | 'carrying' | null>>;
-    anchor: ReturnType<typeof signal<{ x: number; y: number } | null>>;
+    anchor: ReturnType<typeof signal<Box | null>>;
     views: number;
     attachView(): () => void;
-    setAnchor(anchor: { x: number; y: number } | null): void;
+    setAnchor(anchor: Box | null): void;
 }
 
 function setup(opts: { editorOpen?: boolean; home3d?: boolean; readOnly?: boolean; label?: boolean } = {}) {
     const toolbar: Toolbar = {
         mode: signal<'selected' | 'carrying' | null>('selected'),
-        anchor: signal<{ x: number; y: number } | null>(null),
+        anchor: signal<Box | null>(null),
         views: 0,
         attachView: vi.fn(() => {
             toolbar.views++;
             return () => { toolbar.views--; };
         }),
-        setAnchor: vi.fn((anchor: { x: number; y: number } | null) => toolbar.anchor.set(anchor)),
+        setAnchor: vi.fn((anchor: Box | null) => toolbar.anchor.set(anchor)),
     };
     const editorOpen = signal(opts.editorOpen ?? true);
     const home3dOpen = signal(opts.home3d ?? false);
@@ -53,12 +61,12 @@ function setup(opts: { editorOpen?: boolean; home3d?: boolean; readOnly?: boolea
 }
 
 describe('PlotScene: the piece toolbar over the 2D room (#4474 part 3)', () => {
-    it('draws the bar while the editor is open, anchored over the cursor in client px', () => {
+    it('draws the bar while the editor is open, anchored on the cursor\'s box in client px', () => {
         const { toolbar, sync } = setup();
         sync();
         expect(toolbar.views).toBe(1);
-        // (216, 100) in a 400x225 world view over an 800x450 canvas at (10, 20).
-        expect(toolbar.anchor()).toEqual({ x: 442, y: 220 });
+        // (200, 100)-(232, 116) in a 400x225 world view over an 800x450 canvas at (10, 20).
+        expect(toolbar.anchor()).toEqual({ left: 410, top: 220, right: 474, bottom: 252 });
         sync();
         expect(toolbar.views, 'one view, however many frames').toBe(1);
     });
@@ -66,7 +74,8 @@ describe('PlotScene: the piece toolbar over the 2D room (#4474 part 3)', () => {
     it('stands over the cursor label when one is drawn (the fit, the piece\'s name)', () => {
         const { toolbar, sync } = setup({ label: true });
         sync();
-        expect(toolbar.anchor()).toEqual({ x: 442, y: 200 });
+        // Its top is the label's; the base is still the outline's.
+        expect(toolbar.anchor()).toEqual({ left: 410, top: 200, right: 474, bottom: 252 });
     });
 
     it('publishes no anchor while there is no bar to stand there', () => {
@@ -82,10 +91,10 @@ describe('PlotScene: the piece toolbar over the 2D room (#4474 part 3)', () => {
         sync();
         home3dOpen.set(true);
         // The 3D view has published its own by now.
-        toolbar.anchor.set({ x: 5, y: 6 });
+        toolbar.anchor.set({ left: 5, top: 6, right: 7, bottom: 8 });
         sync();
         expect(toolbar.views).toBe(0);
-        expect(toolbar.anchor()).toEqual({ x: 5, y: 6 });
+        expect(toolbar.anchor()).toEqual({ left: 5, top: 6, right: 7, bottom: 8 });
     });
 
     it('takes its anchor down when the editor closes', () => {

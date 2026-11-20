@@ -1,16 +1,21 @@
+import { readFileSync } from 'node:fs';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AssetService } from '../../../../../core/services/asset.service';
 import { getFurnitureDef } from '../../../../../shared/config/furniture-registry';
 import { enInstant } from '../../../../../../testing/en-pack';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { PIECE_TOOLBAR_ITEMS } from '../../../config/piece-toolbar.config';
 import { HomeEditorStore } from '../../../services/home-editor.store';
 import { HomePieceToolbarService } from '../../../services/home-piece-toolbar.service';
-import { HomePieceToolbarComponent, pieceToolbarLocalPoint } from './home-piece-toolbar.component';
+import {
+    HomePieceToolbarComponent,
+    PIECE_TOOLBAR_GAP_PX,
+    pieceToolbarLocalBox,
+    pieceToolbarZoom,
+} from './home-piece-toolbar.component';
 
 /**
  * The piece toolbar's drawing (#4474, the pointer and rendering half): the
@@ -45,7 +50,6 @@ function setup() {
         providers: [
             { provide: HomeEditorStore, useValue: store },
             { provide: TranslationService, useValue: enTranslation() },
-            { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
         ],
     });
     const toolbar = TestBed.inject(HomePieceToolbarService);
@@ -72,11 +76,14 @@ function setup() {
     };
 }
 
-/** Over a placed bench, its menu open, the bar standing at (120, 80). */
+/** A piece's box on screen, client px: 40 wide, centred on x 120, from y 80 down to its base at 120. */
+const BENCH_BOX = { left: 100, top: 80, right: 140, bottom: 120 };
+
+/** Over a placed bench, its menu open, the bar standing over `BENCH_BOX`. */
 function selected(ui: ReturnType<typeof setup>) {
     ui.store.itemUnderCursor.set({ furnitureId: 'bench', instanceId: 'bench-1' });
     ui.store.pieceMenu.set('bench-1');
-    ui.toolbar.setAnchor({ x: 120, y: 80 });
+    ui.toolbar.setAnchor(BENCH_BOX);
 }
 
 const benchName = () => enInstant(getFurnitureDef('bench')!.nameKey);
@@ -98,7 +105,7 @@ describe('HomePieceToolbarComponent (#4474)', () => {
         expect(ui.bar()).toBeNull();
     });
 
-    it('is a named toolbar of the service\'s items, in its order, each named by its words and drawn by its CDN icon', async () => {
+    it('is a named toolbar of the service\'s items, in its order, each an icon named by its words (no CDN art, no text)', async () => {
         const ui = setup();
         selected(ui);
         await ui.render();
@@ -110,40 +117,83 @@ describe('HomePieceToolbarComponent (#4474)', () => {
         for (const button of ui.buttons()) {
             const def = PIECE_TOOLBAR_ITEMS[button.dataset['item'] as keyof typeof PIECE_TOOLBAR_ITEMS];
             expect(button.getAttribute('aria-label')).toBe(enInstant(def.labelKey));
-            const img = button.querySelector('img')!;
-            expect(img.getAttribute('src')).toBe(`https://cdn.test/${def.iconKey}`);
-            expect(img.getAttribute('alt')).toBe('');
+            const icons = button.querySelectorAll('lib-icon');
+            expect(icons).toHaveLength(1);
+            expect(icons[0]!.getAttribute('data-icon')).toBe(def.icon);
+            // Decorative: the button's label names it.
+            expect(icons[0]!.getAttribute('aria-hidden')).toBe('true');
+            expect(button.querySelector('img')).toBeNull();
+            expect(button.textContent?.trim()).toBe('');
+            expect(button.classList).toContain('pmd-hud-btn');
         }
     });
 
-    it('stands at the published anchor, in its own box\'s px', async () => {
+    it('centres on the piece\'s box, a small gap over its top, in its own box\'s px', async () => {
         const ui = setup();
         vi.spyOn(ui.el, 'getBoundingClientRect').mockReturnValue({ left: 20, top: 30, width: 400, height: 300 } as DOMRect);
         Object.defineProperty(ui.el, 'clientWidth', { configurable: true, value: 400 });
         selected(ui);
         await ui.render();
-        // The bar centres itself above (100, 50): jsdom measures it 0x0, so
-        // its corner is that point less the gap.
+        // The box is (80, 50)-(120, 90) here. jsdom measures the bar 0x0,
+        // so its corner is the box's middle, the gap over its top.
         expect(ui.bar()!.style.left).toBe('100px');
-        expect(ui.bar()!.style.top).toBe('42px');
-        ui.toolbar.setAnchor({ x: 220, y: 130 });
+        expect(ui.bar()!.style.top).toBe(`${50 - PIECE_TOOLBAR_GAP_PX}px`);
+        expect(ui.bar()!.dataset['side']).toBe('above');
+        // The camera moved: the bar follows the box the view publishes.
+        ui.toolbar.setAnchor({ left: 200, top: 130, right: 280, bottom: 200 });
         await ui.render();
-        expect(ui.bar()!.style.left).toBe('200px');
+        // (180, 100)-(260, 170) here: centred on 220.
+        expect(ui.bar()!.style.left).toBe('220px');
+        expect(ui.bar()!.style.top).toBe(`${100 - PIECE_TOOLBAR_GAP_PX}px`);
     });
 
-    it('shows an item\'s words when its icon fails to load, never a broken image', async () => {
+    it('flips below the piece\'s BASE when there is no room over its top', async () => {
         const ui = setup();
+        vi.spyOn(ui.el, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 400, height: 300 } as DOMRect);
+        Object.defineProperty(ui.el, 'clientWidth', { configurable: true, value: 400 });
         selected(ui);
+        ui.toolbar.setAnchor({ left: 100, top: 2, right: 140, bottom: 60 });
         await ui.render();
-        ui.button('rotate').querySelector('img')!.dispatchEvent(new Event('error'));
+        expect(ui.bar()!.dataset['side']).toBe('below');
+        expect(ui.bar()!.style.top).toBe(`${60 + PIECE_TOOLBAR_GAP_PX}px`);
+        expect(ui.bar()!.style.left).toBe('120px');
+    });
+
+    it('under the full view\'s zoom, lands on the piece and keeps the gap small in REAL px', async () => {
+        const ui = setup();
+        // Drawn at twice its layout size.
+        vi.spyOn(ui.el, 'getBoundingClientRect').mockReturnValue({ left: 20, top: 30, width: 800, height: 600 } as DOMRect);
+        Object.defineProperty(ui.el, 'clientWidth', { configurable: true, value: 400 });
+        selected(ui);
+        ui.toolbar.setAnchor({ left: 100, top: 130, right: 180, bottom: 230 });
         await ui.render();
-        const rotate = ui.button('rotate');
-        expect(rotate.querySelector('img')).toBeNull();
-        expect(rotate.textContent?.trim()).toBe(enInstant('story.home.editor.action.rotate'));
-        expect(rotate.classList).toContain('text-only');
-        // Its name is unchanged, and the others keep their icons.
-        expect(rotate.getAttribute('aria-label')).toBe(enInstant('story.home.editor.action.rotate'));
-        expect(ui.button('move').querySelector('img')).not.toBeNull();
+        // (40, 50)-(80, 100) in the box's own px; the gap is halved too.
+        expect(ui.bar()!.style.left).toBe('60px');
+        expect(ui.bar()!.style.top).toBe(`${50 - PIECE_TOOLBAR_GAP_PX / 2}px`);
+    });
+
+    it('is sized as the camera strip: one font size, 1.6em buttons, 1.2em icons, a 44 REAL px floor, in either space', () => {
+        const source = readFileSync('src/app/features/home/ui/home-editor/piece-toolbar/home-piece-toolbar.component.ts', 'utf8');
+        const host = /:host \{([^}]*)\}/.exec(source)?.[1] ?? '';
+        const rule = /\.piece-toolbar \{([^}]*)\}/.exec(source)?.[1] ?? '';
+        // The bar reads its two host tokens, and em off the one font.
+        expect(rule).toContain('font-size: var(--piece-toolbar-font)');
+        expect(rule).toContain('--lib-game-action-bar-item-min: var(--piece-toolbar-tap)');
+        expect(rule).toContain('--lib-game-action-bar-item-size: 1.6em');
+        expect(rule).toContain('--lib-game-action-bar-icon-size: 1.2em');
+        // The 3D surface's (the defaults): screen space through the full view's zoom.
+        expect(host).toContain('--piece-toolbar-font: calc(max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333))');
+        expect(host).toContain('--piece-toolbar-tap: calc(44px * var(--ui-dialog-zoom-inv, 0.3333))');
+        // The 2D room's (design space, inside the wrapper's scale).
+        const editor = readFileSync('src/app/features/home/ui/home-editor/home-editor.component.ts', 'utf8');
+        const twoD = /\.piece-toolbar-2d \{([^}]*)\}/.exec(editor)?.[1] ?? '';
+        expect(twoD).toContain('--piece-toolbar-font: max(calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1)), calc(12px * var(--ui-font-scale, 1)))');
+        expect(twoD).toContain('--piece-toolbar-tap: calc(44px / var(--ui-scale, 1))');
+        expect(twoD).not.toContain('--lib-game-action-bar-item-size');
+        // The strip's own numbers, so the two cannot drift apart unseen.
+        const strip = readFileSync('src/app/features/home/ui/view-3d-hint/view-3d-camera-tools.component.ts', 'utf8');
+        expect(strip).toContain('min-width: max(var(--view3d-tool-min, 44px), 1.6em)');
+        expect(strip).toContain('.tool lib-icon { font-size: 1.2em;');
     });
 
     it('a press is the service\'s run: Move lifts the piece', async () => {
@@ -170,7 +220,7 @@ describe('HomePieceToolbarComponent (#4474)', () => {
         const ui = setup();
         ui.store.heldFurnitureId.set('bench');
         ui.store.freePlacement.set(true);
-        ui.toolbar.setAnchor({ x: 50, y: 50 });
+        ui.toolbar.setAnchor({ left: 40, top: 50, right: 60, bottom: 90 });
         await ui.render();
         expect(ui.bar()!.getAttribute('aria-label')).toBe(enInstant('story.home.editor.toolbar.carrying', { item: benchName() }));
         expect(ui.button('free').getAttribute('aria-pressed')).toBe('true');
@@ -235,7 +285,7 @@ describe('HomePieceToolbarComponent (#4474)', () => {
     it('Escape with a piece in hand puts it back', async () => {
         const ui = setup();
         ui.store.heldFurnitureId.set('bench');
-        ui.toolbar.setAnchor({ x: 50, y: 50 });
+        ui.toolbar.setAnchor({ left: 40, top: 50, right: 60, bottom: 90 });
         await ui.render();
         ui.button('place').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         await ui.render();
@@ -254,12 +304,15 @@ describe('HomePieceToolbarComponent (#4474)', () => {
     });
 });
 
-describe('pieceToolbarLocalPoint', () => {
-    it('is the client point less the box\'s corner, in the box\'s own px under a zoom', () => {
-        expect(pieceToolbarLocalPoint({ x: 120, y: 80 }, { left: 20, top: 30, width: 400 }, 400)).toEqual({ x: 100, y: 50 });
+describe('pieceToolbarZoom / pieceToolbarLocalBox', () => {
+    it('is the client box less the box\'s corner, in the box\'s own px under a zoom', () => {
+        const anchor = { left: 120, top: 80, right: 160, bottom: 130 };
+        expect(pieceToolbarLocalBox(anchor, { left: 20, top: 30 }, 1)).toEqual({ left: 100, top: 50, right: 140, bottom: 100 });
         // Drawn at twice its layout size: half the client distance.
-        expect(pieceToolbarLocalPoint({ x: 220, y: 130 }, { left: 20, top: 30, width: 800 }, 400)).toEqual({ x: 100, y: 50 });
+        expect(pieceToolbarZoom({ width: 800 }, 400)).toBe(2);
+        expect(pieceToolbarLocalBox(anchor, { left: 20, top: 30 }, 2)).toEqual({ left: 50, top: 25, right: 70, bottom: 50 });
         // A box with no size yet reads as unzoomed.
-        expect(pieceToolbarLocalPoint({ x: 10, y: 10 }, { left: 0, top: 0, width: 0 }, 0)).toEqual({ x: 10, y: 10 });
+        expect(pieceToolbarZoom({ width: 0 }, 0)).toBe(1);
+        expect(pieceToolbarZoom({ width: 400 }, 0)).toBe(1);
     });
 });

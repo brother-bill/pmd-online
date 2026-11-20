@@ -134,12 +134,11 @@ function scenery(kind: string, size: number, base: number): ModelRow {
  * Whiscash Pond's own scenery (doc 44 §13), each slot's size its longest
  * side in LAKE units (`FISHING_3D.worldPerTexel`, 1/24 a texel), not the
  * camp's: the lake stands a `lake_*` model at its row's size, and a camp
- * model at `FISHING_3D.dressing.campToLake` times its row's. Every one is a
- * tiered placeholder until the operator uploads its Tripo tiers; the lake
- * draws today's procedural piece for the jetty, the reeds and the pebbles
- * meanwhile, and nothing for the rest. Shipping one is swapping its
- * `lakeSlot(...)` for `shipped('<id>', <size>, <base>)`, plus its credit
- * row, with the size unchanged and the base measured off the desktop tier.
+ * model at `FISHING_3D.dressing.campToLake` times its row's. The Tripo set
+ * shipped on 2026-11-20: each row is `shipped('<id>', <size>, <base>)`, its
+ * base measured off the desktop tier, with a credit row beside it. A file
+ * that misses still falls back to the procedural piece for the jetty, the
+ * reeds and the pebbles.
  */
 export const LAKE_MODEL_SIZES = {
     lake_jetty: 7.5,
@@ -159,11 +158,6 @@ export type LakeModelId = keyof typeof LAKE_MODEL_SIZES;
 
 /** The lake's slots, in the order doc 44 §13 lists them: the family `model-registry.spec.ts` holds complete. */
 export const LAKE_MODEL_IDS = Object.keys(LAKE_MODEL_SIZES) as readonly LakeModelId[];
-
-/** A lake slot before its upload: tiered, at its lake-unit size, its base not measured yet. */
-function lakeSlot(id: LakeModelId): ModelRow {
-    return { path: `models/${id}.glb`, scale: LAKE_MODEL_SIZES[id], yOffset: 0, status: 'placeholder', tiered: true };
-}
 
 /**
  * The forest camp's set dressing and its props (#3303, steps 5 and 6).
@@ -544,17 +538,17 @@ export const MODEL_REGISTRY = {
     'scenery_canyon_shrub': scenery('canyon_shrub', 1, 0.356),
     'scenery_cave_boulder': scenery('cave_boulder', 1.5, 0.318),
     'scenery_cave_mouth': scenery('cave_mouth', 6, 0.228),
-    // Whiscash Pond's lake (doc 44 §13): sized in lake units, placeholders until the Tripo set is up.
-    'lake_jetty': lakeSlot('lake_jetty'),
-    'lake_mooring_post': lakeSlot('lake_mooring_post'),
-    'lake_reeds_a': lakeSlot('lake_reeds_a'),
-    'lake_reeds_b': lakeSlot('lake_reeds_b'),
-    'lake_lily_pads': lakeSlot('lake_lily_pads'),
-    'lake_pebbles': lakeSlot('lake_pebbles'),
-    'lake_driftwood': lakeSlot('lake_driftwood'),
-    'lake_tackle_box': lakeSlot('lake_tackle_box'),
-    'lake_bait_bucket': lakeSlot('lake_bait_bucket'),
-    'lake_signboard': lakeSlot('lake_signboard'),
+    // Whiscash Pond's lake (doc 44 §13): sized in lake units, the Tripo set shipped 2026-11-20.
+    'lake_jetty': shipped('lake_jetty', LAKE_MODEL_SIZES.lake_jetty, 0.157),
+    'lake_mooring_post': shipped('lake_mooring_post', LAKE_MODEL_SIZES.lake_mooring_post, 0.500),
+    'lake_reeds_a': shipped('lake_reeds_a', LAKE_MODEL_SIZES.lake_reeds_a, 0.500),
+    'lake_reeds_b': shipped('lake_reeds_b', LAKE_MODEL_SIZES.lake_reeds_b, 0.464),
+    'lake_lily_pads': shipped('lake_lily_pads', LAKE_MODEL_SIZES.lake_lily_pads, 0.078),
+    'lake_pebbles': shipped('lake_pebbles', LAKE_MODEL_SIZES.lake_pebbles, 0.200),
+    'lake_driftwood': shipped('lake_driftwood', LAKE_MODEL_SIZES.lake_driftwood, 0.221),
+    'lake_tackle_box': shipped('lake_tackle_box', LAKE_MODEL_SIZES.lake_tackle_box, 0.485),
+    'lake_bait_bucket': shipped('lake_bait_bucket', LAKE_MODEL_SIZES.lake_bait_bucket, 0.500),
+    'lake_signboard': shipped('lake_signboard', LAKE_MODEL_SIZES.lake_signboard, 0.500),
 } as const satisfies Readonly<Record<string, ModelRow>>;
 
 export type ModelId = keyof typeof MODEL_REGISTRY;
