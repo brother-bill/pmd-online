@@ -3380,23 +3380,16 @@ export const BALANCE = {
     fishWaitMinMs: 1_800,
     fishWaitMaxMs: 6_500,
     /**
-     * How long a bite stays on the hook before it gets away (owner playtest
-     * 2026-09-27: "you should only have a second and a half to respond").
-     * Patient fishing (`FishingService.patientFishing`) lifts the limit
-     * entirely — same odds, no timer — which is what keeps a window this
-     * short WCAG 2.2.1-compliant.
-     */
-    fishStrikeWindowMs: 1_500,
-    /**
      * The reel after the strike (`features/fishing/lib/reel-sim.ts`, owner ask
      * 2026-10-21: "more like our FriendSlop fishing"): hold to lift a catch
      * band, keep the darting fish inside it until the meter fills. Ported
      * from FriendSlop's `FReelSim` (HangoutFoodData.cpp) — its numbers where
      * named so — and tuned on a 60 Hz sim against three controllers: a
      * look-ahead "perfect" one (catches every tier), no input at all (always
-     * escapes, ~2.5s), and a player who sees the fish 200ms late (lands every
-     * common/uncommon, most rares, about half the very rares and a fifth of
-     * legendaries; Easy reel lands all of them).
+     * escapes, ~2.5s), and a player who sees the fish 200ms late (with
+     * FriendSlop's numbers alone: every common/uncommon, most rares, about
+     * half the very rares and a fifth of legendaries; with `calm` on top, as
+     * every reel has it now, all of them).
      */
     fishReel: {
         /** How hard each rarity fights, 0..1 (FriendSlop: old boot 0.05 … the legend 0.95). */
@@ -3439,10 +3432,13 @@ export const BALANCE = {
         fishTurnEasy: 3,
         fishTurnHard: 9,
         /**
-         * Easy reel (the lake's Controls panel): a wider band, a calmer fish,
-         * a meter that fills faster and drains slower. Same fish, same odds.
+         * What every reel adds to the numbers above: +0.12 band (rods widen
+         * it further), the fish at 0.6 speed, the meter filling ×1.25 and
+         * draining ×0.5. These were the Easy reel option's; since owner
+         * 2026-11-20 there is one fishing mechanic, and it is this gentle
+         * one. Same fish, same odds.
          */
-        assist: { zone: 0.12, speed: 0.6, fill: 1.25, drain: 0.5 },
+        calm: { zone: 0.12, speed: 0.6, fill: 1.25, drain: 0.5 },
         /** A backgrounded tab pauses the reel: a frame gap past this is not played through. */
         maxCatchUpMs: 250,
     },

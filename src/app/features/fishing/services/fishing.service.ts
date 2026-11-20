@@ -117,11 +117,6 @@ export interface FishingCatchView {
 
 const TICK_MS = 33;
 
-/** Profile settings key for Patient fishing (the same key the 2D pond used). */
-const PATIENT_SETTING = 'patientFishing';
-/** Profile settings key for Easy reel (the reel's assist). */
-const EASY_REEL_SETTING = 'easyReel';
-
 /** The lake's row for a roll: the bite's tier, or junk. */
 export function catchTier(caught: FishingCatch): Fish3dTier {
     return caught.kind === 'pokemon' ? caught.tier : 'junk';
@@ -182,8 +177,6 @@ export class FishingService {
     private readonly _messages = signal<readonly string[]>([]);
     private readonly _rod = signal<FishingRodId | null>(null);
     private readonly _lastCatch = signal<FishingCatchView | null>(null);
-    private readonly _patient = signal(false);
-    private readonly _easyReel = signal(false);
 
     /** Fishing is active (the hub scene locks player input on this). */
     readonly active = computed(() => this._phase() !== 'idle');
@@ -195,51 +188,9 @@ export class FishingService {
     readonly rod = this._rod.asReadonly();
     /** What the last landing put on the hook — the lake's catch card. */
     readonly lastCatch = this._lastCatch.asReadonly();
-    /**
-     * Patient fishing (WCAG 2.2.1): the bite stays on the hook until the
-     * player strikes. Same roll, same odds — only the timer goes. Off by
-     * default; the lake's Controls panel turns it on, and the miss card says
-     * where it is.
-     */
-    readonly patientFishing = this._patient.asReadonly();
-    /**
-     * Easy reel: a wider band, a calmer fish and a gentler meter on the reel,
-     * for anyone the hold-and-follow is too much for. Same roll, same
-     * rewards. The lake's Controls panel turns it on; an escape says where.
-     */
-    readonly easyReel = this._easyReel.asReadonly();
 
     constructor() {
         this.destroyRef.onDestroy(() => this.stopTimer());
-    }
-
-    // ─── Settings (profile.settings — synced, no schema change needed) ───
-
-    /** Read the player's fishing settings; the lake calls this as it opens. */
-    async loadSettings(): Promise<void> {
-        const profile = await this.save.getProfile();
-        this._patient.set(profile.settings?.[PATIENT_SETTING] === true);
-        this._easyReel.set(profile.settings?.[EASY_REEL_SETTING] === true);
-    }
-
-    /** Takes effect from the next cast; a line already out keeps its window. */
-    async setPatientFishing(on: boolean): Promise<void> {
-        this._patient.set(on);
-        // Read inside the lock: the settings map is shared with chat's mutes
-        // and unlock list, and a spread of a stale map drops their keys.
-        await this.save.mutateProfile(current => ({
-            patch: { settings: { ...current.settings, [PATIENT_SETTING]: on } },
-            result: null,
-        }));
-    }
-
-    /** Takes effect from the next strike; a fish already on the line keeps its reel. */
-    async setEasyReel(on: boolean): Promise<void> {
-        this._easyReel.set(on);
-        await this.save.mutateProfile(current => ({
-            patch: { settings: { ...current.settings, [EASY_REEL_SETTING]: on } },
-            result: null,
-        }));
     }
 
     // ─── Rod / gate context ───
@@ -318,7 +269,7 @@ export class FishingService {
         this.pendingCatch = null;
         this.lastPhase = null;
         this.machine3d = new FishingMachine3d(
-            fishingMachine3dConfig({ patient: this._patient(), easyReel: this._easyReel(), rod }),
+            fishingMachine3dConfig({ rod }),
             performance.now(),
         );
         this.machine3d.setAutoReel(this.autoReel);
