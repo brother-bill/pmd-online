@@ -12698,6 +12698,106 @@
       ],
       "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Hedge.Flip sprite, then image-to-model v3.1), from the prompt subject: neatly trimmed boxy garden hedge bush, a dense cube of bright green leaves with a little soil at the base. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
       "sha256": "e2768b385248cd922bfd6757c0fd7debea400113c0e49408043b147c49f4b2fd"
+    },
+    {
+      "path": "models/lake_jetty.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (text-to-model v3.1, no source image), from the prompt subject: a small wooden fishing jetty: a straight plank deck on two stringers and three pairs of round posts (then narrowed and raised to the lake's deck: 0.6 across, 1.117 up); a stylized low-poly game prop with a smooth hand-painted look. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "57f1edaee6b6ac65967d993d14540d71e856e064324d6210ad478bff17c7212e"
+    },
+    {
+      "path": "models/lake_mooring_post.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (text-to-model v3.1, no source image), from the prompt subject: a weathered wooden mooring post with a coil of thick rope round its top; a stylized low-poly game prop with a smooth hand-painted look. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "ae47ac3ac97301e3e3713a14e4e32f7012890d237d9f8c80aace73e5b06a3472"
+    },
+    {
+      "path": "models/lake_reeds_a.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (text-to-model v3.1, no source image), from the prompt subject: a tall clump of green pond reeds and brown cattails; a stylized low-poly game prop with a smooth hand-painted look. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "5b88d88958c723ce1097ac71f25af3fbbba9441071897d7a8a5ce558eb2ec0aa"
+    },
+    {
+      "path": "models/lake_reeds_b.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (text-to-model v3.1, no source image), from the prompt subject: a short wide clump of green pond reeds and rushes; a stylized low-poly game prop with a smooth hand-painted look. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "bd0293a45c4dc10d7704b3809094ad6e1cee1b0a72f2b409535a3534bbbed977"
+    },
+    {
+      "path": "models/lake_lily_pads.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (text-to-model v3.1, no source image), from the prompt subject: a flat floating cluster of five round lily pads with one pink water lily; a stylized low-poly game prop with a smooth hand-painted look. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "d5f264abacc570f513e2bcc06ef2c19292ce80f416827b4617f976d42d48699b"
+    },
+    {
+      "path": "models/lake_pebbles.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (text-to-model v3.1, no source image), from the prompt subject: a small cluster of five smooth rounded gray shore pebbles; a stylized low-poly game prop with a smooth hand-painted look. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "0849018525c4f03d44851be138dd41a1f11761f030ac1eb557702e27681d2c3a"
+    },
+    {
+      "path": "models/lake_driftwood.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (text-to-model v3.1, no source image), from the prompt subject: a bleached pale driftwood log lying on its side with two short broken branches; a stylized low-poly game prop with a smooth hand-painted look. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "05d532b4d1857a79dcc1c79906e8c73e76c435fefcf0ed24ab0dcbea9e09acfa"
+    },
+    {
+      "path": "models/lake_tackle_box.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (text-to-model v3.1, no source image), from the prompt subject: an open green metal fishing tackle box with lures and floats in its trays; a stylized low-poly game prop with a smooth hand-painted look. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "e10240c47b4220d14ded09357e061c36f26a15c11578b75fc24a59494d7bd0db"
+    },
+    {
+      "path": "models/lake_bait_bucket.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (text-to-model v3.1, no source image), from the prompt subject: a small round tin bait bucket with a wire handle; a stylized low-poly game prop with a smooth hand-painted look. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "de7c59b6fb4e87ba94b31797d6bc3470fcb132799266685456bdcf3c1df7f0aa"
+    },
+    {
+      "path": "models/lake_signboard.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (text-to-model v3.1, no source image), from the prompt subject: a rustic wooden signboard on one post, its plank face blank; a stylized low-poly game prop with a smooth hand-painted look. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "65ca201e70c2bd02121d7deb393d29fb88d7f8fcbc855e03c1fe644bbbfc399d"
     }
   ]
 }

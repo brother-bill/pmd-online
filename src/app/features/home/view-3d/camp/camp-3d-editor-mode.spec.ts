@@ -133,9 +133,18 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             Object.defineProperty(canvas, 'clientHeight', { configurable: true, value: 300 });
             vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 10, top: 20, width: 800, height: 600 } as DOMRect);
         }
-        const client = (at: { x: number; y: number }) => ({ x: 10 + Math.round(at.x * 2), y: 20 + Math.round(at.y * 2) });
+        /** The client-px box over these corners, as the fake lens projects each (canvas 400x300 drawn at x2, 10 in, 20 down). */
+        const clientBox = (r: Camp3dViewRig, corners: readonly { x: number; y: number; z: number }[]) => {
+            const at = corners.map(c => r.scene().yardToCanvas.getMockImplementation()!(c)!);
+            return {
+                left: 10 + Math.round(Math.min(...at.map(p => p.x)) * 2),
+                top: 20 + Math.round(Math.min(...at.map(p => p.y)) * 2),
+                right: 10 + Math.round(Math.max(...at.map(p => p.x)) * 2),
+                bottom: 20 + Math.round(Math.max(...at.map(p => p.y)) * 2),
+            };
+        };
 
-        it("publishes the bar's anchor in client px over the piece through yardToCanvas, and hides the name chip under it", async () => {
+        it("publishes the bar's anchor, the piece's box in client px, every corner through yardToCanvas, and hides the name chip under it", async () => {
             const r = await editing();
             zoomed(r);
             // No bar: nothing published, and the name chip names the piece.
@@ -143,14 +152,19 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             expect(r.toolbar.anchor()).toBeNull();
             expect(r.el.querySelector('.name-chip')).not.toBeNull();
 
-            // The menu opens on the crate: the bar stands over its top, the chip's spot.
+            // The menu opens on the crate: the bar stands on its whole box.
             r.toolbar.mode.set('selected');
-            r.draw();
-            const top = home3dEditorToolbarAnchor(r.editor as never, 'selected')!;
-            expect(top).toEqual(home3dEditorNamedPiece(r.editor as never)!.top);
             const yardToCanvas = r.scene().yardToCanvas;
-            expect(yardToCanvas).toHaveBeenLastCalledWith(top, 400, 300);
-            expect(r.toolbar.anchor()).toEqual(client(yardToCanvas.mock.results.at(-1)!.value as { x: number; y: number }));
+            yardToCanvas.mockClear();
+            r.draw();
+            const corners = home3dEditorToolbarAnchor(r.editor as never, 'selected')!;
+            expect(corners.length).toBeGreaterThanOrEqual(4);
+            for (const corner of corners) expect(yardToCanvas).toHaveBeenCalledWith(corner, 400, 300);
+            // The chip's spot (the piece's top) is inside the box the corners span.
+            const top = home3dEditorNamedPiece(r.editor as never)!.top;
+            expect(Math.min(...corners.map(c => c.y))).toBeLessThanOrEqual(top.y);
+            expect(Math.max(...corners.map(c => c.y))).toBeCloseTo(top.y);
+            expect(r.toolbar.anchor()).toEqual(clientBox(r, corners));
             expect(r.el.querySelector('.name-chip')).toBeNull();
 
             // Carrying: over the ghost at the cursor.
@@ -159,18 +173,19 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             r.editor.cursor.set({ x: 4, y: 3 });
             r.draw();
             const ghost = home3dEditorToolbarAnchor(r.editor as never, 'carrying')!;
-            expect(ghost).not.toEqual(top);
-            expect(yardToCanvas).toHaveBeenLastCalledWith(ghost, 400, 300);
-            expect(r.toolbar.anchor()).toEqual(client(yardToCanvas.mock.results.at(-1)!.value as { x: number; y: number }));
+            expect(ghost).not.toEqual(corners);
+            expect(r.toolbar.anchor()).toEqual(clientBox(r, ghost));
 
             // Behind the lens: no anchor, and back on the next frame.
-            yardToCanvas.mockReturnValueOnce(null);
+            const lens = yardToCanvas.getMockImplementation()!;
+            yardToCanvas.mockImplementation(() => null);
             r.draw();
             expect(r.toolbar.setAnchor).toHaveBeenLastCalledWith(null);
+            yardToCanvas.mockImplementation(lens);
             r.draw();
             expect(r.toolbar.anchor()).not.toBeNull();
 
-            // The bar goes: the view takes its point down, and the chip is back over the crate.
+            // The bar goes: the view takes its box down, and the chip is back over the crate.
             r.editor.heldDef.set(undefined);
             r.editor.cursor.set({ x: 1, y: 1 });
             r.toolbar.mode.set(null);

@@ -8,15 +8,18 @@ import {
     effect,
     inject,
     output,
-    signal,
     untracked,
     viewChild,
 } from '@angular/core';
 import { Directionality } from '@angular/cdk/bidi';
-import { LibGameActionBarComponent, LibGameActionBarItemDirective, type LibGameActionBarPoint } from '@singularity/ngx-ui';
+import {
+    LibGameActionBarComponent,
+    LibGameActionBarItemDirective,
+    LibIconComponent,
+    type LibGameActionBarRect,
+} from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { AssetService } from '../../../../../core/services/asset.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import type { PieceToolbarItemId } from '../../../config/piece-toolbar.config';
 import { HomePieceToolbarService, type PieceToolbarAnchor } from '../../../services/home-piece-toolbar.service';
@@ -24,32 +27,62 @@ import { HomePieceToolbarService, type PieceToolbarAnchor } from '../../../servi
 /** Renders a focus request may wait for the bar to measure and show itself. */
 const FOCUS_RENDER_TRIES = 6;
 
+/** Real px between the piece's box and the bar: small, so the bar reads as the piece's. */
+export const PIECE_TOOLBAR_GAP_PX = 6;
+
 /**
- * Client px to the box's own CSS px: the offset from its top-left corner,
- * divided by the zoom it is drawn at (its rect over its layout width), so a
- * zoomed surface lands the bar where the view projected the piece.
+ * The zoom this box is drawn at: its client rect's width over its layout
+ * width (the full view's `zoom`), 1 when either is unknown.
  */
-export function pieceToolbarLocalPoint(
+export function pieceToolbarZoom(box: { readonly width: number }, layoutWidth: number): number {
+    return layoutWidth > 0 && box.width > 0 ? box.width / layoutWidth : 1;
+}
+
+/**
+ * The piece's client-px box in this box's own CSS px: the offset from its
+ * top-left corner, divided by the zoom it is drawn at, so a zoomed surface
+ * lands the bar where the view projected the piece.
+ */
+export function pieceToolbarLocalBox(
     anchor: PieceToolbarAnchor,
-    box: { readonly left: number; readonly top: number; readonly width: number },
-    layoutWidth: number,
-): LibGameActionBarPoint {
-    const zoom = layoutWidth > 0 && box.width > 0 ? box.width / layoutWidth : 1;
-    return { x: (anchor.x - box.left) / zoom, y: (anchor.y - box.top) / zoom };
+    box: { readonly left: number; readonly top: number },
+    zoom: number,
+): LibGameActionBarRect {
+    return {
+        left: (anchor.left - box.left) / zoom,
+        top: (anchor.top - box.top) / zoom,
+        right: (anchor.right - box.left) / zoom,
+        bottom: (anchor.bottom - box.top) / zoom,
+    };
+}
+
+/** Where the bar stands, in this box's px: the piece's box and the gap off it. */
+interface PieceToolbarPlacement {
+    readonly box: LibGameActionBarRect;
+    readonly gap: number;
 }
 
 /**
  * The piece toolbar (#4474): `HomePieceToolbarService`'s items as ngx-ui's
  * `lib-game-action-bar`, icon buttons over the piece they act on.
  *
- * - **Where**: above the anchor a view publishes (client px), through the
- *   bar's own placement (`libGameActionBarPlacement`: centred above, flipped
- *   below, clamped). This element is the bar's offset parent, so the box it
- *   is clamped in is this element's, which its host lays out over the room
- *   less the docked palette (`Home3dOverlayComponent`). No anchor, no bar.
- * - **Icons** are `<img>` from `AssetService.getAssetUrl`. An icon that
- *   fails to load shows the item's words instead: never a broken image or
- *   placeholder art. The words are the button's name and tooltip either way.
+ * - **Where**: right over the piece. A view publishes the piece's box on
+ *   screen (client px, every corner projected, each frame the camera
+ *   moves), and the bar's own placement (`libGameActionBarPlacement`) centres
+ *   on it, `PIECE_TOOLBAR_GAP_PX` real px above its top, flipped below its
+ *   base when there is no room, clamped. This element is the bar's offset
+ *   parent, so the box it is clamped in is this element's, which its host
+ *   lays out over the room less the docked palette
+ *   (`Home3dOverlayComponent`). No anchor, no bar.
+ * - **Icons** are ngx-ui's `lib-icon` (Material Symbols, the camera
+ *   strip's family; `PIECE_TOOLBAR_ITEMS`). Each button is named by its
+ *   words (`aria-label`) and shows them as its tooltip, on hover, on focus
+ *   and on a long press.
+ * - **Size** is the camera strip's (`View3dCameraToolsComponent`): one font
+ *   size off `--ui-magnification`, restated through the full view's zoom,
+ *   buttons 1.6em and never under 44 REAL px (2.5.8), gold icons 1.2em,
+ *   the HUD panel look. The bar hugs its buttons and, wider than its box
+ *   (a phone), scrolls like a carousel (the bar's strip).
  * - **Focus**: the service's focus request (an open gesture, a press that
  *   leaves a bar up) focuses the first item once the bar has measured and
  *   shown itself. When the bar goes with focus inside it (Close, Place,
@@ -71,13 +104,14 @@ export function pieceToolbarLocalPoint(
     selector: 'app-home-piece-toolbar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameActionBarComponent, LibGameActionBarItemDirective],
+    imports: [LibGameActionBarComponent, LibGameActionBarItemDirective, LibIconComponent],
     template: `
-        @if (at(); as point) {
+        @if (at(); as place) {
             <lib-game-action-bar
-                class="piece-toolbar"
+                class="piece-toolbar pmd-hud-panel"
                 [ariaLabel]="name()"
-                [anchor]="point"
+                [anchor]="place.box"
+                [gap]="place.gap"
                 [prevLabel]="t('scroll_strip.back')"
                 [nextLabel]="t('scroll_strip.on')"
                 (dismiss)="dismiss()"
@@ -87,17 +121,13 @@ export function pieceToolbarLocalPoint(
                     <button
                         type="button"
                         libGameActionBarItem
-                        [class.text-only]="brokenIcons().has(item.iconKey)"
+                        class="pmd-hud-btn"
                         [label]="t(item.labelKey)"
                         [pressed]="item.pressed ?? null"
                         [attr.aria-disabled]="item.disabled ? 'true' : null"
                         [attr.data-item]="item.id"
                         (click)="run(item.id)">
-                        @if (brokenIcons().has(item.iconKey)) {
-                            <span class="words" aria-hidden="true">{{ t(item.labelKey) }}</span>
-                        } @else {
-                            <img [src]="iconUrl(item.iconKey)" alt="" (error)="iconFailed(item.iconKey)" />
-                        }
+                        <lib-icon [name]="item.icon" />
                     </button>
                 }
             </lib-game-action-bar>
@@ -105,32 +135,41 @@ export function pieceToolbarLocalPoint(
     `,
     styles: [
         `
+            /* The camera strip's size and look (view-3d-camera-tools):
+               ONE font size, the strip's on screen, and every other length
+               em off it; the tap floor is 44 REAL px (2.5.8). The two are
+               host tokens, so each mount restates them for its space:
+               these defaults are the 3D surface's (the full view's zoom,
+               restated through its inverse; a plain 44px inside that zoom
+               drew 132px buttons at 2560x1440), and the 2D room's host
+               (home-editor, design space) gives its own. The panel look is
+               .pmd-hud-panel; its background and radius are restated as
+               the bar's own tokens, which the bar's rule reads. */
             :host {
                 display: block;
+                --piece-toolbar-font: calc(max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333));
+                --piece-toolbar-tap: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
             }
             .piece-toolbar {
                 pointer-events: auto;
-                --lib-game-action-bar-bg: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
-                --lib-game-action-bar-radius: 6px;
-            }
-            /* An icon that did not load: the item's words, as wide as they
-               need, never narrower than the bar's square. */
-            .piece-toolbar .lib-game-btn.lib-game-action-bar__item.text-only {
-                width: auto;
-                min-width: max(44px, var(--lib-game-action-bar-item-size, 44px));
-                padding: 0 8px;
-            }
-            .words {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: var(--piece-toolbar-font);
                 line-height: 1.25;
-                white-space: nowrap;
+                --lib-game-action-bar-bg: linear-gradient(175deg, var(--dhud-panel-top, #18306b) 0%, var(--dhud-panel-bg, #0b1633) 70%);
+                --lib-game-action-bar-radius: 0.45em;
+                --lib-game-action-bar-padding: 0.3em;
+                --lib-game-action-bar-gap: 0.3em;
+                --lib-game-action-bar-item-min: var(--piece-toolbar-tap);
+                --lib-game-action-bar-item-size: 1.6em;
+                --lib-game-action-bar-icon-size: 1.2em;
+            }
+            .piece-toolbar lib-icon {
+                color: var(--pmd-gold, #ffd76a);
             }
         `,
     ],
 })
 export class HomePieceToolbarComponent {
     protected readonly toolbar = inject(HomePieceToolbarService);
-    private readonly assets = inject(AssetService);
     private readonly crashReports = inject(CrashReportService);
     private readonly trans = inject(TranslationService);
     private readonly host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -145,14 +184,13 @@ export class HomePieceToolbarComponent {
     /** The room has to take focus back: the bar went while it held it. */
     readonly left = output<void>();
 
-    /** Icon keys whose image failed: those items show their words. */
-    protected readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    /** The anchor in this box's own px; null with no bar or no anchor (nothing drawn). */
-    protected readonly at = computed<LibGameActionBarPoint | null>(() => {
+    /** The piece's box and the gap, in this box's own px; null with no bar or no anchor (nothing drawn). */
+    protected readonly at = computed<PieceToolbarPlacement | null>(() => {
         const anchor = this.toolbar.anchor();
         if (!anchor || this.toolbar.items().length === 0) return null;
-        return pieceToolbarLocalPoint(anchor, this.host.getBoundingClientRect(), this.host.clientWidth);
+        const rect = this.host.getBoundingClientRect();
+        const zoom = pieceToolbarZoom(rect, this.host.clientWidth);
+        return { box: pieceToolbarLocalBox(anchor, rect, zoom), gap: PIECE_TOOLBAR_GAP_PX / zoom };
     });
 
     /** "Actions for Table", "Placing Lamp". */
@@ -195,14 +233,6 @@ export class HomePieceToolbarComponent {
                 }, { injector: this.injector });
             });
         });
-    }
-
-    protected iconUrl(key: string): string {
-        return this.assets.getAssetUrl(key);
-    }
-
-    protected iconFailed(key: string): void {
-        this.brokenIcons.update(keys => (keys.has(key) ? keys : new Set([...keys, key])));
     }
 
     protected run(id: PieceToolbarItemId): void {

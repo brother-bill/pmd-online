@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import type { LibIconName } from '@singularity/ngx-ui';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     PIECE_TOOLBAR_ITEMS,
@@ -13,8 +14,8 @@ export interface PieceToolbarItem {
     id: PieceToolbarItemId;
     /** i18n key of the button's words. */
     labelKey: string;
-    /** CDN asset key of the button's icon. */
-    iconKey: string;
+    /** The button's icon (ngx-ui's `lib-icon`). */
+    icon: LibIconName;
     /** Offered but not pressable right now (Undo with nothing to undo). */
     disabled: boolean;
     /** A toggle's state (`aria-pressed`); absent on a plain button. */
@@ -27,10 +28,23 @@ export interface PieceToolbarName {
     itemKey?: string;
 }
 
-/** Where the bar should stand, in client px: published by whichever view draws the piece. */
+/**
+ * Where the bar should stand: the piece's box on screen, in client px,
+ * published by whichever view draws the piece (its projected extent, the
+ * piece in hand's ghost while carrying). The bar centres on it, stands above
+ * its top and flips below its bottom.
+ */
 export interface PieceToolbarAnchor {
-    x: number;
-    y: number;
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+/** Two anchors are the same box. */
+export function samePieceToolbarAnchor(a: PieceToolbarAnchor | null, b: PieceToolbarAnchor | null): boolean {
+    if (a === b) return true;
+    return !!a && !!b && a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
 }
 
 /**
@@ -162,11 +176,10 @@ export class HomePieceToolbarService {
         return false;
     }
 
-    /** A view says where the piece is on screen (client px), or null when it cannot. */
+    /** A view says where the piece is on screen (its box, client px), or null when it cannot. */
     setAnchor(anchor: PieceToolbarAnchor | null): void {
-        const now = this._anchor();
-        if (now === anchor || (now && anchor && now.x === anchor.x && now.y === anchor.y)) return;
-        this._anchor.set(anchor ? { x: anchor.x, y: anchor.y } : null);
+        if (samePieceToolbarAnchor(this._anchor(), anchor)) return;
+        this._anchor.set(anchor ? { left: anchor.left, top: anchor.top, right: anchor.right, bottom: anchor.bottom } : null);
     }
 
     /** Ask the bar to take focus (a view's open gesture, or the bar rebuilding under a press). */

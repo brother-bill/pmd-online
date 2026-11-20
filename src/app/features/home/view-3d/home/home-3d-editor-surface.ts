@@ -4,7 +4,7 @@ import { home3dFurnitureArt, type Home3dSheetLookup } from './home-3d-art';
 import type { WalkPromptFrame, WalkPromptTarget } from '../../services/walk-frame';
 import type { PieceToolbarMode } from '../../config/piece-toolbar.config';
 import type { Home3dCursorState } from './home-3d-cursor';
-import { home3dCursorRect, home3dEmptyHandCursor, home3dPiece, home3dPieceTop } from './home-3d-layout';
+import { home3dCursorRect, home3dEmptyHandCursor, home3dPiece, home3dPieceCorners, home3dPieceTop, type Home3dPoint } from './home-3d-layout';
 
 /**
  * What an editor surface reads from `HomeEditorStore`, as zero-argument
@@ -77,23 +77,70 @@ function ghostItem(editor: Home3dEditorReads, def: FurnitureDef): PlacedItem {
 }
 
 /**
- * Where the piece toolbar stands (#4474), world units: the top of the piece
- * the bar is for, as `home3dPieceTop` gives the name chip's. `'selected'`
+ * Where the piece toolbar stands (#4474), world units: the corners of the
+ * piece the bar is for (`home3dPieceCorners`), which the view projects each
+ * frame into the piece's box on screen (`home3dScreenBox`). `'selected'`
  * (the piece menu, empty hands) is the piece under the cursor, which the
  * store holds the menu's piece to be; `'carrying'` is the ghost, where the
  * piece in hand would land. Null with no bar (`mode` null), no room, or a
- * piece the room cannot draw. The view projects it each frame.
+ * piece the room cannot draw.
  */
 export function home3dEditorToolbarAnchor(
     editor: Home3dEditorReads,
     mode: PieceToolbarMode | null,
-): { readonly x: number; readonly y: number; readonly z: number } | null {
+): readonly Home3dPoint[] | null {
     const room = mode ? editor.room() : undefined;
     if (!room) return null;
     const def = mode === 'carrying' ? editor.heldDef() : undefined;
     const item = def ? ghostItem(editor, def) : mode === 'selected' ? editor.itemUnderCursor() : undefined;
     const piece = item ? home3dPiece(room, item) : null;
-    return piece ? home3dPieceTop(piece) : null;
+    return piece ? home3dPieceCorners(piece) : null;
+}
+
+/** A box on screen, in the px of whatever `project` returns. */
+export interface Home3dScreenBox {
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+}
+
+/**
+ * The screen box around `corners`, each through `project` (a scene's
+ * `toCanvas`, null for a point behind the lens): the min and max of the
+ * corners that land. Null when none does.
+ */
+export function home3dScreenBox(
+    corners: readonly Home3dPoint[],
+    project: (point: Home3dPoint) => { readonly x: number; readonly y: number } | null,
+): Home3dScreenBox | null {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const corner of corners) {
+        const at = project(corner);
+        if (!at) continue;
+        left = Math.min(left, at.x);
+        right = Math.max(right, at.x);
+        top = Math.min(top, at.y);
+        bottom = Math.max(bottom, at.y);
+    }
+    return left <= right ? { left, top, right, bottom } : null;
+}
+
+/**
+ * A canvas-px box in client px, whole: `rect` is the canvas's client rect
+ * and `k` its zoom (the rect's width over its layout width), so a canvas in
+ * a zoomed surface lands where it is drawn.
+ */
+export function home3dClientBox(box: Home3dScreenBox, rect: { readonly left: number; readonly top: number }, k: number): Home3dScreenBox {
+    return {
+        left: Math.round(rect.left + box.left * k),
+        top: Math.round(rect.top + box.top * k),
+        right: Math.round(rect.left + box.right * k),
+        bottom: Math.round(rect.top + box.bottom * k),
+    };
 }
 
 /**

@@ -1285,10 +1285,14 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 inset: 0;
                 z-index: 1;
                 pointer-events: none;
-                --lib-game-action-bar-item-size: calc(44px * var(--ui-font-scale, 1));
-                --lib-game-action-bar-icon-size: calc(28px * var(--ui-font-scale, 1));
-                --lib-game-action-bar-padding: calc(4px * var(--ui-font-scale, 1));
-                --lib-game-action-bar-gap: calc(4px * var(--ui-font-scale, 1));
+                /* The bar's size tokens (HomePieceToolbarComponent), in
+                   design space: the camera strip's one font size on screen
+                   (12px x --ui-magnification, never under the HUD floor),
+                   which here is 12px x --ui-font-scale, and the 44 REAL px
+                   tap floor, through the wrapper's scale. The bar's other
+                   lengths are em off the font, so they follow. */
+                --piece-toolbar-font: max(calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1)), calc(12px * var(--ui-font-scale, 1)));
+                --piece-toolbar-tap: calc(44px / var(--ui-scale, 1));
             }
 
             .palette-frame:not(.bag-shut) ~ .piece-toolbar-2d {

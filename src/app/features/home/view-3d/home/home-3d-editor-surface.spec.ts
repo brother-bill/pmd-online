@@ -9,11 +9,13 @@ import {
     home3dEditorCursorState,
     home3dEditorHighlight,
     home3dEditorNamedPiece,
+    home3dClientBox,
     home3dEditorToolbarAnchor,
     home3dOutlineTarget,
+    home3dScreenBox,
     type Home3dEditorReads,
 } from './home-3d-editor-surface';
-import { home3dCursorRect, home3dEmptyHandCursor, home3dPiece, home3dPieceTop } from './home-3d-layout';
+import { home3dCursorRect, home3dEmptyHandCursor, home3dPiece, home3dPieceCorners, home3dPieceTop } from './home-3d-layout';
 
 /**
  * The editor surface's derivations (doc 77 §2.2, A1), moved out of
@@ -145,17 +147,23 @@ describe('home3dEditorNamedPiece', () => {
 });
 
 describe('home3dEditorToolbarAnchor (#4474)', () => {
-    it('stands over the top of the selected piece with empty hands, where the name chip would', () => {
-        expect(home3dEditorToolbarAnchor(reads({ itemUnderCursor: placedTable }), 'selected'))
-            .toEqual(home3dPieceTop(home3dPiece(ROOM, placedTable)!));
+    it('is the selected piece\'s corners with empty hands, its top the name chip\'s', () => {
+        const piece = home3dPiece(ROOM, placedTable)!;
+        const corners = home3dEditorToolbarAnchor(reads({ itemUnderCursor: placedTable }), 'selected')!;
+        expect(corners).toEqual(home3dPieceCorners(piece));
+        const top = home3dPieceTop(piece);
+        expect(Math.max(...corners.map(c => c.y))).toBeCloseTo(top.y);
+        expect(Math.min(...corners.map(c => c.y))).toBeLessThan(top.y);
+        // Centred on the piece: the corners' middle is its top's x and z.
+        expect((Math.min(...corners.map(c => c.x)) + Math.max(...corners.map(c => c.x))) / 2).toBeCloseTo(top.x);
     });
 
-    it('stands over the ghost while carrying: the piece in hand, turned, at the cursor', () => {
+    it('is the ghost\'s corners while carrying: the piece in hand, turned, at the cursor', () => {
         const editor = reads({ cursor: { x: 4, y: 3 }, heldDef: TABLE, rot: 1, itemUnderCursor: placedTable });
         const ghost: PlacedItem = { instanceId: 'home-3d-ghost', furnitureId: TABLE.id, x: 4, y: 3, rot: 1, layer: TABLE.layer };
-        expect(home3dEditorToolbarAnchor(editor, 'carrying')).toEqual(home3dPieceTop(home3dPiece(ROOM, ghost)!));
+        expect(home3dEditorToolbarAnchor(editor, 'carrying')).toEqual(home3dPieceCorners(home3dPiece(ROOM, ghost)!));
         // Not the placed piece under it.
-        expect(home3dEditorToolbarAnchor(editor, 'carrying')).not.toEqual(home3dPieceTop(home3dPiece(ROOM, placedTable)!));
+        expect(home3dEditorToolbarAnchor(editor, 'carrying')).not.toEqual(home3dPieceCorners(home3dPiece(ROOM, placedTable)!));
     });
 
     it('is nowhere with no bar, no room, or nothing the room can draw', () => {
@@ -168,6 +176,32 @@ describe('home3dEditorToolbarAnchor (#4474)', () => {
         expect(home3dEditorToolbarAnchor(reads(), 'selected')).toBeNull();
         expect(home3dEditorToolbarAnchor(reads({ itemUnderCursor: { ...placedTable, furnitureId: 'no-such-piece' } }), 'selected')).toBeNull();
         expect(home3dEditorToolbarAnchor(reads(), 'carrying')).toBeNull();
+    });
+});
+
+describe('home3dScreenBox / home3dClientBox (#4474)', () => {
+    const corners = [
+        { x: 0, y: 0, z: 0 },
+        { x: 2, y: 0, z: 0 },
+        { x: 2, y: 3, z: 0 },
+        { x: 0, y: 3, z: 1 },
+    ];
+    const lens = (p: { x: number; y: number; z: number }) => ({ x: 100 + p.x * 10, y: 200 - p.y * 10 + p.z * 5 });
+
+    it('spans every corner that lands, the min and max of each axis', () => {
+        expect(home3dScreenBox(corners, lens)).toEqual({ left: 100, top: 170, right: 120, bottom: 200 });
+    });
+
+    it('skips a corner behind the lens, and is nowhere when none lands', () => {
+        const half = (p: { x: number; y: number; z: number }) => (p.x > 1 ? null : lens(p));
+        expect(home3dScreenBox(corners, half)).toEqual({ left: 100, top: 175, right: 100, bottom: 200 });
+        expect(home3dScreenBox(corners, () => null)).toBeNull();
+        expect(home3dScreenBox([], lens)).toBeNull();
+    });
+
+    it('turns canvas px into whole client px through the canvas\'s rect and zoom', () => {
+        expect(home3dClientBox({ left: 10.4, top: 20.6, right: 30, bottom: 40 }, { left: 5, top: 7 }, 2))
+            .toEqual({ left: 26, top: 48, right: 65, bottom: 87 });
     });
 });
 
