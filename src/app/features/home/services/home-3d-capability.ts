@@ -1,20 +1,25 @@
 import { InjectionToken } from '@angular/core';
-import { prefersReducedData, webgl2Capable } from '../../../shared/lib/three/three-view-capability';
+import { webgl2Capable } from '../../../shared/lib/three/three-view-capability';
 
 /**
- * Why this device does not get the home's 3D view, or null when it does
- * (ticket #1583). The same two checks as `threeViewAvailable()`, kept apart
- * so the editor can SAY which one failed: the toggle is disabled with a
- * visible reason, never silently missing.
+ * Why this device does not get the home room's or the camp's 3D view, or
+ * null when it does (ticket #1583). The editor SAYS why: the toggle is
+ * disabled with a visible reason, never silently missing.
+ *
+ * Only the device's ability to draw counts here. 3D is the primary view of
+ * the home room and the camp, and 2D is the last resort for a device that
+ * cannot run 3D at all (owner, 2026-11-19), so save-data does NOT block it,
+ * unlike `threeViewAvailable()` for the optional views (the lake, the
+ * Colosseum). A browser that asks for less data gets 3D at the Low preset
+ * instead, when its video setting is Auto (`GraphicsSettingsService`).
  *
  * Main chunk: the editor reads it to decide whether the lazy chunk is ever
  * offered. It may import `three-view-capability` and nothing else from
  * `shared/lib/three` (`lakeside-chunk.spec.ts` holds both lines).
  */
-export type Home3dDeviceBlock = 'save-data' | 'no-webgl';
+export type Home3dDeviceBlock = 'no-webgl';
 
 export function home3dDeviceBlock(): Home3dDeviceBlock | null {
-    if (prefersReducedData()) return 'save-data';
     return webgl2Capable() ? null : 'no-webgl';
 }
 

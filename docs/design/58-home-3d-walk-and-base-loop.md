@@ -36,7 +36,7 @@ building, MP-1).
 - **Characters are the lake's `PmdBillboard`**: pixel-snapped,
   eight-direction rows picked from the camera. Paper Mario's flip is a
   subset of that.
-- **The 2D room stays** the simulation, the fallback (no WebGL 2, save-data, a lost context) and a choice the player can always make. **3D is the default** (owner, 2026-10-07): #1651 flips it for the editor, and walk mode is the default the day it ships (H58-W6).
+- **The 2D room stays** the simulation, the fallback (no WebGL 2, a lost context; save-data opens 3D at the Low preset since 2026-11-19) and a choice the player can always make. **3D is the default** (owner, 2026-10-07): #1651 flips it for the editor, and walk mode is the default the day it ships (H58-W6).
 - **Furniture gets a 3D kind** (§2): `card` (today), `box` (built from the art the row already has: top face and front face cut from the sprite), `turnaround` (PixelLab views picked by the piece's rotation), and the existing floor and wall decals. A rule assigns every row a kind, and a registry field `view3d` overrides it.
   - **Box** costs no generations and covers about 44 rows: the tables, counters, shelves, cupboards and chests. Each row's cut is measured from its pixels and confirmed by eye.
   - **Turnaround** covers the 21 pieces a box cannot draw: beds, seating, the irregular stations and the bath. The walk camera turns only ±20°, so a piece only ever shows the one view for its rotation: 78 views in all, 195–420 of the 1,515 generations left (§2.5), plus the Driftwood pilot, which is already generated.

@@ -46,11 +46,14 @@ const LAZY_3D_DIRS = [
  * imports nothing) and nothing else from the lib. The lake's lives in its
  * feature folder; the home's in `features/home/services`, because the home
  * chunk's `@defer` is the only import of `features/home/view-3d/home` (ticket #1583).
- * The Colosseum's is its view service (`colosseum-3d-chunk.spec.ts`).
+ * The Colosseum's is its view service (`colosseum-3d-chunk.spec.ts`). The
+ * video settings store reads `prefersReducedData` from it, so Auto stands at
+ * Low while the browser asks to save data (owner, 2026-11-19).
  */
 const MAIN_CHUNK_GATES = [
     join(APP_ROOT, 'src/app/features/home/services/home-3d-capability.ts'),
     join(APP_ROOT, 'src/app/features/colosseum/services/colosseum-3d-view.service.ts'),
+    join(APP_ROOT, 'src/app/core/services/graphics/graphics-settings.service.ts'),
 ];
 /**
  * Spec-only helpers (`src/testing`): bundled into no chunk, so a fixture there

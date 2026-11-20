@@ -51,7 +51,6 @@ type Pane = 'cursor' | 'palette' | 'swatches' | 'sets';
 
 /** Why the 3D view is off, in words — literal keys, so `i18n-keys.spec.ts` sees each. */
 const VIEW_3D_BLOCK_KEYS: Readonly<Record<Home3dDeviceBlock, string>> = {
-    'save-data': 'story.home.editor.view-3d-off.save-data',
     'no-webgl': 'story.home.editor.view-3d-off.no-webgl',
 };
 
