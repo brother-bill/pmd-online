@@ -374,6 +374,25 @@ describe('CutsceneStage footing on a stage with ground (owner report 2026-11-06)
         expect(keeper.position).toEqual(post);
     });
 
+    it("gives a walker a seat off the ground: spawned on the ground, it steps onto the seat from the ground beside it", async () => {
+        const g = ground();
+        const { stage } = makeStage(g);
+        const seat = { x: 100, y: 96 };
+        const sitter = (await stage.spawn(CAST, { x: 100, y: 30 }, { post: seat }))!;
+        expect(sitter.footing).toBe('ground');
+        expect(sitter.post).toEqual(seat);
+        expect(g.standable(sitter.position)).toBe(true);
+
+        const legs = sitter.legsTo(seat);
+        expect(legs.at(-1)).toEqual(seat);
+        expect(g.standable(legs.at(-2)!)).toBe(true);
+        await sitter.walkTo(seat);
+        expect(sitter.position).toEqual(seat);
+        // A keeper's post is where it was put; a flier has none.
+        expect((await stage.spawn(CAST, { x: 40, y: 30 }, { footing: 'post', post: seat }))!.post).toEqual({ x: 40, y: 30 });
+        expect((await stage.spawn(CAST, { x: 40, y: 30 }, { footing: 'air', post: seat }))!.post).toBeUndefined();
+    });
+
     it('flies an air actor straight over everything', async () => {
         const { stage } = makeStage(ground());
         const flier = (await stage.spawn(CAST, { x: 100, y: 96 }, { footing: 'air' }))!;
