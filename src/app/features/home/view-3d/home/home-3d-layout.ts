@@ -240,6 +240,32 @@ export function home3dShell(room: Home3dRoomShape): Home3dShell {
     };
 }
 
+/** A room's way out (`home3dDoorway`), world units. */
+export interface Home3dDoorway {
+    /** The door cell's centre along x, and its two edges. */
+    readonly x: number;
+    readonly left: number;
+    readonly right: number;
+    /** The open front's line: the door cell's front edge, where the doorway stands. */
+    readonly front: number;
+    /** The outer edge of the step down outside it, past the lip: the frame holds it too. */
+    readonly stepFront: number;
+}
+
+/**
+ * Where a room's doorway stands (owner 2026-11-20): on the door cell
+ * (`roomDoor`, `shell.door`), the cell where [E] Leave fires, opening onto
+ * the open front. The dressing builds it (`buildHome3dDiorama`) and the
+ * stage camera frames its step (`home3dFrameDistance`). Never the yard's.
+ */
+export function home3dDoorway(shell: Home3dShell): Home3dDoorway {
+    const half = shell.grid.cellWorld / 2;
+    const { x } = shell.door;
+    const front = shell.floor.z + shell.floor.d / 2;
+    const { lipThickness, door } = HOME_3D.diorama;
+    return { x, left: x - half, right: x + half, front, stepFront: front + lipThickness + door.step.depth };
+}
+
 /** Where a cell-space pixel point (origin at the room's corner) lands on the ground. */
 function ground(grid: WorldGrid, px: number, py: number): { x: number; z: number } {
     return gridToWorld(grid, px / CELL_PX, py / CELL_PX);
