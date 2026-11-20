@@ -2,6 +2,7 @@ import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/fu
 import { footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { home3dFurnitureArt, type Home3dSheetLookup } from './home-3d-art';
 import type { WalkPromptFrame, WalkPromptTarget } from '../../services/walk-frame';
+import type { PieceToolbarMode } from '../../config/piece-toolbar.config';
 import type { Home3dCursorState } from './home-3d-cursor';
 import { home3dCursorRect, home3dEmptyHandCursor, home3dPiece, home3dPieceTop } from './home-3d-layout';
 
@@ -58,8 +59,7 @@ export function home3dEditorCursorState(editor: Home3dEditorReads, sheets: Home3
         const { rect, cells, instanceId } = home3dEmptyHandCursor(room, { x: Math.floor(cell.x), y: Math.floor(cell.y) });
         return { rect, cells, target: instanceId, valid: true, ghost: null };
     }
-    const rot = editor.rot() as PlacedItem['rot'];
-    const candidate: PlacedItem = { instanceId: 'home-3d-ghost', furnitureId: def.id, x: cell.x, y: cell.y, rot, layer: def.layer };
+    const candidate = ghostItem(editor, def);
     const size = footprintSize(def, candidate);
     const piece = home3dPiece(room, candidate);
     return {
@@ -68,6 +68,32 @@ export function home3dEditorCursorState(editor: Home3dEditorReads, sheets: Home3
         valid: editor.validity()?.ok !== false,
         ghost: piece ? { piece, art: home3dFurnitureArt(piece.sheet, piece.animated, sheets) } : null,
     };
+}
+
+/** The piece in hand as the room would hold it at the cursor: the ghost's placement. */
+function ghostItem(editor: Home3dEditorReads, def: FurnitureDef): PlacedItem {
+    const cell = editor.cursor();
+    return { instanceId: 'home-3d-ghost', furnitureId: def.id, x: cell.x, y: cell.y, rot: editor.rot() as PlacedItem['rot'], layer: def.layer };
+}
+
+/**
+ * Where the piece toolbar stands (#4474), world units: the top of the piece
+ * the bar is for, as `home3dPieceTop` gives the name chip's. `'selected'`
+ * (the piece menu, empty hands) is the piece under the cursor, which the
+ * store holds the menu's piece to be; `'carrying'` is the ghost, where the
+ * piece in hand would land. Null with no bar (`mode` null), no room, or a
+ * piece the room cannot draw. The view projects it each frame.
+ */
+export function home3dEditorToolbarAnchor(
+    editor: Home3dEditorReads,
+    mode: PieceToolbarMode | null,
+): { readonly x: number; readonly y: number; readonly z: number } | null {
+    const room = mode ? editor.room() : undefined;
+    if (!room) return null;
+    const def = mode === 'carrying' ? editor.heldDef() : undefined;
+    const item = def ? ghostItem(editor, def) : mode === 'selected' ? editor.itemUnderCursor() : undefined;
+    const piece = item ? home3dPiece(room, item) : null;
+    return piece ? home3dPieceTop(piece) : null;
 }
 
 /**

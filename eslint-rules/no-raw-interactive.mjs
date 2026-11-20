@@ -11,7 +11,7 @@
  * to ngx-ui's `libGameBtn`, which had shipped unused since 2026-05.)
  *
  * Reported, in templates outside `LIB_DIRS` (lib-scope.mjs):
- * - `<button>` that is not ngx-ui's `libGameBtn` and does not sit in (or on)
+ * - `<button>` that is not ngx-ui's `libGameBtn` (or `libGameActionBarItem`) and does not sit in (or on)
  *   a local lib row (`appPmdCursorRow`, `appPmdIconGrid`, `appPmdCursorList`);
  * - `<input type="range">` that is not ngx-ui's `libGameRange`;
  * - `<a>` with no `href` (a button pretending to be a link);
@@ -31,6 +31,13 @@
  * lib-allowlist.mjs (see lib-scope.mjs `reportWithAllowance`).
  */
 import { ALLOWANCE_SCHEMA, STALE_MESSAGE, appPath, inLib, reportWithAllowance } from './lib-scope.mjs';
+
+/**
+ * ngx-ui's button directives: `libGameBtn`, and `libGameActionBarItem`, an
+ * action bar's item, which IS a `libGameBtn` (a host directive) and must
+ * not carry the attribute too.
+ */
+const LIB_BUTTONS = ['libgamebtn', 'libgameactionbaritem'];
 
 /** Attributes that make an element (or its subtree) lib-managed. */
 const LIB_HOSTS = ['apppmdcursorrow', 'apppmdicongrid', 'apppmdcursorlist'];
@@ -94,7 +101,7 @@ export default {
                 if (libHost) libDepth++;
                 if (name.startsWith('ng-') || name.includes('-')) return;
                 if (name === 'button') {
-                    if (!has(node, 'libgamebtn') && libDepth === 0) add(node, 'rawButton');
+                    if (!LIB_BUTTONS.some(b => has(node, b)) && libDepth === 0) add(node, 'rawButton');
                     return;
                 }
                 if (name === 'input' && staticValue(node, 'type') === 'range') {
