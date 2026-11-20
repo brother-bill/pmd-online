@@ -11248,6 +11248,1206 @@
       ],
       "provenance": "Made for this project by the operator on 2026-11-19 from a model this project already ships, with no new generation and no new credits: the same three files as models/stump_table.glb, copied to this id. The source model's own row gives its provenance. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
       "sha256": "b5efee6e527442b0e2a2c1099ec3992e5ead536113e86c11eda99041eda7f41f"
+    },
+    {
+      "path": "models/logs_small.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Logs_Small_Front.None sprite, then image-to-model v3.1), from the prompt subject: small pile of three short brown firewood logs, two on the ground and one resting on top, pale cut ends. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "53e249ba6a98582b71ff6b8cabb937dd74c2d3a47f00175d9a4c6c50c035843e"
+    },
+    {
+      "path": "models/logs_large.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Logs_Large.Flip sprite, then image-to-model v3.1), from the prompt subject: upright bundle of tall orange-brown logs standing on end with a row of round yellow cut log ends at the base. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "43158c0f5659c1e359d846f83be20e866f0436cda787bd78652ee25e9bd9cc30"
+    },
+    {
+      "path": "models/block_blank.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Block_Blank.None sprite, then image-to-model v3.1), from the prompt subject: plain pale gray stone block, a cube with a lighter cream top and a notched lower edge. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "ff1d970c54ee431a707f6d9db2d84ee7b0a8df84400c3f6e60f78d1e1dbdd6d6"
+    },
+    {
+      "path": "models/block_guild.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Block_Guild.None sprite, then image-to-model v3.1), from the prompt subject: pale gray stone cube block with a carved cream emblem of an egg between two wings on its front. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "9bc8fe6dfa7c63ce164236b9863b00392d00ad4018212a9b4da66f962345b7c2"
+    },
+    {
+      "path": "models/block_vault.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Block_Vault.None sprite, then image-to-model v3.1), from the prompt subject: pale gray stone cube block with a carved keyhole emblem and a small key plate on its front. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "81b8ae322998d76beffeea2c3d2ab5f02a23d4e43ce0fa1db24ffa6349d438e4"
+    },
+    {
+      "path": "models/tent_plain.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Tent_Plain.Flip sprite, then image-to-model v3.1), from the prompt subject: small plain tan canvas cone tent with a pointed top, an open flap and wooden pegs around the base. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "349ec94d5f2168f16e8c59b02e5fd609295b5fa2aad35242f6494b24f7e6f80b"
+    },
+    {
+      "path": "models/statue_dungeon.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Statue_Dungeon.None sprite, then image-to-model v3.1), from the prompt subject: gray stone statue of a fierce spiky wolf-like monster standing on two legs with claws raised. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "f102828fef6c9cbfc86b922e72fb0614438df9cb4cf4426c80a0447aef848446"
+    },
+    {
+      "path": "models/statue_friend.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Statue_Friend.None sprite, then image-to-model v3.1), from the prompt subject: gray and white stone statue of a round cute creature with pointed ears, big eyes and a curl on its forehead. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "98b3f37648d41e030de19a7faf652224a8d8b462e4e432f91f8d9a48462821e5"
+    },
+    {
+      "path": "models/plant_tall.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Plant_Tall.None sprite, then image-to-model v3.1), from the prompt subject: tall potted palm with drooping green fronds on a thin trunk in a round clay pot with red flowers at the base. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "f5516cd466dbdcc64bcd3598efb7d3d13d8c02028cb4d957f8658269ff5b39e9"
+    },
+    {
+      "path": "models/beach_ball.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Beach_Ball.None sprite, then image-to-model v3.1), from the prompt subject: round inflatable beach ball with red and white segments. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "66b620566ab05b99711cbea2a08097e5b89f6979870b8377fdf1eeeed48b481f"
+    },
+    {
+      "path": "models/cafe_herb_pot.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Cafe_Herb_Pot.None sprite, then image-to-model v3.1), from the prompt subject: bushy green leafy herb plant in an orange terracotta pot. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "aabae9a70f031a54294d77728ee84981c007801471e673f3a1308bb004701f33"
+    },
+    {
+      "path": "models/cottage_fern.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Cottage_Fern_Front.None sprite, then image-to-model v3.1), from the prompt subject: fern with long pointed green and yellow-green leaves in a small round golden pot. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "80f81b738b3f4a4668af871bf9c075abafe9647566bdc2254ade0d2412bd1156"
+    },
+    {
+      "path": "models/craft_barrel_of_wood.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Craft_Barrel_Of_Wood.None sprite, then image-to-model v3.1), from the prompt subject: wooden barrel with gray metal hoops filled with upright split pale wood planks sticking out of the top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "a260545a1c5d9b24f492e0d9434193b3bb7ae544609adc094bc82d548e3bbc6a"
+    },
+    {
+      "path": "models/extra_succulent.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Succulent.None sprite, then image-to-model v3.1), from the prompt subject: spiky blue-green succulent plant in an orange terracotta pot. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "e6b7c6d74e553f3c48699910e0c0a1b9ba0d17cc4cf95d15d1fd0e068a7a5e4a"
+    },
+    {
+      "path": "models/festival_koi_flag.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Festival_Koi_Flag.None sprite, then image-to-model v3.1), from the prompt subject: tall thin wooden pole with a gold ball on top flying two fish-shaped windsock flags, one black and white above one red and white. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "08267deed49c17d0ea31506ebd161925895ee32ef89fbc2ec0ca15d8423f0c4d"
+    },
+    {
+      "path": "models/garden_sunflower.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Garden_Sunflower.None sprite, then image-to-model v3.1), from the prompt subject: single sunflower with yellow petals and a brown center on a green stem with two leaves, growing in a terracotta pot. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "64b5d9248b096f6712b9992271d5499c2f06358f0c17d0366a53e9a35f802c3e"
+    },
+    {
+      "path": "models/toys_kite.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Toys_Kite.None sprite, then image-to-model v3.1), from the prompt subject: diamond kite in four color panels, yellow, red, blue and green, leaning on a wooden stick with a tail of small bows on a string. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "d85c7f773359e02f11e377cbb1039c8a58e922770c98d46a9929116721bcf3f2"
+    },
+    {
+      "path": "models/winter_pine.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Winter_Pine.None sprite, then image-to-model v3.1), from the prompt subject: small snow-covered pine tree with white snow on dark green branches in a brown wooden tub. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "d80427516e04c42f5c74b6b0db4c19777e3187d97d562234bb0967b539138a27"
+    },
+    {
+      "path": "models/crafting_table.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Crafting_Table_Front.None sprite, then image-to-model v3.1), from the prompt subject: sturdy wooden workbench table with four legs, with a mallet, a small bowl and tools lying on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "ada547d84acb7ac4c4926e8b4fa624b082a5cae40bc2eef053881c2bca848a45"
+    },
+    {
+      "path": "models/clay_planter.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Crafted_Clay_Planter.None sprite, then image-to-model v3.1), from the prompt subject: wide terracotta clay pot full of green leaves and orange-pink flowers. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "86b8cca13d443fdcd0dcd8bb763ab067d19d8b099858e62f1880d5f77099b9d0"
+    },
+    {
+      "path": "models/storage_box.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Storage.Flip sprite, then image-to-model v3.1), from the prompt subject: ornate purple treasure chest with gold trim, a gold cross emblem on the front and a tall arched lid with a gold spiral. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "7fe6f8b243c6e867b6085dd4fb8653cb4ab0bd7ae2facdfda276e149128011ef"
+    },
+    {
+      "path": "models/punching_bag.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Punching_Bag.None sprite, then image-to-model v3.1), from the prompt subject: red punching bag hanging by a chain from a brown wooden L-shaped stand with a flat foot. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "291ffdbbed60a1281eb3f822a3fd359eb876300c644d046eb1624b27c011d615"
+    },
+    {
+      "path": "models/fireplace.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Fireplace.None sprite, then image-to-model v3.1), from the prompt subject: gray stone brick fireplace with a wooden mantel and a bright orange fire burning in the arched opening. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "888eb4c516c5453efb5c85b42f0d88a3e10fbb8463ca2aab83c20cf104a9a72b"
+    },
+    {
+      "path": "models/beach_shell_lamp.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Beach_Shell_Lamp.None sprite, then image-to-model v3.1), from the prompt subject: table lamp with a large cream scallop seashell as the shade on a short pink coral base. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "f0f4069f13e486c3883feb2d905aa1ec8a68724d296bc1ee33c58d7fa47fae47"
+    },
+    {
+      "path": "models/cottage_acorn_lamp.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Cottage_Acorn_Lamp.None sprite, then image-to-model v3.1), from the prompt subject: lamp shaped like a big acorn: brown textured cap with a stem on top and a glowing warm yellow nut body below. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "107da9ee58100bcf4678d460e8fdd13f4e5d05c5de58c460941a82f08b9d71df"
+    },
+    {
+      "path": "models/crystal_stool.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Crystal_Stool.None sprite, then image-to-model v3.1), from the prompt subject: stool carved from glossy blue crystal with a round faceted seat and three pointed crystal legs. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "6af4e4094ae87517dccd77f2956807346311f2941ad1b32028fd672a4fbaf0dd"
+    },
+    {
+      "path": "models/explorer_compass.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Explorer_Compass.None sprite, then image-to-model v3.1), from the prompt subject: large gold pocket compass standing upright with a cream dial, a red and blue needle and a ring on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "b5cf8f8db98dee39b4257c4714dfeef7e9bb3cd438edd9504951c7d85e844088"
+    },
+    {
+      "path": "models/explorer_globe.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Explorer_Globe.None sprite, then image-to-model v3.1), from the prompt subject: antique brown and tan world globe in a dark metal arc on a round pedestal stand. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "57d5c4e056bf8f6653a25b5cf8233082c2615692b24ea99fdb60a5740019abb5"
+    },
+    {
+      "path": "models/explorer_scrolls.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Explorer_Scrolls.None sprite, then image-to-model v3.1), from the prompt subject: woven wicker basket holding a bundle of rolled cream parchment scrolls standing upright. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "efaa8d19aeb3406317b9e74cb8d0974967d0206b5c61ecb9a00867f86d1adc33"
+    },
+    {
+      "path": "models/extra_bookcase_tall.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Bookcase_Tall.None sprite, then image-to-model v3.1), from the prompt subject: tall dark olive wooden bookcase with three shelves packed with colorful books. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "d8b31ff557147ce34d74ac2011e42de951ca20afb1c0eac4432ca7c5eb704036"
+    },
+    {
+      "path": "models/extra_fireplace_tools.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Fireplace_Tools.None sprite, then image-to-model v3.1), from the prompt subject: black iron fireplace tool set: a stand holding a poker, a small shovel and a brush with brass handles. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "3450abd49726505cc2713f9196d36445ed2afbd7032a5d82bc9bc09d9f52d56d"
+    },
+    {
+      "path": "models/extra_globe_blue.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Globe_Blue.None sprite, then image-to-model v3.1), from the prompt subject: blue and green earth globe in a brass arc on a dark round pedestal stand. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "eaf2bbc9368e0d41e3744dd8e11685a036f91aa39652b47bee46c2dae5475716"
+    },
+    {
+      "path": "models/extra_grandfather_clock.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Grandfather_Clock.None sprite, then image-to-model v3.1), from the prompt subject: small wooden grandfather clock with a round white face, an arched top and a gold pendulum in the case. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "49ebe003778c07cb8f118eeb38ff4afe4c0424b0e8c26de75007791767e7b3ef"
+    },
+    {
+      "path": "models/extra_grandfather_clock_2.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Grandfather_Clock_2.None sprite, then image-to-model v3.1), from the prompt subject: wide wooden grandfather clock with a peaked roof top, a round white face and a gold diamond ornament on the door. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "7e29d01fede44a677521759ee135a4fb8cc77acd42823b57b1c44cb47f485643"
+    },
+    {
+      "path": "models/extra_rug_rolled.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Rug_Rolled_Front.None sprite, then image-to-model v3.1), from the prompt subject: half-unrolled red patterned carpet lying on the floor with the rest in a thick beige roll at one end. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "6041fe7053486e2c4d24a8420d008904805a3c38778ee560730184612f4ec1f9"
+    },
+    {
+      "path": "models/extra_side_table_lamp.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Side_Table_Lamp.None sprite, then image-to-model v3.1), from the prompt subject: small square wooden side table with one drawer and a table lamp with a cream shade on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "1712a7dfcb0c455f4becc0f6b1150fe1e983fdd62139f2b44fe7b0c96e087275"
+    },
+    {
+      "path": "models/extra_wardrobe_small.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Wardrobe_Small.None sprite, then image-to-model v3.1), from the prompt subject: dark olive green wooden wardrobe with two paneled doors, gold handles and short feet. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "0e7498783c1c5000dcf3539be52d9e4cdcd8fb869dcb5c54482472fc85bafad8"
+    },
+    {
+      "path": "models/festival_daruma.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Festival_Daruma.None sprite, then image-to-model v3.1), from the prompt subject: round red daruma doll with a white face, bold black eyebrows, a mustache and gold markings. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "f6a0322449ecf6eff13c2db4991d61652b167c7099d65857169ba3b2c9fbfe0a"
+    },
+    {
+      "path": "models/music_drum.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Music_Drum.None sprite, then image-to-model v3.1), from the prompt subject: red snare drum with a white drumhead on a black tripod stand with two wooden drumsticks crossed on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "cac48fac00ab7083ddeae0a8dc9e8a9a4b4bb91d3c25d36903532f66d164cefc"
+    },
+    {
+      "path": "models/music_gramophone.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Music_Gramophone.None sprite, then image-to-model v3.1), from the prompt subject: antique gramophone with a big brass horn on a dark wooden box with a turntable and a crank. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "6bd37eab578c126e31c2da5d25e7b78f60d9a9b20f58d611d5b1c0d6c217a174"
+    },
+    {
+      "path": "models/music_guitar.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Music_Guitar.None sprite, then image-to-model v3.1), from the prompt subject: acoustic guitar with a light wooden body standing upright on a small stand. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "431bbdfd3bf9ffa49107f10d2731d8abf61ba07d4332921107f35324eb54970c"
+    },
+    {
+      "path": "models/music_harp.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Music_Harp.None sprite, then image-to-model v3.1), from the prompt subject: tall golden concert harp with strings and a curved neck. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "2860a13fb6aee37aa916cdcedae4853d3e29249a36420c15b53ee7f2e607194a"
+    },
+    {
+      "path": "models/music_stand.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Music_Stand.None sprite, then image-to-model v3.1), from the prompt subject: black metal tripod music stand holding an open book of sheet music. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "1ef00f322c3b6bf97d44d56813f964f9b5e0792565ca0e672f69afd12a746f8c"
+    },
+    {
+      "path": "models/music_violin.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Music_Violin.None sprite, then image-to-model v3.1), from the prompt subject: brown violin standing upright with its bow leaning beside it. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "d7c6128e9e674308a0241b0ab0c2026ec8cabe666c059c2784e93db060016498"
+    },
+    {
+      "path": "models/pokeball_bin.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Pokeball_Bin.None sprite, then image-to-model v3.1), from the prompt subject: gray metal trash can with a lid and a red and white ball emblem on the front. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "df11921e980c1fa5ce247f6c04bfc470f1f36b2d6a8fa22a6fa6adbd5ebe4d67"
+    },
+    {
+      "path": "models/pokeball_lamp.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Pokeball_Lamp.None sprite, then image-to-model v3.1), from the prompt subject: floor lamp with a round shade colored red on top and cream below with a white button, on a gold pole with a round wooden base and a pull chain. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "8be7ee72f2bb8bcb06ccd96e60d5bd1b094732645ca637ed8bc3c950ee20ebd3"
+    },
+    {
+      "path": "models/pokeball_stool.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Pokeball_Stool.None sprite, then image-to-model v3.1), from the prompt subject: round stool with a red and white cushion seat on a single gray metal pedestal leg with a wide foot. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "afea52ce42018fed476a9f140e40cb4e4832f0362657952257dcac0e0bae7339"
+    },
+    {
+      "path": "models/spooky_candelabra.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Spooky_Candelabra.None sprite, then image-to-model v3.1), from the prompt subject: black iron candelabra with three lit cream candles with orange flames. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "e3a5d87481b0b06020741788f54f8ea253a25cb8d1a2db5ecbcac0df093506ba"
+    },
+    {
+      "path": "models/spooky_crystal_ball.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Spooky_Crystal_Ball.None sprite, then image-to-model v3.1), from the prompt subject: fortune teller crystal ball swirling purple and teal on a round gold stand. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "654b3025fe39f48ab1724c21015ec469c181a736c7ee863bcfbe1ea3ff445abf"
+    },
+    {
+      "path": "models/spooky_ghost_lamp.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Spooky_Ghost_Lamp.None sprite, then image-to-model v3.1), from the prompt subject: dark iron oil lamp base with a handle, burning with a purple ghost-shaped flame that has a smiling face. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "86754c5982ff239749a79f79cc5214a5067c17ea22f6621c50d46964f8af8ca4"
+    },
+    {
+      "path": "models/tech_lava_lamp.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Tech_Lava_Lamp.None sprite, then image-to-model v3.1), from the prompt subject: lava lamp with a silver cone base and cap and an orange glass body with yellow blobs. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "a1faa899127aeaf5b923161dd6d55f99fec408db601478c4044669fcec3bba40"
+    },
+    {
+      "path": "models/tech_pc.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Tech_PC.None sprite, then image-to-model v3.1), from the prompt subject: retro beige desktop computer with a boxy monitor and keyboard on a small tan desk with drawers. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "523d72c4e51bd4d1186a3fb83be1621eca7c70749f52c396dc600785da8af1d1"
+    },
+    {
+      "path": "models/tech_speaker.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Tech_Speaker_Front.None sprite, then image-to-model v3.1), from the prompt subject: tall brown wooden loudspeaker cabinet with two round black speaker cones. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "160fb5f17d1502ce243b31bc78a5a8226b284ac7786e9b0affbaabc8b78e002c"
+    },
+    {
+      "path": "models/tech_tv.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Tech_TV_Front.None sprite, then image-to-model v3.1), from the prompt subject: retro box television with a dark purple case, a bright blue screen and a gold control panel, on short legs. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "2462667feeba1c74e083f8b0a4efd7051eb4dd74582bfe61a40ceb80b8003fdf"
+    },
+    {
+      "path": "models/toys_ball_pit.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Toys_Ball_Pit_Front.None sprite, then image-to-model v3.1), from the prompt subject: round magenta inflatable kiddie pool filled with small colorful plastic balls. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "e1cb5ca7afaf9cc6af7d61eb9ab18d08c0696921d2e6dc3bd2dac6278c30d953"
+    },
+    {
+      "path": "models/toys_blocks.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Toys_Blocks.None sprite, then image-to-model v3.1), from the prompt subject: stack of four wooden toy alphabet blocks in blue, yellow, orange and green, three at the bottom and one on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "a50e1a57dca56758f611f8d70482fe8cfe8adedcdab59dffb5200ae95ccd7a6d"
+    },
+    {
+      "path": "models/toys_plush.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Toys_Plush.None sprite, then image-to-model v3.1), from the prompt subject: yellow plush toy of a chubby mouse creature sitting, with long black-tipped ears, red cheeks and a lightning-bolt tail. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "6f1da3e04913870b177c1796d44a5795848046f894263297b79d159e2ff5a951"
+    },
+    {
+      "path": "models/toys_train.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Toys_Train_Front.None sprite, then image-to-model v3.1), from the prompt subject: red and brown toy steam locomotive seen from the front with a gold chimney, a round red boiler face and a wooden cab. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "884de61f22f06dfbef4e37854cb7a7b65d3e7f92d6b00d6b7a2c51adc354a5a3"
+    },
+    {
+      "path": "models/winter_cocoa.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Winter_Cocoa.None sprite, then image-to-model v3.1), from the prompt subject: pink mug of hot cocoa with cream foam on a saucer, sitting on a small low wooden table. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "3ef68997e6835164ff85dd65f300d89f7bb0fece75ab9bf0654b3aafdaa8b1d1"
+    },
+    {
+      "path": "models/winter_present.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Winter_Present_Front.None sprite, then image-to-model v3.1), from the prompt subject: blue gift box wrapped with a red ribbon and a big red bow on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "6af72de50022a976948bc83b88e4505069f172b4e0dac61923aa04f27ad9bcf9"
+    },
+    {
+      "path": "models/doll_bulbasaur.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Doll_Bulbasaur.None sprite, then image-to-model v3.1), from the prompt subject: plush toy of a teal four-legged toad creature with red eyes and a big green plant bulb on its back. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "4884aab1c851b3453f66f34b51bd463e60446c3fd7a95dace14e9bd582e07ca1"
+    },
+    {
+      "path": "models/doll_charmander.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Doll_Charmander.None sprite, then image-to-model v3.1), from the prompt subject: plush toy of an orange lizard creature standing on two legs with a cream belly and a flame on the tip of its tail. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "5172392d9a67380260879e9b9ee3f8e18239bf0349d4c40a9cf6801b7e6fd390"
+    },
+    {
+      "path": "models/doll_squirtle.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Doll_Squirtle.None sprite, then image-to-model v3.1), from the prompt subject: plush toy of a light blue turtle creature standing on two legs with a cream belly, a brown shell and a curled tail. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "318f6e5d690ec82ed871a6a95afc1a9fc8d72fde9858c49c0e3bbf55aba937b4"
+    },
+    {
+      "path": "models/doll_eevee.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Doll_Eevee.None sprite, then image-to-model v3.1), from the prompt subject: plush toy of a brown fox creature sitting, with long ears, a big cream fur collar and a bushy cream-tipped tail. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "c005cfff814869f3b3ed8ea4542928b5d32fe474f7c2f67510f9015263a372d5"
+    },
+    {
+      "path": "models/doll_jigglypuff.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Doll_Jigglypuff.None sprite, then image-to-model v3.1), from the prompt subject: plush toy of a round pink balloon creature with big blue eyes, pointed ears and a curl of hair on its forehead. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "4c0873536091789f20fcbd958c3302356c134c28d25f9036c87de831c37db2e4"
+    },
+    {
+      "path": "models/doll_togepi.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Doll_Togepi.None sprite, then image-to-model v3.1), from the prompt subject: plush toy of a small cream creature with a spiky head sitting inside a white eggshell with red and blue triangle marks. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "ed43b4100067a8cd9c15a8771e9e51a30a69f7d202be3c341311688bc0573ed8"
+    },
+    {
+      "path": "models/doll_psyduck.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Doll_Psyduck.None sprite, then image-to-model v3.1), from the prompt subject: plush toy of a chubby yellow duck creature sitting with a wide cream bill and three black hairs on its head. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "fdb02d8de1a0ce3bc76f58299bff3526946c288f6ae3972ec64da65cd514059b"
+    },
+    {
+      "path": "models/doll_mudkip.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Doll_Mudkip.None sprite, then image-to-model v3.1), from the prompt subject: plush toy of a blue mudfish creature on four legs with a head fin, orange spiky cheek gills and a pale tail fin. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "daada21e478064a8385bcbdb80a1cd3947fc5acd854106ded019509982264227"
+    },
+    {
+      "path": "models/bath_rubber_duck.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Bath_Rubber_Duck.None sprite, then image-to-model v3.1), from the prompt subject: yellow rubber duck bath toy with an orange beak. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "46b865e901d6ccd08fe4f77ec3a7393c26c4a3c4cf3ff25e8c65324821c55dc8"
+    },
+    {
+      "path": "models/kitchen_stove_small.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Kitchen_Stove_Small.None sprite, then image-to-model v3.1), from the prompt subject: small black cast iron wood stove on four legs with a tall chimney pipe and a glowing orange grate in front. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "229e980f97b6773e0392b3a36b07cefae766cbd60d2a8c1ee08eb567f6b3f43c"
+    },
+    {
+      "path": "models/kitchen_fridge.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Kitchen_Fridge_Front.None sprite, then image-to-model v3.1), from the prompt subject: tall white two-door refrigerator with a small freezer door on top and handles. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "1fe6b519cd2b68f34d42b9b857798135bcfbe70041b7ae83385223cd89868d7f"
+    },
+    {
+      "path": "models/glass_lamp.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Crafted_Glass_Lamp.None sprite, then image-to-model v3.1), from the prompt subject: table lamp with a round clear glass globe holding a small warm flame on a turned brown wooden base. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "07e6a70c672b2a481db071a63b21f9e2ccaa58fc1c39dec9366ae4fcc20edc27"
+    },
+    {
+      "path": "models/trophy_gold.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Trophy_Gold.None sprite, then image-to-model v3.1), from the prompt subject: shiny gold trophy cup with two curved handles on a stem, on a square gray stone base. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "aa21c73e71c37d10f71a134140f4a583e9cc83cfc40cadf4c6c0c7564f209eea"
+    },
+    {
+      "path": "models/trophy_master.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Trophy_Master.None sprite, then image-to-model v3.1), from the prompt subject: grand gold trophy: a cup with a pair of golden wings at the sides and a gold star on top, on a black square base. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "acd2d4b013f13c413fb4d74f07022249d4fc23400504ba90adfe78abadf13094"
+    },
+    {
+      "path": "models/treasure_chest_deluxe.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Treasure_Chest_Deluxe.None sprite, then image-to-model v3.1), from the prompt subject: red treasure chest with thick gold trim, a rounded lid and a gold lock plate. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "b0b0628a13eebad3d3be0c48d5b32cc903f794c37d9910959025f1aaef46147c"
+    },
+    {
+      "path": "models/gummi_jar_shelf.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Gummi_Jar_Shelf.None sprite, then image-to-model v3.1), from the prompt subject: two wooden wall shelves, one above the other, each holding three glass jars of colorful candies. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "b3752722ed4aa6c5a4e0f1bbc645bb835ccb8a941841f823caa2f6d36f8cda50"
+    },
+    {
+      "path": "models/cafe_juice_press.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Cafe_Juice_Press.None sprite, then image-to-model v3.1), from the prompt subject: juice press shaped like a tall red mushroom with pale spots, with a wooden lever handle on top and a small spout on a wooden trunk base. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "a4ff201ce83bd961b1bbb62e35ac778b2bf07cbdfef04c7e4edf3b219aaae227"
+    },
+    {
+      "path": "models/chair_soft.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Chair_Soft.None sprite, then image-to-model v3.1), from the prompt subject: plump purple cushioned armchair with a rounded back, pink trim and short wooden legs. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "7884bcc8f15620631f5ae8e63555324d169e0832b91416c4edd59e3035199ac8"
+    },
+    {
+      "path": "models/driftwood_table.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Table_Driftwood_Deep.None sprite, then image-to-model v3.1), from the prompt subject: rustic table with a thick pale gray weathered driftwood plank top on short dark wooden legs. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "667fa9994e6d56e25bca931265e144a51bae041bb0f563d16e6f0cf860a7d1a4"
+    },
+    {
+      "path": "models/bathtub.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Bathtub_Front.None sprite, then image-to-model v3.1), from the prompt subject: white clawfoot bathtub full of water with a brass faucet at one end. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "4c0a47738471419538cf97d68781460d0d5fae7df037e791a938a493983f5c52"
+    },
+    {
+      "path": "models/bed_double.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Bed_Double_Front.None sprite, then image-to-model v3.1), from the prompt subject: wide wooden double bed with a blue blanket, two white pillows and a wooden headboard. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "41c5e016b0a063ca4643a2a539fad9fa99483485dd7591590374d6038d05c54f"
+    },
+    {
+      "path": "models/bunk_bed.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Bunk_Bed_Front.None sprite, then image-to-model v3.1), from the prompt subject: wooden bunk bed with a green blanket on the top bunk and a blue blanket on the bottom bunk and a ladder at one end. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "1b1a0cbe5d374fff99a7dcb37ccc7884cb0c52e57ceb7039cd47e1f2d20a704c"
+    },
+    {
+      "path": "models/kotatsu.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Kotatsu.None sprite, then image-to-model v3.1), from the prompt subject: low square kotatsu table with a wooden top over a thick orange patterned quilt that drapes to the floor, with two orange floor cushions. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "7ac51e61d49dc34ebe4fabcd00b0ddc24ac168086e5e0cdc3f65035adbc95735"
+    },
+    {
+      "path": "models/sofa_cozy.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Sofa_Cozy_Front.None sprite, then image-to-model v3.1), from the prompt subject: plump red two-seat sofa with thick rounded arms and back. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "3b7f3907ad96ccdaab39029d82a34069a5d84c051c56f73ffbaf61a4175742c0"
+    },
+    {
+      "path": "models/extra_armchair_leather.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Armchair_Leather.None sprite, then image-to-model v3.1), from the prompt subject: armchair upholstered in red and gold floral fabric with a high back and rolled arms. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "2ce61c831ff47681611cf92929b287400a1e66bd0e9d227b6edc0d309c6b2713"
+    },
+    {
+      "path": "models/toys_rocking_horse.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Toys_Rocking_Horse.None sprite, then image-to-model v3.1), from the prompt subject: brown wooden rocking horse with a saddle on two curved rockers. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "9f9f3f5c23319dfc4c7be17cf5659459385353143fd18ba0e4e4aedbf827f979"
+    },
+    {
+      "path": "models/bath_toilet.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Bath_Toilet.None sprite, then image-to-model v3.1), from the prompt subject: white porcelain toilet with a tank and a closed lid. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "fbcd396af854ca85e62e5e433161b22e6cc8db5f3c648f854e42be5d43ce642e"
+    },
+    {
+      "path": "models/snorlax_beanbag.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Snorlax_Beanbag.None sprite, then image-to-model v3.1), from the prompt subject: big beanbag chair shaped like a fat sleeping bear creature, dark teal with a cream belly and face, closed smiling eyes, small ears and big round cream feet. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "d12027d2e9b83c87588766b0c8368e60c798601a3aed3ea385e254d96b81f795"
+    },
+    {
+      "path": "models/bed_canopy.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Bed_Canopy_Front.None sprite, then image-to-model v3.1), from the prompt subject: four-poster canopy bed with pink curtains and canopy, white pillows and a pink blanket on a wooden frame. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "ae84b07ad45da22cf6579cfc289ccc02ba57172bc226f7dab26099f7c448070a"
+    },
+    {
+      "path": "models/spinning_wheel.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Craft_Spinning_Wheel.None sprite, then image-to-model v3.1), from the prompt subject: old wooden spinning wheel with a large spoked wheel, a treadle and a spindle of pale wool. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "d32da6ab6a386b0315798c9edb81ca18c1ef6c8d5ed0b320d4ea620700ff5265"
+    },
+    {
+      "path": "models/loom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Loom_Front.None sprite, then image-to-model v3.1), from the prompt subject: wooden weaving loom frame with a half-woven cloth in green, white and blue stripes and purple threads at the top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "922812b28039364cc29183aa5ae3f932cce451264b0aa10df15f4c094a010b78"
+    },
+    {
+      "path": "models/sewing_machine.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Craft_Sewing_Machine_Front.None sprite, then image-to-model v3.1), from the prompt subject: black antique sewing machine with a red hand wheel on a small wooden table. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "3ed173af58e71233cd845c74ff6922ff97e9c8c52470d4005641e269c8f88f32"
+    },
+    {
+      "path": "models/patchwork_quilt_bed.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Crafted_Patchwork_Bed.None sprite, then image-to-model v3.1), from the prompt subject: wooden single bed with tall posts, a cream pillow and a patchwork quilt of green, blue and red squares. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "9b2ced0dcd1c27c55f5b6918a2b7f5ddd6a202c4e3e6b99087b58023f16572ea"
+    },
+    {
+      "path": "models/pickup_twigs.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Mat_Twigs.None sprite, then image-to-model v3.1), from the prompt subject: small bundle of thin brown forked twigs lying on the ground. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "e0d70001998e785fedf3d5acb9c0d185a544d2a2ff18c541f3726f6c971afebf"
+    },
+    {
+      "path": "models/pickup_plant_fiber.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Mat_Fiber.None sprite, then image-to-model v3.1), from the prompt subject: small bundle of long green plant leaves tied in the middle with a tan string, lying on the ground. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "ab148cc95308e6fe790d795dcd411cd0240b5d0edecc66a2aa16c95eea461b02"
+    },
+    {
+      "path": "models/house_dome.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own House_Dome.None sprite, then image-to-model v3.1), from the prompt subject: round stone igloo-shaped dome house built of cream and orange stone blocks, with a small round window, an open wooden door on a dark doorway, moss at the base and a little green sprout on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "a5fb1137ece7df1baefe6efd3ea3a0f2dad88e377620e7f823c1f8eddb60de39"
+    },
+    {
+      "path": "models/house_hut.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own House_Tree.None sprite, then image-to-model v3.1), from the prompt subject: cozy hut built into a wide tree stump with roots, a small arched wooden door, a glowing yellow window, a big round leafy green bush roof with red berries and a little sprout on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "181adddf1350a4b6d6e05416ae964222fd5a53a3f7767742b56aaa5980314028"
+    },
+    {
+      "path": "models/crop_reviver_bloom.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Crop_Reviver.None sprite, then image-to-model v3.1), from the prompt subject: small leafy green crop plant on an upright stem bearing three large glossy golden yellow teardrop-shaped seeds among its leaves. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "717231e005902231161c18d061e7a40e7eb78369afed7da961d323213bc1483d"
+    },
+    {
+      "path": "models/crop_reviver_bud.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Crop_Reviver.None sprite, then image-to-model v3.1), from the prompt subject: small leafy green crop plant on an upright stem with three small closed pale green buds among its leaves, no fruit. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "3a07e55de85fe6f7b9b323202f93608840e4051355ef110563a495144dc09c58"
+    },
+    {
+      "path": "models/trophy_bronze.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-20 from a model this project already ships, with no new generation and no new credits: the Gold Trophy's master (models/trophy_gold.glb) with its metal recolored to bronze. The source model's own row gives its provenance. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "b557831990ad05496486a00205664cf21d5e0fb022c81dc974ffd46fb3d62329"
+    },
+    {
+      "path": "models/trophy_silver.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-20 from a model this project already ships, with no new generation and no new credits: the Gold Trophy's master (models/trophy_gold.glb) with its metal recolored to silver. The source model's own row gives its provenance. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "dbc185d70f62d38ccf84025be2710cd81d7563fcd07fc9b19fd7bad18a8a8b49"
+    },
+    {
+      "path": "models/trophy_diamond.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-20 from a model this project already ships, with no new generation and no new credits: the Gold Trophy's master (models/trophy_gold.glb) with its metal recolored to pale blue. The source model's own row gives its provenance. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "025d968f35a43503119ffc7b95253ba94e3c9d4ca12f2ac97daa076dd8078409"
+    },
+    {
+      "path": "models/house_tent.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-20 from a model this project already ships, with no new generation and no new credits: the same three files as models/tent.glb (the same Tent sprite), copied to this id. The source model's own row gives its provenance. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "6ae313c9fb1b5db0b9da791bbcb783e10c884cbd7a7b66456acc3d0948daaf6d"
+    },
+    {
+      "path": "models/crop_reviver_seed.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-20 from a model this project already ships, with no new generation and no new credits: the same three files as models/flower_seed.glb, copied to this id. The source model's own row gives its provenance. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "6ef37deb9a4270c1d9b7945df5eaf1f1f18f459a26f3c5ed3fc8ac6526fe9e70"
+    },
+    {
+      "path": "models/crop_reviver_sprout.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-20 from a model this project already ships, with no new generation and no new credits: the same three files as models/flower_sprout.glb, copied to this id. The source model's own row gives its provenance. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "3e12d12c779c817185bc1fb845e4c86e35840dce7af5c3b8ca32a377496f83d6"
+    },
+    {
+      "path": "models/chest.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Chest.None sprite, then image-to-model v3.1), from the prompt subject: treasure chest with a rounded green and white striped lid, a dark gray body and a green gem lock. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "b9a082d746ee11e152b285709ef11ede36edd196c658c339c2835780a7c09d1a"
+    },
+    {
+      "path": "models/stove.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Stove_Iron.4 sprite, then image-to-model v3.1), from the prompt subject: black cast iron pot-belly stove on short legs with a glowing fire behind a grate door. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "9f0e83fa34ace91973391209d24558f3198af71237b1a4f756fa3b2f7a053724"
+    },
+    {
+      "path": "models/aquarium.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Aquarium_Front.None sprite, then image-to-model v3.1), from the prompt subject: glass fish tank with blue water, green water plants, sand and a small fish, on a light wooden cabinet with four doors. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "6f2d1abc340b11c203091e259c06c2c14ad15cfa19d4564784e3860a89847238"
+    },
+    {
+      "path": "models/arcade_cabinet.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Arcade_Cabinet_Front.None sprite, then image-to-model v3.1), from the prompt subject: upright arcade game cabinet in red and dark blue with a glowing cyan screen, a control panel and a marquee on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "7ccdd6eb5b9e14cf44484e812397d0bbba6642698d4174777765bedd2776d053"
+    },
+    {
+      "path": "models/piano_upright.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Piano_Upright_Front.None sprite, then image-to-model v3.1), from the prompt subject: dark brown upright piano with white and black keys, a sheet of music on the stand and two pedals. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "c3b3aee13ce619f110b2a5b817a5fee3eedfd9424f430839fdc9026475312a2d"
+    },
+    {
+      "path": "models/chess_table.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Table_Chess_Front.None sprite, then image-to-model v3.1), from the prompt subject: wooden table with four legs and a chessboard top set with black and white chess pieces. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "f6bfd63a9926dea7d8aeadbe8bfe3e71ca5b806f384303d9d365bcbd41a7918b"
+    },
+    {
+      "path": "models/card_table.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Table_Cards_Front.None sprite, then image-to-model v3.1), from the prompt subject: square card table with a green felt top, a dark wooden rim and four legs, with a few small game tokens on it. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "8a78c6153f93195588d6617fdcb0a61304a793065b23f3287fc9977601ab36fa"
+    },
+    {
+      "path": "models/gummi_table.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Table_Gummi_Front.None sprite, then image-to-model v3.1), from the prompt subject: wooden table with four legs with a bowl of colorful candy fruits on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "1390257126245b3332a073e612cfb54d2c6de939923036403c177faf3a903eaf"
+    },
+    {
+      "path": "models/dining_table.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Dining_Table_V2.None sprite, then image-to-model v3.1), from the prompt subject: wooden dining table with four legs, a cream table runner across the middle and two plates set on it. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "bb7e01d324cb386475a942e04770f19675c61574823324b4383c880c017b3660"
+    },
+    {
+      "path": "models/desk_study.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Desk_Study_Front.None sprite, then image-to-model v3.1), from the prompt subject: wooden study desk with drawers on one side, an open book and a black desk lamp on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "e57d66cab172e37d069654912ceb88fcbad5e63918fbbf5dfda478508e760c64"
+    },
+    {
+      "path": "models/pool_table.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Pool_Table.None sprite, then image-to-model v3.1), from the prompt subject: billiard pool table with green felt, a dark wooden frame and short legs, with a rack of balls and two cues lying on it. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "b2834c5295bfce446529bd2b0bd3b4ab3eb8836376e29e34104042e541ccc2de"
+    },
+    {
+      "path": "models/bath_sink.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Bath_Sink_Front.None sprite, then image-to-model v3.1), from the prompt subject: white bathroom sink basin with a steel faucet on a wooden vanity cabinet with two doors. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "d491f5cc113f2d41927d2695e5460d1bbeb7c921fdbc8866c91212c98d21ccb8"
+    },
+    {
+      "path": "models/kitchen_microwave.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Kitchen_Microwave_Front.None sprite, then image-to-model v3.1), from the prompt subject: white microwave oven on top of a wooden kitchen cabinet with two doors. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "dff04ad030d2cfde413d2d42450b0c85d84cc76c2b69534ac60a45abf080d084"
+    },
+    {
+      "path": "models/kitchen_counter.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Kitchen_Counter_Front.None sprite, then image-to-model v3.1), from the prompt subject: wooden kitchen counter cabinet with two doors, a steel cooking pot and a cutting board with dough on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "d70e10b423d5740363e9e792e0beee77cc1963db57f58eceb7c2e0a46faadd9c"
+    },
+    {
+      "path": "models/trophy_shelf.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Shelf_Trophy_Front.None sprite, then image-to-model v3.1), from the prompt subject: low wooden sideboard cabinet with two doors, with two small gold trophies and a blue ribbon rosette on top. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "c0cf5e191ee91174aa4ab38696d9cc2b8d70dceffbec74238ab7b2ac615f1531"
     }
   ]
 }
