@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -28,11 +28,12 @@ const cubes: Home3dModelSource = {
 };
 
 describe('room furniture as 3D models', () => {
-    it('stands a loaded model on its piece\'s footprint and hides the picture, which comes back for the editor\'s highlight', async () => {
+    it('stands a loaded model on its piece\'s footprint and hides the picture for good: highlighted or see-through it stays its model (owner 2026-11-20)', async () => {
         const room = build();
         const spots = home3dModelSpots(ROOM);
         expect(spots.map(spot => spot.modelId)).toEqual(['bed']);
-        room.syncModels(spots, cubes);
+        const loads = vi.fn(cubes.load);
+        room.syncModels(spots, { load: loads });
         await settle();
         expect(room.modelled()).toEqual(['bed-1']);
 
@@ -44,16 +45,33 @@ describe('room furniture as 3D models', () => {
         expect((box.min.x + box.max.x) / 2).toBeCloseTo(spots[0].x, 6);
         const picture = room.standingPieces().get('bed-1')!;
         expect((picture.material as THREE.Material).visible).toBe(false);
+        const mesh = holder.getObjectByProperty('isMesh', true) as THREE.Mesh;
+        const { geometry, material } = mesh;
 
+        // Hovered: the same model, meshes, geometry and material, no picture, no second ask.
         room.setHighlight('bed-1');
-        expect(room.modelled()).toEqual([]);
-        expect((picture.material as THREE.Material).visible).toBe(true);
-        room.setHighlight(null);
         expect(room.modelled()).toEqual(['bed-1']);
+        expect(room.pieceObjects('bed-1')).toEqual([holder]);
+        expect([(picture.material as THREE.Material).visible, mesh.geometry, mesh.material]).toEqual([false, geometry, material]);
+        room.setHighlight(null);
+        // See-through: it fades in place, in the room's own copy of the library's material.
+        room.setSeeThrough(new Set(['bed-1']));
+        expect(room.modelled()).toEqual(['bed-1']);
+        expect((picture.material as THREE.Material).visible).toBe(false);
+        const copy = mesh.material as THREE.MeshBasicMaterial;
+        expect(copy).not.toBe(material);
+        expect([copy.opacity, copy.transparent, copy.depthWrite]).toEqual([HOME_3D.seeThrough.opacity, true, false]);
+        expect([(material as THREE.Material).opacity, (material as THREE.Material).transparent]).toEqual([1, false]);
+        room.setSeeThrough(new Set());
+        expect([copy.opacity, copy.transparent, copy.depthWrite]).toEqual([1, false, true]);
+        expect(mesh.geometry).toBe(geometry);
+        expect(loads).toHaveBeenCalledTimes(1);
 
-        // Gone from the room: the model comes down, never freed (the library owns it).
+        // Gone from the room: the model comes down, never freed (the library owns it), its copy freed.
+        const freed = vi.spyOn(copy, 'dispose');
         room.syncModels([], cubes);
         expect(room.group.getObjectByName('home-3d-model:bed-1')).toBeUndefined();
+        expect(freed).toHaveBeenCalled();
         room.dispose();
     });
 

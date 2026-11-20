@@ -95,11 +95,28 @@ export function walkActorPose(actor: WalkActorFrame & { readonly running?: boole
     return { dir: actor.dir, animation, speed, seated: false };
 }
 
-/** The walk-up prompt's text and the point it anchors to. */
+/**
+ * What the walk-up prompt is about, so a 3D view outlines it as the key's
+ * target (owner 2026-11-20: "a nice outline hover effect over objects that
+ * are interactive"): a placed piece by instance id (the yard's or the
+ * room's), the camp's house (its door), the road sign, a friend-plot
+ * slot's sign, or a ground pickup by node id. A prompt about nothing a
+ * view draws as one object (standing up, the pond, a resident, the road
+ * home, a room's doorway) has none.
+ */
+export type WalkPromptTarget =
+    | { readonly kind: 'piece'; readonly instanceId: string }
+    | { readonly kind: 'house' }
+    | { readonly kind: 'sign' }
+    | { readonly kind: 'lot'; readonly slot: number }
+    | { readonly kind: 'pickup'; readonly id: string };
+
+/** The walk-up prompt's text, the point it anchors to, and what it is about (absent: nothing to outline). */
 export interface WalkPromptFrame {
     readonly text: string;
     readonly x: number;
     readonly y: number;
+    readonly target?: WalkPromptTarget;
 }
 
 /**

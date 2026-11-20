@@ -189,7 +189,7 @@ import { buildYardSet, yardPropDepth, yardStructureDepth, yardWalkerDepth } from
 import { FlowerStripSway } from './flower-strip-sway';
 import { placedPropName } from './placed-props';
 import { WalkEffectLog } from './walk-effects';
-import type { WalkDigFrame, WalkEffectKind } from '../services/walk-frame';
+import type { WalkDigFrame, WalkEffectKind, WalkPromptTarget } from '../services/walk-frame';
 import { walkFrameAnimation } from '../services/walk-frame';
 import { bellSwayAngle, bellSwayMs } from '../lib/bell-sway';
 import type { YardSet } from './yard-set';
@@ -383,6 +383,20 @@ function pickupAnchorKey(nodeId: string): PickupAnchorKey {
 /** The node id a `pickup:<id>` anchor names, or null for any other key. */
 function pickupNodeOf(key: string): string | null {
     return key.startsWith(PICKUP_ANCHOR_PREFIX) ? key.slice(PICKUP_ANCHOR_PREFIX.length) : null;
+}
+
+/**
+ * What a walk-up anchor's prompt is about, for a 3D view's outline: the
+ * house for its door, the road sign, a slot's sign, a pickup. The pond and
+ * the road home are not one object a view draws, so they have none.
+ */
+function anchorPromptTarget(key: string): WalkPromptTarget | null {
+    if (key === 'door') return { kind: 'house' };
+    if (key === 'sign') return { kind: 'sign' };
+    const slot = friendPlotSlotOf(key);
+    if (slot !== null) return { kind: 'lot', slot };
+    const pickup = pickupNodeOf(key);
+    return pickup !== null ? { kind: 'pickup', id: pickup } : null;
 }
 
 /**
@@ -646,6 +660,8 @@ export class PlotScene extends DistrictScene {
     // ─── walk-up verbs (doc 31 §2.3, D2) ───
     /** The yard piece the leader is standing next to, recomputed per frame. */
     private yardInteraction?: HomeInteraction;
+    /** What the walk-up prompt is about now (`updatePrompt`), for a 3D view's outline; null for nothing drawn as one object. */
+    private promptTarget: WalkPromptTarget | null = null;
     /**
      * Where the leader was before they sat down, and what they looked like.
      * Sitting is the one verb that moves the walker, so standing up has to
@@ -2794,6 +2810,7 @@ export class PlotScene extends DistrictScene {
         // rather than in each branch: the shared pass below sets it again
         // when an anchor IS in reach.
         this.promptAnchor = null;
+        this.promptTarget = null;
         const sprite = this.player?.sprite;
         if (!sprite || !this.interactPrompt) return;
 
@@ -2816,6 +2833,8 @@ export class PlotScene extends DistrictScene {
             const label = this.atDoor() ? this.storyText(this.interiorRooms().length > 1 && !this.lotView()
                 ? 'story.home.room.travel' : 'story.home.plot.leave')
                 : this.nearbyResident()?.name ?? (verb ? this.interactionLabel(verb) : '');
+            // The piece the key reaches is what a 3D room outlines; the doorway and a resident are not pieces.
+            if (verb && !this.atDoor() && !this.nearbyResident()) this.promptTarget = { kind: 'piece', instanceId: verb.target.item.instanceId };
             this.interactPrompt.setText(this.interactionPrompt(label))
                 .setVisible(!!label && !this.isUiCaptured());
             return;
@@ -2832,6 +2851,7 @@ export class PlotScene extends DistrictScene {
             // Standing nearer the door than the piece still gives the door.
             if (!yard || !this.yardPieceNearerThanAnchor(yard, sprite.x, sprite.y)) {
                 this.yardInteraction = undefined;
+                this.promptTarget = anchorPromptTarget(this.nearestTarget);
                 return;
             }
             this.nearestTarget = null;
@@ -2841,6 +2861,7 @@ export class PlotScene extends DistrictScene {
         // yard's own furniture answers for the key.
         this.yardInteraction = yard;
         if (this.yardInteraction) {
+            this.promptTarget = { kind: 'piece', instanceId: this.yardInteraction.target.item.instanceId };
             this.interactPrompt
                 .setText(this.interactionPrompt(this.interactionLabel(this.yardInteraction)))
                 .setVisible(true);
@@ -6100,7 +6121,7 @@ export class PlotScene extends DistrictScene {
     /** The walk-up prompt as `updatePrompt` left it, for either frame builder. */
     private promptFrameInput() {
         const prompt = this.interactPrompt;
-        return prompt ? { text: prompt.text, visible: prompt.visible, anchor: this.promptAnchor } : null;
+        return prompt ? { text: prompt.text, visible: prompt.visible, anchor: this.promptAnchor, target: this.promptTarget } : null;
     }
 
     /** The 2D scene's bubbles, so a 3D view hangs the same lines (doc 23 §2). */

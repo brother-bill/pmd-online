@@ -377,6 +377,36 @@ describe('Camp3dScene — on the heightfield', () => {
         scene.dispose();
     });
 
+    it('outlines the walk-up prompt\'s target (the house, a yard piece) as drawn, only while the prompt\'s chip shows', async () => {
+        const stool = item(CARD.id, 4, 4);
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [stool] };
+        let prompt: PlotFrame['prompt'] = { text: '[E] Door', x: 144, y: 136, target: { kind: 'house' } };
+        let following = true;
+        const { scene, three } = build({ yard, frame: () => ({ ...plotFrame(), prompt, camera: { x: 0, y: 0, following } }) });
+        await run(scene, 2);
+        const house = three.getObjectByName('camp-3d-house')!;
+        expect(scene.outlined().objects).toEqual([house]);
+        expect(scene.outlined().meshes.length).toBeGreaterThan(0);
+        expect(three.getObjectByName('camp-3d-house')).toBe(house);
+        // The yard's stool, walked up to: its own card, nothing of it changed.
+        const card = three.getObjectByName(`home-3d-card:${stool.instanceId}`) as THREE.Mesh;
+        const material = card.material;
+        prompt = { text: '[E] Sit', x: 0, y: 0, target: { kind: 'piece', instanceId: stool.instanceId } };
+        tick!(80);
+        expect(scene.outlined().objects).toEqual([card]);
+        expect(scene.outlined().meshes[0].parent).toBe(card);
+        expect(card.material).toBe(material);
+        // A story holding the camera hides the chip, and the outline with it.
+        following = false;
+        tick!(96);
+        expect(scene.outlined().meshes).toEqual([]);
+        following = true;
+        prompt = null;
+        tick!(112);
+        expect(scene.outlined().meshes).toEqual([]);
+        scene.dispose();
+    });
+
     it('orbits a pivot at the ground\'s height under the leader', async () => {
         const { scene, options } = build();
         await run(scene, 1);
@@ -1372,7 +1402,8 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         expect(before.parent).toBeNull();
         expect(after.position.x).toBeGreaterThan(before.position.x);
         expect(scene.editorDrawn()!.highlighted).toBe(stool.instanceId);
-        expect((after.material as THREE.MeshLambertMaterial).color.r).toBeCloseTo(walk.r * HOME_3D.highlight.brighten, 6);
+        // The highlight is an outline, never a change to the piece's own look.
+        expect((after.material as THREE.MeshLambertMaterial).color.equals(walk)).toBe(true);
         expect(scene.counts().pieces).toBe(1);
         scene.dispose();
     });
@@ -1905,17 +1936,32 @@ describe('Camp3dScene — the yard editor\'s layer (doc 77 §2.2 and §2.5, A2)'
         scene.dispose();
     });
 
-    it('lights the highlighted piece by the room\'s rule, and puts it back', async () => {
+    it('outlines the highlighted piece while the cursor is up, its own look untouched, and takes the ring off after', async () => {
         const { scene, three, yard } = await editing();
         const id = idAt(yard, 2, 1);
         const mesh = three.getObjectByName('camp-3d-props')!.getObjectByName(`home-3d-card:${id}`) as THREE.Mesh;
-        const walk = (mesh.material as THREE.MeshLambertMaterial).color.clone();
+        const material = mesh.material as THREE.MeshLambertMaterial;
+        const walk = material.color.clone();
+        scene.setCursor(cursorAt(yard, 2, 1));
         scene.setHighlight(id);
+        tick!(200);
         expect(scene.editorDrawn()!.highlighted).toBe(id);
-        expect((mesh.material as THREE.MeshLambertMaterial).color.r).toBeCloseTo(walk.r * HOME_3D.highlight.brighten, 6);
+        const { objects, meshes } = scene.outlined();
+        expect(objects).toEqual([mesh]);
+        expect(meshes).toHaveLength(1);
+        expect(meshes[0].parent).toBe(mesh);
+        // Its own mesh, geometry and material, as the walk drew them.
+        expect([mesh.material, material.color.equals(walk), mesh.visible]).toEqual([material, true, true]);
         scene.setHighlight(null);
-        expect((mesh.material as THREE.MeshLambertMaterial).color.equals(walk)).toBe(true);
+        tick!(216);
+        expect(scene.outlined().meshes).toEqual([]);
+        expect(meshes[0].parent).toBeNull();
         expect(scene.editorDrawn()!.highlighted).toBeNull();
+        // The cursor down: no outline even for a highlight left behind.
+        scene.setHighlight(id);
+        scene.setCursor(null);
+        tick!(232);
+        expect(scene.outlined().meshes).toEqual([]);
         scene.dispose();
     });
 

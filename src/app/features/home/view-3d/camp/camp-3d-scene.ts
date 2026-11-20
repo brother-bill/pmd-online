@@ -17,7 +17,9 @@ import {
     type GraphicsLimits,
     type GraphicsSettings,
 } from '../../../../shared/lib/graphics/graphics-settings';
+import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
+import { ObjectOutline } from '../../../../shared/lib/three/object-outline';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
@@ -30,6 +32,7 @@ import { webglGpuRenderer } from '../../../../shared/lib/three/three-stage';
 import type { ThreeQualityBench } from '../../../../shared/lib/three/three-quality.service';
 import type { Home3dArt, Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dCursorState } from '../home/home-3d-cursor';
+import { home3dOutlineTarget } from '../home/home-3d-editor-surface';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
 import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
@@ -342,6 +345,14 @@ export class Camp3dScene {
      * which therefore draws exactly as it did.
      */
     private editor: Camp3dEditor | null = null;
+    /**
+     * The hover outline (`home3dOutlineTarget`, the room's rule): the
+     * editor's highlighted yard piece while its cursor is up, the walk-up
+     * prompt's target (a piece, the house, a sign, a pickup) on the walk,
+     * ringed in gold as drawn, a model as its model. Nothing stands while
+     * nothing is ringed.
+     */
+    private readonly outline = new ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'camp-3d-outline' });
     /** The camera's distance when the editor's cursor came up: where it goes back when it goes. */
     private walkDistance: number | null = null;
     /** The share of the canvas's width, on the right, the camera frames clear of (`setFrameInset`). */
@@ -732,6 +743,29 @@ export class Camp3dScene {
         return this.disposed ? null : this.editorLayer().yardToCanvas(point, width, height);
     }
 
+    /** The outline's meshes standing now (`ObjectOutline.meshes`), and what they ring: for a spec and the probe. */
+    outlined(): { readonly objects: readonly THREE.Object3D[]; readonly meshes: readonly THREE.Mesh[] } {
+        return { objects: this.outline.outlined, meshes: this.outline.meshes() };
+    }
+
+    /**
+     * What this draw outlines (`home3dOutlineTarget`), as the props stand
+     * it. The walk's prompt counts only while the view shows its chip: no
+     * story on and the camera following the walker.
+     */
+    private outlineObjects(frame: ReturnType<PlotSceneSource['frame']>): THREE.Object3D[] {
+        const editing = this.editor?.active ?? false;
+        const prompt = frame && !frame.stageActors.length && frame.camera.following ? frame.prompt : null;
+        const target = home3dOutlineTarget(editing, this.editor?.highlighted ?? null, prompt);
+        if (!target) return [];
+        if (target.kind === 'piece') return this.props.pieceObjects(target.instanceId);
+        const object = target.kind === 'house' ? this.props.houseObject()
+            : target.kind === 'sign' ? this.props.signObject()
+                : target.kind === 'lot' ? this.props.lotSignObject(target.slot)
+                    : this.props.pickupObject(target.id);
+        return object ? [object] : [];
+    }
+
     /** What the editor layer draws now, or null while the camp has none: for a spec and the probe. */
     editorDrawn(): Camp3dEditorDrawn | null {
         return this.disposed ? null : this.editor?.drawn() ?? null;
@@ -787,6 +821,7 @@ export class Camp3dScene {
         }
         this.benches.clear();
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
+        this.outline.dispose();
         this.editor?.dispose();
         this.editor = null;
         this.actors.dispose();
@@ -834,9 +869,9 @@ export class Camp3dScene {
             ...this.foliage.hiddenFromAo,
             this.grass.mesh,
             ...this.props.cardMeshes(),
-            ...this.props.shownPictures(),
             ...this.scenery.hiddenFromAo(),
             ...(this.editor?.hiddenFromAo() ?? []),
+            ...this.outline.meshes(),
             this.props.shadowMesh(),
             ...this.props.fireMeshes(),
             ...this.garden.group.children,
@@ -1179,6 +1214,8 @@ export class Camp3dScene {
         this.props.setRocks(rocks, pose.az);
         // The editor's cursor and see-through, once the camera and the cards stand for this draw.
         this.editor?.frame(this.lastSize ? this.lastSize[1] / this.lastSize[2] : this.viewport.y, pose.az);
+        // The outline rings what is drawn of its subject now, so a model that lands mid-hover is the one ringed.
+        this.outline.set(this.outlineObjects(frame));
         // The dig-up carry's target, on the ground; a watering's drops and
         // splash, graded by the camp's light as the snow is.
         this.digOutline.set(frame?.dig);

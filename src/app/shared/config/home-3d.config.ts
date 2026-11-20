@@ -79,15 +79,18 @@ export const HOME_3D = {
         opacity: 0.35,
     },
     /**
-     * The selection highlight: the piece a click or Lift would take (the one
-     * a mouse points at, else the one under the cursor, empty-handed only),
-     * its picture brightened by `brighten` — a multiply over 1 on the
-     * material's colour, in linear light (about 1.3x as an sRGB screen shows
-     * it), so the picture's own gaps stay gaps. A cue beside the cursor's outline, never
-     * instead of it: the outline is what holds 3:1 (WCAG 1.4.11).
+     * The hover outline (`ObjectOutline`), on the selection highlight (the
+     * piece a click or Lift would take: the one a mouse points at, else the
+     * one under the cursor, empty-handed only) and on the walk-up prompt's
+     * target (a piece, the house, a sign, a pickup), in the camp and the
+     * room alike: a ring in the game's gold (`PMD_GOLD`, the focus ring's
+     * colour), `outlinePx` CSS px wide at any zoom, round what is drawn of
+     * it, a model as itself (owner 2026-11-20: hover must never trade a
+     * model for its 2D sprite). A cue beside the cursor's own outline,
+     * never instead of it: the cursor's is what holds 3:1 (WCAG 1.4.11).
      */
     highlight: {
-        brighten: 1.8,
+        outlinePx: 3,
     },
     /**
      * Framing (`home3dFrameDistance`): the room keeps this share of the
@@ -354,7 +357,10 @@ export const HOME_3D = {
      * 161,912 B after, with the atlas itself composed in the shared
      * `home-draw/box-views.ts` beside the 2D box views. 160 KB since the
      * room's doorway (2026-11-20): 162,112 B before, 162,769 B after, which
-     * left 47 B under 159.
+     * left 47 B under 159. 164 KB since the hover outline (2026-11-20,
+     * `ObjectOutline`: a hull and a cut-out ring shader, ~2.9 KB gzip of
+     * its own): 166,512 B after, the walk-up target and the in-place model
+     * fade with it.
      */
-    maxGzipBytes: 160 * 1024,
+    maxGzipBytes: 164 * 1024,
 } as const;

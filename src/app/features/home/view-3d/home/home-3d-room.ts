@@ -11,6 +11,7 @@ import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card
 import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
 import { crispSurfaceSampling, crispSurfaceTexture } from '../../../../shared/lib/three/crisp-surface';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
+import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
 import { expandByVisibleObject } from '../../../../shared/lib/three/visible-bounds';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
@@ -124,6 +125,12 @@ interface ModelVisual {
     holder: THREE.Group | null;
     /** The library's clone inside the holder: what `modelObjects` hands to `releaseUnused`. */
     model: THREE.Object3D | null;
+    /**
+     * The room's own copies of the model's materials, made the first time
+     * it is drawn see-through (`fadeModel`) and freed with it: a fade never
+     * touches what the library shares with every other placement.
+     */
+    copies: THREE.Material[] | null;
     /** Counts the asks: only the latest one's answer stands (`reloadModels`). */
     ask: number;
 }
@@ -142,10 +149,17 @@ export function home3dGardenGround(room: Pick<RoomLayout, 'w' | 'h'>): Camp3dGar
     };
 }
 
+/** A model slot's faded copies of its materials (`Home3dRoom.fadeModel`), freed: the room's own. */
+function freeCopies(visual: { copies: THREE.Material[] | null }): void {
+    for (const material of visual.copies ?? []) material.dispose();
+    visual.copies = null;
+}
+
 /** Take the yard house's model down: its geometry is the library's, its material copies the room's. */
 function freeHouseModel(model: THREE.Object3D): void {
     model.removeFromParent();
     model.traverse(node => {
+        if (isOutlineMesh(node)) return;
         for (const material of [(node as THREE.Mesh).material ?? []].flat()) material.dispose();
     });
 }
@@ -408,7 +422,7 @@ export class Home3dRoom {
     private duskMix = 0;
     /** The standing pieces' meshes by instance id, rebuilt on demand after a `sync`. */
     private standing: Map<string, THREE.Mesh> | null = null;
-    /** The selection highlight's piece (`setHighlight`), or null. */
+    /** The selection highlight's piece (`setHighlight`), or null: the scene outlines it (`pieceObjects`). */
     private highlighted: string | null = null;
     /** The pieces drawn see-through (`setSeeThrough`), by instance id. */
     private readonly seeThrough = new Set<string>();
@@ -539,19 +553,48 @@ export class Home3dRoom {
     }
 
     /**
-     * Light up one piece, by instance id, or none: its picture brightened by
-     * `HOME_3D.highlight.brighten` over the room's light. A piece re-drawn
-     * (moved, turned) under the same id keeps it.
+     * The selection highlight: one piece, by instance id, or none. It
+     * changes nothing the piece draws: the scene outlines what of it is
+     * drawn (`pieceObjects`, `ObjectOutline`), so a modelled piece stays
+     * its model (owner 2026-11-20: hovering one "switches to the 2d sprite
+     * of that object which is very jarring"). A piece re-drawn (moved,
+     * turned) under the same id keeps it.
      */
     setHighlight(instanceId: string | null): void {
-        if (this.disposed || instanceId === this.highlighted) return;
-        const before = this.highlighted;
+        if (this.disposed) return;
         this.highlighted = instanceId;
-        for (const visual of this.pieces.values()) {
-            if (visual.piece.instanceId === before || visual.piece.instanceId === instanceId) this.tintPiece(visual);
+    }
+
+    /**
+     * What is drawn of one piece now, by instance id: its model where one
+     * stands, else its card, box or decal (with no picture shown, nothing).
+     * What the scene's outline rings. Empty for a piece not drawn.
+     */
+    pieceObjects(instanceId: string): THREE.Object3D[] {
+        if (this.disposed) return [];
+        const models: THREE.Object3D[] = [];
+        for (const visual of this.models.values()) {
+            if (visual.spot.instanceId === instanceId && visual.holder?.parent && visual.holder.visible) models.push(visual.holder);
         }
-        if (before) this.showModel(before);
-        if (instanceId) this.showModel(instanceId);
+        if (models.length) return models;
+        const pictures: THREE.Object3D[] = [];
+        for (const { piece, mesh } of this.pieces.values()) {
+            if (piece.instanceId === instanceId && mesh.parent && mesh.visible && (mesh.material as THREE.Material).visible) pictures.push(mesh);
+        }
+        return pictures;
+    }
+
+    /** The yard's house as it stands now (its model, else its facade or card); null indoors or with none. */
+    houseObject(): THREE.Object3D | null {
+        const slot = this.houseSlot;
+        const standing = slot?.model ?? slot?.placeholder;
+        return !this.disposed && standing?.parent && standing.visible ? standing : null;
+    }
+
+    /** A friend-plot slot's sign, where this view stands one; null elsewhere. */
+    signObject(): THREE.Object3D | null {
+        const mesh = this.sign?.mesh;
+        return !this.disposed && mesh?.parent && mesh.visible ? mesh : null;
     }
 
     /** The highlighted piece's id, if it is drawn — for a spec and the probe. */
@@ -641,11 +684,12 @@ export class Home3dRoom {
      * models where they exist). A spot already standing is kept; a spot
      * gone is taken down (its file is the library's, never freed here); a
      * new one is asked for, and its piece's picture is hidden once the
-     * model is in. Call it after `sync`, with the same room's spots.
+     * model is in (the mesh stays, hidden, for the pick). Call it after
+     * `sync`, with the same room's spots.
      *
-     * The picture comes back while its piece is highlighted or see-through,
-     * so the editor's cues (a brightened picture, a faded occluder) read
-     * on the piece they are about; the mesh stays, hidden, for the pick.
+     * The model is the piece from then on: highlighted it is outlined, and
+     * see-through it fades in place (`fadeModel`). The picture never comes
+     * back for an editor's cue.
      *
      * The yard stands only its flower beds as models: a bed's stage, tint
      * and pose are its model (as in the camp), while the yard's other
@@ -658,12 +702,13 @@ export class Home3dRoom {
         for (const [key, visual] of this.models) {
             if (wanted.has(key)) continue;
             visual.holder?.removeFromParent();
+            freeCopies(visual);
             this.models.delete(key);
             this.showModel(visual.spot.instanceId);
         }
         for (const [key, spot] of wanted) {
             if (this.models.has(key)) continue;
-            const visual: ModelVisual = { spot, holder: null, model: null, ask: 0 };
+            const visual: ModelVisual = { spot, holder: null, model: null, copies: null, ask: 0 };
             this.models.set(key, visual);
             void this.askModel(key, visual, source);
         }
@@ -730,6 +775,7 @@ export class Home3dRoom {
                     node.receiveShadow = true;
                 });
                 visual.holder?.removeFromParent();
+                freeCopies(visual);
                 visual.holder = holder;
                 visual.model = model;
                 this.group.add(holder);
@@ -910,6 +956,7 @@ export class Home3dRoom {
         this.houseFaded = faded;
         const opacity = faded ? HOME_3D.seeThrough.opacity : 1;
         for (const object of [slot?.model, slot?.placeholder]) object?.traverse(node => {
+            if (isOutlineMesh(node)) return;
             for (const material of [(node as THREE.Mesh).material ?? []].flat()) {
                 material.userData['cut'] ??= material.alphaTest;
                 material.alphaTest = (material.userData['cut'] as number) * opacity;
@@ -976,8 +1023,11 @@ export class Home3dRoom {
         this.settleReady(false);
         if (this.supportDeadline !== null) clearTimeout(this.supportDeadline);
         this.supportDeadline = null;
-        // A model's geometry and materials are its library's, shared by every placement.
-        for (const visual of this.models.values()) visual.holder?.removeFromParent();
+        // A model's geometry and materials are its library's, shared by every placement; a faded one's copies are the room's.
+        for (const visual of this.models.values()) {
+            visual.holder?.removeFromParent();
+            freeCopies(visual);
+        }
         this.models.clear();
         // The house model's geometry is the library's; its placeholder, held or standing, is the room's.
         const house = this.houseSlot;
@@ -1176,18 +1226,61 @@ export class Home3dRoom {
     }
 
     /**
-     * One piece's picture or its model: the model where one has loaded and
-     * the piece is neither highlighted nor see-through, else the picture.
-     * The picture's material is what hides, so its mesh still takes a pick.
+     * One piece's picture or its model: the model wherever one has loaded,
+     * see-through in place while the piece is (`fadeModel`), else the
+     * picture. Neither the highlight nor the see-through ever trades a model
+     * for its picture. The picture's material is what hides, so its mesh
+     * still takes a pick.
      */
     private showModel(instanceId: string): void {
-        let holder: THREE.Group | null = null;
-        for (const visual of this.models.values()) if (visual.spot.instanceId === instanceId && visual.holder) holder = visual.holder;
-        const modelled = holder !== null && this.highlighted !== instanceId && !this.seeThrough.has(instanceId);
-        if (holder) holder.visible = modelled;
+        let modelled = false;
+        for (const visual of this.models.values()) {
+            if (visual.spot.instanceId !== instanceId || !visual.holder) continue;
+            modelled = true;
+            visual.holder.visible = true;
+            this.fadeModel(visual, this.seeThrough.has(instanceId));
+        }
         for (const visual of this.pieces.values()) {
             if (visual.piece.instanceId !== instanceId) continue;
             (visual.mesh.material as THREE.Material).visible = !modelled;
+        }
+    }
+
+    /**
+     * A model see-through (`HOME_3D.seeThrough.opacity`) or opaque, in the
+     * room's own copies of its materials (made the first time it fades),
+     * its cut scaled with its opacity as a picture's is (`fadePiece`). An
+     * outline's ring is left alone.
+     */
+    private fadeModel(visual: ModelVisual, faded: boolean): void {
+        const holder = visual.holder;
+        if (!holder || (!faded && !visual.copies)) return;
+        if (!visual.copies) {
+            const copies: THREE.Material[] = [];
+            holder.traverse(node => {
+                const mesh = node as THREE.Mesh;
+                if (!mesh.isMesh || isOutlineMesh(mesh)) return;
+                const copy = (material: THREE.Material) => {
+                    const own = material.clone();
+                    own.userData['cut'] = material.alphaTest;
+                    own.userData['opaque'] = { transparent: material.transparent, depthWrite: material.depthWrite, opacity: material.opacity };
+                    copies.push(own);
+                    return own;
+                };
+                mesh.material = Array.isArray(mesh.material) ? mesh.material.map(copy) : copy(mesh.material);
+            });
+            visual.copies = copies;
+        }
+        const share = faded ? HOME_3D.seeThrough.opacity : 1;
+        for (const material of visual.copies) {
+            const opaque = material.userData['opaque'] as { transparent: boolean; depthWrite: boolean; opacity: number };
+            const opacity = opaque.opacity * share;
+            if (material.opacity === opacity && material.transparent === (opaque.transparent || faded)) continue;
+            material.opacity = opacity;
+            material.alphaTest = (material.userData['cut'] as number) * share;
+            material.transparent = opaque.transparent || faded;
+            material.depthWrite = opaque.depthWrite && !faded;
+            material.needsUpdate = true;
         }
     }
 
@@ -1204,13 +1297,12 @@ export class Home3dRoom {
         }
     }
 
-    /** Its colour under white light, brightened while highlighted; the scene's lights do the rest. */
+    /** Its colour under white light; the scene's lights do the rest. */
     private tintPiece(visual: PieceVisual): void {
         const material = visual.mesh.material as THREE.MeshLambertMaterial;
         // A flower bed's picture wears its petal tint, as the 2D bed's strip does.
         const base = visual.hasArt && !visual.mesh.userData['artFailed'] ? this.flowerTints.get(visual.piece.instanceId) ?? 0xffffff : visual.piece.tint;
         material.color.set(base);
-        if (visual.piece.instanceId === this.highlighted) material.color.multiplyScalar(HOME_3D.highlight.brighten);
     }
 
     /**

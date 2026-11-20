@@ -327,10 +327,15 @@ down and its live region goes quiet. No rule moved into the view.
   `alphaTest` (`home3dOpaqueAt`), so a gap in a card falls through to the
   floor; a piece with no readable picture is hit on its bounds. With a
   piece in hand the pick stays the floor cell, where the piece will land.
-- **The selection highlight** brightens the piece a click or Lift would
-  take (`HOME_3D.highlight`): the piece a mouse points at — a view-local
+- **The selection highlight** outlines the piece a click or Lift would
+  take (`HOME_3D.highlight`, `ObjectOutline`): the piece a mouse points at — a view-local
   "pointed piece" that moves nothing in the store — else the piece under
-  the cursor. None with a piece in hand.
+  the cursor. None with a piece in hand. The ring is gold (`PMD_GOLD`),
+  `outlinePx` CSS px at any zoom, round what is drawn: a model stays its
+  model, never swapped for its picture (owner 2026-11-20; it brightened the
+  picture, and showed it in a model's place, before). Walking, the same
+  ring marks the walk-up prompt's target (a piece, the house, a sign, a
+  pickup), in the room and the camp alike.
 - **The cursor** is a floor outline, 2 CSS px of white inside a black band,
   drawn over everything; a refused cell is crossed out, so the verdict is
   never color alone (2.4.11, 1.4.1). The piece in hand is a ghost card.
