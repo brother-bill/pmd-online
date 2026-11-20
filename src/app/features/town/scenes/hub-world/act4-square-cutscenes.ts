@@ -3,10 +3,18 @@ import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story
 import { BOSS_ENDING_BGM } from '../../../../shared/config/music-registry';
 import { castLines, lightScene, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
-import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { spriteVariantFor, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
+import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
+import type { StoryScript } from '../../../story/lib/story-script';
+import { CRACKED_BELL_HANG, OLD_WELL_POINT } from './square-old-well';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
+
+// stage-audit: features/town/scenes/hub-world/act4-walk-cutscene.spec.ts
 
 /**
  * Act 4's square scenes, Movements 0 to 2 (doc 71 §3 to §5):
@@ -27,6 +35,9 @@ import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/k
  * Part 2 (doc 71 §7, §9, §10):
  * - A4-4b "The walk to the gate": the town, a line each, on the game day
  *   after the festival; Ho-Oh's cracked bell on the well (`faraway-ember`).
+ *   Staged on the square: the pair walks from the walker to the gate past
+ *   the Old Well, the keepers turn at their stations and the rest of the
+ *   town lines the road (`playWalk`).
  * - A4-6b "Three seats": the hill at dusk, over its painting (no hill set), with
  *   `alakazam-charter`'s extra exchange.
  * - A4-6c "The Return": the well's voices at dusk, the bell before the
@@ -414,18 +425,294 @@ export function playMasks(ctx: Act2SquareContext): Promise<void> {
 
 // ─── Part 2 (doc 71 §7, §9, §10) ───
 
-/** A4-4b: the town walks the team to the gate, past the Old Well (`faraway-ember`). */
-export async function playWalk(ctx: Act2SquareContext, opts: { tookEmber: boolean }): Promise<void> {
+/** A4-4b's keepers: who keeps a square station, and which (`square-stations.ts`). They react where they stand. */
+export const ACT4_WALK_STATIONS = {
+    kangaskhan: 'storage',
+    chansey: 'team',
+    persian: 'bank',
+    kecleon: 'shop',
+    tmshop: 'tmshop',
+} as const satisfies Partial<Record<keyof typeof ACT4_SQUARE_CAST, string>>;
+
+/** A4-4b's townsfolk with no station on the square: set down along the road, in the order their lines play. */
+export const ACT4_WALK_ROADSIDE = ['magnemite', 'munchlax', 'pelipper', 'manaphy', 'wobbuffet', 'sentret', 'smeargle'] as const;
+
+type WalkStationId = keyof typeof ACT4_WALK_STATIONS;
+type WalkRoadsideId = (typeof ACT4_WALK_ROADSIDE)[number];
+type WalkTownId = WalkStationId | WalkRoadsideId;
+
+/** The glyph each of the town pops as its line plays (`CutsceneDirector.emote`). */
+export const ACT4_WALK_REACTIONS: Readonly<Record<WalkTownId | 'whiscash', string>> = {
+    whiscash: '♪',
+    kangaskhan: '…',
+    chansey: '♪',
+    persian: '…',
+    magnemite: '!',
+    kecleon: '!',
+    tmshop: '…',
+    munchlax: '💢',
+    pelipper: '!',
+    manaphy: '!',
+    wobbuffet: '?',
+    sentret: '!',
+    smeargle: '♪',
+};
+
+/** The TM shop's brother wears his purple coat here too (`square-stations.ts` `npcVariant`). */
+const TMSHOP_COAT: SpriteVariant = { variantId: '0001' };
+
+/**
+ * Marks at the Old Well, from `OLD_WELL_POINT` (map px). The well's art is
+ * 42×52 and only its rim is solid (`oldWellFootprint`), so the pair stops on
+ * the plaza west of it, Whiscash waits at the rim's front-left, and the
+ * Partner hangs the bell from the ground under its rope post
+ * (`CRACKED_BELL_HANG`). Each is a walker's mark, so the stage sets it on
+ * the nearest ground when the spot itself is not.
+ */
+export const ACT4_WALK_WELL_MARKS = {
+    hero: { x: -58, y: 4 },
+    partner: { x: -38, y: -2 },
+    whiscash: { x: -26, y: 26 },
+    rim: { x: -14, y: 30 },
+    bell: { x: CRACKED_BELL_HANG.dx + 4, y: 34 },
+} as const;
+
+/** How far either side of the road the townsfolk stand, px. */
+export const ACT4_WALK_ROADSIDE_OFFSET = 30;
+/** The Partner walks this far beside the hero, px. */
+const PAIR_GAP = 20;
+
+const wellMark = (key: keyof typeof ACT4_WALK_WELL_MARKS): StagePoint => ({
+    x: OLD_WELL_POINT.x + ACT4_WALK_WELL_MARKS[key].x,
+    y: OLD_WELL_POINT.y + ACT4_WALK_WELL_MARKS[key].y,
+});
+
+/**
+ * What the walk asks of its cast (`CutsceneStage.ensureLoaded`): Idle and
+ * Walk for the pair, Whiscash, the roadside townsfolk and the keepers'
+ * stand-ins. The scene declares it itself, before its first spawn.
+ */
+export function act4WalkAnimations(script: StoryScript): CutsceneAnimationDecl {
+    const species = new Set<string>([
+        script.cast.hero.species,
+        script.cast.partner.species,
+        ACT4_SQUARE_CAST.whiscash.species,
+        ...Object.keys(ACT4_WALK_STATIONS).map(id => ACT4_SQUARE_CAST[id as WalkStationId].species),
+        ...ACT4_WALK_ROADSIDE.map(id => ACT4_SQUARE_CAST[id].species),
+    ]);
+    return [...species].map(name => ({ species: name, animations: CUTSCENE_WALK_ANIMATIONS }));
+}
+
+/** A point `t` (0 to 1) of the way along a polyline, and the unit normal to its leg there. */
+function alongRoad(road: readonly StagePoint[], t: number): { at: StagePoint; normal: StagePoint } {
+    const legs = road.slice(1).map((to, i) => ({ from: road[i], to, length: Math.hypot(to.x - road[i].x, to.y - road[i].y) }));
+    const total = legs.reduce((sum, leg) => sum + leg.length, 0);
+    let left = total * t;
+    for (const [i, leg] of legs.entries()) {
+        if (left > leg.length && i < legs.length - 1) {
+            left -= leg.length;
+            continue;
+        }
+        const k = leg.length > 0 ? Math.min(1, left / leg.length) : 0;
+        const unit = leg.length > 0 ? { x: (leg.to.x - leg.from.x) / leg.length, y: (leg.to.y - leg.from.y) / leg.length } : { x: 1, y: 0 };
+        return {
+            at: { x: leg.from.x + (leg.to.x - leg.from.x) * k, y: leg.from.y + (leg.to.y - leg.from.y) * k },
+            normal: { x: -unit.y, y: unit.x },
+        };
+    }
+    return { at: { ...road[road.length - 1] }, normal: { x: 0, y: 1 } };
+}
+
+/** A spot the roadside townsfolk keep clear of: Jirachi's stone (it may be asleep there), the well. */
+export interface WalkClearing {
+    at: StagePoint;
+    radius: number;
+}
+
+/** How far the townsfolk keep from the stone and from the well's middle, px. */
+export const ACT4_WALK_CLEARINGS = { stone: 26, well: 34 } as const;
+
+/**
+ * Where the pair stops for each roadside line and where its speaker
+ * stands: evenly along the road from the well to the gate (the ground's own
+ * route when the stage has ground, else the straight line), the speakers
+ * either side of it in turn. A speaker whose side would put them in a
+ * clearing stands on the other side, or on whichever side is farther from
+ * it when both are in one.
+ */
+export function act4WalkRoadside(road: readonly StagePoint[], clearings: readonly WalkClearing[] = []): { stop: StagePoint; stand: StagePoint }[] {
+    const count = ACT4_WALK_ROADSIDE.length;
+    /** How far into a clearing a spot is, px (0: clear of all of them). */
+    const intrusion = (point: StagePoint): number =>
+        Math.max(0, ...clearings.map(zone => zone.radius - Math.hypot(point.x - zone.at.x, point.y - zone.at.y)));
+    return ACT4_WALK_ROADSIDE.map((_, i) => {
+        const { at, normal } = alongRoad(road, (i + 1) / (count + 1));
+        const side = (sign: number): StagePoint => ({
+            x: Math.round(at.x + normal.x * sign * ACT4_WALK_ROADSIDE_OFFSET),
+            y: Math.round(at.y + normal.y * sign * ACT4_WALK_ROADSIDE_OFFSET),
+        });
+        const preferred = side(i % 2 === 0 ? -1 : 1);
+        const other = side(i % 2 === 0 ? 1 : -1);
+        const stand = intrusion(preferred) > 0 && intrusion(other) < intrusion(preferred) ? other : preferred;
+        return { stop: { x: Math.round(at.x), y: Math.round(at.y) }, stand };
+    });
+}
+
+/**
+ * A4-4b: the town walks the team to the gate, past the Old Well
+ * (`faraway-ember`). The walker hides and the hero and the Partner walk it,
+ * the camera on them: to the well, where Whiscash touches the rim (the
+ * camera on `OLD_WELL_POINT` for his line and the well's), and the Partner
+ * hangs Ho-Oh's cracked bell on the rope post when the team took it. The
+ * bell itself is the well's own prop (`mountCrackedBell`), drawn by the
+ * square from the beat on, so the scene draws no second one. Then the road
+ * to the gate: each keeper turns to the pair from their station and reacts
+ * as their line plays, and the rest of the town stands along the road, each
+ * turning to the pair as they pass. The pair steps into the gate and the
+ * screen fades. Reduced motion: the camera cuts and holds, no easing.
+ */
+export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolean }): Promise<void> {
+    const { stage, director, script } = ctx;
     const say = linesFor(ctx);
     const L = ACT4_SQUARE_LINES.walk;
+    const still = ctx.reducedMotion();
+    const camera = ctx.scene.cameras.main;
+    const follow = (actor: StageActor | null): void => {
+        if (!actor) return;
+        const lerp = still ? 1 : 0.1;
+        camera.startFollow(actor.sprite, true, lerp, lerp);
+    };
+    const look = async (point: StagePoint, ms: number): Promise<void> => {
+        if (still) {
+            camera.stopFollow();
+            camera.centerOn(point.x, point.y);
+            return;
+        }
+        await director.panTo(point, ms);
+    };
+
+    const hidden: string[] = [];
+    let faded = false;
     try {
+        await stage.ensureLoaded(act4WalkAnimations(script));
+        const start = { x: ctx.playerSprite.x, y: ctx.playerSprite.y };
+        const gate = ctx.waypoint('gate');
+        const hero = await stage.spawn(script.cast.hero.species, start, {
+            facing: 'down',
+            depth: 40,
+            variant: spriteVariantFor(script.cast.hero),
+        });
+        const partner = await stage.spawn(
+            script.cast.partner.species,
+            { x: start.x + PAIR_GAP, y: start.y },
+            { facing: 'down', depth: 40, variant: spriteVariantFor(script.cast.partner) },
+        );
+        if (hero) ctx.setPlayerVisible(false);
+        follow(hero);
+        const pair = [hero, partner];
+        const pairAt = (): StagePoint => hero?.position ?? partner?.position ?? start;
+        /** The pair to a stop: the hero on it, the Partner a step behind and beside. */
+        const walkPair = (to: StagePoint, beside: StagePoint = { x: to.x - PAIR_GAP, y: to.y + 4 }): Promise<unknown> =>
+            Promise.all([hero?.walkTo(to) ?? Promise.resolve(), partner?.walkTo(beside) ?? Promise.resolve()]);
+
+        // The keepers turn from their stations: a stand-in on each post while it acts.
+        const keepers = new Map<WalkStationId, StageActor>();
+        for (const id of Object.keys(ACT4_WALK_STATIONS) as WalkStationId[]) {
+            const key = ACT4_WALK_STATIONS[id];
+            const at = ctx.npcAt(key);
+            if (!at) continue;
+            const keeper = await stage.spawn(ACT4_SQUARE_CAST[id].species, at, {
+                facing: 'down',
+                depth: 40,
+                footing: 'post',
+                ...(id === 'tmshop' ? { variant: TMSHOP_COAT } : {}),
+            });
+            if (!keeper) continue;
+            ctx.setStationNpcVisible(key, false);
+            hidden.push(key);
+            keepers.set(id, keeper);
+        }
+
+        // At the well: Whiscash, waiting by the rim.
+        const whiscash = await stage.spawn(ACT4_SQUARE_CAST.whiscash.species, wellMark('whiscash'), { facing: 'up' });
+
         await ctx.say(say(L.open));
-        await ctx.say(say(L.well));
-        if (opts.tookEmber) await ctx.say(say(L.ember));
-        await ctx.say(say(L.town));
+
+        // Across the square to the well, Whiscash turning to meet them.
+        await walkPair(wellMark('hero'), wellMark('partner'));
+        whiscash?.faceToward(pairAt());
+        await look(OLD_WELL_POINT, 700);
+        const [touch, behind] = say(L.well);
+        await ctx.say([
+            {
+                ...touch,
+                onShow: () => {
+                    if (!whiscash) return;
+                    void whiscash.walkTo(wellMark('rim')).then(() => whiscash.face('up'));
+                    void director.emote(whiscash.sprite, ACT4_WALK_REACTIONS.whiscash);
+                },
+            },
+            {
+                ...behind,
+                onShow: () => {
+                    for (const actor of pair) actor?.face('right');
+                },
+            },
+        ]);
+        if (opts.tookEmber) {
+            // The Partner, to the rope post: the bell is the well's from here on.
+            await partner?.walkTo(wellMark('bell'));
+            partner?.face('up');
+            await ctx.say(say(L.ember));
+            if (partner) void director.emote(partner.sprite, '…', 700);
+            await partner?.walkTo(wellMark('partner'));
+        }
+
+        // The road to the gate, the town along it.
+        follow(hero);
+        const from = hero?.position ?? wellMark('hero');
+        const road = [from, ...(stage.ground ? stage.ground.route(from, gate) : [gate])];
+        const roadside = act4WalkRoadside(road, [
+            { at: ctx.stone(), radius: ACT4_WALK_CLEARINGS.stone },
+            { at: OLD_WELL_POINT, radius: ACT4_WALK_CLEARINGS.well },
+        ]);
+        const folk = new Map<WalkRoadsideId, StageActor>();
+        for (const [i, id] of ACT4_WALK_ROADSIDE.entries()) {
+            const actor = await stage.spawn(ACT4_SQUARE_CAST[id].species, roadside[i].stand, { facing: 'down' });
+            if (!actor) continue;
+            actor.faceToward(roadside[i].stop);
+            folk.set(id, actor);
+        }
+        const react = (actor: StageActor | null | undefined, glyph: string): void => {
+            if (!actor) return;
+            actor.faceToward(pairAt());
+            void director.emote(actor.sprite, glyph);
+        };
+        for (const line of L.town) {
+            const id = line.who as WalkTownId;
+            const at = ACT4_WALK_ROADSIDE.indexOf(id as WalkRoadsideId);
+            if (at >= 0) {
+                // On to the next of the town, who turns as the pair comes level.
+                await walkPair(roadside[at].stop);
+            }
+            const speaker = at >= 0 ? folk.get(id as WalkRoadsideId) : keepers.get(id as WalkStationId);
+            const [shown] = say([line]);
+            await ctx.say([{ ...shown, onShow: () => react(speaker, ACT4_WALK_REACTIONS[id]) }]);
+        }
+
+        // Into the gate, and the fade.
+        await walkPair(gate, { x: gate.x - PAIR_GAP, y: gate.y });
+        for (const actor of [...folk.values(), ...keepers.values(), whiscash]) actor?.faceToward(pairAt());
         await ctx.say(say(L.gate));
+        await Promise.all(pair.map(actor => actor?.fadeTo(0, still ? 0 : 500) ?? Promise.resolve()));
+        await fadeCameraOut(camera, 700, CAMERA_FADE_EVENTS);
+        faded = true;
     } finally {
+        stage.destroyAll();
+        for (const key of hidden) ctx.setStationNpcVisible(key, true);
+        ctx.setPlayerVisible(true);
         ctx.restoreCamera();
+        if (faded) camera.fadeIn(700, 0, 0, 0);
     }
 }
 
