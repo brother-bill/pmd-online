@@ -23,7 +23,7 @@ import { camp3dPieceModelId } from './camp-model-ids';
  * function's:
  *  - the picture a piece draws while it has no model is `furniture3dKind`
  *    (doc 58 §2.4);
- *  - a room piece stands as a model when it is on the object layer and
+ *  - a room piece stands as a model when it is on the object or surface layer and
  *    `roomModelId` finds it a slot, as `home3dModelSpots` asks; the slot is
  *    the row's own room slot (`ROOM_MODEL_FURNITURE`) or its yard slot;
  *  - a yard piece's slot is `camp3dPieceModelId`, which is
@@ -79,9 +79,9 @@ export type Furniture3dDraw =
     }
     /**
      * The picture, for good. `slotless` when the view WOULD stand a model
-     * here had the row a slot (an object-layer piece: a slot is the one
-     * thing missing); false for a decal or a surface item, which never
-     * stands as one.
+     * here had the row a slot (an object-layer piece, or a surface piece in
+     * a room: a slot is the one thing missing); false for a decal, which
+     * never stands as one, and for a surface item in the yard.
      */
     | { readonly kind: Furniture3dPicture; readonly slotless: boolean }
     /** The row is never placed here. */
@@ -136,11 +136,11 @@ function slotDraw(modelId: string, meanwhile: Furniture3dPicture, models: Furnit
         : { kind: 'model-pending', modelId, ...where, meanwhile };
 }
 
-/** In a room: `home3dModelSpots`'s test, an object-layer piece with a `roomModelId`. */
+/** In a room: `home3dModelSpots`'s test, an object-layer or surface piece with a `roomModelId`. */
 function roomDraw(def: FurnitureDef, models: Furniture3dModelLookup): Furniture3dDraw {
     if (!placeableIn(def, false)) return { kind: 'not-placed' };
     const picture = furniture3dKind(def);
-    const standing = def.layer === 'object';
+    const standing = def.layer === 'object' || def.layer === 'surface';
     const modelId = standing ? roomModelId(def.id) : null;
     if (!modelId) return { kind: picture, slotless: standing };
     return slotDraw(modelId, picture, models, ROOM_MODEL_FURNITURE.includes(def.id) ? 'room' : 'yard');
@@ -228,7 +228,7 @@ export interface Furniture3dCoverageCounts {
     readonly awaitingFile: number;
     /** Rows that stand as a model everywhere a model would stand. */
     readonly modeled: number;
-    /** Rows that draw flat everywhere (decals, surface items): no model wanted. */
+    /** Rows that draw flat everywhere (decals): no model wanted. */
     readonly flat: number;
     readonly emissive: number;
 }

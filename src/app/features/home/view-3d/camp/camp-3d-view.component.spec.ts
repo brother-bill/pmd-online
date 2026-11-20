@@ -11,6 +11,7 @@ import { CAMP_FACTS, campFrame, destroyCamp3dView, renderCamp3dView, type Camp3d
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
 import { CAMP_3D_LOT_SIGN_CHIP_LIFT } from './camp-3d-lot-signs';
+import { signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
 import { campTimeAtMinute, type CampTimeBlend } from './camp-time-of-day';
 
 /**
@@ -170,7 +171,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             }));
             rig.draw();
             const prompt = rig.el.querySelector<HTMLElement>('.prompt-chip')!;
-            expect(prompt.textContent).toBe('[E] Craft');
+            expect(prompt.querySelector('.words')?.textContent).toBe('Craft');
+            expect(prompt.querySelector('lib-game-glyph')?.textContent?.trim()).toBe('E');
             expect(prompt.getAttribute('aria-hidden')).toBe('true');
             expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(150, 120, CAMP_3D.promptLiftWorld, expect.any(Number), expect.any(Number));
             expect(prompt.style.left).toBe('150px');
@@ -198,25 +200,60 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             ];
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), facts: { ...CAMP_FACTS, lotSigns } });
             await rig.settle();
+            // The leader a cell or so south of slot 1's sign, and slot 3's a
+            // good six cells off: only the near sign is worded.
+            const leader = (x: number, y: number) => ({ ...campFrame().leader, x, y });
             // A source with no word on them: the facts' words, and a slot not yet standing has none.
+            rig.frame.set(campFrame({ leader: leader(60, 260) }));
             rig.draw();
-            const words = () => [...rig!.el.querySelectorAll<HTMLElement>('.sign-chip')].map(chip => chip.textContent);
-            expect(words()).toEqual(['For sale: plot 1', 'For sale: plot 3']);
+            const words = () => [...rig!.el.querySelectorAll<HTMLElement>('.sign-chip')].map(chip => chip.querySelector('.words')?.textContent);
+            expect(words()).toEqual(['For sale: plot 1']);
             const chip = rig.el.querySelector<HTMLElement>('.sign-chip')!;
             expect(chip.getAttribute('aria-hidden')).toBe('true');
+            expect(chip.getAttribute('data-kind')).toBe('sign');
+            // No key on a sign: it is not a thing to press.
+            expect(chip.querySelector('lib-game-glyph')).toBeNull();
             expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(60, 200, CAMP_3D_LOT_SIGN_CHIP_LIFT, expect.any(Number), expect.any(Number));
             expect(chip.style.left).toBe('60px');
+            // Over the sign's top, which is already well over the walker's head.
             expect(chip.style.top).toBe(`${Math.round(200 - CAMP_3D_LOT_SIGN_CHIP_LIFT * 100)}px`);
+            expect(chip.style.opacity).toBe('');
             // The road read late stands the middle sign; slot 3 sold meanwhile.
-            rig.frame.set(campFrame({ lotSigns: [
+            // From between them, all three are worded, the outer two fading.
+            rig.frame.set(campFrame({ leader: leader(100, 260), lotSigns: [
                 { slot: 0, label: 'For sale: plot 1' }, { slot: 1, label: 'For sale: plot 2' }, { slot: 2, label: 'Team Ember' },
             ] }));
             rig.draw();
             expect(words()).toEqual(['For sale: plot 1', 'For sale: plot 2', 'Team Ember']);
+            const opacities = [...rig.el.querySelectorAll<HTMLElement>('.sign-chip')].map(sign => sign.style.opacity);
+            expect(opacities).toEqual([String(signLabelFade(Math.hypot(40, 60) / 16)), '', String(signLabelFade(Math.hypot(40, 60) / 16))]);
+            expect(Number(opacities[0])).toBeGreaterThan(0);
+            expect(Number(opacities[0])).toBeLessThan(1);
+            // The prompt names slot 2's sign: its words step aside for the prompt's.
+            rig.frame.set(campFrame({ leader: leader(100, 260), prompt: { text: '[E] For sale: plot 2', x: 100, y: 200 }, lotSigns: [
+                { slot: 0, label: 'For sale: plot 1' }, { slot: 1, label: 'For sale: plot 2' }, { slot: 2, label: 'Team Ember' },
+            ] }));
+            rig.draw();
+            expect(words()).toEqual(['For sale: plot 1', 'Team Ember']);
+            expect(rig.el.querySelector('.prompt-chip .words')?.textContent).toBe('For sale: plot 2');
             // The road stops showing them (a camp with no host): the words go with the signs.
-            rig.frame.set(campFrame({ lotSigns: [] }));
+            rig.frame.set(campFrame({ leader: leader(100, 260), lotSigns: [] }));
             rig.draw();
             expect(words()).toEqual([]);
+        });
+
+        it("raises a sign's words over the walker's head when the walker stands behind the sign", async () => {
+            const lotSigns = [{ slot: 0, x: 60, y: 200, label: 'For sale: plot 1' }];
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), facts: { ...CAMP_FACTS, lotSigns } });
+            await rig.settle();
+            // Three cells north of the sign: on screen the walker's head is
+            // over the sign's top, and the words would hang across the body.
+            rig.frame.set(campFrame({ leader: { ...campFrame().leader, x: 60, y: 150 } }));
+            rig.draw();
+            const chip = rig.el.querySelector<HTMLElement>('.sign-chip')!;
+            const head = 150 - CAMP_3D.chatHeadWorld * 100;
+            expect(chip.style.top).toBe(`${Math.round(Math.min(200 - CAMP_3D_LOT_SIGN_CHIP_LIFT * 100, head - 4))}px`);
+            expect(Number.parseFloat(chip.style.top)).toBeLessThan(head);
         });
 
         it('keeps the prompt on its point when that is already above the walker\'s head', async () => {
@@ -472,7 +509,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             // The story over: the prompt is back.
             rig.frame.set(campFrame({ prompt, chat }));
             rig.draw();
-            expect(rig.el.querySelector('.prompt-chip')?.textContent).toBe('[E] Craft');
+            expect(rig.el.querySelector('.prompt-chip .words')?.textContent).toBe('Craft');
         });
 
         it("hands the stage's cast to the scene in the frame it draws", async () => {
