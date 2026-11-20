@@ -22,8 +22,9 @@ import type { CampHeightfield } from './camp-heightfield';
  *     planted, watered, grown or bred under an open view used to wait for
  *     the view to reopen. `sync` compares the frame's yard (by identity:
  *     the editor store replaces the room on every write) and the garden's
- *     day with what was last drawn, and hands back the facts to rebuild the
- *     props from when either moved. The props then draw each flower at its
+ *     day with what was last drawn, and hands back the facts to restage the
+ *     props from when either moved. The props rebuild only the pieces that
+ *     changed (`Camp3dProps.restage`, doc 77 §2.2, A3), each flower at its
  *     stage exactly as they always have (`flowerLook`, the stage's model slot).
  *  2. **The damp mark.** The 2D bed's "it drank today" cue (`drawWaterMark`
  *     in `placed-props.ts`): a pale blue mark at the flower's feet, full

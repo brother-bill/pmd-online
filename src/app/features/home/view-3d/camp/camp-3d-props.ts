@@ -271,6 +271,12 @@ export interface Camp3dPropsOptions {
     readonly models?: Camp3dModelSource;
     /** The scene's rim on its standing cards (`rimCard`); absent, the cards take none. */
     readonly rim?: CardRimUniforms;
+    /**
+     * A restage changed what stands (`restage`): a piece came, went or was
+     * swapped for its rebuild, so the lamps' sources moved, and `fires` says
+     * whether a campfire came or went with it (a point light in the scene).
+     */
+    readonly restood?: (change: { readonly fires: boolean }) => void;
 }
 
 /** What the props drew, for a spec and the probe. */
@@ -306,6 +312,30 @@ export interface Camp3dPropsCounts {
 interface Camp3dLotSign {
     readonly post: THREE.Group;
     readonly blob: ContactBlob;
+}
+
+/** A yard piece as `yardPlans` reads it off the yard: what it draws from, and the key a restage compares. */
+interface Camp3dYardPlan {
+    readonly entry: Camp3dYardPiece;
+    /** It burns as a campfire: the dressing's, or a placed row that burns (`CAMP_3D_LIGHTS.campFirePieces`). */
+    readonly burning: boolean;
+    /** Everything above, as one string: a piece whose key is the same draws the same. */
+    readonly key: string;
+}
+
+/**
+ * One yard piece as the props stand it (doc 77 §2.2, A3): everything it
+ * draws, so a restage keeps it, or builds or takes it down, whole.
+ */
+interface Camp3dYardStand extends Camp3dYardPlan {
+    readonly id: string;
+    /** Its picture: standing, held out while its model is asked for, or kept for the editor's looks once the model came. */
+    readonly mesh: THREE.Mesh;
+    /** Its contact shadow, laid while it stands; null for a decal. */
+    readonly blob: ContactBlob | null;
+    readonly fire: CampFire | null;
+    /** The model standing for it now, or null. */
+    model: THREE.Object3D | null;
 }
 
 /** One ground pickup as the camp stands it: its card, or its model once that is in, and the blob under it. */
@@ -382,7 +412,7 @@ export class Camp3dProps {
     private readonly signMesh: THREE.Mesh | null = null;
     /** Every blob: the yard's pieces', the sign's and the pickups'. */
     private readonly shadows = new ContactShadows('camp-3d-shadows', HOME_3D.shadowAlpha);
-    /** The blobs that never move: the yard's pieces and the sign. */
+    /** The blobs that never move: the sign's (each yard piece's is on its stand). */
     private readonly fixedBlobs: ContactBlob[] = [];
     private shadowMapped = false;
     private readonly pickups = new Map<string, Camp3dPickup>();
@@ -392,10 +422,24 @@ export class Camp3dProps {
     private readonly models = new Set<THREE.Object3D>();
     /** How each standing model was asked for: what `reloadModels` asks again. */
     private readonly slots = new Map<THREE.Object3D, ModelSlotRequest>();
-    /** The camp's campfires (`CAMP_DRESSING`'s `fire`, and a placed row that burns): a light, flames and embers on each. */
+    /** The camp's campfires standing (`CAMP_DRESSING`'s `fire`, and a placed row that burns): a light, flames and embers on each. */
     private readonly fires: CampFire[] = [];
+    /** The last seed a campfire took: each fire flickers out of step with the others. */
+    private fireSeed = 0;
+    /** The fires' live preset, hour and viewport, for a fire a restage builds (`buildStand`). */
+    private fireSettings: Pick<GraphicsSettings, 'foliageDensity'> | null = null;
+    private fireTime: CampTimeOfDay | CampTimeBlend | null = null;
+    private fireViewport: readonly [number, number] | null = null;
     /** The yard's pieces that give light (`camp3dLampSources`), a burning one marked: the scene's lamps read them. */
-    private readonly lamps: readonly Camp3dLampSource[];
+    private lamps: readonly Camp3dLampSource[];
+    /**
+     * The yard's pieces standing, by instance id, in the save's order (doc 77
+     * §2.2, A3): a restage keeps each whose key did not change, and builds
+     * or takes down only the rest (`restage`).
+     */
+    private readonly stands = new Map<string, Camp3dYardStand>();
+    /** A restage's new stands still waiting on their models' answers, by instance id: the stand they replace stays up meanwhile. */
+    private readonly pending = new Map<string, Camp3dYardStand>();
     /** Every first ask still waiting on the library, its placeholder held out (`settled`). */
     private readonly asking = new Set<Promise<void>>();
     /** The placeholders held out of the group meanwhile. */
@@ -421,9 +465,15 @@ export class Camp3dProps {
     /** A house model's own copies of the library's materials, made the first time it fades and freed with it. */
     private readonly houseCopies = new Map<THREE.Object3D, THREE.Material[]>();
     /** The owner's yard, without the camp's dressing: the editor's room (`editorYard`). */
-    private readonly ownerYard: RoomLayout | null;
-    /** The camp's own pieces (the campfire): never the editor's to pick or fade. */
+    private ownerYard: RoomLayout | null = null;
+    /** The camp's own pieces (the campfire), stood on the yard's grid beside the owner's. */
+    private readonly dressing: readonly PlacedItem[];
+    /** Their ids: never the editor's to pick or fade. */
     private readonly dressingIds: ReadonlySet<string>;
+    /** The camp's terrain: which dressing burns (`dressingHasFire`). */
+    private readonly terrainId: PlotFacts['terrainId'];
+    /** Today's garden day, which the flowers wear (`flowerLook`): a restage brings a new one. */
+    private gardenDay: string | undefined;
     /**
      * The tinted petals materials (`dressFlowerModel`), one per source
      * material and colour, shared by every flower that wears it. The props
@@ -441,7 +491,7 @@ export class Camp3dProps {
     private readonly rockAxis = new THREE.Vector3();
     private readonly rockTurn = new THREE.Quaternion();
     /** The yard as these props stand it (the owner's pieces and the camp's dressing), and where it lies on the plot: `seatBounds` reads it. */
-    private readonly yardLayout: RoomLayout | null;
+    private yardLayout: RoomLayout | null = null;
     private readonly yardOrigin: PlotPoint;
     /** The flower models in the wind: each head about its pivot, a sprout about its feet (`CampFlowerSway`). */
     private readonly flowerSway = new CampFlowerSway();
@@ -469,68 +519,14 @@ export class Camp3dProps {
 
         // The camp's own pieces (the campfire) stand on the yard's grid
         // beside the owner's: the plot kept only those it made solid.
-        const dressing = facts.dressing ?? [];
-        const layout = facts.yard && dressing.length ? { ...facts.yard, placed: [...facts.yard.placed, ...dressing] } : facts.yard;
-        this.yardLayout = layout;
+        this.dressing = facts.dressing ?? [];
+        this.dressingIds = new Set(this.dressing.map(item => item.instanceId));
+        this.terrainId = facts.terrainId;
+        this.gardenDay = options.gardenDay;
         this.yardOrigin = facts.yardOrigin;
-        this.ownerYard = facts.yard;
-        this.dressingIds = new Set(dressing.map(item => item.instanceId));
-        const yard = layout ? camp3dYardPieces(layout, facts.yardOrigin, field, options) : [];
-        const burning = new Set<string>();
-        for (const { piece, flower, model, ground } of yard) {
-            // The dressing's campfire, and a placed row that burns as it does
-            // (`CAMP_3D_LIGHTS.campFirePieces`): on its model slot's middle,
-            // or the piece's own feet for a row with no slot.
-            if (dressingHasFire(facts.terrainId, piece.instanceId) || burnsAsCampFire(piece.furnitureId)) {
-                const at = model ? new THREE.Vector3(model.x, model.y, model.z) : new THREE.Vector3(piece.x, ground, piece.z);
-                const fire = new CampFire(at.setY(at.y + CAMP_3D.fire.baseLift), this.fires.length + 1);
-                this.fires.push(fire);
-                this.group.add(fire.group);
-                burning.add(piece.instanceId);
-            }
-            // Lit, as the sign, the pickups and the shipped models are: drawn
-            // at its picture's own brightness a placed piece stayed at noon
-            // all night (owner 2026-11-10, the wood stack).
-            // An animated strip plays as 2D plays it (gap 14), but a seed or a
-            // wilted bloom holds its frame (`FlowerLook.still`), as 2D holds it.
-            const strips = flower?.still ? undefined : this.strips;
-            const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, options.sheets), textures, alive, { lit: true, strips });
-            if (flower) this.dressFlower(mesh, flower);
-            this.pieceKinds.set(mesh, piece.kind);
-            mesh.userData['pieceKind'] = piece.kind;
-            if (piece.kind === 'card' || piece.kind === 'turnaround') {
-                liftCardNormals(mesh.geometry);
-                this.standCard(mesh);
-                this.cards.push(mesh);
-            }
-            this.pieces.push(mesh);
-            this.group.add(mesh);
-            if (model) {
-                this.swapIn(model.id, mesh, standing => {
-                    standing.position.set(model.x, model.y, model.z);
-                    standing.rotation.y = headingYaw(model.heading);
-                    if (flower) {
-                        standing.userData['flower'] = flower.stage;
-                        // The petals tinted, the head posed for a bud or a
-                        // wilt, one plant a cell (`dressFlowerModel`).
-                        const species = flowerSpeciesOf(piece.furnitureId);
-                        dressFlowerModel(standing, flower, species, model.cells, this.petalsMaterial);
-                        // In the camp's wind, seeded by the bed as the 2D bed is.
-                        this.flowerSway.add(standing, flower, species, piece.instanceId, model);
-                    }
-                }, undefined, true);
-            }
-        }
-
-        this.lamps = camp3dLampSources(yard, burning, options.defs);
-
-        for (const { piece } of yard) {
-            if (!('shadow' in piece) || !piece.shadow) continue;
-            const blob = piece.shadow;
-            const ground = field.heightAt(blob.x / field.worldPerPx, blob.z / field.worldPerPx);
-            // A piece on a heading off the quarter-turns turns its blob with it (doc 73).
-            this.fixedBlobs.push({ x: blob.x, y: ground + CAMP_3D.view.shadowLift, z: blob.z, w: blob.w, d: blob.d, yaw: blob.yaw });
-        }
+        this.setYard(facts.yard);
+        for (const plan of this.yardPlans()) this.buildStand(plan, false);
+        this.lamps = this.standingLamps();
 
         if (facts.house) {
             const at = camp3dHouseUpright(facts.house, field);
@@ -608,6 +604,212 @@ export class Camp3dProps {
     }
 
     /**
+     * The yard moved under the open view (doc 77 §2.2, A3): the garden's
+     * sync, or an editor's commit on every Lift and placement. Only what
+     * changed is built or taken down, by instance id: a piece whose key
+     * (`yardPlans`) is the same keeps its picture, model, blob, strip, sway,
+     * fire and lamp; a piece gone from the yard goes at once; a piece added,
+     * moved, turned or grown is built beside the one it replaces, held out
+     * of sight, and swapped for it only once its model has answered
+     * (`land`), so it never shows late nor flashes its 2D art. The house,
+     * the signs, the pickups and the dressing stay. Resolves once every
+     * piece this restage built has its answer (`settled`). Never rejects.
+     */
+    restage(facts: PlotFacts, gardenDay: string | undefined): Promise<void> {
+        if (this.disposed) return Promise.resolve();
+        this.gardenDay = gardenDay;
+        this.setYard(facts.yard);
+        const plans = this.yardPlans();
+        const ids = new Set(plans.map(plan => plan.entry.piece.instanceId));
+        let gone = false;
+        let fires = false;
+        for (const [id, stand] of this.pending) {
+            if (ids.has(id)) continue;
+            this.pending.delete(id);
+            this.takeDownStand(stand);
+        }
+        for (const [id, stand] of this.stands) {
+            if (ids.has(id)) continue;
+            this.stands.delete(id);
+            this.rocking.delete(id);
+            this.takeDownStand(stand);
+            gone = true;
+            fires ||= stand.fire !== null;
+        }
+        for (const plan of plans) {
+            const id = plan.entry.piece.instanceId;
+            const waiting = this.pending.get(id);
+            if (waiting?.key === plan.key) continue;
+            // A rebuild still waiting is overtaken: it never showed.
+            if (waiting) {
+                this.pending.delete(id);
+                this.takeDownStand(waiting);
+            }
+            if (this.stands.get(id)?.key !== plan.key) this.buildStand(plan, true);
+        }
+        if (gone) this.restood(fires);
+        return this.settled();
+    }
+
+    /** The yard these props stand: the owner's, and with it the camp's dressing (the plot kept only those it made solid). */
+    private setYard(yard: RoomLayout | null): void {
+        this.ownerYard = yard;
+        this.yardLayout = yard && this.dressing.length ? { ...yard, placed: [...yard.placed, ...this.dressing] } : yard;
+    }
+
+    /** The yard's pieces on the camp (`camp3dYardPieces`), each with whether it burns and its key. */
+    private yardPlans(): Camp3dYardPlan[] {
+        const layout = this.yardLayout;
+        if (!layout) return [];
+        const yard = camp3dYardPieces(layout, this.yardOrigin, this.field, { gardenDay: this.gardenDay, defs: this.options.defs });
+        return yard.map(entry => {
+            const burning = dressingHasFire(this.terrainId, entry.piece.instanceId) || burnsAsCampFire(entry.piece.furnitureId);
+            return { entry, burning, key: JSON.stringify([entry, burning]) };
+        });
+    }
+
+    /**
+     * Build one yard piece's stand. With `pending` (a restage's) it waits
+     * in `pending` for its model's answer and joins the yard then (`land`);
+     * otherwise (the props' first build) it stands at once, its placeholder
+     * held for its model as every first ask is.
+     */
+    private buildStand(plan: Camp3dYardPlan, pending: boolean): Camp3dYardStand {
+        const { entry: { piece, flower, model, ground }, burning } = plan;
+        const alive = () => !this.disposed;
+        // The dressing's campfire, and a placed row that burns as it does
+        // (`CAMP_3D_LIGHTS.campFirePieces`): on its model slot's middle,
+        // or the piece's own feet for a row with no slot.
+        let fire: CampFire | null = null;
+        if (burning) {
+            const at = model ? new THREE.Vector3(model.x, model.y, model.z) : new THREE.Vector3(piece.x, ground, piece.z);
+            fire = new CampFire(at.setY(at.y + CAMP_3D.fire.baseLift), ++this.fireSeed);
+            if (this.fireSettings) fire.applyGraphics(this.fireSettings);
+            if (this.fireTime) fire.setTimeOfDay(this.fireTime);
+            if (this.fireViewport) fire.setViewport(...this.fireViewport);
+        }
+        // Lit, as the sign, the pickups and the shipped models are: drawn
+        // at its picture's own brightness a placed piece stayed at noon
+        // all night (owner 2026-11-10, the wood stack).
+        // An animated strip plays as 2D plays it (gap 14), but a seed or a
+        // wilted bloom holds its frame (`FlowerLook.still`), as 2D holds it.
+        const strips = flower?.still ? undefined : this.strips;
+        const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, this.options.sheets), this.textures, alive, { lit: true, strips });
+        if (flower) this.dressFlower(mesh, flower);
+        this.pieceKinds.set(mesh, piece.kind);
+        mesh.userData['pieceKind'] = piece.kind;
+        if (piece.kind === 'card' || piece.kind === 'turnaround') {
+            liftCardNormals(mesh.geometry);
+            this.standCard(mesh);
+            this.cards.push(mesh);
+        }
+        this.pieces.push(mesh);
+        this.group.add(mesh);
+        // A piece on a heading off the quarter-turns turns its blob with it (doc 73).
+        const shadow = 'shadow' in piece ? piece.shadow : null;
+        const blob = shadow ? {
+            x: shadow.x, y: this.field.heightAt(shadow.x / this.field.worldPerPx, shadow.z / this.field.worldPerPx) + CAMP_3D.view.shadowLift,
+            z: shadow.z, w: shadow.w, d: shadow.d, yaw: shadow.yaw,
+        } : null;
+        const stand: Camp3dYardStand = { ...plan, id: piece.instanceId, mesh, blob, fire, model: null };
+        if (pending) {
+            this.pending.set(stand.id, stand);
+        } else {
+            this.stands.set(stand.id, stand);
+            if (fire) this.standFire(fire);
+        }
+        // The editor's looks reach a rebuilt piece under the same id.
+        if (this.litPiece === stand.id || this.fadedPieces.has(stand.id)) lookPiece(mesh, this.litPiece === stand.id, this.fadedPieces.has(stand.id));
+        if (!model) {
+            if (pending) this.land(stand);
+            return stand;
+        }
+        const asked = this.swapIn(model.id, mesh, standing => {
+            standing.position.set(model.x, model.y, model.z);
+            standing.rotation.y = headingYaw(model.heading);
+            stand.model = standing;
+            if (flower) {
+                standing.userData['flower'] = flower.stage;
+                // The petals tinted, the head posed for a bud or a
+                // wilt, one plant a cell (`dressFlowerModel`).
+                const species = flowerSpeciesOf(piece.furnitureId);
+                dressFlowerModel(standing, flower, species, model.cells, this.petalsMaterial);
+                // In the camp's wind, seeded by the bed as the 2D bed is.
+                this.flowerSway.add(standing, flower, species, piece.instanceId, model);
+            }
+        }, () => this.stands.get(stand.id) === stand || this.pending.get(stand.id) === stand, true);
+        if (pending) {
+            // `settled` waits for the swap itself, not only the answer.
+            const landed = asked.then(() => this.land(stand));
+            this.asking.add(landed);
+            void landed.finally(() => this.asking.delete(landed));
+        }
+        return stand;
+    }
+
+    /** A restage's stand, its model answered: it takes the place of the one it rebuilds, which goes in the same step. */
+    private land(stand: Camp3dYardStand): void {
+        if (this.disposed || this.pending.get(stand.id) !== stand) return;
+        this.pending.delete(stand.id);
+        const old = this.stands.get(stand.id);
+        if (old) this.takeDownStand(old);
+        // A rebuilt piece keeps its place in the save's order.
+        this.stands.set(stand.id, stand);
+        if (stand.fire) this.standFire(stand.fire);
+        this.showPiece(stand.id);
+        this.restood(stand.fire !== null || !!old?.fire);
+    }
+
+    private standFire(fire: CampFire): void {
+        this.fires.push(fire);
+        this.group.add(fire.group);
+    }
+
+    /** What stands moved: the blobs laid again, the lamps read again, and the scene told. */
+    private restood(fires: boolean): void {
+        this.standingCache = null;
+        this.lamps = this.standingLamps();
+        this.layBlobs();
+        this.options.restood?.({ fires });
+    }
+
+    /** The lamps of the pieces standing now, in the save's order (`camp3dLampSources`). */
+    private standingLamps(): Camp3dLampSource[] {
+        const stands = [...this.stands.values()];
+        return camp3dLampSources(stands.map(stand => stand.entry), new Set(stands.filter(stand => stand.burning).map(stand => stand.id)), this.options.defs);
+    }
+
+    /** Take a stand down whole: its model, its picture wherever it is, its fire. Its blob and lamp go with the next `restood`. */
+    private takeDownStand(stand: Camp3dYardStand): void {
+        const { mesh, fire, model } = stand;
+        if (model && this.models.has(model)) this.takeDown(model);
+        this.held.delete(mesh);
+        const kept = this.pictures.get(stand.id);
+        const at = kept ? kept.indexOf(mesh) : -1;
+        if (kept && at >= 0) {
+            kept.splice(at, 1);
+            if (kept.length === 0) this.pictures.delete(stand.id);
+        }
+        this.picturesShown.delete(mesh);
+        this.pieceKinds.delete(mesh);
+        // Freeing its material takes its strip out too (`Home3dStrips.add`).
+        this.takeDown(mesh);
+        if (fire) {
+            const index = this.fires.indexOf(fire);
+            if (index >= 0) this.fires.splice(index, 1);
+            fire.dispose();
+        }
+        this.standingCache = null;
+    }
+
+    /** Is this placeholder a restage's rebuild, not yet standing (`pending`)? */
+    private isPending(mesh: THREE.Object3D): boolean {
+        for (const stand of this.pending.values()) if (stand.mesh === mesh) return true;
+        return false;
+    }
+
+
+    /**
      * A lit standing card: the scene's rim on its picture's lit edge
      * (`rimCard`), lit as a round model beside it is and its picture
      * sampled crisp with its cut by coverage (`standingCard`), so it reads
@@ -625,6 +827,7 @@ export class Camp3dProps {
         if (this.disposed) return;
         const shadows = this.shadows;
         shadows.begin();
+        for (const { blob } of this.stands.values()) if (blob) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d, blob.yaw);
         for (const blob of this.fixedBlobs) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d, blob.yaw);
         for (const { post, blob } of this.lotSigns.values()) {
             if (post.parent) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d);
@@ -663,7 +866,8 @@ export class Camp3dProps {
             return typeof id === 'string' && !this.dressingIds.has(id) && isStandingKind(object.userData['pieceKind']) ? id : null;
         };
         for (const mesh of this.pieces) {
-            const id = owned(mesh);
+            // A rebuild waiting on its model is not drawn: the piece it replaces is.
+            const id = this.isPending(mesh) ? null : owned(mesh);
             if (id) standing.set(id, mesh);
         }
         for (const model of this.models) {
@@ -914,17 +1118,27 @@ export class Camp3dProps {
 
     /** Light the campfires for the video preset (Medium and up); true when a point light came or went. */
     applyFireGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): boolean {
+        this.fireSettings = settings;
         let changed = false;
         for (const fire of this.fires) changed = fire.applyGraphics(settings) || changed;
+        for (const { fire } of this.pending.values()) fire?.applyGraphics(settings);
         return changed;
     }
 
     setFireTime(time: CampTimeOfDay | CampTimeBlend): void {
-        for (const fire of this.fires) fire.setTimeOfDay(time);
+        this.fireTime = time;
+        for (const fire of this.allFires()) fire.setTimeOfDay(time);
     }
 
     setFireViewport(heightPx: number, fovDeg: number): void {
-        for (const fire of this.fires) fire.setViewport(heightPx, fovDeg);
+        this.fireViewport = [heightPx, fovDeg];
+        for (const fire of this.allFires()) fire.setViewport(heightPx, fovDeg);
+    }
+
+    /** The fires standing and those a restage's rebuilds carry. */
+    private allFires(): CampFire[] {
+        const waiting = [...this.pending.values()].flatMap(stand => (stand.fire ? [stand.fire] : []));
+        return waiting.length ? [...this.fires, ...waiting] : this.fires;
     }
 
     /** The fires' points and glow: not surfaces, so GTAO's normal pass must not see them. */
@@ -1013,6 +1227,8 @@ export class Camp3dProps {
         for (const placeholder of this.held) placeholder.traverse(visit);
         // A slot sign the 2D camp has not stood yet.
         for (const { post } of this.lotSigns.values()) if (!post.parent) post.traverse(visit);
+        // A rebuild's fire, out of the group until it lands.
+        for (const { fire } of this.pending.values()) fire?.group.traverse(visit);
     }
 
     /** Is the house's placeholder waiting out of the scene for its model? */
@@ -1030,14 +1246,16 @@ export class Camp3dProps {
             });
         }
         const pieceModels = [...this.models].filter(model => model.userData['yardPiece'] === true).length;
+        // A rebuild waiting on its model is not drawn yet.
+        const pieces = this.pieces.filter(mesh => !this.isPending(mesh));
         return {
-            pieces: this.pieces.length + pieceModels,
+            pieces: pieces.length + pieceModels,
             shadows: this.shadows.count,
             house: this.house !== null,
             sign: this.signMesh !== null,
             signLit: !!this.signMesh && !isUnlit(this.signMesh),
             lotSigns: this.standingLotSigns().length,
-            unlitPieces: this.pieces.filter(isUnlit).length,
+            unlitPieces: pieces.filter(isUnlit).length,
             houseHeld: this.houseHeld(),
             pickups: this.pickups.size,
             models: drawn.length,
@@ -1077,8 +1295,10 @@ export class Camp3dProps {
         this.pieceKinds.clear();
         this.rocking.clear();
         this.modelRest.clear();
-        for (const fire of this.fires) fire.dispose();
+        for (const fire of this.allFires()) fire.dispose();
         this.fires.length = 0;
+        this.stands.clear();
+        this.pending.clear();
         // A kept picture out of the group, and a faded house model's copies, are the props' own too.
         for (const meshes of this.pictures.values()) for (const mesh of meshes) if (!mesh.parent) disposeObject(mesh);
         this.pictures.clear();

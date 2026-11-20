@@ -1282,6 +1282,15 @@ describe('Camp3dScene — model slots (#3303, steps 5 and 6)', () => {
 });
 
 describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () => {
+    /** Every object the props tag with a flower stage (`dressFlower`, a flower's model). */
+    function stagedObjects(three: THREE.Scene): THREE.Object3D[] {
+        const out: THREE.Object3D[] = [];
+        three.getObjectByName('camp-3d-props')?.traverse(object => {
+            if (typeof object.userData['flower'] === 'string') out.push(object);
+        });
+        return out;
+    }
+
     /** The flower stages the props stand now, by the mesh tag `dressFlower` writes. */
     function stages(three: THREE.Scene): string[] {
         const out: string[] = [];
@@ -1294,11 +1303,16 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
 
     it('restages the props when the frame reports a new yard or day, without reopening', async () => {
         const seedling: PlacedItem = { ...item('flowers_town_1', 0, 0), state: { genes: '111', stage: 'seed', birthDay: DAY } };
-        const start: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [seedling] };
+        const stool = item(CARD.id, 4, 4);
+        const start: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [seedling, stool] };
         let garden = { yard: start, day: DAY };
         const { scene, three } = build({ yard: start, frame: () => ({ ...plotFrame(), garden }) });
         await run(scene, 2);
-        const first = three.getObjectByName('camp-3d-props');
+        const props = three.getObjectByName('camp-3d-props');
+        const house = three.getObjectByName('camp-3d-house');
+        const card = props?.getObjectByName(`home-3d-card:${stool.instanceId}`);
+        expect(house).toBeDefined();
+        expect(card).toBeDefined();
         expect(stages(three)).toEqual(['seed']);
         expect(three.getObjectByName('camp-3d-damp')).toBeUndefined();
 
@@ -1307,33 +1321,59 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
             ...start,
             placed: [
                 { ...seedling, state: { genes: '111', stage: 'sprout', wateredDay: DAY, birthDay: DAY } },
+                stool,
                 plantedFlower(item('flowers_town_1', 2, 0), DAY),
             ],
         };
         garden = { yard: grown, day: DAY };
         tick!(64);
-        // The old yard stays up, the new one hidden, until the new one's
-        // models have answered: never a frame without the house, nor with
-        // its 2D-art stand-in.
-        expect(first?.parent).not.toBeNull();
-        expect(first?.visible).toBe(true);
         await scene.propsSettled();
-        expect(three.getObjectByName('camp-3d-props')).not.toBe(first);
-        expect(first?.parent).toBeNull();
-        expect(three.getObjectByName('camp-3d-props')?.visible).toBe(true);
+        // Restaged per piece (doc 77 §2.2, A3): the same props, the house
+        // and the untouched card still the very objects they were.
+        expect(three.getObjectByName('camp-3d-props')).toBe(props);
+        expect(three.getObjectByName('camp-3d-house')).toBe(house);
+        expect(props?.getObjectByName(`home-3d-card:${stool.instanceId}`)).toBe(card);
         expect(stages(three)).toEqual(['bloom', 'sprout']);
-        expect(scene.counts().pieces).toBe(2);
+        expect(scene.counts().pieces).toBe(3);
         expect((three.getObjectByName('camp-3d-damp') as THREE.InstancedMesh).count).toBe(2);
 
         // The same yard again asks for nothing; the next day clears the damp marks.
-        const second = three.getObjectByName('camp-3d-props');
+        const sprout = [...stagedObjects(three)].find(object => object.userData['flower'] === 'sprout');
         tick!(80);
-        expect(three.getObjectByName('camp-3d-props')).toBe(second);
+        expect([...stagedObjects(three)].find(object => object.userData['flower'] === 'sprout')).toBe(sprout);
         garden = { yard: grown, day: '2026-11-03' };
         tick!(96);
         await scene.propsSettled();
-        expect(three.getObjectByName('camp-3d-props')).not.toBe(second);
         expect(three.getObjectByName('camp-3d-damp')).toBeUndefined();
+        // The watered sprout is drawn again (its look turned with the day); the card never was.
+        expect(props?.getObjectByName(`home-3d-card:${stool.instanceId}`)).toBe(card);
+        expect(three.getObjectByName('camp-3d-house')).toBe(house);
+        scene.dispose();
+    });
+
+    it('takes a removed piece down at once, and keeps the editor\'s highlight on a piece rebuilt under the same id', async () => {
+        const stool = item(CARD.id, 1, 1);
+        const other = item(CARD.id, 3, 3);
+        const start: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [stool, other] };
+        let garden = { yard: start, day: DAY };
+        const { scene, three } = build({ yard: start, frame: () => ({ ...plotFrame(), garden }) });
+        await run(scene, 2);
+        const props = three.getObjectByName('camp-3d-props')!;
+        const before = props.getObjectByName(`home-3d-card:${stool.instanceId}`) as THREE.Mesh;
+        const walk = (before.material as THREE.MeshLambertMaterial).color.clone();
+        scene.setHighlight(stool.instanceId);
+        // The stool moved a cell, and the other card lifted.
+        garden = { yard: { ...start, placed: [{ ...stool, x: 2 }] }, day: DAY };
+        tick!(64);
+        expect(props.getObjectByName(`home-3d-card:${other.instanceId}`)).toBeUndefined();
+        await scene.propsSettled();
+        const after = props.getObjectByName(`home-3d-card:${stool.instanceId}`) as THREE.Mesh;
+        expect(after).not.toBe(before);
+        expect(before.parent).toBeNull();
+        expect(after.position.x).toBeGreaterThan(before.position.x);
+        expect(scene.editorDrawn()!.highlighted).toBe(stool.instanceId);
+        expect((after.material as THREE.MeshLambertMaterial).color.r).toBeCloseTo(walk.r * HOME_3D.highlight.brighten, 6);
+        expect(scene.counts().pieces).toBe(1);
         scene.dispose();
     });
 });
