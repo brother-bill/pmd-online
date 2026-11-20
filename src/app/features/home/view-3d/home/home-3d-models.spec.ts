@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
-import { HOME_3D_MODEL_GRADE, home3dModelKey, home3dModelSpots, home3dStandModel } from './home-3d-models';
+import { HOME_3D_MODEL_GRADE, home3dModelKey, home3dModelSpots, home3dSeat, home3dStandModel, home3dTopCells } from './home-3d-models';
 import { home3dPiece, home3dPieces, home3dShell, type Home3dBox } from './home-3d-layout';
 import { Home3dRoom, home3dTurnKey, type Home3dModelSource } from './home-3d-room';
 
@@ -11,8 +13,8 @@ const ROOM: RoomLayout = { id: 'main', w: 8, h: 6, placed: [bed] };
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
-function build(): Home3dRoom {
-    return new Home3dRoom(home3dShell(ROOM), home3dPieces(ROOM), {
+function build(layout: RoomLayout = ROOM): Home3dRoom {
+    return new Home3dRoom(home3dShell(layout), home3dPieces(layout), {
         floor: { art: null, repeatY: 1 },
         wall: { art: null, repeatY: 1 },
         trim: 0,
@@ -99,6 +101,59 @@ describe('room furniture as 3D models', () => {
         const holder = home3dStandModel(model, spot);
         const width = new THREE.Box3().setFromObject(holder).getSize(new THREE.Vector3()).x;
         expect(width).toBeGreaterThan(spot.w * 0.6);
+    });
+
+    it('holds a table to crate height: pressed down first, so it keeps its footprint (owner 2026-11-20)', () => {
+        const table: PlacedItem = { instanceId: 'drift-1', furnitureId: 'driftwood_table', x: 1, y: 1, rot: 0, layer: 'object' };
+        const [spot] = home3dModelSpots({ ...ROOM, placed: [table] });
+        expect(spot.topH).toBeCloseTo(0.85 * HOME_3D.cellWorld);
+        // A long-legged model: as tall as it is wide.
+        const model = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+        const size = new THREE.Box3().setFromObject(home3dStandModel(model, spot)).getSize(new THREE.Vector3());
+        expect(size.y).toBeCloseTo(spot.topH!);
+        // Pressed to 0.7 and shrunk the rest of the way, not shrunk whole to half its footprint.
+        expect(size.x).toBeGreaterThan(spot.w * 0.6);
+        // A table already low is left as it is.
+        const low = new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 1), new THREE.MeshBasicMaterial());
+        const lowSize = new THREE.Box3().setFromObject(home3dStandModel(low, spot)).getSize(new THREE.Vector3());
+        expect(lowSize.x).toBeCloseTo(spot.w * 0.92);
+        expect(lowSize.y).toBeLessThan(spot.topH!);
+    });
+
+    it('names the taller tops, and bounds nothing that is not a table', () => {
+        expect(home3dTopCells(getFurnitureDef('kitchen_counter')!)).toBe(1);
+        expect(home3dTopCells(getFurnitureDef('driftwood_table')!)).toBe(0.85);
+        expect(home3dTopCells(getFurnitureDef('lamp')!)).toBeNull();
+        expect(home3dTopCells(getFurnitureDef('bookshelf')!)).toBeNull();
+    });
+
+    it('stands a surface piece as a small model on its host model\'s top', async () => {
+        const table: PlacedItem = { instanceId: 'drift-1', furnitureId: 'driftwood_table', x: 1, y: 1, rot: 0, layer: 'object' };
+        const candle: PlacedItem = { instanceId: 'candle-1', furnitureId: 'candle', x: 2, y: 1, rot: 0, layer: 'surface' };
+        const layout: RoomLayout = { ...ROOM, placed: [table, candle] };
+        const spots = home3dModelSpots(layout);
+        const spot = spots.find(s => s.instanceId === 'candle-1')!;
+        expect(spot.on).toBe('drift-1');
+        expect(spot.w).toBeLessThan(HOME_3D.cellWorld);
+        // With no host model it stands table high, never on the floor.
+        expect(home3dSeat(spot, null)).toEqual({ x: spot.x, y: 0.85 * HOME_3D.cellWorld, z: spot.z });
+        // A host model narrower than its footprint: the piece is pulled in over it, whole.
+        const narrow = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.3), new THREE.MeshBasicMaterial());
+        narrow.position.set(spot.x - 0.5, 0.2, spot.z);
+        narrow.updateMatrixWorld(true);
+        const seat = home3dSeat(spot, narrow);
+        expect(seat.y).toBeCloseTo(0.4);
+        expect(seat.x).toBeLessThanOrEqual(spot.x - 0.35 + 1e-6);
+        expect(seat.x).toBeGreaterThanOrEqual(spot.x - 0.65 - 1e-6);
+        const room = build(layout);
+        room.syncModels(spots, { load: () => Promise.resolve(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial())) });
+        await settle();
+        const holders = new Map<string, THREE.Object3D>();
+        room.group.traverse(node => { if (node.name.startsWith('home-3d-model:')) holders.set(node.name.slice('home-3d-model:'.length), node); });
+        const top = new THREE.Box3().setFromObject(holders.get('drift-1')!).max.y;
+        expect(top).toBeCloseTo(0.85 * HOME_3D.cellWorld);
+        expect(holders.get('candle-1')!.position.y).toBeCloseTo(top);
+        room.dispose();
     });
 
     it('keeps the picture when there is no model', async () => {

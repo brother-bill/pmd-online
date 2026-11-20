@@ -12036,8 +12036,158 @@
       "missingRoles": [
         "modeler"
       ],
-      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Table_Driftwood_Deep.None sprite, then image-to-model v3.1), from the prompt subject: rustic table with a thick pale gray weathered driftwood plank top on short dark wooden legs. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
-      "sha256": "667fa9994e6d56e25bca931265e144a51bae041bb0f563d16e6f0cf860a7d1a4"
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Table_Driftwood_Deep.None sprite, then image-to-model v3.1), from the prompt subject: very low wide driftwood coffee table: a thick weathered pale grey plank slab top resting on two very short stubby dark log feet; the table is three times as wide as it is tall (regenerated the same day with short feet: the first stood taller than a Pokémon). Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "7ab63703a9b2165a25bbecc3c128e99b364c74125ec315af151dec85d32f6801"
+    },
+    {
+      "path": "models/candle.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Candle_Brass.None sprite, then image-to-model v3.1), from the prompt subject: lit cream wax candle with a small orange flame standing in a brass chamberstick holder with a ring handle and a round dish base. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "549955a6a13a331e220d4a6a1b2bf99184be28d4bb4cacb95d1090ebf1b9452e"
+    },
+    {
+      "path": "models/vase.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Vase_Flowers.None sprite, then image-to-model v3.1), from the prompt subject: small round white porcelain vase with a blue pattern holding three pink flowers with green leaves. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "66efa9869620596bd061e408db1532fbceac1693c8d55d91c8b8ded10d1ef329"
+    },
+    {
+      "path": "models/teaset.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Tea_Set.None sprite, then image-to-model v3.1), from the prompt subject: tea set on a round wooden tray: a cream ceramic teapot with a loop handle beside two cream cups. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "cf4cb9fcdd4f02db6a1ef249791e857405d9a9e7754316649e77cf38e1c6d371"
+    },
+    {
+      "path": "models/cafe_bread_basket.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Cafe_Bread_Basket.None sprite, then image-to-model v3.1), from the prompt subject: round woven wicker basket piled with golden baguettes and bread rolls. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "1878340dce1978bbc379ccbe087c2c3407842c814f0e90fa6ce8572495690568"
+    },
+    {
+      "path": "models/cafe_cake_stand.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Cafe_Cake_Stand.None sprite, then image-to-model v3.1), from the prompt subject: two tier silver cake stand holding small cupcakes and pastries. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "2042d1680019db2b10df5fa9c2099771099f908fb72a90886e5bca93470965de"
+    },
+    {
+      "path": "models/cafe_coffee_machine.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Cafe_Coffee_Machine_Front.None sprite, then image-to-model v3.1), from the prompt subject: red retro espresso machine with a silver drip tray and a small coffee cup under the spout. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "080ec9beb9e97dcf5c737a5d32bc8ba21e2b98810deb9998c9f6b3cb7be9fbdf"
+    },
+    {
+      "path": "models/cafe_cup_stack.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Cafe_Cup_Stack.None sprite, then image-to-model v3.1), from the prompt subject: three small coffee cups on saucers stacked and arranged together: one red, one white, one cream. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "2e377b9a30d6fa9838f496a9cc04d173d646568097c270a54037a8f149cfe3b8"
+    },
+    {
+      "path": "models/crystal_geode.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Crystal_Geode.None sprite, then image-to-model v3.1), from the prompt subject: half of a grey rock geode cut open showing dark purple amethyst crystals inside, standing upright. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "2700cb15f86e4fe8f44f9a9f7d4d5e30438e004d892ba625755e635681d57d9b"
+    },
+    {
+      "path": "models/crystal_lamp.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Crystal_Lamp.None sprite, then image-to-model v3.1), from the prompt subject: cluster of tall pale blue ice crystals standing upright, softly glowing. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "3609753efbdfac23b0b643c65f37c9790787f2739ebe7ee575f693e682ccec4c"
+    },
+    {
+      "path": "models/crystal_vase.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Crystal_Vase.None sprite, then image-to-model v3.1), from the prompt subject: faceted purple amethyst crystal vase with a wide lip, empty. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "d386e5beaa35c54aa2219f9dacfbd3087d990b5f6f4765fd21c1ae01ffd33e4c"
+    },
+    {
+      "path": "models/extra_teapot.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Extra_Teapot.None sprite, then image-to-model v3.1), from the prompt subject: ornate silver teapot with gold trim, a curved spout and a gold lid knob. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "af2a9c6c71245ec8309e7eac7655cc69190fae83862f6e11b42120f3bd972ecb"
+    },
+    {
+      "path": "models/tech_console.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Tech_Console.None sprite, then image-to-model v3.1), from the prompt subject: grey retro home video game console box with one wired controller lying in front of it. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "a7741864d14dcfe61ea5873e5f39060f5e4a992bdc810f9aa6773c14317a640c"
+    },
+    {
+      "path": "models/tech_radio.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Tech_Radio_Front.None sprite, then image-to-model v3.1), from the prompt subject: red retro boombox radio with two round speakers and a carry handle. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "3d60d100b924a3bf93905a6496e242dbe5cb4367e72125131f70205665f57fad"
+    },
+    {
+      "path": "models/bouquet_vase.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Bouquet_Vase.None sprite, then image-to-model v3.1), from the prompt subject: terracotta clay jug vase holding a bouquet of red, white and yellow flowers. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "b7c3914a3a8ca4c8542cf5367d1cd0dccf3c601c9de27aa3603c2b8594957394"
+    },
+    {
+      "path": "models/bouquet_wrapped.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Bouquet_Wrapped.None sprite, then image-to-model v3.1), from the prompt subject: bouquet of mixed colorful flowers wrapped in tan paper tied at the stem, lying upright. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "85cbce7b6e952093342b3ce0fc2e4b2099f781a669f92a29febd01cc4052c398"
     },
     {
       "path": "models/bathtub.glb",
