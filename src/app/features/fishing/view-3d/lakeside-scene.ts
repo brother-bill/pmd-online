@@ -519,6 +519,8 @@ export class LakesideScene {
                 uFoam: { value: new THREE.Color() },
                 uShininess: { value: w.shininess },
                 uSpecular: { value: w.specular as number },
+                uSpecularFloor: { value: w.specularFresnelFloor },
+                uSpecularMax: { value: w.specularMax },
                 uRipple: { value: this.reducedMotion ? w.reducedMotionRippleStrength : w.rippleStrength },
                 uFogNear: { value: 60 },
                 uFogFar: { value: 190 },
@@ -1184,22 +1186,36 @@ export class LakesideScene {
      * hills behind. One material, tinted per palette (`farBank`), so the
      * whole bank turns violet at dusk and slate at night; the fog does the
      * rest. No textures out here — they would only crawl.
+     *
+     * All three stand on arcs round the leader (`farBankArc`), so the shore
+     * is one distance off in every direction the camera looks, and its fog
+     * is measured as the water's is, straight-line from the camera
+     * (`radialFog`): the haze is the same on both halves of the frame.
      */
     private buildFarBank(): void {
         const rand = mulberry32(F.sceneryScatterSeed + 2);
         const a = F.art;
         const mat = new THREE.MeshLambertMaterial({ color: color(F.palettes.day.farBank), flatShading: true });
+        radialFog(mat);
         this.farBankMaterial = mat;
+        const [cx, , cz] = F.leaderAnchor;
+        const at = new THREE.Vector3();
 
-        const bank = new THREE.PlaneGeometry(420, 60, 60, 6);
+        // Ring segments run round the arc, rings run outwards: 60 units deep.
+        const half = a.farBankHalfArc;
+        const bank = new THREE.RingGeometry(a.farShoreRadius, a.farShoreRadius + 60, 96, 6, Math.PI / 2 - half, 2 * half);
         bank.rotateX(-Math.PI / 2);
-        bank.translate(0, 0, a.farShoreZ - 30);
+        bank.translate(cx, 0, cz);
         const pos = bank.attributes['position'] as THREE.BufferAttribute;
         for (let i = 0; i < pos.count; i++) {
-            const x = pos.getX(i);
-            const back = a.farShoreZ - pos.getZ(i);
-            pos.setY(i, -0.6 + Math.min(back, 12) * 0.22 + 0.6 * Math.sin(x * 0.11) + rand() * 0.5);
+            const dx = pos.getX(i) - cx;
+            const dz = pos.getZ(i) - cz;
+            const back = Math.hypot(dx, dz) - a.farShoreRadius;
+            // The swell along the crest, by distance round the arc (as it was along x).
+            const along = Math.atan2(dx, -dz) * a.farShoreRadius;
+            pos.setY(i, -0.6 + Math.min(back, 12) * 0.22 + 0.6 * Math.sin(along * 0.11) + rand() * 0.5);
         }
+        bank.deleteAttribute('normal');
         bank.computeVertexNormals();
         this.scene.add(new THREE.Mesh(bank, mat));
 
@@ -1207,25 +1223,62 @@ export class LakesideScene {
         const trees = new THREE.InstancedMesh(treeGeo, mat, a.farTreeCount);
         const m = new THREE.Matrix4();
         const q = new THREE.Quaternion();
-        const at = new THREE.Vector3();
         const scale = new THREE.Vector3();
         for (let i = 0; i < a.farTreeCount; i++) {
-            const x = (i / a.farTreeCount - 0.5) * 360 + (rand() - 0.5) * 4;
-            const z = a.farShoreZ - 4 - rand() * 12;
+            const angle = farBankArc(i / a.farTreeCount, half) + (rand() - 0.5) * (4 / a.farShoreRadius);
+            const r = a.farShoreRadius + 4 + rand() * 12;
             const s = 0.7 + rand() * 0.9;
             scale.set(s, s * (0.8 + rand() * 0.6), s);
-            m.compose(at.set(x, 1.4 + 3 * scale.y, z), q, scale);
+            arcPoint(angle, r, at);
+            m.compose(at.set(at.x, 1.4 + 3 * scale.y, at.z), q, scale);
             trees.setMatrixAt(i, m);
         }
         this.scene.add(trees);
 
+        const [nearHill, farHill] = a.farHillRadius;
         for (let i = 0; i < F.hillCount; i++) {
             const r = 25 + rand() * 30;
             const hill = new THREE.Mesh(new THREE.ConeGeometry(r, 14 + rand() * 24, 7), mat);
-            hill.position.set(-200 + i * 30 + rand() * 12, 2, -125 - rand() * 35);
+            const angle = farBankArc((i + rand() * 0.4) / F.hillCount, half);
+            arcPoint(angle, nearHill + rand() * (farHill - nearHill), at);
+            hill.position.set(at.x, 2, at.z);
             this.scene.add(hill);
         }
     }
+}
+
+/**
+ * Where `share` (0..1, left to right) of the way round the far bank's arc
+ * is, as an angle off straight out over the lake (-z): -`half` at the left
+ * end, +`half` at the right.
+ */
+export function farBankArc(share: number, half: number): number {
+    return (share * 2 - 1) * half;
+}
+
+/** The point `r` world units off the leader at `angle` off straight out (-z), +x to the right. */
+export function arcPoint(angle: number, r: number, out: THREE.Vector3): THREE.Vector3 {
+    const [cx, , cz] = F.leaderAnchor;
+    return out.set(cx + r * Math.sin(angle), 0, cz - r * Math.cos(angle));
+}
+
+/**
+ * Fog `material` by its straight-line distance from the camera, as the
+ * water's shader does, instead of three's view depth (`-mvPosition.z`).
+ * View depth is shorter than the distance off the frame's centre line, so a
+ * bank at one distance would clear towards both edges and stop matching the
+ * water fogged in front of it.
+ */
+function radialFog(material: THREE.Material): void {
+    const before = material.onBeforeCompile.bind(material);
+    material.onBeforeCompile = (shader, renderer) => {
+        before(shader, renderer);
+        shader.vertexShader = shader.vertexShader.replace(
+            '#include <fog_vertex>',
+            '#ifdef USE_FOG\n\tvFogDepth = length( mvPosition.xyz );\n#endif',
+        );
+    };
+    material.customProgramCacheKey = () => 'lake-radial-fog';
 }
 
 /** Two or more non-indexed cards as one geometry: a reed clump is one draw. */
