@@ -321,7 +321,6 @@ export class Home3dViewComponent {
     private readonly editor = inject(HomeEditorStore);
     private readonly scenes = inject(SceneService);
     private readonly park = new PhaserLoopPark();
-    private restoreCanvas = (): void => undefined;
     private readonly overlay = inject(Home3dOverlayService);
     private readonly bindings = inject(InputBindingsService);
     private readonly sheets = inject(SheetLoaderService);
@@ -731,15 +730,9 @@ export class Home3dViewComponent {
         if (!this.scene) return false;
         // In both modes Phaser steps headless (residents keep moving) behind
         // a hidden canvas: two WebGL renderers drawing every frame is what
-        // a phone cannot afford.
-        const game = this.scenes.getCurrentScene()?.game;
-        this.park.simulate(game);
-        const phaserCanvas = game?.canvas;
-        if (phaserCanvas) {
-            const visibility = phaserCanvas.style.visibility;
-            phaserCanvas.style.visibility = 'hidden';
-            this.restoreCanvas = () => { phaserCanvas.style.visibility = visibility; };
-        }
+        // a phone cannot afford. The park shows the canvas again on
+        // Phaser's first drawn frame, never the stale one.
+        this.park.simulate(this.scenes.getCurrentScene()?.game, { hideCanvas: true });
         return true;
     }
 
@@ -849,8 +842,6 @@ export class Home3dViewComponent {
 
     private releasePhaser(): void {
         this.park.wake();
-        this.restoreCanvas();
-        this.restoreCanvas = () => undefined;
     }
 
     /** Keys, buttons and gestures for this mode's camera; walk mode's pointer means nothing to the editor. */
