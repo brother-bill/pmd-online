@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DeferBlockBehavior, DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/testing';
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
