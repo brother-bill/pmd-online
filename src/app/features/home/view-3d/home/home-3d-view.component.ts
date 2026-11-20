@@ -50,7 +50,16 @@ import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
 import { home3dFurnitureArt, home3dHouseArt, home3dLotSignArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
 import type { Home3dCursorState } from './home-3d-cursor';
-import { home3dClientBox, home3dEditorCursorState, home3dEditorHighlight, home3dEditorNamedPiece, home3dEditorToolbarAnchor, home3dPieceList, home3dScreenBox } from './home-3d-editor-surface';
+import {
+    home3dClientBox,
+    home3dEditorCursorState,
+    home3dEditorHighlight,
+    home3dEditorNamedPiece,
+    home3dEditorToolbarAnchor,
+    home3dEditorToolbarSubject,
+    home3dPieceList,
+    home3dScreenBox,
+} from './home-3d-editor-surface';
 import { home3dFrameDistance, home3dVisibleHalfWidth } from './home-3d-frame';
 import {
     HOME_3D_CAMERA_COMMANDS,
@@ -521,6 +530,8 @@ export class Home3dViewComponent {
 
     /** Where the piece toolbar stands: its piece's corners, world units (`home3dEditorToolbarAnchor`); null with no bar. */
     private readonly toolbarCorners = computed(() => this.walk() ? null : home3dEditorToolbarAnchor(this.editor, this.toolbar.mode()));
+    /** The placed piece the bar is for, measured as drawn (`home3dEditorToolbarSubject`); null carrying or with no bar. */
+    private readonly toolbarSubject = computed(() => this.walk() ? null : home3dEditorToolbarSubject(this.editor, this.toolbar.mode()));
 
     private readonly lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
     private scene: Home3dScene | null = null;
@@ -1056,18 +1067,23 @@ export class Home3dViewComponent {
     }
 
     /**
-     * The piece toolbar's anchor: its piece's box on screen, every corner
-     * projected as the name chip's top is (`home3dScreenBox`), in CLIENT px
-     * (the bar is drawn outside this view). The service keeps it only when
-     * it moves, so a still camera costs nothing.
+     * The piece toolbar's anchor: its piece's box on screen, in CLIENT px
+     * (the bar is drawn outside this view). A placed piece is measured as
+     * it is drawn this frame (`Home3dScene.pieceScreenBox`: its model's own
+     * vertices, so the bar stands on the model's real top, not its
+     * picture's nominal height); the ghost, or a piece not drawn yet, by
+     * its corners (`home3dScreenBox`). The service keeps it only when it
+     * moves, so a still camera costs nothing.
      */
     private updateToolbarAnchor(): void {
         const corners = this.toolbarCorners();
+        const subject = this.toolbarSubject();
         const scene = this.scene;
         const canvas = this.canvas().nativeElement;
         const w = canvas.clientWidth;
         const h = canvas.clientHeight;
-        const box = corners && scene ? home3dScreenBox(corners, point => scene.toCanvas(point, w, h)) : null;
+        const drawn = subject && scene ? scene.pieceScreenBox(subject, w, h) : null;
+        const box = drawn ?? (corners && scene ? home3dScreenBox(corners, point => scene.toCanvas(point, w, h)) : null);
         if (!box) return this.toolbar.setAnchor(null);
         const rect = canvas.getBoundingClientRect();
         // Canvas px to client px: the surface's zoom is the rect over the layout box.
