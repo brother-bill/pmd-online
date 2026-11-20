@@ -1208,11 +1208,11 @@ describe('LakesideScene — on a ThreeStage, under Settings → Video', () => {
         try {
             await lake.modelsSettled();
             const low = lake.graphicsState();
-            // Low's tier, and only shipped rows asked for: the lake's own wait for their upload.
+            // Low's tier, and only shipped rows asked for: the lake's own set shipped on 2026-11-20, the jetty always stands.
             expect(low.models.tier).toBe('phone');
             expect(urls.length).toBeGreaterThan(0);
             expect(urls.every(url => url.endsWith('.phone.glb'))).toBe(true);
-            expect(urls.some(url => url.includes('/models/lake_'))).toBe(false);
+            expect(urls.some(url => url.includes('/models/lake_jetty.'))).toBe(true);
             for (const slot of ['scenery_conifer_a', 'bench', 'crate', 'barrel', 'iron_lantern']) {
                 expect(urls.some(url => url.includes(`/models/${slot}.`)), slot).toBe(true);
             }
