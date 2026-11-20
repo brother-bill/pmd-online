@@ -16,10 +16,11 @@ import {
     type SceneLine,
 } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
-import type { Act2SquareContext } from './act2-square-cutscenes';
+import { CHIME_POST_STATION, type Act2SquareContext } from './act2-square-cutscenes';
 import { stageInPainting } from './act2-shore-cutscenes';
-import { ACT3_SQUARE_CAST, nibNameplate } from './act3-square-cutscenes';
+import { ACT3_SQUARE_CAST, nibNameplate, type Act3SquareContext } from './act3-square-cutscenes';
 
+// stage-audit: features/town/scenes/hub-world/worst-oath-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/grief-talk-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/charizard-goes-cutscene.spec.ts
 
@@ -30,8 +31,10 @@ import { ACT3_SQUARE_CAST, nibNameplate } from './act3-square-cutscenes';
  *
  * - A3-4b "Return to sender": the stash goes home, a montage over the pond
  *   in the morning (the return jobs are not board missions yet, §14.1).
- * - A3-4c "The worst oath": Team Rascal at the guild desk (the guild station
- *   plays it, `openGuildStation`).
+ * - A3-4c "The worst oath": Team Rascal in a row in front of the guild
+ *   desk, facing Ampharos (the guild station plays it, `openGuildStation`);
+ *   the post's Zangoose steps away from the counter for it
+ *   (`WORST_OATH_STAGING`).
  * - A3-4e "The grief talk": that night, the pair sitting on the square's
  *   hill under a night grade, backs to the camera (no plot set at night);
  *   the lead-in reads `yveltal-question` (`GRIEF_STAGING`).
@@ -232,15 +235,105 @@ export async function playReturnToSender(ctx: Act2SquareContext, opts: { nibName
     }
 }
 
-/** A3-4c: Team Rascal take the lamp oath at the guild desk; the tail lamp flickers. */
-export async function playWorstOath(ctx: Act2SquareContext, opts: { nibName: string; rascalReport: 'report' | 'let' | null }): Promise<void> {
+/** A mark `{ dx, dy }` from an origin point (world px). */
+const markFrom = (origin: StagePoint, mark: { dx: number; dy: number }): StagePoint => ({ x: origin.x + mark.dx, y: origin.y + mark.dy });
+
+/** The guild desk's station key: Ampharos behind it (`stationNpcAt('guild')`). */
+export const GUILD_DESK_STATION = 'guild';
+
+/**
+ * A3-4c's marks, from the guild desk's NPC (world px): Team Rascal in a row
+ * on the square in front of the counter, Sableye (who answers Ampharos) in
+ * the middle, Nib floating a head higher than the walkers. Magnemite stands
+ * at the row's end, and only when the save reported them (`rascal-report`):
+ * it is the one who reads the terms. Each faces Ampharos.
+ */
+export const WORST_OATH_STAGING = {
+    zangoose: { dx: -36, dy: 30 },
+    sableye: { dx: -12, dy: 30 },
+    nib: { dx: 12, dy: 14 },
+    magnemite: { dx: 36, dy: 30 },
+    /** The camera sits between the desk and the row. */
+    camera: { dx: 0, dy: 16 },
+} as const satisfies Record<string, { dx: number; dy: number }>;
+
+/**
+ * The glyph each block of A3-4c opens with, and who it is over. `words`'
+ * is Ampharos's "!" as he starts the oath (over the desk's own NPC).
+ */
+export const WORST_OATH_GLYPHS = {
+    /** Standing in a row, pleased with themselves. */
+    open: { over: 'sableye', glyph: '♪' },
+    words: { over: 'ampharos', glyph: '!' },
+    /** BZZT: the terms. */
+    report: { over: 'magnemite', glyph: '!' },
+} as const satisfies Record<'open' | 'words' | 'report', { over: string; glyph: string }>;
+
+/** Who A3-4c speaks with a portrait (the narrator has none). */
+export const WORST_OATH_DEX_NOS = [
+    ...new Set([ACT3_NORTH_CAST.ampharos, ACT3_NORTH_CAST.sableye, ACT3_NORTH_CAST.zangoose, ACT3_NORTH_CAST.nib, ACT3_NORTH_CAST.magnemite].map(member => member.dexNo)),
+];
+
+/** What A3-4c loads before it plays (`openGuildStation` passes it): Team Rascal, who stand and turn and never walk. */
+export const WORST_OATH_ANIMATIONS: CutsceneAnimationDecl = [
+    ACT3_NORTH_CAST.sableye,
+    ACT3_NORTH_CAST.zangoose,
+    ACT3_NORTH_CAST.nib,
+    ACT3_NORTH_CAST.magnemite,
+].map(member => ({ species: member.species, animations: HUB_STATION_ANIMATIONS }));
+
+/**
+ * A3-4c: Team Rascal take the lamp oath at the guild desk; the tail lamp
+ * flickers. The four are spawned in a row in front of the desk facing
+ * Ampharos, and the post's Zangoose station NPC is hidden while its twin
+ * stands here (shown again in `finally`, as `playEmptyPost` does). Nobody
+ * walks, so reduced motion changes only the pan. A desk the map does not
+ * have leaves the lines to play over the square as before.
+ */
+export async function playWorstOath(ctx: Act3SquareContext, opts: { nibName: string; rascalReport: 'report' | 'let' | null }): Promise<void> {
+    const { stage, director } = ctx;
     const say = linesFor(ctx, opts.nibName);
     const L = ACT3_NORTH_LINES.oath;
+    const desk = ctx.npcAt(GUILD_DESK_STATION);
+    const reported = opts.rascalReport === 'report';
+    const cast: Partial<Record<'sableye' | 'zangoose' | 'nib' | 'magnemite', StageActor>> = {};
+    const glyph = async (block: keyof typeof WORST_OATH_GLYPHS): Promise<void> => {
+        const { over, glyph: mark } = WORST_OATH_GLYPHS[block];
+        const target = over === 'ampharos' ? desk : cast[over]?.sprite;
+        if (target) await director.emote(target, mark, 700);
+    };
     try {
+        ctx.setStationNpcVisible(CHIME_POST_STATION, false);
+        if (desk) {
+            const S = WORST_OATH_STAGING;
+            const members = ['zangoose', 'sableye', 'nib', ...(reported ? (['magnemite'] as const) : [])] as const;
+            // Each is recorded as it lands, so a spawn that fails cannot strand the others past `finally`.
+            await Promise.all(
+                members.map(async key => {
+                    const actor = await stage.spawn(ACT3_NORTH_CAST[key].species, markFrom(desk, S[key]), {
+                        facing: 'up',
+                        depth: key === 'nib' ? 41 : 40,
+                        // A Shuppet floats: through the counter's edge, not round it (`StageFooting`).
+                        ...(key === 'nib' ? { footing: 'air' as const } : {}),
+                    });
+                    if (!actor) return;
+                    actor.faceToward(desk);
+                    cast[key] = actor;
+                }),
+            );
+            await director.panTo(markFrom(desk, S.camera), ctx.reducedMotion() ? 0 : 600);
+        }
+        await glyph('open');
         await ctx.say(say(L.open));
+        await glyph('words');
         await ctx.say(say(L.words));
-        if (opts.rascalReport === 'report') await ctx.say(say(L.report));
+        if (reported) {
+            await glyph('report');
+            await ctx.say(say(L.report));
+        }
     } finally {
+        for (const actor of Object.values(cast)) stage.remove(actor);
+        ctx.setStationNpcVisible(CHIME_POST_STATION, true);
         ctx.restoreCamera();
     }
 }
@@ -269,8 +362,6 @@ export const GRIEF_GLYPHS = {
 export function griefTalkAnimations(script: StoryScript): CutsceneAnimationDecl {
     return [script.cast.hero.species, script.cast.partner.species].map(species => ({ species, animations: HUB_STATION_ANIMATIONS }));
 }
-
-const markFrom = (origin: StagePoint, mark: { dx: number; dy: number }): StagePoint => ({ x: origin.x + mark.dx, y: origin.y + mark.dy });
 
 /**
  * A3-4e: two sitting, backs to the camera, at night. A cut to the square's
