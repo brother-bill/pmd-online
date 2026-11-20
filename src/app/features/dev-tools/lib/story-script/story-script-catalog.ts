@@ -2073,11 +2073,16 @@ const ACT4: ScriptSection = {
             where: 'The square, the game day after the festival (A4-4b, trimmable; the real-time wait). Opens the Chasm on the map road.',
             beatId: 'act4.walk',
             entries: [
+                stage('The walker hides; the hero and the Partner stand where they stood. The keepers stand in at their stations, Whiscash waits by the Old Well.'),
                 ...t4(A4.walk.open),
+                stage('The pair walks across the square to the well, the camera with them, then on the well.'),
                 ...t4(A4.walk.well),
-                when('faraway-ember = take', t4(A4.walk.ember)),
+                when('faraway-ember = take', [stage("The Partner steps to the well's rope post; from here on the cracked bell hangs there."), ...t4(A4.walk.ember)]),
+                stage('The camera follows the pair down the road to the gate. The rest of the town lines it; each keeper and each of the town turns to the pair and reacts as their line plays.'),
                 ...t4(A4.walk.town),
+                stage('The pair steps into the gate.'),
                 ...t4(A4.walk.gate),
+                stage('They fade, and the screen fades to black.'),
             ],
         },
         {
