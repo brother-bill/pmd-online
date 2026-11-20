@@ -292,7 +292,7 @@ const SCENE_KEYS = {
                  oldest line does not re-announce the ones still on show. -->
             <div class="log" role="log" aria-live="polite" [attr.aria-label]="t('story.fishing.ui.log')">
                 @for (line of logLines(); track line.id) {
-                    <p class="log-line">{{ line.text }}</p>
+                    <p class="log-line pmd-hud-panel">{{ line.text }}</p>
                 }
             </div>
             <!-- The one time-critical moment, said at once (§3.4). -->
@@ -304,7 +304,7 @@ const SCENE_KEYS = {
                      game itself, so they move under reduced motion too; only
                      the fish's wiggle stops. -->
                 <div
-                    class="reel"
+                    class="reel pmd-hud-panel"
                     role="group"
                     [class.reel--still]="reduceMotion()"
                     [attr.aria-label]="t('story.fishing.ui.lake.reel.label')"
@@ -346,7 +346,7 @@ const SCENE_KEYS = {
                 </div>
             }
             @if (result(); as result) {
-                <div class="result" [attr.data-phase]="phase()">
+                <div class="result pmd-hud-panel" [attr.data-phase]="phase()">
                     <p class="result-head">
                         <span aria-hidden="true">{{ result.glyph }}</span>
                         {{ t(result.key) }}
@@ -373,7 +373,7 @@ const SCENE_KEYS = {
             <button
                 #actionButton
                 type="button"
-                libGameBtn class="lake-action"
+                libGameBtn variant="secondary" class="lake-action pmd-hud-btn"
                 [class.lake-action--reel]="action() === 'reel'"
                 [attr.aria-disabled]="actionIdle() ? 'true' : null"
                 [attr.aria-pressed]="action() === 'reel' ? (holding() ? 'true' : 'false') : null"
@@ -390,20 +390,23 @@ const SCENE_KEYS = {
                  camp says it. The line's region is always in the DOM, so it
                  is announced as it appears; its button sits outside it, so
                  the button is not read twice. -->
-            <div class="graphics-notice" [class.shown]="stepDownNotice() !== null">
+            <div class="graphics-notice pmd-hud-panel" [class.shown]="stepDownNotice() !== null">
                 <p role="status" class="graphics-notice-text">{{ stepDownText() }}</p>
                 @if (stepDownNotice() !== null) {
-                    <button type="button" libGameBtn variant="secondary" class="stage-button" (click)="dismissStepDown()">
+                    <button type="button" libGameBtn variant="secondary" class="stage-button pmd-hud-btn" (click)="dismissStepDown()">
                         {{ t('story.settings.video.stepDown.dismiss') }}
                     </button>
                 }
             </div>
             @if (interrupted()) {
+                <!-- A scrim over the dead scene, and the pond's HUD card on it. -->
                 <div class="interrupted" role="alert">
-                    <p class="interrupted-text">{{ t('story.fishing.ui.lake.interrupted') }}</p>
-                    <button type="button" libGameBtn variant="secondary" class="action" (click)="leave.emit()">
-                        {{ t('story.fishing.ui.leave') }}
-                    </button>
+                    <div class="interrupted-card pmd-hud-panel">
+                        <p class="interrupted-text">{{ t('story.fishing.ui.lake.interrupted') }}</p>
+                        <button type="button" libGameBtn variant="secondary" class="stage-button pmd-hud-btn" (click)="leave.emit()">
+                            {{ t('story.fishing.ui.leave') }}
+                        </button>
+                    </div>
                 </div>
             }
         </div>
@@ -412,7 +415,15 @@ const SCENE_KEYS = {
         `
             /* Screen space: this lives in the pond's zoomed overlay, so
                lengths are real authored px and text sizes are explicit, with
-               an explicit unitless line-height (the zoom re-rounds normal). */
+               an explicit unitless line-height (the zoom re-rounds normal).
+               Look (owner 2026-11-20, as the pond's bar): every card drawn
+               over the lake (the log lines, the reel, the result, the step
+               down notice, the interrupted card) wears .pmd-hud-panel, and
+               every button .pmd-hud-btn's resting tokens (styles.scss), so
+               the pond reads as one HUD in the game font. Those classes own
+               the fill, the frame, the radius and the text colour; the rules
+               here are layout and size only. Focus, hover, held (the reel's
+               aria-pressed) and disabled are ngx-ui's. */
             :host {
                 display: flex;
                 flex-direction: column;
@@ -447,8 +458,13 @@ const SCENE_KEYS = {
                 height: 100%;
                 touch-action: none;
             }
-            /* The global ring (styles.scss) never draws on a canvas, so the
-               scene draws its own, on :focus so the pad sees it too. */
+            /* The canvas still takes focus (tabindex 0: the strike and Enter
+               act while it holds focus, and a screen reader lands on the
+               scene to hear its name), and the global ring (ngx-ui's
+               game-focus-ring, styles.scss) never draws on a canvas: its
+               inset ring would paint under the drawn pixels. So the scene
+               draws its own, on :focus so the pad sees it too. The one
+               interaction rule left here (lib-allowlist.mjs). */
             canvas.lake-canvas:focus {
                 outline: 2px solid var(--pmd-gold, #ffd54a);
                 outline-offset: -2px;
@@ -490,12 +506,6 @@ const SCENE_KEYS = {
                 align-items: center;
                 gap: 8px;
                 padding: 6px 10px;
-                background: rgba(8, 14, 28, 0.92);
-                /* A colour, not --pmd-menu-border (a border-IMAGE value, which
-                   makes a border shorthand invalid). White at 0.5 over this
-                   panel's rgba(8, 14, 28, 0.92) is >= 4.4:1 (1.4.11);
-                   --hud-panel-border, at 0.28, is only 2.4:1. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
             }
             .graphics-notice.shown {
                 display: flex;
@@ -505,16 +515,25 @@ const SCENE_KEYS = {
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
+            /* The scrim is the HUD's translucent panel colour; the card on
+               it is .pmd-hud-panel. */
             .interrupted {
                 position: absolute;
                 inset: 0;
                 display: flex;
-                flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                gap: 8px;
                 padding: 8px;
-                background: rgba(8, 14, 28, 0.88);
+                background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
+            }
+            .interrupted-card {
+                max-width: min(360px, 90%);
+                box-sizing: border-box;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 8px;
+                padding: 10px 14px;
                 text-align: center;
             }
             .interrupted-text {
@@ -535,7 +554,6 @@ const SCENE_KEYS = {
             .log-line {
                 margin: 0;
                 padding: 2px 6px;
-                background: rgba(8, 14, 28, 0.72);
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
@@ -555,8 +573,6 @@ const SCENE_KEYS = {
                 transform: translateX(-50%);
                 max-width: 80%;
                 padding: 6px 10px;
-                background: rgba(8, 14, 28, 0.85);
-                border: 1px solid rgba(255, 255, 255, 0.5);
                 text-align: center;
             }
             .result-head,
@@ -575,9 +591,6 @@ const SCENE_KEYS = {
                 bottom: 8px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 padding: 6px 16px;
-            }
-            .lake-action[aria-disabled='true'] {
-                opacity: 0.6;
             }
             /* The reel's hold surface: over the scene, under every control. */
             .hold-layer {
@@ -604,10 +617,6 @@ const SCENE_KEYS = {
                 align-items: center;
                 gap: 4px;
                 padding: 6px 8px;
-                background: rgba(8, 14, 28, 0.82);
-                /* White at 0.5 over this panel is >= 4.4:1 (1.4.11), as the graphics notice. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                border-radius: 8px;
                 touch-action: none;
                 -webkit-user-select: none;
                 user-select: none;
@@ -629,11 +638,14 @@ const SCENE_KEYS = {
             .reel-prompt {
                 font-size: calc(9px * var(--ui-font-scale, 1));
             }
+            /* Off the fish: the HUD's caution; on it: its clear-to-go. Never
+               colour alone: the glyph (open or filled dot) and the words say
+               it too (1.4.1). */
             .reel-state {
-                color: #ffb4a8;
+                color: var(--pmd-warn);
             }
             .reel-state--on {
-                color: #a8f0a0;
+                color: var(--pmd-ok);
             }
             .reel-body {
                 flex: 1 1 auto;
@@ -643,32 +655,34 @@ const SCENE_KEYS = {
                 align-self: stretch;
                 justify-content: center;
             }
-            /* The water column (FriendSlop: a deep blue bar with depth lines). */
+            /* The water column (FriendSlop: a deep blue bar with depth lines),
+               framed in the HUD's ring colour, 3:1 or better on the panel. */
             .reel-column {
                 position: relative;
                 width: 52px;
-                border-radius: 8px;
-                border: 2px solid rgb(110, 170, 220);
+                border-radius: 6px;
+                border: 2px solid var(--dhud-frame, rgba(168, 192, 255, 0.55));
                 background:
                     repeating-linear-gradient(to top, transparent 0 calc(12.5% - 1px), rgba(255, 255, 255, 0.08) calc(12.5% - 1px) 12.5%),
                     linear-gradient(to top, rgb(10, 36, 64), rgb(22, 74, 118));
                 overflow: hidden;
             }
-            /* The catch band: bright with a solid edge while on the fish,
-               dim with a dashed one while off it (the state line says it in
-               words too, 1.4.1). */
+            /* The catch band: the HUD's green (its HP-ok meter), bright with
+               a solid edge while on the fish, dim with a dashed one in the
+               dim text colour while off it (the state line says it in words
+               too, 1.4.1). */
             .reel-band {
                 position: absolute;
                 left: 3px;
                 right: 3px;
                 box-sizing: border-box;
-                border-radius: 6px;
-                background: rgba(115, 255, 90, 0.3);
-                border: 2px dashed rgba(170, 255, 160, 0.75);
+                border-radius: 4px;
+                background: rgba(79, 209, 107, 0.28);
+                border: 2px dashed var(--dhud-text-dim, #c6d0e8);
             }
             .reel-band--on {
-                background: rgba(115, 255, 90, 0.6);
-                border: 2px solid #d4ff3a;
+                background: rgba(79, 209, 107, 0.6);
+                border: 2px solid var(--dhud-hp-ok, #4fd16b);
             }
             .reel-fish {
                 position: absolute;
@@ -704,13 +718,14 @@ const SCENE_KEYS = {
                lost, green when nearly landed (its colour is bound per frame).
                Height auto so the reel body's row stretches it to the column. */
             .reel-meter {
-                --lib-pb-track: rgb(40, 44, 52);
+                --lib-pb-track: var(--dhud-track, rgba(0, 0, 0, 0.6));
                 width: 14px;
                 height: auto;
                 border-radius: 7px;
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--dhud-frame, rgba(168, 192, 255, 0.55));
             }
-            /* While reeling the button is the big hold target: wider and taller. */
+            /* While reeling the button is the big hold target: wider and
+               taller. Held, it is aria-pressed, ngx-ui's selected look. */
             .lake-action--reel {
                 min-width: calc(132px * var(--ui-dialog-zoom-inv, 1));
                 min-height: calc(52px * var(--ui-dialog-zoom-inv, 1));
@@ -718,16 +733,6 @@ const SCENE_KEYS = {
                 -webkit-user-select: none;
                 user-select: none;
                 -webkit-touch-callout: none;
-            }
-            .lake-action--reel[aria-pressed='true'] {
-                filter: brightness(1.2);
-                outline: 2px solid var(--pmd-gold, #ffd54a);
-            }
-            .action {
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1.35;
-                padding: 4px 10px;
-                min-height: 24px;
             }
         `,
     ],
