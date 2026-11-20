@@ -230,6 +230,18 @@ export const FISHING_3D = {
         reducedMotionRippleStrength: 0.35,
         shininess: 180,
         specular: 1.4,
+        /**
+         * The sun's glint on the water is weighted by the water's own
+         * Fresnel term, as the sky it mirrors is: full on the far, grazing
+         * water under the sun (the glitter path), down to this share of it
+         * on the steep water at the jetty's foot. Unweighted, the near
+         * ripples (full strength inside 25 units) caught the sun as a
+         * blown-out white blob beside the jetty's end post, far brighter
+         * than the path itself (owner, 2026-11-20).
+         */
+        specularFresnelFloor: 0.12,
+        /** …and no glint adds more than this to a channel, so it never clips to a white sheet. */
+        specularMax: 0.85,
         /** Plane size and segments (doc 44 §6); the ladder's step 3 is 96. */
         size: 300,
         segments: 150,
@@ -238,7 +250,7 @@ export const FISHING_3D = {
     /** Seed for the tree and hill scatter, so every screenshot has the same bank. */
     sceneryScatterSeed: 44,
     treeCount: 70,
-    hillCount: 14,
+    hillCount: 18,
     /**
      * The art pass (F3D-6, doc 44 D2): pixel-textured near, fogged low-poly
      * far. Textures are drawn at `texelsPerUnit`, nearest-filtered with no
@@ -254,9 +266,24 @@ export const FISHING_3D = {
         reedClumps: 38,
         rockCount: 16,
         /** The far bank's treeline: this many low-poly cones along its crest. */
-        farTreeCount: 110,
-        /** How far out the far bank's shore runs (world z). */
-        farShoreZ: -104,
+        farTreeCount: 130,
+        /**
+         * The far bank is an arc round the leader, not a straight strip: its
+         * shore stands `farShoreRadius` world units off the end of the jetty
+         * in every direction, `farBankHalfArc` radians either side of
+         * straight out (owner, 2026-11-20). Every camera stop leans left of
+         * straight out, so a straight shore met the frame's left half at a
+         * grazing angle, nearly twice as far off as its right half: the fog
+         * took the left half's mountains, trees and shoreline to the
+         * horizon's near-white, and the frame read as covered by a pale
+         * sheet. At one distance the haze is the same across the frame, at
+         * every time of day and on every preset's fog. 112 degrees a side
+         * reaches past the edge of the widest frame (32:9) at the far stop.
+         */
+        farShoreRadius: 101,
+        farBankHalfArc: 1.95,
+        /** The hills behind the treeline: this far off the leader, nearest to farthest. */
+        farHillRadius: [122, 157] as readonly [number, number],
     },
     /**
      * The near scenery as 3D models (doc 44 §13), through `PmdModelLibrary`

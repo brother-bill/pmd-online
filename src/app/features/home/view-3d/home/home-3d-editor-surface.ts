@@ -97,6 +97,17 @@ export function home3dEditorToolbarAnchor(
     return piece ? home3dPieceCorners(piece) : null;
 }
 
+/**
+ * The placed piece the piece toolbar is for, by instance id, when the view
+ * can measure it as drawn (`Home3dScene.pieceScreenBox`): the piece under
+ * the cursor in `'selected'`. Null carrying (the ghost is not a placed
+ * piece: `home3dEditorToolbarAnchor`'s corners are what is drawn of it) and
+ * with no bar.
+ */
+export function home3dEditorToolbarSubject(editor: Pick<Home3dEditorReads, 'itemUnderCursor'>, mode: PieceToolbarMode | null): string | null {
+    return mode === 'selected' ? editor.itemUnderCursor()?.instanceId ?? null : null;
+}
+
 /** A box on screen, in the px of whatever `project` returns. */
 export interface Home3dScreenBox {
     readonly left: number;

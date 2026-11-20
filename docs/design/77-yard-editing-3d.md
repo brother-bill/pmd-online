@@ -275,7 +275,15 @@ and F were sometimes gone in the house.
   each through `Camp3dScene.yardToCanvas` as its name chip is placed, then
   `home3dScreenBox`), in client px into `HomePieceToolbarService`; the bar
   centers on it, stands a small gap over its top and flips below its base
-  (owner 2026-11-20: "a small toolbar above the object you clicked"). It
+  (owner 2026-11-20: "a small toolbar above the object you clicked").
+  _Revised the same day:_ the corners were the piece's PICTURE, so over a
+  modeled piece the bar floated ~220 px above a low driftwood table at
+  2560x1440 (~70 px on a phone). A placed piece is now measured as drawn,
+  `Camp3dScene.pieceScreenBox` (the room's `Home3dScene.pieceScreenBox`):
+  `visibleScreenBox` over its `pieceObjects`, the model's own vertices,
+  and the corners stay for the ghost and a piece not drawn yet. The gap is
+  `PIECE_TOOLBAR_GAP_PX`, 12 real px at every zoom, pinned with a low and a
+  tall piece in `piece-toolbar-gap.spec.ts`. It
   takes the anchor down when the bar goes, when every corner is behind the
   lens and when the view goes. The name chip hides while the
   bar stands. The overlay's `app-home-piece-toolbar` sits outside the view

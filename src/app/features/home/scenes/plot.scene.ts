@@ -100,7 +100,7 @@ import type { PlotFacts, PlotFrame, PlotLotSignFact, PlotLotSignFrame, PlotScene
 import { exitNameOfPromptKey } from '../../../core/scenes/district-kit/district-exit-signs';
 import { HomeEditorStore } from '../services/home-editor.store';
 import { HomePieceToolbarService, samePieceToolbarAnchor, type PieceToolbarAnchor } from '../services/home-piece-toolbar.service';
-import { roomBoxToClient } from '../lib/piece-toolbar-anchor-2d';
+import { pieceArtEdges, pieceToolbarBox2d, roomBoxToClient, type Edges2d } from '../lib/piece-toolbar-anchor-2d';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
 import { Home3dOverlayService, home3dYardHouse } from '../services/home-3d-overlay.service';
@@ -1661,35 +1661,7 @@ export class PlotScene extends DistrictScene {
             if (!this.houseOpen || !this.editor.open() || !this.editor.fineSteps()) return;
             void this.editor.placeAt(this.editorPoint(pointer)).catch(this.crashReports.reportRejection('PlotScene.placeAt'));
         });
-        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-            this.freeDragArmed = false;
-            // A tap is input too (WCAG 2.5.7: every gesture has a tap twin)
-            if (this.standUpOnInput()) return;
-            if (!this.houseOpen || !this.editor.open()) return;
-            if (!this.visits.readOnly() && this.editor.fineSteps()) {
-                this.freeDragArmed = true;
-                this.editor.previewAt(this.editorPoint(pointer));
-                return;
-            }
-            const cell = worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY);
-            const room = this.viewRoom();
-            if (!room) return;
-            // MP-1: a visitor renders, never writes — their cursor is a
-            // pointing hand, and it stays inside the room it is pointing at.
-            if (this.visits.readOnly()) {
-                if (this.inRoom(room, cell)) this.visitCursor = cell;
-                return;
-            }
-            if (this.editor.open() && this.editor.heldFurnitureId()) {
-                void this.editor.placeAt(cell).catch(this.crashReports.reportRejection('PlotScene.placeAt'));
-                return;
-            }
-            if (!this.inRoom(room, cell)) return;
-            this.editor.setCursor(cell);
-            // A tap on a piece also opens its toolbar (#4474), as a tap does
-            // in 3D (`home3dTap`): the bar's buttons are the editor's verbs.
-            if (this.pieceToolbar.drawable() && this.editor.itemUnderCursor()) this.editor.openPieceMenu();
-        });
+        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => this.onRoomPointerDown(pointer));
         // The camp's 3D camera turns the walker's keys and stick (doc 77
         // §6, W1). In PRE-update, so the walker's own update reads it the
         // same frame; 0 whenever the camp's view is down.
@@ -1714,7 +1686,6 @@ export class PlotScene extends DistrictScene {
         this.stagingSettled = true;
     }
 
-    /** Is this cell inside the room on screen? */
     /**
      * A tap or a click on a 3D walk canvas (doc 77 §6, W2): the 3D view
      * hides this scene's canvas, so its pointerdown above never fires, and
@@ -1730,6 +1701,42 @@ export class PlotScene extends DistrictScene {
         this.standUpOnInput();
     }
 
+    /**
+     * A press on the room (the editor's tap): a free-placement drag arms,
+     * a visitor points, a piece in hand goes down, and an empty hand moves
+     * the cursor, opening the piece toolbar when it lands on a piece.
+     */
+    private onRoomPointerDown(pointer: { worldX: number; worldY: number }): void {
+        this.freeDragArmed = false;
+        // A tap is input too (WCAG 2.5.7: every gesture has a tap twin)
+        if (this.standUpOnInput()) return;
+        if (!this.houseOpen || !this.editor.open()) return;
+        if (!this.visits.readOnly() && this.editor.fineSteps()) {
+            this.freeDragArmed = true;
+            this.editor.previewAt(this.editorPoint(pointer));
+            return;
+        }
+        const cell = worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY);
+        const room = this.viewRoom();
+        if (!room) return;
+        // MP-1: a visitor renders, never writes — their cursor is a
+        // pointing hand, and it stays inside the room it is pointing at.
+        if (this.visits.readOnly()) {
+            if (this.inRoom(room, cell)) this.visitCursor = cell;
+            return;
+        }
+        if (this.editor.open() && this.editor.heldFurnitureId()) {
+            void this.editor.placeAt(cell).catch(this.crashReports.reportRejection('PlotScene.placeAt'));
+            return;
+        }
+        if (!this.inRoom(room, cell)) return;
+        this.editor.setCursor(cell);
+        // A tap on a piece also opens its toolbar (#4474), as a tap does
+        // in 3D (`home3dTap`): the bar's buttons are the editor's verbs.
+        if (this.pieceToolbar.drawable() && this.editor.itemUnderCursor()) this.editor.openPieceMenu();
+    }
+
+    /** Is this cell inside the room on screen? */
     private inRoom(room: RoomLayout, cell: { x: number; y: number }): boolean {
         return cell.x >= 0 && cell.y >= 0 && cell.x < room.w && cell.y < room.h;
     }
@@ -5395,10 +5402,13 @@ export class PlotScene extends DistrictScene {
                 this.cursorRect
                     .setPosition(itemWorld.x, itemWorld.y)
                     .setSize(footprint.w * CELL_PX, footprint.h * CELL_PX);
+                // While the piece toolbar is up over it, the bar names the
+                // piece (as the 3D views hide their name chip), and the bar
+                // stands where this label would.
                 this.cursorLabel
                     .setText(this.storyText(def.nameKey))
                     .setPosition(itemWorld.x + (footprint.w * CELL_PX) / 2, itemWorld.y - 2)
-                    .setVisible(true);
+                    .setVisible(this.pieceToolbar.mode() !== 'selected');
                 return;
             }
             this.cursorLabel
@@ -5412,11 +5422,10 @@ export class PlotScene extends DistrictScene {
      * The piece toolbar over the 2D room (#4474 part 3): while the editor
      * is open here (not under the 3D view, which draws its own, and never
      * for a visitor), this scene is a view that draws the bar, and it
-     * publishes where: the box of the cursor's outline and its label, in
-     * client px, through the camera and the canvas's on-page box, so the bar
-     * centres on it and stands above it (below it, at the top of the
-     * view). Every frame, because the camera follows; the service keeps
-     * only a change.
+     * publishes where, in client px, through the camera and the canvas's
+     * on-page box, so the bar centres on it and stands just above it (below
+     * it, at the top of the view): `pieceToolbarWorldBox`. Every frame,
+     * because the camera follows; the service keeps only a change.
      */
     private syncPieceToolbar(): void {
         const rect = this.cursorRect;
@@ -5427,13 +5436,11 @@ export class PlotScene extends DistrictScene {
             return;
         }
         this.undrawPieceToolbar ??= this.pieceToolbar.attachView();
-        const label = this.cursorLabel;
-        const top = label?.visible ? Math.min(rect.y, label.getBounds().top) : rect.y;
         const camera = this.cameras.main;
         const canvas = this.game.canvas?.getBoundingClientRect();
         const anchor = this.pieceToolbar.mode() && camera && canvas
             ? roomBoxToClient(
-                { left: rect.x, top, right: rect.x + rect.width, bottom: rect.y + rect.height },
+                this.pieceToolbarWorldBox(rect),
                 camera.worldView,
                 { x: camera.x, y: camera.y, width: camera.width, height: camera.height },
                 { width: this.scale.width, height: this.scale.height },
@@ -5442,6 +5449,24 @@ export class PlotScene extends DistrictScene {
             : null;
         this.publishedToolbarAnchor = anchor;
         this.pieceToolbar.setAnchor(anchor);
+    }
+
+    /**
+     * What the bar stands on, world px (`pieceToolbarBox2d`): over a placed
+     * piece (`'selected'`), its sprite as drawn, trimmed to its opaque rows
+     * (`pieceArtEdges`), so the bar sits just over the art's real top, not
+     * the picture's empty canvas nor the floor outline; carrying, the
+     * cursor's outline and the "fits" / "blocked" words over it.
+     */
+    private pieceToolbarWorldBox(rect: Phaser.GameObjects.Rectangle): Edges2d {
+        const outline: Edges2d = { left: rect.x, top: rect.y, right: rect.x + rect.width, bottom: rect.y + rect.height };
+        const mode = this.pieceToolbar.mode();
+        const item = mode === 'selected' ? this.editor.itemUnderCursor() : undefined;
+        const sprite = item ? this.children.getByName(placedPropName(item)) as Phaser.GameObjects.Image | null : null;
+        const art = sprite?.visible && sprite.frame ? pieceArtEdges(sprite) : null;
+        const label = this.cursorLabel;
+        const words = mode === 'carrying' && label?.visible ? label.getBounds() : null;
+        return pieceToolbarBox2d(outline, art, words ? { left: words.left, top: words.top, right: words.right, bottom: words.bottom } : null);
     }
 
     /** This scene stops drawing the bar: it says so, and takes down its own anchor (never another view's). */
@@ -5470,7 +5495,7 @@ export class PlotScene extends DistrictScene {
      * piece's first cell sits under the pointer as a Snap cell does. The
      * store puts that point on the placement quantum.
      */
-    private editorPoint(pointer: Phaser.Input.Pointer): { x: number; y: number } {
+    private editorPoint(pointer: { worldX: number; worldY: number }): { x: number; y: number } {
         if (!this.editor.fineSteps()) return worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY);
         const point = worldToTile(this.houseOrigin, pointer.worldX, pointer.worldY);
         return { x: point.x - 0.5, y: point.y - 0.5 };
