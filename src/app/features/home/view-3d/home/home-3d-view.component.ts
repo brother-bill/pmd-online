@@ -285,11 +285,13 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
         .stage:has(> canvas:focus)::after { content: ''; position: absolute; inset: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)); border: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #000; pointer-events: none; z-index: 1; }
         /* Top LEFT: the docked editor takes the right-hand side. */
         /* The camera strip (View3dCameraToolsComponent, the camp's too) sizes
-           in em off its own font size. In the editor's zoomed full view that
-           is real px through the zoom's inverse, with the 44px tap floor the
-           same way; in walk mode it is a canvas sibling's one magnified size,
-           the camp's and the HUD dock's. */
-        .stage-tools { position: relative; flex: 0 0 auto; align-self: flex-start; z-index: 3; max-width: calc(100% - var(--home3d-dock-inset, 0px)); margin: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); font-size: calc(16px * var(--ui-dialog-zoom-inv, 0.3333)); --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
+           in em off its own font size: in walk mode a canvas sibling's one
+           magnified size, the camp's and the HUD dock's, and in the editor's
+           zoomed full view that SAME size on screen, through the zoom's
+           inverse (owner 2026-11-20: a fixed 16 real px went tiny there),
+           with the 44px tap floor the same way. ui-scale.config.spec.ts
+           holds the two equal. */
+        .stage-tools { position: relative; flex: 0 0 auto; align-self: flex-start; z-index: 3; max-width: calc(100% - var(--home3d-dock-inset, 0px)); margin: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); font-size: calc(max(12px, calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333)); --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
         :host(.walk-view) .stage-tools { position: absolute; top: 0; left: 0; margin: 0.65em; max-width: 45%; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); --view3d-tool-min: 44px; }
         /* The prompt, the slot sign and the name are app-view-3d-label: it
            sizes itself as a canvas sibling, or through the editor's zoom

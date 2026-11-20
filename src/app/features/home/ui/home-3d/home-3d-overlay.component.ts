@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, untracked } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
 import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from '../../services/view-3d-fallback';
 import { View3dChunkFailedComponent } from '../view-3d-hint/view-3d-chunk-failed.component';
+import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -12,7 +13,6 @@ import { Home3dViewComponent } from '../../view-3d/home/home-3d-view.component';
 import { Camp3dViewComponent } from '../../view-3d/camp/camp-3d-view.component';
 import { FullViewComponent } from '../../../../shared/components/overlays/full-view/full-view.component';
 import { HomeEditorComponent } from '../home-editor/home-editor.component';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The home in 3D, full view (ticket #1583) — the 3D half of the home
@@ -30,7 +30,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * docked editor reads its own d-pad, A and B, as it does over the canvas.
  *
  * "2D view" and the toggle's own binding (J / L3 by default) write the
- * preference back to 2D and take the surface down. Escape, the pad's B and
+ * preference back to 2D and take the surface down. That button is the ONE
+ * view toggle on the surface (owner 2026-11-20: it was on the bar AND in the
+ * docked editor): `app-view-3d-toggle`, the walk views' dock switch, in a
+ * quick-actions row over the framed room at the dock's roaming size, and
+ * the docked editor draws none of its own. Escape, the pad's B and
  * the lost-context alert only take it down: they store nothing, so the
  * next room visit and the next editor still open in the view the player
  * last CHOSE (doc 56 section 4). Every route out lands in the 2D editor,
@@ -70,8 +74,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     selector: 'app-home-3d-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, FullViewComponent, Home3dViewComponent, Camp3dViewComponent, HomeEditorComponent,
-        View3dChunkFailedComponent],
+    imports: [FullViewComponent, Home3dViewComponent, Camp3dViewComponent, HomeEditorComponent,
+        View3dChunkFailedComponent, View3dToggleComponent],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
@@ -91,12 +95,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                          second row on a phone. -->
                     <p id="home3d-intro" hidden>{{ t('story.home.view3d.intro') }}</p>
                 </div>
-                <button type="button" libGameBtn variant="secondary" class="bar-button to-2d" (click)="to2d()">
-                    @if (glyph()) {
-                        <span class="glyph" aria-hidden="true">{{ glyph() }}</span>
-                    }
-                    {{ t('story.home.view3d.to-2d') }}
-                </button>
+                <!-- No "2D view" here (owner 2026-11-20: it was here AND in
+                     the editor). The one toggle is the quick-actions row's,
+                     over the room below. -->
             </div>
             <div class="room" [attr.data-view]="home3d.dockedView()">
                 <!-- One view at a time, for the editor's room (doc 77 A5):
@@ -130,6 +131,15 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                         <p class="room-status" role="status">{{ t('story.home.view3d.loading') }}</p>
                     }
                 }
+                <!-- The quick-actions row (owner 2026-11-20): the ONE 2D/3D
+                     toggle, the dock's own switch (app-view-3d-toggle) at the
+                     size it has while roaming. Outside the views' @defer, so
+                     it is there while a view loads; top right of the framed
+                     room, clear of the docked palette. -->
+                <div class="quick-actions" role="group" [attr.aria-label]="t('story.common.hudDock.label')">
+                    <app-view-3d-toggle [name]="t('story.home.view3d.to-2d')" [prompt]="to2dPrompt()"
+                        [shortcut]="viewShortcut()" (toggled)="to2d()" />
+                </div>
                 <!-- The editor, docked over the room with no scrim (the
                      café planner's way), so the room stays live beside it. -->
                 <div class="editor-dock"><app-home-editor [docked]="true" /></div>
@@ -167,19 +177,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
-            /* Never under a 44 x 44 CSS px target for touch (2.5.8 asks 24),
-               divided by the zoom. */
-            .bar-button {
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1.35;
-                padding: 4px 10px;
-                min-width: calc(44px * var(--ui-dialog-zoom-inv, 1));
-                min-height: calc(44px * var(--ui-dialog-zoom-inv, 1));
-            }
-            .glyph {
-                margin-inline-end: 4px;
-                color: var(--pmd-gold, #ffd54a);
-            }
             /* The docked palette's footprint, PUBLISHED for the view: how
                much of the room's right-hand side it covers, so the room is
                framed in what is left (doc 56 section 4) without the view
@@ -207,6 +204,27 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .room > app-camp-3d-view {
                 flex: 1 1 auto;
                 min-height: 0;
+            }
+            /* The quick-actions row: the HUD dock's size while roaming,
+               on screen (its one font size, 12px x --ui-magnification),
+               restated through this surface's zoom, never shrunk by it
+               (owner 2026-11-20). Every other length is em off it, the 44px
+               tap floor (2.5.8) real px through the zoom's inverse.
+               ui-scale.config.spec.ts holds it to the dock's rule. */
+            .quick-actions {
+                position: absolute;
+                top: 0;
+                right: var(--home3d-dock-inset, 0px);
+                z-index: 4;
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                gap: 0.5em;
+                margin: 0.65em;
+                font-family: var(--ui-font-family);
+                font-size: calc(max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333));
+                line-height: 1.25;
+                --view3d-toggle-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
             }
             .editor-dock {
                 position: absolute;
@@ -295,10 +313,16 @@ export class Home3dOverlayComponent {
         return this.home3d.close();
     }
 
-    /** The toggle's binding on the device last touched, or '' with none bound there. */
-    protected glyph(): string {
-        return this.inputDevice.binding(INPUT_ACTIONS.HOME_VIEW_3D);
-    }
+    /** "[J] 2D view" (or "[L3] …" on a pad, the bare words on touch): the walk views' own words for the switch. */
+    protected readonly to2dPrompt = computed(() =>
+        this.inputDevice.boundPrompt(this.t('story.home.view3d.to-2d'), INPUT_ACTIONS.HOME_VIEW_3D),
+    );
+    /** The toggle's key for `aria-keyshortcuts`, or null with none bound. */
+    protected readonly viewShortcut = computed(() => {
+        this.bindings.bindings();
+        const key = this.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
+        return key ? key.toUpperCase() : null;
+    });
 
     /** Back to the 2D room, remembered for next time. The view wakes Phaser on its way out. */
     protected to2d(): Promise<void> {

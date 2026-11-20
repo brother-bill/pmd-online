@@ -113,7 +113,7 @@ describe('The home in 3D — full view', () => {
         localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
     });
 
-    it('is a modal dialog named for the home, with "2D view" on the bar — not a CDK pane', async () => {
+    it('is a modal dialog named for the home, its bar the title alone — not a CDK pane', async () => {
         const { el } = await render();
         const root = el.querySelector<HTMLElement>('.home3d .full-view')!;
         expect(root.getAttribute('role')).toBe('dialog');
@@ -121,17 +121,14 @@ describe('The home in 3D — full view', () => {
         expect(el.querySelector(`#${root.getAttribute('aria-labelledby')}`)?.textContent?.trim()).toBe(
             enText('story.home.view3d.title'),
         );
-        // Described by the intro, which is off screen since 2026-10-07 (the
-        // bar is the title and "2D view"; owner playtest: less on screen).
+        // Described by the intro, which is off screen since 2026-10-07 (owner
+        // playtest: less on screen).
         const intro = el.querySelector<HTMLElement>(`#${root.getAttribute('aria-describedby')}`)!;
         expect(intro.textContent?.trim()).toBe(enText('story.home.view3d.intro'));
         expect(intro.hidden).toBe(true);
-        const buttons = [...el.querySelectorAll<HTMLButtonElement>('.bar button')];
-        expect(buttons).toHaveLength(1);
-        expect(buttons[0].type).toBe('button');
-        // The glyph is hidden from the name, so the name is the words.
-        expect(buttons[0].querySelector('.glyph')?.getAttribute('aria-hidden')).toBe('true');
-        expect(buttons[0].textContent).toContain(enText('story.home.view3d.to-2d'));
+        // No "2D view" on the bar (owner 2026-11-20: it was there AND in the
+        // editor); the quick-actions row holds the one toggle.
+        expect(el.querySelectorAll('.bar button')).toHaveLength(0);
         expect(el.querySelector('app-pmd-dialog-frame')).toBeNull();
         expect(document.activeElement).toBe(root);
     });
@@ -310,13 +307,33 @@ describe('The home in 3D — full view', () => {
         expect(dialogs.claims).toHaveLength(0);
     });
 
+    it('has ONE 2D/3D toggle, the walk views\' own switch, in a named quick-actions row over the room (owner 2026-11-20)', async () => {
+        const { el } = await render();
+        // Every control that switches the view: the shared toggle, the
+        // editor's own button and the old bar button.
+        const toggles = el.querySelectorAll('app-view-3d-toggle button, .view-3d, .to-2d');
+        expect(toggles).toHaveLength(1);
+        const row = el.querySelector<HTMLElement>('.room > .quick-actions')!;
+        expect(row.getAttribute('role')).toBe('group');
+        expect(row.getAttribute('aria-label')).toBe(enText('story.common.hudDock.label'));
+        const button = row.querySelector<HTMLButtonElement>('app-view-3d-toggle button')!;
+        expect(button).toBe(toggles[0]);
+        expect(button.type).toBe('button');
+        expect(button.hasAttribute('libgamebtn') || button.classList.contains('lib-game-btn')).toBe(true);
+        // Named by its words; the key it says in front of them is the toggle's own.
+        expect(button.getAttribute('aria-label')).toBe(enText('story.home.view3d.to-2d'));
+        const viewKey = TestBed.inject(InputBindingsService).keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
+        expect(button.getAttribute('aria-keyshortcuts')).toBe(viewKey.toUpperCase());
+        expect(button.textContent).toContain(enText('story.home.view3d.to-2d'));
+    });
+
     it('"2D view" goes back to 2D through its own host, and remembers 2D', async () => {
         const { el, home3d } = await render();
         const show2d = vi.spyOn(home3d, 'show2d');
         const pondClose = vi.spyOn(TestBed.inject(PondOverlayService), 'close');
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
 
-        el.querySelector<HTMLButtonElement>('.bar .to-2d')!.click();
+        el.querySelector<HTMLButtonElement>('.quick-actions app-view-3d-toggle button')!.click();
         expect(show2d).toHaveBeenCalledTimes(1);
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
         expect(home3d.isOpen()).toBe(false);

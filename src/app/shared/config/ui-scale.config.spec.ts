@@ -858,6 +858,70 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             }
         });
 
+        it("keeps the 3D views' camera bar and quick actions at their roaming size in the editor's zoom (owner 2026-11-20)", () => {
+            // "The recenter camera UI gets tiny and hard to read in home
+            // editor mode": the strip was a fixed 16 real px in the docked
+            // editor's full view (zoom: --ui-magnification) while walking it
+            // was 12px x --ui-magnification. Each surface's editor size must
+            // be its walking size restated through the zoom's inverse, so the
+            // two are the same on screen at every magnification.
+            const rule = (css: string, selector: string) => {
+                const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const body = new RegExp(`(?:^|[};])\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(stripComments(css))?.[1];
+                expect(body, `no rule for ${selector}`).toBeDefined();
+                return body!;
+            };
+            const sizeOf = (body: string) => fontSizes(`${body};`)[0];
+            const throughZoom = (roaming: string) => `calc(${roaming} * var(--ui-dialog-zoom-inv, 0.3333))`;
+            const pairs: { name: string; css: string; walking: string; editing: string }[] = [
+                { name: 'the camp', css: load('app-camp-3d-view').css, walking: ':host', editing: ':host(.editing)' },
+                { name: 'the room', css: load('app-home-3d-view').css, walking: ':host(.walk-view) .stage-tools', editing: '.stage-tools' },
+            ];
+            for (const { name, css, walking, editing } of pairs) {
+                const roaming = sizeOf(rule(css, walking));
+                expect(magnified(roaming), `${name} walks at a magnified size`).toBe(true);
+                expect(sizeOf(rule(css, editing)), `${name} in the editor`).toBe(throughZoom(roaming));
+            }
+            // The docked editor's quick-actions row: the HUD dock's own size, the same way.
+            const dock = sizeOf(rule(load('app-hud-dock').css, ':host'));
+            const overlay = load('app-home-3d-overlay');
+            const quick = rule(overlay.css, '.quick-actions');
+            expect(sizeOf(quick)).toBe(throughZoom(dock));
+            // An explicit line box (screen-space text re-rounds `normal`), the
+            // game font, and the 44px tap floor in real px through the zoom.
+            expect(quick).toMatch(/line-height:\s*1\.25;/);
+            expect(quick).toMatch(/font-family:\s*var\(--ui-font-family\)/);
+            expect(quick).toMatch(/--view3d-toggle-min:\s*calc\(44px \* var\(--ui-dialog-zoom-inv, 0\.3333\)\)/);
+            expect(overlay.template).toMatch(/<div class="quick-actions"[^>]*>\s*<app-view-3d-toggle /);
+        });
+
+        it('draws the one 2D/3D toggle as a libGameBtn in the game font with its own line box (owner 2026-11-20)', () => {
+            const toggle = load('app-view-3d-toggle');
+            expect(toggle.template).toMatch(/<button type="button" libGameBtn/);
+            const css = stripComments(toggle.css);
+            expect(css).toMatch(/--lib-game-btn-font-family:\s*var\(--ui-font-family, 'Pokemon-MD', sans-serif\);/);
+            expect(css).toMatch(/--lib-game-btn-line-height:\s*1\.25;/);
+            // The tap floor: 44 real px, or what the zoomed row restates it as.
+            expect(css).toMatch(/min-height:\s*var\(--view3d-toggle-min, 44px\);/);
+            // One toggle on screen in 3D: the walk hosts declare it in the
+            // dock, the docked editor's surface in its quick-actions row, and
+            // nothing else draws a "2D view" button.
+            const users = componentFiles.filter(file => read(file).includes('<app-view-3d-toggle'));
+            expect(users.map(file => file.slice(file.lastIndexOf('/') + 1)).sort()).toEqual([
+                'camp-3d-walk-host.component.ts',
+                'home-3d-overlay.component.ts',
+                'home-3d-walk-host.component.ts',
+            ]);
+            // The room view's lost-context alert is the one other place the
+            // words appear: the way out of a view that stopped drawing, inside
+            // its role="alert", not a second switch beside the toggle.
+            const bespoke = componentFiles
+                .filter(file => /\{\{\s*t\('story\.home\.view3d\.to-2d'\)\s*\}\}/.test(read(file)))
+                .filter(file => !(file.endsWith('home-3d-view.component.ts')
+                    && /<div class="interrupted" role="alert">[\s\S]*?story\.home\.view3d\.to-2d/.test(read(file))));
+            expect(bespoke).toEqual([]);
+        });
+
         it('gives the full view the pane zoom its content is authored for', () => {
             // What the pond and the home's 3D view pass on: their px sizes are
             // pane px, multiplied here.

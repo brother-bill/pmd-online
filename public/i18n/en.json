@@ -4801,7 +4801,14 @@
                     "done": "Done",
                     "decorate": "Decorate",
                     "view-3d": "3D view",
-                    "controls": "Controls"
+                    "controls": "Controls",
+                    "place-another": "Place another",
+                    "put-back": "Put back",
+                    "close": "Close"
+                },
+                "toolbar": {
+                    "selected": "Actions for {{item}}",
+                    "carrying": "Placing {{item}}"
                 },
                 "blocked": {
                     "unknown-piece": "That is not something you can put down.",

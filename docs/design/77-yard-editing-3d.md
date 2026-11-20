@@ -154,6 +154,19 @@ the room view as editor-only: the editor's lot (a deed holder decorates
 over the lot's camp now) and the editor's yard fit
 (`home3dEditorYardDistance` is `home3dYardDistance`, walk mode's slot view
 only).
+
+_Follow-up (owner playtest 2026-11-20):_ the docked editor's surface has ONE
+2D/3D toggle, `app-view-3d-toggle` (the walk views' dock switch), in a
+quick-actions row at the top right of the framed room. The bar keeps only
+the title, and the docked editor draws no "3D view" of its own (the 2D
+editor keeps its button, the only toggle there). J / L3 are unchanged. The
+camera strip (both views) and that row are sized on screen as they are while
+walking, `12px × --ui-magnification` restated through the zoom's inverse,
+not a fixed 16 real px (`ui-scale.config.spec.ts`). The house door
+(`HomeEditorStore.setInsideHouse`) now has an owner: a scene that Phaser
+shuts down after the room it walked into opened its door
+(`leaveHouse`) no longer closes that door. Before, Decorate, Residents
+and F were sometimes gone in the house.
 ### §2.2 What is new
 
 - **Scene (A2).** `Camp3dScene` gains an editor layer: a `Home3dCursor` in a

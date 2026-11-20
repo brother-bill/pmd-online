@@ -2919,7 +2919,14 @@
                     "done": "Listo",
                     "decorate": "Decorar",
                     "view-3d": "Vista 3D",
-                    "controls": "Controles"
+                    "controls": "Controles",
+                    "place-another": "Colocar otro",
+                    "put-back": "Devolver",
+                    "close": "Cerrar"
+                },
+                "toolbar": {
+                    "selected": "Acciones para {{item}}",
+                    "carrying": "Colocando {{item}}"
                 },
                 "blocked": {
                     "unknown-piece": "Eso no es algo que puedas colocar.",

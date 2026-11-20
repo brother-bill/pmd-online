@@ -40,8 +40,10 @@ export interface View3dCameraTool {
  *   `toggleLabel`, and keeps focus as it folds, so nothing is lost. The
  *   host owns `collapsed` (two-way), so the fold can outlive the view.
  *
- * Sizing is in `em` off the host's font size, which the view sets (screen
- * space: `--ui-magnification`; the editor's zoomed full view: its own), and
+ * Sizing is in `em` off the host's font size, which the view sets: one
+ * size off `--ui-magnification`, the same on screen walking and in the
+ * editor's zoomed full view, which restates it through the zoom's inverse
+ * (owner 2026-11-20: it went tiny in the editor), and
  * `--view3d-tool-min` is the tap-target floor in real px (2.5.8), 44px by
  * default. A compact strip is given a smaller one by its view (never under
  * 2.5.8's 24px).

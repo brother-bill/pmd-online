@@ -235,6 +235,48 @@ describe('decorating my deed (doc 22 §6.4)', () => {
         expect(store.plotView()?.room.placed).toMatchObject([{ x: 4, y: 4 }]);
     });
 
+    it('turning a piece where it stands is one layout PUT, undone by another', async () => {
+        const { store, server, updateHome } = setup();
+        await standInMyLot(store);
+        await store.openEditor();
+        store.select('crate');
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.place()).toBe(true);
+        store.cancelHeld(); // two crates left: the hand still holds one
+        updateHome.mockClear();
+        const puts = server.puts.length;
+
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.rotatePlaced()).toBe(true);
+        expect(server.puts).toHaveLength(puts + 1);
+        expect(server.placed).toMatchObject([{ furnitureId: 'crate', x: 2, y: 2, rot: 1 }]);
+        expect(store.rooms()[0].placed).toMatchObject([{ x: 2, y: 2, rot: 1 }]);
+        expect(lastLine(store)).toBe('story.home.editor.rotated');
+
+        expect(await store.undo()).toBe(true);
+        expect(server.puts).toHaveLength(puts + 2);
+        expect(server.placed).toMatchObject([{ furnitureId: 'crate', x: 2, y: 2, rot: 0 }]);
+        expect(updateHome).not.toHaveBeenCalled();
+    });
+
+    it('a turn of a piece another tab moved meanwhile is refused, and the newer copy shown', async () => {
+        const { store, server } = setup();
+        await standInMyLot(store);
+        await store.openEditor();
+        store.select('crate');
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.place()).toBe(true);
+        store.cancelHeld();
+        const placed = server.placed[0];
+        server.placed = [{ ...placed, x: 4, y: 4 }];
+        server.version++;
+
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.rotatePlaced()).toBe(false);
+        expect(lastLine(store)).toBe('story.home.plots.editor.conflict');
+        expect(store.rooms()[0].placed).toMatchObject([{ x: 4, y: 4, rot: 0 }]);
+    });
+
     it('the palette is owned − placed at home − pieces on deeds', async () => {
         const { store } = setup({ crate: 3, sign: 1 });
         // Another deed, on another road, already has a crate and the sign.

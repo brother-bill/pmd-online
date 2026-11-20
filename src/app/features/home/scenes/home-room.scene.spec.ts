@@ -196,7 +196,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         subject.lotHolder.set({ lot: { ...lot }, name: 'Team Six' });
         expect(source.lot?.()).toEqual({ slot: 1, sold: true, holder: null });
         expect(subject.home3dWalk.enterRoom).toHaveBeenCalledOnce();
-        expect(subject.editor.setInsideHouse).toHaveBeenCalledExactlyOnceWith(false);
+        expect(subject.editor.setInsideHouse).toHaveBeenCalledExactlyOnceWith(false, subject);
         // Walk mode's taps reach the scene's own handler (doc 77 §6, W2).
         const walkTap = vi.fn();
         Object.assign(subject, { walkTap });
@@ -304,13 +304,46 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         expect(subject.stagingGeneration).toBe(2);
     });
 
+    it("a plot shut down after the room it walked into opened its door leaves that door open (owner 2026-11-20: no Decorate, no Residents, a dead F)", () => {
+        // Phaser starts the incoming scene before it shuts the outgoing one
+        // down, and a 3D view parking the loop can put the shutdown after the
+        // room has staged. The plot asks to close only its own door.
+        const base = vi.spyOn(DistrictScene.prototype as unknown as { onShutdown(): void }, 'onShutdown')
+            .mockImplementation(() => undefined);
+        const doors: { owner: object | null; inside: boolean } = { owner: null, inside: false };
+        const editor = {
+            setInsideHouse: vi.fn((inside: boolean, owner: object | null = null) => Object.assign(doors, { inside, owner })),
+            leaveHouse: vi.fn((owner: object) => {
+                if (doors.owner === null || doors.owner === owner) Object.assign(doors, { inside: false, owner: null });
+            }),
+            setBlockedGround: vi.fn(),
+        };
+        const room = {};
+        const outdoors = {
+            ...WALK_HELPERS,
+            stagingGeneration: 1, structureLoad: 0, suspendOutdoorLighting: vi.fn(), restaging: true, editor,
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
+        };
+        try {
+            editor.setInsideHouse(true, room);
+            try {
+                staging.onShutdown.call(outdoors);
+            } catch { /* the rest of the teardown has nothing to tear down here */ }
+            expect(editor.leaveHouse).toHaveBeenCalledExactlyOnceWith(outdoors);
+            expect(editor.setInsideHouse).toHaveBeenCalledOnce();
+            expect(doors.inside).toBe(true);
+        } finally {
+            base.mockRestore();
+        }
+    });
+
     it('invalidates visit identity even when shutdown teardown fails', () => {
         const base = vi.spyOn(DistrictScene.prototype as unknown as { onShutdown(): void }, 'onShutdown')
             .mockImplementation(() => undefined);
         const subject = {
             ...WALK_HELPERS,
             stagingGeneration: 1, structureLoad: 0, suspendOutdoorLighting: vi.fn(),
-            editor: { setInsideHouse: () => { throw new Error('teardown'); } },
+            editor: { leaveHouse: () => { throw new Error('teardown'); } },
             camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         };
         try {
@@ -358,7 +391,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             expect(subject.home3dWalk.enterRoom).toHaveBeenCalledOnce();
             expect(subject.departing).toBe(false);
             expect(subject.player.inputLocked).toBe(false);
-            expect(subject.editor.setInsideHouse).toHaveBeenLastCalledWith(true);
+            expect(subject.editor.setInsideHouse).toHaveBeenLastCalledWith(true, subject);
             expect(subject.resumeOutdoorLighting).not.toHaveBeenCalled();
         });
 
@@ -392,7 +425,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             await expect(staging.leaveInterior.call(slot.subject)).rejects.toThrow('transition failed');
             expect(slot.order).toEqual(['leave', 'enter']);
             // …and still without the editor: a slot is never the house's to edit.
-            expect(slot.subject.editor.setInsideHouse).toHaveBeenLastCalledWith(false);
+            expect(slot.subject.editor.setInsideHouse).toHaveBeenLastCalledWith(false, slot.subject);
         });
     });
 });
