@@ -257,7 +257,8 @@ export interface KeeperChoice {
     /** Who asks. Defaults to the Keeper. */
     asker?: KeeperSpeaker;
     options: readonly string[];
-    replies: Readonly<Record<string, KeeperLine[]>>;
+    /** The reply to each option: lines, and the staging directions between them (`{ emote }` on whoever answers). */
+    replies: Readonly<Record<string, KeeperBeat[]>>;
     /**
      * Not asked at all when this holds (Kyogre and Groudon share
      * `shore-side`: only the first of the two asks it, doc 68 §2.5).
@@ -411,7 +412,7 @@ export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
         keys.push(choice.promptKey);
         for (const option of choice.options) {
             keys.push(`${choice.promptKey}-opt.${option}`);
-            choice.replies[option]?.forEach(line => keys.push(line.key));
+            beats(choice.replies[option] ?? []);
         }
     }
     if (spec.reward) keys.push(spec.reward.key);
