@@ -17,37 +17,26 @@ export type FishingPhase3d = 'wait' | 'bite' | 'reel' | 'landed' | 'missed';
 export interface FishingMachine3dConfig {
     waitMinMs: number;
     waitMaxMs: number;
-    strikeWindowMs: number;
     /** The rod in hand: a better one widens the reel's band. */
     rod: FishingRodId | null;
-    /** Easy reel: a wider band and a calmer fish. */
-    easyReel: boolean;
 }
 
-/** The player's settings the machine reads. */
+/** What the machine reads from the player's session. */
 export interface Fishing3dSettings {
-    /** Patient fishing: the bite waits for the strike, however long it takes. */
-    patient: boolean;
-    /** Easy reel (assist): a wider band, a calmer fish, a gentler meter. */
-    easyReel?: boolean;
     rod?: FishingRodId | null;
 }
 
 /**
- * The machine's config from BALANCE plus the player's settings. Patient
- * fishing is an unbounded strike window, not a longer one: WCAG 2.2.1 asks
- * that a time limit can be turned off, and the odds are rolled at the bite
- * either way, so nothing about the catch changes.
+ * The machine's config from BALANCE plus the rod in hand. There is no strike
+ * window: a bite waits on the hook until the player strikes, however long
+ * that takes (owner 2026-11-20, one fishing mechanic). WCAG 2.2.1 then has
+ * no time limit to ask about, and the odds are rolled at the bite either way.
  */
-export function fishingMachine3dConfig(
-    settings: Fishing3dSettings = { patient: false },
-): FishingMachine3dConfig {
+export function fishingMachine3dConfig(settings: Fishing3dSettings = {}): FishingMachine3dConfig {
     return {
         waitMinMs: BALANCE.fishWaitMinMs,
         waitMaxMs: BALANCE.fishWaitMaxMs,
-        strikeWindowMs: settings.patient ? Number.POSITIVE_INFINITY : BALANCE.fishStrikeWindowMs,
         rod: settings.rod ?? null,
-        easyReel: settings.easyReel === true,
     };
 }
 
@@ -101,20 +90,16 @@ export class FishingMachine3d {
         const elapsed = Math.max(0, nowMs - this.lastTickMs);
         nowMs = Math.max(this.lastTickMs, nowMs);
         this.lastTickMs = nowMs;
+        // A bite has no timer: it stays on the hook until the strike.
         if (this.phase === 'wait' && nowMs - this.phaseStartMs >= this.waitMs) {
             this.enter('bite', nowMs);
-        } else if (
-            this.phase === 'bite' &&
-            nowMs - this.phaseStartMs >= this.config.strikeWindowMs
-        ) {
-            this.enter('missed', nowMs);
         } else if (this.phase === 'reel') {
             this.runReel(elapsed, nowMs);
         }
         return this.phase;
     }
 
-    /** The strike: during the bite window it hooks the fish and the reel begins. */
+    /** The strike: during the bite it hooks the fish and the reel begins. */
     press(nowMs: number): FishingPhase3d {
         this.tick(nowMs);
         if (this.phase === 'bite') {
@@ -127,7 +112,6 @@ export class FishingMachine3d {
                     seed,
                     species: this.species,
                     rod: this.config.rod,
-                    assist: this.config.easyReel,
                 }),
             );
             this.reelAccMs = 0;

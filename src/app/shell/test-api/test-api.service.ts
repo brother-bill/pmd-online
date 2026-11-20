@@ -1835,14 +1835,12 @@ export class TestApiService implements TestApiHookSink {
                 return true;
             },
             earnMoney: (amount: number) => this.save.earnMoney(amount),
-            /** Whiscash Pond probes: drive and read the lake's strike window. */
+            /** Whiscash Pond probes: drive and read the lake's bite and reel. */
             fishingState: () => ({
                 active: this.fishing.active(),
                 phase: this.fishing.phase(),
                 rod: this.fishing.rod(),
                 messages: [...this.fishing.messages()],
-                patient: this.fishing.patientFishing(),
-                easyReel: this.fishing.easyReel(),
                 /** The reel's band, fish and meter while a fish is on (0..1 up the column). */
                 reel: this.fishing.snapshot3d()?.reel ?? null,
             }),
@@ -1926,14 +1924,12 @@ export class TestApiService implements TestApiHookSink {
             },
             /** The player's Cast — from rest, or after a result card. */
             castFishing: () => this.fishing.cast(),
-            setPatientFishing: (on: boolean) => this.fishing.setPatientFishing(on),
             startFishing: () => this.fishing.start(),
             fishingPress: () => this.fishing.press(),
             /** Hold (or let go of) the reel, as the player's key/button/finger does. */
             fishingHold: (on: boolean) => this.fishing.setReelHold(on),
             /** The reference controller reels every cast until turned off (a probe's way to a landing). */
             fishingAutoReel: (on: boolean) => this.fishing.autoReelForTest(on),
-            setEasyReel: (on: boolean) => this.fishing.setEasyReel(on),
             endFishing: () => this.fishing.end(),
             /**
              * Script the next bite from the junk table: `junkId` is a

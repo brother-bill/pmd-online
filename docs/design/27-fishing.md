@@ -12,21 +12,28 @@ part — the daily contest species — falls back to the device clock and
 produces the same answer._
 
 > **Interaction update (#822):** the minigame and setting details in this
-> document describe the retired design. Opening the pond now opens the 3D
-> lake and starts a cast; the player presses one configured strike during
-> the timed bite window. There is no 2D reel, hold/release phase, or
-> Patient/Simple fishing choice. The reward, progression, contest, and
-> grant-ledger rules below remain the fishing authority.
+> document describe the retired design. Opening the pond opens the 3D lake
+> (doc 44). The reward, progression, contest, and grant-ledger rules below
+> remain the fishing authority.
 >
 > **Interaction update (owner playtest 2026-09-27):** the pond is a full-view
 > overlay over the game canvas, not a dialog; Log and Rods & Prizes are
 > buttons that open side panels over the lake at any time. Nothing casts on
 > its own — the player presses Cast, and after a catch or a miss the lake
-> returns to Cast. The bite window is `BALANCE.fishStrikeWindowMs` (1.5 s).
-> **Patient fishing is back** (Controls panel on the lake, profile setting
-> `patientFishing`): it removes the bite's time limit with the same odds,
-> which is what keeps the short window WCAG 2.2.1-compliant. Simple reel
-> stays retired — one press already lands the catch.
+> returns to Cast.
+>
+> **Interaction update (owner 2026-11-20): one fishing mechanic, no
+> settings.** Cast, wait for the bite, strike with the one button, then reel
+> by holding that same button to lift the catch band over the fish
+> (`reel-sim.ts`, FriendSlop's band, since 2026-10-21; doc 44 §2). The bite
+> has **no time limit**: it stays on the hook until the player strikes
+> (`BALANCE.fishStrikeWindowMs` is deleted). The reel runs on what used to
+> be Easy reel's numbers for everyone (`BALANCE.fishReel.calm`: band +0.12,
+> fish speed ×0.6, fill ×1.25, drain ×0.5), and a better rod still widens
+> the band on top. Patient fishing and Easy reel are gone from the lake's
+> Controls panel; old saves keep the `patientFishing` / `easyReel` profile
+> settings keys, unread, with no migration. §4.2 and §11 below describe the
+> retired settings.
 
 **The owner's ask:** *"catch any water type pokemon, even legendaries (all
 with their own spawn chance based on rarity/strength/etc). Timed event
@@ -221,7 +228,7 @@ walk (the existing gate, `hub-world.scene.ts:296`).
 | **Cast** | Leader plays the throw anim (`resolveAttackAnim('Throw')` fallback `Attack`), a bobber travels 2 tiles in the facing direction and lands with a ripple particle; log: "You cast your line." | `fishCastMs 600` | none |
 | **Wait** | Bobber idles. Duration is a seeded draw in `[fishWaitMinMs, fishWaitMaxMs]` — **not** correlated with rarity, so wait length leaks nothing. Occasional fake nibbles (`fishNibbleChance` per second: bobber dips, no "!") | `fishWaitMinMs 1500` / `fishWaitMaxMs 6000` | pressing early reels in empty: "Nothing yet." — no penalty |
 | **Bite** | The rarity roll happens **here** (§5.3). `director.exclaim(bobber)` — the "!" glyph, `EVT_Emote_Exclaim` SFX, `navigator.vibrate?.(60)` when a gamepad with haptics is active | — | — |
-| **Strike** | The player must press within `fishStrikeWindowMs` of the "!" | `fishStrikeWindowMs 700` | press = hooked; timeout = "It got away." |
+| **Strike** | The player presses after the "!". *(Retired: a 700 ms `fishStrikeWindowMs` timed this out; since 2026-11-20 the bite waits with no timer.)* | — | press = hooked |
 | **Reel** | A tension bar (§4.1) for `fishReelDurationMs`, scaled by tier | `fishReelDurationMs` by tier: 2500 / 3500 / 4500 / 6000 / 8000 | hold to reel, release to slack |
 | **Land / escape** | Landed: the species sprite leaps from the water (`loadPokemon(scene, id, name, {shiny})`), the catch dialog (§5.4). Escaped: splash, "The line snapped!" | `fishLandMs 900` | — |
 
@@ -245,6 +252,9 @@ never color-only (§11).
 
 ### 4.2 The two settings, stated once
 
+*(Retired 2026-11-20: there are no fishing settings now. The bite never
+times out and every reel is the gentle one; see the update at the top.)*
+
 Both live in profile settings and both are free of penalty:
 
 - **Patient fishing** — the strike window stays open until the player
@@ -266,8 +276,9 @@ strike or a snapped line loses *that* fish, and the next bite rolls fresh.
 The alternative — keeping the same roll until landed — turns a rare bite into
 a guaranteed catch after enough retries, which makes the reel meaningless for
 exactly the fish where it should matter. Losing the fish is the cost; the
-cost is capped by the Patient and Simple settings for anyone the timing
-would exclude, and by the fact that no roll is ever *consumed* by a miss
+cost is capped by the bite having no time limit and the reel being the
+gentle one for everyone (owner 2026-11-20; at first by the Patient and Simple
+settings), and by the fact that no roll is ever *consumed* by a miss
 (there is no daily cast cap, §9).
 
 ### 4.4 Assets needed
@@ -645,7 +656,7 @@ the defaults this document assumes:
 | `fishCastMs` | 600 | |
 | `fishWaitMinMs` / `fishWaitMaxMs` | 1500 / 6000 | uniform seeded |
 | `fishNibbleChance` | 0.15 /s | fake dips |
-| `fishStrikeWindowMs` | 700 | Patient mode ignores |
+| ~~`fishStrikeWindowMs`~~ | — | deleted 2026-11-20: the bite has no timer |
 | `fishReelDurationMs` | [2500, 3500, 4500, 6000, 8000] by tier | |
 | `fishTensionRise` / `fishTensionFall` | 0.55 /s / 0.7 /s | |
 | `fishReelRate` / `fishSlackDrain` | 0.35 /s / 0.08 /s | |
@@ -720,10 +731,11 @@ are invisible to CI.
 
 ## §11 Accessibility (WCAG 2.2 AA)
 
-- **2.2.1 Timing Adjustable** — Patient fishing removes the strike time
-  limit; Simple reel removes the reel. Both are settings, both default on
-  for coarse pointers, both penalty-free. There is no fishing state a player
-  cannot reach with them on.
+- **2.2.1 Timing Adjustable** — there is no time limit to adjust: the bite
+  waits for the strike, however long it takes, and the reel is one held
+  button on the gentle numbers Easy reel used to give (owner 2026-11-20).
+  Patient fishing and Simple/Easy reel, the settings this section first
+  called for, are retired.
 - **4.1.3 Status messages** — cast / nibble / bite / hooked / snapped /
   landed / escaped / storage-full all go to the hub message log's
   `role="log" aria-live="polite"` region as well as the canvas.
@@ -808,8 +820,7 @@ serializes with them, which is correct):
 - The pond is a forgotten place until its gate holds, then a station; the
   unlock scene plays once and is i18n-keyed in all three locales.
 - A full cast → bite → strike → reel → land cycle works on keyboard, pad and
-  touch; Patient fishing and Simple reel each complete a catch with no timed
-  input.
+  touch, and the strike has no time limit (the reel is one held button).
 - Catches are level 5, land in storage with `origin: 'pond'`, use the
   level-5 learnset, and are refused with a logged line when storage is full.
 - A legendary can only be rolled with the Super Rod and a cleared Keeper
