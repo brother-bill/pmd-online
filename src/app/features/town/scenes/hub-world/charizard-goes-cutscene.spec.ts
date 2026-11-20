@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { backdropTextureKey } from '../../../story/scenes/story-backdrops';
-import type { BackdropPoint } from '../../../story/scenes/story-staging';
+import { STORY_LIGHT_TINTS, type BackdropPoint } from '../../../story/scenes/story-staging';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { CHARIZARD_GOES_ANIMATIONS, CHARIZARD_GOES_STAGING, playCharizardGoes } from './act3-north-cutscenes';
@@ -14,7 +14,9 @@ import type { Act2SquareContext } from './act2-square-cutscenes';
  * scene puts its cast on them, and nowhere on the square.
  *
  * The fake camera is the painting's own 320×180, so a pinned object's
- * screen position IS its painting point.
+ * screen position IS its painting point. Tweens land at once, and the log
+ * records the lift (the painting taken down once faded to nothing) between
+ * the lines.
  */
 
 interface FakeObject {
@@ -64,7 +66,7 @@ interface Snapshot {
 }
 
 function context(opts: { still?: boolean; painting?: boolean } = {}) {
-    const { still = false, painting = true } = opts;
+    const { still = false, painting: paintingLoaded = true } = opts;
     const cast: Cast[] = [];
     const removed: string[] = [];
     const log: string[] = [];
@@ -85,10 +87,18 @@ function context(opts: { still?: boolean; painting?: boolean } = {}) {
         cameras: { main: camera },
         assetUrl: (path: string) => `https://cdn.test/${path}`,
         load,
-        textures: { exists: (key: string) => key === backdropTextureKey('observatory') && painting },
+        textures: { exists: (key: string) => key === backdropTextureKey('observatory') && paintingLoaded },
         add: {
-            rectangle: vi.fn(() => fakeObject('sheet')),
-            image: vi.fn((_x: number, _y: number, key: string) => fakeObject(key, { width: 320, height: 180 })),
+            rectangle: vi.fn((_x: number, _y: number, _w: number, _h: number, _color: number) => fakeObject('sheet')),
+            image: vi.fn((_x: number, _y: number, key: string) => {
+                const image = fakeObject(key, { width: 320, height: 180 });
+                const destroy = image['destroy'] as () => void;
+                image['destroy'] = vi.fn(() => {
+                    if (image.active && image.alpha === 0) log.push('lift');
+                    destroy();
+                });
+                return image;
+            }),
         },
         tweens: {
             // A tween that lands at once, as a finished one would.
@@ -153,6 +163,7 @@ function context(opts: { still?: boolean; painting?: boolean } = {}) {
 }
 
 const S = CHARIZARD_GOES_STAGING;
+const DAWN = STORY_LIGHT_TINTS.dawn[0].color;
 const LINE = 'story.act3.charizard-goes';
 
 describe('playCharizardGoes — A3-7c over the Observatory at dawn', () => {
@@ -170,6 +181,15 @@ describe('playCharizardGoes — A3-7c over the Observatory at dawn', () => {
         // Across the fire from them: Charizard faces the two, and they face him.
         expect(S.charizard.x).toBeGreaterThan(S.alakazam.x);
         expect(S.alakazam.x).toBeGreaterThan(S.tyranitar.x);
+    });
+
+    it('flares the dawn over the painting, and lifts the painting after the last line, before the camera goes back', async () => {
+        const { ctx, scene, log } = context();
+        await playCharizardGoes(ctx, { dragon: 'reshiram' });
+        const colors = scene.add.rectangle.mock.calls.map(call => call[4]);
+        expect(colors).toEqual([0x000000, DAWN]);
+        expect(log.slice(-3)).toEqual([`${LINE}.stay.1`, 'lift', 'restoreCamera']);
+        expect(scene.tweens.add).toHaveBeenCalledWith(expect.objectContaining({ targets: scene.add.image.mock.results[0].value, alpha: 0, duration: 700 }));
     });
 
     it('turns Alakazam away for "I know" and back for the thanks, and Charizard to the hero for his last word', async () => {
@@ -210,13 +230,19 @@ describe('playCharizardGoes — A3-7c over the Observatory at dawn', () => {
         expect(stay['Alakazam']).toMatchObject({ at: S.alakazam });
     });
 
-    it('under reduced motion places everyone and sends Charizard off without a tween or a walk', async () => {
-        const { ctx, scene, cast, marks } = context({ still: true });
+    it('under reduced motion has no flare and no flight: Charizard is gone from his mark, and the lift is at once', async () => {
+        const { ctx, scene, cast, marks, log } = context({ still: true });
         await playCharizardGoes(ctx, { dragon: 'reshiram' });
         for (const call of scene.tweens.add.mock.calls) expect(call[0].duration, 'a tween under reduced motion').toBe(0);
-        expect(cast.find(member => member.species === 'Charizard')?.walks).toEqual([]);
-        expect(marks.get(`${LINE}.open.1`)).toMatchObject({ Charizard: { at: S.charizard } });
-        expect(marks.get(`${LINE}.stay.1`)?.['Charizard']).toMatchObject({ at: S.exit, alpha: 0 });
+        // Only the black: no dawn sheet.
+        expect(scene.add.rectangle.mock.calls.map(call => call[4])).toEqual([0x000000]);
+        const charizard = cast.find(member => member.species === 'Charizard')!;
+        expect(charizard.walks).toEqual([]);
+        // He never leaves his mark (no moveTo): he is gone from it on "gone".
+        expect(marks.get(`${LINE}.open.1`)).toMatchObject({ Charizard: { at: S.charizard, alpha: 1 } });
+        expect(marks.get(`${LINE}.gone.1`)?.['Charizard']).toMatchObject({ at: S.charizard, alpha: 0, facing: 'up' });
+        expect(marks.get(`${LINE}.stay.1`)?.['Charizard']).toMatchObject({ at: S.charizard, alpha: 0 });
+        expect(log.slice(-3)).toEqual([`${LINE}.stay.1`, 'lift', 'restoreCamera']);
     });
 
     it('on plain black stages nobody and says every line', async () => {
