@@ -87,7 +87,7 @@ import {
 } from './act2-square-cutscenes';
 import { castLines, lightScene, type StagedLight } from '../../../story/scenes/story-staging';
 import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers } from './act2-shore-cutscenes';
-import { playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
+import { oldWellAnimations, playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
 import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';
 import { KECLEON_DINNER_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import type { SquareWeather } from '../../../story/lib/square-weather';
@@ -3033,7 +3033,14 @@ export class HubWorldScene extends DistrictScene {
                     // The scene pans to the well: draw it first (the entry's own refresh runs after the beat).
                     await this.refreshOldWell();
                     if (!alive()) return null;
-                    const reply = await this.playAct2Square(null, ctx => playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise }), script);
+                    // Only the pair are on stage (`playAct2Square` adds their portraits).
+                    const reply = await this.playAct2Square(
+                        null,
+                        ctx => playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise }),
+                        script,
+                        [],
+                        oldWellAnimations(script),
+                    );
                     if (!alive()) return null;
                     if (reply) await this.storyState.setChoice(WELL_REPLY_CHOICE.id, reply);
                     // The well's first visit: the Charter row's own beat.

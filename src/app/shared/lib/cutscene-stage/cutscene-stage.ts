@@ -52,6 +52,10 @@ export function stageDirection(dx: number, dy: number): Direction8 {
  *   Whiscash in his pond. A walk from there steps straight off the post onto
  *   the nearest ground and routes on; a walk back to the post routes to the
  *   ground beside it and steps on.
+ *
+ *   A walker can be given a post too (`spawn`'s `opts.post`): a seat off the
+ *   ground it starts beside and steps onto later, the same way a keeper
+ *   steps home (the hero sitting down on the Old Well's rim).
  * - `air`: not on the map at all: a flier or a floater (Jirachi, a Shuppet
  *   off a roof), or a cast set out on art drawn over the map (the guild's
  *   interior, a painted backdrop). Spawned where asked, and its walks are
@@ -125,7 +129,10 @@ export class StageActor {
         /** The stage's ground, when it has one (`StageFooting`). */
         private readonly ground?: StageGround,
         readonly footing: StageFooting = 'ground',
-        /** Where a `post` actor was put: the one spot off the ground it walks back onto. */
+        /**
+         * The one spot off the ground it walks onto: where a `post` actor was
+         * put, or a walker's seat (`spawn`'s `opts.post`).
+         */
         readonly post?: StagePoint,
     ) {}
 
@@ -401,6 +408,10 @@ export class CutsceneStage {
      * default, so `at` moves to the nearest spot it can stand on when the
      * stage has ground and `at` is in a wall. It also decides `opts.depth`:
      * on a stage that sorts, only an `air` actor keeps it.
+     *
+     * `opts.post` gives a walker a seat off the ground: a walk to it routes to
+     * the ground beside it and steps on, as a keeper walks home. A `post`
+     * actor's post is always where it was put, and an `air` actor has none.
      */
     async spawn(
         species: string,
@@ -412,6 +423,7 @@ export class CutsceneStage {
             variant?: SpriteVariant;
             accessories?: readonly string[];
             footing?: StageFooting;
+            post?: StagePoint;
         } = {},
     ): Promise<StageActor | null> {
         const manager = await this.loadManager(species, opts.variant);
@@ -436,7 +448,7 @@ export class CutsceneStage {
             { id: String(++this.lastId), species, variant: { ...opts.variant }, accessories },
             this.ground,
             footing,
-            footing === 'post' ? { ...spot } : undefined,
+            footing === 'post' ? { ...spot } : footing === 'ground' && opts.post ? { ...opts.post } : undefined,
         );
         if (opts.facing) actor.direction = opts.facing;
         if (sort) actor.followFeet(sort);
