@@ -339,7 +339,8 @@ export const MODEL_REGISTRY = {
     'crop_reviver_bud': placeholder('crop_reviver_bud'),
     'crop_reviver_bloom': placeholder('crop_reviver_bloom'),
     // The ground pickups, one a material (`camp-pickups.config.ts`).
-    'pickup_wood': placeholder('pickup_wood'),
+    // The fallen log scenery model (`scenery_log_fallen`) copied to this id and stood at a pickup's size.
+    'pickup_wood': shipped('pickup_wood', 0.6, 0.302),
     'pickup_twigs': placeholder('pickup_twigs'),
     'pickup_plant_fiber': placeholder('pickup_plant_fiber'),
     // The room's indoor-only pieces (`ROOM_MODEL_FURNITURE`), one a furniture

@@ -11158,6 +11158,16 @@
       ],
       "provenance": "Made for this project by the operator with Tripo3D on 2026-11-19 (furniture in 3D, second batch): the piece's own 2D sprite (objects/ on the CDN), upscaled, redrawn with image-to-image (redraw task dc137d69-a71a-48fe-8a67-6ca6fc6ab1f7), then image-to-model v3.1 (master task 26d2abd1-afe2-4eda-a1c8-bb2ea6f22a7b; texture on, PBR off, seed 1102, 14k faces). Yaw baked so the front faces +Z. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Pelipper's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
       "sha256": "d31ed8603281240728e11f8788a8a09c0d2f81db9942523bde76e8e3d635189e"
+    },
+    {
+      "path": "models/pickup_wood.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "The same three files as models/scenery_log_fallen.glb, copied to this id on 2026-11-19 so the Wood ground pickup stands as a model at a pickup's size. No new generation and no new credits. Original: Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a fallen hollow log with moss patches and a small mushroom) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task b3842853-bfeb-4ae3-9b5f-1a20f3695bc2), then image_to_3d v3.1 (master task 6b6aa057-e14e-4876-81c7-ffe3d98030e0; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). The master has its yaw 90 baked in a yaw_fix root node. Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.9k/2.9k triangles (the master has only 2,937 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "919ffc58774949c6e54cb0b2cc1d20c93826e0ce6d314bfda0621d4629772a31"
     }
   ]
 }
