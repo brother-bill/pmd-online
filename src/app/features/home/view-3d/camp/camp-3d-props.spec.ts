@@ -1360,3 +1360,180 @@ describe('Camp3dProps — the yard editor\'s looks (doc 77 §2.2, A2)', () => {
         props.dispose();
     });
 });
+
+describe('Camp3dProps — a restage per piece (doc 77 §2.2, A3)', () => {
+    /** A model source whose answers wait until the spec gives them: `answer(id)` hands out the next model for `id` (or the placeholder). */
+    function heldSource(shipped: Record<string, () => THREE.Object3D> = {}) {
+        const waiting: { id: string; placeholder: THREE.Object3D; resolve: (model: THREE.Object3D) => void }[] = [];
+        const source: Camp3dModelSource = {
+            load: (id, placeholder) => new Promise(resolve => waiting.push({ id, placeholder, resolve })),
+        };
+        const answer = async (id?: string) => {
+            for (let n = waiting.length - 1; n >= 0; n--) {
+                const ask = waiting[n];
+                if (id !== undefined && ask.id !== id) continue;
+                waiting.splice(n, 1);
+                const make = shipped[ask.id];
+                ask.resolve(make ? make() : ask.placeholder);
+            }
+            await settle();
+        };
+        return { source, waiting, answer };
+    }
+
+    const benchAt = (props: Camp3dProps) => props.modelObjects().find(object => object.userData['model'] === 'bench');
+
+    it('keeps the house, the sign and every unchanged piece, and asks only for what moved', async () => {
+        const models = modelSource({ bench: () => fakeModel(2), house_house: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        await settle();
+        const house = props.modelObjects().find(object => object.userData['model'] === 'house_house')!;
+        const bench0 = benchAt(props)!;
+        const cardMesh = props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === card.instanceId)!;
+        const sign = props.group.getObjectByName('camp-3d-sign');
+        const asked = models.asked.length;
+        // The card moved a cell; the rest is the same yard in a new object, as the editor store writes it.
+        const moved: RoomLayout = { ...MODEL_YARD, placed: MODEL_YARD.placed.map(each => (each === card ? { ...card, x: 2 } : each)) };
+        await props.restage(facts({ yard: moved }), DAY);
+        expect(models.asked.slice(asked)).toEqual([]);
+        expect(benchAt(props)).toBe(bench0);
+        expect(props.modelObjects()).toContain(house);
+        expect(props.group.getObjectByName('camp-3d-sign')).toBe(sign);
+        const cardNow = props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === card.instanceId)!;
+        expect(cardNow).not.toBe(cardMesh);
+        expect(cardMesh.parent).toBeNull();
+        expect(cardNow.position.x).toBeGreaterThan(cardMesh.position.x);
+        expect(props.counts()).toMatchObject({ pieces: 5, models: 2, house: true, sign: true });
+        // The same yard again builds nothing; a turned bench asks again for its slot alone.
+        await props.restage(facts({ yard: { ...moved } }), DAY);
+        expect(props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === card.instanceId)).toBe(cardNow);
+        const turned: RoomLayout = { ...moved, placed: moved.placed.map(each => (each === bench ? { ...bench, rot: 2 as const } : each)) };
+        await props.restage(facts({ yard: turned }), DAY);
+        expect(models.asked.slice(asked)).toEqual(['bench']);
+        expect(benchAt(props)).not.toBe(bench0);
+        expect(bench0.parent).toBeNull();
+        expect(benchAt(props)!.rotation.y).toBeCloseTo(-Math.PI, 12);
+        expect(props.editorYard().layout).toBe(turned);
+        props.dispose();
+    });
+
+    it('keeps a moved piece\'s model up until its replacement has answered, and never shows the new one\'s picture meanwhile', async () => {
+        const { source, answer } = heldSource({ bench: () => fakeModel(2) });
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models: source });
+        await answer();
+        const old = benchAt(props)!;
+        const counts = props.counts();
+        const blobs = props.blobs();
+        const moved: RoomLayout = { ...MODEL_YARD, placed: MODEL_YARD.placed.map(each => (each === bench ? { ...bench, x: 1 } : each)) };
+        let settled = false;
+        void props.restage(facts({ yard: moved }), DAY).then(() => { settled = true; });
+        await settle();
+        // Asked, not answered: the old model stands, the new placeholder is out of the group.
+        expect(settled).toBe(false);
+        expect(old.parent).toBe(props.group);
+        const fresh = props.pieceMeshes().filter(mesh => mesh.userData['instanceId'] === bench.instanceId);
+        expect(fresh).toHaveLength(1);
+        expect(fresh[0].parent).toBeNull();
+        expect(props.editorStanding().get(bench.instanceId)).toBe(old);
+        expect(props.counts()).toEqual(counts);
+        expect(props.blobs()).toEqual(blobs);
+        await answer('bench');
+        expect(settled).toBe(true);
+        const now = benchAt(props)!;
+        expect(now).not.toBe(old);
+        expect(old.parent).toBeNull();
+        expect(now.parent).toBe(props.group);
+        expect(now.position.x).toBeLessThan(old.position.x);
+        expect(props.modelObjects().filter(object => object.userData['instanceId'] === bench.instanceId)).toEqual([now]);
+        expect(props.counts()).toEqual(counts);
+        expect(props.blobs()).not.toEqual(blobs);
+        props.dispose();
+    });
+
+    it('takes a removed piece down at once, with its blob, fire and lamp, and tells the scene', async () => {
+        const restood = vi.fn();
+        const lit: RoomLayout = { ...YARD, placed: [...YARD.placed, item('lantern_stone', 0, 0), item('explorer_campfire_set', 4, 4)] };
+        const props = new Camp3dProps(facts({ yard: lit }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, restood });
+        await settle();
+        expect(props.counts().fires).toBe(1);
+        const lamps = props.lampSources().length;
+        expect(lamps).toBeGreaterThan(1);
+        const blobs = props.blobs().length;
+        const fire = props.group.getObjectByName('camp-3d-fire')!;
+        await props.restage(facts({ yard: { ...lit, placed: lit.placed.slice(0, -1) } }), DAY);
+        expect(props.counts().fires).toBe(0);
+        expect(fire.parent).toBeNull();
+        expect(props.lampSources().length).toBe(lamps - 1);
+        expect(props.blobs().length).toBe(blobs - 1);
+        expect(restood).toHaveBeenLastCalledWith({ fires: true });
+        // A campfire placed again burns again, at the scene's hour and preset.
+        props.applyFireGraphics(graphicsPreset('low'));
+        await props.restage(facts({ yard: lit }), DAY);
+        expect(props.counts().fires).toBe(1);
+        const light = props.group.getObjectByName('camp-3d-fire')!.children.find(child => child instanceof THREE.PointLight)!;
+        expect(light.visible).toBe(false);
+        expect(restood).toHaveBeenLastCalledWith({ fires: true });
+        props.dispose();
+    });
+
+    it('drops a rebuild a newer restage overtakes, and one the yard went back on, without ever standing it', async () => {
+        const { source, waiting, answer } = heldSource({ bench: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models: source });
+        await answer();
+        const old = benchAt(props)!;
+        const at = (x: number): RoomLayout => ({ ...MODEL_YARD, placed: MODEL_YARD.placed.map(each => (each === bench ? { ...bench, x } : each)) });
+        void props.restage(facts({ yard: at(1) }), DAY);
+        const first = props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === bench.instanceId)!;
+        const freed = vi.spyOn(first.geometry, 'dispose');
+        void props.restage(facts({ yard: at(0) }), DAY);
+        expect(freed).toHaveBeenCalled();
+        expect(waiting).toHaveLength(2);
+        // Back where it stood: the waiting rebuild goes, the model never moved.
+        const done = props.restage(facts({ yard: MODEL_YARD }), DAY);
+        await answer('bench');
+        await done;
+        expect(benchAt(props)).toBe(old);
+        expect(props.modelObjects().filter(object => object.userData['instanceId'] === bench.instanceId)).toEqual([old]);
+        expect(props.pieceMeshes().filter(mesh => mesh.userData['instanceId'] === bench.instanceId)).toEqual([]);
+        props.dispose();
+    });
+
+    it('draws a rebuilt piece in the editor\'s looks under the same id: lit, its picture shown in place of its model', async () => {
+        const models = modelSource({ bench: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        await settle();
+        props.setPieceLooks(bench.instanceId, new Set([card.instanceId]));
+        const moved: RoomLayout = {
+            ...MODEL_YARD,
+            placed: MODEL_YARD.placed.map(each => (each === bench ? { ...bench, x: 1 } : each === card ? { ...card, x: 2 } : each)),
+        };
+        await props.restage(facts({ yard: moved }), DAY);
+        const model = benchAt(props)!;
+        expect(model.visible).toBe(false);
+        const pictures = props.shownPictures();
+        expect(pictures.map(mesh => mesh.userData['instanceId'])).toEqual([bench.instanceId]);
+        expect(pictures[0].parent).toBe(props.group);
+        const cardMesh = props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === card.instanceId)!;
+        expect((cardMesh.material as THREE.Material).opacity).toBeCloseTo(HOME_3D.seeThrough.opacity, 6);
+        expect(props.pieceLooks()).toMatchObject({ lit: bench.instanceId, faded: [card.instanceId] });
+        props.setPieceLooks(null, new Set());
+        expect(model.visible).toBe(true);
+        expect(props.shownPictures()).toEqual([]);
+        expect((cardMesh.material as THREE.Material).opacity).toBe(1);
+        props.dispose();
+    });
+
+    it('frees a rebuild still waiting on its model, and its fire, when the props go', async () => {
+        const { source, answer } = heldSource();
+        const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models: source });
+        await answer();
+        void props.restage(facts({ yard: { ...YARD, placed: [...YARD.placed, item('explorer_campfire_set', 4, 4)] } }), DAY);
+        const waiting = props.pieceMeshes().at(-1)!;
+        expect(waiting.parent).toBeNull();
+        const freed = vi.spyOn(waiting.geometry, 'dispose');
+        props.dispose();
+        expect(freed).toHaveBeenCalled();
+        await answer();
+        expect(props.counts().fires).toBe(0);
+    });
+});
