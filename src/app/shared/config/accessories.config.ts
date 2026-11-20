@@ -450,12 +450,12 @@ const WARES_ACCESSORIES: readonly AccessoryDefinition[] = [
         '.0.00.00.0.',
     ]),
     waresFace('heart-glasses', [
+        '.0.0...0.0.',
+        '05050.05050',
+        '05550005550',
+        '05550.05550',
+        '.050...050.',
         '..0.....0..',
-        '.0E.....A0.',
-        '..E54.0FF5.',
-        '05FFF05FF50',
-        '.0550.5F50.',
-        '..00...00..',
     ]),
     waresFace('goggles', [
         '..0000000..',

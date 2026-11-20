@@ -35,6 +35,8 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
 import { View3dPinchHintComponent } from '../../ui/view-3d-hint/view-3d-pinch-hint.component';
+import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
+import { documentLabelEmPx, signAimed, signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { HOME_3D_WALK } from '../../config/home-3d-walk.config';
 import { INPUT_ACTIONS, type InputAction } from '../../../../shared/config/input-bindings.config';
@@ -62,7 +64,7 @@ import { campTimeAtTime, campTimeBlend, type CampTimeBlend, type CampTimeOfDay }
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import type { CampHeightfield } from './camp-heightfield';
 import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
-import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
+import { labelFootY, promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
 
 /**
@@ -92,12 +94,13 @@ function ariaKey(token: string): string {
         .join('+');
 }
 
-/** A friend-plot slot sign's words, over its top on the canvas, whole CSS px. */
+/** A friend-plot slot sign's words, over its top on the canvas, whole CSS px, and how much of them shows (`signLabelFade`). */
 interface SignChip {
     readonly slot: number;
     readonly text: string;
     readonly x: number;
     readonly y: number;
+    readonly fade: number;
 }
 
 /** A chat line floated over its speaker, split into runs for the ink rule. */
@@ -159,6 +162,10 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  * The prompt and the chat lines are DOM chips projected over the canvas
  * from the frame, `aria-hidden`: the 2D text has no live region either, the
  * chat log already reads the lines, and the canvas's name says the prompt.
+ * The prompt and the slot signs are `app-view-3d-label`, the room's too: a
+ * HUD panel with the key drawn for the player's device. A sign's words show
+ * only while the leader is near it, fading with distance, and step aside
+ * while the prompt names it (`signLabelFade`, `signAimed`).
  *
  * A story plays here as it does in 2D (B3D-12): the plot's `CutsceneStage`
  * cast is in the frame and the scene draws it, and while the director's
@@ -187,7 +194,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  */
 @Component({
     selector: 'app-camp-3d-view',
-    imports: [LibGameButtonDirective, View3dCameraToolsComponent, View3dPinchHintComponent],
+    imports: [LibGameButtonDirective, View3dCameraToolsComponent, View3dLabelComponent, View3dPinchHintComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="stage-corner" [class.touch]="touchDevice()">
@@ -207,15 +214,17 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
             aria-describedby="camp3d-controls"></canvas>
         @for (sign of signChips(); track sign.slot) {
             <!-- A friend-plot slot's sign, its words over it as the 2D
-                 road paints them (doc 76 P4). Walked up to, the prompt
-                 says the same and the canvas's name reads it; this is the
-                 painted words' visual twin, never read a second time. -->
-            <span class="prompt-chip sign-chip" aria-hidden="true" [style.left.px]="sign.x" [style.top.px]="sign.y">{{ sign.text }}</span>
+                 road paints them (doc 76 P4), only while the leader is
+                 near and the prompt is not already saying them. The
+                 canvas's name reads the prompt; this is the painted words'
+                 visual twin, aria-hidden, never read a second time. -->
+            <app-view-3d-label class="sign-chip" kind="sign" [text]="sign.text" [x]="sign.x" [y]="sign.y" [fade]="sign.fade" />
         }
         @if (promptChip(); as prompt) {
             <!-- The 2D Phaser text has no live region. The canvas names
-                 the prompt; this visual twin must not announce it again. -->
-            <span class="prompt-chip" aria-hidden="true" [style.left.px]="prompt.x" [style.top.px]="prompt.y">{{ prompt.text }}</span>
+                 the prompt; this visual twin (aria-hidden) must not
+                 announce it again. -->
+            <app-view-3d-label class="prompt-chip" kind="prompt" [text]="prompt.text" [x]="prompt.x" [y]="prompt.y" />
         }
         @for (line of chatChips(); track line.speaker) {
             <!-- A chat line over its speaker, as the 2D camp floats it
@@ -257,9 +266,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         .stage-corner { position: absolute; top: 0.65em; left: 0.65em; z-index: 3; max-width: 45%; display: flex; align-items: center; gap: 0.4em; }
         /* Touch: a compact strip, a smaller tap floor (still over 2.5.8's 24px), no width cap to wrap it. */
         .stage-corner.touch { top: 0.4em; left: 0.4em; max-width: none; --view3d-tool-min: 32px; }
-        .prompt-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; padding: 0.4em 0.8em; background: var(--hud-panel-bg); color: var(--pmd-gold); border: var(--hud-panel-border); }
-        /* A slot sign's words: the 2D road's PMD_INFO, as the room's slot view draws them. */
-        .sign-chip { color: var(--pmd-info); }
+        /* The prompt and the slot signs are app-view-3d-label, which sizes and draws itself. */
         /* A speech bubble: dark text on white, as the 2D camp draws it (well over 4.5:1). */
         .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 0.3em 0.65em; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 0.5em; overflow-wrap: anywhere; text-align: center; }
         /* An emoji run moved onto the capitals' middle (emojiInkSegments): relative, so the line box stays put. */
@@ -310,7 +317,6 @@ export class Camp3dViewComponent {
     private readonly shadeLook = new ScreenShade();
     private readonly park = new PhaserLoopPark();
     private readonly autoRun = new GraphicsAutoRun(this.graphics, step => this.onAutoStepDown(step));
-    private restoreCanvas = (): void => undefined;
     private scene: Camp3dScene | null = null;
     /** The camp's ground, once loaded: where the director's camera centre lands. */
     private field: CampHeightfield | null = null;
@@ -337,6 +343,8 @@ export class Camp3dViewComponent {
     protected readonly emoteChips = signal<readonly EmoteChip[]>([]);
     /** The chips' font, read once: what an emoji run's shift is measured in. */
     private chipFontFamily: string | null = null;
+    /** One label em in CSS px, and the canvas size and text size it was read at (`labelEmPx`). */
+    private labelEm: { key: string; px: number } | null = null;
     private readonly walkPosition = signal('');
     /** What `walkPosition` was last worded from, so a still frame does not word it again. */
     private walkSaid: { x: number; y: number; prompt: string | null; lang: string } | null = null;
@@ -579,15 +587,9 @@ export class Camp3dViewComponent {
         this.walk.holdFirstFrame(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs);
         // Phaser steps headless (the walker, the ghosts and the prompt keep
         // living) behind a hidden canvas: two WebGL renderers drawing every
-        // frame is what a phone cannot afford.
-        const game = this.scenes.getCurrentScene()?.game;
-        this.park.simulate(game);
-        const phaserCanvas = game?.canvas;
-        if (phaserCanvas) {
-            const visibility = phaserCanvas.style.visibility;
-            phaserCanvas.style.visibility = 'hidden';
-            this.restoreCanvas = () => { phaserCanvas.style.visibility = visibility; };
-        }
+        // frame is what a phone cannot afford. The park shows the canvas
+        // again on Phaser's first drawn frame, never the stale one.
+        this.park.simulate(this.scenes.getCurrentScene()?.game, { hideCanvas: true });
         this.fit(canvas);
         this.lastStepMs = performance.now();
         scene.start();
@@ -701,7 +703,7 @@ export class Camp3dViewComponent {
         const same = current.length === chips.length && current.every((chip, i) =>
             chip.speaker === chips[i].speaker && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y);
         if (!same) this.chatChips.set(chips);
-        this.updateSignChips(scene, frame, width, height);
+        this.updateSignChips(scene, frame, promptText, width, height);
         this.updateEmoteChips(scene, frame, width, height);
     }
 
@@ -721,16 +723,32 @@ export class Camp3dViewComponent {
      * it this frame, in whole px; a sign behind the lens has none. The label
      * is the frame's, so a slot sold under the open view says so at once.
      */
-    private updateSignChips(scene: Camp3dScene, frame: PlotFrame, width: number, height: number): void {
+    private updateSignChips(scene: Camp3dScene, frame: PlotFrame, prompt: string | null, width: number, height: number): void {
         const chips: SignChip[] = [];
+        let head: { x: number; y: number } | null | undefined;
         for (const sign of camp3dLotSigns(this.facts, frame)) {
+            // Near the leader only, and stepping aside while the prompt names it.
+            const cells = Math.hypot(sign.x - frame.leader.x, sign.y - frame.leader.y) / CELL_PX;
+            const fade = signAimed(prompt, sign.label) ? 0 : signLabelFade(cells);
+            if (fade <= 0) continue;
             const at = scene.plotToCanvas(sign.x, sign.y, CAMP_3D_LOT_SIGN_CHIP_LIFT, width, height);
-            if (at) chips.push({ slot: sign.slot, text: sign.label, x: Math.round(at.x), y: Math.round(at.y) });
+            if (!at) continue;
+            head ??= scene.plotToCanvas(frame.leader.x, frame.leader.y, CAMP_3D.chatHeadWorld, width, height);
+            const y = labelFootY(at, head, this.labelEmPx() * HOME_3D_WALK.labelLeaderClearanceEm);
+            chips.push({ slot: sign.slot, text: sign.label, x: Math.round(at.x), y: Math.round(y), fade });
         }
         const current = this.signChips();
         const same = current.length === chips.length && current.every((chip, i) =>
-            chip.slot === chips[i].slot && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y);
+            chip.slot === chips[i].slot && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y && chip.fade === chips[i].fade);
         if (!same) this.signChips.set(chips);
+    }
+
+    /** One label em, CSS px (`documentLabelEmPx`), read again only when the canvas or the text size changes. */
+    private labelEmPx(): number {
+        const canvas = this.canvas().nativeElement;
+        const key = `${canvas.clientWidth}x${canvas.clientHeight}@${this.ui.scale()}`;
+        if (this.labelEm?.key !== key) this.labelEm = { key, px: documentLabelEmPx(this.host.nativeElement.ownerDocument, this.ui.scale()) };
+        return this.labelEm.px;
     }
 
     private chipFont(): string {
@@ -757,8 +775,6 @@ export class Camp3dViewComponent {
 
     private releasePhaser(): void {
         this.park.wake();
-        this.restoreCanvas();
-        this.restoreCanvas = () => undefined;
     }
 
     private fit(canvas: HTMLCanvasElement): void {

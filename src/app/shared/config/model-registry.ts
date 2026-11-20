@@ -423,6 +423,22 @@ export const MODEL_REGISTRY = {
     'cafe_juice_press': roomShipped('cafe_juice_press'),
     'chair_soft': roomShipped('chair_soft'),
     'driftwood_table': roomShipped('driftwood_table'),
+    // The surface pieces (owner 2026-11-20: "the candle in my base is still 2D"): what stands on a table top.
+    'candle': roomShipped('candle'),
+    'vase': roomShipped('vase'),
+    'teaset': roomShipped('teaset'),
+    'cafe_bread_basket': roomShipped('cafe_bread_basket'),
+    'cafe_cake_stand': roomShipped('cafe_cake_stand'),
+    'cafe_coffee_machine': roomShipped('cafe_coffee_machine'),
+    'cafe_cup_stack': roomShipped('cafe_cup_stack'),
+    'crystal_geode': roomShipped('crystal_geode'),
+    'crystal_lamp': roomShipped('crystal_lamp'),
+    'crystal_vase': roomShipped('crystal_vase'),
+    'extra_teapot': roomShipped('extra_teapot'),
+    'tech_console': roomShipped('tech_console'),
+    'tech_radio': roomShipped('tech_radio'),
+    'bouquet_vase': roomShipped('bouquet_vase'),
+    'bouquet_wrapped': roomShipped('bouquet_wrapped'),
     'bathtub': roomShipped('bathtub'),
     'bed_double': roomShipped('bed_double'),
     'bunk_bed': roomShipped('bunk_bed'),
@@ -523,6 +539,9 @@ export const ROOM_MODEL_FURNITURE: readonly string[] = [
     'bath_sink', 'kitchen_microwave', 'kitchen_counter', 'trophy_shelf', 'bookcase_wide', 'dresser',
     'wardrobe_closet', 'extra_desk_writing', 'extra_dresser_small', 'extra_fireplace_small', 'pokeball_shelf',
     'plank_shelf',
+    // The surface pieces: they stand on a host's top, not the floor.
+    'candle', 'vase', 'teaset', 'cafe_bread_basket', 'cafe_cake_stand', 'cafe_coffee_machine', 'cafe_cup_stack', 'crystal_geode',
+    'crystal_lamp', 'crystal_vase', 'extra_teapot', 'tech_console', 'tech_radio', 'bouquet_vase', 'bouquet_wrapped',
 ];
 
 /** A placed room piece's slot (its furniture id, as the yard's are), or null when it has none. */

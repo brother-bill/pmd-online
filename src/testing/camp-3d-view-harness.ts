@@ -196,7 +196,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
             { provide: SheetLoaderService, useValue: { get: () => undefined } },
             { provide: TranslationService, useValue: options.translation },
-            { provide: UiSettingsService, useValue: { reduceMotion: signal(false) } },
+            { provide: UiSettingsService, useValue: { reduceMotion: signal(false), scale: signal(1) } },
             { provide: TouchDeviceService, useValue: { isTouchDevice: signal(options.touch ?? false) } },
             { provide: TownLightingService, useValue: { now: () => at, profile: () => ({}) } },
             { provide: CAMP_3D_SCENE_FACTORY, useValue: createScene },

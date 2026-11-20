@@ -157,10 +157,10 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         expect(MODEL_REGISTRY.pickup_wood.path).toBe('models/pickup_wood.glb');
     });
 
-    it('a room slot is an indoor-only object row, and an outdoor row in a room uses its yard slot', () => {
+    it('a room slot is an indoor-only object or surface row, and an outdoor row in a room uses its yard slot', () => {
         for (const id of ROOM_MODEL_FURNITURE) {
             const def = FURNITURE_REGISTRY[id];
-            expect(def?.layer).toBe('object');
+            expect(['object', 'surface']).toContain(def?.layer);
             expect(hasYardModel(def)).toBe(false);
             expect(roomModelId(id)).toBe(id);
         }

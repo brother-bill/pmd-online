@@ -71,7 +71,6 @@ export class Colosseum3dViewComponent {
     private readonly overlay = viewChild.required<ElementRef<HTMLCanvasElement>>('overlay');
     private readonly park = new PhaserLoopPark();
     private scene: Colosseum3dScene | null = null;
-    private restoreCanvas: () => void = () => undefined;
 
     protected readonly label = computed(() => {
         const value = this.trans.instant('story.colosseum.view.canvas');
@@ -130,16 +129,8 @@ export class Colosseum3dViewComponent {
         }
         // Phaser keeps stepping (the bout plays on) behind a hidden canvas:
         // two WebGL renderers drawing every frame is what a phone cannot afford.
-        const game = source.scene.game;
-        this.park.simulate(game);
-        const phaserCanvas = game?.canvas;
-        if (phaserCanvas) {
-            const visibility = phaserCanvas.style.visibility;
-            phaserCanvas.style.visibility = 'hidden';
-            this.restoreCanvas = () => {
-                phaserCanvas.style.visibility = visibility;
-            };
-        }
+        // The park shows the canvas again on Phaser's first drawn frame.
+        this.park.simulate(source.scene.game, { hideCanvas: true });
         this.fit();
         this.scene.start();
         return true;
@@ -149,8 +140,6 @@ export class Colosseum3dViewComponent {
         this.scene?.dispose();
         this.scene = null;
         this.park.wake();
-        this.restoreCanvas();
-        this.restoreCanvas = () => undefined;
     }
 
     private interrupt(): void {

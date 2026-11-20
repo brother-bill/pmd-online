@@ -1,5 +1,5 @@
-import type { PlotFacts, PlotFrame, PlotPoint } from '../services/camp-3d-walk.service';
-import type { Home3dYardHouse } from '../services/home-3d-overlay.service';
+import type { PlotFacts, PlotFrame, PlotPoint } from '../services/plot-scene-source';
+import type { Home3dYardHouse } from '../services/home-3d-yard-house';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';

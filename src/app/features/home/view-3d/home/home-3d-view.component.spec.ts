@@ -110,7 +110,7 @@ describe('Home3dViewComponent mount notification', () => {
                 { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
                 { provide: SheetLoaderService, useValue: { get: () => undefined } },
                 { provide: TranslationService, useValue: translate },
-                { provide: UiSettingsService, useValue: { reduceMotion: signal(false) } },
+                { provide: UiSettingsService, useValue: { reduceMotion: signal(false), scale: signal(1) } },
                 { provide: TownLightingService, useValue: { now: () => new Date('2026-10-16T16:00:00Z'), profile: () => ({ alwaysDaytime: true }) } },
             ],
         }).compileComponents();
