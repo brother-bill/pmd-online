@@ -27,7 +27,8 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  * 3. **Two doors.** Only the camp's walk host and the docked editor's
  *    full view (`Home3dOverlayComponent`, the yard over the camp, doc 77
  *    A5) import the view, each inside @defer, so three.js stays out of the
- *    main chunk.
+ *    main chunk. The lake reads the camp's camera input alone, from its
+ *    own lazy chunk.
  */
 
 const APP_ROOT = ['.', 'apps/pmd-online']
@@ -46,6 +47,13 @@ const OVERLAY = join('src', 'app', 'features', 'home', 'ui', 'home-3d', 'home-3d
  * (`model-viewer-chunk.spec.ts`), so it is no door into the main chunk.
  */
 const MODEL_VIEWER_STAGE = join('src', 'app', 'features', 'dev-tools', 'lib', 'model-viewer', 'model-viewer-stage.ts');
+/**
+ * Whiscash Pond's lake drives its camera with the camp's input
+ * (`camp-3d-input.ts`: no three.js, and none of the camp's scene). The lake
+ * is a lazy chunk of its own, the pond overlay's @defer
+ * (`lakeside-chunk.spec.ts`), so it is no door into the main chunk either.
+ */
+const LAKE_VIEW = join('src', 'app', 'features', 'fishing', 'view-3d', 'lakeside-view.component.ts');
 
 const BUNDLE_SCRIPT = String.raw`
 const { createRequire } = require('node:module');
@@ -120,7 +128,10 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
             .filter(path => !path.startsWith(FEATURE_DIR + sep))
             .filter(path => imports.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
-        expect(importers.sort()).toEqual([HOST, OVERLAY, MODEL_VIEWER_STAGE].sort());
+        expect(importers.sort()).toEqual([HOST, OVERLAY, MODEL_VIEWER_STAGE, LAKE_VIEW].sort());
+        // The lake takes the camp's camera input and nothing else of the camp.
+        const lake = readFileSync(join(APP_ROOT, LAKE_VIEW), 'utf-8');
+        expect(lake.match(/view-3d\/camp\/[\w-]+/g)).toEqual(['view-3d/camp/camp-3d-input']);
         for (const site of [HOST, OVERLAY]) {
             const host = readFileSync(join(APP_ROOT, site), 'utf-8');
             // Used in the template only inside a defer block: a second use

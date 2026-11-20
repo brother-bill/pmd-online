@@ -30,7 +30,7 @@ function write(key: string, value: string | null): void {
  *
  * - `pinchLearned`: the player has zoomed with two fingers once. Until then
  *   a small pinch icon sits by the camera buttons (`View3dPinchHintComponent`).
- * - `toolsCollapsed`: the camp's camera cluster is folded to its one toggle.
+ * - `toolsCollapsed`: the camera strip (the camp's and the lake's) is folded to its one toggle.
  *   It opens unfolded the first time, so the turn buttons are seen.
  *
  * Presentation only, device-local, never the save.
