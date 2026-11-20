@@ -260,8 +260,14 @@ describe('KecleonShopDialogComponent', () => {
         expect(label).toContain('oran-berry');
         expect(label).toContain('story.shop.grid.price');
         expect(label).toContain('story.shop.grid.owned');
-        // The badge on the icon is the price, not the count.
-        expect(cellButton(el, 0).querySelector('.tag')!.textContent!.trim()).toMatch(/^\d+$/);
+        // The tile draws the name beside the icon, the price under it in
+        // gold and how many you hold as the badge on the art (the one item
+        // tile storage draws too, owner 2026-11-20).
+        const tile = cellButton(el, 0);
+        expect(tile.classList.contains('pmd-item-tile')).toBe(true);
+        expect(tile.querySelector('.name')!.textContent!.trim()).toBe('oran-berry');
+        expect(tile.querySelector('.detail.price')!.textContent).toContain('story.shop.grid.price');
+        expect(tile.querySelector('.qty')!.textContent!.trim()).toBe('×12');
 
         // The panel is up before anything is pressed: the cursor's ware.
         expect(panelTitle(el)).toBe('oran-berry');
@@ -277,6 +283,28 @@ describe('KecleonShopDialogComponent', () => {
      * be on the tile, in a hover card, in the footer's info line and in the
      * panel at once; now the panel is the only place it is drawn.
      */
+    /**
+     * Every shelf is tiles now, whatever its length (owner, 2026-11-20:
+     * storage and the shop are to be consistent). Until then a shelf that
+     * would page fell back to bare icons with the price as their badge.
+     */
+    it('draws every ware as an item tile: name beside the icon, price under it', async () => {
+        const el = await render();
+        expect(el.querySelector('.grid')!.classList.contains('pmd-item-tiles')).toBe(true);
+        const tiles = cells(el).map(c => c.querySelector<HTMLButtonElement>('button')!);
+        expect(tiles.length).toBeGreaterThan(0);
+        for (const tile of tiles) {
+            expect(tile.classList.contains('pmd-item-tile')).toBe(true);
+            const name = tile.querySelector('.name')!.textContent!.trim();
+            expect(name.length).toBeGreaterThan(0);
+            // The label starts with the same name, so AT and sight agree.
+            expect(tile.getAttribute('aria-label')!.startsWith(`${name}, `)).toBe(true);
+            expect(tile.querySelector('.detail.price')).not.toBeNull();
+            // The bare-icon price badge is gone with the icon grid.
+            expect(tile.querySelector('.tag')).toBeNull();
+        }
+    });
+
     it('draws a ware’s description once, in the Buy panel, and opens no hover card', async () => {
         const el = await render();
         const first = cellButton(el, 0);
