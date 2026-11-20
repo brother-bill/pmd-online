@@ -33,6 +33,12 @@ const ENTRY = join(FEATURE_DIR, 'home-3d-view.component.ts');
 const OVERLAY = join('src', 'app', 'features', 'home', 'ui', 'home-3d', 'home-3d-overlay.component.ts');
 
 const WALK_HOST = join('src', 'app', 'features', 'home', 'ui', 'home-3d', 'home-3d-walk-host.component.ts');
+/**
+ * The Dev tools model viewer's stage fits a model as the room does
+ * (`home3dStandModel`). It is a lazy chunk of its own, only ever the viewer
+ * dialog's dynamic import (`model-viewer-chunk.spec.ts`), and mounts no view.
+ */
+const MODEL_VIEWER_STAGE = join('src', 'app', 'features', 'dev-tools', 'lib', 'model-viewer', 'model-viewer-stage.ts');
 
 const BUNDLE_SCRIPT = String.raw`
 const { createRequire } = require('node:module');
@@ -90,7 +96,7 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
             .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(CAMP_DIR + sep))
             .filter(path => /view-3d\/home\//.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
-        expect(importers.sort()).toEqual([OVERLAY, WALK_HOST].sort());
+        expect(importers.sort()).toEqual([OVERLAY, WALK_HOST, MODEL_VIEWER_STAGE].sort());
         for (const site of [OVERLAY, WALK_HOST]) {
             const overlay = readFileSync(join(APP_ROOT, site), 'utf-8');
             // Used in the template only inside the defer block: a second use

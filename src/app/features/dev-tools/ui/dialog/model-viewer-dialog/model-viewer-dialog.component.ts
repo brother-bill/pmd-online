@@ -27,6 +27,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { ModelPrefetchService } from '../../../../../core/services/graphics/model-prefetch.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { MODEL_REGISTRY, type ModelRow, type ModelTier } from '../../../../../shared/config/model-registry';
 import { MODEL_TIER_ORDER, type ModelManifest } from '../../../../../shared/lib/graphics/model-tiers';
 import {
@@ -127,6 +128,7 @@ type ViewerStatus =
         LibGameChoiceDirective,
         LibGameMenuComponent,
         PmdDialogFrameComponent,
+        PmdDialogScrollDirective,
     ],
     template: `
         <app-pmd-dialog-frame [label]="t('devTools.modelViewer.title')" scroll="child">
@@ -163,7 +165,7 @@ type ViewerStatus =
                             {{ t('devTools.modelViewer.count', { shown: shown().length, total: entries.length }) }}
                         </p>
                         <!-- One Tab stop; arrows walk it. Left/Right go back to the dialog's walk. -->
-                        <div class="list" data-pmd-arrow-owner>
+                        <div class="list" appPmdDialogScroll data-pmd-arrow-owner>
                             @if (options().length) {
                                 <lib-game-menu
                                     data-testid="model-viewer-list"

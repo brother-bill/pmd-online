@@ -40,6 +40,9 @@ const LAZY_3D_DIRS = [
     HOME_FEATURE_DIR,
     join(APP_ROOT, 'src/app/features/colosseum/view-3d'),
     join(APP_ROOT, 'src/app/features/home/view-3d/camp'),
+    // The Dev tools model viewer's stage: only ever the dialog's dynamic
+    // import, made when a row is chosen (`model-viewer-chunk.spec.ts`).
+    join(APP_ROOT, 'src/app/features/dev-tools/lib/model-viewer'),
 ];
 /**
  * Main-chunk capability gates: each may read `three-view-capability` (which
