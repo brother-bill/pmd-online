@@ -2479,6 +2479,36 @@ export const BALANCE = {
      */
     dungeonZoomRefusalCooldownMs: 1200,
     /**
+     * Left-click to walk in a dungeon (#4540). The planner, its stop rules
+     * and the pointer facing are `features/dungeon/lib/click-walk/`; the
+     * scene wires them. Every number the feature uses lives here, the
+     * scene's included, so wiring it never edits this file again.
+     *
+     * - `maxSearchNodes`: the most tiles one plan may expand. 10,608 is a
+     *   whole PATCHED floor (136 x 78, `tile-config.ts`), so any tile the
+     *   leader has explored is in reach on the largest floor the generator
+     *   makes (an original floor is 56 x 32, 1,792). The search only walks
+     *   explored, standable tiles, so a real plan expands far fewer.
+     *   Deliberately NOT the enemy AI's 200-node cap (`findPath`), which
+     *   gives up after a room or two.
+     * - `blockedReplans`: how many times one walk re-plans round a body
+     *   standing on its next tile before it ends `blocked`.
+     * - `pointerFaceDeadZonePx`: world px either side of the leader's
+     *   centre in which the pointer faces nothing: half a 24-px tile, so
+     *   the pointer inside the leader's own tile leaves the facing alone.
+     * - `heldRetargetMs`: while the left button is held, how often the
+     *   scene re-reads the tile under the pointer and retargets the walk.
+     * - `markerFadeMs`: how long the destination marker takes to fade once
+     *   the walk ends (reduced motion removes it at once).
+     */
+    dungeonClickWalk: {
+        maxSearchNodes: 10_608,
+        blockedReplans: 1,
+        pointerFaceDeadZonePx: 12,
+        heldRetargetMs: 120,
+        markerFadeMs: 250,
+    },
+    /**
      * X-Ray Specs' reveal radius in TILES, measured chebyshev from the
      * leader — or `null` for the whole floor, which is what PMD's own Specs
      * do and what ships.
