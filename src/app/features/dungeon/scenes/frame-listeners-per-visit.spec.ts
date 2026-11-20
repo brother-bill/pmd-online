@@ -54,7 +54,7 @@ function fakeScene() {
         resolveMpSpawn: (x: number, y: number) => ({ x, y }),
         spawnLeader: vi.fn(),
         followLeader: vi.fn(),
-        input: { on: vi.fn(), pointer1: undefined, pointer2: undefined },
+        input: { on: vi.fn(), off: vi.fn(), pointer1: undefined, pointer2: undefined },
         battleSfx: { preload: vi.fn() },
         initTurnSystem: vi.fn(async () => undefined),
         announceFloorEntry: vi.fn(),
@@ -81,6 +81,7 @@ function fakeScene() {
         onCreate(): Promise<void>;
         handleShutdown(): void;
         weatherOverlay?: { update(delta: number): void };
+        pointerWalk?: { tick(): void; dispose(): void };
     };
     return { scene, phases, events, frameWork };
 }
@@ -93,9 +94,10 @@ describe('the dungeon scene\'s frame listeners belong to one visit (audit PMD-03
 
         await phases.onCreate();
         const first = { update: count(events, 'update'), postupdate: count(events, 'postupdate') };
-        // The pinch, the presence, the room poll, the weather, the darkness
-        // and the detour framing; the bubbles' glue and the turn clocks.
-        expect(first).toEqual({ update: 6, postupdate: 2 });
+        // The pinch, the click walk's cancel poll (#4540), the presence, the
+        // room poll, the weather, the darkness and the detour framing; the
+        // bubbles' glue and the turn clocks.
+        expect(first).toEqual({ update: 7, postupdate: 2 });
 
         phases.handleShutdown();
         expect(count(events, 'update')).toBe(0);
@@ -107,6 +109,7 @@ describe('the dungeon scene\'s frame listeners belong to one visit (audit PMD-03
         phases.handleShutdown();
         expect(count(events, 'update')).toBe(0);
         expect(count(events, 'postupdate')).toBe(0);
+        phases.pointerWalk?.dispose();
     });
 
     it('after two trips a frame runs each piece of per-frame work once', async () => {
@@ -116,6 +119,7 @@ describe('the dungeon scene\'s frame listeners belong to one visit (audit PMD-03
         await phases.onCreate();
         // The weather overlay this visit built is the one the frame steps.
         const step = vi.spyOn(phases.weatherOverlay!, 'update');
+        const tick = vi.spyOn(phases.pointerWalk!, 'tick');
 
         events.emit('update', 1000, 16);
         events.emit('postupdate', 1000, 16);
@@ -125,6 +129,11 @@ describe('the dungeon scene\'s frame listeners belong to one visit (audit PMD-03
         expect(frameWork.updateTurnClocks).toHaveBeenCalledTimes(1);
         // Time-integrating work at the frame's own rate, not twice as fast.
         expect(step).toHaveBeenCalledExactlyOnceWith(16);
+        // The click walk this visit built is polled once a frame, and the
+        // last visit's is gone.
+        expect(tick).toHaveBeenCalledOnce();
         phases.handleShutdown();
+        // `onShutdown` is stubbed here; the real one disposes the controller.
+        phases.pointerWalk?.dispose();
     });
 });

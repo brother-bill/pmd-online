@@ -2,7 +2,7 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { enInstant } from '../../../../testing/en-pack';
 import { PAD_FAMILIES } from '../../../core/services/input/pad-glyphs';
 import { PAD_STICK } from '../../config/input-bindings.config';
-import { BINDABLE_PAD_BUTTONS, padButtonName, padNamesJoined } from './controls-labels';
+import { BINDABLE_PAD_BUTTONS, GROUP_INTRO_KEYS, padButtonName, padNamesJoined } from './controls-labels';
 
 const B = LibGamepadButton;
 const t = (key: string, params?: object) => enInstant(key, params as Record<string, unknown>);
@@ -55,5 +55,22 @@ describe('padButtonName — a button aloud, in the printing of the pad in hand',
         expect(padNamesJoined([], t)).toBe('');
         expect(padNamesJoined(['L1 button'], t)).toBe('L1 button');
         expect(padNamesJoined(['L1 button', 'R1 button'], t)).toBe('L1 button or R1 button');
+    });
+});
+
+describe('GROUP_INTRO_KEYS — the lines above a Controls section', () => {
+    it('the dungeon says how the pointer walks and turns, and what stops a walk (#4540)', () => {
+        expect(GROUP_INTRO_KEYS.dungeon).toEqual(['story.controls.intro.dungeon']);
+        const line = t('story.controls.intro.dungeon');
+        expect(line).not.toBe('story.controls.intro.dungeon');
+        expect(line).toMatch(/click or tap/i);
+        expect(line).toMatch(/right mouse button/i);
+        expect(line).toMatch(/stops/i);
+    });
+
+    it('every intro key has an English line', () => {
+        for (const keys of Object.values(GROUP_INTRO_KEYS)) {
+            for (const key of keys ?? []) expect(t(key)).not.toBe(key);
+        }
     });
 });

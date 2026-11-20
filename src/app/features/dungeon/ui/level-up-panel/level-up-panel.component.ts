@@ -17,6 +17,7 @@ import { mergeLevelUps, queueLevelUp, statDelta } from '../../lib/progression/le
 import { LEVEL_UP_STAT_KEYS, type LevelUpStatKey, type LevelUpSummary } from '../../../../shared/types/level-up';
 import { DungeonHudPortraitComponent } from '../hud/leader-panel/hud-portrait.component';
 import { HudAnnouncerService } from '../hud/hud-announcer.service';
+import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 
 /**
  * The panel's beats, in ms (owner brief 2026-11-04: "a very fast cute
@@ -402,6 +403,7 @@ export class LevelUpPanelComponent {
     private readonly blips = inject(LibSoundFxService);
     private readonly ui = inject(UiSettingsService);
     private readonly announcer = inject(HudAnnouncerService);
+    private readonly store = inject(DungeonTurnStore);
 
     protected readonly reduced = this.ui.reduceMotion;
     private readonly shown = signal<{ panel: LevelUpSummary; seq: number } | null>(null);
@@ -432,8 +434,19 @@ export class LevelUpPanelComponent {
     private queue: LevelUpSummary[] = [];
     private timers: ReturnType<typeof setTimeout>[] = [];
     private tickTimer?: ReturnType<typeof setInterval>;
-    /** Input puts the panel away only once the intro is over. */
-    private dismissible = false;
+    /**
+     * Input puts the panel away only once the intro is over. Published to
+     * the store (`levelUpDismissible`) so the dungeon's click walk can tell
+     * the press that puts the panel away from one that walks.
+     */
+    private dismissibleNow = false;
+    private get dismissible(): boolean {
+        return this.dismissibleNow;
+    }
+    private set dismissible(on: boolean) {
+        this.dismissibleNow = on;
+        this.store.setLevelUpDismissible(on);
+    }
 
     constructor() {
         const onLevelUp = (summary: LevelUpSummary) => this.enqueue(summary);
@@ -447,6 +460,7 @@ export class LevelUpPanelComponent {
         inject(DestroyRef).onDestroy(() => {
             EventBus.off(AppEvents.LEVEL_UP, onLevelUp);
             this.clearTimers();
+            this.dismissible = false;
         });
     }
 

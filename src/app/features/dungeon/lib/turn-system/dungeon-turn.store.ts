@@ -200,6 +200,15 @@ export interface DungeonTurnState {
      */
     faceInPlaceToggled: boolean;
     /**
+     * The level-up panel is up and the next key, click or pad button puts it
+     * away (`LevelUpPanelComponent`, past its intro). The panel hears a press
+     * on `document:pointerdown`, which a browser fires BEFORE the mousedown
+     * or touchstart Phaser reads, so the dungeon's click walk reads this in
+     * its own capture-phase listener: a press that dismisses the panel never
+     * also walks (#4540).
+     */
+    levelUpDismissible: boolean;
+    /**
      * Bumped to ask the move wheel to open, latched, from the HUD (doc 69 §7:
      * the phone bar's "More" card). A counter, so two asks in a row are two.
      */
@@ -310,6 +319,7 @@ const initialState: DungeonTurnState = {
     groundMenuOpen: false,
     hudFocusActive: false,
     faceInPlaceToggled: false,
+    levelUpDismissible: false,
     moveWheelRequests: 0,
     hudBarCover: 0,
     allyTactics: {} as Record<string, AllyTactic>,
@@ -530,6 +540,9 @@ export const DungeonTurnStore = signalStore(
         },
         setFaceInPlaceToggled(on: boolean) {
             patchState(store, { faceInPlaceToggled: on });
+        },
+        setLevelUpDismissible(on: boolean) {
+            patchState(store, { levelUpDismissible: on });
         },
         setHudBarCover(cover: number) {
             patchState(store, { hudBarCover: cover });

@@ -9302,7 +9302,8 @@
                 "homeTouch": "On a touch screen, tap a square to move the cursor there, then use the editor's named buttons.",
                 "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place (with Free placement on, hold the piece and drag it, and it goes down where you let go), drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too.",
                 "home3dCampTurn": "When the yard is drawn on the 3D camp, the camera turns there as it does on the camp: with the camp camera's turns, set below, or the camera buttons at the top left.",
-                "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recenter the camera too."
+                "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recenter the camera too.",
+                "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. A walk stops when an enemy comes into view, you lose HP, you pick something up, or you press any key or button."
             }
         },
         "partner_select": {
@@ -15707,7 +15708,7 @@
                 "aria": "HUD view",
                 "face": "Face in place",
                 "face_short": "Face",
-                "face_hint": "Face in place: turn without moving. Hold {{key}}, or press here to keep it on."
+                "face_hint": "Face in place: turn without moving. Hold {{key}} or the right mouse button, or press here to keep it on."
             },
             "announce": {
                 "down": "{{name}} is down.",

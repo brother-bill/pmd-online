@@ -275,7 +275,9 @@ describe('ControlsDialogComponent', () => {
                 "Move between the HUD's panels",
             ]);
             // Sprint is live in a dungeon too: named in the section's note, listed under Walking.
-            expect(section.querySelector('.hint')?.textContent).toContain('Sprint (hold)');
+            // (The section's first line is its pointer intro, #4540.)
+            const hints = [...section.querySelectorAll(':scope > .hint')].map(p => p.textContent ?? '');
+            expect(hints.some(hint => hint.includes('Sprint (hold)'))).toBe(true);
             expect(h.row('Use move 1').textContent).toContain('Keyboard: 1');
             expect(h.row('Use move 1').textContent).toContain('Controller: none');
             expect(h.row('Use quick item 8').textContent).toContain('Keyboard: Shift + 8');
@@ -761,6 +763,12 @@ describe('ControlsDialogComponent', () => {
                 expect.arrayContaining([enText('story.home.editor.how'), enText('story.controls.intro.homeTouch')]),
             );
             expect(intro('home3d')).toEqual(expect.arrayContaining([enText('story.controls.intro.home3d')]));
+        });
+
+        it('says how the pointer walks and turns in a dungeon, above its rows (#4540)', () => {
+            h = render();
+            const intro = [...h.el.querySelectorAll('section[data-group="dungeon"] > .hint')].map(p => p.textContent?.trim());
+            expect(intro).toEqual(expect.arrayContaining([enText('story.controls.intro.dungeon')]));
         });
 
         it("lists the editor's own Controls action: ? and START, remappable", () => {
