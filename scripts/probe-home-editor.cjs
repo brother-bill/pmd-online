@@ -248,7 +248,7 @@ async function measure(page) {
         // Where the panel's height goes, part by part (CSS px), so a row
         // lost or won can be pinned on the thing that took it.
         parts: Object.fromEntries(
-            ['.title', '.status', '.tabs', '.how', '.announce', '.hint', '.actions', '.rooms']
+            ['.header-row', '.status', '.tabs', '.announce', '.controls-hint', '.rooms']
                 .map(sel => [sel, document.querySelector('.palette-frame ' + sel)])
                 .map(([sel, el]) => [sel, el ? Math.round(el.getBoundingClientRect().height) : null]),
         ),
@@ -361,7 +361,7 @@ async function tap(page, button) {
 async function settled(page) {
     await page.waitForFunction(
         () => {
-            const button = document.querySelector('app-home-editor .actions .action');
+            const button = document.querySelector('app-home-editor .header-row .action.done');
             return !button || !button.disabled;
         },
         undefined,
@@ -390,7 +390,7 @@ async function editorView(page) {
 
 /**
  * The pad loop, end to end through the real poll: into the palette, A to
- * take (which must land on the Cursor pane), aim until the editor says it
+ * take (which must shut the Bag, #4474 part 3), aim until the editor says it
  * fits, A to place, SELECT to undo, RB/LB across the tabs, B back out.
  */
 async function probeGamepad(page) {
