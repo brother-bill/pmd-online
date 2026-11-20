@@ -660,8 +660,9 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 171,414 B
-     * (2026-11-20: the yard editor's layer, doc 77 A2: the room's cursor,
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 172,230 B
+     * (2026-11-20: the yard restaged per piece, doc 77 A3,
+     * `Camp3dProps.restage`); 171,414 B (2026-11-20: the yard editor's layer, doc 77 A2: the room's cursor,
      * picker and see-through, `camp-3d-editor.ts`, a modelled piece's kept
      * picture and the scenery's see-through twins); 158,823 B
      * (2026-11-19: the surfaces' detail, the ground's grain and crisp dirt

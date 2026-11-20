@@ -155,6 +155,22 @@ cache after the first).
   restage diffs by instance id instead. Unchanged pieces and the house stay;
   only added, moved or removed pieces are built or taken down. This helps the
   garden's restages as well.
+  _Built 2026-11-20 (#4403):_ `Camp3dProps.restage(facts, gardenDay)`. The
+  scene keeps one `Camp3dProps` for the view's life. Each yard piece is a
+  stand by instance id, keyed on everything it draws from (its moved
+  `Camp3dYardPiece` and whether it burns), so a piece that rides on a moved
+  table is rebuilt too. A stand carries its picture, model, blob, strip,
+  flower sway, fire and lamp. A piece gone from the yard goes at once. A
+  piece added, moved, turned or grown is built beside the one it replaces,
+  its placeholder held, and swaps in (`land`) only when its model has
+  answered. A newer restage overtakes a rebuild still waiting, and a yard
+  that goes back drops it. The highlight and see-through are by id, so a
+  rebuilt piece wears them as it lands. `restood` tells the scene to give
+  the lamp pool its new sources, and to rebuild the lit programs when a
+  campfire comes or goes. The house, signs, pickups and dressing are never
+  rebuilt. A piece with no model slot (a decal, an indoor row) swaps at
+  once: there is no answer to wait for. Chunk 172,230 B, still in the
+  170 KB step.
 - **Source (A4).** A pure `yardCampFacts` beside `lotCampFacts` builds the
   camp's facts for the owner's yard from the room scene: terrain, painting,
   `yardOrigin`, the editor's yard, the house, the road sign, the dressing and

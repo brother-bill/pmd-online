@@ -95,7 +95,7 @@
   },
   "src/app/features/home/view-3d/camp/camp-3d-props.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     }
   },
   "src/app/features/multiplayer/lib/parse.ts": {
