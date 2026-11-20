@@ -45,17 +45,18 @@ installed on 2026-10-12.
 |---|---|---|
 | Angular (`@angular/*`, incl. CDK and Aria) 21 | MIT | https://github.com/angular/angular |
 | NgRx Signals (`@ngrx/signals`) 21 | MIT | https://github.com/ngrx/platform |
-| ngx-translate (`@ngx-translate/core`, `http-loader`) 16 | MIT | https://github.com/ngx-translate/core |
-| Phaser 4.2.1 | MIT | https://github.com/phaserjs/phaser |
-| three.js 0.185 | MIT | https://github.com/mrdoob/three.js |
+| ngx-translate (`@ngx-translate/core`, `@ngx-translate/http-loader`) 16 | MIT | https://github.com/ngx-translate/core |
+| Phaser (`phaser`) 4.2.1 | MIT | https://github.com/phaserjs/phaser |
+| three.js (`three`) 0.185 | MIT | https://github.com/mrdoob/three.js |
 | Draco 3D decoder (Google), the glTF build three.js ships in `examples/jsm/libs/draco/gltf/`, served by the game at `/draco/` | Apache-2.0 | https://github.com/google/draco ([license](https://github.com/google/draco/blob/main/LICENSE)) |
-| Trystero 0.25 | MIT | https://github.com/dmotz/trystero |
-| RxDB 16 | Apache-2.0 | https://github.com/pubkey/rxdb |
-| RxJS 7 | Apache-2.0 | https://github.com/ReactiveX/rxjs |
+| Basis Universal transcoder (Binomial LLC), the build three.js ships in `examples/jsm/libs/basis/`, served by the game at `/basis/` | Apache-2.0 | https://github.com/BinomialLLC/basis_universal ([license](https://github.com/BinomialLLC/basis_universal/blob/master/LICENSE)) |
+| Trystero (`trystero`) 0.25 | MIT | https://github.com/dmotz/trystero |
+| RxDB (`rxdb`) 16 | Apache-2.0 | https://github.com/pubkey/rxdb |
+| RxJS (`rxjs`) 7 | Apache-2.0 | https://github.com/ReactiveX/rxjs |
 | `@pkmn/data`, `@pkmn/dex` 0.10 (data from Pokémon Showdown) | MIT | https://github.com/pkmn/ps, https://github.com/smogon/pokemon-showdown |
 | `@smogon/calc` 0.10, the damage calculator | MIT | https://github.com/smogon/damage-calc |
 | Sentry JavaScript SDK (`@sentry/browser`) 10 | MIT | https://github.com/getsentry/sentry-javascript |
-| PostHog JS (`posthog-js`) | Apache-2.0 | https://github.com/PostHog/posthog-js |
+| Zod (`zod`) 4, the schema validator under the shared API contracts | MIT | https://github.com/colinhacks/zod |
 
 Apache-2.0 and MIT are both compatible with GPL-3.0. Each package's own
 license file ships in its npm package. The build also uses `@singularity/*`

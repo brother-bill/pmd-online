@@ -42,7 +42,10 @@
                         "styles": [
                             "src/styles.scss"
                         ],
-                        "scripts": []
+                        "scripts": [],
+                        "externalDependencies": [
+                            "posthog-js"
+                        ]
                     },
                     "configurations": {
                         "production": {
