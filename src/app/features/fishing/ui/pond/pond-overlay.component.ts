@@ -69,7 +69,12 @@ export type PondPanel = 'log' | 'rods';
  * - **Keyboard**: Escape shuts an open panel, else leaves.
  * - **Screen readers**: the surface is a modal `dialog` named "Whiscash
  *   Pond"; each panel is a `dialog` named by its heading, with its own Close.
+ *   Log and Rods & Prizes are toggles: `aria-pressed` while their panel is
+ *   open, which is also ngx-ui's selected look, so no outline of our own.
  *   The Landing holds its walker until `PondOverlayService.open()` resolves.
+ * - **Look** (owner 2026-11-20): the bar is the 3D views' HUD panel
+ *   (`.pmd-hud-panel`) and every button here wears `.pmd-hud-btn`'s resting
+ *   tokens; the font is the full view's, the game's.
  *
  * The lake itself is still the one `@defer` door to the three.js chunk.
  */
@@ -77,7 +82,8 @@ export type PondPanel = 'log' | 'rods';
     selector: 'app-pond-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, 
+    imports: [
+        LibGameButtonDirective,
         FullViewComponent,
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
@@ -86,7 +92,7 @@ export type PondPanel = 'log' | 'rods';
     ],
     template: `
         <app-full-view class="pond" labelledBy="pond-title" (dismiss)="onDismiss()">
-            <div class="bar">
+            <div class="bar pmd-hud-panel">
                 <div class="bar-info">
                     <h2 id="pond-title" class="title">{{ t('story.fishing.ui.title') }}</h2>
                     <p class="tickets" role="status">
@@ -97,22 +103,22 @@ export type PondPanel = 'log' | 'rods';
                     <button
                         #logButton
                         type="button"
-                        libGameBtn variant="secondary" class="bar-button"
+                        libGameBtn variant="secondary" class="bar-button pmd-hud-btn"
                         aria-controls="pond-panel-log"
-                        [attr.aria-expanded]="panel() === 'log'"
+                        [attr.aria-pressed]="panel() === 'log'"
                         (click)="togglePanel('log')">
                         {{ t('story.fishing.ui.button.log') }}
                     </button>
                     <button
                         #rodsButton
                         type="button"
-                        libGameBtn variant="secondary" class="bar-button"
+                        libGameBtn variant="secondary" class="bar-button pmd-hud-btn"
                         aria-controls="pond-panel-rods"
-                        [attr.aria-expanded]="panel() === 'rods'"
+                        [attr.aria-pressed]="panel() === 'rods'"
                         (click)="togglePanel('rods')">
                         {{ t('story.fishing.ui.button.rods') }}
                     </button>
-                    <button type="button" libGameBtn variant="secondary" class="bar-button leave" (click)="close()">
+                    <button type="button" libGameBtn variant="secondary" class="bar-button pmd-hud-btn leave" (click)="close()">
                         {{ t('story.fishing.ui.leave') }}
                     </button>
                 </div>
@@ -151,7 +157,7 @@ export type PondPanel = 'log' | 'rods';
                     [hidden]="panel() !== 'log'">
                     <div class="panel-head" pmdDialogHeader>
                         <h3 id="pond-panel-log-title" class="section first">{{ t('story.fishing.ui.button.log') }}</h3>
-                        <button #logClose type="button" libGameBtn variant="secondary" class="panel-close" (click)="closePanel()">
+                        <button #logClose type="button" libGameBtn variant="secondary" class="panel-close pmd-hud-btn" (click)="closePanel()">
                             {{ t('story.fishing.ui.panelClose') }}
                         </button>
                     </div>
@@ -196,7 +202,7 @@ export type PondPanel = 'log' | 'rods';
                     [hidden]="panel() !== 'rods'">
                     <div class="panel-head" pmdDialogHeader>
                         <h3 id="pond-panel-rods-title" class="section first">{{ t('story.fishing.ui.button.rods') }}</h3>
-                        <button #rodsClose type="button" libGameBtn variant="secondary" class="panel-close" (click)="closePanel()">
+                        <button #rodsClose type="button" libGameBtn variant="secondary" class="panel-close pmd-hud-btn" (click)="closePanel()">
                             {{ t('story.fishing.ui.panelClose') }}
                         </button>
                     </div>
@@ -241,7 +247,7 @@ export type PondPanel = 'log' | 'rods';
                                                  it. Pressing it says why. -->
                                             <button
                                                 type="button"
-                                                libGameBtn variant="secondary" class="action"
+                                                libGameBtn variant="secondary" class="action pmd-hud-btn"
                                                 [attr.aria-disabled]="canAfford(prize.costTickets) ? null : 'true'"
                                                 (click)="buy(prize.id)">
                                                 🎟 {{ prize.costTickets }}
@@ -263,20 +269,17 @@ export type PondPanel = 'log' | 'rods';
             :host {
                 display: contents;
             }
+            /* The bar's look is .pmd-hud-panel (styles.scss), the 3D camera
+               strip's panel (owner 2026-11-20); this is its layout. It
+               floats a little off the edges, like the strip. */
             .bar {
                 flex: 0 0 auto;
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 4px 8px;
+                margin: 6px 6px 0;
                 padding: 4px 8px;
-                background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
-                /* A colour, not --pmd-menu-border: that token is a
-                   border-IMAGE value (url(...) 8), which makes a border
-                   shorthand invalid, so the declaration was dropped and no
-                   edge drawn. White at 0.5 over --hud-panel-bg is >= 4.4:1
-                   (WCAG 1.4.11); --hud-panel-border, at 0.28, is only 2.4:1. */
-                border-bottom: 1px solid rgba(255, 255, 255, 0.5);
             }
             .bar-info {
                 flex: 1 1 auto;
@@ -301,8 +304,10 @@ export type PondPanel = 'log' | 'rods';
                 flex-wrap: wrap;
                 gap: 6px;
             }
-            /* Never under a 44 x 44 CSS px target for touch (2.5.8 asks 24);
-               divided by the zoom, as the lake's own buttons are. */
+            /* The buttons' resting look is .pmd-hud-btn (styles.scss); focus,
+               hover and selected (aria-pressed: the open panel's button) are
+               ngx-ui's. Never under a 44 x 44 CSS px target for touch (2.5.8
+               asks 24); divided by the zoom, as the lake's own buttons are. */
             .bar-button,
             .panel-close {
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
@@ -310,9 +315,6 @@ export type PondPanel = 'log' | 'rods';
                 padding: 4px 10px;
                 min-width: calc(44px * var(--ui-dialog-zoom-inv, 1));
                 min-height: calc(44px * var(--ui-dialog-zoom-inv, 1));
-            }
-            .bar-button[aria-expanded='true'] {
-                outline: 1px solid var(--pmd-gold, #ffd54a);
             }
             .held {
                 flex: 1 0 100%;
