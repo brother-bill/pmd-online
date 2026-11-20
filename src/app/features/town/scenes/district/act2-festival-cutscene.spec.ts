@@ -303,6 +303,35 @@ describe('A2-4b on stage: the lanterns', () => {
         expect(order.slice(-2)).toEqual(['jirachi', 'partner']);
     });
 
+    it("floats Jirachi's and the Partner's off the pier's end from where each actually stands, not from their marks", async () => {
+        const { ctx, stage, fake } = harness({ still: false });
+        // The ground moves both off their marks (`StageGround`): Jirachi 10px
+        // further out over the water, the Partner 6px along the boards.
+        const moved: Record<string, number> = { Jirachi: -10, [PARTNER.species]: 6 };
+        const spawn = stage.spawn.getMockImplementation()!;
+        stage.spawn.mockImplementation(async (species, at, spawnOpts) => {
+            const actor = await spawn(species, at, spawnOpts);
+            actor.sprite.x += moved[species] ?? 0;
+            return actor;
+        });
+        await playLanternFestival(ctx, { celebiMet: false });
+        const lanterns = fake.objects.filter(obj => obj.kind === 'container');
+        expect(lanterns).toHaveLength(ACT2_FESTIVAL_CROWD.length + 3);
+        const [jirachiLantern, partnerLantern] = lanterns.slice(-2);
+        expect([jirachiLantern.x, jirachiLantern.y]).toEqual([mark('jirachi').x - 10, POND.y + 12]);
+        expect([partnerLantern.x, partnerLantern.y]).toEqual([mark('partner').x + 6, POND.y + 12]);
+        // Each on its owner's side of the pier, so the two never touch.
+        expect(partnerLantern.x - jirachiLantern.x).toBeGreaterThanOrEqual(24);
+    });
+
+    it("keeps a blank lantern 12px off the pier's middle, on its owner's side, wherever they stand", () => {
+        expect(festivalLantern('jirachi', POND, POND).x).toBe(POND.x - 12);
+        expect(festivalLantern('partner', POND, POND).x).toBe(POND.x + 12);
+        expect(festivalLantern('partner', { x: POND.x + 4, y: POND.y }, POND).x).toBe(POND.x + 12);
+        expect(festivalLantern('jirachi', { x: POND.x + 20, y: POND.y }, POND).x).toBe(POND.x + 20);
+        expect(festivalLantern('jirachi', mark('jirachi'), POND).x).toBe(mark('jirachi').x);
+    });
+
     it('lights each from dark, raises the light over the pond and the sky with them, and resolves once lit', async () => {
         const { scene, objects, tweens } = fakeScene();
         const water = setLanterns(scene, { pond: { x: 252, y: 470, radiusX: 170, radiusY: 46 }, expected: 2 });

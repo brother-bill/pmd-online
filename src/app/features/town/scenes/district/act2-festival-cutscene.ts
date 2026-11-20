@@ -281,19 +281,37 @@ export function act2FestivalAnimations(script: StoryScript, opts: { celebiMet: b
  * straight down from where they stand to the water's edge (off the pier's
  * side when they stand at its foot), drifting out to sea and away from the
  * pier. Manaphy's is set from the spring onto the water by the pier's foot;
- * Jirachi's and the Partner's off the pier's end, blank.
+ * Jirachi's and the Partner's off the pier's end in front of each, blank
+ * (`at` is the actor where it stands, so a sprite the ground moved off its
+ * mark still floats its own).
  */
 export function festivalLantern(owner: FestivalLanternOwner, at: StagePoint, pond: StagePoint, index = 0): LanternLaunch {
     switch (owner) {
         case 'manaphy':
             return { x: pond.x + 32, y: pond.y - 26, drift: { x: 6, y: 30 } };
         case 'jirachi':
-            return { x: pond.x - 12, y: pond.y + 12, drift: { x: -10, y: 34 }, blank: true };
         case 'partner':
-            return { x: pond.x + 12, y: pond.y + 12, drift: { x: 10, y: 34 }, blank: true };
+            return blankLantern(owner === 'jirachi' ? -1 : 1, at, pond);
         default:
             return bankLantern(at, pond, index);
     }
+}
+
+/** How close to the pier's middle a blank lantern may go in, so Jirachi's and the Partner's never touch. */
+const BLANK_LANTERN_MIN_DX = 12;
+
+/**
+ * A blank lantern, put in off the pier's end in front of its owner: in the
+ * owner's own column (where they stand, not where their mark is), on their
+ * side of the pier, never nearer its middle than `BLANK_LANTERN_MIN_DX`.
+ * `side` breaks the tie for an owner at the pier's middle (Jirachi left,
+ * the Partner right), which is how A4-4a's lone ones fall either side.
+ */
+function blankLantern(side: -1 | 1, at: StagePoint, pond: StagePoint): LanternLaunch {
+    const dx = at.x - pond.x;
+    const toward = dx === 0 ? side : Math.sign(dx);
+    const x = pond.x + toward * Math.max(BLANK_LANTERN_MIN_DX, Math.abs(dx));
+    return { x, y: pond.y + 12, drift: { x: toward * 10, y: 34 }, blank: true };
 }
 
 /**
