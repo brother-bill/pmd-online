@@ -1,13 +1,11 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FISHING_3D } from '../../../features/fishing/config/fishing-3d.config';
 import { PmdOrbitCamera, type OrbitConfig } from './pmd-orbit-camera';
 
 /**
  * The orbit's numbers are the view's, handed in: a camera built with one
- * config never reads another's. `lakeside-camera.spec.ts` covers the input
- * model itself on the lake's config; this pins only the injection.
+ * config never reads another's.
  */
 const CUSTOM: OrbitConfig = {
     startAzimuth: -1,
@@ -24,6 +22,24 @@ const CUSTOM: OrbitConfig = {
     zoomPerWheelPx: 0.002,
     zoomPerSec: 4,
     damping: 6,
+};
+
+/** The spike's orbit (doc 44), which the lake used until it took the camp's `StageSetCamera`. */
+const SPIKE: OrbitConfig = {
+    startAzimuth: 0.35,
+    startPolar: 1.3,
+    startDistance: 9,
+    minDistance: 4,
+    maxDistance: 18,
+    minPolar: 0.35,
+    maxPolar: 1.45,
+    dragRadPerPx: 0.006,
+    stickRadPerSec: 2.2,
+    keyRadPerSec: 1.6,
+    stickDeadzone: 0.15,
+    zoomPerWheelPx: 0.001,
+    zoomPerSec: 8,
+    damping: 12,
 };
 
 function camera(orbit: OrbitConfig, reducedMotion = true): PmdOrbitCamera {
@@ -75,10 +91,10 @@ describe('PmdOrbitCamera — an injected orbit config', () => {
     });
 
     it('reads the trigger deadzone from the config', () => {
-        // 0.3 of travel is past the lake's 0.15 deadzone but inside this one's 0.4.
+        // 0.3 of travel is past the spike's 0.15 deadzone but inside this one's 0.4.
         const pad = trigger(LibGamepadButton.LT, 0.3);
         expect(camera(CUSTOM).step(0.5, pad).dist).toBe(CUSTOM.startDistance);
-        expect(camera(FISHING_3D.orbit).step(0.5, pad).dist).toBeGreaterThan(FISHING_3D.orbit.startDistance);
+        expect(camera(SPIKE).step(0.5, pad).dist).toBeGreaterThan(SPIKE.startDistance);
     });
 
     it('eases at the given damping when motion is not reduced', () => {
@@ -89,13 +105,13 @@ describe('PmdOrbitCamera — an injected orbit config', () => {
     });
 
     it('two cameras on two configs do not share a pose', () => {
-        const lake = camera(FISHING_3D.orbit);
+        const spike = camera(SPIKE);
         const other = camera(CUSTOM);
         other.wheel(500);
-        expect(lake.step(0)).toEqual({
-            az: FISHING_3D.orbit.startAzimuth,
-            polar: FISHING_3D.orbit.startPolar,
-            dist: FISHING_3D.orbit.startDistance,
+        expect(spike.step(0)).toEqual({
+            az: SPIKE.startAzimuth,
+            polar: SPIKE.startPolar,
+            dist: SPIKE.startDistance,
         });
     });
 

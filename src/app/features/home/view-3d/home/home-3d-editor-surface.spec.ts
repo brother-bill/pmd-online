@@ -9,6 +9,7 @@ import {
     home3dEditorCursorState,
     home3dEditorHighlight,
     home3dEditorNamedPiece,
+    home3dEditorToolbarAnchor,
     home3dOutlineTarget,
     type Home3dEditorReads,
 } from './home-3d-editor-surface';
@@ -140,6 +141,33 @@ describe('home3dEditorNamedPiece', () => {
         expect(home3dEditorNamedPiece(reads({ room: undefined, itemUnderCursor: placedTable }))).toBeNull();
         expect(home3dEditorNamedPiece(reads({ itemUnderCursor: { ...placedTable, furnitureId: 'no-such-piece' } }))).toBeNull();
         expect(home3dEditorNamedPiece(reads())).toBeNull();
+    });
+});
+
+describe('home3dEditorToolbarAnchor (#4474)', () => {
+    it('stands over the top of the selected piece with empty hands, where the name chip would', () => {
+        expect(home3dEditorToolbarAnchor(reads({ itemUnderCursor: placedTable }), 'selected'))
+            .toEqual(home3dPieceTop(home3dPiece(ROOM, placedTable)!));
+    });
+
+    it('stands over the ghost while carrying: the piece in hand, turned, at the cursor', () => {
+        const editor = reads({ cursor: { x: 4, y: 3 }, heldDef: TABLE, rot: 1, itemUnderCursor: placedTable });
+        const ghost: PlacedItem = { instanceId: 'home-3d-ghost', furnitureId: TABLE.id, x: 4, y: 3, rot: 1, layer: TABLE.layer };
+        expect(home3dEditorToolbarAnchor(editor, 'carrying')).toEqual(home3dPieceTop(home3dPiece(ROOM, ghost)!));
+        // Not the placed piece under it.
+        expect(home3dEditorToolbarAnchor(editor, 'carrying')).not.toEqual(home3dPieceTop(home3dPiece(ROOM, placedTable)!));
+    });
+
+    it('is nowhere with no bar, no room, or nothing the room can draw', () => {
+        const editor = reads({ itemUnderCursor: placedTable });
+        expect(home3dEditorToolbarAnchor(editor, null)).toBeNull();
+        // With no bar it reads nothing, so a frame with no bar tracks nothing.
+        expect(editor.room).not.toHaveBeenCalled();
+        expect(editor.itemUnderCursor).not.toHaveBeenCalled();
+        expect(home3dEditorToolbarAnchor(reads({ room: undefined, itemUnderCursor: placedTable }), 'selected')).toBeNull();
+        expect(home3dEditorToolbarAnchor(reads(), 'selected')).toBeNull();
+        expect(home3dEditorToolbarAnchor(reads({ itemUnderCursor: { ...placedTable, furnitureId: 'no-such-piece' } }), 'selected')).toBeNull();
+        expect(home3dEditorToolbarAnchor(reads(), 'carrying')).toBeNull();
     });
 });
 

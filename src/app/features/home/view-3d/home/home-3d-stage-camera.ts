@@ -13,7 +13,7 @@ export interface Home3dStageCameraOptions {
 /**
  * The home's 3D camera, Paper Mario's stage (owner, 2026-10-12): a fixed
  * yaw, a fixed pitch, and a follow along x. No three.js and no DOM — like
- * `PmdOrbitCamera`, which the lake keeps, it is plain numbers, and `step`
+ * `PmdOrbitCamera` and `StageSetCamera`, it is plain numbers, and `step`
  * returns the same `OrbitPose` so `placeOrbitCamera` draws it unchanged.
  *
  * ## Zoom, not an orbit

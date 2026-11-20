@@ -15,7 +15,7 @@ export interface OrbitInputOptions {
      * `'done'` when the view has dealt with the event (handled it, or decided
      * it is not for the scene — it calls `preventDefault` itself), or
      * `'camera'` to offer it to the camera, which stops it when it is one of
-     * the camera's keys (`LAKE_KEYS`). Default: offer every key pressed on
+     * the camera's keys (`PmdOrbitCamera.keyDown`). Default: offer every key pressed on
      * the canvas itself, outside an IME composition.
      */
     readonly keydown?: (event: KeyboardEvent) => 'done' | 'camera';

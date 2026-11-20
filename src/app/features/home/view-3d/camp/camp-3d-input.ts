@@ -1,3 +1,5 @@
+import type { LibIconName } from '@singularity/ngx-ui';
+
 import { CAMP_3D } from '../../config/camp-3d.config';
 import {
     CAMP_3D_CAMERA_ACTIONS,
@@ -10,6 +12,7 @@ import {
 } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import type { StageSetCamera } from '../../../../shared/lib/three/stage-set-camera';
+import type { View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
 import { Home3dPointerGestures, home3dCameraKeyGate, type Home3dPointerIntents } from '../home/home-3d-input';
 
 /** What a camp camera binding does: a stop turn, a held zoom, or a recentre. */
@@ -32,6 +35,73 @@ export const CAMP_3D_CAMERA_COMMANDS: Readonly<Record<Camp3dCameraCommand, Input
 const COMMAND_BY_ACTION = new Map<InputAction, Camp3dCameraCommand>(
     (Object.entries(CAMP_3D_CAMERA_COMMANDS) as [Camp3dCameraCommand, InputAction][]).map(([command, action]) => [action, command]),
 );
+
+/** One camera button: its command, its icon and its name's key. Literal keys, for `i18n-keys.spec.ts`. */
+export interface Camp3dCameraButton {
+    readonly command: Camp3dCameraCommand;
+    readonly icon: LibIconName;
+    readonly key: string;
+}
+
+/**
+ * Every camera gesture's button twin (WCAG 2.5.7), in reading order; Recenter
+ * last, with its words. On a touch device only the turns are drawn
+ * (`CAMP_3D_TOUCH_COMMANDS`): zoom is a pinch, or the touch deck's L and R
+ * (the pad's LT and RT, a single-pointer way in, 2.5.1), and the recentre
+ * is dropped (owner 2026-11-06). Keys and the pad keep every command
+ * everywhere. The camp's strip and the lake's (Whiscash Pond) are this one
+ * list, so the two cannot drift.
+ */
+export const CAMP_3D_CAMERA_BUTTONS: readonly Camp3dCameraButton[] = [
+    { command: 'turnLeft', icon: 'rotate_left', key: 'story.home.view3d.camp.turn-left' },
+    { command: 'turnRight', icon: 'rotate_right', key: 'story.home.view3d.camp.turn-right' },
+    { command: 'zoomIn', icon: 'zoom_in', key: 'story.home.view3d.camera.zoom-in' },
+    { command: 'zoomOut', icon: 'zoom_out', key: 'story.home.view3d.camera.zoom-out' },
+    { command: 'recentre', icon: 'recenter', key: 'story.home.view3d.recentre' },
+];
+
+/** The camera buttons a touch device draws. */
+export const CAMP_3D_TOUCH_COMMANDS: ReadonlySet<Camp3dCameraCommand> = new Set(['turnLeft', 'turnRight']);
+
+/** A binding token as `aria-keyshortcuts` spells it: `'shift+p'` → `Shift+P`, `'arrowup'` → `ArrowUp`. */
+export function ariaKeyShortcut(token: string): string {
+    const names: Readonly<Record<string, string>> = {
+        ctrl: 'Control', alt: 'Alt', shift: 'Shift', space: 'Space', enter: 'Enter', escape: 'Escape',
+        arrowup: 'ArrowUp', arrowdown: 'ArrowDown', arrowleft: 'ArrowLeft', arrowright: 'ArrowRight',
+        backspace: 'Backspace', pageup: 'PageUp', pagedown: 'PageDown',
+    };
+    return token
+        .split('+')
+        .map(part => names[part] ?? (part.length === 1 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
+        .join('+');
+}
+
+/**
+ * The camera strip's buttons (`View3dCameraToolsComponent`), named, each
+ * with the first key bound to it: the five on a desktop, Recenter labelled,
+ * or the turns alone on a touch device.
+ */
+export function camp3dCameraTools(options: {
+    readonly touch: boolean;
+    readonly name: (key: string) => string;
+    readonly keysFor: (action: InputAction) => readonly string[];
+}): View3dCameraTool[] {
+    return CAMP_3D_CAMERA_BUTTONS.filter(button => !options.touch || CAMP_3D_TOUCH_COMMANDS.has(button.command)).map(button => {
+        const key = options.keysFor(CAMP_3D_CAMERA_COMMANDS[button.command])[0];
+        return {
+            command: button.command,
+            icon: button.icon,
+            name: options.name(button.key),
+            shortcut: key ? ariaKeyShortcut(key) : null,
+            labelled: button.command === 'recentre',
+        };
+    });
+}
+
+/** A strip button's command back from its string, or null for one this table does not hold. */
+export function camp3dCameraCommand(command: string): Camp3dCameraCommand | null {
+    return CAMP_3D_CAMERA_BUTTONS.find(button => button.command === command)?.command ?? null;
+}
 
 /** Where the camera's routes come from: the player's bindings. */
 export interface Camp3dCameraRoutes {

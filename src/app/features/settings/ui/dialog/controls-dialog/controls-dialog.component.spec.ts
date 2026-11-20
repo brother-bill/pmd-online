@@ -179,11 +179,11 @@ describe('ControlsDialogComponent', () => {
         expect(names).not.toContain('3D camera: look right');
         // The camp's camera turns between its stops (ticket #3303, B3D-10):
         // a key and a right-stick flick each way, listed under the camp.
-        const turnLeft = h.row('3D camp camera: turn left').textContent ?? '';
+        const turnLeft = h.row('3D camera: turn left').textContent ?? '';
         expect(turnLeft).toContain('Keyboard: Comma');
         expect(turnLeft).toContain('Controller: Right stick left');
-        expect(h.row('3D camp camera: turn right').textContent).toContain('Keyboard: Full stop');
-        expect(h.row('3D camp camera: turn right').textContent).toContain('Controller: Right stick right');
+        expect(h.row('3D camera: turn right').textContent).toContain('Keyboard: Full stop');
+        expect(h.row('3D camera: turn right').textContent).toContain('Controller: Right stick right');
         expect(h.reset('Rotate').getAttribute('aria-label')).toBe('Reset Rotate');
     });
 
@@ -208,7 +208,7 @@ describe('ControlsDialogComponent', () => {
         h = render();
         const section = h.el.querySelector('section[data-group="camp3d"]')!;
         const rows = [...section.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
-        expect(rows).toEqual(['3D camp camera: turn left', '3D camp camera: turn right']);
+        expect(rows).toEqual(['3D camera: turn left', '3D camera: turn right']);
         const camp = INPUT_ACTION_GROUPS.find(group => group.id === 'camp3d')!;
         for (const turn of [INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT]) {
             const { keys, buttons } = DEFAULT_INPUT_BINDINGS[turn];
@@ -232,7 +232,7 @@ describe('ControlsDialogComponent', () => {
         h = render();
         const home3d = h.el.querySelector('section[data-group="home3d"]')!;
         const rows = [...home3d.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
-        const turns = ['3D camp camera: turn left', '3D camp camera: turn right'];
+        const turns = ['3D camera: turn left', '3D camera: turn right'];
         for (const turn of turns) expect(rows).not.toContain(turn);
         const hints = [...home3d.querySelectorAll(':scope > .hint')].map(p => p.textContent?.trim());
         expect(hints).toContain(enText('story.controls.sharedNoteBelow').replace('{{actions}}', turns.join(', ')));

@@ -83,15 +83,15 @@ const TAU = Math.PI * 2;
 const NO_PULL: PullVector = { x: 0, y: 0 };
 
 /** What a held key means. Directions are the left stick's; zoom the triggers'. */
-type LakeKey = 'left' | 'right' | 'up' | 'down' | 'zoomOut' | 'zoomIn';
+type OrbitKey = 'left' | 'right' | 'up' | 'down' | 'zoomOut' | 'zoomIn';
 
 /**
- * The view's keys, by `KeyboardEvent.key` (lower-cased). Arrows and WASD are
+ * The orbit's keys, by `KeyboardEvent.key` (lower-cased). Arrows and WASD are
  * the keyboard's left stick; Q/E (and -/+) its triggers; R (and C, doc 44's
- * first draft) its R3. Exported so the tab's help text and the spec agree
- * with what is actually bound.
+ * first draft) its R3. The lake's, until it moved to `StageSetCamera` and the
+ * player's camera bindings; nothing outside this file reads it.
  */
-export const LAKE_KEYS: Readonly<Record<string, LakeKey | 'recentre'>> = {
+const ORBIT_KEYS: Readonly<Record<string, OrbitKey | 'recentre'>> = {
     arrowleft: 'left',
     a: 'left',
     arrowright: 'right',
@@ -116,7 +116,7 @@ export const LAKE_KEYS: Readonly<Record<string, LakeKey | 'recentre'>> = {
  * for a pose each frame (`placeOrbitCamera`) and its view forwards events to
  * it (`bindOrbitInput`), so the whole input model is testable as plain
  * numbers. Every rate and clamp comes from the `OrbitConfig` the view hands
- * in; the lake's is `FISHING_3D.orbit` (`LakesideCamera`).
+ * in. (The lake orbited on it until it took the camp's `StageSetCamera`.)
  *
  * ## One model for every device
  *
@@ -150,7 +150,7 @@ export class PmdOrbitCamera {
     private reducedMotion: boolean;
     private readonly onPinch: () => void;
 
-    private readonly held = new Set<LakeKey>();
+    private readonly held = new Set<OrbitKey>();
     private readonly pointers = new Map<number, { x: number; y: number }>();
     private pinchSpan = 0;
     private r3Was = false;
@@ -174,7 +174,7 @@ export class PmdOrbitCamera {
 
     /** A key went down on the focused scene. True when it is one of ours. */
     keyDown(key: string): boolean {
-        const meaning = LAKE_KEYS[key.toLowerCase()];
+        const meaning = ORBIT_KEYS[key.toLowerCase()];
         if (!meaning) return false;
         if (meaning === 'recentre') this.recentre();
         else this.held.add(meaning);
@@ -183,7 +183,7 @@ export class PmdOrbitCamera {
 
     /** Released wherever focus went, so a key cannot stick. */
     keyUp(key: string): void {
-        const meaning = LAKE_KEYS[key.toLowerCase()];
+        const meaning = ORBIT_KEYS[key.toLowerCase()];
         if (meaning && meaning !== 'recentre') this.held.delete(meaning);
     }
 
