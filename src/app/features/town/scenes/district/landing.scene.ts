@@ -47,6 +47,7 @@ import {
     playLanternFestival,
 } from './act2-festival-cutscene';
 import { ACT4_FESTIVAL_DEX_NOS, act4FestivalAnimations, playAct4Festival, type Act4FestivalMemory } from './act4-festival-cutscene';
+import { POST_INTRO_CAST, POST_INTRO_DEX_NOS, playPostIntro } from './post-intro-cutscene';
 
 import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, playSaltlightEpilogue } from './act2-saltlight-epilogue';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
@@ -625,37 +626,65 @@ export class LandingScene extends DistrictScene {
     /**
      * The first visit reads postal regulation 7-C — the in-world statement of
      * the whole design: the Post only ever handles goods it registered
-     * itself, so nothing can be conjured out of a player's pack. After that
-     * the counter opens straight away with a standing line.
+     * itself, so nothing can be conjured out of a player's pack. That visit
+     * is a story scene (`post-intro-cutscene.ts`, inside `runStoryScene`:
+     * the walker held, the camera at the counter and home again before the
+     * dialog opens). After that the counter opens straight away with a
+     * standing line.
      */
     private async openTradePost(): Promise<void> {
         const pelipper = {
-            species: 'Pelipper',
-            dexNo: 279,
-            name: this.storyState.speciesName('Pelipper'),
+            species: POST_INTRO_CAST.pelipper.species,
+            dexNo: POST_INTRO_CAST.pelipper.dexNo,
+            name: this.storyState.speciesName(POST_INTRO_CAST.pelipper.species),
         };
-        const say = (key: string) => ({
-            text: this.storyText(key),
-            speaker: { dexNo: pelipper.dexNo, name: pelipper.name, emotion: 'Normal' },
-        });
         this.dialogBusy = true;
         try {
             if (await this.storyState.hasBeat('square.post-intro')) {
-                await this.sayStory([say('story.square.post.return.1')]);
-            } else {
-                await this.sayStory([
-                    this.storyText('story.square.post.intro.1'),
-                    say('story.square.post.intro.2'),
-                    say('story.square.post.intro.3'),
-                    say('story.square.post.intro.4'),
-                    say('story.square.post.intro.5'),
-                ]);
+                await this.sayStory([{
+                    text: this.storyText('story.square.post.return.1'),
+                    speaker: { dexNo: pelipper.dexNo, name: pelipper.name, emotion: 'Normal' },
+                }]);
+            } else if (await this.playPostIntro()) {
                 await this.storyState.markBeat('square.post-intro');
             }
         } finally {
             this.dialogBusy = false;
         }
+        if (!this.scene.isActive()) return;
         this.openSimpleDialog(TradePostDialogComponent);
+    }
+
+    /**
+     * `square.post-intro`'s scene. True once it was told to its last line;
+     * false when there is no cast to tell it with, the visit ended first, or
+     * it failed — a failure is reported and never shuts the counter, and an
+     * untold scene is due again next visit.
+     */
+    private async playPostIntro(): Promise<boolean> {
+        try {
+            const script =
+                (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
+            if (!script || !this.scene.isActive()) return false;
+            const played = await this.runStoryScene(script, [...POST_INTRO_DEX_NOS], () =>
+                playPostIntro({
+                    director: this.sceneDirector!,
+                    script,
+                    speciesName: species => this.storyState.speciesName(species),
+                    say: lines => this.sayStory(lines),
+                    counter: this.stationAt('post'),
+                    keeper: this.stationNpcs.get('post')?.sprite ?? null,
+                    playerSprite: this.player.sprite,
+                    reducedMotion: () => this.effectiveReducedMotion(),
+                    playSfx: key => void this.battleSfx.play(key),
+                    restoreCamera: () => this.restoreCameraFollow(),
+                }),
+            );
+            return played === true;
+        } catch (error) {
+            this.crashReports.reportRejection('landing/post-intro')(error);
+            return false;
+        }
     }
 
     // ─── set dressing: the map's own NPCs and decorations (doc 32 §2) ───

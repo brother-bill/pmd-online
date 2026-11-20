@@ -841,7 +841,7 @@ const SQUARE: ScriptSection = {
         {
             id: 'square-post',
             title: "Pelipper's post station",
-            where: 'The Landing (south road), at the Trade Post counter (landing.scene.ts).',
+            where: 'The Landing (south road), at the Trade Post counter, the first visit (post-intro-cutscene.ts).',
             beatId: 'square.post-intro',
             entries: [
                 narrator('story.square.post.intro.1'),
