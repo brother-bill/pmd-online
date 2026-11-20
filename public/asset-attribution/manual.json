@@ -12536,8 +12536,8 @@
       "missingRoles": [
         "modeler"
       ],
-      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Fence.Flip sprite, then image-to-model v3.1), from the prompt subject: short straight section of rustic wooden fence: four upright round log posts with pale cut tops joined by two horizontal rails, in one straight line. Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
-      "sha256": "33b25f357480d3e16cc727fedf9b05e21c5f7074d1797f37155d9be5f64463fd"
+      "provenance": "Generated for this project by the operator on 2026-11-20 with Tripo3D (image-to-image redraw of this project's own Fence.Flip sprite, then image-to-model v3.1), from the prompt subject: one short square panel of rustic wooden fence seen straight from the front: exactly two thick upright round log posts with pale cut tops, one at the far left end and one at the far right end, joined by two straight horizontal rails; the panel is about as tall as it is wide (regenerated the same day as a two-post panel so a row tiles). Tripo's terms give the output to the paying maker. Turned to face the camera, then shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb); sha256 is the desktop tier's.",
+      "sha256": "e682f4b7e72ca182f7828e164f42e535715d92e52efc7a71cd98270cb2249de6"
     },
     {
       "path": "models/hedge.glb",
