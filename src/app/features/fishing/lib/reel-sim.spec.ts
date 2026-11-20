@@ -13,8 +13,8 @@ function play(sim: ReelSim, controller: (sim: ReelSim) => boolean): ReelSim {
     return sim;
 }
 
-function reelFor(tier: ReelTier, seed: number, assist = false): ReelSim {
-    return new ReelSim(reelParamsFor({ tier, seed, species: 'Magikarp', rod: 'old', assist }));
+function reelFor(tier: ReelTier, seed: number): ReelSim {
+    return new ReelSim(reelParamsFor({ tier, seed, species: 'Magikarp', rod: 'old' }));
 }
 
 describe('the reel sim (FriendSlop FReelSim port)', () => {
@@ -27,23 +27,21 @@ describe('the reel sim (FriendSlop FReelSim port)', () => {
         }
     });
 
-    it('with no input the fish always gets away, and quickly, on every rod and with Easy reel', () => {
-        // Wide on purpose: an untouched band used to land about 1 reel in 170
-        // on an Old Rod and 1 in 5 with Easy reel, which 40 seeds never met.
+    it('with no input the fish always gets away, and quickly, on every rod', () => {
+        // Wide on purpose: an untouched band used to land about 1 reel in 5
+        // with today's calm numbers, which 40 seeds never met.
         const seeds = Array.from({ length: 500 }, (_, i) => 1 + i * 104_729);
         for (const rod of ['old', 'good', 'super'] as const) {
-            for (const assist of [false, true]) {
-                for (const tier of TIERS) {
-                    for (const seed of seeds) {
-                        const sim = new ReelSim(reelParamsFor({ tier, seed, species: 'Magikarp', rod, assist }));
-                        play(sim, () => false);
-                        const label = `${tier} ${rod}${assist ? ' easy' : ''} seed ${seed}`;
-                        expect(sim.outcome, label).toBe('escaped');
-                        // The free second, then a steady drain: well under ten seconds.
-                        expect(sim.stepN, label).toBeLessThan(60 * 10);
-                        // The band never left the bottom.
-                        expect(sim.zonePos, label).toBe(0);
-                    }
+            for (const tier of TIERS) {
+                for (const seed of seeds) {
+                    const sim = new ReelSim(reelParamsFor({ tier, seed, species: 'Magikarp', rod }));
+                    play(sim, () => false);
+                    const label = `${tier} ${rod} seed ${seed}`;
+                    expect(sim.outcome, label).toBe('escaped');
+                    // The free second, then a steady drain: well under ten seconds.
+                    expect(sim.stepN, label).toBeLessThan(60 * 10);
+                    // The band never left the bottom.
+                    expect(sim.zonePos, label).toBe(0);
                 }
             }
         }
@@ -62,9 +60,16 @@ describe('the reel sim (FriendSlop FReelSim port)', () => {
         expect(sim.outcome).toBe('escaped');
     });
 
-    it('holding without letting go pins the band to the top and loses the fish too', () => {
-        const sim = play(reelFor('common', 3), () => true);
-        expect(sim.outcome).toBe('escaped');
+    it('holding without letting go pins the band to the top', () => {
+        // Where the band goes, not whether the fish lands: with the calm
+        // numbers every reel has (owner 2026-11-20) a band held at the top
+        // lands most fish whose darts stay high (measured over 500 seeds on an
+        // Old Rod: 452 commons, 175 legendaries), and seed 6 is one that
+        // darts low and gets away.
+        const sim = reelFor('common', 6);
+        for (let i = 0; i < 120 && !sim.outcome; i++) sim.step(true);
+        expect(sim.zonePos + sim.zoneSize).toBeCloseTo(1, 9);
+        expect(play(sim, () => true).outcome).toBe('escaped');
         expect(sim.zonePos + sim.zoneSize).toBeCloseTo(1, 9);
     });
 
@@ -110,17 +115,22 @@ describe('the reel sim (FriendSlop FReelSim port)', () => {
         }
     });
 
-    it('a better rod widens the band; Easy reel widens it more and calms the fish', () => {
+    it('every reel is the calm one (the old Easy reel numbers), and a better rod widens the band on top', () => {
+        const R = BALANCE.fishReel;
+        expect(R.calm).toEqual({ zone: 0.12, speed: 0.6, fill: 1.25, drain: 0.5 });
+        const none = reelParamsFor({ tier: 'rare', seed: 1 });
         const old = reelParamsFor({ tier: 'rare', seed: 1, rod: 'old' });
         const sup = reelParamsFor({ tier: 'rare', seed: 1, rod: 'super' });
-        const easy = reelParamsFor({ tier: 'rare', seed: 1, rod: 'old', assist: true });
+        for (const p of [none, old, sup]) {
+            expect(p.speed).toBe(R.calm.speed);
+            expect(p.fill).toBe(R.calm.fill);
+            expect(p.drain).toBe(R.calm.drain);
+        }
+        expect(old.zone).toBeCloseTo(R.zoneBase - R.zonePerDiff * old.diff + R.calm.zone, 9);
+        expect(sup.zone).toBeCloseTo(old.zone + R.rodZone.super, 9);
         expect(sup.zone).toBeGreaterThan(old.zone);
-        expect(easy.zone).toBeCloseTo(old.zone + BALANCE.fishReel.assist.zone, 9);
-        expect(easy.speed).toBeLessThan(1);
-        expect(easy.drain).toBeLessThan(1);
-        expect(easy.fill).toBeGreaterThan(1);
-        // Same species, same tier: Easy reel changes the fight, not the fish.
-        expect(easy.diff).toBe(old.diff);
+        // The rod changes the band, not the fish.
+        expect(sup.diff).toBe(old.diff);
     });
 
     it('the first second is free: the meter does not drain before the band can reach the fish', () => {

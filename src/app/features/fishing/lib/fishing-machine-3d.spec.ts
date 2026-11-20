@@ -29,7 +29,7 @@ describe('FishingMachine3d: cast, bite, strike, reel', () => {
 
     it('keeps the catch tier through the bite; the strike hooks it and the reel lands it', () => {
         vi.spyOn(Math, 'random').mockReturnValue(0);
-        const config = { ...fishingMachine3dConfig(), waitMinMs: 10, waitMaxMs: 10, strikeWindowMs: 20_000 };
+        const config = { ...fishingMachine3dConfig(), waitMinMs: 10, waitMaxMs: 10 };
         const machine = new FishingMachine3d(config, 500);
         expect(machine.tick(510)).toBe('bite');
         machine.setTier('rare', 'Feebas');
@@ -97,60 +97,44 @@ describe('FishingMachine3d: cast, bite, strike, reel', () => {
         expect(machine.snapshot().reel!.progress).toBe(BALANCE.fishReel.startProgress);
     });
 
-    it('takes the rod and Easy reel from its config into the reel', () => {
+    it('takes the rod from its config into the reel, on top of the calm band every reel has', () => {
         vi.spyOn(Math, 'random').mockReturnValue(0);
-        const bandFor = (settings: Parameters<typeof fishingMachine3dConfig>[0]) => {
+        const reelFor = (settings: Parameters<typeof fishingMachine3dConfig>[0]) => {
             const machine = new FishingMachine3d({ ...fishingMachine3dConfig(settings), waitMinMs: 1, waitMaxMs: 1 }, 0);
             machine.tick(1);
             machine.setTier('rare');
             machine.press(1);
-            return machine.snapshot().reel!.zoneSize;
+            return machine.snapshot().reel!;
         };
-        const old = bandFor({ patient: false, rod: 'old' });
-        expect(bandFor({ patient: false, rod: 'super' })).toBeGreaterThan(old);
-        expect(bandFor({ patient: false, rod: 'old', easyReel: true })).toBeGreaterThan(old);
+        const old = reelFor({ rod: 'old' });
+        expect(reelFor({ rod: 'super' }).zoneSize).toBeGreaterThan(old.zoneSize);
+        const R = BALANCE.fishReel;
+        expect(old.zoneSize).toBeCloseTo(R.zoneBase - R.zonePerDiff * old.diff + R.rodZone.old + R.calm.zone, 9);
     });
 
-    it('misses after the configured strike window and ignores later presses', () => {
-        vi.spyOn(Math, 'random').mockReturnValue(0);
-        const config = { ...fishingMachine3dConfig(), waitMinMs: 10, waitMaxMs: 10, strikeWindowMs: 20_000 };
-        const machine = new FishingMachine3d(config, 0);
-        expect(machine.tick(10)).toBe('bite');
-        expect(machine.tick(10 + 20_000 - 1)).toBe('bite');
-        expect(machine.tick(10 + 20_000)).toBe('missed');
-        expect(machine.press(40_000)).toBe('missed');
-    });
-
-    it('gives a bite a second and a half (owner playtest 2026-09-27)', () => {
-        expect(fishingMachine3dConfig().strikeWindowMs).toBe(BALANCE.fishStrikeWindowMs);
-        expect(BALANCE.fishStrikeWindowMs).toBe(1_500);
+    it('has no strike window: the bite waits for the strike, however long it takes (WCAG 2.2.1)', () => {
         vi.spyOn(Math, 'random').mockReturnValue(0);
         const config = { ...fishingMachine3dConfig(), waitMinMs: 10, waitMaxMs: 10 };
-        const machine = new FishingMachine3d(config, 0);
-        expect(machine.tick(10)).toBe('bite');
-        expect(machine.tick(10 + 1_499)).toBe('bite');
-        expect(machine.tick(10 + 1_500)).toBe('missed');
-    });
-
-    it('Patient fishing lifts the time limit: the bite waits for the strike (WCAG 2.2.1)', () => {
-        vi.spyOn(Math, 'random').mockReturnValue(0);
-        const config = { ...fishingMachine3dConfig({ patient: true }), waitMinMs: 10, waitMaxMs: 10 };
-        expect(config.strikeWindowMs).toBe(Number.POSITIVE_INFINITY);
+        expect(config).not.toHaveProperty('strikeWindowMs');
         const machine = new FishingMachine3d(config, 0);
         expect(machine.tick(10)).toBe('bite');
         expect(machine.tick(10 + 3_600_000)).toBe('bite');
+        expect(machine.snapshot()).toMatchObject({ phase: 'bite', escaped: false });
         expect(machine.press(10 + 3_600_001)).toBe('reel');
     });
 
-    it('Patient fishing changes the timer only — the wait draws exactly as it does without it', () => {
+    it('the wait draws exactly as it always has: one draw per cast, the bite at the same time for every rod', () => {
         const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
-        const quick = new FishingMachine3d(fishingMachine3dConfig({ patient: false }), 0);
-        const patient = new FishingMachine3d(fishingMachine3dConfig({ patient: true }), 0);
+        const plain = new FishingMachine3d(fishingMachine3dConfig(), 0);
+        const superRod = new FishingMachine3d(fishingMachine3dConfig({ rod: 'super' }), 0);
         expect(random).toHaveBeenCalledTimes(2);
         const biteAt = (machine: FishingMachine3d) => {
             for (let t = 0; t <= BALANCE.fishWaitMaxMs; t += 1) if (machine.tick(t) === 'bite') return t;
             return -1;
         };
-        expect(biteAt(patient)).toBe(biteAt(quick));
+        const at = biteAt(plain);
+        // minMs + floor(0.5 × (maxMs - minMs + 1)): randInt's one draw, unchanged.
+        expect(at).toBe(BALANCE.fishWaitMinMs + Math.floor(0.5 * (BALANCE.fishWaitMaxMs - BALANCE.fishWaitMinMs + 1)));
+        expect(biteAt(superRod)).toBe(at);
     });
 });

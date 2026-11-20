@@ -42,7 +42,7 @@ export interface ReelParams {
     readonly fill: number;
     /** Drain-rate multiplier. */
     readonly drain: number;
-    /** Fish speed multiplier (Easy reel slows it). */
+    /** Fish speed multiplier (`BALANCE.fishReel.calm.speed`). */
     readonly speed: number;
 }
 
@@ -96,23 +96,24 @@ export interface ReelParamsInput {
     /** The hooked species: each one fights a little harder or softer than its tier. */
     species?: string | null;
     rod?: FishingRodId | null;
-    /** Easy reel. */
-    assist?: boolean;
 }
 
-/** The reel for a hooked fish: rarer fights harder; a better rod and Easy reel help. */
+/**
+ * The reel for a hooked fish: rarer fights harder, a better rod widens the
+ * band. Every reel gets `BALANCE.fishReel.calm` on top of FriendSlop's
+ * numbers (owner 2026-11-20: one mechanic, as gentle as Easy reel was).
+ */
 export function reelParamsFor(input: ReelParamsInput): ReelParams {
     const nudge = input.species ? ((stringHash(input.species) % 1001) / 1000 - 0.5) * 2 * R.speciesSpread : 0;
     const diff = clamp01(R.tierDiff[input.tier] + nudge);
     const rodZone = input.rod ? R.rodZone[input.rod] : 0;
-    const assist = input.assist === true;
     return {
         seed: input.seed | 0,
         diff,
-        zone: R.zoneBase - R.zonePerDiff * diff + rodZone + (assist ? R.assist.zone : 0),
-        fill: assist ? R.assist.fill : 1,
-        drain: assist ? R.assist.drain : 1,
-        speed: assist ? R.assist.speed : 1,
+        zone: R.zoneBase - R.zonePerDiff * diff + rodZone + R.calm.zone,
+        fill: R.calm.fill,
+        drain: R.calm.drain,
+        speed: R.calm.speed,
     };
 }
 
@@ -132,7 +133,8 @@ export class ReelSim {
      * The player has held at least once this reel. Until then the meter
      * cannot fill: the fish's darts are seeded, and a band left on the
      * bottom met a low-darting fish often enough to land it with no input
-     * at all (about 1 reel in 170 on an Old Rod, 1 in 5 with Easy reel).
+     * at all (about 1 reel in 170 on an Old Rod with FriendSlop's own
+     * numbers, 1 in 5 with today's calmer ones).
      */
     reeled = false;
 
