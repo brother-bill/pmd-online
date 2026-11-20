@@ -13,6 +13,7 @@ import { Home3dViewComponent } from '../../view-3d/home/home-3d-view.component';
 import { Camp3dViewComponent } from '../../view-3d/camp/camp-3d-view.component';
 import { FullViewComponent } from '../../../../shared/components/overlays/full-view/full-view.component';
 import { HomeEditorComponent } from '../home-editor/home-editor.component';
+import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-piece-toolbar.component';
 
 /**
  * The home in 3D, full view (ticket #1583) — the 3D half of the home
@@ -75,7 +76,7 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [FullViewComponent, Home3dViewComponent, Camp3dViewComponent, HomeEditorComponent,
-        View3dChunkFailedComponent, View3dToggleComponent],
+        View3dChunkFailedComponent, View3dToggleComponent, HomePieceToolbarComponent],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
@@ -140,6 +141,10 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
                     <app-view-3d-toggle [name]="t('story.home.view3d.to-2d')" [prompt]="to2dPrompt()"
                         [shortcut]="viewShortcut()" (toggled)="to2d()" />
                 </div>
+                <!-- The piece toolbar (#4474), over the framed room at the
+                     anchor the view publishes. Here, not in the view: the
+                     3D chunk has no room for it under its gzip budget. -->
+                <app-home-piece-toolbar (left)="focusRoom()" />
                 <!-- The editor, docked over the room with no scrim (the
                      café planner's way), so the room stays live beside it. -->
                 <div class="editor-dock"><app-home-editor [docked]="true" /></div>
@@ -231,6 +236,16 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
                 inset: 0;
                 pointer-events: none;
             }
+            /* The piece toolbar's box, the one it is clamped in: the room
+               less the docked palette's inset. Clicks pass through to the
+               room; the bar itself takes them. Over the canvas and its
+               chips, under the quick-actions row. */
+            .room > app-home-piece-toolbar {
+                position: absolute;
+                inset: 0 var(--home3d-dock-inset, 0px) 0 0;
+                z-index: 3;
+                pointer-events: none;
+            }
             /* A phone has room below the scene, not beside it. Give the
                existing palette its own definite box; it never covers the
                canvas and its auto-sized list still measures real space. */
@@ -243,6 +258,11 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
                     min-height: calc(220px * var(--ui-dialog-zoom-inv, 1));
                     --home3d-editor-gutter: 8px;
                     --home3d-editor-width: calc(100% - 16px);
+                }
+                /* The palette is below the room here: the bar stays above it
+                   (the dock's own basis and floor, restated). */
+                .room > app-home-piece-toolbar {
+                    bottom: max(42%, calc(220px * var(--ui-dialog-zoom-inv, 1)));
                 }
             }
             .room-status {
@@ -323,6 +343,11 @@ export class Home3dOverlayComponent {
         const key = this.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
         return key ? key.toUpperCase() : null;
     });
+
+    /** The piece toolbar went while it held focus: the room's canvas takes it back. */
+    protected focusRoom(): void {
+        this.host.nativeElement.querySelector<HTMLElement>('.room canvas')?.focus();
+    }
 
     /** Back to the 2D room, remembered for next time. The view wakes Phaser on its way out. */
     protected to2d(): Promise<void> {
