@@ -1107,6 +1107,16 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
+     * No click to walk on the plot (`DistrictScene.clickWalkEnabled`): its
+     * canvas presses are the home editor's cells and a seated leader's
+     * stand-up, and its walk-ups are its own anchors (`openAnchor`), not the
+     * base class's prompt targets.
+     */
+    protected override clickWalkEnabled(): boolean {
+        return false;
+    }
+
+    /**
      * A native home is admitted only when it can be stood on as painted: the
      * below-painting at the map's exact size, every authored ground support
      * actually rendered (a support that failed to mount leaves its water

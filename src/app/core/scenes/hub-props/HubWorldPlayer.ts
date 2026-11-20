@@ -19,6 +19,7 @@ import { PlayerLifetime } from '../../../shared/class/player-lifetime';
 import { fitWalkerBody } from '../../../shared/class/walker-body';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { turnWalkInput } from './walk-input-yaw';
+import type { WalkerSteer } from '../district-kit/click-walk';
 
 export class HubWorldPlayer {
     private readonly diagnosticVisit?: number;
@@ -179,7 +180,7 @@ export class HubWorldPlayer {
         // Both listeners are registered after the scene's own, so each runs
         // second within its phase.
         this.lifetime.listen(this.scene.events, 'preupdate', () => this.fitBody());
-        this.lifetime.listen(this.scene.events, 'update', () => this.update());
+        this.lifetime.listen(this.scene.events, 'update', (time?: number, delta?: number) => this.update(time, delta));
         // Shadow syncs in POST-update: Arcade writes the body's final
         // position to the sprite after the update phase, so copying during
         // 'update' leaves the shadow a frame behind (visible stutter).
@@ -282,7 +283,14 @@ export class HubWorldPlayer {
      */
     public isUiCaptured?: () => boolean;
 
-    private update() {
+    /**
+     * A click walk (`click-walk.ts`), set by an outdoor map: steers the
+     * walker whenever no key or stick is held, and is cancelled by one that
+     * is, and by anything that takes input away (a dialog, a cutscene).
+     */
+    public autoWalk?: WalkerSteer;
+
+    private update(time?: number, delta?: number) {
         if (!this.isInitialized) return;
         // Texture eviction can precede GameObject destruction during a handoff.
         // Retire the entity, including its input and postupdate callbacks.
@@ -294,6 +302,7 @@ export class HubWorldPlayer {
         if (!this.sprite.body) return;
 
         if (this.inputLocked || this.isUiCaptured?.()) {
+            this.autoWalk?.cancel();
             (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
             this.velocity.x = 0;
             this.velocity.y = 0;
@@ -335,6 +344,19 @@ export class HubWorldPlayer {
             const turned = turnWalkInput(this.velocity, this.inputYaw);
             this.velocity.x = turned.x;
             this.velocity.y = turned.y;
+        }
+
+        // A key or the stick always wins over a click walk, and ends it.
+        // The walk's direction is the map's own, so no camera turn applies.
+        if (this.velocity.x !== 0 || this.velocity.y !== 0) {
+            this.autoWalk?.cancel();
+        } else if (this.autoWalk?.active) {
+            const stepPx = speed * ((delta ?? 1000 / 60) / 1000);
+            const steer = this.autoWalk.steer({ x: this.sprite.x, y: this.sprite.y }, stepPx, time ?? this.scene.time?.now ?? Date.now());
+            if (steer) {
+                this.velocity.x = steer.x;
+                this.velocity.y = steer.y;
+            }
         }
 
         const aPressed = padButtonPressed(gamepad, LibGamepadButton.A);
