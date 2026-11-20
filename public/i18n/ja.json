@@ -2847,17 +2847,10 @@
                 "slots": "{{total}}枠中{{used}}枠使用",
                 "cursor-at": "カーソル：{{x}}列、{{y}}行",
                 "rooms": "部屋",
-                "move": "カーソルを動かす",
-                "move-up": "カーソルを上へ",
-                "move-down": "カーソルを下へ",
-                "move-left": "カーソルを左へ",
-                "move-right": "カーソルを右へ",
-                "holding": "{{item}}を持っています。",
                 "heading": "向き：{{degrees}}°",
                 "save-failed": "{{item}}を保存できませんでした。まだ手に持っています。もう一度お試しください。",
                 "saving": "前の変更を保存しています。少しお待ちください。",
                 "empty-hands": "何も持っていません。パレットから選んでください。",
-                "pick-something": "置くものをパレットから選んでください。",
                 "selected": "{{item}}を手に取りました。",
                 "placed": "{{item}}を置きました。",
                 "set-complete": "セット完成：{{set}}（{{effect}}）",
@@ -2900,9 +2893,8 @@
                 "row-label": "{{item}}、{{layer}}、{{count}}個所持",
                 "swatch-label": "{{item}}、{{section}}",
                 "tab": {
-                    "cursor": "カーソル",
                     "palette": "家具",
-                    "swatches": "見本",
+                    "swatches": "壁と床",
                     "sets": "セット"
                 },
                 "section": {
@@ -2922,7 +2914,8 @@
                     "controls": "操作",
                     "place-another": "もう一つ置く",
                     "put-back": "戻す",
-                    "close": "閉じる"
+                    "close": "閉じる",
+                    "bag": "バッグ"
                 },
                 "toolbar": {
                     "selected": "{{item}}の操作",
@@ -2956,12 +2949,12 @@
                     "take": "取る",
                     "apply": "適用",
                     "room": "次の部屋",
-                    "back": "戻る",
                     "put-back": "しまう",
                     "close": "閉じる",
                     "zoom": "ズーム",
                     "recentre": "もどす",
-                    "turn": "まわす"
+                    "turn": "まわす",
+                    "bag": "バッグを開く"
                 },
                 "view-3d-off": {
                     "no-webgl": "3D表示にはWebGL 2が必要ですが、このデバイスでは使えません。"

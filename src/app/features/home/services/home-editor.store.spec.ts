@@ -2175,3 +2175,61 @@ describe('HomeEditorStore — piece verbs and the piece menu (#4474)', () => {
         });
     });
 });
+
+describe('HomeEditorStore — the Bag drawer (#4474 part 3)', () => {
+    it('opens with the editor, shuts on a take or a lift, and is never open with the editor closed', async () => {
+        const { store, save } = setup(s => stock(s, 'table', 2));
+        expect(store.bagOpen()).toBe(false);
+        await store.openEditor();
+        expect(store.bagOpen()).toBe(true);
+        store.select('table');
+        expect(store.bagOpen()).toBe(false);
+        expect(await store.placeAt({ x: 2, y: 2 })).toBe(true);
+        // Placing keeps the next copy in hand and the Bag shut.
+        expect(store.heldFurnitureId()).toBe('table');
+        expect(store.bagOpen()).toBe(false);
+        store.cancelHeld();
+        expect(store.bagOpen()).toBe(true);
+        store.setCursor({ x: 2, y: 2 });
+        expect(store.lift()).toBe(true);
+        expect(store.bagOpen()).toBe(false);
+        store.close();
+        expect(store.bagOpen()).toBe(false);
+        expect(save).toBeDefined();
+    });
+
+    it('a palette piece put back opens the Bag on its row; a lifted one goes to its cell and leaves the Bag shut', async () => {
+        const { store } = setup(s => stock(s, 'table', 2));
+        await store.openEditor();
+        store.select('table');
+        const before = store.bagOpening();
+        store.cancelHeld();
+        expect(store.bagOpen()).toBe(true);
+        expect(store.bagOpening()).not.toBe(before);
+        expect(store.bagOpening()?.row).toBe('table');
+
+        store.select('table');
+        expect(await store.placeAt({ x: 2, y: 2 })).toBe(true);
+        store.cancelHeld();
+        store.closeBag();
+        store.setCursor({ x: 2, y: 2 });
+        expect(store.lift()).toBe(true);
+        store.cancelHeld();
+        expect(store.bagOpen()).toBe(false);
+    });
+
+    it('opens and shuts on request, a reopening being a new opening, and not while the editor is closed', async () => {
+        const { store } = setup();
+        store.openBag();
+        expect(store.bagOpen()).toBe(false);
+        await store.openEditor();
+        store.closeBag();
+        expect(store.bagOpen()).toBe(false);
+        store.openBag();
+        const first = store.bagOpening();
+        expect(first).toEqual({ row: null });
+        store.openBag('table');
+        expect(store.bagOpening()).not.toBe(first);
+        expect(store.bagOpening()?.row).toBe('table');
+    });
+});

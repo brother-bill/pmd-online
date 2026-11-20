@@ -88,6 +88,8 @@ import type { CampHeightfield } from './camp-heightfield';
 import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
 import { labelFootY, promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
+import { editorCursorWords } from '../../lib/editor-cursor-words';
+import { DOCUMENT } from '@angular/common';
 
 /**
  * The GPU and the network, as the view reaches them: the scene on a canvas,
@@ -350,6 +352,7 @@ export class Camp3dViewComponent implements OnInit {
 
     private readonly walk = inject(Camp3dWalkService);
     private readonly editor = inject(HomeEditorStore);
+    private readonly documentRef = inject(DOCUMENT);
     private readonly overlay = inject(Home3dOverlayService);
     private readonly pageOwners = inject(PageOwnerService);
     private readonly assets = inject(AssetService);
@@ -540,7 +543,11 @@ export class Camp3dViewComponent implements OnInit {
 
     /** The canvas's name: walking, the camp, then where the leader stands and the prompt; editing, the yard. Never the camera. */
     protected readonly description = computed(() => {
-        if (this.editing()) return this.yardDescription();
+        // Editing, the yard, then where the cursor is and what stands there
+        // (#4474 part 3: the Cursor pane's last two lines).
+        if (this.editing()) {
+            return `${this.yardDescription()} ${editorCursorWords(this.editor, (key, params) => this.t(key, params), this.documentRef.documentElement.lang)}`;
+        }
         const terrain = this.facts ? getTerrain(this.facts.terrainId) : undefined;
         const camp = terrain ? this.t(terrain.nameKey) : this.t('story.home.view3d.none');
         const said = this.t('story.home.view3d.camp.description', { camp });

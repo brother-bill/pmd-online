@@ -86,6 +86,8 @@ import { labelFootY, promptChipFootY } from '../../../../shared/lib/three/prompt
 import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
 import { documentLabelEmPx, signAimed, signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from './home-3d-walk-overlay';
+import { editorCursorWords } from '../../lib/editor-cursor-words';
+import { DOCUMENT } from '@angular/common';
 
 /** The editor's keys the canvas answers to: its four directions and confirm. W/A/S/D are fixed beside them. */
 const CANVAS_EDITOR_ACTIONS: readonly InputAction[] = [
@@ -245,9 +247,9 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
                 <app-view-3d-label class="sign-chip" kind="sign" [text]="sign.text" [x]="sign.x" [y]="sign.y" [fade]="sign.fade" [inPane]="!walk()" />
             }
             @if (!walk() && !toolbar.anchor() && nameChip(); as name) {
-                <!-- The piece the cursor is on, over its top. The docked
-                     editor already says it (its "On:" line); this is that
-                     line's visual twin, and is never read a second time.
+                <!-- The piece the cursor is on, over its top. The canvas's
+                     name already says it (#4474 part 3: "Under the cursor");
+                     this is its visual twin, and is never read a second time.
                      Not while the piece toolbar stands there: it names the
                      piece itself. -->
                 <app-view-3d-label class="name-chip" kind="name" [text]="name.text" [x]="name.x" [y]="name.y" inPane />
@@ -325,6 +327,7 @@ export class Home3dViewComponent {
     private readonly crashReports = inject(CrashReportService);
     private readonly dialogs = inject(DialogService);
     private readonly editor = inject(HomeEditorStore);
+    private readonly documentRef = inject(DOCUMENT);
     /** The piece toolbar (#4474): drawn by the overlay over the room, at the anchor this view publishes. */
     protected readonly toolbar = inject(HomePieceToolbarService);
     private readonly scenes = inject(SceneService);
@@ -457,8 +460,11 @@ export class Home3dViewComponent {
     /** The canvas's name: the room as it stands, never the camera — it does not change while you look around. */
     protected readonly description = computed(() => {
         const room = this.describe(this.room());
+        // Editing, where the cursor is and what stands there (#4474 part 3:
+        // the Cursor pane's last two lines, the 2D room's description too).
+        if (!this.walk()) return `${room} ${editorCursorWords(this.editor, (key, params) => this.t(key, params), this.documentRef.documentElement.lang)}`;
         const position = this.walkPosition();
-        return this.walk() && position ? `${room} ${position}` : room;
+        return position ? `${room} ${position}` : room;
     });
     /** Set only when its text or its whole-px spot moves: a new value is a change-detection pass. */
     protected readonly promptChip = signal<{ text: string; x: number; y: number } | null>(null);

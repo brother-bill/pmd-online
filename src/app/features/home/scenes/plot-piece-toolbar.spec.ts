@@ -1,0 +1,105 @@
+import { signal } from '@angular/core';
+import { describe, expect, it, vi } from 'vitest';
+import { PlotScene } from './plot.scene';
+
+/**
+ * The piece toolbar over the 2D room (#4474 part 3). The footer's verb row
+ * is gone, so the 2D room draws the same bar the 3D views do: while the
+ * editor is open here, the plot scene is a view that draws it
+ * (`HomePieceToolbarService.attachView`, which is also what makes Enter and
+ * A select), and it publishes the anchor above the cursor's outline and its
+ * label, in client px. Under the 3D view, for a visitor, or with the editor
+ * closed, it draws none, and takes down only its own anchor.
+ */
+interface Toolbar {
+    mode: ReturnType<typeof signal<'selected' | 'carrying' | null>>;
+    anchor: ReturnType<typeof signal<{ x: number; y: number } | null>>;
+    views: number;
+    attachView(): () => void;
+    setAnchor(anchor: { x: number; y: number } | null): void;
+}
+
+function setup(opts: { editorOpen?: boolean; home3d?: boolean; readOnly?: boolean; label?: boolean } = {}) {
+    const toolbar: Toolbar = {
+        mode: signal<'selected' | 'carrying' | null>('selected'),
+        anchor: signal<{ x: number; y: number } | null>(null),
+        views: 0,
+        attachView: vi.fn(() => {
+            toolbar.views++;
+            return () => { toolbar.views--; };
+        }),
+        setAnchor: vi.fn((anchor: { x: number; y: number } | null) => toolbar.anchor.set(anchor)),
+    };
+    const editorOpen = signal(opts.editorOpen ?? true);
+    const home3dOpen = signal(opts.home3d ?? false);
+    const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
+        interiorOpen: true,
+        houseSet: {},
+        cursorRect: { visible: true, x: 200, y: 100, width: 32, height: 16 },
+        cursorLabel: { visible: opts.label ?? false, getBounds: () => ({ top: 90 }) },
+        editor: { open: () => editorOpen() },
+        home3d: { isOpen: () => home3dOpen() },
+        visits: { readOnly: () => opts.readOnly ?? false },
+        pieceToolbar: { ...toolbar, mode: () => toolbar.mode(), anchor: () => toolbar.anchor() },
+        undrawPieceToolbar: null,
+        publishedToolbarAnchor: null,
+        cameras: { main: { worldView: { x: 0, y: 0, width: 400, height: 225 }, x: 0, y: 0, width: 1600, height: 900 } },
+        scale: { width: 1600, height: 900 },
+        game: { canvas: { getBoundingClientRect: () => ({ left: 10, top: 20, width: 800, height: 450 }) } },
+    });
+    const sync = () => (PlotScene.prototype as unknown as { syncPieceToolbar(): void }).syncPieceToolbar.call(scene);
+    return { scene: scene as Record<string, unknown>, toolbar, sync, editorOpen, home3dOpen };
+}
+
+describe('PlotScene: the piece toolbar over the 2D room (#4474 part 3)', () => {
+    it('draws the bar while the editor is open, anchored over the cursor in client px', () => {
+        const { toolbar, sync } = setup();
+        sync();
+        expect(toolbar.views).toBe(1);
+        // (216, 100) in a 400x225 world view over an 800x450 canvas at (10, 20).
+        expect(toolbar.anchor()).toEqual({ x: 442, y: 220 });
+        sync();
+        expect(toolbar.views, 'one view, however many frames').toBe(1);
+    });
+
+    it('stands over the cursor label when one is drawn (the fit, the piece\'s name)', () => {
+        const { toolbar, sync } = setup({ label: true });
+        sync();
+        expect(toolbar.anchor()).toEqual({ x: 442, y: 200 });
+    });
+
+    it('publishes no anchor while there is no bar to stand there', () => {
+        const { toolbar, sync } = setup();
+        toolbar.mode.set(null);
+        sync();
+        expect(toolbar.views).toBe(1);
+        expect(toolbar.anchor()).toBeNull();
+    });
+
+    it('stops drawing it under the 3D view, taking down its own anchor and never another view\'s', () => {
+        const { toolbar, sync, home3dOpen } = setup();
+        sync();
+        home3dOpen.set(true);
+        // The 3D view has published its own by now.
+        toolbar.anchor.set({ x: 5, y: 6 });
+        sync();
+        expect(toolbar.views).toBe(0);
+        expect(toolbar.anchor()).toEqual({ x: 5, y: 6 });
+    });
+
+    it('takes its anchor down when the editor closes', () => {
+        const { toolbar, sync, editorOpen } = setup();
+        sync();
+        editorOpen.set(false);
+        sync();
+        expect(toolbar.views).toBe(0);
+        expect(toolbar.anchor()).toBeNull();
+    });
+
+    it('draws none for a visitor (MP-1: a visitor renders, never writes)', () => {
+        const { toolbar, sync } = setup({ readOnly: true });
+        sync();
+        expect(toolbar.views).toBe(0);
+        expect(toolbar.attachView).not.toHaveBeenCalled();
+    });
+});
