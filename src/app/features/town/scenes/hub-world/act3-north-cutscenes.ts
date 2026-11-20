@@ -1,6 +1,6 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { CUTSCENE_WALK_ANIMATIONS, HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -265,9 +265,9 @@ export const GRIEF_GLYPHS = {
     silent: { over: 'hero', glyph: '…' },
 } as const satisfies Record<string, { over: 'hero' | 'partner'; glyph: string }>;
 
-/** What A3-4e loads before it plays (the hub passes it to `playAct2Square`): the pair, who sit, turn and do not walk. */
+/** What A3-4e loads before it plays (the hub passes it to `playAct2Square`): the pair, who sit and turn and never walk. */
 export function griefTalkAnimations(script: StoryScript): CutsceneAnimationDecl {
-    return [script.cast.hero.species, script.cast.partner.species].map(species => ({ species, animations: CUTSCENE_WALK_ANIMATIONS }));
+    return [script.cast.hero.species, script.cast.partner.species].map(species => ({ species, animations: HUB_STATION_ANIMATIONS }));
 }
 
 const markFrom = (origin: StagePoint, mark: { dx: number; dy: number }): StagePoint => ({ x: origin.x + mark.dx, y: origin.y + mark.dy });
@@ -351,17 +351,18 @@ export async function playObservatory(ctx: Act2SquareContext): Promise<void> {
 
 /**
  * A3-7c's marks on the Observatory painting (painting px, each body's
- * middle on the camp's snow): Tyranitar in front of the crates by the
- * second tent, Alakazam beside his telescope, and Charizard across the
- * fire from them with his pack on, facing them. On "gone" he rises over
- * the fire and goes off the top of the frame, up and to the north-east.
+ * middle on the camp's snow, clear of the story box): Tyranitar on the
+ * snow between the crates and the telescope, Alakazam on the telescope's
+ * fire side, and Charizard across the fire from them, between the cabin's
+ * post and its crates, facing them. On "gone" he rises over the fire's
+ * smoke and goes off the top of the frame, up and to the north-east.
  */
 export const CHARIZARD_GOES_STAGING = {
-    tyranitar: { x: 132, y: 133 },
-    alakazam: { x: 162, y: 127 },
+    tyranitar: { x: 160, y: 127 },
+    alakazam: { x: 188, y: 124 },
     charizard: { x: 222, y: 126 },
-    /** Up off the snow, the first beat of the wings. */
-    rise: { x: 222, y: 92 },
+    /** Up off the snow over the fire, the first beat of the wings (a flier: anywhere in frame). */
+    rise: { x: 206, y: 94 },
     /** Off the top of the frame (not checked: it is where he leaves to). */
     exit: { x: 262, y: -60 },
 } as const satisfies Record<string, BackdropPoint>;
@@ -372,10 +373,10 @@ const CHARIZARD_GOES_DAWN = STORY_LIGHT_TINTS.dawn[0].color;
 /** Who A3-7c puts on the painting. */
 const CHARIZARD_GOES_CAST = [ACT3_NORTH_CAST.charizard, ACT3_NORTH_CAST.alakazam, ACT3_NORTH_CAST.tyranitar];
 
-/** What A3-7c loads before it plays (the hub passes it to `playAct2Square`). */
+/** What A3-7c loads before it plays (the hub passes it to `playAct2Square`): Charizard's wings (the walk cycle), the other two stand. */
 export const CHARIZARD_GOES_ANIMATIONS: CutsceneAnimationDecl = CHARIZARD_GOES_CAST.map(member => ({
     species: member.species,
-    animations: CUTSCENE_WALK_ANIMATIONS,
+    animations: member === ACT3_NORTH_CAST.charizard ? CUTSCENE_WALK_ANIMATIONS : HUB_STATION_ANIMATIONS,
 }));
 
 /**
@@ -419,10 +420,13 @@ export async function playCharizardGoes(ctx: Act2SquareContext, opts: { dragon: 
         charizard?.face('down');
         await ctx.say(say(L.last.slice(3)));
         // He goes: up off the snow, then off the top, and does not look back.
+        // Tyranitar watches him go.
         const flight = charizard ? flyOff(black, charizard, still) : Promise.resolve();
+        tyranitar?.face('up-right');
         await ctx.say(say(L.gone));
         await flight;
-        if (tyranitar && alakazam) tyranitar.face('right');
+        // "beside Tyranitar": he turns back to Alakazam, who stays.
+        tyranitar?.face('right');
         await ctx.say(say(L.stay));
         await black.lift(still ? 0 : 700);
     } finally {
