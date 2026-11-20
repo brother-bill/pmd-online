@@ -202,8 +202,9 @@ describe('Home3dRoom — the room the 3D view draws', () => {
             // gone, the occlusion is the surfaces' own aoMap; the trim is in the wood.)
             // +1 (home room 3D light): the lamps' glow decal, one instanced draw however many lamps.
             // +1 (2026-11-19): every piece's soft contact shadow, one instanced draw, on Light too.
+            // +2 (2026-11-20): the doorway's lantern glass and its light spill; its wood is in the dressing's.
             expect(room.shadowBlobs().length).toBeGreaterThan(50);
-            expect(calls).toBeLessThanOrEqual(pieces.length + 16 + actors.length);
+            expect(calls).toBeLessThanOrEqual(pieces.length + 18 + actors.length);
         } finally {
             lamps.dispose();
             room.dispose();
