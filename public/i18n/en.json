@@ -16519,7 +16519,9 @@
             "advanceDay": "Advance the garden one day",
             "sleep": "Sleep a night (once per real day)",
             "gardenLive": "Garden (live)",
-            "furniture3d": "Furniture in 3D"
+            "furniture3d": "Furniture in 3D",
+            "modelViewer": "Model viewer (any 3D model by name)",
+            "modelViewerHint": "Every model in the registry by name and kind. Nothing loads until you choose one, and then only that one."
         },
         "cafe": {
             "unlock": "Unlock everything (top level, every dish, layout, record and cosmetic)",
@@ -16650,6 +16652,86 @@
                 "stage": "{{place}}, {{stage}}: models/{{id}}.glb, {{status}}",
                 "meanwhile": "Draws as a {{picture}} until the model is in",
                 "draw": "{{place}}: {{draw}}"
+            },
+            "viewModel": "View model ({{id}})"
+        },
+        "modelViewer": {
+            "title": "Model viewer",
+            "locked": "The model viewer is a developer tool: it needs the Dev tools gate.",
+            "list": "Models",
+            "search": "Filter",
+            "kinds": "Model kinds",
+            "all": "All ({{count}})",
+            "kindCount": "{{kind}} ({{count}})",
+            "kind": {
+                "furnitureYard": "Yard furniture",
+                "furnitureRoom": "Room furniture",
+                "house": "Houses",
+                "crop": "Crops",
+                "flower": "Flowers",
+                "sign": "Signs",
+                "pickup": "Pickups",
+                "scenery": "Scenery"
+            },
+            "count": "{{shown}} of {{total}} models listed",
+            "rowNamed": "{{name}} · {{id}}",
+            "rowPlaceholder": "{{label}} · placeholder, no file",
+            "empty": "No model matches.",
+            "stageLabel": "The chosen model",
+            "stageShows": "The 3D model {{id}}",
+            "view": "View",
+            "turnLeft": "Turn left",
+            "turnRight": "Turn right",
+            "zoomIn": "Zoom in",
+            "zoomOut": "Zoom out",
+            "reset": "Reset view",
+            "placed": "As placed: the yard size beside the room fit, and the 2D sprite",
+            "placedLegend": "Left: the yard, at the registry size. Right: the room, fitted to the footprint and capped by the picture height. A grid cell is 0.5.",
+            "spriteAlt": "{{name}}, the 2D sprite",
+            "tier": {
+                "group": "Tier",
+                "phone": "Phone",
+                "desktop": "Desktop",
+                "high": "High",
+                "size": "{{tier}} · {{size}}",
+                "unlisted": "{{tier}} · not in the manifest",
+                "untiered": "{{tier}} · one file (untiered)"
+            },
+            "time": {
+                "group": "Light",
+                "day": "Noon",
+                "golden": "Dusk",
+                "night": "Night"
+            },
+            "status": {
+                "idle": "Choose a model from the list. Nothing is loaded until you do.",
+                "loading": "Loading {{id}}…",
+                "loaded": "{{id}} is on the stage.",
+                "placeholder": "{{id}} is a placeholder row: no file has been uploaded, so nothing was asked for.",
+                "missing": "{{id}}: the file is missing (a HEAD or GET miss, or a file that would not read): {{urls}}",
+                "missingNone": "{{id}}: the manifest lists no file at this tier or below it.",
+                "timeout": "{{id}}: {{url}} ran out its time limit.",
+                "noStage": "The 3D stage could not start: {{reason}}",
+                "lost": "The 3D context was lost. Close the viewer and open it again."
+            },
+            "facts": {
+                "heading": "Numbers",
+                "row": "Registry row {{id}}: size {{size}} · base {{base}} (lifted {{lift}}) · {{status}}",
+                "status": {
+                    "shipped": "shipped",
+                    "shippedTiered": "shipped, tiered",
+                    "placeholder": "placeholder"
+                },
+                "file": "File: {{url}}",
+                "loaded": "Loaded: {{tier}} · {{size}}",
+                "oneFile": "one file",
+                "sizeUnknown": "size not in the manifest",
+                "triangles": "{{triangles}} triangles in {{meshes}} meshes",
+                "textures": "Textures: {{list}}",
+                "noTextures": "No textures",
+                "size": "Box at the registry size: {{x}} × {{y}} × {{z}} (wide × tall × deep)",
+                "room": "Room fit: {{x}} × {{y}} × {{z}}, to a {{w}} × {{d}} footprint and a {{h}} picture height",
+                "noRoom": "No room stands this piece as a model."
             }
         }
     }

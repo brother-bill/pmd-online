@@ -36,6 +36,12 @@ const HOME_DIR = join(APP_ROOT, 'src/app/features/home/view-3d/home');
 const THREE_LIB_DIR = join(APP_ROOT, 'src/app/shared/lib/three');
 const ENTRY = join(FEATURE_DIR, 'camp-3d-view.component.ts');
 const HOST = join('src', 'app', 'features', 'home', 'ui', 'camp-3d', 'camp-3d-walk-host.component.ts');
+/**
+ * The Dev tools model viewer's stage reads the camp's lights and look. It is
+ * a lazy chunk of its own, only ever the viewer dialog's dynamic import
+ * (`model-viewer-chunk.spec.ts`), so it is no door into the main chunk.
+ */
+const MODEL_VIEWER_STAGE = join('src', 'app', 'features', 'dev-tools', 'lib', 'model-viewer', 'model-viewer-stage.ts');
 
 const BUNDLE_SCRIPT = String.raw`
 const { createRequire } = require('node:module');
@@ -110,7 +116,7 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
             .filter(path => !path.startsWith(FEATURE_DIR + sep))
             .filter(path => imports.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
-        expect(importers).toEqual([HOST]);
+        expect(importers.sort()).toEqual([HOST, MODEL_VIEWER_STAGE].sort());
         const host = readFileSync(join(APP_ROOT, HOST), 'utf-8');
         // Used in the template only inside the defer block: a second use
         // outside it would make the compiler import it eagerly.

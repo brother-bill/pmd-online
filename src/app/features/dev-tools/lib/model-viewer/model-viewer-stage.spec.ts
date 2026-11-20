@@ -1,0 +1,244 @@
+import * as THREE from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { MODEL_REGISTRY } from '../../../../shared/config/model-registry';
+import type { ModelManifest } from '../../../../shared/lib/graphics/model-tiers';
+import type { ModelParser } from '../../../../shared/lib/three/pmd-model-library';
+import type { ModelViewerStageDeps } from './model-viewer';
+import { ModelViewerThreeStage, measureModel } from './model-viewer-stage';
+
+/**
+ * The model viewer's stage over a headless renderer and a fake CDN, with
+ * the real `PmdModelLibrary`, `ThreeStage`, `StageSetCamera` and the
+ * room's fit: choosing a row asks for that one file and nothing else,
+ * choosing another frees the last, and a file that is not there is
+ * reported as such rather than as a blank stage.
+ */
+
+const CDN = 'https://cdn.test/';
+
+function fakeRenderer() {
+    return {
+        outputColorSpace: '' as string,
+        toneMapping: 0 as THREE.ToneMapping,
+        toneMappingExposure: 1,
+        render: vi.fn(),
+        dispose: vi.fn(),
+        forceContextLoss: vi.fn(),
+        renderLists: { dispose: vi.fn() },
+        setPixelRatio: vi.fn(),
+        setSize: vi.fn(),
+        getDrawingBufferSize: (target: THREE.Vector2) => target.set(640, 360),
+        info: { render: { calls: 1 } },
+    };
+}
+
+type Answer = number;
+
+/** A CDN answering each URL from a table (any other URL is a 404), recording every request. */
+function cdn(answers: Record<string, Answer> = {}) {
+    return vi.fn(async (url: string, init?: RequestInit) => {
+        const status = answers[url] ?? 404;
+        return {
+            ok: status >= 200 && status < 300,
+            status,
+            arrayBuffer: async () => new ArrayBuffer(8),
+            method: init?.method,
+        } as unknown as Response;
+    });
+}
+
+/** One fresh mesh per parse, so each file's geometry is its own and its disposal can be seen. */
+function parser() {
+    const geometries: THREE.BufferGeometry[] = [];
+    const parse = vi.fn<ModelParser['parse']>(async () => {
+        const geometry = new THREE.BoxGeometry(1, 1, 1);
+        vi.spyOn(geometry, 'dispose');
+        geometries.push(geometry);
+        const material = new THREE.MeshStandardMaterial({ map: Object.assign(new THREE.Texture(), { image: { width: 512, height: 256 } }) });
+        const scene = new THREE.Group();
+        scene.add(new THREE.Mesh(geometry, material));
+        return scene;
+    });
+    return { parse, geometries, dispose: vi.fn() };
+}
+
+const desktop = (id: string) => `${CDN}models/${id}.desktop.glb`;
+
+function manifestFor(...ids: string[]): ModelManifest {
+    return { models: Object.fromEntries(ids.map(id => [id, { phone: 1000, desktop: 4096, high: 9000 }])) };
+}
+
+function build(opts: { fetch?: ReturnType<typeof cdn>; manifest?: ModelManifest | null } = {}) {
+    const fetch = opts.fetch ?? cdn();
+    const files = parser();
+    const renderer = fakeRenderer();
+    const manifest = vi.fn(async () => (opts.manifest === undefined ? null : opts.manifest));
+    const deps: ModelViewerStageDeps = {
+        canvas: document.createElement('canvas'),
+        resolveUrl: relative => CDN + relative,
+        manifest,
+        reducedMotion: true,
+        onFrameError: vi.fn(),
+        onContextLost: vi.fn(),
+    };
+    const stage = new ModelViewerThreeStage(deps, {
+        createRenderer: () => renderer as unknown as THREE.WebGLRenderer,
+        fetch: fetch as unknown as typeof globalThis.fetch,
+        createParser: async () => files,
+    });
+    return { stage, fetch, files, renderer, manifest };
+}
+
+const modelRequests = (fetch: ReturnType<typeof cdn>) => fetch.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url}`);
+
+beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('ModelViewerThreeStage', () => {
+    it('builds with no model request at all', () => {
+        const { stage, fetch, files, manifest } = build();
+        expect(fetch).toHaveBeenCalledTimes(0);
+        expect(files.parse).toHaveBeenCalledTimes(0);
+        // The manifest is the only thing it reads up front, and that is the dialog's own cached read.
+        expect(manifest).toHaveBeenCalledTimes(1);
+        stage.dispose();
+    });
+
+    it('choosing a row asks for exactly that one model', async () => {
+        const fetch = cdn({ [desktop('bench')]: 200 });
+        const { stage, files } = build({ fetch, manifest: manifestFor('bench', 'pot') });
+        const shown = await stage.show({ id: 'bench', tier: 'desktop', placed: false });
+        expect(modelRequests(fetch)).toEqual([`GET ${desktop('bench')}`]);
+        expect(files.parse).toHaveBeenCalledTimes(1);
+        expect(shown.kind).toBe('loaded');
+        if (shown.kind !== 'loaded') return;
+        expect(shown.facts.url).toBe(desktop('bench'));
+        expect(shown.facts.tier).toBe('desktop');
+        expect(shown.facts.bytes).toBe(4096);
+        expect(shown.facts.triangles).toBe(12);
+        expect(shown.facts.textures).toEqual([{ width: 512, height: 256 }]);
+        // A unit cube at the row's scale.
+        expect(shown.facts.size.x).toBeCloseTo(MODEL_REGISTRY.bench.scale, 3);
+        expect(shown.facts.room).toBeNull();
+        expect(stage.standing).toHaveLength(1);
+        stage.dispose();
+    });
+
+    it('choosing another model frees the last one', async () => {
+        const fetch = cdn({ [desktop('bench')]: 200, [desktop('pot')]: 200 });
+        const { stage, files } = build({ fetch, manifest: manifestFor('bench', 'pot') });
+        await stage.show({ id: 'bench', tier: 'desktop', placed: false });
+        const [bench] = files.geometries;
+        expect(bench.dispose).not.toHaveBeenCalled();
+        await stage.show({ id: 'pot', tier: 'desktop', placed: false });
+        expect(bench.dispose).toHaveBeenCalledTimes(1);
+        expect(files.geometries[1].dispose).not.toHaveBeenCalled();
+        expect(stage.standing).toHaveLength(1);
+        expect(stage.standing[0].name).toBe('model:pot');
+        stage.dispose();
+        expect(files.geometries[1].dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it('another tier of the same model is one more file, and the tier left behind is freed', async () => {
+        const fetch = cdn({ [desktop('bench')]: 200, [`${CDN}models/bench.phone.glb`]: 200 });
+        const { stage, files } = build({ fetch, manifest: manifestFor('bench') });
+        await stage.show({ id: 'bench', tier: 'desktop', placed: false });
+        const shown = await stage.show({ id: 'bench', tier: 'phone', placed: false });
+        expect(modelRequests(fetch)).toEqual([`GET ${desktop('bench')}`, `GET ${CDN}models/bench.phone.glb`]);
+        expect(files.geometries[0].dispose).toHaveBeenCalledTimes(1);
+        expect(shown.kind === 'loaded' && shown.facts.bytes).toBe(1000);
+        stage.dispose();
+    });
+
+    it('as placed: the room fit stands beside the yard copy, from the same one file', async () => {
+        const fetch = cdn({ [desktop('bench')]: 200 });
+        const { stage } = build({ fetch, manifest: manifestFor('bench') });
+        const shown = await stage.show({ id: 'bench', tier: 'desktop', placed: true });
+        expect(modelRequests(fetch)).toEqual([`GET ${desktop('bench')}`]);
+        expect(stage.standing).toHaveLength(2);
+        expect(shown.kind).toBe('loaded');
+        if (shown.kind !== 'loaded') return;
+        const room = shown.facts.room!;
+        expect(room).not.toBeNull();
+        // Fitted inside its footprint (a share of it, so neighbours never touch).
+        expect(room.size.x).toBeLessThanOrEqual(room.footprint.w + 1e-6);
+        expect(room.size.z).toBeLessThanOrEqual(room.footprint.d + 1e-6);
+        stage.dispose();
+    });
+
+    it('a file the CDN does not have is reported missing, with its URL, and nothing stands', async () => {
+        // No manifest: each tier is HEAD-checked from the one asked for down.
+        const fetch = cdn();
+        const { stage, files } = build({ fetch, manifest: null });
+        const shown = await stage.show({ id: 'bench', tier: 'desktop', placed: false });
+        expect(modelRequests(fetch)).toEqual([`HEAD ${desktop('bench')}`, `HEAD ${CDN}models/bench.phone.glb`]);
+        expect(files.parse).not.toHaveBeenCalled();
+        expect(shown).toEqual({ kind: 'missing', urls: [desktop('bench'), `${CDN}models/bench.phone.glb`] });
+        expect(stage.standing).toHaveLength(0);
+        stage.dispose();
+    });
+
+    it('a placeholder row is said to be one, and nothing is asked', async () => {
+        const fetch = cdn();
+        const { stage } = build({ fetch });
+        expect(MODEL_REGISTRY['forest-tree'].status).toBe('placeholder');
+        expect(await stage.show({ id: 'forest-tree', tier: 'desktop', placed: false })).toEqual({ kind: 'placeholder' });
+        expect(fetch).not.toHaveBeenCalled();
+        stage.dispose();
+    });
+
+    it('a pick overtaken by a later one is dropped, and only the later model stands', async () => {
+        const fetch = cdn({ [desktop('bench')]: 200, [desktop('pot')]: 200 });
+        const { stage } = build({ fetch, manifest: manifestFor('bench', 'pot') });
+        const first = stage.show({ id: 'bench', tier: 'desktop', placed: false });
+        const second = stage.show({ id: 'pot', tier: 'desktop', placed: false });
+        expect(await first).toEqual({ kind: 'stale' });
+        expect((await second).kind).toBe('loaded');
+        expect(stage.standing.map(object => object.name)).toEqual(['model:pot']);
+        stage.dispose();
+    });
+
+    it('turns all the way round in eighths, and reset comes back front on', async () => {
+        const { stage } = build();
+        for (let i = 0; i < 9; i++) stage.turn(1);
+        expect(stage.turntableYaw).toBeCloseTo((9 * Math.PI) / 4, 6);
+        stage.reset();
+        expect(stage.turntableYaw).toBeCloseTo(Math.PI * 2, 6);
+        stage.turn(-1);
+        stage.turn(-1);
+        expect(stage.turntableYaw).toBeCloseTo((3 * Math.PI) / 2, 6);
+        stage.dispose();
+    });
+
+    it('closing frees the renderer and its context', () => {
+        const { stage, renderer } = build();
+        stage.dispose();
+        expect(renderer.dispose).toHaveBeenCalledTimes(1);
+        expect(renderer.forceContextLoss).toHaveBeenCalledTimes(1);
+    });
+
+    it('lights each time of day with the camp look\'s exposure', () => {
+        const { stage, renderer } = build();
+        stage.setTime('night');
+        const night = renderer.toneMappingExposure;
+        stage.setTime('day');
+        expect(renderer.toneMappingExposure).not.toBe(night);
+        stage.dispose();
+    });
+});
+
+describe('measureModel', () => {
+    it('counts indexed and unindexed triangles and each texture once', () => {
+        const texture = Object.assign(new THREE.Texture(), { image: { width: 64, height: 32 } });
+        const material = new THREE.MeshStandardMaterial({ map: texture, emissiveMap: texture });
+        const root = new THREE.Group();
+        root.add(new THREE.Mesh(new THREE.BoxGeometry(), material));
+        root.add(new THREE.Mesh(new THREE.BoxGeometry().toNonIndexed(), material));
+        expect(measureModel(root)).toEqual({ triangles: 24, meshes: 2, textures: [{ width: 64, height: 32 }] });
+    });
+});

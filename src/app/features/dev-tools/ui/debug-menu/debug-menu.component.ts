@@ -79,6 +79,7 @@ import { cafeLevel, unlockedDishes } from '../../../restaurant/lib/economy/resta
 import { cosmeticKey, slotKey } from '../../../restaurant/ui/summary/restaurant-summary.model';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
+import { openModelViewer } from '../../services/open-model-viewer';
 import { openStoryDevPanel } from '../../services/open-story-dev-panel';
 import type { StoryDevTab } from '../../services/story-dev-panel-data';
 import { spriteLoadMeter } from '../../../../shared/lib/sprites/sprite-load-meter';
@@ -379,6 +380,18 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                          once, in the 2D plot and the 3D camp alike. -->
                     <h4 class="debug-subsection">{{ t('devTools.home.gardenLive') }}</h4>
                     <app-debug-garden-panel />
+                    <!-- Any one 3D model by name (owner ask 2026-11-20): a CDK
+                         dialog, so the hub closes as it opens. -->
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="secondary"
+                        data-testid="open-model-viewer"
+                        aria-describedby="dev-model-viewer-hint"
+                        (click)="openModelViewer()">
+                        {{ t('devTools.home.modelViewer') }}
+                    </button>
+                    <p class="hint" id="dev-model-viewer-hint">{{ t('devTools.home.modelViewerHint') }}</p>
                     <!-- Every furniture row's 3D draw in a room and a yard, for
                          the operator making models/<id>.glb files. -->
                     <h4 class="debug-subsection">{{ t('devTools.home.furniture3d') }}</h4>
@@ -993,6 +1006,11 @@ export class DebugMenuComponent {
     protected openStoryBrowser(tab: StoryDevTab): void {
         this.close();
         void openStoryDevPanel(this.dialogs, { tab });
+    }
+
+    /** Home and garden → Model viewer: the hub closes, so the viewer has the pad. */
+    protected async openModelViewer(): Promise<void> {
+        if (await openModelViewer(this.dialogs, this.tools)) this.close();
     }
 
     /** Maps → Map browser: the hub closes, so the preview has the screen. */
