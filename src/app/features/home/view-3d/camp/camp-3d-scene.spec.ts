@@ -1108,18 +1108,24 @@ describe('Camp3dScene — model slots (#3303, steps 5 and 6)', () => {
                 // The house's roof, and each piece as it stands (a card's normal leans to the camera's side).
                 house: shownUnder(three, gpu.toneMappingExposure, house!.material as THREE.Material, up),
                 pieces: pieces.map(mesh => shownUnder(three, gpu.toneMappingExposure, mesh.material as THREE.Material, worldNormal(mesh))),
+                // The house's material turned as each piece stands: the moon (azimuth 150°) and the
+                // sun (200°) light a face by its own turn, so a piece is held to the house at its normal.
+                houseAt: pieces.map(mesh => shownUnder(three, gpu.toneMappingExposure, house!.material as THREE.Material, worldNormal(mesh))),
             };
         };
         const day = shown('day');
         const night = shown('night');
         const houseGrade = night.house / day.house;
         // The night is a real dimming for the house, through the exposure the tone mapper adds back.
-        expect(houseGrade).toBeLessThan(0.6);
+        // Under 0.8 of the day's light, not 0.6, since the night's floor (2026-11-20) made the moonlit
+        // house read near the 2D night's; ACES's toe makes that a deeper fall on screen.
+        expect(houseGrade).toBeLessThan(0.8);
         for (const [index, mesh] of pieces.entries()) {
             const grade = night.pieces[index] / day.pieces[index];
             const name = String(mesh.userData['furnitureId']);
-            expect(grade, name).toBeLessThan(0.6);
-            expect(Math.abs(grade - houseGrade), `${name} at night ${grade.toFixed(3)} of its day, the house ${houseGrade.toFixed(3)}`).toBeLessThan(0.1);
+            expect(grade, name).toBeLessThan(0.8);
+            const houseThere = night.houseAt[index] / day.houseAt[index];
+            expect(Math.abs(grade - houseThere), `${name} at night ${grade.toFixed(3)} of its day, the house turned so ${houseThere.toFixed(3)}`).toBeLessThan(0.1);
         }
         expect(scene.counts()).toMatchObject({ unlitPieces: 0 });
         scene.dispose();
