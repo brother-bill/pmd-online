@@ -524,6 +524,11 @@ export class GuildGroundsScene extends DistrictScene {
         await this.transitionToLazy(Scenes.Restaurant, { from: this.scene.key });
     }
 
+    /** A peer's ghost here opens their card (parent #4541). */
+    protected override peerCardsEnabled(): boolean {
+        return true;
+    }
+
     // ─── Marowak's Colosseum (doc 64 §7) ───
 
     /**

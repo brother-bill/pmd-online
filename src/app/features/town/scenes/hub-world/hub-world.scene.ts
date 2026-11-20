@@ -3,7 +3,9 @@ import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stag
 import Phaser from 'phaser';
 import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
 import { inject, isDevMode } from '@angular/core';
-import { DistrictScene } from '../district/district.scene';
+import { DistrictScene, GHOST_LABEL_DY_PX } from '../district/district.scene';
+import { drawnGhostBox, ghostAtPoint } from '../district/peer-ghosts';
+import type { GhostBox } from '../district/peer-ghosts';
 import type { DistrictPromptTarget, DistrictStationNpc } from '../district/district.scene';
 import { aboveTextureKey, belowTextureKey, districtCacheKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictDescriptor, DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
@@ -2204,6 +2206,35 @@ export class HubWorldScene extends DistrictScene {
         return ghost ? { sprite: ghost.sprite, driver: ghost.driver } : null;
     }
 
+    // ─── the player card (parent #4541), from the square's own ghosts ───
+
+    protected override peerCardsEnabled(): boolean {
+        return true;
+    }
+
+    protected override peerGhostAt(at: { x: number; y: number }): string | null {
+        return ghostAtPoint(at, [...this.hubGhosts].map(([peerId, ghost]) => [peerId, ghost.sprite] as const));
+    }
+
+    protected override peerGhostBox(peerId: string): GhostBox | null {
+        const ghost = this.hubGhosts.get(peerId);
+        return ghost ? drawnGhostBox(ghost.sprite) : null;
+    }
+
+    protected override peerGhostsStanding(): { peerId: string; x: number; y: number }[] {
+        const out: { peerId: string; x: number; y: number }[] = [];
+        // Every walk-up list reads this, a scene double built from the prototype's too.
+        for (const [peerId, ghost] of this.hubGhosts ?? []) {
+            if (ghost.sprite.visible && ghost.sprite.active) out.push({ peerId, x: ghost.sprite.x, y: ghost.sprite.y });
+        }
+        return out;
+    }
+
+    protected override peerGhostLabelTop(peerId: string): number | null {
+        const label = this.hubGhosts.get(peerId)?.label;
+        return label ? label.y - label.displayHeight : null;
+    }
+
     // ─── presence and ghosts (doc 10 §2) ───
 
     /** Render ghosts this far in the past — buys jitter room over the ~50ms send tick. */
@@ -2296,7 +2327,7 @@ export class HubWorldScene extends DistrictScene {
             if (segMv !== undefined) moving = s0.mv === 1 || s1?.mv === 1;
             ghost.sprite.setPosition(x, y);
             ghost.shadow.setPosition(x, y);
-            ghost.label.setPosition(x, y - 26);
+            ghost.label.setPosition(x, y - GHOST_LABEL_DY_PX);
             // Re-sorted wherever it is re-positioned (W8): a teammate walking
             // past you passes behind you and then in front, as you do them.
             sortMonByFeet(ghost.sprite, ghost.shadow);
@@ -2465,7 +2496,7 @@ export class HubWorldScene extends DistrictScene {
             sprites.shadow.setAlpha(0.4);
             const labelView = this.hubGhostLabel(latest);
             const label = makeWorldTextReadable(
-                this.addDistrictText(latest.x, latest.y - 26, labelView.text, 8, { color: labelView.colour }),
+                this.addDistrictText(latest.x, latest.y - GHOST_LABEL_DY_PX, labelView.text, 8, { color: labelView.colour }),
             )
                 .setOrigin(0.5, 1)
                 .setDepth(DISTRICT_DEPTHS.ghostLabel);

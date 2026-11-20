@@ -51,6 +51,48 @@ export interface GhostSprite {
     setScale(scale: number): unknown;
     setDepth(depth: number): unknown;
     destroy(): unknown;
+    /** Phaser's own; a spec double may leave them out (it is then never hit). */
+    visible?: boolean;
+    active?: boolean;
+    getBounds?(): { x: number; y: number; width: number; height: number };
+}
+
+/** A ghost's drawn box, in WORLD px: what a click or a tap on it hits. */
+export interface GhostBox {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+/** The drawn box of a ghost's body, or null when nothing of it is drawn. */
+export function drawnGhostBox(sprite: Pick<GhostSprite, 'visible' | 'active' | 'getBounds'>): GhostBox | null {
+    if (sprite.visible === false || sprite.active === false || typeof sprite.getBounds !== 'function') return null;
+    const bounds = sprite.getBounds();
+    if (!(bounds.width > 0) || !(bounds.height > 0)) return null;
+    return { left: bounds.x, top: bounds.y, right: bounds.x + bounds.width, bottom: bounds.y + bounds.height };
+}
+
+/**
+ * The peer whose drawn body holds `point` (world px), or null. Where two
+ * overlap, the one drawn on top (the higher depth, the later on a tie):
+ * the body the player sees under the pointer is the one they meant.
+ */
+export function ghostAtPoint(
+    point: { x: number; y: number },
+    bodies: Iterable<readonly [string, Pick<GhostSprite, 'depth' | 'visible' | 'active' | 'getBounds'>]>,
+): string | null {
+    let hit: string | null = null;
+    let hitDepth = -Infinity;
+    for (const [peerId, sprite] of bodies) {
+        const box = drawnGhostBox(sprite);
+        if (!box || point.x < box.left || point.x > box.right || point.y < box.top || point.y > box.bottom) continue;
+        if (sprite.depth >= hitDepth) {
+            hit = peerId;
+            hitDepth = sprite.depth;
+        }
+    }
+    return hit;
 }
 
 interface GhostShadow {
@@ -72,6 +114,9 @@ export interface GhostLabel {
     setText(text: string): unknown;
     setColor(colour: string): unknown;
     destroy(): unknown;
+    /** Phaser's own (a text hung from its bottom edge); a spec double may leave them out. */
+    y?: number;
+    displayHeight?: number;
 }
 
 interface PeerGhost {
@@ -412,6 +457,38 @@ export class PeerGhostLayer {
     body(peerId: string): { sprite: GhostSprite; driver: PMDAnimationDriver } | undefined {
         const ghost = this.ghosts.get(peerId);
         return ghost ? { sprite: ghost.sprite, driver: ghost.driver } : undefined;
+    }
+
+    /** The peer whose body is drawn at `point` (world px), or null (`ghostAtPoint`). */
+    bodyAt(point: { x: number; y: number }): string | null {
+        return ghostAtPoint(point, [...this.ghosts].map(([peerId, ghost]) => [peerId, ghost.sprite] as const));
+    }
+
+    /** One peer's body as drawn (world px), or null when it is not standing here or not drawn. */
+    boxOf(peerId: string): GhostBox | null {
+        const ghost = this.ghosts.get(peerId);
+        return ghost ? drawnGhostBox(ghost.sprite) : null;
+    }
+
+    /**
+     * The top edge of one peer's name label (world px), or null when it has
+     * none drawn. Labels hang from their bottom edge (`labelDy` over the
+     * body), and a readable label grows with the player's text size.
+     */
+    labelTop(peerId: string): number | null {
+        const label = this.ghosts.get(peerId)?.label;
+        if (typeof label?.y !== 'number' || typeof label.displayHeight !== 'number') return null;
+        return label.y - label.displayHeight;
+    }
+
+    /** Every drawn body's position (world px), by peer: where a walk-up to it measures from. */
+    standing(): { peerId: string; x: number; y: number }[] {
+        const out: { peerId: string; x: number; y: number }[] = [];
+        for (const [peerId, ghost] of this.ghosts) {
+            if (ghost.sprite.visible === false || ghost.sprite.active === false) continue;
+            out.push({ peerId, x: ghost.sprite.x, y: ghost.sprite.y });
+        }
+        return out;
     }
 
     /** Every body gone — a session that ended, or a room that is closing. */

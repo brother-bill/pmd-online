@@ -3,8 +3,8 @@ import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phas
 import { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
-import { PeerGhostLayer } from './peer-ghosts';
-import type { PeerGhostOptions } from './peer-ghosts';
+import { PeerGhostLayer, drawnGhostBox, ghostAtPoint } from './peer-ghosts';
+import type { GhostSprite, PeerGhostOptions } from './peer-ghosts';
 
 const peer: PeerPresence = {
     peerId: 'peer', name: 'Friend', species: 'Pikachu', badge: '',
@@ -121,6 +121,44 @@ describe('a peer whose sheet does not arrive', () => {
         f.loadPokemon.mockReturnValue(Promise.resolve(f.manager));
         f.layer.render([peer]);
         expect(f.loadPokemon).toHaveBeenCalledTimes(2);
+        f.layer.reset();
+    });
+});
+
+describe('what a click on a ghost hits (the player card, parent #4541)', () => {
+    const body = (x: number, y: number, depth = 1, extra: Partial<{ visible: boolean; active: boolean }> = {}) => ({
+        x, y, depth, visible: true, active: true, ...extra,
+        getBounds: () => ({ x: x - 10, y: y - 20, width: 20, height: 24 }),
+    });
+
+    it('hits a drawn body on its box, the front one where two overlap', () => {
+        expect(ghostAtPoint({ x: 100, y: 90 }, [['a', body(100, 100)]])).toBe('a');
+        expect(ghostAtPoint({ x: 111, y: 90 }, [['a', body(100, 100)]])).toBeNull();
+        expect(ghostAtPoint({ x: 104, y: 95 }, [['back', body(100, 100, 1)], ['front', body(106, 100, 2)]])).toBe('front');
+        expect(ghostAtPoint({ x: 104, y: 95 }, [['front', body(106, 100, 2)], ['back', body(100, 100, 1)]])).toBe('front');
+    });
+
+    it('never hits a hidden, inactive or boxless body', () => {
+        expect(ghostAtPoint({ x: 100, y: 90 }, [['a', body(100, 100, 1, { visible: false })]])).toBeNull();
+        expect(ghostAtPoint({ x: 100, y: 90 }, [['a', body(100, 100, 1, { active: false })]])).toBeNull();
+        expect(drawnGhostBox({ visible: true })).toBeNull();
+        expect(drawnGhostBox(body(100, 100))).toEqual({ left: 90, top: 80, right: 110, bottom: 104 });
+    });
+
+    it('the layer answers for the bodies it drew, and forgets one that left', async () => {
+        const f = await setup();
+        f.layer.render([peer]);
+        f.complete(f.manager);
+        await f.pending;
+        const [, sprite] = f.onSpawn.mock.calls[0] as [string, GhostSprite];
+        sprite.getBounds = () => ({ x: 0, y: 0, width: 20, height: 30 });
+        expect(f.layer.bodyAt({ x: 10, y: 10 })).toBe('peer');
+        expect(f.layer.boxOf('peer')).toEqual({ left: 0, top: 0, right: 20, bottom: 30 });
+        expect(f.layer.standing()).toEqual([{ peerId: 'peer', x: 10, y: 20 }]);
+        f.layer.render([]);
+        expect(f.layer.bodyAt({ x: 10, y: 10 })).toBeNull();
+        expect(f.layer.boxOf('peer')).toBeNull();
+        expect(f.layer.standing()).toEqual([]);
         f.layer.reset();
     });
 });

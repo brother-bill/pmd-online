@@ -73,7 +73,7 @@ import type {
     StoryTextResult,
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
-import { nearestWithin, promptPosition } from '../../../../core/scenes/district-kit/district-map';
+import { PROMPT_LIFT_PX, nearestWithin, promptPosition } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from '../../../../core/scenes/district-kit/district-descriptor';
 import { DistrictExitMarkers } from './district-exit-markers';
 import type { ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
@@ -143,6 +143,13 @@ import { makeWorldTextReadable } from '../../../../shared/lib/canvas-text/screen
 import { letterboxFitZoom, mountLetterboxBackdrop } from '../../../../core/scenes/district-kit/district-letterbox';
 import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
 import { PeerGhostLayer } from './peer-ghosts';
+import type { GhostBox } from './peer-ghosts';
+import { PlayerCardService } from '../../services/player-card/player-card.service';
+import { playerCardTargetOf } from '../../services/player-card/player-card-target';
+import { snapshotFigure } from '../../../../shared/lib/pokemon-sprite/figure-snapshot';
+import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
+import { roomBoxToClient } from '../../../home/lib/piece-toolbar-anchor-2d';
 import { townGhostLabel, visibleTownPeers } from './town-peers';
 import type { GhostLabelView } from './town-peers';
 import { resolveKeeperSwap } from './keeper-swap';
@@ -169,6 +176,25 @@ import {
 import type { ClickCandidate, ClickWalkEnd, ClickWalkTarget } from '../../../../core/scenes/district-kit/click-walk';
 import { WALKER_BODY_DY } from '../../../../shared/class/walker-body';
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
+
+/** A peer's ghost as a walk-up (`[E]` opens their card): `peer:<their peer id>`. */
+const PEER_PROMPT_PREFIX = 'peer:';
+
+export function peerPromptKey(peerId: string): string {
+    return `${PEER_PROMPT_PREFIX}${peerId}`;
+}
+
+/** The peer a walk-up key names, or null when it is not a peer's. */
+export function peerIdOfPromptKey(key: string | null | undefined): string | null {
+    return key?.startsWith(PEER_PROMPT_PREFIX) ? key.slice(PEER_PROMPT_PREFIX.length) : null;
+}
+
+/** How far above its sprite's origin a ghost's name label hangs, world px (its bottom edge). */
+export const GHOST_LABEL_DY_PX = 26;
+/** A ghost name label's height when its own cannot be read (8 world px text), world px. */
+const GHOST_LABEL_FALLBACK_HEIGHT_PX = 10;
+/** Clear air between a ghost's name label and the walk-up prompt over it, world px. */
+const PEER_PROMPT_GAP_PX = 2;
 
 /** One walk-up target for the `[E]` prompt. */
 export interface DistrictPromptTarget extends MapPoint {
@@ -264,6 +290,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly storyState = inject(StoryStateService);
     protected readonly storyDirector = inject(StoryDirectorService);
     private readonly chatCapture = inject(ChatService);
+    /** The player card (parent #4541): a peer's ghost opens it, on maps that say so (`peerCardsEnabled`). */
+    protected readonly playerCard = inject(PlayerCardService);
+    /** The card THIS map opened, by its opening number, and whose it is; null with none. */
+    private peerCard: { opening: number; peerId: string } | null = null;
     /** Emote particles over a speaker (doc 23 §11.3); the manifest is game-wide. */
     private readonly chatParticles = inject(ParticleLoaderService);
     protected readonly chatterService = inject(HubChatterService);
@@ -876,6 +906,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // Presence: peers see us HERE, never as a ghost on another map.
             const syncPresence = () => this.syncPresence();
             this.onFrame('update', syncPresence);
+            // …and the card of whoever was clicked: closed when they leave, re-anchored as they move.
+            this.onFrame('postupdate', () => this.syncPeerCard());
             // …and the leader's own row, every frame: the one thing on the map
             // that moves under its own power (W8). A ghost is re-sorted where it
             // is re-positioned, and a keeper stands still except for the ~180ms
@@ -1383,7 +1415,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** The shared input gate; a subclass ORs its own overlays onto it. */
     protected isUiCaptured(): boolean {
         return this.dialogService.hasOpenDialogs() || this.hubMenu.open() ||
-            this.worldMap.isOpen() || this.cutsceneActive || this.chatCapture.inputCaptured();
+            this.worldMap.isOpen() || this.cutsceneActive || this.chatCapture.inputCaptured() ||
+            // A scene double built from the prototype has no injected card.
+            this.playerCard?.capturesInput() === true;
     }
 
     // ─── the stations (doc 32 §3) ───
@@ -1678,6 +1712,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             return Promise.resolve();
         }
         if (isInteractableKey(key)) return this.interactWith(key).then(() => undefined);
+        const peerId = peerIdOfPromptKey(key);
+        if (peerId !== null) {
+            this.openPeerCard(peerId);
+            return Promise.resolve();
+        }
         return this.openStation(key);
     }
 
@@ -1706,6 +1745,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         // routed here and never reaches a subclass's `openStation`.
         if (isInteractableKey(key)) {
             void this.interactWith(key);
+            return;
+        }
+        // A peer's key opens their card, and never reaches `openStation` either.
+        const peerId = peerIdOfPromptKey(key);
+        if (peerId !== null) {
+            this.openPeerCard(peerId);
             return;
         }
         void this.openStation(key);
@@ -2051,11 +2096,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 ...this.stationPoint(station),
             })),
             ...this.interactables.targets(),
+            ...this.peerPromptTargets(),
         ];
     }
 
     /** The prompt text for a target, WITHOUT the `[E]`. */
     protected promptLabel(key: string): string {
+        const peerId = peerIdOfPromptKey(key);
+        if (peerId !== null) return this.peersHere().find(peer => peer.peerId === peerId)?.name ?? '';
         if (isInteractableKey(key)) {
             const label = this.interactables.get(key)?.label;
             return label
@@ -2156,6 +2204,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     protected clickWalkTo(at: MapPoint): boolean {
         if (!this.clickWalkAllowed()) return false;
+        // A peer's ghost is never walked to: the click opens their card
+        // where they stand, and the walker stays put.
+        const peerId = this.peerCardAt(at);
+        if (peerId !== null && this.openPeerCard(peerId)) return true;
         const ground = this.stageGround();
         const sprite = this.player.sprite;
         if (!ground) return false;
@@ -2184,7 +2236,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * on its mouth or its marked path, and only when nothing else is.
      */
     protected clickTargetAt(at: MapPoint): ClickWalkTarget | null {
-        const candidates: ClickCandidate[] = this.promptTargets().map(target => ({
+        // A peer is no walk-up for a click (`peerCardAt` answers for their
+        // body), so a click beside a ghost walks there rather than up to them.
+        const candidates: ClickCandidate[] = this.promptTargets().filter(target => peerIdOfPromptKey(target.key) === null).map(target => ({
             key: target.key,
             point: { x: target.x, y: target.y },
             box: this.walkUpBox(target.key),
@@ -2234,7 +2288,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** The pointing hand over a walk-up, so a player can see it is there to click. */
     private updateClickCursor(pointer: Phaser.Input.Pointer): void {
         // Phaser hears the mouse move on the canvas only, so this is never over the HUD.
-        const over = this.clickWalkAllowed() && this.clickTargetAt(this.pointerWorld(pointer)) !== null;
+        const at = this.pointerWorld(pointer);
+        const over = this.clickWalkAllowed() && (this.peerCardAt(at) !== null || this.clickTargetAt(at) !== null);
         if (over === this.clickCursorShown) return;
         this.clickCursorShown = over;
         this.input.setDefaultCursor(over ? 'pointer' : '');
@@ -2357,6 +2412,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     private followPrompt(): void {
+        // A peer walks: their prompt follows their body, over their name label.
+        const promptPeer = this.promptAnchor ? peerIdOfPromptKey(this.nearestTarget) : null;
+        if (promptPeer !== null) this.promptAnchor = this.peerPromptAnchor(promptPeer) ?? this.promptAnchor;
         const prompt = this.interactPrompt;
         const player = this.player?.sprite;
         const npc = this.promptAnchor && this.nearestTarget
@@ -2561,7 +2619,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     private ghosts(): PeerGhostLayer {
         this.ghostLayer ??= new PeerGhostLayer(this, this.pokemonLoader, {
-            labelDy: 26,
+            labelDy: GHOST_LABEL_DY_PX,
             addLabel: (x, y, view) =>
                 makeWorldTextReadable(this.addDistrictText(x, y, view.text, 8, { color: view.colour }))
                     .setOrigin(0.5, 1)
@@ -2575,6 +2633,140 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     protected destroyGhosts(): void {
         this.ghostLayer?.destroyAll();
+    }
+
+    // ─── the player card (parent #4541) ───
+
+    /**
+     * Whether a peer's ghost here opens their card: a click or a tap on it
+     * (no walk), and `[E]` / the pad's interact as a walk-up. Off by
+     * default; the square and the town's districts turn it on, and the
+     * plot and the café, whose canvas presses mean other things, leave it
+     * off.
+     */
+    protected peerCardsEnabled(): boolean {
+        return false;
+    }
+
+    /** The peer whose ghost is drawn at `at` (world px), or null. The square answers from its own ghosts. */
+    protected peerGhostAt(at: MapPoint): string | null {
+        return this.ghostLayer?.bodyAt(at) ?? null;
+    }
+
+    /** One peer's ghost as drawn (world px), or null. The square answers from its own ghosts. */
+    protected peerGhostBox(peerId: string): GhostBox | null {
+        return this.ghostLayer?.boxOf(peerId) ?? null;
+    }
+
+    /** Every drawn ghost's position (world px). The square answers from its own ghosts. */
+    protected peerGhostsStanding(): { peerId: string; x: number; y: number }[] {
+        return this.ghostLayer?.standing() ?? [];
+    }
+
+    /** The top of a ghost's name label (world px), or null when it has none drawn. */
+    protected peerGhostLabelTop(peerId: string): number | null {
+        return this.ghostLayer?.labelTop(peerId) ?? null;
+    }
+
+    /** The peer a click at `at` opens the card of, or null (cards off here, or no ghost there). */
+    private peerCardAt(at: MapPoint): string | null {
+        return this.peerCardsEnabled() ? this.peerGhostAt(at) : null;
+    }
+
+    /**
+     * Every drawn ghost as a walk-up, so `[E]` opens their card. They join
+     * the stations and townsfolk in one list (`updatePrompt`), so a keeper
+     * nearer than a peer keeps the prompt, and a peer only has it when
+     * nothing on the map is closer.
+     */
+    private peerPromptTargets(): DistrictPromptTarget[] {
+        if (!this.peerCardsEnabled()) return [];
+        return this.peerGhostsStanding().map(({ peerId, x, y }) => ({ key: peerPromptKey(peerId), x, y }));
+    }
+
+    /**
+     * Where the walk-up prompt over a peer measures from (`promptPosition`
+     * lifts it `PROMPT_LIFT_PX.target`), so it stands just over their name
+     * label rather than on it. Null when their ghost is not drawn.
+     */
+    private peerPromptAnchor(peerId: string): MapPoint | null {
+        const body = this.peerGhostsStanding().find(ghost => ghost.peerId === peerId);
+        if (!body) return null;
+        const labelTop = this.peerGhostLabelTop(peerId) ?? body.y - GHOST_LABEL_DY_PX - GHOST_LABEL_FALLBACK_HEIGHT_PX;
+        return { x: body.x, y: labelTop - PEER_PROMPT_GAP_PX + PROMPT_LIFT_PX.target };
+    }
+
+    /**
+     * Put up `peerId`'s card: their presence row as it stands now, and the
+     * figure (their Pokémon in what it wears) once it is drawn. Stops a
+     * click walk under way. False when they are not standing here.
+     */
+    protected openPeerCard(peerId: string): boolean {
+        const peer = this.peersHere().find(candidate => candidate.peerId === peerId);
+        if (!peer) return false;
+        this.clickWalk.cancel();
+        const opening = this.playerCard.open(playerCardTargetOf(this.session, peer));
+        this.peerCard = { opening, peerId };
+        this.publishPeerCardAnchor();
+        const card = this.playerCard;
+        snapshotFigure(this, this.pokemonLoader, {
+            species: peer.species,
+            variant: peerSpriteVariant(peer, 'town'),
+            accessories: parseAccessoryIds(peer.accessories),
+        }).then(
+            figure => card.setFigure(opening, figure),
+            () => card.setFigure(opening, null),
+        );
+        return true;
+    }
+
+    /**
+     * Every frame while this map's card is up: closed when that peer is no
+     * longer standing here (they left, the party and the world both ended)
+     * or we muted them, re-anchored on their ghost otherwise. A card the
+     * player closed, or one another opening replaced, is forgotten.
+     */
+    protected syncPeerCard(): void {
+        const card = this.peerCard;
+        if (!card) return;
+        if (this.playerCard.opening() !== card.opening || !this.playerCard.target()) {
+            this.peerCard = null;
+            return;
+        }
+        // A muted stranger is hidden (`visibleTownPeers`), so they are gone
+        // from here; a party-mate never is, but their card still goes.
+        const peer = this.session.hasCompany() ? this.peersHere().find(candidate => candidate.peerId === card.peerId) : undefined;
+        if (!peer || this.chatCapture.isMuted(peer.name)) {
+            this.closePeerCard();
+            return;
+        }
+        this.publishPeerCardAnchor();
+    }
+
+    /** Take down the card this map opened, if it is still the one up. */
+    protected closePeerCard(): void {
+        const card = this.peerCard;
+        this.peerCard = null;
+        if (card) this.playerCard?.close(card.opening);
+    }
+
+    /** The card's peer's ghost in client px, through the world camera and the canvas's on-page box. */
+    private publishPeerCardAnchor(): void {
+        const card = this.peerCard;
+        if (!card) return;
+        const box = this.peerGhostBox(card.peerId);
+        const camera = this.cameras?.main;
+        const canvas = this.game?.canvas?.getBoundingClientRect();
+        const anchor = box && camera && canvas
+            ? roomBoxToClient(
+                box,
+                camera.worldView,
+                { x: camera.x, y: camera.y, width: camera.width, height: camera.height },
+                { width: this.scale.width, height: this.scale.height },
+                { x: canvas.left, y: canvas.top, width: canvas.width, height: canvas.height },
+            )
+            : null;
+        this.playerCard.setAnchor(card.opening, anchor);
     }
 
     // ─── chat bubbles (doc 23 §2, §11.3) ───
@@ -3019,6 +3211,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     protected override onShutdown(): void {
         this.interactableOwner = undefined;
+        this.closePeerCard();
         this.clickWalk.cancel();
         this.hideClickMarker();
         if (this.clickCursorShown) this.input?.setDefaultCursor?.('');
