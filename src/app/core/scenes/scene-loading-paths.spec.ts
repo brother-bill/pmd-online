@@ -116,7 +116,6 @@ const UNCURTAINED: readonly { file: string; method: string; count: number; why: 
     { file: 'core/scenes/base/base.scene.ts', method: 'restart', count: 3,
         why: 'restartVisit (after beginCurtain), the curtain\'s Retry, and the test API rebuild.' },
     // three.js scenes, not Phaser handoffs: their hosts show their own loading state.
-    { file: 'features/home/view-3d/camp/camp-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
     { file: 'features/home/view-3d/home/home-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
     { file: 'features/colosseum/view-3d/colosseum-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
     { file: 'features/fishing/view-3d/lakeside-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },

@@ -250,7 +250,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(preference.choice()).toBe('2d');
     });
 
-    it('a lost context closes the view for the visit with an alert, and stores nothing', () => {
+    it('a lost context closes the view with one notice, and stores nothing', () => {
         localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
         const { walk, preference, flush } = setup();
         walk.attachSource(source());
