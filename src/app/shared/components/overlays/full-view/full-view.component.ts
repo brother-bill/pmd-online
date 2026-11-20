@@ -90,6 +90,11 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
                 flex-direction: column;
                 background: var(--full-view-bg, #0b1422);
                 color: #fff;
+                /* The game's font for everything on the surface (owner
+                   2026-11-20: the pond's title and buttons drew in the
+                   browser's default face). A dialog frame set its own; the
+                   chrome around it did not. */
+                font-family: var(--font-family-base);
             }
         `,
     ],

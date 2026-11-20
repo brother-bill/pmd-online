@@ -227,7 +227,8 @@ describe('Whiscash Pond — the lake in full view', () => {
             fishingStub.phase.set('bite');
             openPanel(enText('story.fishing.ui.button.log'));
             expect(panel('log').hidden).toBe(false);
-            expect(button(enText('story.fishing.ui.button.log')).getAttribute('aria-expanded')).toBe('true');
+            expect(button(enText('story.fishing.ui.button.log')).getAttribute('aria-pressed')).toBe('true');
+            expect(button(enText('story.fishing.ui.button.rods')).getAttribute('aria-pressed')).toBe('false');
             expect(fishingStub.end).not.toHaveBeenCalled();
             expect(el.textContent).not.toContain('Reel your line in');
 
