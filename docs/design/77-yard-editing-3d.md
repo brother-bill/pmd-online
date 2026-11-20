@@ -269,6 +269,18 @@ and F were sometimes gone in the house.
   Free's pad route) counts the turns' pad buttons as the camera's. No editor
   action ships on `,` `.` or a right-stick flick
   (`input-bindings.service.spec.ts`).
+  _Built 2026-11-20 (the piece toolbar, #4474, §2.4's both surfaces):_ in
+  editor mode the camp view publishes `home3dEditorToolbarAnchor` (the
+  piece's top, or the ghost's while carrying) through
+  `Camp3dScene.yardToCanvas`, as its name chip is placed, in client px into
+  `HomePieceToolbarService`. It takes the anchor down when the bar goes, when the point
+  is behind the lens and when the view goes. The name chip hides while the
+  bar stands. The overlay's `app-home-piece-toolbar` sits outside the view
+  switch, so it draws over either view. A tap opens the menu through
+  `home3dTap`, as in the room. The anchor code adds a few hundred bytes to
+  the camp chunk, which stays under `CAMP_3D.maxGzipBytes`
+  (`camp-3d-chunk.spec.ts`). Specs: `camp-3d-editor-mode.spec.ts`, "the
+  piece toolbar".
 - **Shared derivations (A1).** `cursorState`, `highlighted` and `namedPiece`
   move out of `Home3dViewComponent` into one pure helper both views read.
   Without it the camp would get a second copy of the editor's cursor rules.

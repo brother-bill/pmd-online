@@ -1,4 +1,4 @@
-import { computed, signal, type ComponentRef, type WritableSignal } from '@angular/core';
+import { computed, signal, type ComponentRef, type Signal, type WritableSignal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { vi, type Mock } from 'vitest';
@@ -11,6 +11,8 @@ import { Camp3dWalkService, type PlotFacts, type PlotFrame, type PlotSceneSource
 import { GardenService } from '../app/features/home/services/garden.service';
 import { Home3dOverlayService } from '../app/features/home/services/home-3d-overlay.service';
 import { HomeEditorStore } from '../app/features/home/services/home-editor.store';
+import { HomePieceToolbarService, type PieceToolbarAnchor } from '../app/features/home/services/home-piece-toolbar.service';
+import type { PieceToolbarMode } from '../app/features/home/config/piece-toolbar.config';
 import type { FurnitureDef } from '../app/shared/config/furniture-registry';
 import type { Cell, PlacedItem, RoomLayout } from '../app/shared/lib/home-layout/placement';
 import type { Camp3dEditorDrawn } from '../app/features/home/view-3d/camp/camp-3d-editor';
@@ -92,7 +94,8 @@ export class FakeCamp3dScene {
     readonly cellToClient: Mock<(rect: Home3dViewRect, cell: Cell) => { x: number; y: number } | null> = vi.fn((rect: Home3dViewRect, cell: Cell) =>
         ({ x: rect.left + cell.x * 10 + 5, y: rect.top + cell.y * 10 + 5 }));
     /** A yard point on the canvas: x and z by 10 px a unit, y lifted by 10 px a unit. */
-    readonly yardToCanvas = vi.fn((point: { x: number; y: number; z: number }) => ({ x: point.x * 10 + 100.4, y: point.z * 10 - point.y * 10 + 100 }));
+    readonly yardToCanvas: Mock<(point: { x: number; y: number; z: number }) => { x: number; y: number } | null> = vi.fn((point: { x: number; y: number; z: number }) =>
+        ({ x: point.x * 10 + 100.4, y: point.z * 10 - point.y * 10 + 100 }));
     readonly editorDrawn: Mock<() => Camp3dEditorDrawn | null> = vi.fn(() => ({
         cursor: true, cursorCrossed: false, ghost: false, highlighted: null, seeThrough: [], scenerySeeThrough: [], houseSeeThrough: false,
     }));
@@ -236,6 +239,15 @@ export interface Camp3dViewRig {
     readonly bindings: InputBindingsService;
     /** The editor store's stand-in (editor mode reads it; walking, nothing does). */
     readonly editor: FakeHomeEditor;
+    /**
+     * `HomePieceToolbarService`, as far as the view reads and calls it: which
+     * bar is up (a spec sets it), the anchor the view publishes, and the call.
+     */
+    readonly toolbar: {
+        readonly mode: WritableSignal<PieceToolbarMode | null>;
+        readonly anchor: Signal<PieceToolbarAnchor | null>;
+        readonly setAnchor: Mock<(anchor: PieceToolbarAnchor | null) => void>;
+    };
     /** The deed's lot the scene names (`Home3dOverlayService.sceneLot`), for a lot's description. */
     readonly sceneLot: WritableSignal<{ slot: number; sold: boolean; holder: string | null } | null>;
     /** Let the mount's awaits land, then render. */
@@ -287,6 +299,14 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     const dialogsOpen = signal(false);
     const drivesInput = signal(true);
     const editor = fakeHomeEditor();
+    const toolbarMode = signal<PieceToolbarMode | null>(null);
+    const toolbarAt = signal<PieceToolbarAnchor | null>(null);
+    const toolbar = {
+        mode: toolbarMode,
+        // The service's own rule: the published point, while there is a bar.
+        anchor: computed(() => (toolbarMode() ? toolbarAt() : null)),
+        setAnchor: vi.fn((anchor: PieceToolbarAnchor | null) => toolbarAt.set(anchor ? { ...anchor } : null)),
+    };
     const sceneLot = signal<{ slot: number; sold: boolean; holder: string | null } | null>(null);
     const facts = options.facts === undefined ? CAMP_FACTS : options.facts;
     // Noon by default: the town's `day` keyframe.
@@ -301,6 +321,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
                 useValue: fakeDialogService({ hasOpenDialogs: vi.fn(() => dialogsOpen()), drivesInput: vi.fn(() => drivesInput()) }),
             },
             { provide: HomeEditorStore, useValue: editor },
+            { provide: HomePieceToolbarService, useValue: toolbar },
             { provide: Home3dOverlayService, useValue: { sceneLot } },
             { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame, reportCameraYaw, inputYaw, tap } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
@@ -347,6 +368,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         drivesInput,
         bindings: TestBed.inject(InputBindingsService),
         editor,
+        toolbar,
         sceneLot,
         settle: async () => {
             fixture.detectChanges();
