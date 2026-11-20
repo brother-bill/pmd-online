@@ -15,10 +15,17 @@ export const MODEL_VIEWER = {
     gridMarginCells: 2,
     /** Empty ground between the yard copy and the room fit, side by side. */
     pairGap: 0.5,
-    /** The camera stands this many times the shown models' extent away when a model lands. */
-    fitDistance: 2.2,
-    /** The camera looks at this share of the tallest model's height. */
-    lookHeight: 0.45,
+    /**
+     * On load and on Reset view the camera stands where the sphere round the
+     * shown models fills the narrower field of view this many times over
+     * (`modelViewerFrame`): the whole model in frame, at any turn, with room
+     * round it.
+     */
+    fitMargin: 1.15,
+    /** The smallest sphere the camera frames: a seed is not blown up to fill the stage. */
+    minFitRadius: 0.15,
+    /** The stage camera's vertical field of view, degrees. */
+    fovDeg: 40,
     /** One turntable press. It goes all the way round: a model is not a painted set. */
     turnStep: Math.PI / 4,
     turnSec: 0.3,
@@ -31,8 +38,8 @@ export const MODEL_VIEWER = {
         stops: [0],
         startAzimuth: 0,
         startDistance: 4,
-        minDistance: 0.6,
-        maxDistance: 40,
+        minDistance: 0.3,
+        maxDistance: 60,
         zoomPerPress: 0.5,
     } satisfies StageSetCameraConfig,
     /** The grid's lines and the origin cell's tint. */

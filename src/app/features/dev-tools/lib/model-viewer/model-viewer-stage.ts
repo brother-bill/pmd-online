@@ -17,13 +17,15 @@ import { home3dLampSources } from '../../../home/view-3d/home/home-3d-lamps';
 import { home3dPiece } from '../../../home/view-3d/home/home-3d-layout';
 import { home3dModelSpots, home3dStandModel, type Home3dModelSpot } from '../../../home/view-3d/home/home-3d-models';
 import { MODEL_VIEWER } from '../../config/model-viewer.config';
-import type {
-    ModelViewerFacts,
-    ModelViewerRequest,
-    ModelViewerShown,
-    ModelViewerStage,
-    ModelViewerStageDeps,
-    ModelViewerTime,
+import {
+    modelViewerFrame,
+    type ModelViewerFacts,
+    type ModelViewerFootprint,
+    type ModelViewerRequest,
+    type ModelViewerShown,
+    type ModelViewerStage,
+    type ModelViewerStageDeps,
+    type ModelViewerTime,
 } from './model-viewer';
 
 /**
@@ -37,6 +39,10 @@ import type {
  *   does not list, the tier fallback of `modelFileCandidates`), never a bare
  *   `GLTFLoader`; one library for the dialog's life, and each new model
  *   frees the files nothing stands as any more (`releaseUnused`);
+ * - the first view, and Reset view, hold the whole model in frame
+ *   (`modelViewerFrame`: the sphere round what stands, fitted to the
+ *   narrower field of view, so a house's roof is never cut off and a pickup
+ *   is not a speck);
  * - zoom is `StageSetCamera`'s; turning is a turntable under the model in
  *   eighths of a turn, all the way round (a model is not a painted set, so
  *   its back is worth seeing), eased as the camera's stops are and snapped
@@ -120,7 +126,7 @@ export function measureModel(root: THREE.Object3D): Pick<ModelViewerFacts, 'tria
 }
 
 export class ModelViewerThreeStage implements ModelViewerStage {
-    private readonly camera = new THREE.PerspectiveCamera(40, 1, 0.05, 200);
+    private readonly camera = new THREE.PerspectiveCamera(MODEL_VIEWER.fovDeg, 1, 0.02, 400);
     private readonly stage: ThreeStage;
     private readonly library: PmdModelLibrary;
     private readonly view = new StageSetCamera({ reducedMotion: false, config: MODEL_VIEWER.camera });
@@ -136,7 +142,9 @@ export class ModelViewerThreeStage implements ModelViewerStage {
     private readonly pivot = new THREE.Vector3();
 
     private placements: Placement[] = [];
-    private lookY = 0.25;
+    /** What the camera holds in frame: the shown models' footprints, read at layout. */
+    private footprints: ModelViewerFootprint[] = [];
+    private look = new THREE.Vector3(0, 0.25, 0);
     private yaw = 0;
     private turning: { from: number; to: number; t: number } | null = null;
     /** Bumped by each `show`: a load overtaken by a later one is dropped. */
@@ -273,8 +281,12 @@ export class ModelViewerThreeStage implements ModelViewerStage {
     resize(width: number, height: number, dpr: number): void {
         const size = this.stage.resize(width, height, dpr);
         if (!size) return;
-        this.camera.aspect = size.cssWidth / size.cssHeight;
+        const aspect = size.cssWidth / size.cssHeight;
+        if (aspect === this.camera.aspect) return;
+        this.camera.aspect = aspect;
         this.camera.updateProjectionMatrix();
+        // A narrower stage needs the camera further back to keep the model whole.
+        if (this.footprints.length) this.frame();
     }
 
     dispose(): void {
@@ -291,6 +303,11 @@ export class ModelViewerThreeStage implements ModelViewerStage {
     /** The turntable's yaw now, radians: for a spec. */
     get turntableYaw(): number {
         return this.yaw;
+    }
+
+    /** The lens, as the last frame placed it: for a spec. */
+    get lens(): THREE.PerspectiveCamera {
+        return this.camera;
     }
 
     /** What stands on the stage: for a spec. */
@@ -335,26 +352,44 @@ export class ModelViewerThreeStage implements ModelViewerStage {
 
     /** Side by side on the x axis (the yard copy left), the grid sized round them, the camera fitted. */
     private layOut(): void {
-        const sizes = this.placements.map(placement => {
-            const yaw = placement.turntable.rotation.y;
-            placement.turntable.rotation.y = 0;
-            const size = boxSize(placement.turntable);
-            placement.turntable.rotation.y = yaw;
-            return size;
+        // Each placement's box in its turntable's own frame (no turn, no offset).
+        const boxes = this.placements.map(placement => {
+            const { position, rotation } = placement.turntable;
+            const yaw = rotation.y;
+            rotation.y = 0;
+            position.set(0, 0, 0);
+            placement.turntable.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(placement.turntable);
+            rotation.y = yaw;
+            return box.isEmpty() ? new THREE.Box3(new THREE.Vector3(), new THREE.Vector3()) : box;
         });
-        const widths = sizes.map(size => Math.max(size.x, size.z));
+        // Each turns about its own axis, so a pair stands a full sweep apart and never collides mid-turn.
+        const reaches = boxes.map(horizontalReach);
+        const widths = reaches.map(reach => reach * 2);
         const total = widths.reduce((sum, w) => sum + w, 0) + MODEL_VIEWER.pairGap * Math.max(0, widths.length - 1);
         let x = -total / 2;
         this.placements.forEach((placement, i) => {
             placement.turntable.position.set(widths.length > 1 ? x + widths[i] / 2 : 0, 0, 0);
             x += widths[i] + MODEL_VIEWER.pairGap;
         });
-        const tallest = Math.max(0, ...sizes.map(size => size.y));
-        const extent = Math.max(total, tallest, MODEL_VIEWER.cellWorld);
+        this.footprints = this.placements.map((placement, i) => ({
+            x: placement.turntable.position.x,
+            reach: reaches[i],
+            minY: boxes[i].min.y,
+            maxY: boxes[i].max.y,
+        }));
+        const reach = this.footprints.reduce((most, f) => Math.max(most, Math.abs(f.x) + f.reach), 0);
+        const extent = Math.max(reach * 2, MODEL_VIEWER.cellWorld);
         const cells = Math.ceil(extent / MODEL_VIEWER.cellWorld) + MODEL_VIEWER.gridMarginCells * 2;
         this.buildGround(Math.max(MODEL_VIEWER.minGridCells, cells + (cells % 2)));
-        this.lookY = tallest * MODEL_VIEWER.lookHeight;
-        this.view.fitTo(extent * MODEL_VIEWER.fitDistance);
+        this.frame();
+    }
+
+    /** Aim at the shown models' middle and stand back until all of them are in frame; Reset view comes back here. */
+    private frame(): void {
+        const frame = modelViewerFrame(this.footprints, this.camera.fov, this.camera.aspect);
+        this.look.set(frame.target.x, frame.target.y, frame.target.z);
+        this.view.fitTo(frame.distance);
     }
 
     /** A row that gives light lights the stage at each placement, as the camp's pieces do. */
@@ -388,6 +423,7 @@ export class ModelViewerThreeStage implements ModelViewerStage {
         }
         // The clones' geometry, materials and textures are the library's (`releaseUnused`, `dispose`).
         this.placements = [];
+        this.footprints = [];
         this.lamps.setSources([]);
     }
 
@@ -441,11 +477,18 @@ export class ModelViewerThreeStage implements ModelViewerStage {
             }
         }
         const pose = this.view.step(dtSec, null);
-        this.pivot.set(this.view.pivot.x, this.lookY, this.view.pivot.z);
+        this.pivot.set(this.view.pivot.x + this.look.x, this.look.y, this.view.pivot.z + this.look.z);
         placeOrbitCamera(this.camera, this.pivot, pose);
         this.sun.target.position.set(0, 0, 0);
         this.lamps.step(performance.now(), this.deps.reducedMotion, { x: 0, z: 0 });
     }
+}
+
+/** The farthest a box reaches from the vertical axis through its frame's origin: its corners' ground distance. */
+function horizontalReach(box: THREE.Box3): number {
+    const x = Math.max(Math.abs(box.min.x), Math.abs(box.max.x));
+    const z = Math.max(Math.abs(box.min.z), Math.abs(box.max.z));
+    return Math.hypot(x, z);
 }
 
 /** Give a clone materials of its own, so a grade set on them reaches no other placement; returns the copies. */

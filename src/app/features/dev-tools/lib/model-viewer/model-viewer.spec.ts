@@ -1,15 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import { MODEL_IDS, MODEL_REGISTRY, ROOM_MODEL_FURNITURE } from '../../../../shared/config/model-registry';
+import { MODEL_VIEWER } from '../../config/model-viewer.config';
 import {
     MODEL_VIEWER_KINDS,
+    checkingTierProbes,
     filterModelViewerEntries,
     formatBytes,
     manifestTierBytes,
     modelRowNumbers,
     modelViewerEntries,
+    modelViewerFrame,
     modelViewerKind,
+    needsTierProbe,
+    probeModelFile,
+    type ModelViewerFootprint,
 } from './model-viewer';
 
 /**
@@ -90,5 +96,126 @@ describe('the numbers the viewer states', () => {
         expect(formatBytes(812)).toBe('812 B');
         expect(formatBytes(14_540)).toBe('14.2 KB');
         expect(formatBytes(1_551_892)).toBe('1.48 MB');
+    });
+});
+
+describe('modelViewerFrame: the whole model in frame, any size', () => {
+    const house: ModelViewerFootprint = { x: 0, reach: Math.hypot(1.5, 1.5), minY: 0, maxY: 3 };
+    const pickup: ModelViewerFootprint = { x: 0, reach: 0.12, minY: 0, maxY: 0.1 };
+
+    /** Points over the cylinder a footprint sweeps as the turntable turns. */
+    function sweep(f: ModelViewerFootprint): { x: number; y: number; z: number }[] {
+        const points: { x: number; y: number; z: number }[] = [];
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 16) {
+            for (const y of [f.minY, f.maxY]) points.push({ x: f.x + f.reach * Math.cos(a), y, z: f.reach * Math.sin(a) });
+        }
+        return points;
+    }
+
+    /** Does every swept point sit inside the frame's sphere? */
+    function holds(frame: ReturnType<typeof modelViewerFrame>, footprints: ModelViewerFootprint[]): boolean {
+        return footprints.flatMap(sweep).every(p =>
+            Math.hypot(p.x - frame.target.x, p.y - frame.target.y, p.z - frame.target.z) <= frame.radius + 1e-9);
+    }
+
+    /** The half-angle the sphere fills from the frame's distance. */
+    const halfAngle = (frame: ReturnType<typeof modelViewerFrame>) => Math.asin(frame.radius / frame.distance);
+
+    it('aims at the middle of a house and holds all of it, roof included, at every turn', () => {
+        const frame = modelViewerFrame([house], 40, 16 / 9);
+        expect(frame.target).toEqual({ x: 0, y: 1.5, z: 0 });
+        expect(holds(frame, [house])).toBe(true);
+        // The sphere fits inside the vertical field of view, with the margin to spare.
+        expect(halfAngle(frame)).toBeLessThan((20 * Math.PI) / 180);
+        expect(Math.sin((20 * Math.PI) / 180) / Math.sin(halfAngle(frame))).toBeCloseTo(MODEL_VIEWER.fitMargin, 6);
+    });
+
+    it('stands back further on a narrow stage, where the width is the tighter fit', () => {
+        const wide = modelViewerFrame([house], 40, 16 / 9);
+        const narrow = modelViewerFrame([house], 40, 0.5);
+        expect(narrow.distance).toBeGreaterThan(wide.distance);
+        const halfH = Math.atan(Math.tan((20 * Math.PI) / 180) * 0.5);
+        expect(Math.asin(narrow.radius / narrow.distance)).toBeLessThan(halfH);
+    });
+
+    it('frames a pickup close, so it is not a speck, and a house far, so it is whole', () => {
+        const small = modelViewerFrame([pickup], 40, 16 / 9);
+        const big = modelViewerFrame([house], 40, 16 / 9);
+        expect(small.distance).toBeLessThan(1);
+        expect(big.distance).toBeGreaterThan(small.distance * 5);
+        // Neither is past the camera's reach, so the fit is never clamped short.
+        expect(big.distance).toBeLessThan(MODEL_VIEWER.camera.maxDistance);
+        expect(small.distance).toBeGreaterThan(MODEL_VIEWER.camera.minDistance);
+    });
+
+    it('holds both of a pair, the yard copy and the room fit side by side', () => {
+        const pair: ModelViewerFootprint[] = [
+            { x: -0.8, reach: 0.6, minY: 0, maxY: 0.9 },
+            { x: 0.5, reach: 0.3, minY: 0, maxY: 0.5 },
+        ];
+        const frame = modelViewerFrame(pair, 40, 16 / 9);
+        expect(holds(frame, pair)).toBe(true);
+        // The middle of -1.4 … 0.8, the two sweeps' outer edges.
+        expect(frame.target.x).toBeCloseTo(-0.3, 6);
+    });
+
+    it('nothing standing still gives a finite, sensible framing', () => {
+        const frame = modelViewerFrame([], 40, 16 / 9);
+        expect(Number.isFinite(frame.distance)).toBe(true);
+        expect(frame.distance).toBeGreaterThan(0);
+    });
+});
+
+describe('the tier sizes when the manifest does not list a model', () => {
+    const head = (status: number, length?: string) => vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => ({
+        ok: status >= 200 && status < 300,
+        status,
+        headers: new Headers(length === undefined ? {} : { 'content-length': length }),
+    }) as Response);
+
+    it('HEADs only a tiered, shipped row the manifest lacks', () => {
+        const row = MODEL_REGISTRY.house_dome;
+        expect(row.tiered && row.status === 'shipped').toBe(true);
+        expect(needsTierProbe(null, 'house_dome', row)).toBe(true);
+        expect(needsTierProbe({ models: {} }, 'house_dome', row)).toBe(true);
+        expect(needsTierProbe({ models: { house_dome: { desktop: 10 } } }, 'house_dome', row)).toBe(false);
+        expect(needsTierProbe(null, 'house_dome', { ...row, tiered: false })).toBe(false);
+        expect(needsTierProbe(null, 'house_dome', { ...row, status: 'placeholder' })).toBe(false);
+    });
+
+    it('a 2xx HEAD gives the size from Content-Length, and asks with HEAD, never GET', async () => {
+        const fetcher = head(200, '512331');
+        expect(await probeModelFile('https://cdn.test/models/house_dome.desktop.glb', 1000, fetcher)).toEqual({ kind: 'present', bytes: 512331 });
+        expect(fetcher).toHaveBeenCalledWith('https://cdn.test/models/house_dome.desktop.glb', expect.objectContaining({ method: 'HEAD' }));
+    });
+
+    it('a 2xx with no Content-Length is present with no size', async () => {
+        expect(await probeModelFile('u', 1000, head(200))).toEqual({ kind: 'present', bytes: null });
+    });
+
+    it('only a HEAD miss is missing; a network error is unchecked', async () => {
+        expect(await probeModelFile('u', 1000, head(404))).toEqual({ kind: 'missing' });
+        const offline = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+        expect(await probeModelFile('u', 1000, offline)).toEqual({ kind: 'unchecked' });
+    });
+
+    it('a HEAD past its bound is unchecked and reported as a timeout', async () => {
+        vi.useFakeTimers();
+        try {
+            const hang = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+                init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+            }));
+            const onTimeout = vi.fn();
+            const probe = probeModelFile('u', 500, hang, onTimeout);
+            await vi.advanceTimersByTimeAsync(500);
+            expect(await probe).toEqual({ kind: 'unchecked' });
+            expect(onTimeout).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('every tier starts as checking', () => {
+        expect(checkingTierProbes()).toEqual({ phone: { kind: 'checking' }, desktop: { kind: 'checking' }, high: { kind: 'checking' } });
     });
 });

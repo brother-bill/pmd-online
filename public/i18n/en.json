@@ -16695,6 +16695,10 @@
                 "high": "High",
                 "size": "{{tier}} · {{size}}",
                 "unlisted": "{{tier}} · not in the manifest",
+                "checking": "{{tier}} · checking…",
+                "present": "{{tier}} · on the CDN (no size given)",
+                "missing": "{{tier}} · missing",
+                "unchecked": "{{tier}} · could not check",
                 "untiered": "{{tier}} · one file (untiered)"
             },
             "time": {
