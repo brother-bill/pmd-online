@@ -266,14 +266,31 @@ export function mountDistrictMap(
 
     const { spawn, facing } = arrivalPoint(descriptor, data, opts.from);
 
+    const exits = districtExitRects(descriptor, data);
+    for (const name of Object.keys(descriptor.exits)) {
+        if (!exits.has(name)) console.warn(`[District] ${descriptor.key}: exit '${name}' has no rect`);
+    }
+
+    return { art, data, obstacles, exits, spawn, facing };
+}
+
+/**
+ * A map's exit rects by name (`MountedDistrictMap.exits`): each exit the
+ * descriptor lists, at the map's own rect where it has one and the
+ * descriptor's otherwise; an exit with neither is left out. Pure, so a
+ * scene that never mounts a map (the room scene reading its camp's cached
+ * one) gets the rects the mounted map would have.
+ */
+export function districtExitRects(
+    descriptor: Pick<DistrictDescriptor, 'exits'>,
+    data: Pick<DistrictMapData, 'exits'>,
+): Map<string, MapRect> {
     const exits = new Map<string, MapRect>();
     for (const [name, exit] of Object.entries(descriptor.exits)) {
         const rect = data.exits.get(name) ?? exit.rect;
         if (rect) exits.set(name, rect);
-        else console.warn(`[District] ${descriptor.key}: exit '${name}' has no rect`);
     }
-
-    return { art, data, obstacles, exits, spawn, facing };
+    return exits;
 }
 
 /**
