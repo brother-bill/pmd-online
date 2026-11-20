@@ -1019,9 +1019,9 @@ the far bank stays fogged low-poly (D2's (a) half).
   (`foliageDensity × coverShare`, `lakeSceneryCount`, per batch); the jetty
   and the fisher's things always stand. A tier change asks again and frees
   the old tier's files once the new ones stand.
-- **Colour.** The lake is pixels in, pixels out (§5.3): a model's textures
-  are read as stored and its linear colour factors as the display values
-  they stand for (`lakeModelLook`), with three's colour management switch
+- **Color.** The lake is pixels in, pixels out (§5.3): a model's textures
+  are read as stored and its linear color factors as the display values
+  they stand for (`lakeModelLook`), with three's color management switch
   untouched. Models render smooth, as everywhere (`smoothModel`).
 - **Chunk.** GLTF, Draco and KTX2 stay the library's dynamic imports, so
   the lake's chunk holds no loader: 125.6 KB gzip with the library, under

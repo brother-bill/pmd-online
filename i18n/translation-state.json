@@ -204,6 +204,7 @@
         "devTools.modelViewer.kind.furnitureRoom": [null,null],
         "devTools.modelViewer.kind.furnitureYard": [null,null],
         "devTools.modelViewer.kind.house": [null,null],
+        "devTools.modelViewer.kind.lake": [null,null],
         "devTools.modelViewer.kind.pickup": [null,null],
         "devTools.modelViewer.kind.scenery": [null,null],
         "devTools.modelViewer.kind.sign": [null,null],

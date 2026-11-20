@@ -437,7 +437,9 @@ export class LakesideScene {
                 this.gateRender(options.createRenderer ? withRenderLists(options.createRenderer(next)) : createStageRenderer(next)),
         });
         // The context exists from here: a throw while the lake is built
-        // would leave the view no scene to dispose, so free it first.
+        // would leave the view no scene to dispose, so free it first, and
+        // the models and the dressing if they were made.
+        const built: { dispose(): void }[] = [];
         try {
             // The stage draws in sRGB; the lake is pixels in, pixels out (doc 44 §5.3, above).
             this.stage.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -456,6 +458,7 @@ export class LakesideScene {
                 textureSupport: this.stage.renderer,
                 resolveUrl: options.resolveAssetUrl,
             });
+            built.push(this.models);
 
             this.sprites = new PmdSpriteSheets({ ...options.spriteSheets, resolveUrl: options.resolveAssetUrl });
             this.spriteView = {
@@ -538,6 +541,7 @@ export class LakesideScene {
             this.scene.fog = new THREE.Fog(0xffffff, 60, 190);
             this.scene.add(this.buildLand());
             this.dressing = new LakesideDressing(lakeLayout(), this.models, this.buildPlaceholders());
+            built.unshift(this.dressing);
             this.scene.add(this.dressing.group);
             this.buildFarBank();
             this.tackle = new LakesideTackle({ reducedMotion: this.reducedMotion });
@@ -551,8 +555,7 @@ export class LakesideScene {
             this.placeCamera(START_POSE);
             void this.loadWildlife();
         } catch (error) {
-            (this.dressing as LakesideDressing | undefined)?.dispose();
-            (this.models as PmdModelLibrary | undefined)?.dispose();
+            for (const part of built) part.dispose();
             this.stage.dispose();
             throw error;
         }
