@@ -1269,7 +1269,7 @@ export function arcPoint(angle: number, r: number, out: THREE.Vector3): THREE.Ve
  * bank at one distance would clear towards both edges and stop matching the
  * water fogged in front of it.
  */
-function radialFog(material: THREE.Material): void {
+export function radialFog(material: THREE.Material): void {
     const before = material.onBeforeCompile.bind(material);
     material.onBeforeCompile = (shader, renderer) => {
         before(shader, renderer);
