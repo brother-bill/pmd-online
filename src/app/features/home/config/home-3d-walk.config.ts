@@ -18,6 +18,16 @@ export const HOME_3D_WALK = {
      * a slow line lands after the cover lifts rather than holding it.
      */
     firstFrameSettleMs: 2500,
+    /**
+     * How long a 3D view (the room's walk mode, its docked editor, the camp)
+     * may take from going up to reporting itself ready before the walk
+     * service calls it failed and the 2D view takes over for the session
+     * (`View3dMountDeadline`, owner 2026-11-19). It covers the lazy chunk
+     * and the camp's heightmap, either of which can hang without failing.
+     * Generous on purpose: the 2D view stays live underneath while the
+     * chunk loads, so a slow line loses nothing by waiting.
+     */
+    mountDeadlineMs: 30_000,
 } as const;
 
 /** Clamp the follow to the room edges; when the whole room fits, keep its centre. */

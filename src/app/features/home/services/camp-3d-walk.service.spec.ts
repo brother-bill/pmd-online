@@ -250,7 +250,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(preference.choice()).toBe('2d');
     });
 
-    it('a lost context closes the view for the visit with an alert, and stores nothing', () => {
+    it('a lost context closes the view with one notice, and stores nothing', () => {
         localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
         const { walk, preference, flush } = setup();
         walk.attachSource(source());
@@ -268,7 +268,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('3d');
     });
 
-    it('a lost context with no stored choice stores none either, and the next plot visit is 3D again', async () => {
+    it('a lost context with no stored choice stores none either, and the next plot visit stays 2D this session (owner 2026-11-19)', async () => {
         const { walk, preference, flush } = setup();
         walk.attachSource(source());
         flush();
@@ -279,9 +279,13 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(preference.choice()).toBeNull();
         expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBeNull();
         await walk.leavePlot();
+        // The notice goes with the plot; the hold does not.
+        expect(walk.interrupted()).toBe(false);
         walk.attachSource(source());
         flush();
-        expect(walk.isOpen()).toBe(true);
+        expect(walk.isOpen()).toBe(false);
+        expect(walk.held()).toBe(true);
+        expect(walk.interrupted()).toBe(false);
     });
 
     it('after a lost context the toggle leads to 3D, the view not on screen', () => {
@@ -403,6 +407,8 @@ describe('Camp3dWalkService (ticket #3303)', () => {
             walk.attachSource(source());
             flush();
             expect(walk.isOpen()).toBe(true);
+            // The view built the camp: past the mount deadline, only the first frame's hold waits.
+            walk.viewReady();
             let land!: () => void;
             walk.holdFirstFrame(new Promise<void>(resolve => { land = resolve; }), 60_000);
             const drawn = vi.fn();

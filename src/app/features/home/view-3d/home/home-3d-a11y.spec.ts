@@ -342,7 +342,7 @@ describe('The home in 3D — accessibility', () => {
         it('a renderer that cannot start says so as an alert, with the way back', async () => {
             const { el } = await view();
             const alert = el.querySelector('[role="alert"]');
-            expect(alert?.textContent).toContain('story.home.view3d.interrupted');
+            expect(alert?.textContent).toContain('story.home.view3d.fallback');
             expect(alert?.querySelector('button')?.textContent?.trim()).toBe('story.home.view3d.to-2d');
         });
     });

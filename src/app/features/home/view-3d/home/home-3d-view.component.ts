@@ -251,7 +251,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
             }
             @if (interrupted()) {
                 <div class="interrupted" role="alert">
-                    <p>{{ t('story.home.view3d.interrupted') }}</p>
+                    <p>{{ t('story.home.view3d.fallback') }}</p>
                     <button type="button" libGameBtn variant="secondary" (click)="close()">
                         {{ t('story.home.view3d.to-2d') }}
                     </button>
@@ -310,6 +310,7 @@ export class Home3dViewComponent {
     /** Back to the 2D room: the overlay takes the surface down. */
     readonly walk = input(false);
     readonly leave = output<void>();
+    /** The view cannot draw (a lost context, a failed mount, a throwing frame); emitted once. */
     readonly lostContext = output<void>();
     /** The renderer and its input are mounted; hosts may now offer the controls hint. */
     readonly ready = output<void>();
@@ -644,7 +645,8 @@ export class Home3dViewComponent {
     private mount(canvas: HTMLCanvasElement): boolean {
         const room = this.room();
         if (!room || this.destroyed) {
-            this.interrupted.set(true);
+            // Nothing to draw is a failed mount: the host's way back to 2D.
+            if (!this.destroyed) this.interrupt();
             return false;
         }
         try {
@@ -706,11 +708,27 @@ export class Home3dViewComponent {
                 },
                 this.surfaceKey(room),
             );
+            // The rest of the build, still inside the catch and before Phaser
+            // is handed over: a throw here used to leave a frozen room behind
+            // a 3D canvas that never drew (owner 2026-11-19). The loop's
+            // first frame waits for the next animation frame, by which time
+            // Phaser is headless below.
+            this.scene.setCursor(this.cursorState());
+            this.scene.setHighlight(this.highlighted());
+            // The room keeps simulating so the frame reports live resident movement.
+            this.fit(canvas);
+            // Walking in from 2D swings down from the 2D view's overhead angle
+            // to the stage (a snap under reduced motion). The editor opens on it.
+            if (walk) this.camera.enter();
+            this.scene.start();
         } catch (error) {
             console.error('[Home3D] renderer could not start', error);
             this.interrupt();
             return false;
         }
+        // A start that already failed (its context lost, its first frame
+        // thrown) has disposed the scene: Phaser is never handed to it.
+        if (!this.scene) return false;
         // In both modes Phaser steps headless (residents keep moving) behind
         // a hidden canvas: two WebGL renderers drawing every frame is what
         // a phone cannot afford.
@@ -722,14 +740,6 @@ export class Home3dViewComponent {
             phaserCanvas.style.visibility = 'hidden';
             this.restoreCanvas = () => { phaserCanvas.style.visibility = visibility; };
         }
-        this.scene.setCursor(this.cursorState());
-        this.scene.setHighlight(this.highlighted());
-        // The room keeps simulating so the frame reports live resident movement.
-        this.fit(canvas);
-        // Walking in from 2D swings down from the 2D view's overhead angle
-        // to the stage (a snap under reduced motion). The editor opens on it.
-        if (this.walk()) this.camera.enter();
-        this.scene.start();
         return true;
     }
 
@@ -821,13 +831,20 @@ export class Home3dViewComponent {
         if (!this.walk()) this.close();
     }
 
-    /** A lost context: say so, free what is left, and give the game its loop back. */
+    /**
+     * A lost context, a failed mount or a throwing frame: say so, free what
+     * is left, give the game its loop back, and tell the host, in BOTH modes
+     * (owner 2026-11-19): walk mode's host and the editor's full view each
+     * take the view down onto 2D and hold 3D off for the session
+     * (`Home3dWalkService.fail`). The panel this raises is only what shows
+     * until they do.
+     */
     private interrupt(): void {
         this.scene?.dispose();
         this.scene = null;
+        if (!this.interrupted()) this.lostContext.emit();
         this.interrupted.set(true);
         this.releasePhaser();
-        if (this.walk()) this.lostContext.emit();
     }
 
     private releasePhaser(): void {
