@@ -5,7 +5,8 @@ import {
     type ModelRow,
     type ModelTier,
 } from '../../../../shared/config/model-registry';
-import type { ModelManifest } from '../../../../shared/lib/graphics/model-tiers';
+import { MODEL_TIER_ORDER, type ModelManifest } from '../../../../shared/lib/graphics/model-tiers';
+import { MODEL_VIEWER } from '../../config/model-viewer.config';
 
 /**
  * Dev tools → Home and garden → Model viewer (owner ask 2026-11-20): every
@@ -128,6 +129,66 @@ export function manifestTierBytes(manifest: ModelManifest | null, id: string, ti
     return manifest?.models[id]?.[tier] ?? null;
 }
 
+/**
+ * What a tier button says of one tiered model's file. The manifest's size
+ * when it lists the model; else what a HEAD of the file answered (a stale
+ * manifest at the CDN edge lists nothing for a model uploaded after it was
+ * cached, 2026-11-20): `bytes` from Content-Length (null when the answer
+ * gave none), `missing` on a non-2xx, `unchecked` on a network error or a
+ * HEAD that ran past its bound, `checking` until it answers.
+ */
+export type ModelTierProbe =
+    | { readonly kind: 'checking' }
+    | { readonly kind: 'present'; readonly bytes: number | null }
+    | { readonly kind: 'missing' }
+    | { readonly kind: 'unchecked' };
+
+/**
+ * HEAD one file under `limitMs`, for its size. Never a GET: the viewer
+ * downloads only the tier on the stage. A timeout is handed to `onTimeout`
+ * (the connection banner's), never counted as a miss.
+ */
+export async function probeModelFile(
+    url: string,
+    limitMs: number,
+    fetcher: typeof fetch,
+    onTimeout?: (elapsedMs: number) => void,
+): Promise<Exclude<ModelTierProbe, { kind: 'checking' }>> {
+    const controller = new AbortController();
+    const startedAt = performance.now();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+    }, limitMs);
+    try {
+        const response = await fetcher(url, { method: 'HEAD', signal: controller.signal });
+        if (!response.ok) return { kind: 'missing' };
+        const length = Number(response.headers.get('content-length') ?? NaN);
+        return { kind: 'present', bytes: Number.isInteger(length) && length > 0 ? length : null };
+    } catch {
+        if (timedOut) onTimeout?.(performance.now() - startedAt);
+        return { kind: 'unchecked' };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
+ * Should the viewer HEAD a model's tier files? Only for a tiered, shipped
+ * row the manifest does not list (or with no manifest at all): a listed
+ * model's sizes are the manifest's, and an untiered or placeholder row has
+ * no tier files to ask for.
+ */
+export function needsTierProbe(manifest: ModelManifest | null, id: string, row: ModelRow): boolean {
+    return !!row.tiered && row.status === 'shipped' && !manifest?.models[id];
+}
+
+/** Every tier, in `MODEL_TIER_ORDER`, as `checking`: what the buttons say while the HEADs are out. */
+export function checkingTierProbes(): Record<ModelTier, ModelTierProbe> {
+    return Object.fromEntries(MODEL_TIER_ORDER.map(tier => [tier, { kind: 'checking' }])) as Record<ModelTier, ModelTierProbe>;
+}
+
 /** Bytes as a short reading: `812 B`, `14.2 KB`, `1.48 MB`. */
 export function formatBytes(bytes: number): string {
     if (bytes < 1024) return `${bytes} B`;
@@ -138,6 +199,67 @@ export function formatBytes(bytes: number): string {
 /** What the model viewer may open on: one registry id, chosen at once (the Furniture in 3D panel's "View model"). */
 export interface ModelViewerDialogData {
     readonly id?: string;
+}
+
+// ─── framing ───
+
+/**
+ * One shown model as the camera must keep it in frame: its turntable's
+ * axis on the x axis (every turntable stands on z = 0), the farthest its
+ * box reaches from that axis on the ground, and its height span. A turn
+ * sweeps the box round the axis, so this cylinder holds it at every turn.
+ */
+export interface ModelViewerFootprint {
+    readonly x: number;
+    readonly reach: number;
+    readonly minY: number;
+    readonly maxY: number;
+}
+
+/** Where the camera looks and how far back it stands to hold every footprint in frame. */
+export interface ModelViewerFrame {
+    readonly target: { readonly x: number; readonly y: number; readonly z: number };
+    /** The radius of the sphere that holds every footprint, world units. */
+    readonly radius: number;
+    /** The distance from `target` at which that sphere, times `margin`, fits the narrower field of view. */
+    readonly distance: number;
+}
+
+/**
+ * Frame the shown models, any size from a pickup to a house (model viewer,
+ * 2026-11-20: the first view cut the dome's roof off). The footprints'
+ * cylinders go in one sphere round their middle, and the camera stands
+ * where that sphere fits the narrower of the two fields of view, from any
+ * direction: the fixed pitch, any turn of the turntable, any aspect.
+ * `fovDeg` is the camera's vertical field of view.
+ */
+export function modelViewerFrame(
+    footprints: readonly ModelViewerFootprint[],
+    fovDeg: number,
+    aspect: number,
+    margin: number = MODEL_VIEWER.fitMargin,
+): ModelViewerFrame {
+    if (!footprints.length) {
+        const radius = MODEL_VIEWER.cellWorld / 2;
+        return { target: { x: 0, y: radius, z: 0 }, radius, distance: fitDistance(radius, fovDeg, aspect, margin) };
+    }
+    const left = Math.min(...footprints.map(f => f.x - f.reach));
+    const right = Math.max(...footprints.map(f => f.x + f.reach));
+    const bottom = Math.min(...footprints.map(f => f.minY));
+    const top = Math.max(...footprints.map(f => f.maxY));
+    const x = (left + right) / 2;
+    const y = (bottom + top) / 2;
+    const half = (top - bottom) / 2;
+    const reach = Math.max(...footprints.map(f => Math.abs(f.x - x) + f.reach));
+    const radius = Math.max(Math.hypot(reach, half), MODEL_VIEWER.minFitRadius);
+    return { target: { x, y, z: 0 }, radius, distance: fitDistance(radius, fovDeg, aspect, margin) };
+}
+
+/** How far a sphere of `radius` stands to fill the narrower half-angle of the view, `margin` times over. */
+function fitDistance(radius: number, fovDeg: number, aspect: number, margin: number): number {
+    const halfV = (fovDeg * Math.PI) / 360;
+    const halfH = Math.atan(Math.tan(halfV) * (aspect > 0 && Number.isFinite(aspect) ? aspect : 1));
+    return (radius * margin) / Math.sin(Math.min(halfV, halfH));
 }
 
 // ─── the stage's contract, three-free so the dialog can type it ───
@@ -227,7 +349,7 @@ export interface ModelViewerStage {
     zoom(direction: -1 | 1): void;
     /** Wheel pixels, down = out. */
     wheel(deltaPx: number): void;
-    /** Front on, at the fitted distance. */
+    /** Front on, at the fitted distance: the whole model in frame, as on load. */
     reset(): void;
     /** Device px and the ratio they were read at. */
     resize(width: number, height: number, dpr: number): void;

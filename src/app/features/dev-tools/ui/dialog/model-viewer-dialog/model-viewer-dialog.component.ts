@@ -28,17 +28,22 @@ import { ModelPrefetchService } from '../../../../../core/services/graphics/mode
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
-import { MODEL_REGISTRY, type ModelRow, type ModelTier } from '../../../../../shared/config/model-registry';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { MODEL_REGISTRY, modelFilePath, type ModelRow, type ModelTier } from '../../../../../shared/config/model-registry';
 import { MODEL_TIER_ORDER, type ModelManifest } from '../../../../../shared/lib/graphics/model-tiers';
 import {
     MODEL_VIEWER_KINDS,
     MODEL_VIEWER_KIND_KEYS,
     MODEL_VIEWER_TIMES,
+    checkingTierProbes,
     filterModelViewerEntries,
     formatBytes,
     manifestTierBytes,
     modelRowNumbers,
     modelViewerEntries,
+    needsTierProbe,
+    probeModelFile,
+    type ModelTierProbe,
     type ModelViewerDialogData,
     type ModelViewerEntry,
     type ModelViewerFacts,
@@ -116,6 +121,14 @@ type ViewerStatus =
  * Left/Right back to the walk so the pad reaches the controls beside it.
  * Every control there is a `libGameBtn` (A, Enter, Space, a tap); the wheel
  * over the stage zooms too. B or Escape closes.
+ *
+ * Tier sizes are the manifest's. A model the manifest does not list (a
+ * stale copy cached at the CDN edge, 2026-11-20) has its three tier files
+ * HEAD-checked once, and each button gives the Content-Length; only a HEAD
+ * miss reads "missing".
+ *
+ * Ids are set in Pixel Operator, not the game face: Pokemon-MD's underscore
+ * is drawn as two, so `house_dome` read as `house__dome`.
  */
 @Component({
     selector: 'app-model-viewer-dialog',
@@ -270,7 +283,13 @@ type ViewerStatus =
     `,
     styles: [
         `
-            :host { display: block; width: min(1100px, calc(var(--pmd-dialog-room-w, 96dvw) * var(--ui-dialog-zoom-inv, 0.3333))); }
+            :host {
+                display: block;
+                width: min(1100px, calc(var(--pmd-dialog-room-w, 96dvw) * var(--ui-dialog-zoom-inv, 0.3333)));
+                /* A face whose underscore is one stroke: the game face draws it doubled. */
+                --model-viewer-id-face: 'Pixel Operator', ui-monospace, monospace;
+            }
+            .status, .count, .search-input, .facts, .sprite figcaption { font-family: var(--model-viewer-id-face); }
             .locked, .hint, .status, .count { margin: 0; font-size: 0.8125rem; line-height: 1.35; }
             .layout { display: flex; gap: 12px; align-items: flex-start; min-height: 0; }
             .picker { flex: 0 0 300px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -279,7 +298,7 @@ type ViewerStatus =
             .search-input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; }
             .kinds, .controls { display: flex; flex-wrap: wrap; gap: 4px; --lib-game-btn-padding: 3px 8px; --lib-game-btn-min-height: 24px; }
             .kinds button, .controls button { font-size: 0.75rem; line-height: 1.2; }
-            .list { max-height: 420px; overflow-y: auto; font-size: 0.8125rem; line-height: 1.3; }
+            .list { --lib-game-menu-font-family: var(--model-viewer-id-face); max-height: 420px; overflow-y: auto; font-size: 0.8125rem; line-height: 1.3; }
             .stage-row { display: flex; gap: 8px; align-items: stretch; }
             .stage { flex: 1 1 auto; height: 360px; min-width: 0; background: #10141c; }
             .canvas { display: block; width: 100%; height: 100%; }
@@ -343,6 +362,11 @@ export class ModelViewerDialogComponent {
     protected readonly status = signal<ViewerStatus>({ kind: 'idle' });
     /** The CDN's tier manifest, once a row has been chosen (nothing is asked before). */
     protected readonly manifest = signal<ModelManifest | null>(null);
+    /**
+     * What a HEAD of each tier file answered, per model id, for a model the
+     * manifest does not list. Asked once per id for the dialog's life.
+     */
+    protected readonly tierProbes = signal<ReadonlyMap<string, Readonly<Record<ModelTier, ModelTierProbe>>>>(new Map());
 
     protected readonly facts = computed<ModelViewerFacts | null>(() => {
         const status = this.status();
@@ -358,12 +382,10 @@ export class ModelViewerDialogComponent {
             if (!entry) return { tier, label: name };
             if (!entry.row.tiered) return { tier, label: this.t('devTools.modelViewer.tier.untiered', { tier: name }) };
             const bytes = manifestTierBytes(manifest, entry.id, tier);
-            return {
-                tier,
-                label: bytes === null
-                    ? this.t('devTools.modelViewer.tier.unlisted', { tier: name })
-                    : this.t('devTools.modelViewer.tier.size', { tier: name, size: formatBytes(bytes) }),
-            };
+            if (bytes !== null) return { tier, label: this.t('devTools.modelViewer.tier.size', { tier: name, size: formatBytes(bytes) }) };
+            // The manifest lists the model but not this tier: the library never asks for it.
+            if (manifest?.models[entry.id]) return { tier, label: this.t('devTools.modelViewer.tier.unlisted', { tier: name }) };
+            return { tier, label: this.probeLabel(name, this.tierProbes().get(entry.id)?.[tier]) };
         });
     });
 
@@ -401,7 +423,7 @@ export class ModelViewerDialogComponent {
         lines.push(this.t('devTools.modelViewer.facts.file', { url: facts.url }));
         lines.push(this.t('devTools.modelViewer.facts.loaded', {
             tier: facts.tier ? this.t(TIER_KEYS[facts.tier]) : this.t('devTools.modelViewer.facts.oneFile'),
-            size: facts.bytes === null ? this.t('devTools.modelViewer.facts.sizeUnknown') : formatBytes(facts.bytes),
+            size: this.loadedBytes(entry.id, facts) ?? this.t('devTools.modelViewer.facts.sizeUnknown'),
         }));
         lines.push(this.t('devTools.modelViewer.facts.triangles', { triangles: facts.triangles, meshes: facts.meshes }));
         lines.push(facts.textures.length
@@ -528,9 +550,11 @@ export class ModelViewerDialogComponent {
         const pick = ++this.pick;
         this.selectedId.set(id);
         this.status.set({ kind: 'loading', id });
-        // The tier sizes: asked once, now that a row is chosen.
-        void this.prefetch.manifest().then(manifest => {
-            if (!this.destroyed) this.manifest.set(manifest);
+        // The tier sizes: asked once, now that a row is chosen; HEADs for a model it does not list.
+        void this.prefetch.manifest().catch(() => null).then(manifest => {
+            if (this.destroyed) return;
+            this.manifest.set(manifest);
+            this.probeTiers(id, manifest);
         });
         const stage = await this.ensureStage();
         if (!stage || pick !== this.pick || this.destroyed) return;
@@ -538,6 +562,48 @@ export class ModelViewerDialogComponent {
         const shown = await stage.show({ id, tier: this.tier(), placed: this.placed() && !!entry?.furniture });
         if (pick !== this.pick || this.destroyed || shown.kind === 'stale') return;
         this.status.set({ kind: 'shown', id, shown });
+    }
+
+    /** HEAD each tier file of a model the manifest does not list, once per id. */
+    private probeTiers(id: string, manifest: ModelManifest | null): void {
+        const entry = this.entries.find(row => row.id === id);
+        if (!entry || !needsTierProbe(manifest, id, entry.row) || this.tierProbes().has(id)) return;
+        this.tierProbes.update(map => new Map(map).set(id, checkingTierProbes()));
+        for (const tier of MODEL_TIER_ORDER) {
+            const url = this.assets.getAssetUrl(modelFilePath(entry.row, tier));
+            void probeModelFile(url, BALANCE.modelHeadTimeoutMs, (input, init) => globalThis.fetch(input, init), elapsedMs =>
+                this.health?.record('timeout', elapsedMs),
+            ).then(probe => {
+                if (this.destroyed) return;
+                this.tierProbes.update(map => {
+                    const tiers = map.get(id) ?? checkingTierProbes();
+                    return new Map(map).set(id, { ...tiers, [tier]: probe });
+                });
+            });
+        }
+    }
+
+    private probeLabel(tier: string, probe: ModelTierProbe | undefined): string {
+        switch (probe?.kind) {
+            case undefined:
+            case 'checking':
+                return this.t('devTools.modelViewer.tier.checking', { tier });
+            case 'present':
+                return probe.bytes === null
+                    ? this.t('devTools.modelViewer.tier.present', { tier })
+                    : this.t('devTools.modelViewer.tier.size', { tier, size: formatBytes(probe.bytes) });
+            case 'missing':
+                return this.t('devTools.modelViewer.tier.missing', { tier });
+            case 'unchecked':
+                return this.t('devTools.modelViewer.tier.unchecked', { tier });
+        }
+    }
+
+    /** The loaded file's size: the manifest's, else its tier's HEAD answer; null where neither said. */
+    private loadedBytes(id: string, facts: ModelViewerFacts): string | null {
+        if (facts.bytes !== null) return formatBytes(facts.bytes);
+        const probe = facts.tier ? this.tierProbes().get(id)?.[facts.tier] : undefined;
+        return probe?.kind === 'present' && probe.bytes !== null ? formatBytes(probe.bytes) : null;
     }
 
     private reshow(): void {

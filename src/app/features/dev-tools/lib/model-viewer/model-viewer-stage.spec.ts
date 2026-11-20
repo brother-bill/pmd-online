@@ -232,6 +232,82 @@ describe('ModelViewerThreeStage', () => {
     });
 });
 
+describe('the first view holds the whole model', () => {
+    /** Run one frame of the stage's loop (the stubbed requestAnimationFrame's last callback). */
+    function frame(): void {
+        const calls = vi.mocked(requestAnimationFrame).mock.calls;
+        calls.at(-1)![0](performance.now() + 16);
+    }
+
+    /** Each corner of every standing model's box, in the lens's normalized device coordinates. */
+    function corners(stage: ModelViewerThreeStage): THREE.Vector3[] {
+        stage.lens.updateMatrixWorld(true);
+        return stage.standing.flatMap(object => {
+            object.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(object);
+            const points: THREE.Vector3[] = [];
+            for (const x of [box.min.x, box.max.x]) {
+                for (const y of [box.min.y, box.max.y]) {
+                    for (const z of [box.min.z, box.max.z]) points.push(new THREE.Vector3(x, y, z).project(stage.lens));
+                }
+            }
+            return points;
+        });
+    }
+
+    const inFrame = (points: THREE.Vector3[]) => points.every(p => Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z < 1);
+
+    async function shown(id: string) {
+        const fetch = cdn({ [desktop(id)]: 200 });
+        const built = build({ fetch, manifest: manifestFor(id) });
+        built.stage.resize(640, 360, 1);
+        const result = await built.stage.show({ id, tier: 'desktop', placed: false });
+        expect(result.kind).toBe('loaded');
+        frame();
+        return built.stage;
+    }
+
+    it('a house (the dome, three units tall) is in frame roof and all, at every turn', async () => {
+        expect(MODEL_REGISTRY.house_dome.scale).toBeGreaterThan(2.5);
+        const stage = await shown('house_dome');
+        for (let turn = 0; turn < 8; turn++) {
+            expect(inFrame(corners(stage)), `turn ${turn}`).toBe(true);
+            stage.turn(1);
+            frame();
+        }
+        stage.dispose();
+    });
+
+    it('a pickup is framed close: its box fills a fair share of the stage', async () => {
+        const stage = await shown('pickup_wood');
+        const points = corners(stage);
+        expect(inFrame(points)).toBe(true);
+        const ys = points.map(p => p.y);
+        // NDC spans 2 top to bottom; a speck would be a few hundredths of it.
+        expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.4);
+        stage.dispose();
+    });
+
+    it('Reset view comes back to the whole model after a zoom in', async () => {
+        const stage = await shown('house_dome');
+        for (let i = 0; i < 12; i++) stage.zoom(-1);
+        frame();
+        expect(inFrame(corners(stage))).toBe(false);
+        stage.reset();
+        frame();
+        expect(inFrame(corners(stage))).toBe(true);
+        stage.dispose();
+    });
+
+    it('a narrower stage refits, so the model stays whole', async () => {
+        const stage = await shown('house_dome');
+        stage.resize(200, 400, 1);
+        frame();
+        expect(inFrame(corners(stage))).toBe(true);
+        stage.dispose();
+    });
+});
+
 describe('measureModel', () => {
     it('counts indexed and unindexed triangles and each texture once', () => {
         const texture = Object.assign(new THREE.Texture(), { image: { width: 64, height: 32 } });

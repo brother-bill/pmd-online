@@ -10,6 +10,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { ModelPrefetchService } from '../../../../../core/services/graphics/model-prefetch.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { MODEL_IDS, MODEL_REGISTRY } from '../../../../../shared/config/model-registry';
+import type { ModelManifest } from '../../../../../shared/lib/graphics/model-tiers';
 import type {
     ModelViewerRequest,
     ModelViewerShown,
@@ -67,13 +68,14 @@ async function settle(): Promise<void> {
     }
 }
 
-async function mount(opts: { allowed?: boolean; data?: { id?: string } } = {}) {
+async function mount(opts: { allowed?: boolean; data?: { id?: string }; manifest?: ModelManifest | null } = {}) {
     let stage: FakeStage | null = null;
     const loads = vi.fn(async () => (deps: ModelViewerStageDeps) => {
         stage = new FakeStage(deps);
         return stage;
     });
-    const manifest = vi.fn(async () => ({ models: { bench: { phone: 1000, desktop: 4096, high: 9000 } } }));
+    const manifest = vi.fn(async (): Promise<ModelManifest | null> =>
+        opts.manifest === undefined ? { models: { bench: { phone: 1000, desktop: 4096, high: 9000 } } } : opts.manifest);
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const walkFocus = vi.fn();
     TestBed.configureTestingModule({
@@ -242,6 +244,63 @@ describe('choosing a row', () => {
         await settle();
         fixture.destroy();
         expect(stage()?.disposed).toBe(true);
+    });
+});
+
+describe('tier sizes on a manifest that does not list the model', () => {
+    const tierLabels = () => [...document.querySelectorAll<HTMLButtonElement>('[data-tier]')].map(button => button.textContent?.trim());
+    const dome = (tier: string) => `https://cdn.test/models/house_dome.${tier}.glb`;
+
+    /** A CDN answering HEADs from a table: a size is a 200 with that Content-Length, null a 404. */
+    function heads(fetchSpy: Awaited<ReturnType<typeof mount>>['fetchSpy'], table: Record<string, number | null>) {
+        fetchSpy.mockImplementation(async (input: RequestInfo | URL) => {
+            const bytes = table[String(input)];
+            return bytes === undefined || bytes === null
+                ? new Response(null, { status: 404 })
+                : new Response(null, { status: 200, headers: { 'content-length': String(bytes) } });
+        });
+    }
+
+    it('HEADs the three tier files and shows each size from Content-Length, not "not in the manifest"', async () => {
+        // A stale copy at the edge: the manifest answers, but lists only an older model.
+        const { rows, fetchSpy, root, fixture } = await mount({ manifest: { models: { bench: { desktop: 4096 } } } });
+        heads(fetchSpy, { [dome('phone')]: 152_004, [dome('desktop')]: 512_331, [dome('high')]: 1_480_212 });
+        const search = root.querySelector<HTMLInputElement>('[data-testid="model-viewer-search"]')!;
+        search.value = 'house_dome';
+        search.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        await settle();
+        rowFor(rows(), 'house_dome').click();
+        await settle();
+        const asked = fetchSpy.mock.calls.map(([url, init]) => `${init?.method} ${String(url)}`);
+        expect(asked).toEqual([`HEAD ${dome('phone')}`, `HEAD ${dome('desktop')}`, `HEAD ${dome('high')}`]);
+        expect(tierLabels()).toEqual(['Phone · 148.4 KB', 'Desktop · 500.3 KB', 'High · 1.41 MB']);
+        expect(tierLabels().join(' ')).not.toContain('not in the manifest');
+        // The loaded file's size comes from its HEAD too.
+        expect(root.querySelector('[data-testid="model-viewer-facts"]')!.textContent).not.toContain('size not in the manifest');
+    });
+
+    it('says "missing" only for a tier whose HEAD missed, and asks once per model', async () => {
+        const { rows, fetchSpy, root, fixture } = await mount({ manifest: null });
+        heads(fetchSpy, { [dome('phone')]: 152_004, [dome('desktop')]: 512_331, [dome('high')]: null });
+        const search = root.querySelector<HTMLInputElement>('[data-testid="model-viewer-search"]')!;
+        search.value = 'house_dome';
+        search.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        await settle();
+        rowFor(rows(), 'house_dome').click();
+        await settle();
+        expect(tierLabels()).toEqual(['Phone · 148.4 KB', 'Desktop · 500.3 KB', 'High · missing']);
+        root.querySelector<HTMLButtonElement>('[data-tier="phone"]')!.click();
+        await settle();
+        expect(fetchSpy).toHaveBeenCalledTimes(3);
+    });
+
+    it('a model the manifest lists is never HEAD-checked', async () => {
+        const { rows, fetchSpy } = await mount();
+        rowFor(rows(), 'bench').click();
+        await settle();
+        expect(fetchSpy).not.toHaveBeenCalled();
     });
 });
 
