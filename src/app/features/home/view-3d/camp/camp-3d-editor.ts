@@ -25,10 +25,8 @@ export interface Camp3dEditorHost {
     readonly scene: THREE.Scene;
     readonly camera: THREE.PerspectiveCamera;
     readonly field: CampHeightfield;
-    /** The props on screen: a restaged yard's are on screen only once its models answered. */
-    shownProps(): Camp3dProps;
-    /** Every props standing or waiting to (the shown ones and a restage's), which the looks must reach. */
-    allProps(): readonly Camp3dProps[];
+    /** What stands on the camp: one props for the view's life, restaged piece by piece (`Camp3dProps.restage`). */
+    readonly props: Camp3dProps;
     readonly scenery: CampScenery;
     /** The flat yard square on the plot, whose scenery may go see-through; null for none. */
     readonly yardSquare: Camp3dPlotRect | null;
@@ -132,7 +130,7 @@ export class Camp3dEditor {
 
     /** The editor's room on screen: the owner's yard, or null on a camp with none. */
     yard(): RoomLayout | null {
-        return this.host.shownProps().editorYard().layout;
+        return this.host.props.editorYard().layout;
     }
 
     /**
@@ -161,7 +159,7 @@ export class Camp3dEditor {
             this.sceneryFaded.clear();
             this.applyLooks();
             this.host.scenery.setSeeThrough(NONE);
-            for (const props of this.host.allProps()) props.setHouseSeeThrough(() => false);
+            this.host.props.setHouseSeeThrough(() => false);
         }
     }
 
@@ -186,7 +184,7 @@ export class Camp3dEditor {
      * the cursor stood at the yard's offset, its lines `HOME_3D.cursor.linePx`
      * CSS px wide at the cursor's distance on a canvas `cssHeight` px high,
      * the ghost turned to `yaw`, and the see-through worked out. A restaged
-     * yard's props take the looks here too.
+     * piece takes the looks under its id (`Camp3dProps.restage`).
      */
     frame(cssHeight: number, yaw: number): void {
         if (this.disposed) return;
@@ -267,7 +265,7 @@ export class Camp3dEditor {
     }
 
     drawn(): Camp3dEditorDrawn {
-        const props = this.host.shownProps();
+        const props = this.host.props;
         const looks = props.pieceLooks();
         const standing = props.editorStanding();
         return {
@@ -292,9 +290,9 @@ export class Camp3dEditor {
         this.proxyMaterial.dispose();
     }
 
-    /** The looks on every props: the highlight, and this frame's see-through. */
+    /** The looks on the props: the highlight, and this frame's see-through. */
     private applyLooks(): void {
-        for (const props of this.host.allProps()) props.setPieceLooks(this.highlight, this.faded);
+        this.host.props.setPieceLooks(this.highlight, this.faded);
     }
 
     /** The pieces standing on the cursor's cells, and the one it snapped to: its subjects, never see-through. */
@@ -323,14 +321,14 @@ export class Camp3dEditor {
         }
         this.host.scenery.setSeeThrough(this.sceneryFaded);
         // The house, model or facade, by the same sight lines.
-        for (const props of this.host.allProps()) props.setHouseSeeThrough(house => this.occluders.hides(this.boundsProxy(house)));
+        this.host.props.setHouseSeeThrough(house => this.occluders.hides(this.boundsProxy(house)));
     }
 
     /** The props' standing pieces in yard space, by instance id: pictures as themselves, models as their bounds. */
     private pieceProxies(): Map<string, THREE.Mesh> {
         const standing = this.standing;
         standing.clear();
-        for (const [id, object] of this.host.shownProps().editorStanding()) {
+        for (const [id, object] of this.host.props.editorStanding()) {
             // A model is the props' only object that names the slot it came from.
             const model = object.userData['model'] !== undefined || !(object as THREE.Mesh).isMesh;
             standing.set(id, model ? this.boundsProxy(object) : this.proxyOf(object as THREE.Mesh));
@@ -412,7 +410,7 @@ export class Camp3dEditor {
 
     /** The yard's offset on the camp: its grid's centre, at the flat yard square's ground. */
     private yardOffset(): THREE.Vector3 {
-        const { layout, origin } = this.host.shownProps().editorYard();
+        const { layout, origin } = this.host.props.editorYard();
         if (!layout) return this.offset.set(0, 0, 0);
         const field = this.host.field;
         const { dx, dz } = camp3dYardOffset(layout, origin, field.worldPerPx);

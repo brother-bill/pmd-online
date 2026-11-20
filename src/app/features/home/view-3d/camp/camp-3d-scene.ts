@@ -266,15 +266,12 @@ export class Camp3dScene {
     private readonly clouds: CampCloudSea | null;
     private readonly foliage: CampFoliage;
     private readonly grass: CampGrass;
-    private props: Camp3dProps;
     /**
-     * The props on screen: `props` itself, except while a restaged yard's
-     * models are being asked for (`restageYard`), when the old props stay
-     * up so the house is never missing, nor its 2D-art stand-in shown.
+     * What stands on the camp. Built once with the view: a new yard restages
+     * it piece by piece (`Camp3dProps.restage`, doc 77 §2.2, A3), so the
+     * house and every unchanged piece stay up.
      */
-    private shownProps: Camp3dProps | null = null;
-    /** The latest restage's swap onto the screen, once its models have answered. */
-    private swapping: Promise<void> = Promise.resolve();
+    private readonly props: Camp3dProps;
     /** The garden's watch over the frame and its damp marks (`Camp3dGarden`): it says when to restage the props. */
     private readonly garden: Camp3dGarden;
     private readonly scenery: CampScenery;
@@ -793,8 +790,6 @@ export class Camp3dScene {
         this.editor?.dispose();
         this.editor = null;
         this.actors.dispose();
-        if (this.shownProps && this.shownProps !== this.props) this.shownProps.dispose();
-        this.shownProps = null;
         this.props.dispose();
         this.garden.dispose();
         this.scenery.dispose();
@@ -840,7 +835,6 @@ export class Camp3dScene {
             this.grass.mesh,
             ...this.props.cardMeshes(),
             ...this.props.shownPictures(),
-            ...(this.shownProps && this.shownProps !== this.props ? this.shownProps.shownPictures() : []),
             ...this.scenery.hiddenFromAo(),
             ...(this.editor?.hiddenFromAo() ?? []),
             this.props.shadowMesh(),
@@ -867,7 +861,6 @@ export class Camp3dScene {
         this.lightColumn?.setTime(blend);
         this.exits.setTime(blend);
         this.props.setFireTime(blend);
-        this.shownProps?.setFireTime(blend);
         this.lamps.setTime(blend);
         if (look.time !== this.bakedTime) {
             // A new nearest row: the billboards baked again, under the light now.
@@ -903,19 +896,14 @@ export class Camp3dScene {
         // A campfire's point light coming or going changes every lit program
         // too, and so does the furniture pool's share of the light count.
         const fireLight = this.props.applyFireGraphics(settings);
-        const shownFireLight = this.shownProps ? this.shownProps.applyFireGraphics(settings) : false;
         const lampLights = this.lamps.applyGraphics(settings);
-        if (this.renderer.shadowMap.enabled !== shadows || resized || fireLight || shownFireLight || lampLights) {
+        if (this.renderer.shadowMap.enabled !== shadows || resized || fireLight || lampLights) {
             this.renderer.shadowMap.enabled = shadows;
             // Turning the shadow map on or off changes every lit program.
-            this.scene.traverse(object => {
-                const material = (object as THREE.Mesh).material;
-                for (const m of Array.isArray(material) ? material : material ? [material] : []) m.needsUpdate = true;
-            });
+            this.relightPrograms();
         }
         // The yard's contact blobs stay at every tier, fainter under a shadow map.
         this.props.setShadowMapped(shadows);
-        this.shownProps?.setShadowMapped(shadows);
         this.look.setDrawDistance(settings.drawDistance);
         if (settings.groundStepScale !== this.groundStepScale) this.rebuildGround(settings.groundStepScale);
         this.ground.setDetail(campGroundDetail(settings));
@@ -931,6 +919,14 @@ export class Camp3dScene {
         if (this.lastSize) this.resize(...this.lastSize);
     }
 
+    /** Every lit program built again: the shadow map, or the scene's light count, changed. */
+    private relightPrograms(): void {
+        this.scene.traverse(object => {
+            const material = (object as THREE.Mesh).material;
+            for (const m of Array.isArray(material) ? material : material ? [material] : []) m.needsUpdate = true;
+        });
+    }
+
     /** The camp's props from `facts`, every plain mesh casting and taking shadow, added to the scene. */
     private buildProps(facts: PlotFacts, gardenDay: string | undefined): Camp3dProps {
         const props = new Camp3dProps(facts, this.field, { load: art => this.loadArt(art) }, {
@@ -939,58 +935,39 @@ export class Camp3dScene {
             defs: this.options.defs,
             models: this.models,
             rim: this.cardRim,
+            restood: ({ fires }) => this.restood(fires),
         });
-        props.traverseAll(object => {
-            if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
-            object.castShadow = true;
-            object.receiveShadow = true;
-        });
+        castShadows(props);
         this.scene.add(props.group);
         return props;
     }
 
     /**
-     * The yard's garden moved under the open view (`Camp3dGarden.sync`: a bed
-     * planted, watered, grown or bred): its props again, from the new layout,
-     * brought to the live settings, time and viewport. The pickups come back
-     * on this same draw's `syncPickups`.
+     * The yard moved under the open view (`Camp3dGarden.sync`: a bed planted,
+     * watered, grown or bred, or the editor's commit on every Lift and
+     * placement): only its changed pieces are built or taken down
+     * (`Camp3dProps.restage`), each new one brought to the live settings,
+     * time and viewport, and shown once its model has answered.
      */
     private restageYard(next: Camp3dGardenRestage): void {
-        const shown = this.shownProps ?? this.props;
-        // A restage still waiting on its models is overtaken: it never showed.
-        if (this.props !== shown) this.takeDownProps(this.props);
-        const fresh = this.buildProps(next.facts, next.gardenDay);
-        fresh.group.visible = false;
-        this.shownProps = shown;
-        this.props = fresh;
-        this.props.setFireTime(this.look.blend);
-        this.applyGraphics();
-        // The new yard shows once its house and pieces have their models
-        // (or their placeholders back): the old one stands until then.
-        this.swapping = fresh.settled().then(() => {
-            if (this.disposed || this.props !== fresh) return;
-            const old = this.shownProps;
-            this.shownProps = null;
-            fresh.group.visible = true;
-            // The pool lights the yard on screen: the new one's pieces from here.
-            this.lamps.setSources(fresh.lampSources());
-            if (old && old !== fresh) this.takeDownProps(old);
-        });
+        void this.props.restage(next.facts, next.gardenDay);
+        castShadows(this.props);
     }
 
-    private takeDownProps(props: Camp3dProps): void {
-        this.scene.remove(props.group);
-        props.dispose();
+    /** A restaged piece came or went: the pool lights the yard on screen, and a campfire's light moves the light count. */
+    private restood(fires: boolean): void {
+        if (this.disposed) return;
+        this.lamps.setSources(this.props.lampSources());
+        if (fires) this.relightPrograms();
     }
 
     /**
-     * Resolves once the props built with the view have their models'
-     * answers (`Camp3dProps.settled`): what the first frame worth showing
-     * waits for. Never rejects.
+     * Resolves once the props have their models' answers, a restage's
+     * pieces too (`Camp3dProps.settled`): what the first frame worth
+     * showing waits for. Never rejects.
      */
     async propsSettled(): Promise<void> {
         await this.props.settled();
-        await this.swapping;
     }
 
     /**
@@ -1052,8 +1029,7 @@ export class Camp3dScene {
             scene: this.scene,
             camera: this.camera,
             field: this.field,
-            shownProps: () => this.shownProps ?? this.props,
-            allProps: () => (this.shownProps && this.shownProps !== this.props ? [this.shownProps, this.props] : [this.props]),
+            props: this.props,
             scenery: this.scenery,
             yardSquare: this.yardSquare,
             textures: { load: art => this.loadArt(art) },
@@ -1104,11 +1080,10 @@ export class Camp3dScene {
         return sheet.animations.get(role);
     };
 
-    /** The seat a seated actor sits on, as the props on screen draw it this frame; null off a seat, or with none there. */
+    /** The seat a seated actor sits on, as the props draw it this frame; null off a seat, or with none there. */
     private seatOf(actor: Camp3dActor): THREE.Box3 | null {
         if (!actor.seated) return null;
-        const props = this.shownProps ?? this.props;
-        return props.seatBounds(actor, this.seatBox) ? this.seatBox : null;
+        return this.props.seatBounds(actor, this.seatBox) ? this.seatBox : null;
     }
 
     /** One mounted actor, this draw: stand it on the ground, face it, animate it. */
@@ -1188,28 +1163,20 @@ export class Camp3dScene {
         this.aimRim();
         this.snowfall?.step(this.pivot, seconds);
         this.props.syncPickups(frame?.pickups ?? []);
-        // The friend-plot slots' signs stand as the 2D road stands them, on
-        // the props on screen too while a restaged yard waits on its models.
-        const lotSigns = camp3dLotSigns(this.facts, frame).map(sign => sign.slot);
-        this.props.syncLotSigns(lotSigns);
-        if (this.shownProps && this.shownProps !== this.props) this.shownProps.syncLotSigns(lotSigns);
+        // The friend-plot slots' signs stand as the 2D road stands them.
+        this.props.syncLotSigns(camp3dLotSigns(this.facts, frame).map(sign => sign.slot));
         this.props.stepHouse(nowMs, this.reducedMotion);
         this.props.stepFires(seconds, this.reducedMotion);
         // Animated furniture plays its strip; reduced motion holds frame one.
         this.props.stepStrips(nowMs, this.reducedMotion);
-        if (this.shownProps && this.shownProps !== this.props) this.shownProps.stepStrips(nowMs, this.reducedMotion);
         // The flowers lean on the foliage's own clock and wind.
         this.props.stepFlowers(seconds, this.uniforms.uWind.value);
-        if (this.shownProps && this.shownProps !== this.props) this.shownProps.stepFlowers(seconds, this.uniforms.uWind.value);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).
         this.props.faceView(pose.az);
-        this.shownProps?.faceView(pose.az);
         // A rung bell rocks about its feet across the screen (no rock under
-        // Reduce Motion), on the props on screen too while a restaged yard
-        // waits on its models.
+        // Reduce Motion).
         const rocks = home3dRingRocks(frame?.effects, nowMs, this.reducedMotion, this.rocks);
         this.props.setRocks(rocks, pose.az);
-        if (this.shownProps && this.shownProps !== this.props) this.shownProps.setRocks(rocks, pose.az);
         // The editor's cursor and see-through, once the camera and the cards stand for this draw.
         this.editor?.frame(this.lastSize ? this.lastSize[1] / this.lastSize[2] : this.viewport.y, pose.az);
         // The dig-up carry's target, on the ground; a watering's drops and
@@ -1277,6 +1244,15 @@ export class Camp3dScene {
         event.preventDefault();
         this.options.onContextLost();
     };
+}
+
+/** Every plain mesh the props stand or may stand (`Camp3dProps.traverseAll`) casts and takes shadow. Idempotent. */
+function castShadows(props: Camp3dProps): void {
+    props.traverseAll(object => {
+        if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
+    });
 }
 
 /**

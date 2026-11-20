@@ -127,6 +127,14 @@ export interface Act2SquareContext {
     npcAt(stationKey: string): StagePoint | null;
     playerSprite: { x: number; y: number; displayHeight?: number };
     reducedMotion(): boolean;
+    /** Hide the walker while a scene stages the hero (or puts them off stage); the scene shows them again. */
+    setPlayerVisible(visible: boolean): void;
+    /** One sound (any `sound/battle` key). */
+    playSfx(key: string): void;
+    /** Jirachi's stone (`SquareLayout.jirachiStone`). */
+    stone(): StagePoint;
+    /** The square's hill: the map's `hill` anchor, else the layout's `hillPoint`. */
+    hill(): StagePoint;
     playSting(): void;
     playNightTheme(): void;
     restoreTheme(): void;
