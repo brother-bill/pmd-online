@@ -30,6 +30,7 @@ import { SaveSlotsService } from '../../../services/save-slots.service';
 import { saveSlotsStub } from '../../../services/save-slots.testing';
 import { enText } from '../../../../../../testing/en-pack';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
+import { HomeEditorStore } from '../../../../home/services/home-editor.store';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
     accountMethods: Record<string, string>;
@@ -76,6 +77,8 @@ function configureSettings(
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
             // The save slots section reads the save and the run (its own spec covers it).
             { provide: SaveSlotsService, useValue: saveSlotsStub() },
+            // Controls reads the home 3D overlay, whose `campYard` reads the editor's open room.
+            { provide: HomeEditorStore, useValue: { open: signal(false), room: signal(undefined) } },
         ],
     });
     // The Minecraft row talks to api-time on its own (`minecraft-link-row.component.spec.ts`);
