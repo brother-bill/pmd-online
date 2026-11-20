@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_LIGHTS, CAMP_LIGHT_POOL_MAX } from '../../config/camp-3d-lights.config';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { GRAPHICS } from '../../../../shared/config/graphics.config';
 import { graphicsPreset, withGraphicsControl, type GraphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { campFireAlive } from './camp-3d-fire';
@@ -190,6 +191,25 @@ describe('Camp3dLights — a burning piece gives its light once', () => {
 });
 
 describe('Camp3dLights — the glow tiers', () => {
+    it('keeps every pool under the campfire\'s own glow, at the flicker\'s high, at night', () => {
+        // Operator screenshots 2026-11-19: three lanterns' pools were far
+        // brighter than anything else in the night scene.
+        const peak = CAMP_3D_LIGHTS.glow.glowAlpha * (1 + BALANCE.furnitureLight3d.flickerAmount);
+        expect(peak).toBeLessThan(CAMP_3D.fire.glow.opacity);
+        const lights = new Camp3dLights();
+        lights.applyGraphics(GRAPHICS.presets.software);
+        lights.setSources([lamp('lantern', 0, { light: { color: 0xffffff, intensity: 0.9, distance: 2, decay: 1, lift: 0.35, flicker: true } })]);
+        lights.setTime(campTimeBlend('night'));
+        for (let ms = 0; ms < 4000; ms += 97) {
+            lights.step(ms, false, { x: 0, z: 0 });
+            const colour = new THREE.Color();
+            lights.glowMesh.getColorAt(0, colour);
+            // A white lamp's instance colour is its level: never past the fire's glow.
+            expect(Math.max(colour.r, colour.g, colour.b)).toBeLessThan(CAMP_3D.fire.glow.opacity);
+        }
+        lights.dispose();
+    });
+
     it('lays a ROUND pool, never a square: the alpha map\'s green, the channel three reads, is clear along every edge', () => {
         // Operator screenshots 2026-11-19: the Forest campfire's glow on the
         // software preset drew as a straight-edged gold quad over the yard,
