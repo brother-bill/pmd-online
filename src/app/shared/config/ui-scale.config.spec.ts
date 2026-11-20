@@ -991,20 +991,23 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             /\.menu-overlay\.dock-above \.dock\s*\{[^}]*max-width:\s*(\d+)px/,
             'dock max-width',
         ),
+        // The QUESTION box: the 9-slice and its padding are this dock's own
+        // (the main menu's caption is a HUD panel since 2026-11-20, read
+        // in its own test below).
         descriptionBorder: number1(
             MENU_SCSS,
-            /\n\.menu-overlay-description\s*\{[^}]*border:\s*(\d+)px solid transparent/,
-            'description border',
+            /\.dock-above \.menu-overlay-description\s*\{[^}]*border:\s*(\d+)px solid transparent/,
+            'question border',
         ),
         descriptionPadY: number1(
             MENU_SCSS,
-            /\n\.menu-overlay-description\s*\{[^}]*padding:\s*(\d+)px \d+px/,
-            'description padding',
+            /\.dock-above \.menu-overlay-description\s*\{[^}]*padding:\s*(\d+)px \d+px/,
+            'question padding',
         ),
         descriptionPadX: number1(
             MENU_SCSS,
-            /\n\.menu-overlay-description\s*\{[^}]*padding:\s*\d+px (\d+)px/,
-            'description horizontal padding',
+            /\.dock-above \.menu-overlay-description\s*\{[^}]*padding:\s*\d+px (\d+)px/,
+            'question horizontal padding',
         ),
         questionFont: number1(
             MENU_SCSS,
@@ -1382,6 +1385,29 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
                 /\n\.menu-overlay-description\s*\{[^}]*font-size:\s*calc\((\d+)px \* var\(--ui-font-scale/,
                 'description font size',
             ) * UI_DESIGN_FONT_SCALE;
+        // The caption's frame: the HUD panel's line (its width out of
+        // styles.scss) and the caption's own padding.
+        const caption = {
+            border: number1(
+                read('src/styles.scss'),
+                /--hud-panel-border:\s*(\d+)px solid/,
+                'HUD panel border width',
+            ),
+            padY: number1(
+                MENU_SCSS,
+                /\n\.menu-overlay-description\s*\{[^}]*padding:\s*(\d+)px \d+px/,
+                'caption padding',
+            ),
+            padX: number1(
+                MENU_SCSS,
+                /\n\.menu-overlay-description\s*\{[^}]*padding:\s*\d+px (\d+)px/,
+                'caption horizontal padding',
+            ),
+        };
+        expect(
+            MENU_SCSS,
+            'the caption draws the HUD border the width above is read from',
+        ).toMatch(/\n\.menu-overlay-description\s*\{[^}]*border:\s*var\(--hud-panel-border\);/);
 
         // The four options and the caption each one puts in the description
         // panel, from the scene that opens the menu.
@@ -1397,17 +1423,17 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
         const column = box.height - padTop - padBottom;
         const textWidth =
             descriptionWidthFraction * (box.width - 2 * dock.overlayPadX) -
-            2 * dock.descriptionBorder -
-            2 * dock.descriptionPadX;
+            2 * caption.border -
+            2 * caption.padX;
 
-        for (const caption of descriptions) {
+        for (const line of descriptions) {
             const description =
-                2 * dock.descriptionBorder +
-                2 * dock.descriptionPadY +
-                wrappedLines(caption, descriptionFontPx, textWidth) * lineBox(descriptionFontPx, caption);
+                2 * caption.border +
+                2 * caption.padY +
+                wrappedLines(line, descriptionFontPx, textWidth) * lineBox(descriptionFontPx, line);
             const region = column - description - gap;
             const why =
-                `"${caption.slice(0, 24)}": region ${region.toFixed(1)} design px for a ` +
+                `"${line.slice(0, 24)}": region ${region.toFixed(1)} design px for a ` +
                 `${row.toFixed(1)}px row (list ${list.toFixed(1)}, column ${column.toFixed(1)})`;
             // Every option can be scrolled WHOLLY into the painted region —
             // what the probe's focus walk asserts per row in the browser.

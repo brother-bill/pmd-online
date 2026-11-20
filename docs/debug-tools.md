@@ -51,6 +51,21 @@ address (`https://pmd-online.com/?dev`), then the same ways in. The main
 menu's row is decided when the menu is built, so if the admin grant lands
 after that, use F3 or the town menu's row.
 
+The flag is the one the page loaded with, and it lasts the page
+(`DebugToolsService.flagGiven`, owner report 2026-11-20): a router
+navigation or anything else that rewrites the address bar without it keeps
+the gate open, and signing in after a `?dev` load asks for the grant then.
+A reload without it is a page without it. A flag put on the address bar
+with `history.replaceState` after boot (the e2e specs about the hub do) is
+read live, so it shuts again when taken off.
+
+If the hub still will not open for an admin, open the browser console: a
+refused or unanswered `GET /admin/rbac/me` is one `[dev-tools]` warning
+naming why, and nothing on screen. `403 admin_origin_not_allowed` is
+api-time's admin origin check (`ADMIN_ORIGIN_CHECK=enforce` admits only
+`ADMIN_ORIGINS`, the admin console's host), which refuses every cookie
+`/admin` request from pmd-online.com, this one included.
+
 Inside the hub the d-pad or the arrow keys walk the controls, A / Enter /
 Space press one, and B / Escape / F3 close it. While it is up the walker and
 the menus underneath stay still, and it is drawn over every other piece of

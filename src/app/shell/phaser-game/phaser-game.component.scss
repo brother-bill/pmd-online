@@ -10,6 +10,11 @@
 
 #game-container {
     position: relative;
+    /* The game's own clear colour (`backgroundColor` in the Phaser config):
+       a frame in which the canvas is hidden (a 3D view gone, Phaser's next
+       draw not in yet, `PhaserLoopPark`) reads as the black of a fade, never
+       as the page's grey. */
+    background-color: #000;
     aspect-ratio: 16 / 9;
     width: auto;
     height: auto;

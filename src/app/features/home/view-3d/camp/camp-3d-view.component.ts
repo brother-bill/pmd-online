@@ -317,7 +317,6 @@ export class Camp3dViewComponent {
     private readonly shadeLook = new ScreenShade();
     private readonly park = new PhaserLoopPark();
     private readonly autoRun = new GraphicsAutoRun(this.graphics, step => this.onAutoStepDown(step));
-    private restoreCanvas = (): void => undefined;
     private scene: Camp3dScene | null = null;
     /** The camp's ground, once loaded: where the director's camera centre lands. */
     private field: CampHeightfield | null = null;
@@ -588,15 +587,9 @@ export class Camp3dViewComponent {
         this.walk.holdFirstFrame(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs);
         // Phaser steps headless (the walker, the ghosts and the prompt keep
         // living) behind a hidden canvas: two WebGL renderers drawing every
-        // frame is what a phone cannot afford.
-        const game = this.scenes.getCurrentScene()?.game;
-        this.park.simulate(game);
-        const phaserCanvas = game?.canvas;
-        if (phaserCanvas) {
-            const visibility = phaserCanvas.style.visibility;
-            phaserCanvas.style.visibility = 'hidden';
-            this.restoreCanvas = () => { phaserCanvas.style.visibility = visibility; };
-        }
+        // frame is what a phone cannot afford. The park shows the canvas
+        // again on Phaser's first drawn frame, never the stale one.
+        this.park.simulate(this.scenes.getCurrentScene()?.game, { hideCanvas: true });
         this.fit(canvas);
         this.lastStepMs = performance.now();
         scene.start();
@@ -782,8 +775,6 @@ export class Camp3dViewComponent {
 
     private releasePhaser(): void {
         this.park.wake();
-        this.restoreCanvas();
-        this.restoreCanvas = () => undefined;
     }
 
     private fit(canvas: HTMLCanvasElement): void {

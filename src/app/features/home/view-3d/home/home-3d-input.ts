@@ -151,6 +151,184 @@ interface Tracked {
     y: number;
     /** A Free drag (`Home3dPointerIntents.press`): its release places, and a second finger disarms it. */
     armed: boolean;
+    /** It has been further than the slop from where it went down, whether or not it came back. */
+    strayed: boolean;
+}
+
+/** The parts of a pointer event `Home3dPointerGestures` reads. */
+export interface Home3dGesturePointer {
+    readonly pointerId: number;
+    readonly pointerType: string;
+    readonly clientX: number;
+    readonly clientY: number;
+    /** The button pressed (0 primary, 2 secondary); a touch reads 0. Absent reads as primary. */
+    readonly button?: number;
+    /** The buttons held during a move; absent reads as none. */
+    readonly buttons?: number;
+}
+
+/** What a gesture does to a camera: the room slides and zooms, the camp only zooms. */
+export interface Home3dGestureCamera {
+    /** A right drag's, or two fingers' midpoint's, travel along x in CSS px (right = the stage moves right). */
+    slide(dxPx: number): void;
+    /** Two fingers' span went from `before` to `after` CSS px, both above 0. */
+    pinch(before: number, after: number): void;
+}
+
+export interface Home3dPointerGesturesOptions {
+    /** How far a press may end from where it went down and still be a tap, CSS px. */
+    readonly tapSlopPx: number;
+    /**
+     * A press that ever went past the slop is no tap, even let go back where
+     * it began (the camp). False, the room's rule: only the release point counts.
+     */
+    readonly strayEndsTap?: boolean;
+}
+
+/**
+ * The pointer matrix the 3D views share (the room's `Home3dControls`, the
+ * camp's `Camp3dControls`), with no DOM and no camera of its own: it tells
+ * `intents` what a pointer meant and `camera` what a gesture did.
+ *
+ * - A mouse or pen moving with no button down hovers; one moving with the
+ *   primary held hovers too, unless it armed a drag. Leaving the canvas is
+ *   `leave`.
+ * - A primary press (one finger, or a mouse or pen's primary button) is
+ *   offered to `press`; when that arms a drag, the pointer drags and its
+ *   release drops, moved or not. Only the first pointer down arms.
+ * - Otherwise a primary release within the slop is a tap, unless a gesture
+ *   happened while it was down: a second finger, a right press, or a
+ *   cancel with another pointer still down. A gesture also disarms a drag,
+ *   so a pinch never places.
+ * - A right drag slides; two fingers slide by their midpoint's travel and
+ *   pinch by their span. One finger moving does nothing.
+ * - Any other button is not tracked at all.
+ */
+export class Home3dPointerGestures {
+    private readonly pointers = new Map<number, Tracked>();
+    /** A two-finger gesture (or a right drag) happened: nothing in it may end as a tap. */
+    private gestured = false;
+    private midX = 0;
+    private span = 0;
+
+    constructor(
+        private readonly intents: Home3dPointerIntents,
+        private readonly camera: Home3dGestureCamera,
+        private readonly options: Home3dPointerGesturesOptions,
+    ) {}
+
+    /** Focus left the window: no gesture is half-done. */
+    release(): void {
+        this.pointers.clear();
+        this.gestured = false;
+    }
+
+    down(event: Home3dGesturePointer): void {
+        const touch = event.pointerType === 'touch';
+        const pressed = event.button ?? 0;
+        if (!touch && pressed !== 0 && pressed !== 2) return;
+        const button = touch ? 0 : pressed;
+        const first = this.pointers.size === 0;
+        const tracked: Tracked = {
+            type: event.pointerType,
+            button,
+            startX: event.clientX,
+            startY: event.clientY,
+            x: event.clientX,
+            y: event.clientY,
+            armed: false,
+            strayed: false,
+        };
+        this.pointers.set(event.pointerId, tracked);
+        if (this.touches().length >= 2 || button === 2) this.gestured = true;
+        if (this.gestured) this.disarm();
+        else if (first && button === 0) tracked.armed = this.intents.press?.(event.clientX, event.clientY) ?? false;
+        this.measure();
+    }
+
+    move(event: Home3dGesturePointer): void {
+        const tracked = this.pointers.get(event.pointerId);
+        if (!tracked) {
+            // A mouse or pen moving with nothing pressed: the preview.
+            if (event.pointerType !== 'touch' && (event.buttons ?? 0) === 0 && this.pointers.size === 0) {
+                this.intents.hover(event.clientX, event.clientY);
+            }
+            return;
+        }
+        // Only x is read: the stage slides sideways, and nothing tilts.
+        const dx = event.clientX - tracked.x;
+        tracked.x = event.clientX;
+        tracked.y = event.clientY;
+        if (!tracked.strayed && this.beyondSlop(tracked, event)) tracked.strayed = true;
+
+        if (tracked.armed) {
+            this.intents.drag?.(event.clientX, event.clientY);
+            return;
+        }
+        if (tracked.type !== 'touch') {
+            if (tracked.button === 2) this.camera.slide(dx);
+            else this.intents.hover(event.clientX, event.clientY);
+            return;
+        }
+        const touches = this.touches();
+        if (touches.length < 2) return;
+        // Two fingers: the midpoint's travel along x slides, the span's
+        // change pinches. Up and down do nothing: nothing tilts the camera.
+        const prevMidX = this.midX;
+        const prevSpan = this.span;
+        this.measure();
+        this.camera.slide(this.midX - prevMidX);
+        if (prevSpan > 0 && this.span > 0) this.camera.pinch(prevSpan, this.span);
+    }
+
+    up(event: Pick<Home3dGesturePointer, 'pointerId' | 'clientX' | 'clientY'>): void {
+        const tracked = this.pointers.get(event.pointerId);
+        if (!tracked) return;
+        this.pointers.delete(event.pointerId);
+        const strayed = (this.options.strayEndsTap ?? false) && tracked.strayed;
+        const still = !strayed && !this.beyondSlop(tracked, event);
+        if (tracked.armed) this.intents.drop?.(event.clientX, event.clientY);
+        else if (still && tracked.button === 0 && !this.gestured) this.intents.tap(event.clientX, event.clientY);
+        if (this.pointers.size === 0) this.gestured = false;
+        this.measure();
+    }
+
+    /** A mouse or pen went off the canvas: whatever it pointed at, it no longer does. */
+    leave(event: Pick<Home3dGesturePointer, 'pointerType'>): void {
+        if (event.pointerType !== 'touch') this.intents.leave?.();
+    }
+
+    /** The browser took the pointer (a scroll, a lost capture): no tap comes of it. */
+    cancel(pointerId: number): void {
+        if (!this.pointers.delete(pointerId)) return;
+        if (this.pointers.size === 0) this.gestured = false;
+        else this.gestured = true;
+        this.measure();
+    }
+
+    private beyondSlop(tracked: Tracked, at: Pick<Home3dGesturePointer, 'clientX' | 'clientY'>): boolean {
+        return Math.hypot(at.clientX - tracked.startX, at.clientY - tracked.startY) > this.options.tapSlopPx;
+    }
+
+    /** A gesture began over a Free drag: its release places nothing. */
+    private disarm(): void {
+        for (const pointer of this.pointers.values()) pointer.armed = false;
+    }
+
+    private touches(): Tracked[] {
+        return [...this.pointers.values()].filter(pointer => pointer.type === 'touch');
+    }
+
+    private measure(): void {
+        const touches = this.touches();
+        if (touches.length < 2) {
+            this.span = 0;
+            return;
+        }
+        const [a, b] = touches;
+        this.midX = (a.x + b.x) / 2;
+        this.span = Math.hypot(a.x - b.x, a.y - b.y);
+    }
 }
 
 /** The physical key, which no modifier changes; a synthetic event with no `code` falls back to its key. */
@@ -209,11 +387,7 @@ export interface Home3dControlsOptions {
  *   leader. Zoom and recentre stay.
  */
 export class Home3dControls {
-    private readonly pointers = new Map<number, Tracked>();
-    /** A two-finger gesture (or a right drag) happened: nothing in it may end as a tap. */
-    private gestured = false;
-    private midX = 0;
-    private span = 0;
+    private readonly gestures: Home3dPointerGestures;
     /**
      * Held camera keys, by the physical key that holds them (`heldKey`) — its
      * release ends it, whatever the modifiers did meanwhile. Not by
@@ -230,11 +404,21 @@ export class Home3dControls {
 
     constructor(
         private readonly camera: Home3dCameraTarget,
-        private readonly intents: Home3dPointerIntents,
+        intents: Home3dPointerIntents,
         private readonly routes: Home3dCameraRoutes,
         options: Home3dControlsOptions = {},
     ) {
         this.walk = options.walk ?? false;
+        this.gestures = new Home3dPointerGestures(
+            intents,
+            {
+                slide: dxPx => this.slide(dxPx),
+                // A fraction of the distance, so a pinch feels alike near and
+                // far; spreading two fingers brings the camera in, as on every map app.
+                pinch: (before, after) => this.camera.zoom(this.camera.goal.dist * (before / after - 1)),
+            },
+            { tapSlopPx: INPUT.tapSlopPx },
+        );
     }
 
     // ─── keys ───
@@ -261,8 +445,7 @@ export class Home3dControls {
     /** Focus left the window: nothing is held, no gesture is half-done. */
     release(): void {
         this.held.clear();
-        this.pointers.clear();
-        this.gestured = false;
+        this.gestures.release();
     }
 
     // ─── buttons ───
@@ -303,87 +486,28 @@ export class Home3dControls {
         this.recentreWas = recentre;
     }
 
-    // ─── pointers ───
+    // ─── pointers (`Home3dPointerGestures`) ───
 
     pointerDown(event: Home3dPointer): void {
-        const touch = event.pointerType === 'touch';
-        if (!touch && event.button !== 0 && event.button !== 2) return;
-        const button = touch ? 0 : event.button;
-        const first = this.pointers.size === 0;
-        const tracked: Tracked = {
-            type: event.pointerType,
-            button,
-            startX: event.clientX,
-            startY: event.clientY,
-            x: event.clientX,
-            y: event.clientY,
-            armed: false,
-        };
-        this.pointers.set(event.pointerId, tracked);
-        if (this.touches().length >= 2 || button === 2) this.gestured = true;
-        if (this.gestured) this.disarm();
-        else if (first && button === 0) tracked.armed = this.intents.press?.(event.clientX, event.clientY) ?? false;
-        this.measure();
+        this.gestures.down(event);
     }
 
     pointerMove(event: Home3dPointer): void {
-        const tracked = this.pointers.get(event.pointerId);
-        if (!tracked) {
-            // A mouse or pen moving with nothing pressed: the preview.
-            if (event.pointerType !== 'touch' && event.buttons === 0 && this.pointers.size === 0) {
-                this.intents.hover(event.clientX, event.clientY);
-            }
-            return;
-        }
-        // Only x is read: the stage slides sideways, and nothing tilts.
-        const dx = event.clientX - tracked.x;
-        tracked.x = event.clientX;
-        tracked.y = event.clientY;
-
-        if (tracked.armed) {
-            this.intents.drag?.(event.clientX, event.clientY);
-            return;
-        }
-        if (tracked.type !== 'touch') {
-            if (tracked.button === 2) this.slide(dx);
-            else this.intents.hover(event.clientX, event.clientY);
-            return;
-        }
-        const touches = this.touches();
-        if (touches.length < 2) return;
-        // Two fingers: the midpoint's travel along x slides the stage, the
-        // span's change zooms (spreading them brings the camera in, as on
-        // every map app). Up and down do nothing: nothing turns the camera.
-        const prevMidX = this.midX;
-        const prevSpan = this.span;
-        this.measure();
-        this.slide(this.midX - prevMidX);
-        // A fraction of the distance, so a pinch feels alike near and far.
-        if (prevSpan > 0 && this.span > 0) this.camera.zoom(this.camera.goal.dist * (prevSpan / this.span - 1));
+        this.gestures.move(event);
     }
 
     pointerUp(event: Home3dPointer): void {
-        const tracked = this.pointers.get(event.pointerId);
-        if (!tracked) return;
-        this.pointers.delete(event.pointerId);
-        const still = Math.hypot(event.clientX - tracked.startX, event.clientY - tracked.startY) <= INPUT.tapSlopPx;
-        if (tracked.armed) this.intents.drop?.(event.clientX, event.clientY);
-        else if (still && tracked.button === 0 && !this.gestured) this.intents.tap(event.clientX, event.clientY);
-        if (this.pointers.size === 0) this.gestured = false;
-        this.measure();
+        this.gestures.up(event);
     }
 
     /** A mouse or pen went off the canvas: whatever it pointed at, it no longer does. */
     pointerLeave(event: Pick<Home3dPointer, 'pointerType'>): void {
-        if (event.pointerType !== 'touch') this.intents.leave?.();
+        this.gestures.leave(event);
     }
 
     /** The browser took the pointer (a scroll, a lost capture): no tap comes of it. */
     pointerCancel(pointerId: number): void {
-        if (!this.pointers.delete(pointerId)) return;
-        if (this.pointers.size === 0) this.gestured = false;
-        else this.gestured = true;
-        this.measure();
+        this.gestures.cancel(pointerId);
     }
 
     /** Wheel pixels (down = away). */
@@ -394,26 +518,6 @@ export class Home3dControls {
     /** A drag along x: the stage slides in the editor; walk mode follows its leader instead. */
     private slide(dxPx: number): void {
         if (!this.walk) this.camera.slide(dxPx);
-    }
-
-    /** A gesture began over a Free drag: its release places nothing. */
-    private disarm(): void {
-        for (const pointer of this.pointers.values()) pointer.armed = false;
-    }
-
-    private touches(): Tracked[] {
-        return [...this.pointers.values()].filter(pointer => pointer.type === 'touch');
-    }
-
-    private measure(): void {
-        const touches = this.touches();
-        if (touches.length < 2) {
-            this.span = 0;
-            return;
-        }
-        const [a, b] = touches;
-        this.midX = (a.x + b.x) / 2;
-        this.span = Math.hypot(a.x - b.x, a.y - b.y);
     }
 }
 
