@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { SCENERY_FOOTPRINT, type CampSceneryPiece, type SceneryBox, type SceneryRank } from '../../config/camp-scenery.config';
 import { MODEL_REGISTRY, sceneryModelId, type ModelId, type SceneryKind } from '../../../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
@@ -178,6 +179,12 @@ interface KindDraw {
     model: THREE.Object3D | null;
     /** One a mesh of the model, each with that mesh's matrix in the model. */
     meshes: { readonly mesh: THREE.InstancedMesh; readonly local: THREE.Matrix4 }[];
+    /**
+     * The same meshes drawn see-through, for the pieces the editor's
+     * cursor is behind (`setSeeThrough`): made the first time one of the
+     * kind fades, in copies of the model's materials, and never before.
+     */
+    faded: { readonly mesh: THREE.InstancedMesh; readonly local: THREE.Matrix4 }[] | null;
     /** A setting has shown one of its pieces, so its model was asked for. */
     asked: boolean;
 }
@@ -195,6 +202,8 @@ export class CampScenery {
     private readonly kinds = new Map<SceneryKind, KindDraw>();
     /** The pieces a setting shows now, by id. */
     private readonly shown = new Set<string>();
+    /** The pieces drawn see-through now (`setSeeThrough`), by id. */
+    private readonly seeThrough = new Set<string>();
     private disposed = false;
 
     constructor(
@@ -209,7 +218,7 @@ export class CampScenery {
             if (!draw) {
                 const group = new THREE.Group();
                 group.name = `camp-3d-scenery:${p.kind}`;
-                draw = { slot: p.slot, pieces: [], group, model: null, meshes: [], asked: false };
+                draw = { slot: p.slot, pieces: [], group, model: null, meshes: [], faded: null, asked: false };
                 this.kinds.set(p.kind, draw);
                 this.group.add(group);
             }
@@ -241,6 +250,40 @@ export class CampScenery {
         return this.shownStanding().map(p => ({ x: p.x, z: p.z, r: Math.max(p.hx, p.hz), y0: p.y, y1: p.y + p.height }));
     }
 
+    /** Each shown piece whose model stands: what the editor's sight lines are tested against (`Camp3dEditor`). */
+    standingPieces(): readonly SceneryPlacement[] {
+        return this.shownStanding();
+    }
+
+    /**
+     * Draw exactly these pieces, by id, see-through
+     * (`HOME_3D.seeThrough.opacity`) and every other one opaque: the
+     * scenery between the lens and the editor's cursor (doc 77 §2.5). A
+     * kind none of whose pieces ever faded has no see-through meshes at all.
+     */
+    setSeeThrough(ids: ReadonlySet<string>): void {
+        if (this.disposed) return;
+        const changed = new Set<SceneryKind>();
+        for (const p of this.placements) if (this.seeThrough.has(p.id) !== ids.has(p.id)) changed.add(p.kind);
+        if (changed.size === 0) return;
+        this.seeThrough.clear();
+        for (const p of this.placements) if (ids.has(p.id)) this.seeThrough.add(p.id);
+        for (const kind of changed) {
+            const draw = this.kinds.get(kind);
+            if (draw) this.place(draw);
+        }
+    }
+
+    /** The pieces drawn see-through now, by id: for a spec and the probe. */
+    seenThrough(): string[] {
+        return this.placements.filter(p => this.seeThrough.has(p.id) && this.shown.has(p.id)).map(p => p.id);
+    }
+
+    /** The see-through meshes: blended, so GTAO's normal pass must not see them. */
+    hiddenFromAo(): readonly THREE.Object3D[] {
+        return [...this.kinds.values()].flatMap(draw => (draw.faded ?? []).map(entry => entry.mesh));
+    }
+
     /** The models standing, one a kind: what the library must not free (`releaseUnused`). */
     modelObjects(): readonly THREE.Object3D[] {
         return [...this.kinds.values()].flatMap(draw => (draw.model ? [draw.model] : []));
@@ -269,33 +312,45 @@ export class CampScenery {
         this.group.removeFromParent();
         for (const draw of this.kinds.values()) {
             for (const { mesh } of draw.meshes) mesh.dispose();
+            freeFaded(draw);
             draw.group.clear();
             draw.meshes = [];
             draw.model = null;
         }
         this.kinds.clear();
         this.shown.clear();
+        this.seeThrough.clear();
     }
 
     private shownStanding(): SceneryPlacement[] {
         return this.placements.filter(p => this.shown.has(p.id) && this.kinds.get(p.kind)?.model);
     }
 
-    /** Write each shown piece of a kind into its instances: the piece's place, turn and scale over the mesh's own. */
+    /**
+     * Write each shown piece of a kind into its instances: the piece's
+     * place, turn and scale over the mesh's own; a see-through one into the
+     * kind's see-through meshes instead (`setSeeThrough`).
+     */
     private place(draw: KindDraw): void {
+        const fades = draw.meshes.length > 0 && draw.pieces.some(p => this.shown.has(p.id) && this.seeThrough.has(p.id));
+        const faded = fades ? (draw.faded ??= fadedMeshes(draw)) : draw.faded;
         let n = 0;
+        let f = 0;
         for (const p of draw.pieces) {
             if (!this.shown.has(p.id)) continue;
             pieceTurn.setFromAxisAngle(UP, p.yaw);
             pieceMatrix.compose(piecePosition.set(p.x, p.y, p.z), pieceTurn, pieceScale.setScalar(p.scale));
-            for (const { mesh, local } of draw.meshes) mesh.setMatrixAt(n, instanceMatrix.multiplyMatrices(pieceMatrix, local));
-            n++;
+            const through = faded !== null && this.seeThrough.has(p.id);
+            const index = through ? f++ : n++;
+            for (const { mesh, local } of through ? faded : draw.meshes) mesh.setMatrixAt(index, instanceMatrix.multiplyMatrices(pieceMatrix, local));
         }
-        for (const { mesh } of draw.meshes) {
-            mesh.count = n;
-            mesh.visible = n > 0;
-            mesh.instanceMatrix.needsUpdate = true;
-            if (n > 0) mesh.computeBoundingSphere();
+        for (const [meshes, count] of [[draw.meshes, n], [faded ?? [], f]] as const) {
+            for (const { mesh } of meshes) {
+                mesh.count = count;
+                mesh.visible = count > 0;
+                mesh.instanceMatrix.needsUpdate = true;
+                if (count > 0) mesh.computeBoundingSphere();
+            }
         }
     }
 
@@ -321,6 +376,8 @@ export class CampScenery {
                     meshes.push({ mesh, local: root.clone().multiply(source.matrixWorld) });
                 });
                 for (const { mesh } of draw.meshes) mesh.dispose();
+                // A new file: its see-through copies are made again when a piece next fades.
+                freeFaded(draw);
                 draw.group.clear();
                 for (const { mesh } of meshes) draw.group.add(mesh);
                 draw.meshes = meshes;
@@ -331,4 +388,43 @@ export class CampScenery {
             () => undefined,
         );
     }
+}
+
+/**
+ * A kind's see-through meshes: each of its meshes again, on the library's
+ * geometry, in a copy of its material drawn at `HOME_3D.seeThrough.opacity`
+ * with its cut scaled to match (the room's see-through rule), casting
+ * nothing. Added to the kind's group, drawing nothing until `place` gives
+ * them a piece.
+ */
+function fadedMeshes(draw: KindDraw): NonNullable<KindDraw['faded']> {
+    const opacity = HOME_3D.seeThrough.opacity;
+    const copy = (material: THREE.Material): THREE.Material => {
+        const own = material.clone();
+        own.transparent = true;
+        own.opacity = material.opacity * opacity;
+        own.alphaTest = material.alphaTest * opacity;
+        own.depthWrite = false;
+        own.alphaToCoverage = false;
+        return own;
+    };
+    return draw.meshes.map(({ mesh, local }) => {
+        const material = Array.isArray(mesh.material) ? mesh.material.map(copy) : copy(mesh.material);
+        const faded = new THREE.InstancedMesh(mesh.geometry, material, draw.pieces.length);
+        faded.name = `${mesh.name}:see-through`;
+        faded.count = 0;
+        faded.visible = false;
+        draw.group.add(faded);
+        return { mesh: faded, local };
+    });
+}
+
+/** Free a kind's see-through meshes and their material copies; the geometry is the library's. */
+function freeFaded(draw: KindDraw): void {
+    for (const { mesh } of draw.faded ?? []) {
+        for (const material of [mesh.material].flat()) material.dispose();
+        mesh.removeFromParent();
+        mesh.dispose();
+    }
+    draw.faded = null;
 }
