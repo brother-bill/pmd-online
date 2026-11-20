@@ -639,6 +639,23 @@ The lanterns go out on the water. Music: the calmest night track from Act
 
 The descent opens **the next game day** (the proposed wait, §16.3).
 
+**Staged** (2026-11-20, `act4-festival-cutscene.ts`, on A2-4b's set): a dip
+to black, and the hero and the Partner stand on the pier. Every remembered
+choice is someone on the bank, on A2-4b's proven marks: Bidoof with the gang
+(Sableye, Zangoose, Nib floating over them) when `bidoof-savings` was
+answered, Tyranitar, the Kecleon brothers (one lantern between them after the
+dinner, two that drift into each other without it), Latias and Latios when
+`latias-home` was (two lanterns tied, or one carried), Ogerpon, and Ampharos
+at the water's edge. Each lantern the narrator describes is set on the water
+below its owner as the line plays (`setLanterns`); Whiscash is his own keeper
+at the pier's end, turned and emoted over, his M lantern off the pier's end.
+Celebi, when met, giggles from nowhere and then shows in the air at the far
+edge. The Partner's blank lantern for Jirachi and then the full one go in off
+the pier's end, the full one lit brightest (`bright`). For the oath the cast
+turns to the pond and a glyph runs along the row. Nobody walks; reduced
+motion drops the dip, pans and hops, and sets every lantern lit at rest. The
+choral oath box stays out of scope (§15 item 20).
+
 **A4-4b, "The walk to the gate"** (E, trimmable, the square, the next
 morning; beat `act4.walk`). Doc 13's "the whole town walks the team to the
 gate", and doc 68 §1.2's "the town walking down to the well". The town

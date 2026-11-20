@@ -20,6 +20,14 @@ import {
     playLanternFestival,
 } from './act2-festival-cutscene';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
+import {
+    ACT4_FESTIVAL_BANK,
+    ACT4_FESTIVAL_FLOATERS,
+    ACT4_FESTIVAL_MARKS,
+    act4FestivalBank,
+    playAct4Festival,
+    type Act4FestivalMemory,
+} from './act4-festival-cutscene';
 
 /**
  * Every Landing story cast keeps to the Landing's ground, as the square's
@@ -30,8 +38,10 @@ import type { Act2LandingContext } from './act2-landing-cutscenes';
  * fixture `district-station-reach.spec.ts` floods) plus the dock's crate
  * and barrel the scene stands up (`LANDING_POIS`).
  *
- * One scene stages a cast here: A2-4b, the Lantern Festival
- * (`act2-festival-cutscene.ts`). Nobody in it walks. The crowd, the hero and
+ * Two scenes stage a cast here: A2-4b, the Lantern Festival
+ * (`act2-festival-cutscene.ts`), and A4-4a, the second one
+ * (`act4-festival-cutscene.ts`, registered by its `stage-audit` marker),
+ * whose bank stands on A2-4b's marks. Nobody in either walks. The crowd, the hero and
  * the Partner are walkers set down on the bank and the pier (`footing:
  * 'ground'`), so each must stand where the player could walk, near the mark
  * the scene gave it (a mark in the sea would be moved, silently, to the
@@ -91,6 +101,26 @@ async function festivalRun(player: MapPoint, celebiMet: boolean): Promise<Staged
     const ground = stageGround({ width: FIXTURE.mapWidth, height: FIXTURE.mapHeight, colliders: COLLIDERS, home: player });
     return stageRun(ground, parts => playLanternFestival(festivalContext(parts, player), { celebiMet }));
 }
+
+/** A save that made every choice A4-4a reads, so its whole bank stands. */
+const FULL_MEMORY: Act4FestivalMemory = {
+    savings: 'refuse',
+    kecleonDinner: true,
+    latias: 'stay',
+    celebiMet: true,
+    lantern: 'song',
+    ribbon: true,
+};
+
+async function act4Run(player: MapPoint, memory: Act4FestivalMemory = FULL_MEMORY): Promise<StagedCast[]> {
+    const ground = stageGround({ width: FIXTURE.mapWidth, height: FIXTURE.mapHeight, colliders: COLLIDERS, home: player });
+    return stageRun(ground, parts => playAct4Festival(festivalContext(parts, player), memory));
+}
+
+const act4MarkOf = (id: keyof typeof ACT4_FESTIVAL_MARKS): StagePoint => ({
+    x: POND.x + ACT4_FESTIVAL_MARKS[id].x,
+    y: POND.y + ACT4_FESTIVAL_MARKS[id].y,
+});
 
 describe('Landing scenes keep to the ground', () => {
     it('stands every arrival point on the ground the flood reaches', () => {
@@ -157,6 +187,46 @@ describe('Landing scenes keep to the ground', () => {
             const [a, b] = wave.bubbles.map(id => markOf(id));
             expect(Math.abs(a.x - b.x), wave.bubbles.join(' + ')).toBeGreaterThanOrEqual(140);
         }
+    });
+
+    it('A4-4a the second festival: every remembered choice on the bank, the pair on the pier, nobody walking, from every arrival', async () => {
+        const problems: string[] = [];
+        for (const arrival of ARRIVALS) {
+            const cast = await act4Run(arrival);
+            expect(cast.map(actor => actor.species).sort(), `player at ${fmt(arrival)}`).toEqual(
+                [
+                    ...act4FestivalBank(FULL_MEMORY).map(id => ACT4_FESTIVAL_BANK[id].species),
+                    'Celebi',
+                    HERO.species,
+                    PARTNER.species,
+                ].sort(),
+            );
+            for (const actor of cast) expect(actor.walks, `${actor.species} walked`).toEqual([]);
+            problems.push(...faults(grid, cast).map(line => `player at ${fmt(arrival)}: ${line}`));
+        }
+        expect(problems).toEqual([]);
+    });
+
+    it('A4-4a sets every walker down on its own mark (ground already), and Nib and Celebi in the air', async () => {
+        const cast = await act4Run(ARRIVALS[0]);
+        const at = (point: StagePoint) => cast.find(actor => Math.hypot(actor.spawn.x - point.x, actor.spawn.y - point.y) < 1);
+        for (const id of act4FestivalBank(FULL_MEMORY)) {
+            const asked = act4MarkOf(id);
+            const actor = at(asked);
+            expect(actor?.species, `${id} at ${fmt(asked)}`).toBe(ACT4_FESTIVAL_BANK[id].species);
+            if (ACT4_FESTIVAL_FLOATERS.includes(id)) {
+                expect(actor?.footing, id).toBe('air');
+                continue;
+            }
+            expect(actor?.footing, id).toBe('ground');
+            expect(onGround(grid, asked), `${id}'s mark ${fmt(asked)} is not ground`).toBe(true);
+            // On the bank, north of the sea.
+            expect(asked.y, id).toBeLessThan(WATER_EDGE_Y);
+        }
+        expect(at(act4MarkOf('hero'))?.species).toBe(HERO.species);
+        expect(at(act4MarkOf('partner'))?.species).toBe(PARTNER.species);
+        expect(act4MarkOf('hero').y).toBeGreaterThan(WATER_EDGE_Y);
+        expect(at(act4MarkOf('celebi'))?.footing).toBe('air');
     });
 
     it('stages no Celebi for a team that never met it', async () => {
