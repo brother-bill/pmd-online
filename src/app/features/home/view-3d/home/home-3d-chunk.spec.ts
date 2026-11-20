@@ -39,6 +39,13 @@ const WALK_HOST = join('src', 'app', 'features', 'home', 'ui', 'home-3d', 'home-
  * dialog's dynamic import (`model-viewer-chunk.spec.ts`), and mounts no view.
  */
 const MODEL_VIEWER_STAGE = join('src', 'app', 'features', 'dev-tools', 'lib', 'model-viewer', 'model-viewer-stage.ts');
+/**
+ * Whiscash Pond's lake reads one pure helper of the room's input
+ * (`home3dTriggersFree`, no three.js). The lake is a lazy chunk of its own,
+ * the pond overlay's @defer (`lakeside-chunk.spec.ts`), so it is no door
+ * into the main chunk.
+ */
+const LAKE_VIEW = join('src', 'app', 'features', 'fishing', 'view-3d', 'lakeside-view.component.ts');
 
 const BUNDLE_SCRIPT = String.raw`
 const { createRequire } = require('node:module');
@@ -96,7 +103,10 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
             .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(CAMP_DIR + sep))
             .filter(path => /view-3d\/home\//.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
-        expect(importers.sort()).toEqual([OVERLAY, WALK_HOST, MODEL_VIEWER_STAGE].sort());
+        expect(importers.sort()).toEqual([OVERLAY, WALK_HOST, MODEL_VIEWER_STAGE, LAKE_VIEW].sort());
+        // The lake takes the room's input helpers and nothing else of the room.
+        const lake = readFileSync(join(APP_ROOT, LAKE_VIEW), 'utf-8');
+        expect(lake.match(/view-3d\/home\/[\w-]+/g)).toEqual(['view-3d/home/home-3d-input']);
         for (const site of [OVERLAY, WALK_HOST]) {
             const overlay = readFileSync(join(APP_ROOT, site), 'utf-8');
             // Used in the template only inside the defer block: a second use

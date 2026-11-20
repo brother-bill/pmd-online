@@ -3,7 +3,6 @@ import {
     Component,
     DestroyRef,
     ElementRef,
-    Injector,
     afterNextRender,
     computed,
     effect,
@@ -40,15 +39,32 @@ import { SceneService } from '../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { View3dTouchService } from '../../../core/services/touch-device/view-3d-touch.service';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
+import { View3dCameraToolsComponent } from '../../home/ui/view-3d-hint/view-3d-camera-tools.component';
 import { View3dPinchHintComponent } from '../../home/ui/view-3d-hint/view-3d-pinch-hint.component';
-import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
+import {
+    Camp3dControls,
+    bindCamp3dInput,
+    camp3dCameraCommand,
+    camp3dCameraRoutes,
+    camp3dCameraTools,
+    type Camp3dKeyGate,
+} from '../../home/view-3d/camp/camp-3d-input';
+import { home3dTriggersFree } from '../../home/view-3d/home/home-3d-input';
+import {
+    FISHING_ACTIONS,
+    GLOBAL_ACTIONS,
+    INPUT_ACTIONS,
+    type InputAction,
+} from '../../../shared/config/input-bindings.config';
 import { FISHING_3D } from '../config/fishing-3d.config';
 import type { FishTier } from '../../../shared/config/fishing/fishing.config';
 import { UI_SFX_VOLUME, type UiSfxKey } from '../../../shared/config/ui-sfx.config';
+import { keyName, padButtonName, padNamesJoined } from '../../../shared/lib/controls-labels/controls-labels';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
+import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
-import { bindOrbitInput } from '../../../shared/lib/three/orbit-input';
 import { PhaserLoopPark } from '../../../shared/lib/three/phaser-park';
+import { StageSetCamera } from '../../../shared/lib/three/stage-set-camera';
 import {
     LAKE_ACTION_KEYS,
     LAKE_PHASE_SCENE_KEYS,
@@ -60,10 +76,15 @@ import {
 } from './lake-reel';
 import { lakeCanvasDevicePixels } from './lake-canvas-size';
 import { lakeLightingPhase, lakeNightTarget, lakeTwilightAt } from './lake-time';
-import { LakesideCamera } from './lakeside-camera';
 import { LakesideScene } from './lakeside-scene';
 
-/** The help line under the scene follows the device in the player's hands. */
+/**
+ * The actions whose keys the camera must never take, whatever they are
+ * bound to: the reel's strike, the pond's leave and the report shortcut.
+ */
+const LAKE_RESERVED_KEYS: readonly InputAction[] = [...FISHING_ACTIONS, ...GLOBAL_ACTIONS];
+
+/** The canvas's described-by line follows the device in the player's hands. */
 const CONTROLS_KEYS: Record<InputDevice, string> = {
     keyboard: 'story.fishing.ui.lake.controls.keyboard',
     gamepad: 'story.fishing.ui.lake.controls.gamepad',
@@ -163,25 +184,37 @@ const SCENE_KEYS = {
  * what is happening ("the bobber is floating"); it is a name that changes on
  * phase change, never per frame.
  *
+ * The camera (doc 56 §4, as the camp's): a `StageSetCamera` on
+ * `FISHING_3D.camera`, with a fixed pitch, a few azimuth stops that lean
+ * round the leader, a clamped zoom and the pivot held on the leader. Its
+ * input is the camp's own, `Camp3dControls` over `camp3dCameraRoutes`, so
+ * the player's camera bindings (`CAMP_CAMERA_TURN_*`, `HOME_CAMERA_ZOOM_*`,
+ * `HOME_CAMERA_RECENTRE`) turn, zoom and recentre both views. No drag
+ * orbits; the wheel and a pinch zoom. Every gesture has a named button
+ * twin in the camp's strip (`View3dCameraToolsComponent`, WCAG 2.5.7) at
+ * the top right: the full strip with Recenter labelled on a desktop; on a
+ * touch device the compact one (the turns behind a fold the device
+ * remembers, `View3dTouchService`) and the pinch hint beside it.
+ *
  * Input (F3D-3, doc 44 §1.5) — the app's two input worlds, kept apart:
- * - **The chrome** (Cast, Controls, Recentre — not on a touch device, where
- *   a pinch icon stands in its place until the first pinch — the overlay's
- *   Log / Rods / Leave) is `LibGamepadService`'s through the overlay's input claim: the
+ * - **The chrome** (Cast, the camera strip, the overlay's Log / Rods /
+ *   Leave) is `LibGamepadService`'s through the overlay's input claim: the
  *   d-pad walks focus, A clicks, B leaves.
  * - **The view** polls `activeGamepad()` once a frame and reads only what
- *   the chrome has not bound: the two sticks, the triggers' travel and R3 —
- *   and the strike button, but only while focus is on the lake rather than
- *   on another control, so an A that clicks "Log" does not also cast. On the
+ *   the chrome has not bound: the camera's pad routes (a right-stick flick
+ *   turns, LT/RT zoom while no list pages on them, R3 recentres) — and the
+ *   strike button, but only while focus is on the lake rather than on
+ *   another control, so an A that clicks "Log" does not also cast. On the
  *   action button the poll owns that A, and the bridge's click for the same
- *   press is ignored (`actionClick`). It
- *   reads nothing at all unless the overlay is the surface being driven
- *   (`DialogService.drivesInput`), so a panel or a prompt opened over the
- *   lake does not also swing the camera.
- * - **Keys** reach the view only while the canvas or action button has focus.
- *   The configured strike and camera keys are taken on the window's capture
- *   phase before the overlay's focus navigation. Tab and Esc remain the
- *   overlay's.
- * `LakesideCamera` owns what all of it MEANS; this only forwards events.
+ *   press is ignored (`actionClick`). It reads nothing at all unless the
+ *   overlay is the surface being driven (`DialogService.drivesInput`), so a
+ *   panel or a prompt opened over the lake does not also swing the camera.
+ * - **Keys**: the configured strike (and Enter on the canvas) acts while
+ *   the canvas or the action button has focus, on the window's capture
+ *   phase before the overlay's focus navigation. The camera's keys are
+ *   taken anywhere in the view (`lakeCameraKeyGate`), never one bound to
+ *   the reel, the pond's leave or the report shortcut, and never typed
+ *   text. Tab and Esc remain the overlay's.
  *
  * The reel (F3D-5, doc 44 §2) is one button that follows the line (owner
  * playtest 2026-09-27): **Cast** at rest and after every result, *waiting*
@@ -209,12 +242,12 @@ const SCENE_KEYS = {
  *   the old Easy reel option (`BALANCE.fishReel.calm`), one button held.
  */
 @Component({
-    imports: [LibGameButtonDirective, LibProgressBarComponent, View3dPinchHintComponent],
+    imports: [LibGameButtonDirective, LibProgressBarComponent, View3dCameraToolsComponent, View3dPinchHintComponent],
     selector: 'app-lakeside-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="stage">
+        <div class="stage" [class.touch]="touchDevice()">
             <!-- tabindex 0: the canvas takes focus so F3D-3's keys reach it,
                  and a screen reader can land on the scene to hear its name. -->
             <canvas
@@ -239,53 +272,21 @@ const SCENE_KEYS = {
                     (mousedown)="$event.preventDefault()"
                     (contextmenu)="$event.preventDefault()"></div>
             }
-            <div class="stage-tools">
-                <!-- The controls help, one press away rather than under the
-                     fold (owner, 2026-09-24): a disclosure over the scene.
-                     Detail is Settings → Video's, as for every 3D view. -->
-                <button
-                    #controlsButton
-                    type="button"
-                    libGameBtn variant="secondary" class="stage-button"
-                    aria-controls="lake-controls-panel"
-                    [attr.aria-expanded]="controlsOpen()"
-                    (click)="toggleControls()">
-                    {{ t('story.fishing.ui.lake.controls.button') }}
-                </button>
-                <!-- A touch device has no Recenter (owner 2026-11-06, as the
-                     camp): the drag and the pinch are the camera, and the
-                     pinch icon says so until the first one. -->
+            <!-- The camera strip (the camp's, WCAG 2.5.7) at the top right,
+                 clear of the log (top left) and the side panels (left);
+                 on a touch device compact, with the pinch hint beside it. -->
+            <div class="stage-corner">
                 @if (touchDevice()) {
-                    <app-view-3d-pinch-hint class="pinch-hint" />
-                } @else {
-                    <button type="button" libGameBtn variant="secondary" class="stage-button recentre" (click)="camera.recentre()">
-                        {{ t('story.fishing.ui.lake.recentre') }}
-                    </button>
+                    <app-view-3d-pinch-hint />
                 }
+                <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
+                    [tools]="cameraButtons()" (pressed)="pressTool($event)"
+                    [collapsible]="touchDevice()" [toggleLabel]="t('story.home.view3d.camera.toggle')"
+                    [collapsed]="touchPrefs.toolsCollapsed()" (collapsedChange)="touchPrefs.setToolsCollapsed($event)" />
             </div>
-            <!-- Always in the DOM, hidden when shut: the canvas's
-                 aria-describedby still reads the controls line from it, and
-                 a reader hears the same sentence the panel shows. Escape
-                 (and the pad's B, through the input claim) shuts it and puts
-                 focus back on the Controls button. -->
-            <div
-                #controlsPanel
-                id="lake-controls-panel"
-                class="controls-panel"
-                role="dialog"
-                aria-labelledby="lake-controls-title"
-                aria-describedby="lake-controls-hint"
-                [hidden]="!controlsOpen()">
-                <!-- Close in the header, first: focusing it on open brings the
-                     TOP of the panel into view where the scene is short. -->
-                <div class="controls-head">
-                    <p id="lake-controls-title" class="controls-title">{{ t('story.fishing.ui.lake.controls.title') }}</p>
-                    <button #controlsClose type="button" libGameBtn variant="secondary" class="stage-button" (click)="closeControls()">
-                        {{ t('story.fishing.ui.lake.controls.close') }}
-                    </button>
-                </div>
-                <p id="lake-controls-hint" class="controls-text">{{ controlsText() }}</p>
-            </div>
+            <!-- What the canvas is described by: the reel and the camera, in
+                 the keys or buttons of the device in hand. -->
+            <p id="lake-controls-hint" hidden>{{ controlsText() }}</p>
             <!-- The session log (§3.4): the service's lines, newest last.
                  Tracked by an id, not an index, so a full log dropping its
                  oldest line does not re-announce the ones still on show. -->
@@ -425,6 +426,15 @@ const SCENE_KEYS = {
                 flex: 1 1 auto;
                 min-height: 132px;
                 background: #0b1422;
+                /* The camera strip's font: the camp's on screen, restated
+                   through the pane's zoom (the camp editor's rule). Its tap
+                   floor is 44 real px (2.5.8), 32 on the compact strip. The
+                   reel reads both to sit under the strip. */
+                --lake-tool-font: calc(max(12px, calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333));
+                --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+            .stage.touch {
+                --view3d-tool-min: calc(32px * var(--ui-dialog-zoom-inv, 0.3333));
             }
             /* Out of flow, so the stage sizes the canvas and never the other
                way round: in flow, its intrinsic height is the drawing
@@ -443,18 +453,18 @@ const SCENE_KEYS = {
                 outline: 2px solid var(--pmd-gold, #ffd54a);
                 outline-offset: -2px;
             }
-            .stage-tools {
+            .stage-corner {
                 position: absolute;
                 top: 6px;
                 right: 6px;
+                z-index: 1;
+                max-width: calc(100% - 12px);
                 display: flex;
                 align-items: center;
-                gap: 6px;
-            }
-            /* The pinch icon, sized with the buttons' text beside it. */
-            .pinch-hint {
-                order: -1;
-                font-size: calc(14px * var(--ui-font-scale, 1));
+                justify-content: flex-end;
+                gap: 0.4em;
+                font-size: var(--lake-tool-font);
+                line-height: 1.35;
             }
             /* Every button on the scene: sized to its words, never under a
                44 x 44 CSS px target for touch (2.5.8 asks 24). The pane is
@@ -468,54 +478,7 @@ const SCENE_KEYS = {
                 min-width: calc(44px * var(--ui-dialog-zoom-inv, 1));
                 min-height: calc(44px * var(--ui-dialog-zoom-inv, 1));
             }
-            .controls-panel {
-                position: absolute;
-                top: calc(14px + max(24px, 44px * var(--ui-dialog-zoom-inv, 1)));
-                right: 6px;
-                z-index: 2;
-                max-width: min(300px, calc(100% - 12px));
-                /* Capped by the stage and scrolling inside itself: where the
-                   scene is short (200% on a small screen) the whole controls
-                   line must stay reachable (1.4.10). */
-                max-height: calc(100% - 20px - max(24px, 44px * var(--ui-dialog-zoom-inv, 1)));
-                overflow-y: auto;
-                box-sizing: border-box;
-                display: flex;
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 6px;
-                padding: 8px 10px;
-                background: rgba(8, 14, 28, 0.92);
-                /* A colour, not --pmd-menu-border: that token is a
-                   border-IMAGE value (url(...) 8), which makes a border
-                   shorthand invalid, so the declaration was dropped and no
-                   edge drawn. White at 0.5 over this panel's rgba(8, 14, 28,
-                   >= 0.85) is >= 4.4:1 (WCAG 1.4.11); --hud-panel-border, at
-                   0.28, is only 2.4:1. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
-            }
-            .controls-panel[hidden] {
-                display: none;
-            }
-            .controls-head {
-                align-self: stretch;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-            }
-            .controls-title {
-                margin: 0;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1.35;
-                color: var(--pmd-gold, #ffd54a);
-            }
-            .controls-text {
-                margin: 0;
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                line-height: 1.35;
-            }
-            /* Under the controls panel and the interrupted overlay. */
+            /* Under the interrupted overlay. */
             .graphics-notice {
                 position: absolute;
                 left: 6px;
@@ -528,7 +491,10 @@ const SCENE_KEYS = {
                 gap: 8px;
                 padding: 6px 10px;
                 background: rgba(8, 14, 28, 0.92);
-                /* White at 0.5 over this panel is >= 4.4:1 (1.4.11), as the controls panel. */
+                /* A colour, not --pmd-menu-border (a border-IMAGE value, which
+                   makes a border shorthand invalid). White at 0.5 over this
+                   panel's rgba(8, 14, 28, 0.92) is >= 4.4:1 (1.4.11);
+                   --hud-panel-border, at 0.28, is only 2.4:1. */
                 border: 1px solid rgba(255, 255, 255, 0.5);
             }
             .graphics-notice.shown {
@@ -626,7 +592,10 @@ const SCENE_KEYS = {
             .reel {
                 position: absolute;
                 right: 8px;
-                top: calc(12px + max(24px, 44px * var(--ui-dialog-zoom-inv, 1)));
+                /* Under the camera strip: its 6px inset, one button (the tap
+                   floor or 1.6em of its font), its 0.3em padding twice, then
+                   a 6px gap. */
+                top: calc(12px + max(var(--view3d-tool-min), 1.6 * var(--lake-tool-font)) + 0.6 * var(--lake-tool-font));
                 bottom: calc(16px + max(24px, 52px * var(--ui-dialog-zoom-inv, 1)));
                 width: 132px;
                 box-sizing: border-box;
@@ -636,7 +605,7 @@ const SCENE_KEYS = {
                 gap: 4px;
                 padding: 6px 8px;
                 background: rgba(8, 14, 28, 0.82);
-                /* White at 0.5 over this panel is >= 4.4:1 (1.4.11), as the controls panel. */
+                /* White at 0.5 over this panel is >= 4.4:1 (1.4.11), as the graphics notice. */
                 border: 1px solid rgba(255, 255, 255, 0.5);
                 border-radius: 8px;
                 touch-action: none;
@@ -784,10 +753,6 @@ export class LakesideViewComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     private readonly actionButton = viewChild.required<ElementRef<HTMLButtonElement>>('actionButton');
-    private readonly controlsButton = viewChild.required<ElementRef<HTMLButtonElement>>('controlsButton');
-    private readonly controlsPanel = viewChild.required<ElementRef<HTMLElement>>('controlsPanel');
-    private readonly controlsClose = viewChild.required<ElementRef<HTMLButtonElement>>('controlsClose');
-    private readonly injector = inject(Injector);
 
     protected readonly actionKeys = LAKE_ACTION_KEYS;
     protected readonly landedInKeys = LANDED_IN_KEYS;
@@ -859,22 +824,52 @@ export class LakesideViewComponent {
     });
     protected readonly interrupted = signal(false);
 
-    /** The orbit controls are presentation only; the rod is not player-steered. */
-    /** A phone or tablet: no Recenter button, and the pinch hint. */
+    /** A phone or tablet: the compact camera strip and the pinch hint. */
     protected readonly touchDevice = inject(TouchDeviceService).isTouchDevice;
-    private readonly touchPrefs = inject(View3dTouchService);
-    readonly camera = new LakesideCamera({
+    protected readonly touchPrefs = inject(View3dTouchService);
+    /** The lake's camera: presentation only, the rod is not player-steered. Its pivot is the leader, held. */
+    readonly camera = new StageSetCamera({
         reducedMotion: this.uiSettings.reduceMotion(),
-        onPinch: () => this.touchPrefs.markPinchLearned(),
+        config: FISHING_3D.camera,
+        at: { x: FISHING_3D.leaderAnchor[0], z: FISHING_3D.leaderAnchor[2] },
+    });
+    /** The camp's camera input over that camera: the player's camera bindings, the wheel and a pinch. */
+    private readonly controls = new Camp3dControls(this.camera, camp3dCameraRoutes(this.bindings), () =>
+        this.touchPrefs.markPinchLearned(),
+    );
+    /** The camera strip's buttons, named, with the key each stands for: the camp's table. */
+    protected readonly cameraButtons = computed(() => {
+        this.bindings.bindings();
+        return camp3dCameraTools({ touch: this.touchDevice(), name: key => this.t(key), keysFor: action => this.bindings.keysFor(action) });
     });
     protected readonly controlsKey = computed(() => CONTROLS_KEYS[this.inputDevice.device()]);
-    protected readonly controlsText = computed(() =>
-        this.t(this.controlsKey(), { strike: this.inputDevice.binding(INPUT_ACTIONS.FISHING_STRIKE) }),
-    );
-    /** The controls help panel over the scene (owner, 2026-09-24). */
-    protected readonly controlsOpen = signal(false);
-    /** While the panel is open the pad's B shuts it, not the pond. */
-    private releaseControlsClaim: (() => void) | null = null;
+    /**
+     * The canvas's description: the reel and the camera, each control named
+     * from the player's bindings on the device in hand (`keyName` for a key,
+     * the pad's own printing for a button), so a remap re-words it.
+     */
+    protected readonly controlsText = computed(() => {
+        this.bindings.bindings();
+        const device = this.inputDevice.device();
+        const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
+        const family = this.inputDevice.padFamily();
+        const named = (action: InputAction): string => {
+            if (device === 'gamepad') {
+                const buttons = this.bindings.buttonsFor(action).map(button => padButtonName(button, t, family));
+                return buttons.length ? padNamesJoined(buttons, t) : this.t('story.controls.none');
+            }
+            const key = this.bindings.keysFor(action)[0];
+            return key ? keyName(key, t) : this.t('story.controls.none');
+        };
+        return this.t(this.controlsKey(), {
+            strike: named(INPUT_ACTIONS.FISHING_STRIKE),
+            turnLeft: named(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT),
+            turnRight: named(INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT),
+            zoomIn: named(INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN),
+            zoomOut: named(INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT),
+            recentre: named(INPUT_ACTIONS.HOME_CAMERA_RECENTRE),
+        });
+    });
 
     /** `ServerClock.now()`, re-read every `clockCheckMs` and on each re-sync. */
     private readonly now = signal(this.clock.now());
@@ -1015,8 +1010,6 @@ export class LakesideViewComponent {
             unsync();
             unbindInput();
             uninstallProbe();
-            this.releaseControlsClaim?.();
-            this.releaseControlsClaim = null;
             observer?.disconnect();
             this.autoRun.stop();
             this.scene?.dispose();
@@ -1071,35 +1064,10 @@ export class LakesideViewComponent {
         }
     }
 
-    // ─── the controls help ───
-
-    protected toggleControls(): void {
-        if (this.controlsOpen()) this.closeControls();
-        else this.openControls();
-    }
-
-    /**
-     * Show the help and move into it: focus on its Close button, where a
-     * reader hears the panel's name and the controls sentence (its label and
-     * description), and the pad's walk and A are scoped to it by the claim.
-     */
-    private openControls(): void {
-        this.controlsOpen.set(true);
-        this.releaseControlsClaim?.();
-        this.releaseControlsClaim = this.dialogs.claimInput({
-            element: this.controlsPanel().nativeElement,
-            cancel: () => this.closeControls(),
-        });
-        afterNextRender(() => this.controlsClose().nativeElement.focus(), { injector: this.injector });
-    }
-
-    /** Shut it — Close, Escape, the pad's B, or Controls again — and return focus to Controls. */
-    protected closeControls(): void {
-        if (!this.controlsOpen()) return;
-        this.controlsOpen.set(false);
-        this.releaseControlsClaim?.();
-        this.releaseControlsClaim = null;
-        this.controlsButton().nativeElement.focus();
+    /** A camera button: one step of the gesture it stands for. */
+    protected pressTool(command: string): void {
+        const known = camp3dCameraCommand(command);
+        if (known) this.controls.press(known);
     }
 
     /** A mouse or a finger acts on pointerdown, not release. */
@@ -1198,12 +1166,18 @@ export class LakesideViewComponent {
         );
     }
 
-    /** One frame advances the camera and the shared fishing session. */
-    private frame(dtSec: number): ReturnType<LakesideCamera['step']> {
+    /**
+     * One frame advances the camera and the shared fishing session. The
+     * camera's pad routes count only while the lake drives input, and its
+     * triggers only while no list pages on them; the pivot never follows.
+     */
+    private frame(dtSec: number): ReturnType<StageSetCamera['step']> {
         this.autoRun.frame(performance.now());
         const raw = activeGamepad();
         const drives = this.dialogs.drivesInput(this.host.nativeElement);
-        const pose = this.camera.step(dtSec, drives ? raw : null);
+        const triggersFree = drives && home3dTriggersFree(this.host.nativeElement.ownerDocument.activeElement);
+        this.controls.step(dtSec, drives ? raw : null, triggersFree);
+        const pose = this.camera.step(dtSec, null);
         this.checkStrikeButtons(raw, drives && this.focusOnLake());
         if (this.fishing.active()) {
             this.fishing.advance();
@@ -1353,51 +1327,68 @@ export class LakesideViewComponent {
         return typeof value === 'string' ? value : key;
     }
 
-    /** Forward the canvas's pointers and keys to the camera; returns the unbind. */
+    /**
+     * The canvas's pointers and the window's keys: the camera's through the
+     * camp's binding (`bindCamp3dInput`, behind `lakeCameraKeyGate`), and the
+     * reel's strike beside it. Returns the unbind.
+     */
     private bindInput(canvas: HTMLCanvasElement): () => void {
-        const action = this.actionButton().nativeElement;
+        const unbindCamera = bindCamp3dInput(canvas, this.controls, this.lakeCameraKeyGate(canvas));
+        const win = canvas.ownerDocument.defaultView ?? window;
+        const keydown = (event: KeyboardEvent): void => {
+            if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+            if (!this.isReelKey(event, canvas)) return;
+            // Stopped on the window's capture phase, so neither the overlay's
+            // focus walk nor the button's own activation hears it.
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) this.actAndHold(event);
+        };
+        // Wherever focus has gone, the key that holds the reel lets go of it.
+        const keyup = (event: KeyboardEvent): void => {
+            if (this.heldKeys.delete(event.code || event.key)) this.syncHold();
+        };
+        const blur = (): void => {
+            if (this.heldKeys.size === 0) return;
+            this.heldKeys.clear();
+            this.syncHold();
+        };
+        win.addEventListener('keydown', keydown, true);
+        win.addEventListener('keyup', keyup, true);
+        win.addEventListener('blur', blur);
+        return () => {
+            unbindCamera();
+            win.removeEventListener('keydown', keydown, true);
+            win.removeEventListener('keyup', keyup, true);
+            win.removeEventListener('blur', blur);
+        };
+    }
+
+    /**
+     * The reel's keys: the configured strike, or Enter on the canvas, while
+     * focus is on the canvas or the action button.
+     */
+    private isReelKey(event: KeyboardEvent, canvas: HTMLCanvasElement): boolean {
+        if (event.target !== canvas && event.target !== this.actionButton().nativeElement) return false;
+        const strike = this.bindings.actionFor(event, [INPUT_ACTIONS.FISHING_STRIKE]) === INPUT_ACTIONS.FISHING_STRIKE;
+        return strike || (event.target === canvas && event.key === 'Enter');
+    }
+
+    /**
+     * May this key be the camera's? Only while the lake drives input, from
+     * focus inside the view, never typed text, never the reel's keys (the
+     * strike, Enter on the canvas) and never a key bound to a fishing action
+     * or the report shortcut, so a remap can never make one key do two things.
+     */
+    private lakeCameraKeyGate(canvas: HTMLCanvasElement): Camp3dKeyGate {
         const host = this.host.nativeElement;
-        return bindOrbitInput(canvas, this.camera, {
-            keydown: event => {
-                // Escape shuts the controls help first, from anywhere in the
-                // view — stopped here, on the window's capture phase, so the
-                // pond overlay's own Escape (on the document) never sees it.
-                if (event.key === 'Escape' && this.controlsOpen() && host.contains(event.target as Node)) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    this.closeControls();
-                    return 'done';
-                }
-                // The scene's configured strike works while focus is on either
-                // the canvas or its action button. Other camera keys stay local.
-                if ((event.target !== canvas && event.target !== action) || event.isComposing) return 'done';
-                if (event.ctrlKey || event.metaKey || event.altKey) return 'done';
-                const strike =
-                    this.bindings.actionFor(event, [INPUT_ACTIONS.FISHING_STRIKE]) === INPUT_ACTIONS.FISHING_STRIKE;
-                const canvasActivation = event.target === canvas && event.key === 'Enter';
-                if (strike || canvasActivation) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (!event.repeat) this.actAndHold(event);
-                    return 'done';
-                }
-                // A camera key is stopped on the window's capture phase, so
-                // the overlay's focus walk (arrows, WASD) does not hear it.
-                // InputDeviceService's own window-capture listener was added
-                // first, so the help line still flips to the keyboard's.
-                return 'camera';
-            },
-            // Wherever focus has gone, the key that holds the reel lets go of it.
-            keyup: event => {
-                if (this.heldKeys.delete(event.code || event.key)) this.syncHold();
-            },
-            release: () => {
-                if (this.heldKeys.size > 0) {
-                    this.heldKeys.clear();
-                    this.syncHold();
-                }
-            },
-        });
+        return event =>
+            this.dialogs.drivesInput(host) &&
+            event.target instanceof Node &&
+            host.contains(event.target) &&
+            !acceptsTypedText(event.target) &&
+            !this.isReelKey(event, canvas) &&
+            this.bindings.actionFor(event, LAKE_RESERVED_KEYS) === null;
     }
 
     /**
