@@ -10,6 +10,7 @@ import { ACT3_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { ACT4_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { CLASH_STAGING } from './act2-shore-cutscenes';
+import { STASH_BELL, STASH_STAGING } from './act3-square-cutscenes';
 import { EVENSONG_LAMPS, LASTLIGHT_BOARD_AT, MASKS_ON_THE_ROAD } from './act4-square-cutscenes';
 
 /**
@@ -22,6 +23,9 @@ import { EVENSONG_LAMPS, LASTLIGHT_BOARD_AT, MASKS_ON_THE_ROAD } from './act4-sq
  *   one of the colors its painting paints the ground in, never a wall,
  *   a roof, an outline, the sky or the water;
  * - a swimmer is on the painting's water, and a flier is anywhere in frame;
+ * - on a painting whose floor is all under the story box (`FLOORLESS`), a
+ *   cast that stands stands in front of the painting instead: its feet on
+ *   the box's top edge, so its middle in the band just above it;
  * - every one of them rests above the story box, which covers the screen's
  *   bottom quarter (the painting's bottom 45 rows at 16:9).
  *
@@ -60,7 +64,24 @@ const FLOOR: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
         [158, 53, 28],
         [130, 29, 18],
     ],
+    // The middle shelf's top board, where the Partner's bell stands (A3-3b).
+    hideout: [
+        [83, 67, 52],
+        [92, 72, 53],
+        [98, 83, 68],
+        [111, 91, 68],
+    ],
 };
+
+/**
+ * Paintings with no floor above the story box: the hideout is shelves floor
+ * to ceiling, its boards only under the box. A cast stands there in front
+ * of the shelves, its middle within `FRONT_BAND` rows above the box's top
+ * edge (the feet a few rows lower, on the edge). Its FLOOR row is what
+ * things on its shelves stand on.
+ */
+const FLOORLESS = new Set<StoryBackdrop>(['hideout']);
+const FRONT_BAND = 16;
 
 /** The surf, foam to deep (Kyogre's side of the Clash). */
 const WATER: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
@@ -76,7 +97,7 @@ const WATER: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
 const FLIERS = new Set(['Lugia', 'Rayquaza']);
 const SWIMMERS = new Set(['Kyogre']);
 
-type Footing = 'ground' | 'air' | 'water';
+type Footing = 'ground' | 'air' | 'water' | 'front';
 interface Anchor {
     what: string;
     backdrop: StoryBackdrop;
@@ -126,7 +147,21 @@ const SQUARE_ANCHORS: Anchor[] = [
     { what: "Kirlia's board", backdrop: 'lastlight', at: LASTLIGHT_BOARD_AT, footing: 'ground' },
     ...MASKS_ON_THE_ROAD.map(mask => ({ what: `mask ${mask.prop}`, backdrop: 'lastlight' as const, at: mask.at, footing: 'ground' as const })),
     ...EVENSONG_LAMPS.map((at, i) => ({ what: `Evensong lamp ${i}`, backdrop: 'partner-town-dusk' as const, at, footing: 'ground' as const })),
+    ...stashAnchors(),
 ];
+
+/** A3-3b on the hideout: every block's marks (Nib and Magnemite float), and the bell on its shelf. */
+function stashAnchors(): Anchor[] {
+    const out: Anchor[] = [{ what: 'Stash: the bell on its shelf', backdrop: 'hideout', at: STASH_BELL.shelf, footing: 'ground' }];
+    for (const [block, marks] of Object.entries(STASH_STAGING)) {
+        const entries: [string, BackdropPoint][] = 'x' in marks ? [[block, marks as BackdropPoint]] : Object.entries(marks);
+        for (const [who, at] of entries) {
+            const floats = who === 'nib' || who === 'magnemite';
+            out.push({ what: `Stash (${block}): ${who}`, backdrop: 'hideout', at, footing: floats ? 'air' : 'front' });
+        }
+    }
+    return out;
+}
 
 const images = new Map<StoryBackdrop, RgbaImage>();
 function painting(name: StoryBackdrop): RgbaImage {
@@ -169,7 +204,21 @@ describe('story backdrop anchors', () => {
         expect(anchor.at.y).toBeLessThanOrEqual(STORY_BOX_TOP);
     });
 
-    it.each(anchors.filter(anchor => anchor.footing !== 'air').map(anchor => [anchor.what, anchor] as const))(
+    it('stands nobody on the floor of a floorless painting, and in front of no painting with a floor', () => {
+        for (const anchor of anchors) {
+            if (anchor.footing === 'front') expect(FLOORLESS.has(anchor.backdrop), anchor.what).toBe(true);
+        }
+    });
+
+    it.each(anchors.filter(anchor => anchor.footing === 'front').map(anchor => [anchor.what, anchor] as const))(
+        '%s stands in front of the shelves, feet on the story box’s top edge',
+        (_what, anchor) => {
+            expect(anchor.at.y).toBeGreaterThanOrEqual(STORY_BOX_TOP - FRONT_BAND);
+            expect(anchor.at.y).toBeLessThanOrEqual(STORY_BOX_TOP);
+        },
+    );
+
+    it.each(anchors.filter(anchor => anchor.footing === 'ground' || anchor.footing === 'water').map(anchor => [anchor.what, anchor] as const))(
         '%s stands on its painting’s floor (or a swimmer on its water)',
         (_what, anchor) => {
             const rgb = pixel(painting(anchor.backdrop), anchor.at);
