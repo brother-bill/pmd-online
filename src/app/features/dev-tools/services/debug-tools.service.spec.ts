@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { computed, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
+import { BrowserPlatformLocation, PlatformLocation } from '@angular/common';
+import { Router, provideRouter } from '@angular/router';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import {
     ADMIN_ACCESS_PERMISSION,
+    ADMIN_ORIGIN_REFUSED,
     DEBUG_TOOLS_DEV_BUILD,
     DEV_TOOLS_WITHOUT_FLAG,
     DebugToolsService,
@@ -48,9 +51,13 @@ interface Setup {
     /** The dev server's build (`ng serve`); every other setup is the e2e build or production. */
     devServer?: boolean;
     signedIn: boolean;
-    /** What `/admin/rbac/me` answers: its permission list, or a status. */
-    rbac?: string[] | number;
+    /** What `/admin/rbac/me` answers: its permission list, a status, or a status and body. */
+    rbac?: string[] | number | { status: number; body: unknown };
 }
+
+/** The game's one route, plus a second for a navigation to land on. */
+@Component({ template: '' })
+class BlankRoute {}
 
 function json(body: unknown, status = 200): Response {
     return new Response(JSON.stringify(body), {
@@ -64,20 +71,28 @@ async function setup({ url, devBuild, devServer = false, signedIn, rbac = [] }: 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
         const path = String(input);
         if (path.endsWith('/admin/rbac/me')) {
-            return typeof rbac === 'number'
-                ? json({ message: 'nope' }, rbac)
-                : json({ user_id: 7, mode: 'roles', permissions: rbac, roles: [] });
+            if (typeof rbac === 'number') return json({ message: 'nope' }, rbac);
+            if (!Array.isArray(rbac)) return json(rbac.body, rbac.status);
+            return json({ user_id: 7, mode: 'roles', permissions: rbac, roles: [] });
         }
         throw new Error(`unexpected fetch ${path}`);
     });
     vi.stubGlobal('fetch', fetchMock);
 
+    const session = fakeSession(signedIn);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
             { provide: DEBUG_TOOLS_DEV_BUILD, useValue: devBuild },
             { provide: DEV_TOOLS_WITHOUT_FLAG, useValue: devServer },
-            { provide: PmdAuthService, useValue: fakeSession(signedIn) },
+            { provide: PmdAuthService, useValue: session },
+            provideRouter([
+                { path: 'wiki', component: BlankRoute },
+                { path: '', component: BlankRoute },
+            ]),
+            // The browser's own address bar, not TestBed's mock: a navigation
+            // here rewrites window.location as it does in the game.
+            { provide: PlatformLocation, useClass: BrowserPlatformLocation },
         ],
     });
     const auth = TestBed.inject(PmdAuthService);
@@ -86,7 +101,7 @@ async function setup({ url, devBuild, devServer = false, signedIn, rbac = [] }: 
     await settle();
     const rbacCalls = () =>
         fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/admin/rbac/me'));
-    return { auth, tools, rbacCalls };
+    return { auth, session, tools, rbacCalls, router: TestBed.inject(Router) };
 }
 
 /** Run pending effects, then let the `/admin/rbac/me` load land. */
@@ -194,6 +209,108 @@ describe('DebugToolsService in a production build', () => {
         expect(tools.hubOpen()).toBe(false);
     });
 
+    /**
+     * Owner report 2026-11-20 (production 2026.11.20+4c329df): signed in as
+     * an admin, in the hub world, `?dev` opened nothing. The flag the page
+     * was loaded with lasts the page: a router navigation that drops the
+     * query, or anything else that rewrites the address bar, keeps the gate.
+     */
+    it.each(['?dev', '?debug'])('admin + %s at load → still on after a navigation drops the query', async url => {
+        const { tools, router, rbacCalls } = await setup({
+            url,
+            devBuild: false,
+            signedIn: true,
+            rbac: [ADMIN_ACCESS_PERMISSION],
+        });
+        expect(tools.canUseDevTools()).toBe(true);
+        expect(await router.navigateByUrl('/wiki')).toBe(true);
+        expect(window.location.search).toBe('');
+        await settle();
+        expect(tools.canUseDevTools()).toBe(true);
+        expect(tools.openHub()).toBe(true);
+        expect(tools.hubOpen()).toBe(true);
+        // …and back again, still one grant asked for.
+        await router.navigateByUrl('/');
+        await settle();
+        expect(tools.hubOpen()).toBe(true);
+        expect(rbacCalls()).toHaveLength(1);
+    });
+
+    it('admin + ?dev at load, then a URL rewritten without it → still on', async () => {
+        const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, rbac: [ADMIN_ACCESS_PERMISSION] });
+        withUrl('?seed=4');
+        expect(tools.canUseDevTools()).toBe(true);
+    });
+
+    it('admin who signs in after a ?dev load → the grant is asked then, and the gate opens', async () => {
+        const { session, tools, router, rbacCalls } = await setup({
+            url: '?dev',
+            devBuild: false,
+            signedIn: false,
+            rbac: [ADMIN_ACCESS_PERMISSION],
+        });
+        await router.navigateByUrl('/');
+        expect(rbacCalls()).toHaveLength(0);
+        session.user.set({ id: 7, email: 'a@example.com' });
+        await settle();
+        expect(rbacCalls()).toHaveLength(1);
+        expect(tools.canUseDevTools()).toBe(true);
+    });
+
+    it('a flag that arrives on a router navigation after boot → the grant is asked then', async () => {
+        const { tools, router, rbacCalls } = await setup({
+            url: '',
+            devBuild: false,
+            signedIn: true,
+            rbac: [ADMIN_ACCESS_PERMISSION],
+        });
+        expect(rbacCalls()).toHaveLength(0);
+        await router.navigateByUrl('/?dev');
+        await settle();
+        expect(rbacCalls()).toHaveLength(1);
+        expect(tools.canUseDevTools()).toBe(true);
+        // …and it lasts the page from then on, as a boot flag does.
+        await router.navigateByUrl('/wiki');
+        expect(tools.canUseDevTools()).toBe(true);
+    });
+
+    it('a player whose ?dev load survives a navigation still gets nothing', async () => {
+        const { tools, router } = await setup({ url: '?dev', devBuild: false, signedIn: true, rbac: [] });
+        await router.navigateByUrl('/wiki');
+        await settle();
+        expect(tools.canUseDevTools()).toBe(false);
+        expect(tools.openHub()).toBe(false);
+    });
+
+    it("api-time's admin origin check refusing pmd-online grants nothing, and says why on the console only", async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            const { tools } = await setup({
+                url: '?dev',
+                devBuild: false,
+                signedIn: true,
+                rbac: { status: 403, body: { code: ADMIN_ORIGIN_REFUSED, message: 'A signed-in admin request must come from the admin origin' } },
+            });
+            expect(tools.canUseDevTools()).toBe(false);
+            expect(tools.adminFailure()).toEqual({ kind: 'origin', status: 403 });
+            expect(warn).toHaveBeenCalledOnce();
+            expect(String(warn.mock.calls[0][0])).toContain(ADMIN_ORIGIN_REFUSED);
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
+    it('an admin with the grant records no failure and warns nothing', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+            const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, rbac: [ADMIN_ACCESS_PERMISSION] });
+            expect(tools.adminFailure()).toBeNull();
+            expect(warn).not.toHaveBeenCalled();
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
     it('a failed /admin/rbac/me grants nothing', async () => {
         const { tools, rbacCalls } = await setup({
             url: '?dev',
@@ -268,12 +385,21 @@ describe('the Dev tools switches', () => {
         expect(third.tools.isOn('floorSkipKeys')).toBe(true);
     });
 
-    it('a switch is off again the moment the flag leaves the URL', async () => {
-        const { tools } = await setup({ url: '?dev', devBuild: true, signedIn: false });
-        tools.setToggle('damageTrace', true);
+    it('a flag put on the address bar after boot (the e2e specs\' replaceState) shuts again when taken off', async () => {
+        const { tools } = await setup({ url: '', devBuild: true, signedIn: false });
+        withUrl('?dev');
+        expect(tools.setToggle('damageTrace', true)).toBe(true);
+        expect(tools.isOn('damageTrace')).toBe(true);
         withUrl('');
         expect(tools.isOn('damageTrace')).toBe(false);
         expect(tools.stored('damageTrace')).toBe(true);
+    });
+
+    it('a flag the page loaded with lasts the page: a switch stays on when the URL loses it', async () => {
+        const { tools } = await setup({ url: '?dev', devBuild: true, signedIn: false });
+        tools.setToggle('damageTrace', true);
+        withUrl('');
+        expect(tools.isOn('damageTrace')).toBe(true);
     });
 
     it('a browser that refuses storage keeps the switch for the session, and never throws', async () => {

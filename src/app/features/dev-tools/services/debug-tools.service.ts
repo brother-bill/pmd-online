@@ -10,6 +10,7 @@ import {
     isDevMode,
     signal,
     untracked, type Provider } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
 import { COLLIDER_MARKERS } from '../../../core/scenes/base/collider-markers';
 import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { environment } from '../../../../environments/environment';
@@ -26,6 +27,7 @@ import { spriteLoadMeter } from '../../../shared/lib/sprites/sprite-load-meter';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { isRecord } from '../../../shared/lib/util/is-record';
 import { TestApiHooks, type TestApiHookSink } from './test-api-hooks.service';
 
 /**
@@ -128,6 +130,22 @@ interface RbacMe {
 }
 
 /**
+ * Why the last `/admin/rbac/me` load granted nothing, when it was not a
+ * plain "no such permission": `origin` is api-time's admin origin check
+ * (`ADMIN_ORIGIN_CHECK=enforce` answers a cookie `/admin` request from any
+ * host but the admin console's with 403 `admin_origin_not_allowed`), `status`
+ * any other refusal, `network` no answer. Said once on the console, never on
+ * screen: a player under the flag must not be shown anything either.
+ */
+export type AdminGrantFailure =
+    | { readonly kind: 'origin'; readonly status: number }
+    | { readonly kind: 'status'; readonly status: number }
+    | { readonly kind: 'network' };
+
+/** api-time's refusal code for a cookie `/admin` request from the wrong origin. */
+export const ADMIN_ORIGIN_REFUSED = 'admin_origin_not_allowed';
+
+/**
  * The single gate for every developer tool, and the Dev tools hub's state.
  *
  * Behind {@link canUseDevTools}: the hub itself (F3, Settings → Dev tools,
@@ -153,6 +171,18 @@ interface RbacMe {
  * It is only asked when it can matter, a production build opened with the
  * flag, so a player's boot never makes the request at all.
  *
+ * ## The flag lasts the page (owner report 2026-11-20)
+ *
+ * The flag is the one the page was LOADED with, kept for as long as the page
+ * is up ({@link flagGiven}), not re-read from the address bar alone: a router
+ * navigation, or anything else that rewrites the URL without the query, does
+ * not close the gate or leave an admin's grant unasked. A flag that turns up
+ * later on a router navigation counts from then on too. One that is put on
+ * the address bar by hand with `history.replaceState` (the e2e specs about
+ * the hub do, and take it off again) is still read live, so it shuts again
+ * when it is taken off, as those specs need. A reload without it is a page
+ * without it.
+ *
  * A failed load grants nothing. Nothing here is a security boundary (the
  * tools change only the player's own local game); it keeps them out of a
  * player's hands.
@@ -175,17 +205,36 @@ export class DebugToolsService {
     private readonly _admin = signal(false);
     /** The signed-in account is an admin, as `/admin/rbac/me` answered. */
     readonly admin = this._admin.asReadonly();
+    private readonly _adminFailure = signal<AdminGrantFailure | null>(null);
+    /** Why the last `/admin/rbac/me` load granted nothing, if it was refused or unanswered. */
+    readonly adminFailure = this._adminFailure.asReadonly();
+
+    /**
+     * The flag was on the page's URL at boot, or on a router navigation
+     * since. It stays true for the page's life ({@link flagGiven}).
+     */
+    private readonly flagSeen = signal(devFlag());
 
     private readonly _toggles = signal<DevToolToggleState>(readDevToolToggles(devToolStorage()));
     private readonly _hubOpen = signal(false);
 
     constructor() {
-        inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+        const destroyRef = inject(DestroyRef);
+        destroyRef.onDestroy(() => (this.destroyed = true));
+        // A flag that arrives on a router navigation counts from then on.
+        const navigations = inject(Router).events.subscribe(event => {
+            if (event instanceof NavigationEnd && devFlag()) this.flagSeen.set(true);
+        });
+        destroyRef.onDestroy(() => navigations.unsubscribe());
+        // The grant is asked for each signed-in user once the flag is given,
+        // whichever came first.
         effect(() => {
             const userId = this.auth.user()?.id ?? null;
+            const flag = this.flagSeen();
             untracked(() => {
                 this._admin.set(false);
-                if (userId !== null && !this.devBuild && devFlag()) {
+                this._adminFailure.set(null);
+                if (userId !== null && !this.devBuild && flag) {
                     void this.loadAdmin(userId);
                 }
             });
@@ -195,14 +244,22 @@ export class DebugToolsService {
     }
 
     /**
+     * Was the developer flag given: on the URL the page loaded with (or a
+     * router navigation since), which lasts the page, or on the URL now?
+     */
+    flagGiven(): boolean {
+        return this.flagSeen() || devFlag();
+    }
+
+    /**
      * May the developer tools be used right now ({@link devToolsAllowed})?
-     * Reads the URL on every call and the admin grant as a signal, so a
-     * template asking it re-renders when `/admin/rbac/me` lands, and a
+     * Reads the flag ({@link flagGiven}) and the admin grant as signals, so
+     * a template asking it re-renders when `/admin/rbac/me` lands, and a
      * handler that asks at press time is never holding an older answer.
      */
     canUseDevTools(): boolean {
         return devToolsAllowed({
-            flag: devFlag(),
+            flag: this.flagGiven(),
             devServer: this.devServer,
             devBuild: this.devBuild,
             admin: this._admin(),
@@ -272,8 +329,8 @@ export class DebugToolsService {
      *   entry is measured even though the chunk lands a moment later.
      * - Any other build loads it only behind {@link canUseDevTools}: an
      *   admin under the flag, whose grant lands a round trip after boot, so
-     *   this waits for it. Without the flag there is nothing to wait for, and
-     *   the chunk is never fetched.
+     *   this waits for it. Without the flag and an admin's grant the gate
+     *   never opens, and the chunk is never fetched.
      *
      * Either way the API is attached to `TestApiHooks` once installed, and
      * the hooks replay the floor that is already playing.
@@ -284,7 +341,6 @@ export class DebugToolsService {
             this.loadTestApi();
             return;
         }
-        if (!devFlag()) return;
         const gate = effect(
             () => {
                 if (!this.canUseDevTools()) return;
@@ -316,20 +372,53 @@ export class DebugToolsService {
 
     private async loadAdmin(userId: number): Promise<void> {
         let admin = false;
+        let failure: AdminGrantFailure | null = null;
         try {
             if (!this.auth.isSignedIn()) return;
             const res = await pmdApiFetch('/admin/rbac/me', {}, this.auth);
-            if (!res.ok) return;
-            const body = (await res.json()) as RbacMe;
-            admin =
-                Array.isArray(body.permissions) &&
-                body.permissions.includes(ADMIN_ACCESS_PERMISSION);
+            if (!res.ok) {
+                failure = { kind: (await refusalCode(res)) === ADMIN_ORIGIN_REFUSED ? 'origin' : 'status', status: res.status };
+            } else {
+                const body = (await res.json()) as RbacMe;
+                admin =
+                    Array.isArray(body.permissions) &&
+                    body.permissions.includes(ADMIN_ACCESS_PERMISSION);
+            }
         } catch {
             /* unreachable or malformed: grants nothing */
+            failure = { kind: 'network' };
         }
         // An answer for a user who has since signed out (or been replaced)
         // is about somebody else.
-        if (this.auth.user()?.id === userId) this._admin.set(admin);
+        if (this.auth.user()?.id !== userId) return;
+        this._admin.set(admin);
+        this._adminFailure.set(failure);
+        // The flag was given and the grant could not be read: say why where
+        // whoever typed the flag can look, and nowhere a player is shown.
+        if (failure) console.warn(adminFailureLine(failure));
+    }
+}
+
+/** The `code` of an api-time error body, if it has one. */
+async function refusalCode(res: Response): Promise<string | null> {
+    try {
+        const body: unknown = await res.json();
+        const code = isRecord(body) ? body['code'] : undefined;
+        return typeof code === 'string' ? code : null;
+    } catch {
+        return null;
+    }
+}
+
+/** The console line for a grant that could not be read. */
+export function adminFailureLine(failure: AdminGrantFailure): string {
+    switch (failure.kind) {
+        case 'origin':
+            return `[dev-tools] /admin/rbac/me refused (${failure.status} ${ADMIN_ORIGIN_REFUSED}): api-time's admin origin check does not admit this site, so the Dev tools stay shut`;
+        case 'status':
+            return `[dev-tools] /admin/rbac/me answered ${failure.status}: no admin grant, so the Dev tools stay shut`;
+        case 'network':
+            return '[dev-tools] /admin/rbac/me got no usable answer: no admin grant, so the Dev tools stay shut';
     }
 }
 
