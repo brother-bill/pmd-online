@@ -218,10 +218,36 @@ describe('ControlsDialogComponent', () => {
             expect(camp.actions).toEqual(expect.arrayContaining([turn, INPUT_ACTIONS.HOME_INTERACT, INPUT_ACTIONS.HOME_VIEW_3D, INPUT_ACTIONS.SPRINT, INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN]));
         }
         // A remap onto a key the walked camp already uses is refused, and says whose it is.
+        expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, { key: 'b' }))
+            .toEqual({ action: INPUT_ACTIONS.SPRINT, group: 'camp3d' });
+        // The docked editor's group comes first, and is live beside the turns
+        // too (doc 77 §2.2), so a route both hold is refused in its name.
         expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, { key: 'e' }))
-            .toEqual({ action: INPUT_ACTIONS.HOME_INTERACT, group: 'camp3d' });
+            .toEqual({ action: INPUT_ACTIONS.DIALOG_TAB_NEXT, group: 'home3d' });
         expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT, { button: LibGamepadButton.R3 }))
-            .toEqual({ action: INPUT_ACTIONS.HOME_CAMERA_RECENTRE, group: 'camp3d' });
+            .toEqual({ action: INPUT_ACTIONS.HOME_CAMERA_RECENTRE, group: 'home3d' });
+    });
+
+    it("notes the camp's turns under Home in 3D, which lists none of their rows, and says turning works on a yard over the camp (doc 77 §2.2)", () => {
+        h = render();
+        const home3d = h.el.querySelector('section[data-group="home3d"]')!;
+        const rows = [...home3d.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
+        const turns = ['3D camp camera: turn left', '3D camp camera: turn right'];
+        for (const turn of turns) expect(rows).not.toContain(turn);
+        const hints = [...home3d.querySelectorAll(':scope > .hint')].map(p => p.textContent?.trim());
+        expect(hints).toContain(enText('story.controls.sharedNoteBelow').replace('{{actions}}', turns.join(', ')));
+        expect(hints).toContain(enText('story.controls.intro.home3dCampTurn'));
+        // The "set above" note still names only what an earlier section lists.
+        const above = hints.find(hint => hint?.endsWith('set above.')) ?? '';
+        for (const turn of turns) expect(above).not.toContain(turn);
+        // Each turn is still listed once, under the camp, below.
+        const sections = [...h.el.querySelectorAll<HTMLElement>('section[data-group]')].map(s => s.dataset['group']);
+        expect(sections.indexOf('camp3d')).toBeGreaterThan(sections.indexOf('home3d'));
+        const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
+        for (const turn of turns) {
+            expect(names.filter(name => name === turn)).toHaveLength(1);
+            expect(h.row(turn).closest('section')?.getAttribute('data-group')).toBe('camp3d');
+        }
     });
 
     describe('the dungeon HUD section (doc 69 §6.2, ticket F4)', () => {

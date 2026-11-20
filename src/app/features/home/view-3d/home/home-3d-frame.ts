@@ -1,5 +1,5 @@
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
-import type { Home3dShell } from './home-3d-layout';
+import { home3dDoorway, type Home3dShell } from './home-3d-layout';
 
 /** What the stage camera frames a room from: its pitches, and the framed area's shape. */
 export interface Home3dFrameView {
@@ -28,7 +28,8 @@ const FARTHEST = 200;
 /**
  * The distance at which the stage camera, at yaw 0, holds the whole room in
  * the framed area (doc 56 §4): the floor's four corners and the top of the
- * back wall's face (the yard has no face, so its back corners stand in), with
+ * back wall's face (the yard has no face, so its back corners stand in), and
+ * a room's doorway step, out past the open front (`home3dDoorway`), with
  * `HOME_3D.frameMargin` clear at the edges. It is measured through the same
  * projection the scene draws with — a camera on the orbit placement, aimed
  * at the shell's centre — rather than a formula, so the yard and every pitch
@@ -60,7 +61,7 @@ function framePoints(shell: Home3dShell): FramePoint[] {
     const right = floor.x + floor.w / 2;
     const back = floor.z - floor.d / 2;
     const front = floor.z + floor.d / 2;
-    return [
+    const points = [
         { x: left, y: 0, z: front },
         { x: right, y: 0, z: front },
         { x: left, y: 0, z: back },
@@ -68,6 +69,12 @@ function framePoints(shell: Home3dShell): FramePoint[] {
         { x: left, y: shell.faceHeight, z: shell.wallZ },
         { x: right, y: shell.faceHeight, z: shell.wallZ },
     ];
+    // A room's way out steps past the open front (owner 2026-11-20): the step's outer edge is in the picture too.
+    if (!shell.outdoors) {
+        const door = home3dDoorway(shell);
+        points.push({ x: door.x, y: -HOME_3D.diorama.door.step.drop, z: door.stepFront });
+    }
+    return points;
 }
 
 /** The nearest distance at `pitch` that holds every point: a bisection, since nearer only ever crops more. */

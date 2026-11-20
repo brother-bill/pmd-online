@@ -399,13 +399,18 @@ export const HOME_3D_CAMERA_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_CAMERA_RECENTRE,
 ];
 
+/** The camp camera's stop turns, left first. */
+export const CAMP_3D_TURN_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT,
+    INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT,
+];
+
 /**
  * The camp's 3D camera, in the order its keyboard matcher resolves them: its
  * own stop turns, then the room's zoom and recentre, which it shares.
  */
 export const CAMP_3D_CAMERA_ACTIONS: readonly InputAction[] = [
-    INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT,
-    INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT,
+    ...CAMP_3D_TURN_ACTIONS,
     ...HOME_3D_CAMERA_ACTIONS,
 ];
 
@@ -534,6 +539,12 @@ export type InputActionGroupId =
 export interface InputActionGroup {
     readonly id: InputActionGroupId;
     readonly actions: readonly InputAction[];
+    /**
+     * Actions of this group whose Controls rows a LATER group lists, where
+     * they belong to the player's eye; this group names them in a note. By
+     * default an action's rows go to the first group it is in.
+     */
+    readonly listedBelow?: readonly InputAction[];
 }
 
 /**
@@ -562,14 +573,27 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
     // dialogs, so the tab and page rows stay theirs and are named here in a
     // note. The triggers are shared with paging on purpose (a shipped
     // overlap, so not a collision): they zoom only while no list has focus.
+    // The camp's turns are live here too once the yard is edited over the
+    // 3D camp (doc 77 §2.2, `Home3dOverlayService.campYard`), so a remap of
+    // either side is checked against the other. Their rows stay the camp's,
+    // where they are named, and this section notes them.
     {
         id: 'home3d',
-        actions: [...HOME_3D_CAMERA_ACTIONS, ...HOME_EDITOR_ACTIONS, ...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS],
+        actions: [
+            ...HOME_3D_CAMERA_ACTIONS,
+            ...HOME_EDITOR_ACTIONS,
+            ...DIALOG_TAB_ACTIONS,
+            ...DIALOG_PAGE_ACTIONS,
+            ...CAMP_3D_TURN_ACTIONS,
+        ],
+        listedBelow: CAMP_3D_TURN_ACTIONS,
     },
     // The camp's 3D view (ticket #3303) is walked: its camera is live beside
-    // the plot's verbs and the sprint, never beside the editor (the editor
-    // closes the view). So a turn key is checked against those, and the
-    // zoom and recentre it shares are named here in a note.
+    // the plot's verbs and the sprint, so a turn key is checked against
+    // those, and the zoom and recentre it shares are named here in a note.
+    // The turns are ALSO live beside the docked editor when the yard is
+    // drawn on the camp, which the `home3d` group checks; their rows are
+    // listed here.
     { id: 'camp3d', actions: [...CAMP_3D_CAMERA_ACTIONS, ...PLOT_ACTIONS, ...WALK_ACTIONS] },
     { id: 'fishing', actions: FISHING_ACTIONS },
     { id: 'colosseum', actions: [...COLOSSEUM_ACTIONS, ...COLOSSEUM_VIEW_ACTIONS] },

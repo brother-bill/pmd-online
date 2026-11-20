@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { patchProgram } from '../../../../shared/lib/three/card-lighting';
-import type { Home3dShell } from './home-3d-layout';
+import { home3dDoorway, type Home3dShell } from './home-3d-layout';
 
 /**
  * The room's cutaway dressing (owner 2026-11-04, the "indoor base building
@@ -22,6 +22,12 @@ import type { Home3dShell } from './home-3d-layout';
  *    at night the same shaft is moonlight, cool and faint. The same light
  *    falls on the wood (`window.frameLight`): the frame's reveal and sill,
  *    a share of its room face, and the lip's room side and top.
+ *  - The DOORWAY (owner 2026-11-20), on the door cell (`home3dDoorway`):
+ *    the lip breaks there between two jamb stubs, a threshold in the gap,
+ *    a step down outside with a doormat on it, a lantern on the right jamb
+ *    that glows by night, and a soft spill of light in over the door cell.
+ *    Nothing of it stands inside the floor: the walker and the furniture
+ *    keep every cell they had.
  *
  * The corner shade where the floor meets the walls is the surfaces' own
  * occlusion now (`home-3d-surfaces.ts`), no longer a strip laid over them.
@@ -32,7 +38,7 @@ import type { Home3dShell } from './home-3d-layout';
  */
 export interface Home3dDiorama {
     readonly group: THREE.Group;
-    /** How much daylight falls through the window now, 0 (night) to 1 (noon); the glass follows it, and the shaft turns from sunlight to moonlight. */
+    /** How much daylight falls through the window now, 0 (night) to 1 (noon); the glass follows it, the shaft turns from sunlight to moonlight, and the door's lantern lights and its spill warms as night comes. */
     setDaylight(day: number): void;
     /** Frees the dressing's own textures. Its geometry and materials go with the room's `disposeObject`. */
     dispose(): void;
@@ -230,8 +236,9 @@ function place(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.M
 /**
  * Build the dressing for a room's shell. `wallX` is the left wall's inner
  * face, `wallTop` the standing walls' height; both are the room's, drawn by
- * `Home3dRoom.buildWalls`. Four draw calls: the wood, the glass, the shaft
- * and its patch on the floor.
+ * `Home3dRoom.buildWalls`. Six draw calls: the wood (the doorway's too),
+ * the glass, the shaft and its patch on the floor, the lantern's glass and
+ * the door's spill.
  */
 export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: number): Home3dDiorama {
     const config = HOME_3D.diorama;
@@ -283,16 +290,46 @@ export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: n
     trimRun(baseboard.height, baseboard.depth, baseboard.height / 2, baseboard.colour);
     trimRun(cap.height, baseboard.depth + cap.overhang, baseboard.height + cap.height / 2, cap.colour);
 
-    // The lip along the open front: the cut wall. The open right keeps the
-    // room's low side wall, which is already its lip.
-    const lipW = floor.w + thick + HOME_3D.sideWallThickness;
-    // Its room side and its top catch a share of the window's light.
+    // The lip along the open front: the cut wall, broken on the door cell
+    // between two jambs (`door`). The open right keeps the room's low side
+    // wall, which is already its lip. Its room side and its top catch a
+    // share of the window's light, as the threshold's do.
     const frameLight = config.window.frameLight;
-    wood.add(new THREE.BoxGeometry(lipW, config.lipHeight, config.lipThickness),
-        place(left - thick + lipW / 2, config.lipHeight / 2, front + config.lipThickness / 2), config.lipColour, {
-            trim: true,
-            windowLight: normal => (normal.z < -0.5 || normal.y > 0.5 ? frameLight.lip : 0),
-        });
+    const lipFinish: BatchFinish = {
+        trim: true,
+        windowLight: normal => (normal.z < -0.5 || normal.y > 0.5 ? frameLight.lip : 0),
+    };
+    const door = config.door;
+    const { jamb } = door;
+    const lipZ = front + config.lipThickness / 2;
+    const doorway = home3dDoorway(shell);
+    const runs = [[left - thick, doorway.left - jamb.w], [doorway.right + jamb.w, right + HOME_3D.sideWallThickness]];
+    for (const [from, to] of runs) {
+        if (to > from) wood.add(new THREE.BoxGeometry(to - from, config.lipHeight, config.lipThickness),
+            place((from + to) / 2, config.lipHeight / 2, lipZ), config.lipColour, lipFinish);
+    }
+    for (const x of [doorway.left - jamb.w / 2, doorway.right + jamb.w / 2]) {
+        wood.add(new THREE.BoxGeometry(jamb.w, jamb.h, config.lipThickness), place(x, jamb.h / 2, lipZ), config.beamColour, trim);
+    }
+    const cell = doorway.right - doorway.left;
+    wood.add(new THREE.BoxGeometry(cell, door.threshold.h, config.lipThickness),
+        place(doorway.x, door.threshold.h / 2, lipZ), door.threshold.colour, lipFinish);
+    // The step down, off the slab's front, as deep as the slab; the mat on it.
+    const { step, mat } = door;
+    const stepZ = doorway.stepFront - step.depth / 2;
+    const stepH = config.slabDepth - step.drop;
+    wood.add(new THREE.BoxGeometry(cell + jamb.w * 2, stepH, step.depth),
+        place(doorway.x, -step.drop - stepH / 2, stepZ), step.colour, trim);
+    wood.add(new THREE.BoxGeometry(mat.w, mat.h, mat.d), place(doorway.x, -step.drop + mat.h / 2, stepZ), mat.borderColour);
+    wood.add(new THREE.BoxGeometry(mat.w - mat.border * 2, mat.h, mat.d - mat.border * 2),
+        place(doorway.x, -step.drop + mat.h / 2 + 0.002, stepZ), mat.colour);
+    // The lantern on the right jamb: a plate and a roof in the wood, glass between.
+    const { lantern } = door;
+    const lanternX = doorway.right + jamb.w / 2;
+    const plate = 0.014;
+    wood.add(new THREE.BoxGeometry(lantern.size + 0.02, plate, lantern.size + 0.02), place(lanternX, jamb.h + plate / 2, lipZ), config.beamColour, trim);
+    wood.add(new THREE.BoxGeometry(lantern.size + 0.03, plate * 1.5, lantern.size + 0.03),
+        place(lanternX, jamb.h + plate * 1.75 + lantern.h, lipZ), config.beamColour, trim);
 
     // The window, in the left wall: a frame and its cross, round lit glass.
     const win = config.window;
@@ -373,6 +410,31 @@ export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: n
     patch.renderOrder = 2;
     group.add(patch);
 
+    // The doorway's light: the lantern's glass, and the spill fanning in
+    // over the door cell — the soft patch's back half, its middle on the
+    // opening, so it is brightest there and gone a cell and a half in.
+    const lanternMaterial = new THREE.MeshLambertMaterial({ color: lantern.glass });
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(lantern.size, lantern.h, lantern.size), lanternMaterial);
+    glow.name = 'home-3d-door-lantern';
+    glow.position.set(lanternX, jamb.h + plate + lantern.h / 2, lipZ);
+    group.add(glow);
+    const { spill } = door;
+    const spillMaterial = new THREE.MeshBasicMaterial({
+        transparent: true, alphaMap: patchMap, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const spillGeometry = new THREE.PlaneGeometry(cell * spill.w, cell * spill.d);
+    const spillUv = spillGeometry.getAttribute('uv');
+    for (let i = 0; i < spillUv.count; i++) spillUv.setY(i, 0.5 + spillUv.getY(i) / 2);
+    const spillMesh = new THREE.Mesh(spillGeometry, spillMaterial);
+    spillMesh.name = 'home-3d-door-spill';
+    spillMesh.rotation.x = -Math.PI / 2;
+    spillMesh.position.set(doorway.x, 0.005, front - (cell * spill.d) / 2);
+    spillMesh.renderOrder = 2;
+    group.add(spillMesh);
+    const spillDay = new THREE.Color(spill.dayColour);
+    const spillNight = new THREE.Color(spill.nightColour);
+    const lanternGlow = new THREE.Color(lantern.glow);
+
     const dayGlass = new THREE.Color(win.dayGlass);
     const nightGlass = new THREE.Color(win.nightGlass);
     const sun = new THREE.Color(win.shaftColour);
@@ -388,6 +450,9 @@ export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: n
         windowLight.copy(shaftColour).multiplyScalar(frameLight.moonStrength + (frameLight.strength - frameLight.moonStrength) * k);
         patchMaterial.color.copy(shaftColour);
         patchMaterial.opacity = win.moonPatchAlpha + (win.patchAlpha - win.moonPatchAlpha) * k;
+        spillMaterial.color.copy(spillNight).lerp(spillDay, k);
+        spillMaterial.opacity = spill.nightAlpha + (spill.dayAlpha - spill.nightAlpha) * k;
+        lanternMaterial.emissive.copy(lanternGlow).multiplyScalar(1 - k);
     };
     setDaylight(1);
 

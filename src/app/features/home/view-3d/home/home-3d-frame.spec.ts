@@ -6,7 +6,7 @@ import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { EXTERIOR_ID, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { home3dFrameDistance, home3dVisibleHalfWidth } from './home-3d-frame';
-import { home3dShell, type Home3dShell } from './home-3d-layout';
+import { home3dDoorway, home3dShell, type Home3dShell } from './home-3d-layout';
 
 /**
  * Framing the room for the stage camera (doc 56 §4): the distance that holds
@@ -19,15 +19,18 @@ import { home3dShell, type Home3dShell } from './home-3d-layout';
 const ROOM: RoomLayout = { id: 'main', w: 12, h: 8, placed: [] };
 const YARD: RoomLayout = { id: EXTERIOR_ID, w: 12, h: 8, placed: [] };
 
-/** The room's corners on the floor and the top of its back wall's face. */
+/** The room's corners on the floor, the top of its back wall's face, and a room's doorway step past the open front. */
 function corners(shell: Home3dShell): THREE.Vector3[] {
     const { floor } = shell;
     const xs = [floor.x - floor.w / 2, floor.x + floor.w / 2];
-    return xs.flatMap(x => [
+    const points = xs.flatMap(x => [
         new THREE.Vector3(x, 0, floor.z + floor.d / 2),
         new THREE.Vector3(x, 0, floor.z - floor.d / 2),
         new THREE.Vector3(x, shell.faceHeight, shell.wallZ),
     ]);
+    if (shell.outdoors) return points;
+    const door = home3dDoorway(shell);
+    return [...points, new THREE.Vector3(door.x, -HOME_3D.diorama.door.step.drop, door.stepFront)];
 }
 
 /** The furthest any corner reaches from the centre, in NDC, on each axis. */

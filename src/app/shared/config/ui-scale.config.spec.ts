@@ -991,22 +991,23 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             /\.menu-overlay\.dock-above \.dock\s*\{[^}]*max-width:\s*(\d+)px/,
             'dock max-width',
         ),
-        // The QUESTION box: the 9-slice and its padding are this dock's own
-        // (the main menu's caption is a HUD panel since 2026-11-20, read
-        // in its own test below).
+        // The QUESTION box: the shared caption's HUD panel since 2026-11-20
+        // (the line's width out of styles.scss, the padding from the shared
+        // rule). The dock's own rule must not restate either, or these read
+        // the wrong one: asserted in the HUD-panel test below.
         descriptionBorder: number1(
-            MENU_SCSS,
-            /\.dock-above \.menu-overlay-description\s*\{[^}]*border:\s*(\d+)px solid transparent/,
-            'question border',
+            read('src/styles.scss'),
+            /--hud-panel-border:\s*(\d+)px solid/,
+            'HUD panel border width',
         ),
         descriptionPadY: number1(
             MENU_SCSS,
-            /\.dock-above \.menu-overlay-description\s*\{[^}]*padding:\s*(\d+)px \d+px/,
+            /\n\.menu-overlay-description\s*\{[^}]*padding:\s*(\d+)px \d+px/,
             'question padding',
         ),
         descriptionPadX: number1(
             MENU_SCSS,
-            /\.dock-above \.menu-overlay-description\s*\{[^}]*padding:\s*\d+px (\d+)px/,
+            /\n\.menu-overlay-description\s*\{[^}]*padding:\s*\d+px (\d+)px/,
             'question horizontal padding',
         ),
         questionFont: number1(
@@ -1030,14 +1031,26 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             /--lib-game-menu-item-min-height:\s*calc\(([\d.]+)px \/ var\(--ui-scale/,
             'option min-height',
         ),
-        // The border token's lib default. The main menu does not set its
-        // own; if it ever does, this reads nothing and fails loudly, so the
-        // pattern moves to its stylesheet with it.
+        // The MAIN MENU's options box: the border token's lib default. The
+        // base .menu-overlay-menu rule does not set its own; if it ever
+        // does, this reads nothing and fails loudly, so the pattern moves to
+        // its stylesheet with it.
         panelBorder: number1(
-            /--lib-game-menu-border-width:/.test(MENU_SCSS) ? '' : LIB_MENU_SCSS,
+            /\n\.menu-overlay-menu\s*\{[^}]*--lib-game-menu-border-width:/.test(MENU_SCSS)
+                ? ''
+                : LIB_MENU_SCSS,
             /\.lib-game-menu-panel\s*\{[^}]*border:\s*var\(--lib-game-menu-border-width,\s*(\d+)px\)\s*solid transparent/,
             'menu panel border',
         ),
+        // The QUIZ's answers box (2026-11-20): the HUD line on lib-game-menu's
+        // host plus the lib's band inside it, which this dock sets.
+        answersFrame:
+            number1(read('src/styles.scss'), /--hud-panel-border:\s*(\d+)px solid/, 'HUD panel border width') +
+            number1(
+                MENU_SCSS,
+                /\.dock-above \.menu-overlay-menu\s*\{[^}]*--lib-game-menu-border-width:\s*(\d+)px/,
+                'quiz answers band',
+            ),
     };
 
     const advances = uiFontAdvances();
@@ -1280,7 +1293,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
                             .map(answer => lineBox(optionFontPx, answer) + 2 * dock.optionPadY),
                         dock.optionTargetPx / scale,
                     );
-                    const answers = 2 * dock.panelBorder + 4 * row;
+                    const answers = 2 * dock.answersFrame + 4 * row;
 
                     const needed =
                         dock.overlayPadTop +
