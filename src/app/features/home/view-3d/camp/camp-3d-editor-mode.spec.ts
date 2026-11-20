@@ -13,7 +13,7 @@ import {
     type Camp3dViewRig,
 } from '../../../../../testing/camp-3d-view-harness';
 import { enTranslation, keyEchoTranslation } from '../../../../../testing/fakes/translation';
-import { home3dEditorCursorState, home3dEditorNamedPiece } from '../home/home-3d-editor-surface';
+import { home3dEditorCursorState, home3dEditorNamedPiece, home3dEditorToolbarAnchor } from '../home/home-3d-editor-surface';
 
 /**
  * The camp view's editor mode (doc 77 §2.2 A5's view half, §2.3, #4403):
@@ -122,6 +122,84 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             r.editor.heldDef.set(getFurnitureDef('crate'));
             r.draw();
             expect(r.el.querySelector('.name-chip')).toBeNull();
+        });
+    });
+
+    describe('the piece toolbar (#4474, doc 77 §2.4: both surfaces)', () => {
+        /** The canvas drawn at twice its layout size, 10 px in and 20 down: the full view's zoom. */
+        function zoomed(r: Camp3dViewRig): void {
+            const canvas = r.el.querySelector('canvas')!;
+            Object.defineProperty(canvas, 'clientWidth', { configurable: true, value: 400 });
+            Object.defineProperty(canvas, 'clientHeight', { configurable: true, value: 300 });
+            vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 10, top: 20, width: 800, height: 600 } as DOMRect);
+        }
+        const client = (at: { x: number; y: number }) => ({ x: 10 + Math.round(at.x * 2), y: 20 + Math.round(at.y * 2) });
+
+        it("publishes the bar's anchor in client px over the piece through yardToCanvas, and hides the name chip under it", async () => {
+            const r = await editing();
+            zoomed(r);
+            // No bar: nothing published, and the name chip names the piece.
+            r.draw();
+            expect(r.toolbar.anchor()).toBeNull();
+            expect(r.el.querySelector('.name-chip')).not.toBeNull();
+
+            // The menu opens on the crate: the bar stands over its top, the chip's spot.
+            r.toolbar.mode.set('selected');
+            r.draw();
+            const top = home3dEditorToolbarAnchor(r.editor as never, 'selected')!;
+            expect(top).toEqual(home3dEditorNamedPiece(r.editor as never)!.top);
+            const yardToCanvas = r.scene().yardToCanvas;
+            expect(yardToCanvas).toHaveBeenLastCalledWith(top, 400, 300);
+            expect(r.toolbar.anchor()).toEqual(client(yardToCanvas.mock.results.at(-1)!.value as { x: number; y: number }));
+            expect(r.el.querySelector('.name-chip')).toBeNull();
+
+            // Carrying: over the ghost at the cursor.
+            r.editor.heldDef.set(getFurnitureDef('crate'));
+            r.toolbar.mode.set('carrying');
+            r.editor.cursor.set({ x: 4, y: 3 });
+            r.draw();
+            const ghost = home3dEditorToolbarAnchor(r.editor as never, 'carrying')!;
+            expect(ghost).not.toEqual(top);
+            expect(yardToCanvas).toHaveBeenLastCalledWith(ghost, 400, 300);
+            expect(r.toolbar.anchor()).toEqual(client(yardToCanvas.mock.results.at(-1)!.value as { x: number; y: number }));
+
+            // Behind the lens: no anchor, and back on the next frame.
+            yardToCanvas.mockReturnValueOnce(null);
+            r.draw();
+            expect(r.toolbar.setAnchor).toHaveBeenLastCalledWith(null);
+            r.draw();
+            expect(r.toolbar.anchor()).not.toBeNull();
+
+            // The bar goes: the view takes its point down, and the chip is back over the crate.
+            r.editor.heldDef.set(undefined);
+            r.editor.cursor.set({ x: 1, y: 1 });
+            r.toolbar.mode.set(null);
+            r.draw();
+            expect(r.toolbar.setAnchor).toHaveBeenLastCalledWith(null);
+            expect(r.el.querySelector('.name-chip')).not.toBeNull();
+        });
+
+        it('takes the anchor down as the view goes', async () => {
+            const r = await editing();
+            r.toolbar.mode.set('selected');
+            r.draw();
+            expect(r.toolbar.anchor()).not.toBeNull();
+            destroyCamp3dView(r);
+            rig = undefined;
+            expect(r.toolbar.setAnchor).toHaveBeenLastCalledWith(null);
+            expect(r.toolbar.anchor()).toBeNull();
+        });
+
+        it("never publishes one walking, not even on the way out", async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            rig.toolbar.mode.set('selected');
+            rig.draw();
+            rig.draw();
+            const { toolbar } = rig;
+            destroyCamp3dView(rig);
+            rig = undefined;
+            expect(toolbar.setAnchor).not.toHaveBeenCalled();
         });
     });
 
@@ -301,13 +379,19 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             const r = await editing(enTranslation());
             r.draw();
             const probe = api['camp3d'] as {
-                state(): { editing: boolean; editor: { drawn: unknown; cursor: unknown; pointed: unknown; name: string | null } | null };
+                state(): { editing: boolean; editor: { drawn: unknown; cursor: unknown; pointed: unknown; name: string | null; toolbar: unknown } | null };
                 cellToClient(x: number, y: number): { x: number; y: number } | null;
             };
             const state = probe.state();
             expect(state.editing).toBe(true);
             expect(state.editor).toMatchObject({ cursor: { x: 1, y: 1 }, pointed: null, drawn: { cursor: true } });
             expect(state.editor?.name).toBeTruthy();
+            expect(state.editor?.toolbar).toBeNull();
+            // The piece toolbar's anchor, once a bar stands (#4474).
+            r.toolbar.mode.set('selected');
+            r.draw();
+            expect(probe.state().editor?.toolbar).toEqual(r.toolbar.anchor());
+            expect(probe.state().editor?.toolbar).not.toBeNull();
             expect(probe.cellToClient(2, 3)).toEqual({ x: 25, y: 35 });
             expect(r.scene().cellToClient).toHaveBeenCalledWith(expect.anything(), { x: 2, y: 3 });
         });
