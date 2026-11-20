@@ -30,6 +30,14 @@
  * nothing over the lake in any of those states, at 1280x720, 1280x800 touch,
  * 844x390 DPR 3 mobile, 1920x1080 and 1280x720 DPR 2, by day, dusk and
  * night, Full and Light. The two hidden side panels compute `display: none`.
+ *
+ * What the "rectangle" was (job 6537, the same day): the lake's own fog.
+ * Every camera stop leans left of straight out, and the far bank was a
+ * straight strip, so the frame's left half met it nearly twice as far off
+ * as its right half and the fog took it to the horizon's near-white. The
+ * bank is an arc round the leader now (`FISHING_3D.art.farShoreRadius`,
+ * `lakeside-far-bank.spec.ts`). This probe looks for DOM layers and hard
+ * edges, so it could not see that; compare the two halves' brightness.
  */
 const path = require('node:path');
 const fs = require('node:fs');
