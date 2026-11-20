@@ -794,6 +794,12 @@ export class Camp3dViewComponent {
                 timeBlend: this.scene?.timeBlend ?? null,
                 camera: this.scene?.cameraState() ?? null,
                 stop: this.scene?.stageCamera.stop ?? null,
+                /**
+                 * What the plot turns its walker's keys by (`Camp3dWalkService.inputYaw`,
+                 * doc 77 §6, W1): the azimuth the last drawn frame reported, so a walk
+                 * that wants grid-aligned keys waits for 0 here, not for `stop`.
+                 */
+                inputYaw: this.walk.inputYaw(),
                 dist: this.scene?.stageCamera.goal.dist ?? null,
                 prompt: this.promptChip()?.text ?? null,
                 counts: this.scene?.counts() ?? null,

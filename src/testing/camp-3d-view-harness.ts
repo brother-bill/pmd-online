@@ -162,7 +162,10 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     const attach = vi.fn(() => detach);
     const reported = vi.fn();
     const holdFirstFrame = vi.fn();
-    const reportCameraYaw = vi.fn();
+    // The service echoes the last reported azimuth as its `inputYaw` while the view is open.
+    let cameraYaw = 0;
+    const reportCameraYaw = vi.fn((az: number) => { cameraYaw = az; });
+    const inputYaw = () => cameraYaw;
     const tap = vi.fn();
     const ownStep = vi.fn();
     const game = {
@@ -187,7 +190,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: CrashReportService, useValue: { reportRejection: (where: string) => (error: unknown) => reported(where, error) } },
             { provide: DialogService, useValue: fakeDialogService({ hasOpenDialogs: vi.fn(() => dialogsOpen()) }) },
-            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame, reportCameraYaw, tap } },
+            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame, reportCameraYaw, inputYaw, tap } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
