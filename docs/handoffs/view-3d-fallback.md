@@ -30,6 +30,10 @@ not a choice.
   goes up and disarmed when the view reports `ready`. If it fires first, that
   is `fail('timeout')`. The limit is `HOME_3D_WALK.mountDeadlineMs` (30 s),
   provided through `VIEW_3D_MOUNT_DEADLINE_MS` so specs can shorten it.
+  It schedules on `VIEW_3D_DEADLINE_TIMER` (`setTimeout` in the app); the
+  specs hand it a `ManualTimer` (`src/testing/fakes/manual-timer.ts`) and
+  run the time out with `advance(ms)`, so no case waits on the wall clock
+  (a 20 ms real deadline fired late under a loaded full run, 2026-11-19).
 - `View3dChunkFailedComponent`: what each host's `@defer` `@error` block
   renders. It emits once after render, and the host calls `fail('chunk')`.
   The old `@error` content was a "2D view" button that STORED 2D. It is gone.

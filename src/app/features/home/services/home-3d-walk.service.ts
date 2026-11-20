@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 
 import { isOutdoorRoom } from '../../../shared/lib/home-draw/yard-ground';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
-import { VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from './view-3d-fallback';
+import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from './view-3d-fallback';
 import { HOME_3D_DEVICE } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
@@ -40,7 +40,8 @@ export class Home3dWalkService extends FullViewHost {
     /** The one fallback notice is up (`fail`), until dismissed or the room is left. */
     readonly interrupted = signal(false);
     /** A view that never reports itself ready in time is a failure too. */
-    private readonly deadline = new View3dMountDeadline(inject(VIEW_3D_MOUNT_DEADLINE_MS), () => this.fail('timeout'));
+    private readonly deadline = new View3dMountDeadline(
+        inject(VIEW_3D_MOUNT_DEADLINE_MS), () => this.fail('timeout'), inject(VIEW_3D_DEADLINE_TIMER));
     /** The renderer carried in through the door for this visit, or null to follow the preference. */
     private readonly visitRenderer = signal<HomeRenderer | null>(null);
     /** Carried by a door that has not reached `enterRoom` yet. */

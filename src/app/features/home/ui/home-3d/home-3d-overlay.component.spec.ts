@@ -10,11 +10,12 @@ import { Home3dOverlayComponent } from './home-3d-overlay.component';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../services/home-renderer-preference.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
-import { VIEW_3D_MOUNT_DEADLINE_MS } from '../../services/view-3d-fallback';
+import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS } from '../../services/view-3d-fallback';
 import { PondOverlayService } from '../../../fishing/services/pond-overlay.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
 import { enText } from '../../../../../testing/en-pack';
+import { ManualTimer } from '../../../../../testing/fakes/manual-timer';
 
 /**
  * The home in 3D, full view (ticket #1583, step 2): the 3D half of the
@@ -58,6 +59,8 @@ function fakeDialogs() {
 
 async function render(deadlineMs = 60_000) {
     const dialogs = fakeDialogs();
+    // The mount deadline runs out only when a case advances this timer, never on the wall clock.
+    const timer = new ManualTimer();
     await TestBed.configureTestingModule({
         imports: [Home3dOverlayComponent],
         // Manual: the room's chunk is three.js and a WebGL canvas, neither
@@ -67,6 +70,7 @@ async function render(deadlineMs = 60_000) {
             { provide: TranslationService, useValue: transStub },
             { provide: DialogService, useValue: dialogs.service },
             { provide: VIEW_3D_MOUNT_DEADLINE_MS, useValue: deadlineMs },
+            { provide: VIEW_3D_DEADLINE_TIMER, useValue: timer },
         ],
     }).compileComponents();
     const home3d = TestBed.inject(Home3dOverlayService);
@@ -76,7 +80,7 @@ async function render(deadlineMs = 60_000) {
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, el, dialogs, home3d };
+    return { fixture, el, dialogs, home3d, timer };
 }
 
 describe('The home in 3D — full view', () => {
@@ -137,10 +141,12 @@ describe('The home in 3D — full view', () => {
 
         it('a chunk that never arrives falls back at the mount deadline', async () => {
             vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-            const { fixture, home3d } = await render(100);
+            const { fixture, home3d, timer } = await render(100);
             const [block] = await fixture.getDeferBlocks();
             await block.render(DeferBlockState.Loading);
-            await new Promise(resolve => setTimeout(resolve, 150));
+            timer.advance(99);
+            expect(TestBed.inject(Home3dWalkService).interrupted(), 'not before its time').toBe(false);
+            timer.advance(1);
             expectFellBack(home3d);
         });
 
