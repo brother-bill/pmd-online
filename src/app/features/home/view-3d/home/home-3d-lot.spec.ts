@@ -86,6 +86,8 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
                 { provide: HomeEditorStore, useValue: {
                     room: editorRoom, plotMode, cursor: signal({ x: 0, y: 0 }), heldDef: signal(null),
                     itemUnderCursor: signal(undefined), rot: signal(0), validity: signal(null),
+                    // No piece toolbar here (#4474): it reads a closed editor as no bar.
+                    open: signal(false),
                 } },
                 { provide: SceneService, useValue: { getCurrentScene: () => null } },
                 // Every sheet is known, one frame its art's size: the show home is drawn.

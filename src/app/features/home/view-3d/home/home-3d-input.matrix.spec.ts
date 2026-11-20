@@ -8,6 +8,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { FurnitureTransferRecovery } from '../../services/furniture-transfer.recovery';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
+import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
 import { HOME_RENDERER_STORAGE_KEY } from '../../services/home-renderer-preference.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
@@ -769,6 +770,42 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             ui.canvas.dispatchEvent(pointer('pointerdown', { type: 'touch', ...at({ x: 5, y: 2 }) }));
             ui.canvas.dispatchEvent(pointer('pointerup', { type: 'touch', ...at({ x: 5, y: 2 }) }));
             expect(ui.store.cursor()).toEqual({ x: 5, y: 2 });
+        });
+
+        it('an empty-handed tap on a piece opens its toolbar (#4474); a tap on the floor closes it and aims there', async () => {
+            const ui = await setup();
+            const toolbar = TestBed.inject(HomePieceToolbarService);
+            const id = await ui.furnish(ANCHOR);
+            for (const type of ['mouse', 'touch']) {
+                ui.canvas.dispatchEvent(pointer('pointerdown', { type, buttons: 1, ...at(BEHIND) }));
+                ui.canvas.dispatchEvent(pointer('pointerup', { type, ...at(BEHIND) }));
+                expect(ui.store.pieceMenu(), type).toBe(id);
+                expect(toolbar.mode(), type).toBe('selected');
+                ui.canvas.dispatchEvent(pointer('pointerdown', { type, buttons: 1, ...at({ x: 6, y: 5 }) }));
+                ui.canvas.dispatchEvent(pointer('pointerup', { type, ...at({ x: 6, y: 5 }) }));
+                expect(ui.store.cursor(), type).toEqual({ x: 6, y: 5 });
+                expect(ui.store.pieceMenu(), type).toBeNull();
+                expect(toolbar.mode(), type).toBeNull();
+            }
+            // Nothing was refused: a tap on a piece or the floor is no mistake.
+            expect(ui.store.announcement()?.tone).not.toBe('refusal');
+        });
+
+        it('a tap on another piece moves the toolbar to it', async () => {
+            const ui = await setup();
+            const table = await ui.furnish(ANCHOR);
+            ui.store.select('chair_wood');
+            ui.store.setCursor({ x: 6, y: 1 });
+            expect(await ui.store.place()).toBe(true);
+            if (ui.store.heldFurnitureId()) ui.store.cancelHeld();
+            const chair = ui.store.room()!.placed.find(item => item.furnitureId === 'chair_wood')!.instanceId;
+            ui.pictures.set('6,1', chair);
+            ui.canvas.dispatchEvent(pointer('pointerdown', { type: 'touch', ...at(ANCHOR) }));
+            ui.canvas.dispatchEvent(pointer('pointerup', { type: 'touch', ...at(ANCHOR) }));
+            expect(ui.store.pieceMenu()).toBe(table);
+            ui.canvas.dispatchEvent(pointer('pointerdown', { type: 'touch', ...at({ x: 6, y: 1 }) }));
+            ui.canvas.dispatchEvent(pointer('pointerup', { type: 'touch', ...at({ x: 6, y: 1 }) }));
+            expect(ui.store.pieceMenu()).toBe(chair);
         });
 
         it('with a piece in hand, a tap over a picture places on the floor cell under the pointer, never at the piece', async () => {

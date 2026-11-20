@@ -31,6 +31,8 @@ templates.run('no-raw-interactive', noRawInteractive, {
     valid: [
         { code: '<button type="button" libGameBtn variant="secondary" (click)="go()">Go</button>', filename: feature },
         { code: '<button type="button" libGameBtn variant="card" [attr.aria-pressed]="on">Red</button>', filename: feature },
+        // An action bar's item is a libGameBtn already (a host directive).
+        { code: '<button type="button" libGameActionBarItem label="Rotate" (click)="go()"><img src="r.png" alt=""></button>', filename: feature },
         { code: '<li [appPmdCursorRow]="slot"><button type="button">Row</button></li>', filename: feature },
         { code: '<a href="/wiki">Wiki</a><input type="range" libGameRange>', filename: feature },
         { code: '<input type="text"><input type="checkbox">', filename: feature },

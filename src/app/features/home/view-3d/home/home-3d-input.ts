@@ -567,6 +567,13 @@ export interface Home3dEditorTarget {
     previewAt(cell: Cell): void;
     placeAt(cell: Cell): Promise<boolean>;
     setCursor(cell: Cell): void;
+    /**
+     * Open the piece toolbar on the piece under the cursor (#4474). Optional,
+     * so a target without a toolbar (a spec's fake) needs none, and a tap
+     * there only aims. The store has it, so the camp's taps open the menu
+     * too; the bar is drawn wherever a view publishes its anchor.
+     */
+    openPieceMenu?(): boolean;
 }
 
 /**
@@ -607,8 +614,12 @@ export function home3dHover(editor: Home3dEditorTarget, pick: Home3dPointerPick,
  * the room out loud). Without one it aims the cursor (`setCursor`) at the
  * piece drawn there — its anchor cell, so Lift takes THAT piece, however
  * tall it stands over the cells behind it — else at the floor cell, inside
- * the room. Nobody awaits the placement, so a rejection goes to `report`
- * (`CrashReportService.reportRejection`, passed in: this file injects nothing).
+ * the room. A tap on a piece also opens its toolbar (`openPieceMenu`, #4474);
+ * a tap on an empty cell aims there, and moving the cursor off the menu's
+ * piece is what closes it (the store's rule), so a tap on another piece
+ * retargets the bar. Nobody awaits the placement, so a rejection goes to
+ * `report` (`CrashReportService.reportRejection`, passed in: this file
+ * injects nothing).
  */
 export function home3dTap(editor: Home3dEditorTarget, pick: Home3dPointerPick, report: (error: unknown) => void): void {
     const room = editor.room();
@@ -618,8 +629,11 @@ export function home3dTap(editor: Home3dEditorTarget, pick: Home3dPointerPick, r
         if (hit) editor.placeAt(hit.cell).catch(report);
         return;
     }
-    const cell = pick('piece')?.cell;
-    if (cell && cell.x >= 0 && cell.y >= 0 && cell.x < room.w && cell.y < room.h) editor.setCursor(cell);
+    const hit = pick('piece');
+    const cell = hit?.cell;
+    if (!cell || cell.x < 0 || cell.y < 0 || cell.x >= room.w || cell.y >= room.h) return;
+    editor.setCursor(cell);
+    if (hit.instanceId) editor.openPieceMenu?.();
 }
 
 /**

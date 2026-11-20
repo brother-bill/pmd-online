@@ -9,6 +9,8 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { Home3dOverlayService, type Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
+import { HomePieceToolbarService, type PieceToolbarAnchor } from '../../services/home-piece-toolbar.service';
+import type { PieceToolbarMode } from '../../config/piece-toolbar.config';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -50,6 +52,10 @@ describe('Home3dViewComponent mount notification', () => {
     const reported = vi.fn();
     const crashReports = { reportRejection: vi.fn((where: string) => (error: unknown) => reported(where, error)) };
     const translate = keyEchoTranslation();
+    /** The piece toolbar's state, as the view reads it: which bar, and the anchor it publishes. */
+    const toolbarMode = signal<PieceToolbarMode | null>(null);
+    const toolbarAnchor = signal<PieceToolbarAnchor | null>(null);
+    const setAnchor = vi.fn((anchor: PieceToolbarAnchor | null) => toolbarAnchor.set(anchor));
     const game = {
         canvas: document.createElement('canvas'),
         loop: { callback: originalStep },
@@ -74,6 +80,9 @@ describe('Home3dViewComponent mount notification', () => {
         heldDef.set(null);
         itemUnderCursor.set(undefined);
         cursor.set({ x: 0, y: 0 });
+        toolbarMode.set(null);
+        toolbarAnchor.set(null);
+        setAnchor.mockImplementation((anchor: PieceToolbarAnchor | null) => toolbarAnchor.set(anchor));
         translate.instant.mockReset();
         game.loop.callback = originalStep;
         game.canvas.style.visibility = 'visible';
@@ -107,6 +116,7 @@ describe('Home3dViewComponent mount notification', () => {
                     useValue: { sceneFacts: () => null, roomFrame: () => null, sceneRoom: computed(() => hostRoom() ?? room()), sceneLot: signal(null), sceneTap },
                 },
                 InputBindingsService,
+                { provide: HomePieceToolbarService, useValue: { mode: toolbarMode, anchor: toolbarAnchor, setAnchor } },
                 { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
                 { provide: SheetLoaderService, useValue: { get: () => undefined } },
                 { provide: TranslationService, useValue: translate },
@@ -464,6 +474,80 @@ describe('Home3dViewComponent mount notification', () => {
         walk.fixture.detectChanges();
         expect((walk.fixture.nativeElement as HTMLElement).querySelector('.name-chip')).toBeNull();
         walk.fixture.destroy();
+    });
+
+    it('publishes the piece toolbar\'s anchor in client px over the piece, hides the name chip under it, and takes it down as it goes (#4474)', async () => {
+        const table: PlacedItem = { instanceId: 'table-1', furnitureId: 'table', x: 2, y: 2, rot: 0, layer: 'object' };
+        const layout: RoomLayout = { id: 'main', w: 8, h: 6, placed: [table] };
+        room.set(layout);
+        cursor.set({ x: 2, y: 2 });
+        itemUnderCursor.set(table);
+        const toCanvas = vi.spyOn(Home3dScene.prototype, 'toCanvas').mockReturnValue({ x: 120.4, y: 80.6 });
+        const { fixture } = view(false);
+        await render(fixture);
+        const el = fixture.nativeElement as HTMLElement;
+        const canvas = el.querySelector('canvas')!;
+        Object.defineProperty(canvas, 'clientWidth', { configurable: true, value: 400 });
+        Object.defineProperty(canvas, 'clientHeight', { configurable: true, value: 300 });
+        // Drawn at twice its layout size, 10 px in and 20 down.
+        vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 10, top: 20, width: 800, height: 600 } as DOMRect);
+        const component = fixture.componentInstance as unknown as { updateNameChip(): void; updateToolbarAnchor(): void };
+        const frame = () => {
+            component.updateNameChip();
+            component.updateToolbarAnchor();
+            fixture.detectChanges();
+        };
+
+        // No bar: nothing published, and the name chip names the piece.
+        frame();
+        expect(toolbarAnchor()).toBeNull();
+        expect(el.querySelector('.name-chip')).not.toBeNull();
+
+        // The menu opens: the bar stands over the piece's top, in client px.
+        toolbarMode.set('selected');
+        frame();
+        expect(toCanvas.mock.lastCall![0]).toEqual(home3dPieceTop(home3dPiece(layout, table)!));
+        expect(toolbarAnchor()).toEqual({ x: 10 + Math.round(120.4 * 2), y: 20 + Math.round(80.6 * 2) });
+        expect(el.querySelector('.name-chip')).toBeNull();
+        // A still frame publishes the same point (the service drops a repeat).
+        setAnchor.mockClear();
+        frame();
+        expect(setAnchor).toHaveBeenCalledWith({ x: 251, y: 181 });
+
+        // Carrying: over the ghost at the cursor.
+        heldDef.set(getFurnitureDef('table')!);
+        toolbarMode.set('carrying');
+        cursor.set({ x: 4, y: 3 });
+        frame();
+        const ghost: PlacedItem = { instanceId: 'home-3d-ghost', furnitureId: 'table', x: 4, y: 3, rot: 0, layer: 'object' };
+        expect(toCanvas.mock.lastCall![0]).toEqual(home3dPieceTop(home3dPiece(layout, ghost)!));
+
+        // Behind the lens, or the bar gone: no anchor.
+        toCanvas.mockReturnValueOnce(null);
+        frame();
+        expect(toolbarAnchor()).toBeNull();
+        frame();
+        expect(toolbarAnchor()).not.toBeNull();
+        toolbarMode.set(null);
+        frame();
+        expect(toolbarAnchor()).toBeNull();
+
+        toolbarMode.set('carrying');
+        frame();
+        expect(toolbarAnchor()).not.toBeNull();
+        fixture.destroy();
+        expect(toolbarAnchor()).toBeNull();
+    });
+
+    it('never publishes a toolbar anchor in walk mode', async () => {
+        toolbarMode.set('selected');
+        itemUnderCursor.set({ instanceId: 'table-1', furnitureId: 'table', x: 2, y: 2, rot: 0, layer: 'object' });
+        vi.spyOn(Home3dScene.prototype, 'toCanvas').mockReturnValue({ x: 10, y: 10 });
+        const { fixture } = view(true);
+        await render(fixture);
+        (fixture.componentInstance as unknown as { updateToolbarAnchor(): void }).updateToolbarAnchor();
+        expect(toolbarAnchor()).toBeNull();
+        fixture.destroy();
     });
 
     it('does not offer a hint when the renderer fails to mount', async () => {

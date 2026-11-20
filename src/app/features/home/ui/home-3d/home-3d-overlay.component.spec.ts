@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { effect, signal, untracked, type WritableSignal } from '@angular/core';
+import { computed, effect, signal, untracked, type Provider, type WritableSignal } from '@angular/core';
 import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,8 @@ import { Home3dOverlayComponent } from './home-3d-overlay.component';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../services/home-renderer-preference.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
+import { HomePieceToolbarService, type PieceToolbarItem } from '../../services/home-piece-toolbar.service';
+import type { PieceToolbarMode } from '../../config/piece-toolbar.config';
 import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS } from '../../services/view-3d-fallback';
 import { PondOverlayService } from '../../../fishing/services/pond-overlay.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
@@ -77,7 +79,7 @@ function steerDockedView(home3d: Home3dOverlayService, view: 'room' | 'camp' | '
 
 const yardCamp = (): PlotSceneSource => ({ facts: () => ({}) as PlotFacts, frame: () => null, garden: () => null });
 
-async function render(deadlineMs = 60_000, steer?: (home3d: Home3dOverlayService) => void) {
+async function render(deadlineMs = 60_000, steer?: (home3d: Home3dOverlayService) => void, extra: Provider[] = []) {
     const dialogs = fakeDialogs();
     // The mount deadline runs out only when a case advances this timer, never on the wall clock.
     const timer = new ManualTimer();
@@ -91,6 +93,7 @@ async function render(deadlineMs = 60_000, steer?: (home3d: Home3dOverlayService
             { provide: DialogService, useValue: dialogs.service },
             { provide: VIEW_3D_MOUNT_DEADLINE_MS, useValue: deadlineMs },
             { provide: VIEW_3D_DEADLINE_TIMER, useValue: timer },
+            ...extra,
         ],
     }).compileComponents();
     const home3d = TestBed.inject(Home3dOverlayService);
@@ -325,6 +328,50 @@ describe('The home in 3D — full view', () => {
         const viewKey = TestBed.inject(InputBindingsService).keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
         expect(button.getAttribute('aria-keyshortcuts')).toBe(viewKey.toUpperCase());
         expect(button.textContent).toContain(enText('story.home.view3d.to-2d'));
+    });
+
+    it('draws the piece toolbar over the room, clamped in the room less the docked palette, and hands the room focus back as it goes (#4474)', async () => {
+        const mode = signal<PieceToolbarMode | null>('selected');
+        const close: PieceToolbarItem = { id: 'close', labelKey: 'story.home.editor.action.close', iconKey: 'icon/Editor_Close.None.png', disabled: false };
+        const toolbar = {
+            mode,
+            anchor: computed(() => (mode() ? { x: 40, y: 40 } : null)),
+            items: computed(() => (mode() ? [close] : [])),
+            name: computed(() => (mode() ? { key: 'story.home.editor.toolbar.selected' } : null)),
+            focusRequest: signal(0),
+            run: vi.fn(async () => {
+                mode.set(null);
+                return true;
+            }),
+        };
+        const { fixture, el } = await render(60_000, undefined, [{ provide: HomePieceToolbarService, useValue: toolbar }]);
+        const room = el.querySelector<HTMLElement>('.room')!;
+        // A canvas standing in for the view's (its chunk is not loaded here).
+        const canvas = document.createElement('canvas');
+        canvas.tabIndex = 0;
+        room.prepend(canvas);
+        const box = room.querySelector<HTMLElement>(':scope > app-home-piece-toolbar')!;
+        const bar = box.querySelector<HTMLElement>('lib-game-action-bar')!;
+        expect(bar.getAttribute('role')).toBe('toolbar');
+        const button = bar.querySelector<HTMLButtonElement>('button[data-item="close"]')!;
+        expect(button.getAttribute('aria-label')).toBe(enText('story.home.editor.action.close'));
+
+        button.focus();
+        button.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(toolbar.run).toHaveBeenCalledWith('close');
+        expect(box.querySelector('lib-game-action-bar')).toBeNull();
+        expect(document.activeElement).toBe(canvas);
+
+        // The box the bar is clamped in is the room less the palette's
+        // published inset, and above the palette where a phone docks it below.
+        const source = readFileSync(join(process.cwd(), 'src/app/features/home/ui/home-3d/home-3d-overlay.component.ts'), 'utf-8');
+        expect(source).toMatch(/\.room > app-home-piece-toolbar \{[^}]*inset: 0 var\(--home3d-dock-inset, 0px\) 0 0;/);
+        const dock = /\.editor-dock \{[^}]*flex: 0 0 (\d+%);\s*min-height: (calc\([^;]*\));/.exec(source);
+        expect(dock, 'the phone dock rule moved: restate the toolbar\'s bottom').not.toBeNull();
+        expect(source).toContain(`.room > app-home-piece-toolbar {\n                    bottom: max(${dock![1]}, ${dock![2]});`);
     });
 
     it('"2D view" goes back to 2D through its own host, and remembers 2D', async () => {
