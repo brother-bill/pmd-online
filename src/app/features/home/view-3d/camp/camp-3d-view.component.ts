@@ -60,11 +60,13 @@ import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
 import type { Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dCursorState } from '../home/home-3d-cursor';
 import {
+    home3dClientBox,
     home3dEditorCursorState,
     home3dEditorHighlight,
     home3dEditorNamedPiece,
     home3dEditorToolbarAnchor,
     home3dPieceList,
+    home3dScreenBox,
 } from '../home/home-3d-editor-surface';
 import {
     home3dDrag,
@@ -201,8 +203,9 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  *   `home3dDrop` over the scene's yard picks (`Camp3dControls`' editor
  *   intents).
  * - **The piece toolbar** (#4474, doc 77 §2.4: both surfaces). The view
- *   publishes where the bar stands (`home3dEditorToolbarAnchor`, projected
- *   through `Camp3dScene.yardToCanvas` as the name chip is, in client px)
+ *   publishes where the bar stands: the piece's box on screen, its corners
+ *   (`home3dEditorToolbarAnchor`) projected through
+ *   `Camp3dScene.yardToCanvas` as the name chip is, in client px
  *   into `HomePieceToolbarService`, and hides the name chip while the bar
  *   is up: the bar names the piece itself. A tap opens the bar through
  *   `home3dTap`, as in the room. Whoever mounts the view draws the bar.
@@ -451,8 +454,8 @@ export class Camp3dViewComponent implements OnInit {
     private readonly namedPiece = computed(() => (this.editing() ? home3dEditorNamedPiece(this.editor) : null));
     /** The name chip over that piece. Set only when its words or its whole-px spot move. */
     protected readonly nameChip = signal<{ text: string; x: number; y: number } | null>(null);
-    /** Where the piece toolbar stands, the yard's room space (`home3dEditorToolbarAnchor`); null walking or with no bar. */
-    private readonly toolbarTop = computed(() => (this.editing() ? home3dEditorToolbarAnchor(this.editor, this.toolbar.mode()) : null));
+    /** Where the piece toolbar stands: its piece's corners in the yard's room space (`home3dEditorToolbarAnchor`); null walking or with no bar. */
+    private readonly toolbarCorners = computed(() => (this.editing() ? home3dEditorToolbarAnchor(this.editor, this.toolbar.mode()) : null));
     /** What `nameChip` was last worded from, so a still frame does not word it again. */
     private nameSaid: { key: string; lang: string; text: string } | null = null;
 
@@ -884,20 +887,23 @@ export class Camp3dViewComponent implements OnInit {
     }
 
     /**
-     * The piece toolbar's anchor: the top of its piece (or of the ghost,
-     * carrying), projected through `Camp3dScene.yardToCanvas` as the name
-     * chip's is, in CLIENT px (the bar is drawn outside this view). The
-     * service keeps it only when it moves. Editing only (`framed`).
+     * The piece toolbar's anchor: its piece's box on screen (or the
+     * ghost's, carrying), every corner projected through
+     * `Camp3dScene.yardToCanvas` as the name chip's top is
+     * (`home3dScreenBox`), in CLIENT px (the bar is drawn outside this
+     * view). The service keeps it only when it moves. Editing only
+     * (`framed`).
      */
     private updateToolbarAnchor(scene: Camp3dScene): void {
-        const top = this.toolbarTop();
+        const corners = this.toolbarCorners();
         const canvas = this.canvas().nativeElement;
-        const at = top ? scene.yardToCanvas(top, canvas.clientWidth, canvas.clientHeight) : null;
-        if (!at) return this.toolbar.setAnchor(null);
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        const box = corners ? home3dScreenBox(corners, point => scene.yardToCanvas(point, w, h)) : null;
+        if (!box) return this.toolbar.setAnchor(null);
         const rect = canvas.getBoundingClientRect();
         // Canvas px to client px: the full view's zoom is the rect over the layout box.
-        const k = canvas.clientWidth ? rect.width / canvas.clientWidth : 1;
-        this.toolbar.setAnchor({ x: Math.round(rect.left + at.x * k), y: Math.round(rect.top + at.y * k) });
+        this.toolbar.setAnchor(home3dClientBox(box, rect, w ? rect.width / w : 1));
     }
 
     /** A room's name, as the docked editor's room switch says it. */
