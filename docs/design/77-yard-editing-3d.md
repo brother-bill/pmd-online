@@ -1,5 +1,13 @@
 # 77 — Yard editing in 3D: over the 3D camp, or on the flat yard
 
+**Status 2026-11-20: Option A taken up and BUILT (owner, 2026-11-20).** The
+docked editor edits the Yard over the 3D camp, and the flat 3D yard is no
+longer an editor surface, so there is no second yard editor to keep in
+step. A1–A5 have landed (§2.2 records each). This replaces the Option B
+decision below, which stands as the record of 2026-11-19. B1 and C1, built
+under B, are kept: the house model stands in walk mode's slot view, and a
+deed holder's lot is decorated over its camp.
+
 2026-11-19, fleet job 6376 (planning ticket #4397). From doc 76 §2.4 rows
 E1–E3 and §4 item 1 (the 3D parity audit, fleet job 6370), and the handoff
 `docs/handoffs/2026-11-18-3d-parity-audit.md` item 13. Read from the code;
@@ -36,7 +44,14 @@ All paths are relative to `src/app/features/home/` unless they start with
   The flat yard stays for the ~51 home-zone grounds with no 3D camp, for a
   lost context and for a failed heightmap. Until every ground has a 3D camp,
   A adds a second yard surface and does not replace the first.
-- **Decided: Option B now** (operator, 2026-11-19, following this doc's
+- **Decided 2026-11-20: Option A, built** (owner). The docked editor's full
+  view mounts `Camp3dViewComponent` in editor mode for the Yard and
+  `Home3dViewComponent` for a house room (`Home3dOverlayService.dockedView`).
+  A yard with no camp under it (a non-camp ground in the dev map preview, a
+  plot view entered without a camp) has no docked 3D view: the editor offers
+  no 3D there and shows that yard in 2D. Walk mode's outdoor slot view in
+  `Home3dViewComponent` is unchanged. #4403 part (a) is closed by A5.
+- **Superseded: Option B** (operator, 2026-11-19, following this doc's
   recommendation and the owner's 2026-11-18 note on #4376 that 3D should be
   solid and 2D may be removed). The flat yard stays the one editor surface.
   Its two real gaps get closed: friend-plot editing in 3D, and the house
@@ -93,10 +108,12 @@ no remap under a turned camera.
 
 ## §2 Option A: an editor cursor over the 3D camp
 
-**The later step, not filed** (operator, 2026-11-19). It is built when every
-ground has a 3D camp (handoff item 1), and then it replaces the flat yard
-instead of adding a second surface. This section is its plan. It is also
-part (a) of #4403.
+**Taken up and built** (owner, 2026-11-20). On 2026-11-19 it was the later
+step, not filed, for when every ground had a 3D camp. The owner's call of
+2026-11-20 takes it up now and drops the flat yard from the editor instead
+of keeping a second surface, so §2.1's fallback to the flat yard became a
+fallback to the 2D editor (§2.1, _as built_). This section is its plan, each
+part marked where it landed. It is also part (a) of #4403, which A5 closes.
 
 ### §2.1 Behavior (decided here, for when A is built)
 
@@ -116,6 +133,27 @@ overlay's loading line while the camp builds, about one camp boot each time
 (heightmap, foliage, models; the models come from `ModelPrefetchService`'s
 cache after the first).
 
+_As built (2026-11-20, owner):_ entry is unchanged. While
+`Home3dOverlayService.campYard()` is true, `Home3dOverlayComponent` mounts
+`Camp3dViewComponent` in editor mode, handed `yardCamp()`, behind its own
+`@defer`; otherwise `Home3dViewComponent`, behind its own. The one rule is
+`dockedView` (`'camp'`, `'room'` or `'none'`). A room switch swaps the
+component behind the overlay's loading line, one context at a time. The
+mount deadline is armed again for each view a swap mounts, and a chunk
+error, a lost context or a missed deadline on either view takes the
+existing route to the 2D editor (`Home3dWalkService.fail`). There is **no
+flat yard**: on a yard with no camp (`'none'`: a non-pilot ground, a camp
+map not cached, a plot view entered without a camp) the 2D editor offers
+no "3D view", and a surface up when the editor switches onto that yard
+goes down to the 2D editor, storing nothing. That close waits for the next
+render, so a camp the room scene attaches in the same pass
+(`syncYardCamp`) is never closed on, and the room scene asks for the camp
+again once the yard pane's camp map lands (`loadYardArt`). Walk mode's
+outdoor slot view in `Home3dViewComponent` stays as it was. Removed from
+the room view as editor-only: the editor's lot (a deed holder decorates
+over the lot's camp now) and the editor's yard fit
+(`home3dEditorYardDistance` is `home3dYardDistance`, walk mode's slot view
+only).
 ### §2.2 What is new
 
 - **Scene (A2).** `Camp3dScene` gains an editor layer: a `Home3dCursor` in a
@@ -196,6 +234,14 @@ cache after the first).
   `INPUT_ACTION_GROUPS`' `home3d` group gains the camp turns, so a remap is
   checked against the editor's keys. The docked legend and the Controls
   dialog's 3D page name the turns on the yard.
+  _Built 2026-11-20 (the view half, #1611):_ `Camp3dViewComponent`'s editor
+  mode (`editorSource`), `camp-3d-editor-mode.spec.ts`.
+  _Built 2026-11-20 (the wiring, owner's call):_ `Home3dOverlayComponent`
+  picks the view by `Home3dOverlayService.dockedView` (§2.1, _as built_);
+  `camp-3d-chunk.spec.ts` accepts the overlay as the chunk's second door,
+  inside `@defer`. `e2e/tests/home-3d.spec.ts`'s yard test edits the Forest
+  yard over the camp (the `camp3d` probe, a keyboard and a pointer
+  placement on the camp canvas, back to 2D).
   _Built 2026-11-20 (the input half):_ `home3d` carries
   `CAMP_3D_TURN_ACTIONS` and lists them in `listedBelow`, so their rows stay
   under Camp in 3D and Home in 3D names them in a "set below" note, beside a
@@ -240,11 +286,11 @@ gesture) has to land on both until the flat yard can go.
   can stand at the yard's edge. A2 makes the house see-through; scenery
   inside `campYardSquare` would also need it.
 
-### §2.6 Tickets (Option A: described, not filed)
+### §2.6 Tickets (Option A: built 2026-11-20)
 
-When A is built, the flat yard has no ground left to serve, so A5 takes it
-out of the overlay instead of choosing between the two views. Until then
-these stay here and are not dispatched.
+A5 takes the flat yard out of the overlay instead of choosing between the
+two views (owner, 2026-11-20): a yard with no camp is edited in 2D. All
+five have landed; §2.2 marks each.
 
 | Id | Title | Size | Waits on |
 |---|---|---|---|

@@ -183,4 +183,24 @@ describe("the docked editor's camp source (doc 77 Option A: attachYardCamp, camp
         detach();
         expect(overlay.campYard()).toBe(false); // the source gone
     });
+
+    // Doc 77 §2.1 (A5, owner 2026-11-20): the flat 3D yard is no editor
+    // surface, so an outdoor room with no camp has no docked view at all.
+    it('docks the camp on a yard with a camp, the room view indoors, and no view on a yard without one', () => {
+        const { overlay, open, room } = setUp();
+        expect(overlay.dockedView()).toBe('room'); // editor closed
+        open.set(true);
+        expect(overlay.dockedView()).toBe('room'); // no room: the room view says so
+        room.set(mainRoom);
+        expect(overlay.dockedView()).toBe('room');
+        room.set(yardRoom);
+        expect(overlay.dockedView()).toBe('none');
+        const detach = overlay.attachYardCamp(campSource());
+        expect(overlay.dockedView()).toBe('camp');
+        room.set(mainRoom);
+        expect(overlay.dockedView()).toBe('room');
+        room.set(yardRoom);
+        detach();
+        expect(overlay.dockedView()).toBe('none');
+    });
 });

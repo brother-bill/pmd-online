@@ -269,17 +269,29 @@ export class Home3dOverlayService extends FullViewHost {
     readonly yardCamp = this._yardCamp.asReadonly();
 
     /**
-     * THE rule for "the docked yard is drawn on the camp" (doc 77 Option A):
-     * the 3D switch is on, the editor is open on an outdoor room, and a
-     * yard-camp source is attached. The overlay reads it to pick its view,
-     * and the editor's legend to name the camp's turns; nothing else
-     * restates it.
+     * What the docked editor's 3D view draws for the editor's room (doc 77
+     * §2.1, A5, owner 2026-11-20): `'camp'`, the yard over its 3D camp
+     * (an outdoor room with a yard-camp source attached); `'room'`, a house
+     * room, and also with the editor closed or no room in it (the room view
+     * says so); `'none'`, an outdoor room with no camp under it. The flat 3D
+     * yard is no editor surface any more, so `'none'` has no docked view: the
+     * editor offers no 3D there and shows the yard in 2D, and an overlay up
+     * when the editor switches onto it goes down.
      */
-    readonly campYard = computed(() => {
-        if (!this.enabled() || !this.editor.open()) return false;
+    readonly dockedView = computed<'room' | 'camp' | 'none'>(() => {
+        if (!this.editor.open()) return 'room';
         const room = this.editor.room();
-        return !!room && isOutdoorRoom(room) && this._yardCamp() !== null;
+        if (!room || !isOutdoorRoom(room)) return 'room';
+        return this._yardCamp() !== null ? 'camp' : 'none';
     });
+
+    /**
+     * THE rule for "the docked yard is drawn on the camp" (doc 77 Option A):
+     * the 3D switch is on and `dockedView` is the camp. The overlay reads
+     * `dockedView` to pick its view, and the editor's legend reads this to
+     * name the camp's turns; nothing else restates it.
+     */
+    readonly campYard = computed(() => this.enabled() && this.dockedView() === 'camp');
 
     /**
      * The room the scene is drawing — the host's while visiting — or

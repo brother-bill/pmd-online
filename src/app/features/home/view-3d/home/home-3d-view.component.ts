@@ -182,10 +182,10 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  * room walk mode draws, and only ever read-only: the show home and its
  * "For sale" sign while unsold, the holder's pieces and their name sign once
  * sold. The sign stands in the lot's front margin (`home3dLotSignPoint`);
- * its words are a chip over it, and the canvas's name says them. The deed
- * holder's editor draws the same lot, sign and name (doc 77 §4, C1): the
- * room is the store's working copy, and every commit is the store's plot
- * write.
+ * its words are a chip over it, and the canvas's name says them. The
+ * editor mode here draws house rooms only: every yard, a deed holder's lot
+ * included, is edited over its 3D camp (`Camp3dViewComponent` in editor
+ * mode), or in 2D where it has no camp (doc 77 §2.1, A5, owner 2026-11-20).
  *
  * Accessibility: the canvas is focusable, an `img` named by a description
  * of the room as it stands now (it changes as the room does, never with the
@@ -423,12 +423,11 @@ export class Home3dViewComponent {
     private readonly room = computed(() => this.walk() ? this.overlay.sceneRoom() : this.editor.room());
 
     /**
-     * The friend-plot slot on screen, or null in a house room: the one walk
-     * mode is showing, or the deed's lot the editor is decorating (doc 77
-     * §4, C1). The editor's lot is `editor.room()`; the scene, which is
-     * standing in that slot's view, names its sign.
+     * The friend-plot slot walk mode is showing, or null in a house room.
+     * The editor never draws one here: a deed's lot, like every yard, is
+     * edited over its 3D camp or in 2D (doc 77 §2.1, A5).
      */
-    private readonly lot = computed(() => this.walk() || this.editor.plotMode() ? this.overlay.sceneLot() : null);
+    private readonly lot = computed(() => this.walk() ? this.overlay.sceneLot() : null);
 
     /**
      * What the slot's sign says, in the 2D road sign's words: "For sale"
@@ -1151,11 +1150,12 @@ export class Home3dViewComponent {
             const walk = this.walk();
             const room = this.room();
             // The yard's facade stands above its ground, so the fit holds it
-            // too: the editor's yard, and a slot's view where walk mode fits
-            // the whole width (a portrait phone follows along x instead).
-            const fitsYard = !!room && isOutdoorRoom(room) && (!walk || rect.width >= rect.height);
+            // too: a slot's view where walk mode fits the whole width (a
+            // portrait phone follows along x instead). The editor draws no
+            // yard here (doc 77 A5: it is the camp view's).
+            const fitsYard = !!room && isOutdoorRoom(room) && walk && rect.width >= rect.height;
             const yard = fitsYard ? this.yardArt(room).shell : null;
-            this.camera.fitTo(yard ? home3dEditorYardDistance(shell, yard, this.frameAspect) : home3dFrameDistance(shell, {
+            this.camera.fitTo(yard ? home3dYardDistance(shell, yard, this.frameAspect) : home3dFrameDistance(shell, {
                 pitches: [HOME_3D_STAGE.pitch],
                 aspect: this.frameAspect,
                 fitWidth: !walk || rect.width >= rect.height,
@@ -1268,13 +1268,13 @@ export class Home3dViewComponent {
     }
 }
 
-/** Fit the editor's actual vertical facade as well as its placement ground.
- * The outdoor room shell has no back wall, so fitting it alone omits the
- * house roof. Use the renderer's native coordinates and the camera's one
- * angle (yaw 0, `pitch`), without changing the house size, pivot or
- * materials. Walk mode fits a friend-plot slot's view (its show home) by
- * the same rule. */
-export function home3dEditorYardDistance(
+/** Fit a yard's actual vertical facade as well as its ground: walk mode's
+ * friend-plot slot view (its show home). The outdoor room shell has no back
+ * wall, so fitting it alone omits the house roof. Use the renderer's native
+ * coordinates and the camera's one angle (yaw 0, `pitch`), without changing
+ * the house size, pivot or materials. (The editor's yard was fitted this way
+ * too until doc 77 A5 moved it onto the 3D camp.) */
+export function home3dYardDistance(
     shell: Home3dShell,
     yard: Home3dYardShell,
     aspect: number,

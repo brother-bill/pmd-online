@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject, untracked } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
@@ -9,6 +9,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { Home3dViewComponent } from '../../view-3d/home/home-3d-view.component';
+import { Camp3dViewComponent } from '../../view-3d/camp/camp-3d-view.component';
 import { FullViewComponent } from '../../../../shared/components/overlays/full-view/full-view.component';
 import { HomeEditorComponent } from '../home-editor/home-editor.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -35,12 +36,28 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * last CHOSE (doc 56 section 4). Every route out lands in the 2D editor,
  * still open, with the same piece in hand.
  *
- * The view is behind `@defer`, the only import of `features/home/view-3d/home`, so
- * three.js is fetched when a player first switches and never before.
+ * Which view it mounts follows the editor's room (doc 77 §2.1, A5, owner
+ * 2026-11-20; `Home3dOverlayService.dockedView`). A house room is the room
+ * view (`Home3dViewComponent`). The Yard is drawn over its 3D camp: the
+ * camp view (`Camp3dViewComponent`) in editor mode, handed the room
+ * scene's yard camp (`Home3dOverlayService.yardCamp`). A room switch swaps
+ * the one for the other, so one WebGL context is up at a time (doc 58
+ * §1.7): the old view frees its context as it goes, and the overlay's
+ * loading line covers the new one's build. A yard with no camp under it (a
+ * non-camp ground, a plot view entered without one) has no 3D editor
+ * surface: the flat 3D yard is gone, so the surface goes down and the 2D
+ * editor shows the Yard, storing nothing.
  *
- * Any failure falls back by itself (owner 2026-11-19): a chunk that does
- * not download (`@error`), a view that cannot draw (`lostContext`), or one
- * not ready within `HOME_3D_WALK.mountDeadlineMs` (`VIEW_3D_MOUNT_DEADLINE_MS`) takes the surface down
+ * Each view is behind its own `@defer`, the only import of
+ * `features/home/view-3d/home` here and one of the two of
+ * `features/home/view-3d/camp`, so three.js and the camp are fetched when
+ * a player first needs them and never before.
+ *
+ * Any failure falls back by itself (owner 2026-11-19), for either view: a
+ * chunk that does not download (`@error`), a view that cannot draw
+ * (`lostContext`), or one not ready within `HOME_3D_WALK.mountDeadlineMs`
+ * (`VIEW_3D_MOUNT_DEADLINE_MS`, armed again for each view a swap mounts)
+ * takes the surface down
  * onto the 2D editor, still open, and is the room's failure
  * (`Home3dWalkService.fail`): one notice, and neither the editor nor walk
  * mode asks for 3D again this session until the player toggles.
@@ -53,7 +70,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     selector: 'app-home-3d-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, FullViewComponent, Home3dViewComponent, HomeEditorComponent, View3dChunkFailedComponent],
+    imports: [LibGameButtonDirective, FullViewComponent, Home3dViewComponent, Camp3dViewComponent, HomeEditorComponent,
+        View3dChunkFailedComponent],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
@@ -80,15 +98,37 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     {{ t('story.home.view3d.to-2d') }}
                 </button>
             </div>
-            <div class="room">
-                <!-- The one dynamic import site, so three.js stays in the
-                     home chunk and is fetched only when the toggle is used. -->
-                @defer (on immediate) {
-                    <app-home-3d-view (leave)="dismiss()" (ready)="deadline.disarm()" (lostContext)="failed('context-lost')" />
-                } @loading (minimum 200ms) {
-                    <p class="room-status" role="status">{{ t('story.home.view3d.loading') }}</p>
-                } @error {
-                    <app-view-3d-chunk-failed (failed)="failed('chunk')" />
+            <div class="room" [attr.data-view]="home3d.dockedView()">
+                <!-- One view at a time, for the editor's room (doc 77 A5):
+                     the Yard over its 3D camp, a house room in the room
+                     view. Each is its own dynamic import site, so three.js
+                     and the camp are fetched only when they are drawn. -->
+                @switch (home3d.dockedView()) {
+                    @case ('camp') {
+                        @if (home3d.yardCamp(); as camp) {
+                            @defer (on immediate) {
+                                <app-camp-3d-view [editorSource]="camp" (ready)="deadline.disarm()" (lostContext)="failed('context-lost')" />
+                            } @loading (minimum 200ms) {
+                                <p class="room-status" role="status">{{ t('story.home.view3d.loading') }}</p>
+                            } @error {
+                                <app-view-3d-chunk-failed (failed)="failed('chunk')" />
+                            }
+                        }
+                    }
+                    @case ('room') {
+                        @defer (on immediate) {
+                            <app-home-3d-view (leave)="dismiss()" (ready)="deadline.disarm()" (lostContext)="failed('context-lost')" />
+                        } @loading (minimum 200ms) {
+                            <p class="room-status" role="status">{{ t('story.home.view3d.loading') }}</p>
+                        } @error {
+                            <app-view-3d-chunk-failed (failed)="failed('chunk')" />
+                        }
+                    }
+                    @default {
+                        <!-- A yard with no camp: the surface is on its way
+                             down to the 2D editor. -->
+                        <p class="room-status" role="status">{{ t('story.home.view3d.loading') }}</p>
+                    }
                 }
                 <!-- The editor, docked over the room with no scrim (the
                      café planner's way), so the room stays live beside it. -->
@@ -163,7 +203,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     (min(560px, 100cqw * var(--ui-design-font-scale, 3) - 32px) + 32px) / var(--ui-design-font-scale, 3)
                 );
             }
-            .room > app-home-3d-view {
+            .room > app-home-3d-view,
+            .room > app-camp-3d-view {
                 flex: 1 1 auto;
                 min-height: 0;
             }
@@ -195,12 +236,14 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     ],
 })
 export class Home3dOverlayComponent {
-    private readonly home3d = inject(Home3dOverlayService);
+    protected readonly home3d = inject(Home3dOverlayService);
     private readonly bindings = inject(InputBindingsService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslationService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly walk = inject(Home3dWalkService);
+    private readonly injector = inject(Injector);
+    private destroyed = false;
     /** A view that never says it is ready (a chunk that hangs) is a failure too. */
     protected readonly deadline = new View3dMountDeadline(
         inject(VIEW_3D_MOUNT_DEADLINE_MS), () => void this.failed('timeout'), inject(VIEW_3D_DEADLINE_TIMER));
@@ -209,9 +252,40 @@ export class Home3dOverlayComponent {
         const detach = this.home3d.attach();
         this.deadline.arm();
         inject(DestroyRef).onDestroy(() => {
+            this.destroyed = true;
             this.deadline.disarm();
             detach();
         });
+        // A room switch mounts the other view, which has its own deadline to
+        // meet. A yard with no camp has no view to wait for: the surface goes.
+        let mounted = untracked(this.home3d.dockedView);
+        effect(() => {
+            const view = this.home3d.dockedView();
+            untracked(() => {
+                if (view === 'none') {
+                    this.deadline.disarm();
+                    this.leaveYardWithoutCamp();
+                } else if (view !== mounted) {
+                    this.deadline.arm();
+                }
+                mounted = view;
+            });
+        });
+    }
+
+    /**
+     * The editor is on a yard with no camp under it (doc 77 A5): the 3D
+     * editor has no surface for it, so back to the 2D editor, which shows the
+     * yard, storing nothing. Decided after the next render, once every effect
+     * the room switch dirtied has run: the room scene attaches the yard's
+     * camp from an effect of its own (`PlotScene.syncYardCamp`), so a yard
+     * whose camp lands in the same pass is never closed on.
+     */
+    private leaveYardWithoutCamp(): void {
+        afterNextRender(() => {
+            if (this.destroyed || this.home3d.dockedView() !== 'none') return;
+            void this.home3d.close();
+        }, { injector: this.injector });
     }
 
     /** The room's 3D failed here: hold it off for the session, say so once, and land in the 2D editor. Nothing is stored. */

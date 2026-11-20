@@ -5091,6 +5091,10 @@ export class PlotScene extends DistrictScene {
         } catch (error) {
             console.warn('[Plot] the yard pane could not load its camp; it draws generic grass', error);
         }
+        // The camp's map may only have landed now. The docked editor's camp
+        // (`syncYardCamp`) is refused without it, and with no camp the Yard
+        // has no 3D view at all (doc 77 A5), so ask again once it is here.
+        if (current() && this.interiorOpen && !this.detachYardCamp) this.syncYardCamp(this.editor.open());
         return (!had.ground && ground()) || this.yardHouseLevel(house) > had.house;
     }
 

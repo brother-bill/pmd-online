@@ -383,18 +383,30 @@ test('walks with real arrow keys in 3D, collides with a placed table and crafts 
 
 
 /*
- * Portrait, then landscape, on ONE entry: the phone turns with the 3D view
- * open, which is also the resize a player makes. Two tests until 2026-10-18,
- * each paying a warm reset, the plot and the house for the same dialog.
+ * The Yard is edited over its 3D camp (doc 77 §2.1, A5, owner 2026-11-20):
+ * the docked editor's full view mounts the camp view in editor mode in place
+ * of the room view, and the flat 3D yard is gone. On the Forest camp, one
+ * entry: the room switch to the Yard in 2D, "3D view", the camp drawn beside
+ * the usable editor as the phone turns (portrait, then landscape, the
+ * resize a player makes), a piece placed by the editor's own keys and one by
+ * a real pointer on the camp canvas (the camp's yard pick on a real camera),
+ * then Escape back to the 2D editor, still on the Yard, which draws both.
+ * The swap, the deadline and the no-camp case are unit specs
+ * (`home-3d-overlay.component.spec.ts`, `home-editor.component.spec.ts`),
+ * and the camp's editor layer is `camp-3d-editor-mode.spec.ts`.
  */
 const YARD_VIEWPORTS = [{ width: 390, height: 844 }, { width: 844, height: 390 }] as const;
-test(`native yard stays beside the usable editor at ${YARD_VIEWPORTS.map(v => `${v.width}x${v.height}`).join(' and ')}`, async ({ game }, testInfo) => {
+test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VIEWPORTS.map(v => `${v.width}x${v.height}`).join(' and ')}`, async ({ game }, testInfo) => {
     const { page } = game;
     await page.setViewportSize(YARD_VIEWPORTS[0]);
-    await game.skipWithoutAssets(['objects/House_Normal.None.png']);
+    await game.skipWithoutAssets(['objects/House_Normal.None.png', 'objects/Pot.Flip.png', 'objects/Fence.Flip.png']);
     await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
-        await api.setHomeTier(1); await api.openPlot();
+        api.pickTerrain('forest');
+        await api.setHomeTier(1);
+        await api.addToBag('pot', 1);
+        await api.addToBag('fence', 1);
+        await api.openPlot();
     });
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && (window as any).__pmdTestApi.plotBase()?.houseDrawn);
     await waitForPlayerControl(page);
@@ -404,9 +416,11 @@ test(`native yard stays beside the usable editor at ${YARD_VIEWPORTS.map(v => `$
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'HomeRoomScene' && (window as any).__pmdTestApi.homeInteract()?.inside);
     await waitForPlayerControl(page);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cameraEffects())).toMatchObject({ fading: false, alpha: 1 });
+    await page.evaluate(() => (window as any).__pmdTestApi.home3dOverlay.enable());
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.open())).toBe(true);
     await editorTo2d(page);
     await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.room(1));
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().roomId)).toBe('yard');
     // #1189: the HUD dock floats over the canvas's bottom-right, above the
     // editor's footer, and at 390x844 its Chat pill took "3D view"'s click.
     // Nothing the editor draws may be under it, either way the phone is
@@ -418,46 +432,101 @@ test(`native yard stays beside the usable editor at ${YARD_VIEWPORTS.map(v => `$
             message: `nothing under the HUD dock at ${viewport.width}x${viewport.height}`,
         }).toEqual([]);
     }
+    // The Forest is a pilot camp, so the Yard has its 3D view.
     await page.getByRole('button', { name: '3D view', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Your home in 3D' });
     const canvas = dialog.getByRole('img', { name: /in three dimensions/ });
     const palette = dialog.locator('app-home-editor .palette-frame');
-    await expect(canvas).toBeVisible(); await expect(palette).toBeVisible();
-    const frame = () => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().frames);
-    // The camera only zooms (owner playtest 2026-10-27): no look or Plan/Stage button is offered.
-    for (const gone of ['Look left', 'Look right', 'Plan view', 'Stage view']) {
-        await expect(dialog.getByRole('button', { name: gone, exact: true })).toHaveCount(0);
-    }
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    await expect(palette).toBeVisible();
+    const camp3dState = () => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state() ?? null);
+    // The camp view, in editor mode, and no room view: one context at a time.
+    await expect.poll(async () => (await camp3dState())?.frames ?? 0, { timeout: 30_000 }).toBeGreaterThan(1);
+    expect((await camp3dState())?.editing).toBe(true);
+    expect((await camp3dState())?.terrain).toBe('forest');
+    await expect(dialog.locator('app-camp-3d-view')).toHaveCount(1);
+    await expect(dialog.locator('app-home-3d-view')).toHaveCount(0);
+    // The camp's stop turns are its camera's, beside the zoom.
+    await expect(dialog.getByRole('button', { name: 'Turn camera left', exact: true })).toBeVisible();
+    const frames = async () => (await camp3dState())?.frames ?? 0;
     for (const viewport of YARD_VIEWPORTS) {
         await page.setViewportSize(viewport);
-        for (const name of ['Zoom out', 'Zoom in']) {
-            const last = await frame();
-            await dialog.getByRole('button', { name, exact: true }).press('Enter');
-            await page.waitForFunction(last => (window as any).__pmdTestApi.home3d.state().frames > last + 20, last);
-            const bounds = await page.evaluate(() => {
-                const host = document.querySelector('app-home-3d-overlay')!;
-                const box = (selector: string) => { const b = host.querySelector(selector)!.getBoundingClientRect(); return { x: b.x, y: b.y, right: b.right, bottom: b.bottom, w: b.width, h: b.height }; };
-                return { canvas: box('canvas'), palette: box('.palette-frame'), tools: box('.stage-tools') };
-            });
-            const a = bounds.canvas, b = bounds.palette;
-            expect(a.w).toBeGreaterThan(viewport.width < 600 ? viewport.width - 4 : viewport.width / 2);
-            expect(a.h).toBeGreaterThan(120);
-            // On portrait the actual editor is BELOW the full-width scene;
-            // landscape retains its right dock, with the measured free frame.
-            if (viewport.width < 600) expect(b.y).toBeGreaterThanOrEqual(a.bottom - 1);
-            expect(bounds.tools.bottom).toBeLessThanOrEqual(a.y + 1);
-            expect(b.right).toBeLessThanOrEqual(viewport.width + 1);
-            expect(b.bottom).toBeLessThanOrEqual(viewport.height + 1);
-            const shot = await canvas.screenshot();
-            expect(await distinctColours(page, shot)).toBeGreaterThan(32);
-            await testInfo.attach(`${viewport.width}-${name}`, { body: shot, contentType: 'image/png' });
-        }
+        const last = await frames();
+        await dialog.getByRole('button', { name: 'Zoom in', exact: true }).press('Enter');
+        await expect.poll(frames).toBeGreaterThan(last + 2);
+        const bounds = await page.evaluate(() => {
+            const host = document.querySelector('app-home-3d-overlay')!;
+            const box = (selector: string) => { const b = host.querySelector(selector)!.getBoundingClientRect(); return { x: b.x, y: b.y, right: b.right, bottom: b.bottom, w: b.width, h: b.height }; };
+            return { canvas: box('app-camp-3d-view canvas'), palette: box('.palette-frame'), tools: box('app-camp-3d-view .stage-corner') };
+        });
+        const a = bounds.canvas, b = bounds.palette;
+        expect(a.w).toBeGreaterThan(viewport.width < 600 ? viewport.width - 4 : viewport.width / 2);
+        expect(a.h).toBeGreaterThan(120);
+        // On portrait the actual editor is BELOW the full-width camp;
+        // landscape keeps its right dock, and the camera tools stay clear of it.
+        if (viewport.width < 600) expect(b.y).toBeGreaterThanOrEqual(a.bottom - 1);
+        else expect(bounds.tools.right).toBeLessThanOrEqual(b.x + 1);
+        expect(b.right).toBeLessThanOrEqual(viewport.width + 1);
+        expect(b.bottom).toBeLessThanOrEqual(viewport.height + 1);
+        const shot = await canvasShot(page, canvas);
+        expect(await distinctColours(page, shot)).toBeGreaterThan(32);
+        await testInfo.attach(`${viewport.width}-camp-yard`, { body: shot, contentType: 'image/png' });
         await expect(dialog.getByRole('button', { name: '2D view', exact: true })).toBeInViewport();
         await expect(palette.getByRole('button', { name: 'Done', exact: true })).toBeInViewport();
     }
-    await dialog.getByRole('button', { name: '2D view', exact: true }).press('Enter');
+
+    // ── By keyboard, landscape: take the pot from the docked palette with
+    // Enter, aim with an arrow, put it down with Enter. Bottom row, clear of
+    // the door's column (the door is mid-yard at tier 1, `yardRadiusByTier`).
+    await dialog.getByRole('button', { name: /^Clay Pot,/ }).focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBe('pot');
+    await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.cursor(0, 4));
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => placedPiece(page, 'pot')).toMatchObject({ x: 1, y: 4 });
+    // The camp's cursor follows the store's.
+    await expect.poll(async () => (await camp3dState())?.editor?.cursor).toMatchObject({ x: 1, y: 4 });
+
+    // ── By pointer: take the fence post with a click, then click the yard's
+    // cell (3, 4) on the camp canvas, picked by the camp's yard pick.
+    await dialog.getByRole('tab', { name: 'Furniture', exact: true }).click();
+    const furniture = dialog.getByRole('tabpanel', { name: 'Furniture', exact: true });
+    await furniture.getByRole('button', { name: /^Fence Post,/ }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBe('fence');
+    const point = await page.evaluate(() => (window as any).__pmdTestApi.camp3d.cellToClient(3, 4));
+    expect(point, 'the camp could not project a yard cell').not.toBeNull();
+    expect(
+        await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName ?? null, point),
+        'the cell is covered at this viewport',
+    ).toBe('CANVAS');
+    await page.mouse.move(point.x, point.y);
+    // The piece in hand is drawn as a ghost at the cursor.
+    await expect.poll(async () => (await camp3dState())?.editor?.drawn?.ghost).toBe(true);
+    await page.mouse.click(point.x, point.y);
+    await expect.poll(() => placedPiece(page, 'fence')).toMatchObject({ x: 3, y: 4 });
+
+    // ── Escape: back to the 2D editor, still open on the Yard, which draws
+    // both pieces where they were put down over the camp; the camp is gone.
+    await canvas.focus();
+    await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().roomId)).toBe('yard');
+    const after = await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state());
+    expect(after.open).toBe(true);
+    expect(after.roomId).toBe('yard');
+    expect(after.placed.map((p: any) => [p.furnitureId, p.x, p.y])).toEqual(
+        expect.arrayContaining([['pot', 1, 4], ['fence', 3, 4]]),
+    );
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d ?? null)).toBeNull();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
+    await expect(async () => {
+        for (const id of ['pot', 'fence']) {
+            const sprites = await page.evaluate(key => (window as any).__pmdTestApi.sceneSprites(key), `furniture-${id}`);
+            expect(sprites.length, `the 2D yard does not draw the ${id}`).toBe(1);
+            expect(sprites[0].visible).toBe(true);
+        }
+    }).toPass({ timeout: 30_000 });
+    await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.close());
 });
 
 

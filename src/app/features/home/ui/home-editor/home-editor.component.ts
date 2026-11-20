@@ -1580,20 +1580,33 @@ export class HomeEditorComponent {
     });
 
     /**
-     * The 2D/3D toggle, while the editor is open and the feature is on:
-     * `block` is why this device cannot have it, or null. Recomputed only
+     * The device's answer while the editor is open and the feature is on:
+     * `block` is why this device cannot have 3D, or null. Recomputed only
      * when the editor opens (or the switch flips), because the device check
-     * makes a trial WebGL context.
+     * makes a trial WebGL context; never on a room switch.
      */
-    protected readonly view3d = computed<{ readonly block: Home3dDeviceBlock | null } | null>(() => {
+    private readonly view3dDevice = computed<{ readonly block: Home3dDeviceBlock | null } | null>(() => {
         // A friend plot is offered too (doc 77 §4, C1): the docked view
-        // draws the lot the store is editing, and every commit still goes
-        // through the store's plot path. The door is the store's, so a
-        // visitor without the deed never has an open editor to ask this.
+        // draws the lot the store is editing over its camp, and every commit
+        // still goes through the store's plot path. The door is the store's,
+        // so a visitor without the deed never has an open editor to ask this.
         if (!this.store.open() || !this.home3d.enabled()) return null;
         // Docked, the view is already up: there is nothing to ask the device.
         if (this.docked()) return { block: null };
         return { block: untracked(() => this.home3dDevice()) };
+    });
+
+    /**
+     * The 2D/3D toggle, while the editor is open and the feature is on, and
+     * the room has a docked 3D view: none on a yard with no camp under it
+     * (doc 77 §2.1, A5: the flat 3D yard is no editor surface, so that yard
+     * is edited in 2D and the toggle is not offered there). `block` is why
+     * this device cannot have it, or null.
+     */
+    protected readonly view3d = computed<{ readonly block: Home3dDeviceBlock | null } | null>(() => {
+        const device = this.view3dDevice();
+        if (!device) return null;
+        return !this.docked() && this.home3d.dockedView() === 'none' ? null : device;
     });
 
     protected readonly view3dGlyph = computed(() => this.inputDevice.binding(INPUT_ACTIONS.HOME_VIEW_3D));

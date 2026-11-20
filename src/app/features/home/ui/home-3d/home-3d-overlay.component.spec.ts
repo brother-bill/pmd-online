@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { effect, signal, untracked, type WritableSignal } from '@angular/core';
 import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -16,6 +17,7 @@ import { DialogService, type DialogInputClaim } from '../../../../core/services/
 import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
 import { enText } from '../../../../../testing/en-pack';
 import { ManualTimer } from '../../../../../testing/fakes/manual-timer';
+import type { PlotFacts, PlotSceneSource } from '../../services/camp-3d-walk.service';
 
 /**
  * The home in 3D, full view (ticket #1583, step 2): the 3D half of the
@@ -57,7 +59,25 @@ function fakeDialogs() {
     };
 }
 
-async function render(deadlineMs = 60_000) {
+/**
+ * The editor's room as the overlay reads it (`Home3dOverlayService.dockedView`
+ * and `yardCamp`), made writable on the instance: the store and the room
+ * scene behind them have their own specs (`home-3d-overlay.service.spec.ts`).
+ */
+interface DockedRoom {
+    view: WritableSignal<'room' | 'camp' | 'none'>;
+    camp: WritableSignal<PlotSceneSource | null>;
+}
+
+function steerDockedView(home3d: Home3dOverlayService, view: 'room' | 'camp' | 'none' = 'room'): DockedRoom {
+    const docked: DockedRoom = { view: signal(view), camp: signal<PlotSceneSource | null>(null) };
+    Object.assign(home3d, { dockedView: docked.view.asReadonly(), yardCamp: docked.camp.asReadonly() });
+    return docked;
+}
+
+const yardCamp = (): PlotSceneSource => ({ facts: () => ({}) as PlotFacts, frame: () => null, garden: () => null });
+
+async function render(deadlineMs = 60_000, steer?: (home3d: Home3dOverlayService) => void) {
     const dialogs = fakeDialogs();
     // The mount deadline runs out only when a case advances this timer, never on the wall clock.
     const timer = new ManualTimer();
@@ -74,6 +94,7 @@ async function render(deadlineMs = 60_000) {
         ],
     }).compileComponents();
     const home3d = TestBed.inject(Home3dOverlayService);
+    steer?.(home3d);
     void home3d.show3d();
     const fixture = TestBed.createComponent(Home3dOverlayComponent);
     fixture.detectChanges();
@@ -163,6 +184,119 @@ describe('The home in 3D — full view', () => {
         const { fixture, el } = await render();
         expect(await fixture.getDeferBlocks()).toHaveLength(1);
         expect(el.querySelector('app-home-3d-view')).toBeNull();
+    });
+
+    /**
+     * Doc 77 §2.1 (A5, owner 2026-11-20): the Yard is edited over its 3D
+     * camp, a house room in the room view, one view (and one WebGL context)
+     * at a time; a yard with no camp has no 3D editor surface at all.
+     */
+    describe("the view follows the editor's room", () => {
+        async function renderSteered(deadlineMs = 60_000, view: 'room' | 'camp' | 'none' = 'room') {
+            let docked!: DockedRoom;
+            const ui = await render(deadlineMs, home3d => {
+                docked = steerDockedView(home3d, view);
+                if (view === 'camp') docked.camp.set(yardCamp());
+            });
+            const settle = async () => {
+                ui.fixture.detectChanges();
+                await ui.fixture.whenStable();
+                ui.fixture.detectChanges();
+            };
+            // Spied after the first render: the docked editor's own effect
+            // closes the surface over a closed store, as it is in this file,
+            // so what is pinned here is what the overlay itself asks for.
+            const close = vi.spyOn(ui.home3d, 'close');
+            return { ...ui, docked, settle, close, room: () => ui.el.querySelector<HTMLElement>('.room')! };
+        }
+
+        it('mounts the camp for a yard over its camp and the room view indoors, each behind its own defer, one at a time', async () => {
+            const { fixture, docked, settle, room, close } = await renderSteered();
+            expect(room().dataset['view']).toBe('room');
+            expect(await fixture.getDeferBlocks()).toHaveLength(1);
+
+            docked.camp.set(yardCamp());
+            docked.view.set('camp');
+            await settle();
+            expect(room().dataset['view']).toBe('camp');
+            // The room view's block is gone with its view: one block, the camp's.
+            expect(await fixture.getDeferBlocks()).toHaveLength(1);
+            expect(close).not.toHaveBeenCalled();
+            // The swap shows the overlay's loading line while the camp builds.
+            const [camp] = await fixture.getDeferBlocks();
+            await camp.render(DeferBlockState.Loading);
+            expect(room().querySelector('[role="status"]')?.textContent?.trim()).toBe(enText('story.home.view3d.loading'));
+
+            docked.view.set('room');
+            await settle();
+            expect(room().dataset['view']).toBe('room');
+            expect(await fixture.getDeferBlocks()).toHaveLength(1);
+        });
+
+        it('arms the mount deadline again for the view a swap mounts', async () => {
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            const { fixture, docked, settle, timer, close } = await renderSteered(100);
+            const walk = TestBed.inject(Home3dWalkService);
+            // The room view said it was ready.
+            (fixture.componentInstance as unknown as { deadline: { disarm(): void } }).deadline.disarm();
+            timer.advance(500);
+            expect(walk.interrupted()).toBe(false);
+
+            docked.camp.set(yardCamp());
+            docked.view.set('camp');
+            await settle();
+            timer.advance(99);
+            expect(walk.interrupted(), 'not before its time').toBe(false);
+            timer.advance(1);
+            expect(walk.interrupted()).toBe(true);
+            expect(walk.held()).toBe(true);
+            expect(close).toHaveBeenCalledOnce();
+        });
+
+        it("the camp's chunk failing falls back as the room's does", async () => {
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            const { fixture, room, close } = await renderSteered(60_000, 'camp');
+            expect(room().dataset['view']).toBe('camp');
+            const [camp] = await fixture.getDeferBlocks();
+            await camp.render(DeferBlockState.Error);
+            await fixture.whenStable();
+            expect(close).toHaveBeenCalledOnce();
+            expect(TestBed.inject(Home3dWalkService).held()).toBe(true);
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
+        });
+
+        it('goes down to the 2D editor on a yard with no camp, storing nothing and holding nothing', async () => {
+            const { docked, settle, room, close } = await renderSteered();
+            const setRenderer = vi.spyOn(TestBed.inject(HomeRendererPreferenceService), 'setRenderer');
+            docked.view.set('none');
+            await settle();
+            expect(room().dataset['view']).toBe('none');
+            await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+            expect(setRenderer).not.toHaveBeenCalled();
+            expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
+            const walk = TestBed.inject(Home3dWalkService);
+            expect(walk.held()).toBe(false);
+            expect(walk.interrupted()).toBe(false);
+        });
+
+        it('never closes on a yard whose camp lands in the same pass', async () => {
+            const { docked, settle, close, room } = await renderSteered();
+            // The room scene's own effect (PlotScene.syncYardCamp, a root
+            // effect on the app's injector) attaches the camp on the switch.
+            const scene = TestBed.runInInjectionContext(() => effect(() => {
+                if (docked.view() !== 'none') return;
+                untracked(() => {
+                    docked.camp.set(yardCamp());
+                    docked.view.set('camp');
+                });
+            }));
+            docked.view.set('none');
+            await settle();
+            await settle();
+            expect(room().dataset['view']).toBe('camp');
+            expect(close).not.toHaveBeenCalled();
+            scene.destroy();
+        });
     });
 
     it('holds the "UI is up" gate — the editor and walker stand down — and the pad while it is up', async () => {
