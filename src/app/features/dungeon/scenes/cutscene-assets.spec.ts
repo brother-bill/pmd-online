@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
-import { keeperCastOf, warmPortraitsBounded } from './cutscene-assets';
+import { keeperCastOf, keeperSceneAnimations, keeperStageAnimationsOf, warmPortraitsBounded } from './cutscene-assets';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { DungeonScene } from './dungeon.scene';
 import type { BossFloor } from './boss-floor';
 import type { BossEncounterContext } from './boss-cutscene';
@@ -48,6 +49,45 @@ describe('keeperCastOf', () => {
 
     it('is empty for a guardian with no story scene', () => {
         expect(keeperCastOf('no-such-dungeon')).toEqual({ species: [], dexNos: [] });
+    });
+});
+
+describe('keeperSceneAnimations', () => {
+    const spec = {
+        mood: 'calm',
+        cast: [{ id: 'cub', species: 'Pichu', dexNo: 172, offset: { x: 2, y: 0 } }],
+        intro: [
+            { anim: 'keeper', name: 'Nod' },
+            { when: { flag: 'f' }, lines: [{ anim: 'cub', name: 'Hop', fallback: 'Nod' }], otherwise: [{ anim: 'hero', name: 'Pose' }] },
+        ],
+        challenge: [{ anim: 'keeper', name: 'Roar' }],
+        outro: [],
+        outroChoice: { id: 'c', promptKey: 'k', options: ['a'], replies: { a: [{ anim: 'partner', name: 'Hop' } as never] } },
+        after: [{ anim: 'hero', name: 'Nod' }],
+    } as unknown as KeeperSceneSpec;
+
+    it('declares every one-shot an { anim } names, fallbacks and both sides of a variant included, on the walk set', () => {
+        const needs = keeperSceneAnimations(spec, 'Suicune');
+        expect(needs.stage).toEqual([
+            { species: 'Suicune', animations: [...CUTSCENE_WALK_ANIMATIONS, 'Nod', 'Roar'] },
+            { species: 'Pichu', animations: [...CUTSCENE_WALK_ANIMATIONS, 'Hop', 'Nod'] },
+        ]);
+        expect(needs.hero).toEqual(['Nod', 'Pose']);
+        expect(needs.partner).toEqual(['Hop']);
+    });
+
+    it('declares a scene with no { anim } exactly as the walk set the spawns already ask for', () => {
+        const plain = { mood: 'calm', intro: [], challenge: [], outro: [] } as KeeperSceneSpec;
+        expect(keeperSceneAnimations(plain, 'Suicune')).toEqual({
+            stage: [{ species: 'Suicune', animations: [...CUTSCENE_WALK_ANIMATIONS] }],
+            hero: [],
+            partner: [],
+        });
+    });
+
+    it("covers a story Keeper's cast for the prewarm, and nothing for a guardian with no story", () => {
+        expect(keeperStageAnimationsOf('mt-faraway', 'Ho-Oh').map(need => need.species)).toEqual(expect.arrayContaining(['Ho-Oh', 'Raikou']));
+        expect(keeperStageAnimationsOf('no-such-dungeon', 'Bidoof')).toEqual([]);
     });
 });
 

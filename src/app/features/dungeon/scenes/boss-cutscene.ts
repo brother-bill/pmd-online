@@ -15,17 +15,43 @@ import type {
     StorySpeakerInfo,
 } from '../../story/lib/story-script';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import type { OneShotDriver } from '../../../shared/lib/cutscene-stage/one-shot';
+import type { KeeperSceneSpec } from './keeper-scene';
 
 /** A cutscene-only NPC sprite (no turn-system entity behind it). */
 export interface CutsceneActor {
     sprite: Phaser.GameObjects.Sprite;
     shadow: Phaser.GameObjects.Sprite;
-    /** Animation driver, when the actor needs to walk/face during staging. */
-    driver?: {
+    /**
+     * Animation driver, when the actor needs to walk/face during staging.
+     * The one-shot half (`OneShotDriver`) is what a Keeper scene's `{ anim }`
+     * plays through; a stand-in without it only walks and stands.
+     */
+    driver?: OneShotDriver & {
         playWalk(direction: Direction8): void;
         setIdle(direction: Direction8): void;
+        preloadAnimations?(names: readonly string[]): Promise<void>;
     };
     destroy(): void;
+}
+
+/**
+ * A body a Keeper scene's staging directions move (`keeper-scene.ts`,
+ * `KeeperStagingDirection`): the Keeper, a cast member, the hero or the
+ * Partner, each behind the same five verbs. Presentation only; a party
+ * body's grid is kept in step by whoever builds it.
+ */
+export interface CutsceneBody {
+    /** The body as an emote or a pan points at it, read live; null once it is gone. */
+    target(): { readonly x: number; readonly y: number; readonly displayHeight?: number } | null;
+    facing(): Direction8;
+    face(direction: Direction8): void;
+    /** Walk straight to a tile, or (`snap`, Reduce motion) stand there at once facing the way it would have walked. */
+    walkTo(tile: GridPosition, opts: { speedPxPerSec: number; snap: boolean }): Promise<void>;
+    /** One animation once (`fallback` when the manifest lacks `name`), then at rest; at most `maxMs`. */
+    playOnce(name: string, fallback: string | undefined, maxMs: number): Promise<void>;
+    /** Fetch a scene's one-shots ahead of their first play: manifest names only, never a full load. */
+    preloadAnimations(names: readonly string[]): Promise<void>;
 }
 
 export interface BossPartyChoice {
@@ -102,6 +128,23 @@ export interface BossEncounterContext extends BossCutsceneContext {
     setGraypatch(on: boolean): void;
     /** Lerp the desaturation out over ms — the heal beat. */
     healGraypatch(ms: number): Promise<void>;
+    /** Reduce motion (the in-game setting); absent, the shared preference is read. */
+    reducedMotion?: () => boolean;
+    /**
+     * The Partner's body on this floor, for a Keeper scene's directions:
+     * the run's first ally, walked with the entity grid kept in step. Null
+     * when there is none (a co-op run is leader-only).
+     */
+    partnerBody?: () => CutsceneBody | null;
+    /** Hand the camera back to the scene's framing after a script's own pan (`{ pan }`). */
+    reframe?: () => void;
+    /**
+     * Declare a Keeper scene's animations before its first spawn
+     * (`keeperSceneAnimations`): the staged bodies' sets on the cutscene
+     * stage, the hero's and the Partner's one-shots on their own sprites.
+     * Starts the loads and waits for none; never throws.
+     */
+    declareKeeperAnimations?: (spec: KeeperSceneSpec) => void;
 }
 
 /**

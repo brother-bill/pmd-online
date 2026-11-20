@@ -79,6 +79,12 @@ export interface IDungeonAnimationDriver {
      * degrades to the glyph bubble rather than guessing.
      */
     hasAnimationInManifest?(animName: string): boolean;
+    /**
+     * Fetch these animations ahead of their first play (a cutscene's
+     * declared one-shots), only the ones the manifest lists. Never a full
+     * load, never throws. Optional because a test double does not need it.
+     */
+    preloadAnimations?(names: readonly string[]): Promise<void>;
     /** The 4-digit sprite id, for the portrait reaction's fetch. */
     readonly spriteId?: string;
     /**
@@ -180,6 +186,13 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      */
     hasAnimationInManifest(animName: string): boolean {
         return this.live()?.hasAnimationInManifest(animName) ?? false;
+    }
+
+    async preloadAnimations(names: readonly string[]): Promise<void> {
+        const manager = this.live();
+        const wanted = names.filter(name => manager?.hasAnimationInManifest(name));
+        if (!manager || wanted.length === 0) return;
+        await manager.loadAnimations(wanted).catch(() => undefined);
     }
 
     /** The 4-digit sprite id this driver animates — for the portrait fetch. */

@@ -17,6 +17,7 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import { hasStatus, showsSleepPose } from './status-engine';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
 import { playHitBlink } from '../hit-flash';
+import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
 import {
     playMonsterHouseDropIn,
     type MonsterHouseDropOptions,
@@ -334,6 +335,37 @@ export class EnemyEntity implements DungeonEntity {
         });
         this.position = { ...target };
         this.animationDriver.setIdle(this.direction);
+    }
+
+    /**
+     * Cutscene: the body as a scene points at it (an emote over its head, a
+     * pan onto it), read live; null once it is gone.
+     */
+    cinematicTarget(): { readonly x: number; readonly y: number; readonly displayHeight: number } | null {
+        return this.sprite?.scene ? this.sprite : null;
+    }
+
+    /** Cutscene: face a direction without moving. */
+    cinematicFace(direction: Direction8): void {
+        if (!this.sprite?.scene) return;
+        this.direction = direction;
+        this.animationDriver.setIdle(direction);
+    }
+
+    /** Cutscene: one animation once, then at rest (`playOneShot`). Not a turn action. */
+    async cinematicPlayOnce(name: string, fallback: string | undefined, maxMs: number): Promise<void> {
+        if (!this.sprite?.scene) return;
+        await playOneShot(
+            this.animationDriver,
+            { name, fallback, direction: this.direction, maxMs },
+            ms => new Promise(resolve => this.scene.time.delayedCall(ms, resolve)),
+            () => !!this.sprite?.scene,
+        );
+    }
+
+    /** Cutscene: fetch a scene's one-shots ahead of their first play; manifest names only. */
+    preloadAnimations(names: readonly string[]): Promise<void> {
+        return this.animationDriver.preloadAnimations?.(names) ?? Promise.resolve();
     }
 
     returnToIdle(): void {

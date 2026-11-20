@@ -79,8 +79,13 @@ interface LiveEncounter {
     board: unknown;
 }
 
-/** The lines of a scene block this save hears: variants resolved, directions dropped. */
-function blockLines(block: KeeperBlock, holds: (condition: KeeperCondition) => boolean = () => false): KeeperLine[] {
+/**
+ * The lines of a scene block this save hears: variants resolved, directions
+ * dropped. A floor encounter has no Keeper stage, so every direction goes,
+ * the runner's staging ones (`KeeperStagingDirection`) included: the same
+ * block can be written once for both and the floor says only its words.
+ */
+export function floorEncounterLines(block: KeeperBlock, holds: (condition: KeeperCondition) => boolean = () => false): KeeperLine[] {
     return resolveKeeperBlock(block, holds).filter((entry): entry is KeeperLine => !isKeeperDirection(entry));
 }
 
@@ -221,7 +226,7 @@ export class FloorEncounter {
     /** The scene's block as this save hears it. */
     private async lines(def: FloorEncounterDef, block: KeeperBlock): Promise<KeeperLine[]> {
         const holds = (await this.host.readConditions?.(def.scene)) ?? (() => false);
-        return blockLines(block, holds);
+        return floorEncounterLines(block, holds);
     }
 
     /** The bound line, said once as the team reaches it. */

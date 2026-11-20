@@ -213,6 +213,7 @@ import { PickupSfxCue } from '../lib/pickup-sfx-cue';
 import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
+import type { CutsceneAnimationDecl } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { emitMoveVfx, emitStrikeSfx } from '../lib/turn-system/combat-vfx';
 import {
     AttackTimeline,
@@ -1057,6 +1058,7 @@ export class DungeonScene extends BaseScene {
             resyncPlayerGrid: from => scene.resyncPlayerGrid(from),
             preloadCutscenePortraits: dexNos => scene.preloadCutscenePortraits(dexNos),
             prewarmCutscene: assets => scene.prewarmCutscene(assets),
+            declareCutsceneAnimations: decl => scene.declareCutsceneAnimations(decl),
             spawnCutsceneActor: (species, pos, variant) => scene.spawnCutsceneActor(species, pos, variant),
             buildDungeonStoryScript: () => scene.buildDungeonStoryScript(),
             raiseDungeonMoment: kind => scene.raiseDungeonMoment(kind),
@@ -11672,14 +11674,28 @@ export class DungeonScene extends BaseScene {
      * its later calls join these loads, and the speakers' portraits. Never
      * throws.
      */
-    private prewarmCutscene(assets: { species?: readonly string[]; dexNos?: readonly number[] }): void {
-        if (assets.species?.length) {
-            this.cutsceneStage ??= new CutsceneStage(this, this.pokemonLoader);
-            void this.cutsceneStage
-                .ensureLoaded(assets.species.map(species => ({ species, animations: CUTSCENE_WALK_ANIMATIONS })))
-                .catch(error => this.logger.warn('Cutscene sprite prewarm failed', error));
-        }
+    private prewarmCutscene(assets: {
+        species?: readonly string[];
+        dexNos?: readonly number[];
+        animations?: CutsceneAnimationDecl;
+    }): void {
+        const decl = [
+            ...(assets.species ?? []).map(species => ({ species, animations: CUTSCENE_WALK_ANIMATIONS })),
+            ...(assets.animations ?? []),
+        ];
+        if (decl.length) this.declareCutsceneAnimations(decl, 'Cutscene sprite prewarm failed');
         if (assets.dexNos?.length) void this.portraitLoader.preloadPortraitsFor([...assets.dexNos]);
+    }
+
+    /**
+     * Declare a scene's animations on the cutscene stage (`ensureLoaded`),
+     * waiting for none: the declaration is recorded at once, so the scene's
+     * later `spawnCutsceneActor` calls load every name in it (a Keeper
+     * scene's `{ anim }` one-shots, `keeperSceneAnimations`). Never throws.
+     */
+    private declareCutsceneAnimations(decl: CutsceneAnimationDecl, failure = 'Cutscene animation declaration failed'): void {
+        this.cutsceneStage ??= new CutsceneStage(this, this.pokemonLoader);
+        void this.cutsceneStage.ensureLoaded(decl).catch(error => this.logger.warn(failure, error));
     }
 
     /**

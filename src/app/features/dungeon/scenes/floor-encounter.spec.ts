@@ -6,7 +6,7 @@ import { parseRunStart } from '../../multiplayer/lib/parse';
 import type { GridPosition } from '../lib/turn-system';
 import { floorEncounterBeat } from '../../story/lib/party-story';
 import type { PartyStoryWord } from '../../story/lib/party-story';
-import { FloorEncounter, floorEncounterTile } from './floor-encounter';
+import { FloorEncounter, floorEncounterLines, floorEncounterTile } from './floor-encounter';
 import type { FloorEncounterHost } from './floor-encounter';
 import type { KeeperLine } from './keeper-scene';
 import { JIRACHI_PARTNER_WAVE_KEY } from './keeper-scenes.act3';
@@ -59,6 +59,27 @@ describe('floorEncounterBeat: which floor stages what', () => {
         expect(parseRunStart({ dungeonId: 'spacial-rift', runSeed: 7 })?.storyFloors).toBeUndefined();
         expect(parseRunStart({ dungeonId: 'spacial-rift', runSeed: 7, storyFloors: [3] })).toBeNull();
         expect(parseRunStart({ dungeonId: 'spacial-rift', runSeed: 7, storyFloors: CORSOLA })).toBeNull();
+    });
+});
+
+describe('floorEncounterLines', () => {
+    it("says only the words: every direction is dropped, the runner's staging ones included", () => {
+        const lines = floorEncounterLines(
+            [
+                { who: 'keeper', key: 'a' },
+                { walk: 'keeper', to: { x: 0, y: 1 } },
+                { face: 'hero', to: 'keeper' },
+                { emote: 'partner', glyph: '!' },
+                { pan: 'keeper' },
+                { shake: 'light' },
+                { flash: 1 },
+                { anim: 'keeper', name: 'Nod' },
+                { enter: 'cub' },
+                { when: { flag: 'f' }, lines: [{ anim: 'hero', name: 'Pose' }, { who: 'hero', key: 'b' }] },
+            ],
+            () => true,
+        );
+        expect(lines.map(line => line.key)).toEqual(['a', 'b']);
     });
 });
 
