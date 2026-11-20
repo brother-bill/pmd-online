@@ -351,6 +351,9 @@ export const MODEL_REGISTRY = {
     'chair_wood': roomShipped('chair_wood'),
     'lamp': roomShipped('lamp'),
     'bookshelf': roomShipped('bookshelf'),
+    // The sanded stump stool is the yard's stump chair recolored; the sanded stump table reuses the stump table's files.
+    'stump_chair_indoors': roomShipped('stump_chair_indoors'),
+    'stump_table_indoors': roomShipped('stump_table_indoors'),
     // The landscape (#3519), one a kind (`SCENERY_KINDS`): the pilot's Tripo
     // models, sized by their longest side in world units (a yard cell is 0.5).
     'scenery_conifer_a': scenery('conifer_a', 3.6, 0.5),
@@ -400,7 +403,9 @@ export const MODEL_IDS = Object.keys(MODEL_REGISTRY) as readonly ModelId[];
  * the room in 3D, its pieces as models). A room piece stands as a model when
  * `roomModelId` finds it a row: one of these, or an outdoor row's yard slot.
  */
-export const ROOM_MODEL_FURNITURE: readonly string[] = ['bed', 'table', 'chair_wood', 'lamp', 'bookshelf'];
+export const ROOM_MODEL_FURNITURE: readonly string[] = [
+    'bed', 'table', 'chair_wood', 'lamp', 'bookshelf', 'stump_chair_indoors', 'stump_table_indoors',
+];
 
 /** A placed room piece's slot (its furniture id, as the yard's are), or null when it has none. */
 export function roomModelId(furnitureId: string): ModelId | null {
