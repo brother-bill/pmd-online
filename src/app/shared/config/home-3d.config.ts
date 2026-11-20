@@ -327,7 +327,10 @@ export const HOME_3D = {
      * before it, 160,124 B after (the strip player, the emote particles,
      * the emote and shade overlay, a billboard's extra roles). 158 KB since
      * Free drags on the pointer and the sit and run poses landed together
-     * (2026-11-19): 160,997 B.
+     * (2026-11-19): 160,997 B. 159 KB since box sides and backs follow the
+     * art's own silhouette and edge colors (2026-11-20): 161,782 B before,
+     * 161,912 B after, with the atlas itself composed in the shared
+     * `home-draw/box-views.ts` beside the 2D box views.
      */
-    maxGzipBytes: 158 * 1024,
+    maxGzipBytes: 159 * 1024,
 } as const;
