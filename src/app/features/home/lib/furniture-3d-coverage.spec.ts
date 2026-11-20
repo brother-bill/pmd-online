@@ -133,8 +133,11 @@ describe('furniture3dCoverage', () => {
         // An outdoor row: its yard slot in the yard and, standing in a room, the same slot.
         expect(row('barrel').yard).toMatchObject({ kind: 'model', modelId: 'barrel', tiered: true });
         expect(row('barrel').room).toMatchObject({ kind: 'model', modelId: 'barrel', slot: 'yard' });
-        // A placeholder slot: the picture meanwhile.
-        expect(row('hedge').yard).toMatchObject({ kind: 'model-pending', modelId: 'hedge' });
+        // A placeholder slot: the picture meanwhile. Every row ships today, so the slot is handed in as one.
+        const pendingModels: Record<string, ModelRow> = { ...MODEL_REGISTRY, hedge: { ...MODEL_REGISTRY.hedge, status: 'placeholder' } };
+        const [pending] = furniture3dCoverage([getFurnitureDef('hedge')!], pendingModels);
+        expect(pending.yard).toMatchObject({ kind: 'model-pending', modelId: 'hedge' });
+        expect(row('hedge').yard).toMatchObject({ kind: 'model', modelId: 'hedge', tiered: true });
         // A flower bed ships every stage, and so does the crop bed.
         expect(row('flowers_town_1').yard).toMatchObject({ kind: 'garden', bed: 'flower', shipped: 5, total: 5 });
         expect(row('crop_bed_reviver').yard).toMatchObject({ kind: 'garden', bed: 'crop', shipped: 4, total: 4 });
@@ -150,7 +153,7 @@ describe('furniture3dCoverage', () => {
 
     it('reads the model registry it is handed: shipping a placeholder slot makes it a model', () => {
         const hedge = getFurnitureDef('hedge')!;
-        const models: Record<string, ModelRow> = { ...MODEL_REGISTRY, hedge: { ...MODEL_REGISTRY.hedge, status: 'shipped' } };
+        const models: Record<string, ModelRow> = { ...MODEL_REGISTRY, hedge: { path: 'models/hedge.glb', scale: 1, yOffset: 0, status: 'shipped' } };
         const [shipped] = furniture3dCoverage([hedge], models);
         expect(shipped.yard).toMatchObject({ kind: 'model', modelId: 'hedge', tiered: false });
         // And a slot with no row at all draws the picture.
@@ -169,9 +172,11 @@ describe('furniture3dCoverage', () => {
         expect(row(wall.id).yard).toEqual({ kind: 'not-placed' });
         expect(missingModel(row(rug.id))).toBe(false);
         expect(missingModel(row(wall.id))).toBe(false);
-        // An indoor object row outside ROOM_MODEL_FURNITURE: the picture, a slot is what it lacks.
-        const standing = COVERAGE.find(entry => entry.room.kind !== 'not-placed' && 'slotless' in entry.room && entry.room.slotless)!;
+        // An indoor object row with no slot: the picture, a slot is what it lacks. Every row has one today, so one is taken away.
+        const { dresser: _noSlot, ...slotless } = MODEL_REGISTRY;
+        const [standing] = furniture3dCoverage([getFurnitureDef('dresser')!], slotless);
         expect(getFurnitureDef(standing.id)!.layer).toBe('object');
+        expect(standing.room).toMatchObject({ slotless: true });
         expect(missingModel(standing)).toBe(true);
     });
 

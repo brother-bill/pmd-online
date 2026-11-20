@@ -16,7 +16,7 @@ describe('previewModelRegistry (#3519: a staged model seen as shipped, locally)'
         const base: Record<string, ModelRow> = {
             scenery_boulder: { path: 'models/scenery_boulder.glb', scale: 1.7, yOffset: 0.568, status: 'placeholder', tiered: true },
             scenery_torch_post: { path: 'models/scenery_torch_post.glb', scale: 1.5, yOffset: 0.75, status: 'placeholder', tiered: true },
-            hedge: MODEL_REGISTRY.hedge,
+            hedge: { ...MODEL_REGISTRY.hedge, status: 'placeholder' },
             pot: MODEL_REGISTRY.pot,
             house_house: MODEL_REGISTRY.house_house,
         };
@@ -28,7 +28,7 @@ describe('previewModelRegistry (#3519: a staged model seen as shipped, locally)'
         expect(registry['house_house']).toBe(MODEL_REGISTRY.house_house);
         // The registry it was given is never touched.
         expect(base['scenery_boulder'].status).toBe('placeholder');
-        expect(MODEL_REGISTRY.hedge.status).toBe('placeholder');
+        expect(base['hedge'].status).toBe('placeholder');
     });
 
     it('reads the stored list, and a storage that throws reads as none', () => {
