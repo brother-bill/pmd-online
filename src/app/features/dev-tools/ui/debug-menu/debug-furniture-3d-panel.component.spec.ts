@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import { enTranslation } from '../../../../../testing/fakes/translation';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { DebugToolsService } from '../../services/debug-tools.service';
 import { furniture3dCoverage, furniture3dCoverageCounts, missingModel } from '../../../home/lib/furniture-3d-coverage';
 import { DebugFurniture3dPanelComponent } from './debug-furniture-3d-panel.component';
 
@@ -17,9 +19,15 @@ import { DebugFurniture3dPanelComponent } from './debug-furniture-3d-panel.compo
 afterEach(() => TestBed.resetTestingModule());
 
 function mount() {
+    const open = vi.fn();
+    const closeHub = vi.fn();
     TestBed.configureTestingModule({
         imports: [DebugFurniture3dPanelComponent],
-        providers: [{ provide: TranslationService, useValue: enTranslation() }],
+        providers: [
+            { provide: TranslationService, useValue: enTranslation() },
+            { provide: DialogService, useValue: { open } },
+            { provide: DebugToolsService, useValue: { canUseDevTools: () => true, closeHub } },
+        ],
     });
     const fixture = TestBed.createComponent(DebugFurniture3dPanelComponent);
     fixture.detectChanges();
@@ -30,7 +38,7 @@ function mount() {
         target.click();
         fixture.detectChanges();
     };
-    return { fixture, el, q, rowButtons, press };
+    return { fixture, el, q, rowButtons, press, open, closeHub };
 }
 
 const COVERAGE = furniture3dCoverage();
@@ -100,5 +108,25 @@ describe('DebugFurniture3dPanelComponent', () => {
 
         press(flower);
         expect(detail()).toEqual([]);
+    });
+
+    it('a row\'s slots each open the model viewer on that model, and the hub steps aside', async () => {
+        const { el, rowButtons, press, open, closeHub } = mount();
+        press(el.querySelector('[data-testid="dev-f3d-toggle"]')!);
+        press(rowButtons().find(button => button.dataset['row'] === 'bed')!);
+        const views = [...el.querySelectorAll<HTMLButtonElement>('[data-view-model]')];
+        expect(views.map(button => button.dataset['viewModel'])).toEqual(['bed']);
+        expect(views[0].hasAttribute('libgamebtn')).toBe(true);
+        expect(views[0].textContent?.trim()).toBe('View model (bed)');
+        views[0].click();
+        await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+        expect(open.mock.calls[0][1]).toEqual({ data: { id: 'bed' } });
+        expect(closeHub).toHaveBeenCalledTimes(1);
+
+        // A flower bed: one button a slot its stages stand as, each once.
+        press(rowButtons().find(button => button.dataset['row'] === 'flowers_town_1')!);
+        const stages = [...el.querySelectorAll<HTMLButtonElement>('[data-view-model]')].map(button => button.dataset['viewModel']);
+        expect(stages[0]).toBe('flower_seed');
+        expect(new Set(stages).size).toBe(stages.length);
     });
 });

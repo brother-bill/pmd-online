@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { LibGameButtonDirective, LibGameCheckboxDirective, LibGameChoiceDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+
 import {
     furniture3dCoverage,
     furniture3dCoverageCounts,
@@ -10,6 +12,8 @@ import {
     type Furniture3dDraw,
     type Furniture3dPicture,
 } from '../../../home/lib/furniture-3d-coverage';
+import { DebugToolsService } from '../../services/debug-tools.service';
+import { openModelViewer } from '../../services/open-model-viewer';
 
 /**
  * Dev tools → Home and garden → Furniture in 3D: every furniture row and
@@ -92,6 +96,18 @@ const PLACE_KEY = {
                                         <li>{{ detail }}</li>
                                     }
                                 </ul>
+                                <!-- Each slot this row stands as, on the model viewer's stage. -->
+                                @for (modelId of modelIds(row); track modelId) {
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        variant="secondary"
+                                        class="view-model"
+                                        [attr.data-view-model]="modelId"
+                                        (click)="viewModel(modelId)">
+                                        {{ t('devTools.furniture3d.viewModel', { id: modelId }) }}
+                                    </button>
+                                }
                             }
                         </li>
                     }
@@ -131,6 +147,11 @@ const PLACE_KEY = {
                 white-space: normal;
             }
 
+            .view-model {
+                margin: 0 0 4px 1em;
+                width: auto;
+            }
+
             .detail {
                 margin: 2px 0 4px 1em;
                 padding: 0;
@@ -144,6 +165,8 @@ const PLACE_KEY = {
 })
 export class DebugFurniture3dPanelComponent {
     private readonly translations = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
+    private readonly tools = inject(DebugToolsService);
 
     /** Pure and fixed for the build: the registries do not change while the game runs. */
     protected readonly rows = furniture3dCoverage();
@@ -177,6 +200,21 @@ export class DebugFurniture3dPanelComponent {
 
     protected select(id: string): void {
         this.selected.set(this.selected() === id ? null : id);
+    }
+
+    /** The model slots a row stands as, each once: a room or yard slot, or a bed's stages. */
+    protected modelIds(row: Furniture3dCoverageRow): string[] {
+        const ids = [row.room, row.yard].flatMap(draw => {
+            if (draw.kind === 'model' || draw.kind === 'model-pending') return [draw.modelId];
+            if (draw.kind === 'garden') return draw.stages.map(stage => stage.modelId);
+            return [];
+        });
+        return [...new Set(ids)];
+    }
+
+    /** That slot in the model viewer; the hub steps aside for it. */
+    protected async viewModel(id: string): Promise<void> {
+        if (await openModelViewer(this.dialogs, this.tools, { id })) this.tools.closeHub();
     }
 
     /** The row's player-facing name, or its English label when the pack has none. */

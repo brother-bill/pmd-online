@@ -293,6 +293,14 @@ describe('the Dev tools hub: keys inside it', () => {
         const panel = el.querySelector('section[aria-labelledby="dev-sec-home"] app-debug-furniture-3d-panel');
         expect(panel?.querySelector('[data-testid="dev-f3d-toggle"]')).not.toBeNull();
     });
+
+    it('carries the Model viewer entry under Home and garden, a game button with its hint', async () => {
+        const { el } = await openMenu(true);
+        const entry = el.querySelector<HTMLButtonElement>('section[aria-labelledby="dev-sec-home"] [data-testid="open-model-viewer"]');
+        expect(entry?.hasAttribute('libgamebtn')).toBe(true);
+        expect(entry?.getAttribute('aria-describedby')).toBe('dev-model-viewer-hint');
+        expect(el.querySelector('#dev-model-viewer-hint')).not.toBeNull();
+    });
 });
 
 describe('the Dev tools hub: the Café section (#4264 item 13)', () => {
