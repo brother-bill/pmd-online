@@ -136,25 +136,31 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
     //   x 280–305, and these two stand at its ends, 24 px apart.
     // - The street in front of the counter is an alcove the same width: a
     //   16 px body can stand at x 281…305, centre 293. The brothers' midpoint
-    //   is 292, so nearest-wins splits the frontage almost in half — walk to
+    //   is 293, so nearest-wins splits the frontage in half — walk to
     //   the west wall and it is `shop`, to the east wall and it is `tmshop`,
     //   by ~8 px of margin either way. `hub-station-reach.spec.ts` measures
     //   that split and `e2e/tests/kecleon-brothers.spec.ts` walks it.
+    // - Both one pixel right of where they first stood, 280 and 304 (owner
+    //   playtest 2026-11-20: "the kecleons in the shop in the pokemon square,
+    //   should both be moved 1 pixel to the right"). Square v5, the square
+    //   every player stands in, takes the same pixel from
+    //   `SQUARE_V5_STATION_NUDGES`; `kecleon-nudge.spec.ts` pins both.
     {
         key: 'shop',
         anchor: 'shop',
-        x: 280,
+        x: 281,
         y: 237,
         labelKey: 'story.square.station.shop',
         npcId: '0352',
         npcName: 'Kecleon',
         cast: 'shop',
     },
-    // …and his purple brother, back on the spot he kept until H4 (x 303).
+    // …and his purple brother, back by the spot he kept until H4 (x 303):
+    // 304 from 2026-09-15, 305 since the owner's pixel on 2026-11-20.
     {
         key: 'tmshop',
         anchor: 'tmshop',
-        x: 304,
+        x: 305,
         y: 237,
         labelKey: 'story.square.station.tmshop',
         npcId: '0352',
