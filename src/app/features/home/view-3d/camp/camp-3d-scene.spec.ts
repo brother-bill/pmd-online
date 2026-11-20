@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PlotFacts, PlotFrame, PlotSceneSource } from '../../services/camp-3d-walk.service';
+import type { PlotFacts, PlotFrame, PlotGardenFrame, PlotSceneSource } from '../../services/camp-3d-walk.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
@@ -18,7 +18,8 @@ import type { ModelParser } from '../../../../shared/lib/three/pmd-model-library
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
 import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import type { Home3dSheetLookup } from '../home/home-3d-art';
-import type { Home3dDefLookup } from '../home/home-3d-layout';
+import type { Home3dCursorState } from '../home/home-3d-cursor';
+import { home3dCursorRect, home3dPieces, type Home3dDefLookup } from '../home/home-3d-layout';
 import { FULL_FOLIAGE } from './camp-3d-foliage';
 import type { CampPost } from './camp-3d-post';
 import type { CardRimUniforms } from './camp-3d-materials';
@@ -1733,4 +1734,162 @@ describe('Camp3dScene — no straight-edged quad on the ground outside the edito
             });
         }
     }
+});
+
+describe('Camp3dScene — the yard editor\'s layer (doc 77 §2.2 and §2.5, A2)', () => {
+    const RECT = { left: 0, top: 0, width: 1280, height: 720 } as const;
+    const flatHeight = (FLAT_VALUE * CAMP_3D.heightWorld) / 255;
+    /** The yard grid's centre on the camp: the 6×6 yard at `FLAT_YARD_ORIGIN`, 16 px a cell. */
+    const offset = { x: (FLAT_YARD_ORIGIN.x + 48) * CAMP_3D.worldPerPx, z: (FLAT_YARD_ORIGIN.y + 48) * CAMP_3D.worldPerPx };
+
+    /** The editor's cursor on one cell with empty hands, as `Home3dViewComponent` hands it. */
+    function cursorAt(yard: RoomLayout, x: number, y: number): Home3dCursorState {
+        return { rect: home3dCursorRect(yard, { x, y }, 1, 1), valid: true, ghost: null, cells: { x, y, w: 1, h: 1 } };
+    }
+
+    /** A camp with the editor's yard, sized and drawn, its pictures in. */
+    async function editing(yard = busyYard()) {
+        const built = build({ yard });
+        built.scene.resize(RECT.width, RECT.height, 1);
+        await run(built.scene, 2);
+        await settle();
+        return { ...built, yard };
+    }
+
+    const idAt = (yard: RoomLayout, x: number, y: number) => yard.placed.find(each => each.x === x && each.y === y)!.instanceId;
+
+    it('has no layer for the walk: no cursor, no view offset, nothing looked at, whatever a cleared call says', async () => {
+        const { scene, three } = build();
+        scene.resize(RECT.width, RECT.height, 1);
+        scene.setCursor(null);
+        scene.setHighlight(null);
+        scene.setFrameInset(0);
+        await run(scene);
+        expect(scene.editorDrawn()).toBeNull();
+        expect(three.getObjectByName('home-3d-cursor')).toBeUndefined();
+        const camera = (scene as unknown as { camera: THREE.PerspectiveCamera }).camera;
+        expect(camera.view?.enabled ?? false).toBe(false);
+        expect(scene.stageCamera.goal.dist).toBe(CAMP_3D.camera.startDistance);
+        scene.dispose();
+    });
+
+    it('stands the room\'s cursor at the yard\'s offset on the flat square, follows it at the editor\'s distance, and hands the walk back', async () => {
+        const { scene, three, yard } = await editing();
+        scene.stageCamera.zoomTo(10);
+        scene.setCursor(cursorAt(yard, 4, 5));
+        const { distancePerSpan, minDistance, maxDistance } = CAMP_3D.editor;
+        const editorDistance = Math.min(maxDistance, Math.max(minDistance, 6 * HOME_3D.cellWorld * distancePerSpan));
+        expect(scene.stageCamera.goal.dist).toBeCloseTo(editorDistance, 9);
+        tick!(200);
+        tick!(216);
+        const cursor = three.getObjectByName('home-3d-cursor')!;
+        expect(cursor.visible).toBe(true);
+        expect(cursor.position.x).toBeCloseTo(offset.x, 9);
+        expect(cursor.position.y).toBeCloseTo(flatHeight, 6);
+        expect(cursor.position.z).toBeCloseTo(offset.z, 9);
+        // The cursor's centre, not the leader on the ramp, is what the camera follows (reduced motion: at once, to the dead zone's edge).
+        const rect = cursorAt(yard, 4, 5).rect;
+        const centre = { x: offset.x + (rect.u0 + rect.u1) / 2, z: offset.z + (rect.v0 + rect.v1) / 2 };
+        const { pivot } = scene.stageCamera;
+        expect(Math.hypot(pivot.x - centre.x, pivot.z - centre.z)).toBeLessThanOrEqual(CAMP_3D.camera.followDeadZone + 1e-9);
+        expect(scene.editorDrawn()).toMatchObject({ cursor: true, cursorCrossed: false, ghost: false });
+
+        scene.setCursor(null);
+        expect(scene.stageCamera.goal.dist).toBe(10);
+        tick!(232);
+        expect(cursor.visible).toBe(false);
+        expect(scene.editorDrawn()).toMatchObject({ cursor: false, seeThrough: [], houseSeeThrough: false });
+        scene.dispose();
+        expect(cursor.parent).toBeNull();
+    });
+
+    it('picks the yard cell a client point is over and projects a cell back to it, with and without the dock inset', async () => {
+        const { scene, yard } = await editing();
+        scene.setCursor(cursorAt(yard, 2, 3));
+        tick!(200);
+        const cells = [{ x: 1, y: 4 }, { x: 4, y: 5 }, { x: 2, y: 3 }, { x: 5, y: 0 }];
+        for (const cell of cells) {
+            const at = scene.cellToClient(RECT, cell)!;
+            expect(scene.pick(RECT, at.x, at.y), `${cell.x},${cell.y}`).toEqual(cell);
+        }
+        const before = scene.cellToClient(RECT, { x: 2, y: 3 })!;
+        scene.setFrameInset(0.4);
+        const camera = (scene as unknown as { camera: THREE.PerspectiveCamera }).camera;
+        expect(camera.view).toMatchObject({ enabled: true, offsetX: (RECT.width * 0.4) / 2, fullWidth: RECT.width });
+        const after = scene.cellToClient(RECT, { x: 2, y: 3 })!;
+        // The lens's centre moved right, so the yard is drawn left of where it was.
+        expect(after.x).toBeLessThan(before.x - 100);
+        for (const cell of cells) {
+            const at = scene.cellToClient(RECT, cell)!;
+            expect(scene.pick(RECT, at.x, at.y), `${cell.x},${cell.y} inset`).toEqual(cell);
+        }
+        // Free placement aims half a tile up and left of the point, as the room does.
+        const free = scene.pickFree(RECT, after.x, after.y)!;
+        expect(free.x).toBeCloseTo(2, 1);
+        expect(free.y).toBeCloseTo(3, 1);
+        scene.dispose();
+    });
+
+    it('picks a standing piece where its picture is drawn, and the ground where none stands', async () => {
+        const { scene, yard } = await editing();
+        scene.setCursor(cursorAt(yard, 5, 3));
+        tick!(200);
+        const id = idAt(yard, 5, 1);
+        const piece = home3dPieces(yard, defs).find(each => each.instanceId === id)!;
+        const mid = scene.yardToCanvas({ x: piece.x, y: piece.y + piece.h / 2, z: piece.z }, RECT.width, RECT.height)!;
+        expect(scene.pickPiece(RECT, mid.x, mid.y)).toEqual({ cell: { x: 5, y: 1 }, instanceId: id });
+        const ground = scene.cellToClient(RECT, { x: 5, y: 5 })!;
+        expect(scene.pickPiece(RECT, ground.x, ground.y)).toEqual({ cell: { x: 5, y: 5 }, instanceId: null });
+        scene.dispose();
+    });
+
+    it('fades what stands between the lens and the cursor, the house by its sight lines too, never the cursor\'s own subject', async () => {
+        const { scene, yard } = await editing();
+        // Behind the front row's card and the house: both fade, the card on the cursor's cell does not.
+        scene.setCursor(cursorAt(yard, 5, 0));
+        tick!(200);
+        const drawn = scene.editorDrawn()!;
+        expect(drawn.seeThrough).toContain(idAt(yard, 5, 1));
+        expect(drawn.seeThrough).not.toContain(idAt(yard, 5, 0));
+        expect(drawn.houseSeeThrough).toBe(true);
+        // The front row: nothing stands before it.
+        scene.setCursor(cursorAt(yard, 5, 5));
+        tick!(216);
+        expect(scene.editorDrawn()).toMatchObject({ seeThrough: [], houseSeeThrough: false });
+        // And no cursor: every piece and the house as the walk draws them.
+        scene.setCursor(cursorAt(yard, 5, 0));
+        tick!(232);
+        expect(scene.editorDrawn()!.seeThrough.length).toBeGreaterThan(0);
+        scene.setCursor(null);
+        expect(scene.editorDrawn()).toMatchObject({ seeThrough: [], houseSeeThrough: false });
+        scene.dispose();
+    });
+
+    it('lights the highlighted piece by the room\'s rule, and puts it back', async () => {
+        const { scene, three, yard } = await editing();
+        const id = idAt(yard, 2, 1);
+        const mesh = three.getObjectByName('camp-3d-props')!.getObjectByName(`home-3d-card:${id}`) as THREE.Mesh;
+        const walk = (mesh.material as THREE.MeshLambertMaterial).color.clone();
+        scene.setHighlight(id);
+        expect(scene.editorDrawn()!.highlighted).toBe(id);
+        expect((mesh.material as THREE.MeshLambertMaterial).color.r).toBeCloseTo(walk.r * HOME_3D.highlight.brighten, 6);
+        scene.setHighlight(null);
+        expect((mesh.material as THREE.MeshLambertMaterial).color.equals(walk)).toBe(true);
+        expect(scene.editorDrawn()!.highlighted).toBeNull();
+        scene.dispose();
+    });
+
+    it('restages the yard from the source\'s garden when the frame is null (the docked editor\'s source has no walker)', async () => {
+        const start: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item(CARD.id, 1, 1)] };
+        const { scene, options } = build({ yard: start, frame: () => null });
+        let garden: PlotGardenFrame = { yard: start, day: DAY };
+        (options.source as { garden?: () => PlotGardenFrame | null }).garden = () => garden;
+        await run(scene, 2);
+        expect(scene.counts().pieces).toBe(1);
+        garden = { yard: { ...start, placed: [...start.placed, item(CARD.id, 3, 3)] }, day: DAY };
+        tick!(64);
+        await scene.propsSettled();
+        expect(scene.counts().pieces).toBe(2);
+        scene.dispose();
+    });
 });

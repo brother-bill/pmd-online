@@ -130,6 +130,25 @@ cache after the first).
   (`HOME_3D.seeThrough`). The cursor's subjects never go see-through.
   `PlotSceneSource` gains an optional `garden()`, so a source with no walker
   (the editor's) still restages on a commit.
+  _Built 2026-11-20 (#4403):_ `camp-3d-editor.ts` (`Camp3dEditor`), built
+  on the editor's first call, so the walk has none and draws as before.
+  `Camp3dScene` takes `setCursor`, `setHighlight`, `pick` / `pickFree` /
+  `pickPiece`, `cellToClient`, `yardToCanvas` (the name chip's point) and
+  `setFrameInset` (the room's view offset). The cursor stands in a group
+  at `camp3dYardOffset` and the flat square's ground. Every ray goes through
+  the camp camera moved back by that offset, into the room's `Home3dPicker`
+  and `Home3dOccluders` unchanged. The pieces are `Camp3dProps.editorStanding`:
+  a picture through a proxy with its own geometry and alpha, and a model
+  through a box over its world bounds. A modelled piece's picture is now kept
+  (out of the group, freed with the props), so a lit or faded piece shows it
+  (`setPieceLooks`). The house fades in its own copies of a model's materials.
+  Scenery standing inside `campYardSquare` fades in see-through twins of its
+  kind's instanced meshes, which are made the first time a piece of that
+  kind fades. While the cursor is up the camera follows its centre at
+  `CAMP_3D.editor`'s distance (1.6 per unit of the yard's larger side,
+  7..12), and the walk's distance comes back when it goes. With `frame()`
+  null, the scene reads `source.garden?.()`. The camp chunk is now 171,414 B,
+  under `CAMP_3D.maxGzipBytes` of 170 KB, so the layer stays in the chunk.
 - **Restage per piece (A3).** Today a new yard object rebuilds every prop,
   the house included, and keeps the old ones up until all their models answer
   (`restageYard`). An editor commits on every Lift and every placement, so a
