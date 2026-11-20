@@ -11,6 +11,7 @@ import {
     signal,
     untracked, type Provider } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
+import { DevToolsAccessSchema } from '@singularity/pmd-contracts';
 import { COLLIDER_MARKERS } from '../../../core/scenes/base/collider-markers';
 import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { environment } from '../../../../environments/environment';
@@ -31,13 +32,15 @@ import { isRecord } from '../../../shared/lib/util/is-record';
 import { TestApiHooks, type TestApiHookSink } from './test-api-hooks.service';
 
 /**
- * The permission that makes an account an admin, as api-time's catalogue
- * names it (`AdminPermission` in `@singularity/contracts`). It is the one
- * client-time's `AdminGuard` opens `/admin` on. A string here rather than an
- * import: the contracts package's root carries zod, and this is one
- * membership test.
+ * api-time's answer to "may this player open the Dev tools?"
+ * (`pmdGetDevToolsAccess`, `{ devTools: boolean }`, ticket #4454): true when
+ * the account holds the admin permission `admin:access`. It is outside
+ * `/admin` on purpose. api-time's admin origin check refuses every cookie
+ * `/admin` request from pmd-online.com, so the game never calls an `/admin`
+ * route (it used to ask `GET /admin/rbac/me`, and production admins got a
+ * 403 `admin_origin_not_allowed`, owner report 2026-11-20).
  */
-export const ADMIN_ACCESS_PERMISSION = 'admin:access';
+export const DEV_TOOLS_ACCESS_PATH = '/pmd/dev-tools';
 
 /**
  * Whether this is a non-production build (dev, e2e). Such a build waives the
@@ -109,7 +112,7 @@ export interface DevToolsGate {
     readonly devServer: boolean;
     /** A non-production build: see {@link DEBUG_TOOLS_DEV_BUILD}. */
     readonly devBuild: boolean;
-    /** The signed-in account holds {@link ADMIN_ACCESS_PERMISSION}. */
+    /** The signed-in account is an admin: {@link DEV_TOOLS_ACCESS_PATH} answered `devTools: true`. */
     readonly admin: boolean;
 }
 
@@ -124,26 +127,18 @@ export function devToolsAllowed(gate: DevToolsGate): boolean {
     return gate.devServer || (gate.flag && (gate.devBuild || gate.admin));
 }
 
-/** The slice of `GET /admin/rbac/me` this reads. */
-interface RbacMe {
-    permissions?: unknown;
-}
-
 /**
- * Why the last `/admin/rbac/me` load granted nothing, when it was not a
- * plain "no such permission": `origin` is api-time's admin origin check
- * (`ADMIN_ORIGIN_CHECK=enforce` answers a cookie `/admin` request from any
- * host but the admin console's with 403 `admin_origin_not_allowed`), `status`
- * any other refusal, `network` no answer. Said once on the console, never on
+ * Why the last {@link DEV_TOOLS_ACCESS_PATH} load granted nothing, when it was
+ * not a plain `devTools: false`: `status` is a refusal (a 401 the renewal
+ * could not fix, a 429 from its throttle, a 5xx), with api-time's error
+ * `code` when the body carried one; `malformed` a 2xx whose body is not the
+ * contract's shape; `network` no answer. Said once on the console, never on
  * screen: a player under the flag must not be shown anything either.
  */
 export type AdminGrantFailure =
-    | { readonly kind: 'origin'; readonly status: number }
-    | { readonly kind: 'status'; readonly status: number }
+    | { readonly kind: 'status'; readonly status: number; readonly code: string | null }
+    | { readonly kind: 'malformed'; readonly status: number }
     | { readonly kind: 'network' };
-
-/** api-time's refusal code for a cookie `/admin` request from the wrong origin. */
-export const ADMIN_ORIGIN_REFUSED = 'admin_origin_not_allowed';
 
 /**
  * The single gate for every developer tool, and the Dev tools hub's state.
@@ -161,12 +156,15 @@ export const ADMIN_ORIGIN_REFUSED = 'admin_origin_not_allowed';
  *
  * ## Where "admin" comes from
  *
- * `/auth/current-user` carries no role or permission. The API reports them on
- * `GET /admin/rbac/me`, which answers ANY signed-in user (an empty list for
- * someone with no role, never a 403), and client-time's `AdminPermissionsService`
- * / `AdminGuard` decide on that same answer. This asks it with the player's
- * existing cookie session, keyed to `PmdAuthService.user()`: each signed-in
- * user starts one load, and signing out drops the grant at once.
+ * `/auth/current-user` carries no role or permission. api-time answers the
+ * one question the game has on `GET /pmd/dev-tools` ({@link
+ * DEV_TOOLS_ACCESS_PATH}): `devTools` is true when the account holds
+ * `admin:access`, the permission client-time's `AdminGuard` opens `/admin`
+ * on, and it says nothing else about the account's roles. It answers any
+ * signed-in user. This asks it with the player's existing cookie session,
+ * keyed to `PmdAuthService.user()`: each signed-in user starts one load, and
+ * signing out drops the grant at once. No `/admin` route is ever called from
+ * the game: api-time's admin origin check refuses them all from this site.
  *
  * It is only asked when it can matter, a production build opened with the
  * flag, so a player's boot never makes the request at all.
@@ -203,10 +201,10 @@ export class DebugToolsService {
     private testApiLoad: Promise<void> | null = null;
 
     private readonly _admin = signal(false);
-    /** The signed-in account is an admin, as `/admin/rbac/me` answered. */
+    /** The signed-in account is an admin, as `GET /pmd/dev-tools` answered. */
     readonly admin = this._admin.asReadonly();
     private readonly _adminFailure = signal<AdminGrantFailure | null>(null);
-    /** Why the last `/admin/rbac/me` load granted nothing, if it was refused or unanswered. */
+    /** Why the last `GET /pmd/dev-tools` load granted nothing, if it was refused or unanswered. */
     readonly adminFailure = this._adminFailure.asReadonly();
 
     /**
@@ -254,7 +252,7 @@ export class DebugToolsService {
     /**
      * May the developer tools be used right now ({@link devToolsAllowed})?
      * Reads the flag ({@link flagGiven}) and the admin grant as signals, so
-     * a template asking it re-renders when `/admin/rbac/me` lands, and a
+     * a template asking it re-renders when `GET /pmd/dev-tools` lands, and a
      * handler that asks at press time is never holding an older answer.
      */
     canUseDevTools(): boolean {
@@ -375,17 +373,16 @@ export class DebugToolsService {
         let failure: AdminGrantFailure | null = null;
         try {
             if (!this.auth.isSignedIn()) return;
-            const res = await pmdApiFetch('/admin/rbac/me', {}, this.auth);
+            const res = await pmdApiFetch(DEV_TOOLS_ACCESS_PATH, {}, this.auth);
             if (!res.ok) {
-                failure = { kind: (await refusalCode(res)) === ADMIN_ORIGIN_REFUSED ? 'origin' : 'status', status: res.status };
+                failure = { kind: 'status', status: res.status, code: await refusalCode(res) };
             } else {
-                const body = (await res.json()) as RbacMe;
-                admin =
-                    Array.isArray(body.permissions) &&
-                    body.permissions.includes(ADMIN_ACCESS_PERMISSION);
+                const parsed = DevToolsAccessSchema.safeParse(await readJson(res));
+                if (parsed.success) admin = parsed.data.devTools;
+                else failure = { kind: 'malformed', status: res.status };
             }
         } catch {
-            /* unreachable or malformed: grants nothing */
+            /* unreachable: grants nothing */
             failure = { kind: 'network' };
         }
         // An answer for a user who has since signed out (or been replaced)
@@ -399,26 +396,34 @@ export class DebugToolsService {
     }
 }
 
+/** A body read as JSON, or undefined when it is not JSON. */
+async function readJson(res: Response): Promise<unknown> {
+    try {
+        return (await res.json()) as unknown;
+    } catch {
+        return undefined;
+    }
+}
+
 /** The `code` of an api-time error body, if it has one. */
 async function refusalCode(res: Response): Promise<string | null> {
-    try {
-        const body: unknown = await res.json();
-        const code = isRecord(body) ? body['code'] : undefined;
-        return typeof code === 'string' ? code : null;
-    } catch {
-        return null;
-    }
+    const body = await readJson(res);
+    const code = isRecord(body) ? body['code'] : undefined;
+    return typeof code === 'string' ? code : null;
 }
 
 /** The console line for a grant that could not be read. */
 export function adminFailureLine(failure: AdminGrantFailure): string {
+    const route = `GET ${DEV_TOOLS_ACCESS_PATH}`;
     switch (failure.kind) {
-        case 'origin':
-            return `[dev-tools] /admin/rbac/me refused (${failure.status} ${ADMIN_ORIGIN_REFUSED}): api-time's admin origin check does not admit this site, so the Dev tools stay shut`;
-        case 'status':
-            return `[dev-tools] /admin/rbac/me answered ${failure.status}: no admin grant, so the Dev tools stay shut`;
+        case 'status': {
+            const code = failure.code ? ` ${failure.code}` : '';
+            return `[dev-tools] ${route} refused (${failure.status}${code}): no admin grant, so the Dev tools stay shut`;
+        }
+        case 'malformed':
+            return `[dev-tools] ${route} answered ${failure.status} with a body that is not { devTools: boolean }: no admin grant, so the Dev tools stay shut`;
         case 'network':
-            return '[dev-tools] /admin/rbac/me got no usable answer: no admin grant, so the Dev tools stay shut';
+            return `[dev-tools] ${route} got no answer: no admin grant, so the Dev tools stay shut`;
     }
 }
 
