@@ -8,7 +8,7 @@ import type { Subscription } from 'rxjs';
 import { Subject, merge, take, tap } from 'rxjs';
 import { map, withLatestFrom, filter, share, takeUntil } from 'rxjs/operators';
 import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
-import type { Direction8 } from '../../../../shared/types/grid';
+import type { Direction8, GridPosition } from '../../../../shared/types/grid';
 import type { ConfusionRedirect, EntityAction, SwingGate } from '../turn-system/entity-types';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
@@ -167,6 +167,23 @@ export class DungeonPlayer {
     public actionsHeld?: () => boolean;
     /** A step or swing `actionsHeld` (or `swingGate`) just refused. */
     public onActionHeld?: () => void;
+    /**
+     * Click walk (#4540), wired by the scene: the next step of a planned
+     * walk, or null for none. Asked only on an idle frame where the leader
+     * could take a keyboard step — not turn-locked, warping, displaced,
+     * bumping, under a menu or rotation-locked — and only while no keyboard
+     * or pad direction is held, so a held direction always wins. A step it
+     * returns goes through `input$` exactly as a key press does: confusion,
+     * rooting, `actionsHeld`, body blocking and one step per turn all apply.
+     * Anything but a unit step (each axis -1, 0 or 1, not both 0) is ignored.
+     */
+    public autoStep?: () => { dx: number; dy: number } | null;
+    /**
+     * A step of the leader's own landed on `pos` (`updateMovement`), fired
+     * after `onTurnActionComplete`, which it does not replace: the adapter
+     * owns that one. Warps, displacements and cinematic walks are not steps.
+     */
+    public onStepLanded?: (pos: GridPosition) => void;
     private debugText?: Phaser.GameObjects.Text;
     private currentActionName: string | null = null;
 
@@ -519,8 +536,14 @@ export class DungeonPlayer {
                             this.cancelPendingWalkToIdle();
                             this.input$.next({ dx, dy, timestamp: time });
                         } else if (!this.isDirectionHeld()) {
-                            this.bodyBlockHeld = null;
-                            if (!this.pendingWalkToIdle) this.scheduleIdleAfterWalkCycle();
+                            const auto = this.readAutoStep();
+                            if (auto) {
+                                this.cancelPendingWalkToIdle();
+                                this.input$.next({ ...auto, timestamp: time });
+                            } else {
+                                this.bodyBlockHeld = null;
+                                if (!this.pendingWalkToIdle) this.scheduleIdleAfterWalkCycle();
+                            }
                         }
                     }
 
@@ -601,11 +624,15 @@ export class DungeonPlayer {
             this.targetGridPosition = null;
             this.hasArrivedAtTile = true;
 
+            // Taken before the turn completes: a trap sprung by the landing
+            // can warp the body before `onStepLanded` hears of the step.
+            const landed = { ...this.currentGridPosition };
             this.onTurnActionComplete?.({
                 type: 'move',
                 direction: this.currentDirection as Direction8,
-                targetPosition: { ...this.currentGridPosition },
+                targetPosition: { ...landed },
             });
+            this.onStepLanded?.(landed);
         } else {
             // partial step
             const ndx = dx / distance;
@@ -944,6 +971,57 @@ export class DungeonPlayer {
         const kb = this.readKeyboardDirection();
         if (kb.dx !== 0 || kb.dy !== 0) return kb;
         return this.readGamepadDirection();
+    }
+
+    /**
+     * The click walk's next step (`autoStep`), under the same locks as
+     * `readInput`. The update loop asks only from its idle branch, after the
+     * menu and rotation-lock branches, once no direction is held.
+     */
+    private readAutoStep(): { dx: number; dy: number } | null {
+        if (!this.autoStep) return null;
+        if (this.turnLocked || this.isWarping || this.isDisplacing || this.isBumping) return null;
+        if (this.rotationLocked || (this.isUiCaptured?.() ?? false)) return null;
+        const step = this.autoStep();
+        if (!step) return null;
+        const unit = (n: number) => n === -1 || n === 0 || n === 1;
+        if (!unit(step.dx) || !unit(step.dy) || (step.dx === 0 && step.dy === 0)) return null;
+        return { dx: step.dx, dy: step.dy };
+    }
+
+    /**
+     * Would the leader's own rule let a step of (dx, dy) from (sx, sy)
+     * through? Walls, corner cutting, terrain, rooting and bodies — the
+     * check a key press makes (`canMoveToWithDiagonalChecks`), so the click
+     * walk's planner cannot disagree with it. `ignoreBodies` asks whether the
+     * step is legal with nobody standing on the tile.
+     */
+    public canWalkStep(sx: number, sy: number, dx: number, dy: number, ignoreBodies = false): boolean {
+        return this.canMoveToWithDiagonalChecks(sx, sy, dx, dy, ignoreBodies);
+    }
+
+    /** Facing in place: Z / C / R or pad Y held, or the HUD's face toggle on. */
+    public get isRotationLocked(): boolean {
+        return this.rotationLocked;
+    }
+
+    /**
+     * Turn to face `direction` in place (the pointer held on the right
+     * button, #4540): the facing, the idle pose and, while rotation-locked,
+     * the highlighted tile. Spends no turn and fires neither turn callback.
+     *
+     * Ignored mid-step, mid-swing, mid-flight, mid-displacement and mid-bump:
+     * an idle played over any of those replaces an animation whose end
+     * something is waiting on (the swing-lock softlock in
+     * `releaseStaleActionLock`). Facing the way the leader already faces is
+     * a no-op, so a pointer held still does not restart the idle every frame.
+     */
+    public faceToward(direction: Direction8): void {
+        if (this.isMoving || this.isAttacking || this.isWarping || this.isDisplacing || this.isBumping) return;
+        if (direction === this.currentDirection) return;
+        this.currentDirection = direction;
+        this.animationDriver?.setIdle(direction);
+        if (this.rotationLocked) this.drawRotationHighlight();
     }
 
     /** Check raw cursor/gamepad state regardless of turnLocked — used to keep walk animation smooth */
