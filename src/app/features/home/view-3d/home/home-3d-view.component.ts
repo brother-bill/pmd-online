@@ -42,7 +42,7 @@ import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../../../shared/con
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
-import { footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { isOutdoorRoom } from '../../../../shared/lib/home-draw/yard-ground';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
@@ -50,6 +50,7 @@ import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
 import { home3dFurnitureArt, home3dHouseArt, home3dLotSignArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
 import type { Home3dCursorState } from './home-3d-cursor';
+import { home3dEditorCursorState, home3dEditorHighlight, home3dEditorNamedPiece } from './home-3d-editor-surface';
 import { home3dFrameDistance, home3dVisibleHalfWidth } from './home-3d-frame';
 import {
     HOME_3D_CAMERA_COMMANDS,
@@ -69,11 +70,7 @@ import {
 } from './home-3d-input';
 import {
     HOME_3D_WORLD_PER_PX,
-    home3dCursorRect,
-    home3dEmptyHandCursor,
     home3dLotSignPoint,
-    home3dPiece,
-    home3dPieceTop,
     home3dShell,
     home3dYardShell,
     type Home3dShell,
@@ -150,7 +147,8 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  * picture was clicked (`Home3dScene.pickPiece`), else the floor cell. An
  * empty-handed hover only lights the piece it points at (`highlighted`).
  * With empty hands the cursor is a pointer, as in 2D: its outline is the
- * whole footprint of the piece it is on (`home3dEmptyHandCursor`), lit, and
+ * whole footprint of the piece it is on (`home3dEmptyHandCursor`, through
+ * `home3dEditorCursorState`), lit, and
  * named by a chip over its top (`nameChip`, `aria-hidden`: the docked
  * editor's "On:" line already says it). With a piece in hand the cursor
  * shows where it lands (`Home3dCursor`), and while there is a cursor the
@@ -479,30 +477,9 @@ export class Home3dViewComponent {
     private readonly promptCamera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, 1, HOME_3D.cameraNear, HOME_3D.cameraFar);
     private readonly promptPoint = new THREE.Vector3();
 
-    /** The editor's cursor, footprint, verdict and piece in hand, as the 3D cursor draws them. */
-    private readonly cursorState = computed<Home3dCursorState | null>(() => {
-        const room = this.editor.room();
-        if (!room || this.walk()) return null;
-        const cell = this.editor.cursor();
-        const def = this.editor.heldDef();
-        if (!def) {
-            // A pointer: the whole footprint of the piece it is on (2D's),
-            // from the cell a Free cursor's point is in (doc 73 §6).
-            const { rect, cells, instanceId } = home3dEmptyHandCursor(room, { x: Math.floor(cell.x), y: Math.floor(cell.y) });
-            return { rect, cells, target: instanceId, valid: true, ghost: null };
-        }
-        const rot = this.editor.rot() as PlacedItem['rot'];
-        const candidate: PlacedItem = { instanceId: 'home-3d-ghost', furnitureId: def.id, x: cell.x, y: cell.y, rot, layer: def.layer };
-        // The turned footprint box, at a float cell and heading as at a whole one (doc 73 H3).
-        const size = footprintSize(def, candidate);
-        const piece = home3dPiece(room, candidate);
-        return {
-            rect: home3dCursorRect(room, cell, size.w, size.h),
-            cells: { x: cell.x, y: cell.y, w: size.w, h: size.h },
-            valid: this.editor.validity()?.ok !== false,
-            ghost: piece ? { piece, art: home3dFurnitureArt(piece.sheet, piece.animated, this.lookup) } : null,
-        };
-    });
+    /** The editor's cursor, footprint, verdict and piece in hand, as the 3D cursor draws them (`home3dEditorCursorState`). */
+    private readonly cursorState = computed<Home3dCursorState | null>(() =>
+        this.walk() ? null : home3dEditorCursorState(this.editor, this.lookup));
 
     /**
      * The piece a mouse or pen is pointing at, empty-handed — VIEW-LOCAL: it
@@ -512,28 +489,12 @@ export class Home3dViewComponent {
      */
     private readonly pointedPiece = signal<string | null>(null);
 
-    /**
-     * The selection highlight: what a click or Lift would take — the pointed
-     * piece, else the one under the editor's cursor. Empty hands only: with a
-     * piece in hand the ghost and the outline say where it goes.
-     */
-    private readonly highlighted = computed<string | null>(() => {
-        if (this.walk() || this.editor.heldDef()) return null;
-        return this.pointedPiece() ?? this.editor.itemUnderCursor()?.instanceId ?? null;
-    });
+    /** The selection highlight, empty-handed: the pointed piece, else the cursor's (`home3dEditorHighlight`). */
+    private readonly highlighted = computed<string | null>(() =>
+        this.walk() ? null : home3dEditorHighlight(this.editor, this.pointedPiece()));
 
-    /**
-     * What the name chip names: the piece under the editor's cursor, with
-     * empty hands — the one the outline snapped to and the docked editor's
-     * "On:" line names — and the top of it as drawn, world units.
-     */
-    private readonly namedPiece = computed(() => {
-        const room = this.editor.room();
-        const item = !room || this.walk() || this.editor.heldDef() ? undefined : this.editor.itemUnderCursor();
-        const def = item ? getFurnitureDef(item.furnitureId) : undefined;
-        const piece = room && item && def ? home3dPiece(room, item) : null;
-        return piece && def ? { nameKey: def.nameKey, top: home3dPieceTop(piece) } : null;
-    });
+    /** What the name chip names, empty-handed, and its top (`home3dEditorNamedPiece`). */
+    private readonly namedPiece = computed(() => this.walk() ? null : home3dEditorNamedPiece(this.editor));
 
     private readonly lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
     private scene: Home3dScene | null = null;
