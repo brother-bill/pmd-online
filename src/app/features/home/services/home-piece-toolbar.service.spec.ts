@@ -1,0 +1,166 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { HomeEditorStore } from './home-editor.store';
+import { HomePieceToolbarService } from './home-piece-toolbar.service';
+import type { PieceToolbarItemId } from '../config/piece-toolbar.config';
+
+/**
+ * The toolbar over a stand-in store: which bar, which buttons, and that a
+ * press reaches the one store verb it names. The verbs themselves are the
+ * store's specs (`home-editor.store.spec.ts`, "piece verbs").
+ */
+function setup() {
+    const store = {
+        open: signal(true),
+        heldFurnitureId: signal<string | null>(null),
+        pieceMenu: signal<string | null>(null),
+        itemUnderCursor: signal<{ furnitureId: string; instanceId: string } | undefined>(undefined),
+        canUndo: signal(false),
+        canPlaceAnother: signal(false),
+        lifting: signal(false),
+        freePlacement: signal(false),
+        openPieceMenu: vi.fn(() => true),
+        closePieceMenu: vi.fn(),
+        lift: vi.fn(() => true),
+        rotate: vi.fn(),
+        rotatePlaced: vi.fn(async () => true),
+        putAway: vi.fn(async () => true),
+        placeAnother: vi.fn(() => true),
+        undo: vi.fn(async () => true),
+        place: vi.fn(async () => true),
+        toggleFreePlacement: vi.fn(),
+        cancelHeld: vi.fn(),
+    };
+    TestBed.configureTestingModule({ providers: [{ provide: HomeEditorStore, useValue: store }] });
+    return { store, toolbar: TestBed.inject(HomePieceToolbarService) };
+}
+
+/** Over a placed bench, its menu open. */
+function selected(store: ReturnType<typeof setup>['store']) {
+    store.itemUnderCursor.set({ furnitureId: 'bench', instanceId: 'bench-1' });
+    store.pieceMenu.set('bench-1');
+}
+
+const ids = (toolbar: HomePieceToolbarService) => toolbar.items().map(item => item.id);
+
+afterEach(() => TestBed.resetTestingModule());
+
+describe('HomePieceToolbarService (#4474)', () => {
+    it('has no bar with nothing selected or carried, or with the editor closed', () => {
+        const { store, toolbar } = setup();
+        expect(toolbar.mode()).toBeNull();
+        expect(toolbar.items()).toEqual([]);
+        expect(toolbar.name()).toBeNull();
+        selected(store);
+        store.open.set(false);
+        expect(toolbar.mode()).toBeNull();
+        store.heldFurnitureId.set('bench');
+        expect(toolbar.mode()).toBeNull();
+    });
+
+    it("'selected' over a piece: move, rotate, put away, place another when there is one, undo, close", () => {
+        const { store, toolbar } = setup();
+        selected(store);
+        expect(toolbar.mode()).toBe('selected');
+        expect(toolbar.name()).toEqual({ key: 'story.home.editor.toolbar.selected', itemKey: 'story.home.furniture.bench' });
+        expect(ids(toolbar)).toEqual(['move', 'rotate', 'put-away', 'undo', 'close']);
+        expect(toolbar.items().find(item => item.id === 'undo')?.disabled).toBe(true);
+
+        store.canPlaceAnother.set(true);
+        store.canUndo.set(true);
+        expect(ids(toolbar)).toEqual(['move', 'rotate', 'put-away', 'place-another', 'undo', 'close']);
+        expect(toolbar.items().every(item => !item.disabled)).toBe(true);
+        expect(toolbar.items()[0]).toEqual({
+            id: 'move', labelKey: 'story.home.editor.action.lift', iconKey: 'icon/Editor_Move.None.png', disabled: false,
+        });
+    });
+
+    it("'carrying' a piece: place, rotate, free (pressed with Free on), put back, and put away only when lifted", () => {
+        const { store, toolbar } = setup();
+        store.heldFurnitureId.set('crate');
+        expect(toolbar.mode()).toBe('carrying');
+        expect(toolbar.name()).toEqual({ key: 'story.home.editor.toolbar.carrying', itemKey: 'story.home.furniture.crate' });
+        expect(ids(toolbar)).toEqual(['place', 'rotate', 'free', 'put-back']);
+        expect(toolbar.items().find(item => item.id === 'free')?.pressed).toBe(false);
+        expect(toolbar.items().find(item => item.id === 'place')).not.toHaveProperty('pressed');
+
+        store.freePlacement.set(true);
+        store.lifting.set(true);
+        expect(ids(toolbar)).toEqual(['place', 'rotate', 'free', 'put-back', 'put-away']);
+        expect(toolbar.items().find(item => item.id === 'free')?.pressed).toBe(true);
+    });
+
+    it('each press calls its one store verb', async () => {
+        const { store, toolbar } = setup();
+        selected(store);
+        store.canPlaceAnother.set(true);
+        store.canUndo.set(true);
+        const pressSelected: [PieceToolbarItemId, keyof typeof store][] = [
+            ['rotate', 'rotatePlaced'], ['put-away', 'putAway'], ['place-another', 'placeAnother'],
+            ['undo', 'undo'], ['close', 'closePieceMenu'], ['move', 'lift'],
+        ];
+        for (const [id, verb] of pressSelected) {
+            expect(await toolbar.run(id)).toBe(true);
+            expect(store[verb]).toHaveBeenCalledTimes(1);
+        }
+        expect(store.rotate).not.toHaveBeenCalled();
+
+        store.heldFurnitureId.set('crate');
+        store.lifting.set(true);
+        const pressCarrying: [PieceToolbarItemId, keyof typeof store][] = [
+            ['place', 'place'], ['rotate', 'rotate'], ['free', 'toggleFreePlacement'], ['put-back', 'cancelHeld'],
+        ];
+        for (const [id, verb] of pressCarrying) {
+            expect(await toolbar.run(id)).toBe(true);
+            expect(store[verb]).toHaveBeenCalledTimes(1);
+        }
+        expect(await toolbar.run('put-away')).toBe(true);
+        expect(store.putAway).toHaveBeenCalledTimes(2);
+        expect(store.rotatePlaced).toHaveBeenCalledTimes(1);
+    });
+
+    it('a press the bar does not offer, or a disabled one, does nothing', async () => {
+        const { store, toolbar } = setup();
+        expect(await toolbar.run('move')).toBe(false);
+        selected(store);
+        expect(await toolbar.run('undo')).toBe(false);
+        expect(await toolbar.run('place-another')).toBe(false);
+        expect(await toolbar.run('place')).toBe(false);
+        expect(store.undo).not.toHaveBeenCalled();
+        expect(store.placeAnother).not.toHaveBeenCalled();
+        expect(store.place).not.toHaveBeenCalled();
+    });
+
+    it('asks for focus on open and after a press that leaves a bar up, never when the bar went', async () => {
+        const { store, toolbar } = setup();
+        store.itemUnderCursor.set({ furnitureId: 'bench', instanceId: 'bench-1' });
+        store.openPieceMenu.mockImplementation(() => { store.pieceMenu.set('bench-1'); return true; });
+        const before = toolbar.focusRequest();
+        expect(toolbar.open()).toBe(true);
+        expect(toolbar.focusRequest()).toBe(before + 1);
+
+        store.lift.mockImplementation(() => { store.heldFurnitureId.set('bench'); store.pieceMenu.set(null); return true; });
+        await toolbar.run('move');
+        expect(toolbar.mode()).toBe('carrying');
+        expect(toolbar.focusRequest()).toBe(before + 2);
+
+        store.cancelHeld.mockImplementation(() => store.heldFurnitureId.set(null));
+        await toolbar.run('put-back');
+        expect(toolbar.mode()).toBeNull();
+        expect(toolbar.focusRequest()).toBe(before + 2);
+
+        store.openPieceMenu.mockReturnValueOnce(false);
+        expect(toolbar.open()).toBe(false);
+        expect(toolbar.focusRequest()).toBe(before + 2);
+    });
+
+    it('publishes the anchor the views hand in, only while there is a bar', () => {
+        const { store, toolbar } = setup();
+        toolbar.setAnchor({ x: 120, y: 48 });
+        expect(toolbar.anchor()).toBeNull();
+        selected(store);
+        expect(toolbar.anchor()).toEqual({ x: 120, y: 48 });
+        toolbar.setAnchor(null);
+        expect(toolbar.anchor()).toBeNull();
+    });
+});
