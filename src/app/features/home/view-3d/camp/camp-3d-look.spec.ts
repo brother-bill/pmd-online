@@ -2,8 +2,13 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_BIOMES } from '../../config/camp-biome.config';
+import { GRAPHICS } from '../../../../shared/config/graphics.config';
+import { acesFilmic, distanceAttenuation, luminance } from '../../../../shared/lib/three/card-lighting';
+import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
+import { StageSetCamera } from '../../../../shared/lib/three/stage-set-camera';
 import { CampLook, fogRange, sunDirection } from './camp-3d-look';
-import { CAMP_TIMES } from './camp-time-of-day';
+import { CAMP_TIMES, campTimeAtMinute } from './camp-time-of-day';
 import { foliageUniforms } from './camp-3d-materials';
 
 /** The camp's light, sky and air (ticket #3338): the slice's values per time of day. */
@@ -122,7 +127,8 @@ describe('CampLook', () => {
             .add(new THREE.Color(t.sun).multiplyScalar(0.25 * t.sunIntensity));
         expect(day.r).toBeCloseTo(expected.r, 6);
         look.setTime('night');
-        expect(look.meanLight().r).toBeLessThan(day.r * 0.2);
+        // Under a third of the day's: the night's floor (below) lifted it from a fifth.
+        expect(look.meanLight().r).toBeLessThan(day.r / 3);
         look.dispose();
     });
 
@@ -154,5 +160,176 @@ describe('CampLook', () => {
         expect(look.sky.position.toArray()).toEqual([3, 9, 20]);
         expect(look.sky.material.depthWrite).toBe(false);
         look.dispose();
+    });
+});
+
+/**
+ * The night's floor (2026-11-20). Measured on 2026-11-19 from operator
+ * screenshots of the Forest camp at 01:30, software preset: the 2D camp's
+ * house averaged 87/255 under the night tint, the 3D house model 15/255, a
+ * near-black silhouette, and the yard's pieces beside it could not be seen.
+ * Phones land on Low (no shadow map, no bloom), so the moon and the fill
+ * alone have to make the night readable.
+ *
+ * Nothing renders here. A surface is shaded by three's Lambert, term for
+ * term, from the look's REAL lights: the hemisphere by the normal plus the
+ * moon by `max(n·l, 0)`, both times a mid-gray albedo over π, through ACES
+ * at the row's exposure, its luminance sRGB-encoded as the canvas holds it
+ * (0..255, the screenshots' measure). The house is the mean of two faces:
+ * its roof (an upward normal) and its front wall (a normal facing the
+ * camera, at each of the camp camera's azimuth stops). That model puts the
+ * house the screenshots measured at 17 by night and 101 at noon (measured
+ * 15 and 92), so its numbers stand in for theirs.
+ */
+describe('CampLook — the night\'s floor (2026-11-20)', () => {
+    /** sRGB 0.5, linear. */
+    const MID_GRAY = new THREE.Color().setRGB(0.5, 0.5, 0.5, THREE.SRGBColorSpace).r;
+    /** A near-white albedo, the snow's: sRGB 0.9, linear. */
+    const NEAR_WHITE = new THREE.Color().setRGB(0.9, 0.9, 0.9, THREE.SRGBColorSpace).r;
+    /**
+     * The floors at deep night, 0..255. `house` is the ticket's target band:
+     * near the 2D night's 87, never under 60, and never as bright as 90, so
+     * the night stays darker than the 2D camp's own and than dusk.
+     */
+    const FLOOR = { roof: 80, wall: 38, house: { min: 60, max: 90 }, shadowedHouse: 45 } as const;
+    const UP = new THREE.Vector3(0, 1, 0);
+    const AT = new THREE.Vector3(0, 0.4, 0);
+
+    /** The irradiance (linear, before the albedo) a normal takes: the fill, plus the key times `keyShare` where it faces it. */
+    function irradiance(look: CampLook, normal: THREE.Vector3, keyShare = 1): THREE.Color {
+        const { hemi, sun } = look;
+        const fill = hemi.groundColor.clone().lerp(hemi.color, 0.5 * normal.dot(UP) + 0.5).multiplyScalar(hemi.intensity);
+        return fill.add(sun.color.clone().multiplyScalar(sun.intensity * keyShare * Math.max(0, normal.dot(look.sunDir))));
+    }
+
+    /** What that surface shows on screen, 0..255. */
+    function shown(look: CampLook, light: THREE.Color, albedo = MID_GRAY): number {
+        const linear = light.clone().multiplyScalar(albedo / Math.PI);
+        const mapped = luminance(acesFilmic(linear, look.exposure));
+        return THREE.ColorManagement.fromWorkingColorSpace(new THREE.Color(mapped, mapped, mapped), THREE.SRGBColorSpace).r * 255;
+    }
+
+    /** The camp camera's normal toward the lens at azimuth stop `az`. */
+    function wallNormal(az: number): THREE.Vector3 {
+        const stage = new StageSetCamera({ reducedMotion: true, config: CAMP_3D.camera });
+        const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 200);
+        placeOrbitCamera(camera, AT, { ...stage.step(0, null), az });
+        return camera.position.clone().sub(AT).normalize();
+    }
+    const walls = CAMP_3D.camera.stops.map(wallNormal);
+
+    /** The house's faces at this look's blend: its roof, its darkest wall over the stops, and their mean. */
+    function house(look: CampLook, keyShare = 1, albedo = MID_GRAY): { roof: number; wall: number; house: number } {
+        const roof = shown(look, irradiance(look, UP, keyShare), albedo);
+        const wall = Math.min(...walls.map(n => shown(look, irradiance(look, n, keyShare), albedo)));
+        return { roof, wall, house: (roof + wall) / 2 };
+    }
+
+    const biomes = Object.entries(CAMP_BIOMES).map(([id, biome]) => ({ id, look: biome!.look }));
+    const presets = Object.entries(GRAPHICS.presets);
+
+    it('holds every camp\'s lit surfaces at deep night at or above the floor, on every preset', () => {
+        expect(biomes.length).toBeGreaterThanOrEqual(7);
+        expect(presets.map(([name]) => name)).toEqual(expect.arrayContaining(['software', 'low', 'high', 'ultra']));
+        for (const { id, look: rows } of biomes) {
+            const look = new CampLook(new THREE.Scene(), foliageUniforms(), rows);
+            look.setTime('night');
+            for (const [name, preset] of presets) {
+                look.setShadowMap(preset.shadowMapSize);
+                // A lit surface takes the whole moon on every preset; a shadow map only darkens what it occludes.
+                const lit = house(look);
+                const at = `${id} ${name}: roof ${lit.roof.toFixed(1)}, wall ${lit.wall.toFixed(1)}, house ${lit.house.toFixed(1)}`;
+                expect(lit.roof, at).toBeGreaterThanOrEqual(FLOOR.roof);
+                expect(lit.wall, at).toBeGreaterThanOrEqual(FLOOR.wall);
+                expect(lit.house, at).toBeGreaterThanOrEqual(FLOOR.house.min);
+                expect(lit.house, at).toBeLessThan(FLOOR.house.max);
+                if (!look.sun.castShadow) continue;
+                // In the moon's shadow (Medium and up) the house may be darker, never black.
+                const shadowed = house(look, 1 - look.sun.shadow.intensity);
+                expect(shadowed.house, `${at}, shadowed ${shadowed.house.toFixed(1)}`).toBeGreaterThanOrEqual(FLOOR.shadowedHouse);
+                expect(shadowed.house, at).toBeLessThan(lit.house);
+            }
+            look.dispose();
+        }
+    });
+
+    it('keeps the night a night: blue, and darker than dusk and golden hour in every camp', () => {
+        for (const { id, look: rows } of biomes) {
+            const look = new CampLook(new THREE.Scene(), foliageUniforms(), rows);
+            look.setTime('night');
+            const night = house(look).house;
+            const moonlight = irradiance(look, UP);
+            expect(moonlight.b, id).toBeGreaterThan(moonlight.r * 1.5);
+            look.setTime(CAMP_3D.timeCurve.dusk);
+            const dusk = house(look).house;
+            look.setTime('golden');
+            const golden = house(look).house;
+            expect(dusk, `${id} dusk ${dusk.toFixed(1)} over night ${night.toFixed(1)}`).toBeGreaterThan(night + 3);
+            expect(golden, `${id} golden ${golden.toFixed(1)} over dusk ${dusk.toFixed(1)}`).toBeGreaterThan(dusk);
+            look.dispose();
+        }
+    });
+
+    it('falls from golden hour to deep night on the town\'s clock with no jump', () => {
+        for (const { id, look: rows } of biomes) {
+            const look = new CampLook(new THREE.Scene(), foliageUniforms(), rows);
+            look.setTime(campTimeAtMinute(16 * 60));
+            const start = house(look).house;
+            let previous = start;
+            let biggestStep = 0;
+            let biggestRise = 0;
+            // 16:00 (the evening keyframe, golden hour) to 21:00 (the night's), a minute a step.
+            for (let minute = 16 * 60 + 1; minute <= 21 * 60; minute++) {
+                look.setTime(campTimeAtMinute(minute));
+                const now = house(look).house;
+                biggestStep = Math.max(biggestStep, Math.abs(now - previous));
+                biggestRise = Math.max(biggestRise, now - previous);
+                previous = now;
+            }
+            // No minute moves the house by a whole level of 255, and it never brightens by
+            // more than a few hundredths of one: the moon climbing (24° to 56°) as it blends
+            // in lights the roof a little more just before the night is whole.
+            expect(biggestStep, id).toBeLessThan(1);
+            expect(biggestRise, id).toBeLessThan(0.1);
+            // The Snow's golden hour is held down (its exposure), so its fall is the shortest.
+            expect(start - previous, id).toBeGreaterThan(5);
+            look.dispose();
+        }
+    });
+
+    it('never blows out: a near-white surface under the moon stays under golden hour and under the bloom\'s threshold', () => {
+        const { threshold } = CAMP_3D.post.bloom;
+        for (const { id, look: rows } of biomes) {
+            const look = new CampLook(new THREE.Scene(), foliageUniforms(), rows);
+            look.setTime('golden');
+            const golden = house(look, 1, NEAR_WHITE).roof;
+            look.setTime('night');
+            const night = house(look, 1, NEAR_WHITE).roof;
+            expect(night, `${id} night ${night.toFixed(1)} under golden ${golden.toFixed(1)}`).toBeLessThan(golden);
+            // Bloom (Medium and up) takes the linear colour before the tone map.
+            const linear = irradiance(look, UP).multiplyScalar(NEAR_WHITE / Math.PI);
+            expect(Math.max(linear.r, linear.g, linear.b) * look.exposure, id).toBeLessThan(threshold);
+            look.dispose();
+        }
+    });
+
+    it('keeps the campfire\'s pool warm and distinct: at its ring it lights the ground at least as much as the whole night', () => {
+        const { fire } = CAMP_3D;
+        const k = fire.scale;
+        const ring = 1.35 * k;
+        const light = new THREE.Color(fire.light.colour).multiplyScalar(fire.light.intensity * fire.timeFactor.night);
+        // The ground at the ring, under the flame's light lifted on the logs.
+        const lift = fire.light.lift * k;
+        const distance = Math.hypot(ring, lift);
+        const fireOnGround = light.clone().multiplyScalar(distanceAttenuation(distance, fire.light.distance * k, fire.light.decay) * (lift / distance));
+        expect(fireOnGround.r).toBeGreaterThan(fireOnGround.b * 4);
+        for (const { id, look: rows } of biomes) {
+            const look = new CampLook(new THREE.Scene(), foliageUniforms(), rows);
+            look.setTime('night');
+            const night = irradiance(look, UP);
+            expect(luminance(fireOnGround), `${id}: the fire ${luminance(fireOnGround).toFixed(2)}, the night ${luminance(night).toFixed(2)}`)
+                .toBeGreaterThanOrEqual(luminance(night));
+            look.dispose();
+        }
     });
 });
