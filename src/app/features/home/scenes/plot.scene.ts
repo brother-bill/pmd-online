@@ -100,7 +100,7 @@ import type { PlotFacts, PlotFrame, PlotLotSignFact, PlotLotSignFrame, PlotScene
 import { exitNameOfPromptKey } from '../../../core/scenes/district-kit/district-exit-signs';
 import { HomeEditorStore } from '../services/home-editor.store';
 import { HomePieceToolbarService, samePieceToolbarAnchor, type PieceToolbarAnchor } from '../services/home-piece-toolbar.service';
-import { roomBoxToClient } from '../lib/piece-toolbar-anchor-2d';
+import { pieceArtEdges, pieceToolbarBox2d, roomBoxToClient, type Edges2d } from '../lib/piece-toolbar-anchor-2d';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
 import { Home3dOverlayService, home3dYardHouse } from '../services/home-3d-overlay.service';
@@ -5402,10 +5402,13 @@ export class PlotScene extends DistrictScene {
                 this.cursorRect
                     .setPosition(itemWorld.x, itemWorld.y)
                     .setSize(footprint.w * CELL_PX, footprint.h * CELL_PX);
+                // While the piece toolbar is up over it, the bar names the
+                // piece (as the 3D views hide their name chip), and the bar
+                // stands where this label would.
                 this.cursorLabel
                     .setText(this.storyText(def.nameKey))
                     .setPosition(itemWorld.x + (footprint.w * CELL_PX) / 2, itemWorld.y - 2)
-                    .setVisible(true);
+                    .setVisible(this.pieceToolbar.mode() !== 'selected');
                 return;
             }
             this.cursorLabel
@@ -5419,11 +5422,10 @@ export class PlotScene extends DistrictScene {
      * The piece toolbar over the 2D room (#4474 part 3): while the editor
      * is open here (not under the 3D view, which draws its own, and never
      * for a visitor), this scene is a view that draws the bar, and it
-     * publishes where: the box of the cursor's outline and its label, in
-     * client px, through the camera and the canvas's on-page box, so the bar
-     * centres on it and stands above it (below it, at the top of the
-     * view). Every frame, because the camera follows; the service keeps
-     * only a change.
+     * publishes where, in client px, through the camera and the canvas's
+     * on-page box, so the bar centres on it and stands just above it (below
+     * it, at the top of the view): `pieceToolbarWorldBox`. Every frame,
+     * because the camera follows; the service keeps only a change.
      */
     private syncPieceToolbar(): void {
         const rect = this.cursorRect;
@@ -5434,13 +5436,11 @@ export class PlotScene extends DistrictScene {
             return;
         }
         this.undrawPieceToolbar ??= this.pieceToolbar.attachView();
-        const label = this.cursorLabel;
-        const top = label?.visible ? Math.min(rect.y, label.getBounds().top) : rect.y;
         const camera = this.cameras.main;
         const canvas = this.game.canvas?.getBoundingClientRect();
         const anchor = this.pieceToolbar.mode() && camera && canvas
             ? roomBoxToClient(
-                { left: rect.x, top, right: rect.x + rect.width, bottom: rect.y + rect.height },
+                this.pieceToolbarWorldBox(rect),
                 camera.worldView,
                 { x: camera.x, y: camera.y, width: camera.width, height: camera.height },
                 { width: this.scale.width, height: this.scale.height },
@@ -5449,6 +5449,24 @@ export class PlotScene extends DistrictScene {
             : null;
         this.publishedToolbarAnchor = anchor;
         this.pieceToolbar.setAnchor(anchor);
+    }
+
+    /**
+     * What the bar stands on, world px (`pieceToolbarBox2d`): over a placed
+     * piece (`'selected'`), its sprite as drawn, trimmed to its opaque rows
+     * (`pieceArtEdges`), so the bar sits just over the art's real top, not
+     * the picture's empty canvas nor the floor outline; carrying, the
+     * cursor's outline and the "fits" / "blocked" words over it.
+     */
+    private pieceToolbarWorldBox(rect: Phaser.GameObjects.Rectangle): Edges2d {
+        const outline: Edges2d = { left: rect.x, top: rect.y, right: rect.x + rect.width, bottom: rect.y + rect.height };
+        const mode = this.pieceToolbar.mode();
+        const item = mode === 'selected' ? this.editor.itemUnderCursor() : undefined;
+        const sprite = item ? this.children.getByName(placedPropName(item)) as Phaser.GameObjects.Image | null : null;
+        const art = sprite?.visible && sprite.frame ? pieceArtEdges(sprite) : null;
+        const label = this.cursorLabel;
+        const words = mode === 'carrying' && label?.visible ? label.getBounds() : null;
+        return pieceToolbarBox2d(outline, art, words ? { left: words.left, top: words.top, right: words.right, bottom: words.bottom } : null);
     }
 
     /** This scene stops drawing the bar: it says so, and takes down its own anchor (never another view's). */
