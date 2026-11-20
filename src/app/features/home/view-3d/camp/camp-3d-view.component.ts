@@ -16,7 +16,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { ConnectionHealthService, LibGameButtonDirective, LibGameStageDirective, type LibIconName } from '@singularity/ngx-ui';
+import { ConnectionHealthService, LibGameButtonDirective, LibGameStageDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { environment } from '../../../../../environments/environment';
@@ -39,7 +39,7 @@ import { View3dTouchService } from '../../../../core/services/touch-device/view-
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
-import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
+import { View3dCameraToolsComponent } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
 import { View3dPinchHintComponent } from '../../ui/view-3d-hint/view-3d-pinch-hint.component';
 import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
 import { documentLabelEmPx, signAimed, signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
@@ -85,7 +85,9 @@ import {
     camp3dCameraKeyGate,
     camp3dCameraRoutes,
     camp3dEditorKeyGate,
-    type Camp3dCameraCommand,
+    ariaKeyShortcut,
+    camp3dCameraCommand,
+    camp3dCameraTools,
 } from './camp-3d-input';
 import { campTimeAtTime, campTimeBlend, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
@@ -108,19 +110,6 @@ export const CAMP_3D_HEIGHTFIELD = new InjectionToken<(terrain: TerrainId) => Pr
     { providedIn: 'root', factory: () => terrain => loadCampHeightfield(campHeightmapUrl(terrain)) },
 );
 
-/** A binding token as `aria-keyshortcuts` spells a key (`'shift+z'` → `Shift+Z`, `arrowup` → `ArrowUp`). */
-function ariaKey(token: string): string {
-    const names: Readonly<Record<string, string>> = {
-        ctrl: 'Control', alt: 'Alt', shift: 'Shift', space: 'Space', enter: 'Enter', escape: 'Escape',
-        arrowup: 'ArrowUp', arrowdown: 'ArrowDown', arrowleft: 'ArrowLeft', arrowright: 'ArrowRight',
-        backspace: 'Backspace', pageup: 'PageUp', pagedown: 'PageDown',
-    };
-    return token
-        .split('+')
-        .map(part => names[part] ?? (part.length === 1 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
-        .join('+');
-}
-
 /** A friend-plot slot sign's words, over its top on the canvas, whole CSS px, and how much of them shows (`signLabelFade`). */
 interface SignChip {
     readonly slot: number;
@@ -138,31 +127,6 @@ interface ChatChip {
     x: number;
     y: number;
 }
-
-/** One camera button: its command, its icon and its name's key. Literal keys, for `i18n-keys.spec.ts`. */
-interface CameraButton {
-    readonly command: Camp3dCameraCommand;
-    readonly icon: LibIconName;
-    readonly key: string;
-}
-
-/**
- * Every camera gesture's button twin (WCAG 2.5.7), in reading order; Recenter
- * last, with its words. On a touch device only the turns are drawn
- * (`TOUCH_COMMANDS`): zoom is a pinch, or the touch deck's L and R (the pad's
- * LT and RT, a single-pointer way in, 2.5.1), and the recentre is dropped
- * (owner 2026-11-06). Keys and the pad keep every command everywhere.
- */
-const CAMERA_BUTTONS: readonly CameraButton[] = [
-    { command: 'turnLeft', icon: 'rotate_left', key: 'story.home.view3d.camp.turn-left' },
-    { command: 'turnRight', icon: 'rotate_right', key: 'story.home.view3d.camp.turn-right' },
-    { command: 'zoomIn', icon: 'zoom_in', key: 'story.home.view3d.camera.zoom-in' },
-    { command: 'zoomOut', icon: 'zoom_out', key: 'story.home.view3d.camera.zoom-out' },
-    { command: 'recentre', icon: 'recenter', key: 'story.home.view3d.recentre' },
-];
-
-/** The camera buttons a touch device draws. */
-const TOUCH_COMMANDS: ReadonlySet<Camp3dCameraCommand> = new Set(['turnLeft', 'turnRight']);
 
 /** The keys the walk itself answers to on this canvas, beside the camera's: the plot's directions and W/A/S/D. */
 const WALK_KEY_ACTIONS: readonly InputAction[] = [
@@ -515,23 +479,10 @@ export class Camp3dViewComponent implements OnInit {
         return preset ? this.t('story.settings.video.stepDown.line', { preset: this.t(`story.settings.video.preset.${preset}.name`) }) : '';
     });
 
-    /** The first key of an action, as `aria-keyshortcuts` spells it, or null with none bound. */
-    private shortcut(action: InputAction): string | null {
-        const key = this.bindings.keysFor(action)[0];
-        return key ? ariaKey(key) : null;
-    }
-
-    /** The camera buttons, named, with the key each stands for. */
+    /** The camera buttons, named, with the key each stands for (the lake's strip is the same table). */
     protected readonly cameraButtons = computed(() => {
         this.bindings.bindings();
-        const touch = this.touchDevice();
-        return CAMERA_BUTTONS.filter(button => !touch || TOUCH_COMMANDS.has(button.command)).map((button): View3dCameraTool => ({
-            command: button.command,
-            icon: button.icon,
-            name: this.t(button.key),
-            shortcut: this.shortcut(CAMP_3D_CAMERA_COMMANDS[button.command]),
-            labelled: button.command === 'recentre',
-        }));
+        return camp3dCameraTools({ touch: this.touchDevice(), name: key => this.t(key), keysFor: action => this.bindings.keysFor(action) });
     });
 
     /**
@@ -552,7 +503,7 @@ export class Camp3dViewComponent implements OnInit {
             ...Object.values(CAMP_3D_CAMERA_COMMANDS).flatMap(action => this.bindings.keysFor(action)),
             ...(this.editing() ? this.bindings.keysFor(INPUT_ACTIONS.HOME_CONTROLS) : []),
         ];
-        return [...new Set(tokens.map(ariaKey))].join(' ');
+        return [...new Set(tokens.map(ariaKeyShortcut))].join(' ');
     });
 
     /** The short description's keys, in words, from the bindings. */
@@ -720,8 +671,8 @@ export class Camp3dViewComponent implements OnInit {
 
     /** A camera button: one step of the gesture it stands for. */
     protected pressTool(command: string): void {
-        const button = CAMERA_BUTTONS.find(candidate => candidate.command === command);
-        if (button) this.controls?.press(button.command);
+        const known = camp3dCameraCommand(command);
+        if (known) this.controls?.press(known);
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

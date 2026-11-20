@@ -23,7 +23,7 @@ import { orbitPosition } from '../../../shared/lib/three/orbit-placement';
 import { createStageRenderer, ThreeStage, webglGpuRenderer } from '../../../shared/lib/three/three-stage';
 import { type LakeBench, summariseBench } from './lake-bench';
 import { lakePaletteLeg, lakeStarWeight, stepNightBlend, type LakePaletteStop, type LakeTwilight } from './lake-time';
-import type { OrbitPose } from './lakeside-camera';
+import type { OrbitPose } from '../../../shared/lib/three/pmd-orbit-camera';
 import { LakesideTackle } from './lakeside-tackle';
 import {
     paintLakeTextures,
@@ -75,8 +75,8 @@ import {
  * partner is not shown (doc 44 §1.2). The rod, line, bobber, fish and the
  * catch's leap are `LakesideTackle`'s (F3D-5), driven through `setReelPhase`
  * / `showCatch` by the view as the service publishes.
- * The camera is placed from whatever pose `LakesideCamera` (F3D-3) hands back
- * each frame; this file only turns a pose into a lens.
+ * The camera is placed from whatever pose the view's `StageSetCamera` hands
+ * back each frame; this file only turns a pose into a lens.
  */
 
 export interface LakesideSceneOptions {
@@ -205,9 +205,9 @@ interface SceneryMesh {
 }
 
 const START_POSE: Readonly<OrbitPose> = {
-    az: F.orbit.startAzimuth,
-    polar: F.orbit.startPolar,
-    dist: F.orbit.startDistance,
+    az: F.camera.startAzimuth,
+    polar: F.camera.pitch,
+    dist: F.camera.startDistance,
 };
 
 /** Who stands on the jetty: the party leader's sprite id and coat. */
@@ -227,8 +227,6 @@ const HAND_FALLBACK = new THREE.Vector3(0.18, 0.5, 0);
 export type LakesideCatch =
     | { readonly kind: 'pokemon'; readonly dexId: string; readonly shiny?: boolean }
     | { readonly kind: 'item'; readonly url: string };
-
-export type { OrbitPose } from './lakeside-camera';
 
 interface LivePalette {
     zenith: THREE.Color;
@@ -462,7 +460,7 @@ export class LakesideScene {
                 rim: this.rim,
             };
             const anchor = new THREE.Vector3(...F.leaderAnchor);
-            this.pivot = anchor.clone().add(new THREE.Vector3(0, F.orbit.pivotRise, 0));
+            this.pivot = anchor.clone().add(new THREE.Vector3(0, F.cameraAim.pivotRise, 0));
 
             // ── sky ──
             this.skyUniforms = {
@@ -668,7 +666,7 @@ export class LakesideScene {
     /**
      * The in-game setting can change while the lake is open (§3.1): the
      * swell calms and the stars stop at once, and the next day/night change
-     * cuts. The camera's half is `LakesideCamera.setReducedMotion`.
+     * cuts. The camera's half is `StageSetCamera.setReducedMotion`, the view's.
      */
     setReducedMotion(on: boolean): void {
         this.reducedMotion = on;
@@ -915,7 +913,7 @@ export class LakesideScene {
     }
 
     private placeCamera(pose: Readonly<OrbitPose>): void {
-        const o = F.orbit;
+        const o = F.cameraAim;
         const cam = orbitPosition(pose, this.pivot, this.camera.position);
         cam.y = Math.max(cam.y, o.minCameraY);
         // Aim a little past and above the pivot along the same heading, so

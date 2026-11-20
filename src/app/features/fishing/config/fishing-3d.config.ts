@@ -12,6 +12,7 @@
  * This file contains lake presentation and performance settings only.
  */
 
+import type { StageSetCameraConfig } from '../../../shared/config/stage-set-camera.config';
 import type { GraphicsPreset } from '../../../shared/lib/graphics/graphics-settings';
 
 /** Display-space RGB, 0..1 per channel. */
@@ -171,19 +172,34 @@ export const FISHING_3D = {
     cameraNear: 0.1,
     cameraFar: 1000,
     /**
-     * The spike's camera, which the owner called great (2026-09-24) — kept
-     * as it was. `LakesideCamera` (features/fishing/view-3d) turns input into it.
+     * The lake's camera: a `StageSetCamera` (`shared/lib/three/`), as the
+     * camp's is, so one set of keys, buttons and pad routes turns both. The
+     * pitch is the spike's start (the owner called it great, 2026-09-24),
+     * now fixed; the stops lean round the leader within ±π/4 and include
+     * the spike's start azimuth, where the lake opens and Recenter returns.
+     * The pivot is the leader and never follows (nobody walks here).
      */
-    orbit: {
-        /** Radians. 0 = directly behind the leader, looking over their shoulder. */
+    camera: {
+        /** Radians from straight down: the spike's start polar. */
+        pitch: 1.3,
+        /** Radians; 0 = directly behind the leader, looking over their shoulder. */
+        stops: [0, 0.35, 0.7],
         startAzimuth: 0.35,
-        /** Radians from straight down. */
-        startPolar: 1.3,
         startDistance: 9,
         minDistance: 4,
         maxDistance: 18,
-        minPolar: 0.35,
-        maxPolar: 1.45,
+        /** Fraction of the distance one wheel pixel moves the camera (the spike's). */
+        zoomPerWheelPx: 0.001,
+        /** One zoom-button press, world units. */
+        zoomPerPress: 1.5,
+        /** Exponential smoothing rate (1/s). Reduced motion snaps instead. */
+        damping: 12,
+        /** No follow: the pivot stays on the leader. */
+        followDeadZone: 0,
+        turnSec: 0.35,
+    } satisfies StageSetCameraConfig,
+    /** Where the lake's lens aims (`LakesideScene.placeCamera`), round the pivot the camera orbits. */
+    cameraAim: {
         /** Pivot height above the leader's feet: orbiting the CHARACTER. */
         pivotRise: 0.7,
         /** World units the camera aims past the pivot, and how far above. */
@@ -191,20 +207,6 @@ export const FISHING_3D = {
         lookRise: 0.6,
         /** The lens never dips below this, so it stays above the swell. */
         minCameraY: 0.4,
-        /** Mouse or one-finger drag, radians per CSS pixel. */
-        dragRadPerPx: 0.006,
-        /** Either stick at full deflection. */
-        stickRadPerSec: 2.2,
-        /** Arrows / WASD: the keyboard's stick, a touch slower than a thumb's full push. */
-        keyRadPerSec: 1.6,
-        /** Radial stick deadzone, and the triggers' resting-drift floor. */
-        stickDeadzone: 0.15,
-        /** Fraction of the distance one wheel pixel moves the camera (the spike's). */
-        zoomPerWheelPx: 0.001,
-        /** Q/E, -/+ and LT/RT at full travel, world units per second. */
-        zoomPerSec: 8,
-        /** Exponential smoothing rate (1/s). Reduced motion snaps instead. */
-        damping: 12,
     },
     /** Where the leader stands: the end of the jetty, facing the water (-z). */
     leaderAnchor: [0, 0.45, -2.9] as readonly [number, number, number],

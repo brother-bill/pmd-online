@@ -146,6 +146,167 @@ describe('LandingScene arrival moment — the pond', () => {
     });
 });
 
+describe("LandingScene Trade Post — Pelipper's introduction (square.post-intro)", () => {
+    /**
+     * The counter, played for real down to the scene body: `runStoryScene`
+     * is a stand-in that runs the scene it is handed and says whether each
+     * line, pan, glyph and sound happened inside it. Everything is written
+     * to one log, so the order is the assertion.
+     */
+    const counter = (options: Options & { reducedMotion?: boolean; keeper?: boolean } = {}) => {
+        const made = standIn(LandingScene.prototype, Scenes.DistrictSouth, {
+            held: ['act1.guild-induction', 'square.charter'],
+            ...options,
+        });
+        const log: string[] = [];
+        let inScene = false;
+        const where = () => (inScene ? 'in-scene' : 'outside');
+        const keeper = { x: 324, y: 212, displayHeight: 40, visible: true, active: true };
+        const player = { x: 300, y: 400 };
+        const script = {
+            cast: { hero: { dexNo: 4 }, partner: { dexNo: 7 } },
+            narrator: (key: string) => ({ text: key }),
+            as: (who: { dexNo: number }) => (key: string) => ({ text: key, speaker: { dexNo: who.dexNo } }),
+        };
+        const runStoryScene = vi.fn(async (_script: unknown, dexNos: number[], scene: () => Promise<unknown>) => {
+            log.push(`scene start [${dexNos.join(',')}]`);
+            inScene = true;
+            try {
+                return await scene();
+            } finally {
+                inScene = false;
+                log.push('scene end');
+            }
+        });
+        const { storyState } = made.scene as unknown as { storyState: { markBeat(beat: string): Promise<void> } };
+        const recordBeat = storyState.markBeat;
+        storyState.markBeat = vi.fn(async (beat: string) => {
+            log.push(`mark ${beat} ${where()}`);
+            await recordBeat(beat);
+        });
+        Object.assign(made.scene, {
+            buildStoryScript: async () => script,
+            buildLeaderStandInScript: async () => script,
+            runStoryScene,
+            sceneDirector: {
+                panTo: async (point: { x: number; y: number }, ms: number) => {
+                    log.push(`pan ${point === player ? 'player' : 'counter'} ${ms}ms ${where()}`);
+                },
+                emote: async (target: unknown, glyph: string) => {
+                    log.push(`emote ${glyph} ${target === keeper ? 'pelipper' : 'other'} ${where()}`);
+                },
+            },
+            sayStory: vi.fn(async (lines: { text: string }[]) => {
+                log.push(`say ${lines.map(line => line.text).join(' ')} ${where()}`);
+                return {};
+            }),
+            storyText: (key: string) => key,
+            stationAt: (key: string) => (key === 'post' ? { x: 324, y: 220 } : null),
+            stationNpcs: new Map(options.keeper === false ? [] : [['post', { sprite: keeper }]]),
+            player: { sprite: player },
+            effectiveReducedMotion: () => options.reducedMotion === true,
+            battleSfx: { play: async (key: string) => void log.push(`sfx ${key} ${where()}`) },
+            restoreCameraFollow: () => void log.push(`follow ${where()}`),
+            crashReports: { reportRejection: () => (error: unknown) => void log.push(`crash ${String(error)}`) },
+            openSimpleDialog: vi.fn(() => void log.push(`dialog ${where()}`)),
+        });
+        return {
+            ...made,
+            log,
+            runStoryScene,
+            open: () => call(LandingScene.prototype, made.scene, 'openTradePost') as Promise<void>,
+        };
+    };
+
+    it('plays the introduction inside runStoryScene: the counter, the mail, the "!", the camera home, then the dialog', async () => {
+        const { open, log, runStoryScene, marked } = counter();
+
+        await open();
+
+        expect(runStoryScene).toHaveBeenCalledTimes(1);
+        expect(log).toEqual([
+            'scene start [279]',
+            'pan counter 600ms in-scene',
+            'say story.square.post.intro.1 in-scene',
+            'sfx EVT_CH02_Item_Place in-scene',
+            'emote ! pelipper in-scene',
+            'say story.square.post.intro.2 story.square.post.intro.3 story.square.post.intro.4 story.square.post.intro.5 in-scene',
+            'pan player 600ms in-scene',
+            'follow in-scene',
+            'scene end',
+            'mark square.post-intro outside',
+            'dialog outside',
+        ]);
+        expect(marked).toEqual(['square.post-intro']);
+    });
+
+    it('records its beat once: every later visit is the standing line, with no scene', async () => {
+        const { open, log, runStoryScene, marked } = counter();
+
+        await open();
+        log.length = 0;
+        await open();
+        await open();
+
+        expect(runStoryScene).toHaveBeenCalledTimes(1);
+        expect(marked).toEqual(['square.post-intro']);
+        expect(log).toEqual([
+            'say story.square.post.return.1 outside',
+            'dialog outside',
+            'say story.square.post.return.1 outside',
+            'dialog outside',
+        ]);
+    });
+
+    it('cuts rather than pans under reduced motion', async () => {
+        const { open, log } = counter({ reducedMotion: true });
+
+        await open();
+
+        expect(log.filter(line => line.startsWith('pan '))).toEqual([
+            'pan counter 0ms in-scene',
+            'pan player 0ms in-scene',
+        ]);
+    });
+
+    it('still tells it over the counter when Pelipper has no sprite up, with no glyph', async () => {
+        const { open, log, marked } = counter({ keeper: false });
+
+        await open();
+
+        expect(log.some(line => line.startsWith('emote'))).toBe(false);
+        expect(log).toContain('pan counter 600ms in-scene');
+        expect(marked).toEqual(['square.post-intro']);
+    });
+
+    it('records nothing when the scene never played, and the counter still opens', async () => {
+        const made = counter();
+        made.runStoryScene.mockImplementation(async () => undefined);
+
+        await made.open();
+
+        expect(made.marked).toEqual([]);
+        expect(made.log).toEqual(['dialog outside']);
+        made.runStoryScene.mockClear();
+        made.runStoryScene.mockImplementation(async (_s: unknown, _d: number[], scene: () => Promise<unknown>) => scene());
+        await made.open();
+        expect(made.runStoryScene).toHaveBeenCalledTimes(1);
+        expect(made.marked).toEqual(['square.post-intro']);
+    });
+
+    it('a scene that throws is reported, records nothing, and never shuts the counter', async () => {
+        const made = counter();
+        made.runStoryScene.mockImplementation(async () => {
+            throw new Error('boom');
+        });
+
+        await made.open();
+
+        expect(made.marked).toEqual([]);
+        expect(made.log).toEqual(['crash Error: boom', 'dialog outside']);
+    });
+});
+
 describe('GuildGroundsScene arrival moment — the Play Yard', () => {
     const arrive = async (options: Options) => {
         const made = standIn(GuildGroundsScene.prototype, Scenes.DistrictNorth, options);
