@@ -1,7 +1,12 @@
 # 78 — A 3D ground for the home zones, derived from their maps
 
-**Plan, docs only** (fleet job 6406, 2026-11-20, planning ticket #4417).
-The request: give every home zone (`HOME_ZONE_IDS`, 51 grounds) a 3D ground
+**Declined by the owner on 2026-11-20.** Bases stay on the seven camps, and
+none of ZG-1 to ZG-13 was filed. The owner's answer to this plan's gate: "No.
+Bases stay on the seven camps; stop the zone 3D work." The body below is kept
+as the record of what was planned and priced; nothing in it is to be built.
+
+Written as a plan, docs only (fleet job 6406, 2026-11-20, planning ticket
+#4417). The request: give every home zone (`HOME_ZONE_IDS`, 51 grounds) a 3D ground
 without hand-authoring 51 scenes. The owner said on 2026-11-19 that 3D should
 be the view for all base building, with 2D only as a last resort. This doc
 reads how the seven camps are built (doc 67) and designs one path that derives
@@ -38,6 +43,10 @@ The plan below still stands, because the reason given on 2026-11-05 was that
 "the zones have no 3D view", and this plan removes that reason. Its tickets
 make 3D work on a zone in the map preview, batch by batch. Whether zones then
 come back to Change of Ground is the owner's call, and it reverses 2026-11-05.
+
+The owner answered on 2026-11-20: no. Zones do not come back to Change of
+Ground, and the plan below was not taken up. The finding above stands as
+written.
 The gate is at the end of the planning report. No ticket here re-offers a
 zone.
 
@@ -304,7 +313,11 @@ measured. Fleet jobs cannot run Playwright, so the bench (`camp3d.bench` at
 headless drive, or by the operator. Each batch's handoff records it for its
 slowest zone.
 
-## §8 Tickets
+## §8 Tickets (not filed)
+
+**None of these was filed.** The owner declined the plan on 2026-11-20 before
+any ticket was opened; the table is kept as the record of how it would have
+split.
 
 | # | Ticket | Depends on | Touches (summary) |
 |---|---|---|---|
