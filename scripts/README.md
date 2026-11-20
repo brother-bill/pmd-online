@@ -125,6 +125,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`capture-home-yard.cjs`](capture-home-yard.cjs) | The home yard at noon and at night, in 2D and 3D |
 | [`capture-house-v2.cjs`](capture-house-v2.cjs) | The V2 house on the Luminous Spring camp, before and after, by day and by night |
 | [`capture-lake-chrome.cjs`](capture-lake-chrome.cjs) | Whiscash Pond's lake chrome at rest, reeling (the button held) and landed |
+| [`capture-lake-scenery.cjs`](capture-lake-scenery.cjs) | Whiscash Pond's lake at Low and High once its scenery models are in, with the slots and files that stood |
 | [`capture-town-lighting.cjs`](capture-town-lighting.cjs) | The square and the Guild Grounds at pinned hours |
 | [`mp-two-clients.mjs`](mp-two-clients.mjs) | Two real clients in one party, side by side, with an optional desync watcher; needs `pnpm run dev` |
 | [`mp-restaurant.mjs`](mp-restaurant.mjs) (`pnpm run probe:mp-restaurant`) | The café over a real WebRTC link, two clients and a two-day run |
