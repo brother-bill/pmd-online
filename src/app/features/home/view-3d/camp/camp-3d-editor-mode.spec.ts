@@ -166,6 +166,13 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             expect(Math.max(...corners.map(c => c.y))).toBeCloseTo(top.y);
             expect(r.toolbar.anchor()).toEqual(clientBox(r, corners));
             expect(r.el.querySelector('.name-chip')).toBeNull();
+            // Its model drawn: the bar stands on what is drawn (the model's own top), not the corners.
+            const selected = r.editor.itemUnderCursor()!.instanceId;
+            r.scene().pieceScreenBox.mockReturnValue({ left: 30.2, top: 40.4, right: 60, bottom: 90 });
+            r.draw();
+            expect(r.scene().pieceScreenBox).toHaveBeenLastCalledWith(selected, 400, 300);
+            expect(r.toolbar.anchor()).toEqual({ left: 10 + 60, top: 20 + 81, right: 10 + 120, bottom: 20 + 180 });
+            r.scene().pieceScreenBox.mockClear();
 
             // Carrying: over the ghost at the cursor.
             r.editor.heldDef.set(getFurnitureDef('crate'));
@@ -174,7 +181,10 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             r.draw();
             const ghost = home3dEditorToolbarAnchor(r.editor as never, 'carrying')!;
             expect(ghost).not.toEqual(corners);
+            // The ghost is no placed piece: its corners, whatever a piece draws.
+            expect(r.scene().pieceScreenBox).not.toHaveBeenCalled();
             expect(r.toolbar.anchor()).toEqual(clientBox(r, ghost));
+            r.scene().pieceScreenBox.mockReturnValue(null);
 
             // Behind the lens: no anchor, and back on the next frame.
             const lens = yardToCanvas.getMockImplementation()!;

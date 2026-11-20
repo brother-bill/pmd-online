@@ -27,8 +27,12 @@ import { HomePieceToolbarService, type PieceToolbarAnchor } from '../../../servi
 /** Renders a focus request may wait for the bar to measure and show itself. */
 const FOCUS_RENDER_TRIES = 6;
 
-/** Real px between the piece's box and the bar: small, so the bar reads as the piece's. */
-export const PIECE_TOOLBAR_GAP_PX = 6;
+/**
+ * Real px between the piece's drawn top and the bar, at every zoom (the bar
+ * restates it through the surface's zoom): inside the 8-16 px the piece
+ * toolbar is held to, so the bar reads as the piece's.
+ */
+export const PIECE_TOOLBAR_GAP_PX = 12;
 
 /**
  * The zoom this box is drawn at: its client rect's width over its layout

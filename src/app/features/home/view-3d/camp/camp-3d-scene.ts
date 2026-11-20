@@ -20,6 +20,7 @@ import {
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
 import { ObjectOutline } from '../../../../shared/lib/three/object-outline';
+import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
@@ -741,6 +742,20 @@ export class Camp3dScene {
      */
     yardToCanvas(point: THREE.Vector3Like, width: number, height: number): { x: number; y: number } | null {
         return this.disposed ? null : this.editorLayer().yardToCanvas(point, width, height);
+    }
+
+    /**
+     * One yard piece's box on a `width` x `height` CSS px canvas, as it is
+     * drawn (`visibleScreenBox`): its model's own vertices where one stands,
+     * else its picture. The piece toolbar stands on its top. Null for a
+     * piece not drawn, or off the lens.
+     */
+    pieceScreenBox(instanceId: string, width: number, height: number): ScreenBox | null {
+        if (this.disposed) return null;
+        const objects = this.props.pieceObjects(instanceId);
+        if (!objects.length) return null;
+        this.camera.updateMatrixWorld();
+        return visibleScreenBox(objects, point => canvasPointOf(point, this.camera, width, height));
     }
 
     /** The outline's meshes standing now (`ObjectOutline.meshes`), and what they ring: for a spec and the probe. */

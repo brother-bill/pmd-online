@@ -28,6 +28,7 @@ import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placeme
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
 import { ObjectOutline } from '../../../../shared/lib/three/object-outline';
+import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
@@ -634,6 +635,18 @@ export class Home3dScene {
         const ndc = this.projected.set(point.x, point.y, point.z).project(this.camera);
         if (!Number.isFinite(ndc.x) || !Number.isFinite(ndc.y) || ndc.z < -1 || ndc.z > 1) return null;
         return { x: ((ndc.x + 1) / 2) * width, y: ((1 - ndc.y) / 2) * height };
+    }
+
+    /**
+     * One piece's box on a `width` x `height` CSS px canvas, as it is drawn
+     * this frame (`visibleScreenBox`): its model's own vertices where one
+     * stands, else its picture, box or decal. The piece toolbar stands on
+     * its top. Null for a piece not drawn, or off the lens.
+     */
+    pieceScreenBox(instanceId: string, width: number, height: number): ScreenBox | null {
+        if (this.disposed) return null;
+        const objects = this.room.pieceObjects(instanceId);
+        return objects.length ? visibleScreenBox(objects, point => canvasPointOf(point, this.camera, width, height)) : null;
     }
 
     /** Where a cell's centre is on screen, client px — for the e2e seam's real click. */

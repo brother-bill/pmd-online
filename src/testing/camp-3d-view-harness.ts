@@ -96,6 +96,9 @@ export class FakeCamp3dScene {
     /** A yard point on the canvas: x and z by 10 px a unit, y lifted by 10 px a unit. */
     readonly yardToCanvas: Mock<(point: { x: number; y: number; z: number }) => { x: number; y: number } | null> = vi.fn((point: { x: number; y: number; z: number }) =>
         ({ x: point.x * 10 + 100.4, y: point.z * 10 - point.y * 10 + 100 }));
+    /** A yard piece's box as drawn (`Camp3dScene.pieceScreenBox`): null (nothing drawn here) unless a spec stands one. */
+    readonly pieceScreenBox: Mock<(instanceId: string, width: number, height: number) => { left: number; top: number; right: number; bottom: number } | null> =
+        vi.fn(() => null);
     readonly editorDrawn: Mock<() => Camp3dEditorDrawn | null> = vi.fn(() => ({
         cursor: true, cursorCrossed: false, ghost: false, highlighted: null, seeThrough: [], scenerySeeThrough: [], houseSeeThrough: false,
     }));

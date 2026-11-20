@@ -542,6 +542,12 @@ describe('Home3dViewComponent mount notification', () => {
         setAnchor.mockClear();
         frame();
         expect(setAnchor).toHaveBeenCalledWith(box);
+        // Its model drawn: the bar stands on what is drawn (the model's own top), not the picture's corners.
+        const drawn = vi.spyOn(Home3dScene.prototype, 'pieceScreenBox').mockReturnValue({ left: 30.2, top: 40.4, right: 60, bottom: 90 });
+        frame();
+        expect(drawn).toHaveBeenLastCalledWith('table-1', 400, 300);
+        expect(toolbarAnchor()).toEqual({ left: 10 + 60, top: 20 + 81, right: 10 + 120, bottom: 20 + 180 });
+        drawn.mockClear();
 
         // Carrying: over the ghost at the cursor.
         heldDef.set(getFurnitureDef('table')!);
@@ -549,7 +555,10 @@ describe('Home3dViewComponent mount notification', () => {
         cursor.set({ x: 4, y: 3 });
         frame();
         const ghost: PlacedItem = { instanceId: 'home-3d-ghost', furnitureId: 'table', x: 4, y: 3, rot: 0, layer: 'object' };
+        // The ghost is no placed piece: its corners, whatever a piece draws.
+        expect(drawn).not.toHaveBeenCalled();
         expect(toolbarAnchor()).toEqual(expected(ghost));
+        drawn.mockRestore();
 
         // Behind the lens, or the bar gone: no anchor.
         toCanvas.mockReturnValue(null);

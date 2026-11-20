@@ -65,6 +65,7 @@ import {
     home3dEditorHighlight,
     home3dEditorNamedPiece,
     home3dEditorToolbarAnchor,
+    home3dEditorToolbarSubject,
     home3dPieceList,
     home3dScreenBox,
 } from '../home/home-3d-editor-surface';
@@ -456,6 +457,8 @@ export class Camp3dViewComponent implements OnInit {
     protected readonly nameChip = signal<{ text: string; x: number; y: number } | null>(null);
     /** Where the piece toolbar stands: its piece's corners in the yard's room space (`home3dEditorToolbarAnchor`); null walking or with no bar. */
     private readonly toolbarCorners = computed(() => (this.editing() ? home3dEditorToolbarAnchor(this.editor, this.toolbar.mode()) : null));
+    /** The placed yard piece the bar is for, measured as drawn (`home3dEditorToolbarSubject`); null carrying, walking or with no bar. */
+    private readonly toolbarSubject = computed(() => (this.editing() ? home3dEditorToolbarSubject(this.editor, this.toolbar.mode()) : null));
     /** What `nameChip` was last worded from, so a still frame does not word it again. */
     private nameSaid: { key: string; lang: string; text: string } | null = null;
 
@@ -887,19 +890,23 @@ export class Camp3dViewComponent implements OnInit {
     }
 
     /**
-     * The piece toolbar's anchor: its piece's box on screen (or the
-     * ghost's, carrying), every corner projected through
+     * The piece toolbar's anchor: its piece's box on screen, in CLIENT px
+     * (the bar is drawn outside this view). A placed piece is measured as
+     * it is drawn (`Camp3dScene.pieceScreenBox`: its model's own vertices,
+     * so the bar stands on the model's real top); the ghost, carrying, or a
+     * piece not drawn yet, by its corners projected through
      * `Camp3dScene.yardToCanvas` as the name chip's top is
-     * (`home3dScreenBox`), in CLIENT px (the bar is drawn outside this
-     * view). The service keeps it only when it moves. Editing only
-     * (`framed`).
+     * (`home3dScreenBox`). The service keeps it only when it moves. Editing
+     * only (`framed`).
      */
     private updateToolbarAnchor(scene: Camp3dScene): void {
         const corners = this.toolbarCorners();
+        const subject = this.toolbarSubject();
         const canvas = this.canvas().nativeElement;
         const w = canvas.clientWidth;
         const h = canvas.clientHeight;
-        const box = corners ? home3dScreenBox(corners, point => scene.yardToCanvas(point, w, h)) : null;
+        const drawn = subject ? scene.pieceScreenBox(subject, w, h) : null;
+        const box = drawn ?? (corners ? home3dScreenBox(corners, point => scene.yardToCanvas(point, w, h)) : null);
         if (!box) return this.toolbar.setAnchor(null);
         const rect = canvas.getBoundingClientRect();
         // Canvas px to client px: the full view's zoom is the rect over the layout box.
