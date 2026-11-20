@@ -4,7 +4,7 @@ import { BOSS_ENDING_BGM } from '../../../../shared/config/music-registry';
 import { castLines, lightScene, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
-import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { spriteVariantFor, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
@@ -13,21 +13,26 @@ import { CRACKED_BELL_HANG, OLD_WELL_POINT } from './square-old-well';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { JIRACHI_STAGE_CLEARS } from './jirachi-week-cutscene';
 
 // stage-audit: features/town/scenes/hub-world/act4-walk-cutscene.spec.ts
+// stage-audit: features/town/scenes/hub-world/act4-stone-hill-cutscene.spec.ts
 
 /**
  * Act 4's square scenes, Movements 0 to 2 (doc 71 §3 to §5):
  *
  * - A4-0a "Two seats": Tyranitar on the crossroads stone, Starly, the map's
- *   margin note. Told in the square with portraits: the stone has no
- *   staged Tyranitar yet, and the guest ally (doc 71 §15 item 5) is not
- *   built, so the scene ends as doc 71 §3 trims it (Tyranitar stays on the
- *   stone) after the map, without "Come with us".
+ *   margin note. Staged on the square: Tyranitar on the stone, the pair
+ *   below it, Starly flying in to perch and off again, the map passing to
+ *   the Partner, and the camera on the gate for the road (`playTwoSeats`).
+ *   The guest ally (doc 71 §15 item 5) is not built, so the scene ends as
+ *   doc 71 §3 trims it (Tyranitar stays on the stone) after the map,
+ *   without "Come with us".
  * - A4-1a "Harrowfield": over the Harrowfield painting (§15 item 2). The
  *   shrine carrot is the beat having played.
  * - A4-1c "Hold it for me": that night, under a night grade, to "At the End
- *   of the Day" (§12).
+ *   of the Day" (§12). Staged on the square's hill: the pair side by side,
+ *   their backs to the camera (`playHoldIt`).
  * - A4-2a "Lastlight": over the Lastlight painting (§15 item 2).
  * - Kirlia and the three masks, after the third Path: over Lastlight's
  *   painting, the masks laid on the road.
@@ -356,17 +361,149 @@ async function toldOverBackdrop(
     }
 }
 
-/** A4-0a: Tyranitar on the stone, the map, the margin note, the road on the Gate. */
-export async function playTwoSeats(ctx: Act2SquareContext): Promise<void> {
+/** Cut (reduced motion) or pan the camera to a point; a cut also stops any follow. */
+async function lookAt(ctx: Act2SquareContext, point: StagePoint, ms: number): Promise<void> {
+    if (ctx.reducedMotion()) {
+        const camera = ctx.scene.cameras.main;
+        camera.stopFollow();
+        camera.centerOn(point.x, point.y);
+        return;
+    }
+    await ctx.director.panTo(point, ms);
+}
+
+/** Idle and Walk per species, folded so a species two roles share is declared once with both roles' needs. */
+function declareAnimations(needs: readonly { species: string; animations: readonly string[] }[]): CutsceneAnimationDecl {
+    const bySpecies = new Map<string, Set<string>>();
+    for (const need of needs) {
+        const set = bySpecies.get(need.species) ?? new Set<string>();
+        for (const name of need.animations) set.add(name);
+        bySpecies.set(need.species, set);
+    }
+    return [...bySpecies].map(([species, animations]) => ({ species, animations: [...animations] }));
+}
+
+/**
+ * A4-0a's marks, from Jirachi's spot on the stone (`ctx.stone()`, map px).
+ * The pair stand on the stone's south side where Jirachi's Week puts them
+ * (`JIRACHI_STAGE`); Starly comes in high from the east, lands on
+ * Tyranitar's head and lifts off to the west.
+ */
+export const TWO_SEATS_MARKS = {
+    hero: { x: -18, y: 32 },
+    partner: { x: 16, y: 32 },
+    starlyFrom: { x: 150, y: -120 },
+    perch: { x: 0, y: -22 },
+    starlyTo: { x: -170, y: -130 },
+    camera: { x: 0, y: 14 },
+} as const satisfies Record<string, StagePoint>;
+
+/**
+ * What A4-0a asks of its cast (`CutsceneStage.ensureLoaded`): Starly flies
+ * (Walk, in the air) and settles (Idle); Tyranitar and the pair only stand
+ * and turn (Idle).
+ */
+export function act4TwoSeatsAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return declareAnimations([
+        { species: ACT4_SQUARE_CAST.tyranitar.species, animations: SPRITE_STILL_ANIMATIONS },
+        { species: ACT4_SQUARE_CAST.starly.species, animations: CUTSCENE_WALK_ANIMATIONS },
+        { species: script.cast.hero.species, animations: SPRITE_STILL_ANIMATIONS },
+        { species: script.cast.partner.species, animations: SPRITE_STILL_ANIMATIONS },
+    ]);
+}
+
+/**
+ * A4-0a: Tyranitar on the stone, the map, the margin note, the road on the
+ * Gate. Tyranitar sits on the stone (a post: it is no ground anyone walks),
+ * facing down; the walker hides and the hero and the Partner stand below
+ * it, facing up, the camera on the stone. Starly flies in for its line,
+ * perches on Tyranitar's head, and lifts off again. On "Good. Read." the
+ * map passes from Tyranitar to the Partner (a sparkle on each), the margin
+ * note puts a "…" over the Partner, and the road's line is said with the
+ * camera on the gate. Ampharos steps out of his rim post while it plays
+ * (`JIRACHI_STAGE_CLEARS`). Reduced motion: the camera cuts, no easing.
+ */
+export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
+    const { stage, director, script } = ctx;
     const say = linesFor(ctx);
     const L = ACT4_SQUARE_LINES.twoSeats;
+    const stone = ctx.stone();
+    const mark = (key: keyof typeof TWO_SEATS_MARKS): StagePoint => ({
+        x: stone.x + TWO_SEATS_MARKS[key].x,
+        y: stone.y + TWO_SEATS_MARKS[key].y,
+    });
+    const hidden: string[] = [];
     try {
+        await stage.ensureLoaded(act4TwoSeatsAnimations(script));
+        for (const key of JIRACHI_STAGE_CLEARS) {
+            ctx.setStationNpcVisible(key, false);
+            hidden.push(key);
+        }
+        const tyranitar = await stage.spawn(ACT4_SQUARE_CAST.tyranitar.species, stone, { facing: 'down', depth: 40, footing: 'post' });
+        const hero = await stage.spawn(script.cast.hero.species, mark('hero'), {
+            facing: 'up',
+            depth: 40,
+            variant: spriteVariantFor(script.cast.hero),
+        });
+        const partner = await stage.spawn(script.cast.partner.species, mark('partner'), {
+            facing: 'up',
+            depth: 40,
+            variant: spriteVariantFor(script.cast.partner),
+        });
+        if (hero) ctx.setPlayerVisible(false);
+        await lookAt(ctx, mark('camera'), 700);
+
         await ctx.say(say(L.open));
+
+        // Starly, in from the east to his head for its line, and off again.
+        const starly = await stage.spawn(ACT4_SQUARE_CAST.starly.species, mark('starlyFrom'), { facing: 'down-left', depth: 42, footing: 'air' });
+        if (starly) {
+            await starly.walkTo(mark('perch'));
+            starly.face('down');
+        }
         await ctx.say(say(L.starly));
-        await ctx.say(say(L.map));
-        await ctx.say(say(L.margin));
+        if (starly) {
+            await starly.walkTo(mark('starlyTo'));
+            stage.remove(starly);
+        }
+
+        // The map, from Tyranitar to the Partner, on "Good. Read.".
+        const map = say(L.map);
+        const handover = map.length - 1;
+        await ctx.say(
+            map.map((line, i) =>
+                i !== handover
+                    ? line
+                    : {
+                          ...line,
+                          onShow: () => {
+                              if (!tyranitar || !partner) return;
+                              void director.sparkle(tyranitar.sprite, 4, 14, 360).then(() => director.sparkle(partner.sprite, 6, 18, 420));
+                          },
+                      },
+            ),
+        );
+
+        // The margin note: "He wrote it in the margin."
+        const [note, read, always] = say(L.margin);
+        await ctx.say([
+            note,
+            {
+                ...read,
+                onShow: () => {
+                    if (partner) void director.emote(partner.sprite, '…', 700);
+                },
+            },
+            always,
+        ]);
+
+        // The road, on the Dungeon Gate.
+        await lookAt(ctx, ctx.waypoint('gate'), 900);
         await ctx.say(say(L.road));
     } finally {
+        stage.destroyAll();
+        for (const key of hidden) ctx.setStationNpcVisible(key, true);
+        ctx.setPlayerVisible(true);
         ctx.restoreCamera();
     }
 }
@@ -377,19 +514,85 @@ export function playHarrowfield(ctx: Act2SquareContext): Promise<void> {
     return toldOverBackdrop(ctx, [L.open, L.carrot, L.village], 'harrowfield');
 }
 
-/** A4-1c: "Hold it for me", that night. */
+/** A4-1c's marks, from the hill (`ctx.hill()`, map px): the pair side by side, and where the camera holds (the pair high in frame, as the bell vignette frames it). */
+export const HOLD_IT_MARKS = {
+    hero: { x: -12, y: 0 },
+    partner: { x: 12, y: 0 },
+    camera: { x: 0, y: 28 },
+} as const satisfies Record<string, StagePoint>;
+
+/** What A4-1c asks of its cast (`CutsceneStage.ensureLoaded`): nobody walks; the pair sit and the Partner turns (Idle). */
+export function act4HoldItAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return declareAnimations([
+        { species: script.cast.hero.species, animations: SPRITE_STILL_ANIMATIONS },
+        { species: script.cast.partner.species, animations: SPRITE_STILL_ANIMATIONS },
+    ]);
+}
+
+/**
+ * A4-1c: "Hold it for me", that night. The screen fades to the hill under
+ * a night grade: the walker hides, and the hero and the Partner sit side by
+ * side on it with their backs to the camera, looking out over the town.
+ * The Partner turns to the hero on the ask ("Hold it for me") and the scene
+ * ends on a ♪ over them before it fades back to the square.
+ */
 export async function playHoldIt(ctx: Act2SquareContext): Promise<void> {
+    const { stage, director, script } = ctx;
     const say = linesFor(ctx);
     const L = ACT4_SQUARE_LINES.holdIt;
-    const light = lightScene(ctx.scene, 'night', { reducedMotion: ctx.reducedMotion() });
-    ctx.playNightTheme();
+    const camera = ctx.scene.cameras.main;
+    const hill = ctx.hill();
+    const mark = (key: keyof typeof HOLD_IT_MARKS): StagePoint => ({ x: hill.x + HOLD_IT_MARKS[key].x, y: hill.y + HOLD_IT_MARKS[key].y });
+    let light: { destroy(): void } | null = null;
+    let faded = false;
     try {
+        await stage.ensureLoaded(act4HoldItAnimations(script));
+        await fadeCameraOut(camera, 500, CAMERA_FADE_EVENTS);
+        light = lightScene(ctx.scene, 'night', { reducedMotion: ctx.reducedMotion() });
+        ctx.playNightTheme();
+        const hero = await stage.spawn(script.cast.hero.species, mark('hero'), {
+            facing: 'up',
+            depth: 40,
+            variant: spriteVariantFor(script.cast.hero),
+        });
+        const partner = await stage.spawn(script.cast.partner.species, mark('partner'), {
+            facing: 'up',
+            depth: 40,
+            variant: spriteVariantFor(script.cast.partner),
+        });
+        if (hero) ctx.setPlayerVisible(false);
+        const view = mark('camera');
+        camera.stopFollow();
+        camera.centerOn(view.x, view.y);
+        camera.fadeIn(900, 0, 0, 0);
+
         await ctx.say(say(L.open));
-        await ctx.say(say(L.talk));
+        // The ask is the hero's "Hold it for me": the Partner turns to them for it.
+        const talk = say(L.talk);
+        const ask = L.talk.findIndex(line => line.key === 'story.act4.hold-it.4');
+        await ctx.say(
+            talk.map((line, i) =>
+                i !== ask
+                    ? line
+                    : {
+                          ...line,
+                          onShow: () => {
+                              if (partner && hero) partner.faceToward(hero.position);
+                          },
+                      },
+            ),
+        );
+        if (partner) await director.emote(partner.sprite, '♪', 700);
+        await director.wait(600);
+        await fadeCameraOut(camera, 900, CAMERA_FADE_EVENTS);
+        faded = true;
     } finally {
-        light.destroy();
+        light?.destroy();
+        stage.destroyAll();
+        ctx.setPlayerVisible(true);
         ctx.restoreTheme();
         ctx.restoreCamera();
+        if (faded) camera.fadeIn(600, 0, 0, 0);
     }
 }
 
@@ -582,14 +785,7 @@ export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolea
         const lerp = still ? 1 : 0.1;
         camera.startFollow(actor.sprite, true, lerp, lerp);
     };
-    const look = async (point: StagePoint, ms: number): Promise<void> => {
-        if (still) {
-            camera.stopFollow();
-            camera.centerOn(point.x, point.y);
-            return;
-        }
-        await director.panTo(point, ms);
-    };
+    const look = (point: StagePoint, ms: number): Promise<void> => lookAt(ctx, point, ms);
 
     const hidden: string[] = [];
     let faded = false;
