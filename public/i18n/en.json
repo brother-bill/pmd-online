@@ -16628,7 +16628,8 @@
                 "flower": "Flowers",
                 "sign": "Signs",
                 "pickup": "Pickups",
-                "scenery": "Scenery"
+                "scenery": "Scenery",
+                "lake": "Lake scenery"
             },
             "count": "{{shown}} of {{total}} models listed",
             "rowNamed": "{{name}} · {{id}}",

@@ -45,6 +45,8 @@ describe('modelViewerEntries', () => {
         expect(modelViewerKind('pickup_wood')).toBe('pickup');
         expect(modelViewerKind('scenery_boulder')).toBe('scenery');
         expect(modelViewerKind('forest-tree')).toBe('scenery');
+        expect(modelViewerKind('lake_jetty')).toBe('lake');
+        expect(modelViewerKind('lake_reeds_b')).toBe('lake');
         expect(modelViewerKind('sign_crossroads')).toBe('sign');
         expect(modelViewerKind('mission_board')).toBe('sign');
         expect(modelViewerKind('bench')).toBe('furniture-yard');

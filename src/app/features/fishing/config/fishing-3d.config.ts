@@ -258,6 +258,97 @@ export const FISHING_3D = {
         /** How far out the far bank's shore runs (world z). */
         farShoreZ: -104,
     },
+    /**
+     * The near scenery as 3D models (doc 44 §13), through `PmdModelLibrary`
+     * at the video preset's model tier. Three kinds of piece:
+     *
+     * - the lake's own slots (`LAKE_MODEL_IDS`, sized in lake units): the
+     *   jetty, the reeds and the pebbles stand today's procedural piece as
+     *   their placeholder, so the lake looks as it did until a file is up;
+     *   the rest draw nothing until then;
+     * - the camp's landscape models (`scenery_*`) on the near bank, and the
+     *   procedural trees as the conifers' placeholders;
+     * - the camp's yard pieces at the fisher's spot (bench, crate, barrel,
+     *   iron lantern).
+     *
+     * A camp model stands at `campToLake` times its registry size, since the
+     * camp's world is 1/32 a texel and the lake's 1/24. Every piece keeps
+     * clear of the leader's spot and of each camera stop's sight lines to
+     * the leader and the bobber (`lakeSightClear`, `lake-layout.ts`); the
+     * scattered ones are drawn again where they would not, and the
+     * hand-placed ones are held to it by `lake-layout.spec.ts`. The far bank
+     * stays fogged low-poly. Placement ids are `ModelId`s; this file stays
+     * free of the registry's type so the main chunk reads it cheaply.
+     */
+    dressing: {
+        /** (1/24) / (1/32): a camp model stands a third larger here. */
+        campToLake: (1 / 24) / (1 / 32),
+        /** The procedural trees' three sizes (`treeSizes`), each the placeholder of one conifer slot. */
+        treeSizes: [0.85, 1.15, 1.5] as readonly number[],
+        treeSlots: ['scenery_pine_small', 'scenery_conifer_c', 'scenery_conifer_a'] as readonly string[],
+        /** The reed clumps alternate between the two reed slots. */
+        reedSlots: ['lake_reeds_a', 'lake_reeds_b'] as readonly string[],
+        /** The beach and shallows rocks' three radii: their pebble model stands each rock's width across. */
+        rockSizes: [0.28, 0.45, 0.75] as readonly number[],
+        /**
+         * The near bank's camp models, a seeded scatter (`sceneryScatterSeed`
+         * + 3): this many of a slot, `inland` world units back from the
+         * waterline, across `bankSpanX` either side of the jetty.
+         */
+        bank: [
+            { slot: 'scenery_grass_clump', count: 18, inland: [0.6, 9] },
+            { slot: 'scenery_fern', count: 10, inland: [2, 12] },
+            { slot: 'scenery_bush_round', count: 7, inland: [3, 14] },
+            { slot: 'scenery_bush_leafy', count: 7, inland: [3, 14] },
+            { slot: 'scenery_rock_mossy_a', count: 4, inland: [0.4, 6] },
+            { slot: 'scenery_rock_mossy_b', count: 3, inland: [0.8, 8] },
+            { slot: 'scenery_boulder', count: 2, inland: [2, 10] },
+            { slot: 'scenery_stump_small', count: 3, inland: [4, 14] },
+        ] as readonly { readonly slot: string; readonly count: number; readonly inland: readonly [number, number] }[],
+        bankSpanX: 34,
+        /** The jetty's foot: no bank piece within this of it, so the walk onto the deck stays open. */
+        jettyFootClearance: 2.4,
+        /**
+         * Hand-placed pieces: the jetty, the fisher's spot and the lake's own
+         * props. World x and z; `y` where the piece's base is (absent, the
+         * ground under it); `yaw` turns its +Z front (0 faces the shore and
+         * the camera, PI the lake). The fisher's things are on the jetty's
+         * left (-x): every camera stop swings right (+x), so nothing there
+         * stands between a lens and the leader.
+         */
+        props: [
+            // The jetty itself: its posts' feet at -1.15, so the deck's top is
+            // the leader's 0.45 (`leaderAnchor`), its far end under the leader.
+            { slot: 'lake_jetty', x: 0, z: 0.25, y: -1.15, yaw: 0 },
+            { slot: 'lake_mooring_post', x: -1.05, z: -1.9, y: -0.35, yaw: 0 },
+            // On the deck, beside the leader: the tackle, the bait, the lantern.
+            { slot: 'lake_tackle_box', x: -0.5, z: -2.05, y: 0.45, yaw: 0.3 },
+            { slot: 'lake_bait_bucket', x: -0.55, z: -1.35, y: 0.45, yaw: 0 },
+            { slot: 'iron_lantern', x: -0.62, z: 0.4, y: 0.45, yaw: 0.35 },
+            // The jetty's foot, on the beach: somewhere to sit, and the stores.
+            { slot: 'bench', x: -2.9, z: 4.6, yaw: Math.PI - 0.3 },
+            { slot: 'crate', x: -1.75, z: 3.4, yaw: 0.2 },
+            { slot: 'barrel', x: -1.55, z: 5.3, yaw: 0 },
+            { slot: 'lake_signboard', x: 1.9, z: 6.4, yaw: 0.35 },
+            { slot: 'lake_driftwood', x: -6.2, z: 2.9, yaw: 0.45 },
+            // On the water, left of the jetty and well off the bobber's line.
+            { slot: 'lake_lily_pads', x: -4.2, z: -4.6, y: 0.02, yaw: 0 },
+            { slot: 'lake_lily_pads', x: -6.4, z: -2.4, y: 0.02, yaw: 1.9 },
+            { slot: 'lake_lily_pads', x: -3.4, z: -8.2, y: 0.02, yaw: 3.6 },
+        ] as readonly { readonly slot: string; readonly x: number; readonly z: number; readonly y?: number; readonly yaw: number }[],
+        /** No piece's footprint comes within this of the leader's feet. */
+        leaderClearance: 0.6,
+        /** A sight line keeps this far off every piece, past the piece's own radius. */
+        sightMargin: 0.1,
+        /**
+         * A piece's stand-in for the checks: an upright cylinder `footprint`
+         * times its size across the radius (its longest side is usually its
+         * height) and its full size tall.
+         */
+        footprint: 0.32,
+        /** A rejected scatter draw is tried again this many times, then left out. */
+        scatterTries: 60,
+    },
     /** The tackle's lake presentation: positions, cast, and feedback. */
     reel: {
         /** Where the bobber floats, world XZ: about seven tiles out, a touch right. */

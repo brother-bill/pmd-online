@@ -11,8 +11,12 @@ import { describe, expect, it } from 'vitest';
  *    the MAIN chunk already carries marked external — Angular, the app's
  *    services and configs — so what is measured is exactly what opening the
  *    tab downloads: three.js, this folder, and `shared/lib/three/` (the
- *    sprite billboard, F3D-2). The doc measured the spike's chunk at
- *    145,785 B gzip; the view has to stay under 150 KB.
+ *    sprite billboard, F3D-2, and the model library, doc 44 §13). The doc
+ *    measured the spike's chunk at 145,785 B gzip; the view has to stay
+ *    under 150 KB. The model library's loaders are its dynamic imports, a
+ *    chunk of their own that the view does not download until a shipped
+ *    model is asked for, so they are not counted here
+ *    (`pmd-model-library-chunk.spec.ts` holds them).
  * 2. **Nothing else imports three.** A stray `import * as THREE` in a shared
  *    file would put the renderer in the main chunk for every player; the
  *    `@defer` in the pond overlay is the only door, so this folder and
@@ -101,6 +105,10 @@ esbuild.build({
         setup(build) {
             build.onResolve({ filter: /.*/ }, args => {
                 if (args.kind === 'entry-point') return undefined;
+                // A dynamic import is a chunk of its own: the model library's
+                // GLTF, Draco and KTX2 loaders, fetched only for a shipped model
+                // and measured by pmd-model-library-chunk.spec.ts.
+                if (args.kind === 'dynamic-import') return { path: args.path, external: true };
                 if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
                 if (!args.path.startsWith('.')) return { path: args.path, external: true };
                 const resolved = join(args.resolveDir, args.path);

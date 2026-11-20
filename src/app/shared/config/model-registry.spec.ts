@@ -14,6 +14,8 @@ import {
     gardenModelIds,
     hasYardModel,
     houseModelId,
+    LAKE_MODEL_IDS,
+    LAKE_MODEL_SIZES,
     MODEL_IDS,
     MODEL_REGISTRY,
     modelFilePath,
@@ -111,6 +113,8 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         pickup: CAMP_PICKUP_ITEMS.map(pickupModelId),
         room: ROOM_MODEL_FURNITURE,
         scenery: SCENERY_KINDS.map(sceneryModelId),
+        // Whiscash Pond's own (doc 44 §13): no registry of its own, the lake's list is the family.
+        lake: LAKE_MODEL_IDS,
     };
 
     it.each(Object.keys(families))('every %s slot has its row', family => {
@@ -212,6 +216,33 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         expect(Object.keys(CAMP_SCENERY_KINDS).sort()).toEqual(CAMPS.map(camp => camp.id).sort());
         // All 33 uploaded with their credit rows (2026-11-05).
         expect(SCENERY_KINDS.filter(kind => MODEL_REGISTRY[sceneryModelId(kind)].status !== 'shipped')).toEqual([]);
+    });
+});
+
+describe('MODEL_REGISTRY — the lake\'s slots (doc 44 §13)', () => {
+    it('has a tiered row per lake piece, at its size in lake units, measured once it ships', () => {
+        // The operator's list: a model's longest side in lake units (1/24 a texel).
+        expect(LAKE_MODEL_SIZES).toEqual({
+            lake_jetty: 7.5,
+            lake_mooring_post: 0.9,
+            lake_reeds_a: 1.8,
+            lake_reeds_b: 1.4,
+            lake_lily_pads: 1.2,
+            lake_pebbles: 0.8,
+            lake_driftwood: 2.0,
+            lake_tackle_box: 0.45,
+            lake_bait_bucket: 0.35,
+            lake_signboard: 1.4,
+        });
+        expect(LAKE_MODEL_IDS).toEqual(Object.keys(LAKE_MODEL_SIZES));
+        for (const id of LAKE_MODEL_IDS) {
+            const row: ModelRow = MODEL_REGISTRY[id];
+            expect(row, id).toMatchObject({ path: `models/${id}.glb`, scale: LAKE_MODEL_SIZES[id], tiered: true });
+            // A placeholder's base is not measured yet; a shipped unit-cube master's is at most half its side.
+            if (row.status === 'placeholder') expect(row.yOffset, id).toBe(0);
+            else expect(row.yOffset > 0 && row.yOffset <= row.scale / 2, id).toBe(true);
+        }
+        expect(MODEL_IDS.filter(id => id.startsWith('lake_'))).toEqual([...LAKE_MODEL_IDS]);
     });
 });
 

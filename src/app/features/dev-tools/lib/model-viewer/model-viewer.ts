@@ -28,6 +28,7 @@ export const MODEL_VIEWER_KINDS = [
     'sign',
     'pickup',
     'scenery',
+    'lake',
 ] as const;
 
 export type ModelViewerKind = (typeof MODEL_VIEWER_KINDS)[number];
@@ -42,6 +43,7 @@ export const MODEL_VIEWER_KIND_KEYS: Readonly<Record<ModelViewerKind, string>> =
     sign: 'devTools.modelViewer.kind.sign',
     pickup: 'devTools.modelViewer.kind.pickup',
     scenery: 'devTools.modelViewer.kind.scenery',
+    lake: 'devTools.modelViewer.kind.lake',
 };
 
 /** One row of the list: a registry id, its kind, its row, and its furniture row when it is one. */
@@ -71,6 +73,8 @@ export function modelViewerKind(id: string, furniture: Readonly<Record<string, F
     if (id.startsWith('flower_')) return 'flower';
     if (id.startsWith('crop_')) return 'crop';
     if (id.startsWith('pickup_')) return 'pickup';
+    // Whiscash Pond's own (`LAKE_MODEL_IDS`), sized in lake units, not the camp's.
+    if (id.startsWith('lake_')) return 'lake';
     if (id.startsWith('scenery_') || LEGACY_SCENERY.has(id)) return 'scenery';
     if (Object.prototype.hasOwnProperty.call(furniture, id)) {
         if (isSign(id)) return 'sign';
