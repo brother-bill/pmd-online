@@ -1017,6 +1017,15 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `LakesideScene` and `colosseum-3d-scene.ts` still carry their own
     copies, and move onto it next. Never write another one. Live actors as billboards are
     `PmdActorBillboards` (`shared/lib/three/pmd-actor-billboards.ts`).
+  - **Phaser behind a view:** `PhaserLoopPark.simulate(game, { hideCanvas:
+    true })` steps the scene headless and hides its canvas, and `wake()`
+    shows the canvas again only on Phaser's first DRAWN frame. A canvas
+    nobody drew on still holds the frame from before the view went up, so
+    showing it at once flashed that stale picture. The west road's exit
+    went black in 3D, showed the road, went black again, and only then
+    reached the square (owner playtest 2026-11-20,
+    `phaser-park-canvas.spec.ts`). Never toggle the canvas's `visibility`
+    by hand.
 - UI tokens: `--pmd-gold`, `--hud-panel-*`, `--pmd-info` / `--pmd-ok` /
   `--pmd-warn` (Phaser text: `PMD_INFO` in `ui-colours.config.ts`) instead of
   literals; `--pmd-menu-border` is a border-IMAGE value, never a color
