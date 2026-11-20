@@ -4,6 +4,8 @@
 // component. This file only handles layout: positioning the inline menu and
 // the description box on top of the Phaser canvas, and applying Pokemon-
 // specific font/border overrides via the library's CSS custom properties.
+// The options box keeps the green 9-slice (--lib-game-menu-border-image);
+// the main menu's caption under it is a HUD panel (owner, 2026-11-20).
 //
 // ## Why the default dock is FLOW and not two absolute boxes
 //
@@ -161,7 +163,10 @@
     // panel has always had at the design size.
     max-width: 1536px;
     box-sizing: border-box;
-    padding: 10px 16px;
+    // 22px 28px around a 2px line: the same 24px / 30px of frame a side the
+    // old 14px 9-slice and its 10px 16px padding took, so the column's
+    // budget (ui-scale.config.spec, "fits the main menu") is unchanged.
+    padding: 22px 28px;
     pointer-events: auto;
     font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
     // 18px, not the options' 24: this is the caption FOR the option above
@@ -170,14 +175,15 @@
     // the box that has none to give.
     font-size: calc(18px * var(--ui-font-scale, 1));
     color: #ffffff;
-    background: rgba(36, 36, 36, 0.9);
-    // 14px, not 20: the 9-slice scales to whatever width it is given, and
-    // 40 design px of pure border was the single biggest fixed cost in the
-    // column after the options themselves.
-    border: 14px solid transparent;
-    border-image: var(--lib-game-menu-border-image, none);
-    border-radius: 12px;
-    image-rendering: pixelated;
+    // The HUD panel (--hud-panel-*), not the green 9-slice the options box
+    // wears (owner, 2026-11-20: the caption under the menu should use
+    // "something more up to date" than the old pixel border). The quiz's
+    // question box keeps the 9-slice: see .dock-above below. White on the
+    // 0.8 black fill is 12.6:1 even over a white painting.
+    background: var(--hud-panel-bg);
+    border: var(--hud-panel-border);
+    border-radius: 8px;
+    text-shadow: var(--hud-text-shadow);
     text-align: center;
     // Vertically center the text so a single line doesn't sit at the top of
     // the box. There is deliberately NO min-height any more: it was 3em —
@@ -261,6 +267,18 @@
     // QUESTION and the options are the answers to it — primary text, which
     // must not read as a footnote to its own choices.
     font-size: calc(24px * var(--ui-font-scale, 1));
+    // The question box still wears the menus' 9-slice, like the answers
+    // above it (one of the remaining uses of the old border; the main
+    // menu's caption is the modern panel above). 14px, not 20: the 9-slice
+    // scales to whatever width it is given, and 40 design px of pure border
+    // was the single biggest fixed cost in the column after the answers.
+    padding: 10px 16px;
+    background: rgba(36, 36, 36, 0.9);
+    border: 14px solid transparent;
+    border-image: var(--lib-game-menu-border-image, none);
+    border-radius: 12px;
+    text-shadow: none;
+    image-rendering: pixelated;
 }
 
 // ## The sheet (default dock, portrait phone)
@@ -318,5 +336,5 @@
     width: 100%;
     max-width: none;
     font-size: calc(16px * var(--ui-font-scale, 1));
-    border-width: 10px;
+    padding: 12px 16px;
 }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
 import {
@@ -40,7 +40,8 @@ import { TouchDeviceService } from '../../../../core/services/touch-device/touch
                     <lib-game-menu
                         class="menu-overlay-menu"
                         [options]="menuItems()"
-                        [(activeIndex)]="activeIndex"
+                        [activeIndex]="activeIndex()"
+                        (activeIndexChange)="onActiveIndexChange($event)"
                         ariaLabel="Main menu"
                         [keyboardEnabled]="!dialogService.hasOpenDialogs()"
                         [gamepadEnabled]="!dialogService.hasOpenDialogs()"
@@ -87,15 +88,20 @@ export class MenuOverlayComponent {
     private readonly assetLoader = inject(UiOverlayAssetLoaderService);
 
     private readonly menuOptions = this.menuController.currentMenu;
-    private readonly controllerIndex = this.menuController.selectedIndex;
 
     /**
-     * Two-way bound to <lib-game-menu>. The controller is the source of truth
-     * for which menu is open (and resets to 0 on submenu push); user nav from
-     * the lib pushes back into the controller. We mirror controllerIndex into
-     * this writable signal whenever the controller changes value.
+     * The cursor, which is the controller's: it resets to 0 on a submenu push
+     * and the menu's own moves (a key, a pad step, a hover) are written
+     * straight back into it (`onActiveIndexChange`). One signal, so the
+     * description below cannot read an index the cursor has left.
+     *
+     * It used to be a local copy kept in step by two effects, one each way,
+     * and each read both signals: a hover or a key moved the copy, the
+     * controller-to-menu effect ran first and put the copy back, and the
+     * caption under the menu changed only on a click, which wrote the
+     * controller itself (owner, 2026-11-20).
      */
-    readonly activeIndex = signal(0);
+    readonly activeIndex = this.menuController.selectedIndex;
 
     readonly menuItems = computed<LibGameMenuOption<MenuOption>[]>(() =>
         this.menuOptions().map(option => ({
@@ -134,27 +140,10 @@ export class MenuOverlayComponent {
             }
         });
         this.assetLoader.loadCursorImage('ui/Cursor.png');
+    }
 
-        // Controller → menu: mirror the controller's index into our writable
-        // signal so submenu pushes (which reset the controller to 0) move the
-        // cursor to the first item of the new menu. The reverse direction —
-        // menu → controller — is handled by the [(activeIndex)] binding and
-        // the dedicated onActiveIndexChange effect below.
-        effect(() => {
-            const idx = this.controllerIndex();
-            if (idx !== this.activeIndex()) {
-                this.activeIndex.set(idx);
-            }
-        });
-
-        // Menu → controller: when the user navigates the menu, push the new
-        // active index back into the controller so submenu state stays in sync.
-        effect(() => {
-            const idx = this.activeIndex();
-            if (idx !== this.controllerIndex()) {
-                this.menuController.setSelectedIndex(idx);
-            }
-        });
+    onActiveIndexChange(index: number): void {
+        this.menuController.setSelectedIndex(index);
     }
 
     onSelected(event: LibGameMenuSelectEvent<MenuOption>): void {
