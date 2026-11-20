@@ -110,6 +110,8 @@ import {
     playObservatory,
     playReturnToSender,
     playWorstOath,
+    WORST_OATH_ANIMATIONS,
+    WORST_OATH_DEX_NOS,
     type NorthDragon,
 } from './act3-north-cutscenes';
 import { CHARIZARD_LETTER_BEAT, OVERDUE_CHARTER_BEAT } from '../../../story/lib/campaigns/act3-epilogue.campaign';
@@ -1154,7 +1156,13 @@ export class HubWorldScene extends DistrictScene {
                 case 'act3.worst-oath': {
                     // A3-4c (doc 70 §7): Team Rascal take the lamp oath.
                     const [{ nib }, rascalReport] = await Promise.all([this.storyState.storyParams(), this.rascalReport()]);
-                    await this.playAct2Square(null, ctx => playWorstOath(ctx, { nibName: nib, rascalReport }), script, ACT3_NORTH_DEX_NOS);
+                    await this.playAct2Square(
+                        null,
+                        ctx => playWorstOath(ctx, { nibName: nib, rascalReport }),
+                        script,
+                        WORST_OATH_DEX_NOS,
+                        WORST_OATH_ANIMATIONS,
+                    );
                     await this.recordStoryBeat(due, beat);
                     return;
                 }

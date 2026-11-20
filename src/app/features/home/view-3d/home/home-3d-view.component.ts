@@ -534,6 +534,8 @@ export class Home3dViewComponent {
         let observer: ResizeObserver | null = null;
         let uninstallProbe = (): void => undefined;
         const unpage = this.pageOwners.register(this.cameraPages);
+        // This view draws the piece toolbar, so Enter and A open it here (#4474).
+        const undraw = this.toolbar.attachView();
 
         // Settings → Video applies live: the store's row and caps, whoever moved them.
         effect(() => {
@@ -601,6 +603,7 @@ export class Home3dViewComponent {
             this.scene?.dispose();
             this.scene = null;
             this.toolbar.setAnchor(null);
+            undraw();
             this.releasePhaser();
         });
     }

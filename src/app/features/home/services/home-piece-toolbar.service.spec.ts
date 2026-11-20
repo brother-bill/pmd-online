@@ -163,4 +163,65 @@ describe('HomePieceToolbarService (#4474)', () => {
         toolbar.setAnchor(null);
         expect(toolbar.anchor()).toBeNull();
     });
+
+    it('is drawable while a view that draws it is up, and the menu is shown only then', () => {
+        const { store, toolbar } = setup();
+        selected(store);
+        expect(toolbar.drawable()).toBe(false);
+        expect(toolbar.menuShown(), 'an open menu nobody draws is not shown').toBe(false);
+        const undraw = toolbar.attachView();
+        const second = toolbar.attachView();
+        expect(toolbar.drawable()).toBe(true);
+        expect(toolbar.menuShown()).toBe(true);
+        undraw();
+        undraw();
+        expect(toolbar.drawable(), 'a second detach of the same view counts once').toBe(true);
+        second();
+        expect(toolbar.drawable()).toBe(false);
+        const again = toolbar.attachView();
+        store.pieceMenu.set(null);
+        store.heldFurnitureId.set('bench');
+        expect(toolbar.menuShown(), 'carrying is not the menu').toBe(false);
+        again();
+    });
+
+    it('reaches the drawn bar\'s host for the pad, and nothing once it went', () => {
+        const { toolbar } = setup();
+        expect(toolbar.step(1)).toBe(false);
+        expect(toolbar.activate()).toBe(false);
+        const host = { step: vi.fn(() => true), activate: vi.fn(() => true) };
+        const detach = toolbar.attachHost(host);
+        expect(toolbar.step(-1)).toBe(true);
+        expect(host.step).toHaveBeenCalledWith(-1);
+        expect(toolbar.activate()).toBe(true);
+        expect(host.activate).toHaveBeenCalledOnce();
+        // A newer bar took over: the older one's detach leaves it alone.
+        const newer = { step: vi.fn(() => true), activate: vi.fn(() => true) };
+        const detachNewer = toolbar.attachHost(newer);
+        detach();
+        expect(toolbar.step(1)).toBe(true);
+        expect(newer.step).toHaveBeenCalledWith(1);
+        detachNewer();
+        expect(toolbar.step(1)).toBe(false);
+    });
+
+    it('backs out one layer a press: the shown menu, then the piece in hand, then nothing', () => {
+        const { store, toolbar } = setup();
+        const undraw = toolbar.attachView();
+        expect(toolbar.backOut()).toBe(false);
+        selected(store);
+        expect(toolbar.backOut()).toBe(true);
+        expect(store.closePieceMenu).toHaveBeenCalledOnce();
+        expect(store.cancelHeld).not.toHaveBeenCalled();
+        store.pieceMenu.set(null);
+        store.heldFurnitureId.set('bench');
+        expect(toolbar.backOut()).toBe(true);
+        expect(store.cancelHeld).toHaveBeenCalledOnce();
+        // A menu nobody draws (no view up) is not a layer to step out of.
+        store.heldFurnitureId.set(null);
+        selected(store);
+        undraw();
+        expect(toolbar.backOut()).toBe(false);
+        expect(store.closePieceMenu).toHaveBeenCalledOnce();
+    });
 });

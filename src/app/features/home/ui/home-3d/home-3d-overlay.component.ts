@@ -3,6 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
+import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
 import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from '../../services/view-3d-fallback';
 import { View3dChunkFailedComponent } from '../view-3d-hint/view-3d-chunk-failed.component';
 import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component';
@@ -35,11 +36,13 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
  * view toggle on the surface (owner 2026-11-20: it was on the bar AND in the
  * docked editor): `app-view-3d-toggle`, the walk views' dock switch, in a
  * quick-actions row over the framed room at the dock's roaming size, and
- * the docked editor draws none of its own. Escape, the pad's B and
- * the lost-context alert only take it down: they store nothing, so the
- * next room visit and the next editor still open in the view the player
- * last CHOSE (doc 56 section 4). Every route out lands in the 2D editor,
- * still open, with the same piece in hand.
+ * the docked editor draws none of its own. Escape and the pad's B step
+ * out one layer a press first (#4474): the piece's toolbar closes, then
+ * the piece in hand goes back. Past those, they and the lost-context alert
+ * only take it down: they store nothing, so the next room visit and the
+ * next editor still open in the view the player last CHOSE (doc 56
+ * section 4). Every route out lands in the 2D editor, still open; the
+ * toggle keeps the piece in hand.
  *
  * Which view it mounts follows the editor's room (doc 77 §2.1, A5, owner
  * 2026-11-20; `Home3dOverlayService.dockedView`). A house room is the room
@@ -86,7 +89,7 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
             labelledBy="home3d-title"
             describedBy="home3d-intro"
             [selfDriven]="true"
-            (dismiss)="dismiss()">
+            (dismiss)="back()">
             <div class="bar">
                 <div class="bar-info">
                     <h2 id="home3d-title" class="title">{{ t('story.home.view3d.title') }}</h2>
@@ -280,6 +283,7 @@ export class Home3dOverlayComponent {
     private readonly trans = inject(TranslationService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly walk = inject(Home3dWalkService);
+    private readonly toolbar = inject(HomePieceToolbarService);
     private readonly injector = inject(Injector);
     private destroyed = false;
     /** A view that never says it is ready (a chunk that hangs) is a failure too. */
@@ -354,7 +358,16 @@ export class Home3dOverlayComponent {
         return this.home3d.show2d();
     }
 
-    /** Escape, B, or the view's lost-context alert: back to the 2D editor for now, nothing stored. */
+    /**
+     * The surface's Escape: one layer a press, as the docked editor's B
+     * (#4474). The piece's bar closes, then the piece in hand goes back, and
+     * only then does the surface go down (`dismiss`).
+     */
+    protected back(): Promise<void> {
+        return this.toolbar.backOut() ? Promise.resolve() : this.dismiss();
+    }
+
+    /** The view's leave, its lost-context alert, or back past every layer: down to the 2D editor for now, nothing stored. */
     protected dismiss(): Promise<void> {
         return this.home3d.close();
     }

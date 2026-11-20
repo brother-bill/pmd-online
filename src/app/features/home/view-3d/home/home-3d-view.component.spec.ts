@@ -56,6 +56,14 @@ describe('Home3dViewComponent mount notification', () => {
     const toolbarMode = signal<PieceToolbarMode | null>(null);
     const toolbarAnchor = signal<PieceToolbarAnchor | null>(null);
     const setAnchor = vi.fn((anchor: PieceToolbarAnchor | null) => toolbarAnchor.set(anchor));
+    /** Views up that draw the bar (`attachView`): Enter and A open it while one is. */
+    let toolbarViews = 0;
+    const attachView = vi.fn(() => {
+        toolbarViews += 1;
+        return () => {
+            toolbarViews -= 1;
+        };
+    });
     const game = {
         canvas: document.createElement('canvas'),
         loop: { callback: originalStep },
@@ -83,6 +91,8 @@ describe('Home3dViewComponent mount notification', () => {
         toolbarMode.set(null);
         toolbarAnchor.set(null);
         setAnchor.mockImplementation((anchor: PieceToolbarAnchor | null) => toolbarAnchor.set(anchor));
+        toolbarViews = 0;
+        attachView.mockClear();
         translate.instant.mockReset();
         game.loop.callback = originalStep;
         game.canvas.style.visibility = 'visible';
@@ -116,7 +126,7 @@ describe('Home3dViewComponent mount notification', () => {
                     useValue: { sceneFacts: () => null, roomFrame: () => null, sceneRoom: computed(() => hostRoom() ?? room()), sceneLot: signal(null), sceneTap },
                 },
                 InputBindingsService,
-                { provide: HomePieceToolbarService, useValue: { mode: toolbarMode, anchor: toolbarAnchor, setAnchor } },
+                { provide: HomePieceToolbarService, useValue: { mode: toolbarMode, anchor: toolbarAnchor, setAnchor, attachView } },
                 { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
                 { provide: SheetLoaderService, useValue: { get: () => undefined } },
                 { provide: TranslationService, useValue: translate },
@@ -535,8 +545,12 @@ describe('Home3dViewComponent mount notification', () => {
         toolbarMode.set('carrying');
         frame();
         expect(toolbarAnchor()).not.toBeNull();
+        // While it is up the view says it draws a bar, so Enter and A open
+        // one (#4474); as it goes it says so too.
+        expect(toolbarViews).toBe(1);
         fixture.destroy();
         expect(toolbarAnchor()).toBeNull();
+        expect(toolbarViews).toBe(0);
     });
 
     it('never publishes a toolbar anchor in walk mode', async () => {

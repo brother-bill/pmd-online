@@ -6952,7 +6952,7 @@
                 "homeDown": "下に移動",
                 "homeLeft": "左に移動",
                 "homeRight": "右に移動",
-                "homeConfirm": "選ぶ・置く・持ち上げる",
+                "homeSelectPlace": "選ぶ / 置く",
                 "homeBack": "もどる",
                 "homeRotate": "回転",
                 "homeFree": "自由配置のオン・オフ",
