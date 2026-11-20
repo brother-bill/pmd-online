@@ -155,13 +155,13 @@ describe('held furniture source-path proof, not art acceptance', () => {
             cleanups.push(() => before.dispose());
             const map = material.map!;
             const atlas = home3dBoxPixels(map);
-            expect(atlas.width).toBe(image.width * 2);
+            expect(atlas.width).toBe(image.width * 2 + 2);
             for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) {
                 expect(rgbaAt(atlas, x, y)).toEqual(rgbaAt(image, x, y));
             }
             expect(rgbaAt(atlas, image.width, 0)).toEqual([99, 90, 99, 255]);
             expect(rgbaAt(atlas, image.width + 1, 1)).toEqual([20, 39, 104, 255]);
-            expect(geometry.getAttribute('uv').getX(2)).toBe(0.5);
+            expect(geometry.getAttribute('uv').getX(2)).toBe(Math.fround(image.width / (image.width * 2 + 2)));
             expect(geometry.getAttribute('uv').getY(2)).toBe(1);
             const initialHits = hitsThroughRearTop(mesh, box);
             expect(initialHits[0].faceIndex!).toBeLessThan(2);
@@ -218,7 +218,9 @@ describe('held furniture source-path proof, not art acceptance', () => {
             const atlas = home3dBoxPixels(material.map!);
             const initial = hitsThroughRearTop(mesh, box);
             expect(home3dOpaqueAt(initial[0])).toBe(false);
-            expect(initial.find(home3dOpaqueAt)!.faceIndex!).toBeGreaterThanOrEqual(8);
+            // The back is cut to the front's silhouette, so between the legs
+            // the ray now passes clean through: no opaque top before the inset.
+            expect(initial.find(home3dOpaqueAt)?.faceIndex ?? Infinity).toBeGreaterThanOrEqual(8);
             insetForProof(mesh, box, image, 10);
             expect(hitsThroughRearTop(mesh, box).find(home3dOpaqueAt)!.faceIndex!).toBeLessThan(2);
             expect(Array.from(mesh.geometry.getAttribute('position').array)).toEqual(Array.from(before.getAttribute('position').array));

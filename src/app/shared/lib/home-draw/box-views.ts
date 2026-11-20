@@ -30,19 +30,86 @@ export function boxViewKey(id: string, rot: number): string {
     return `furniture-${id}-box-${rot}`;
 }
 
+/** A texel the GPU keeps under the pieces' `alphaTest` of 0.5. */
+const OPAQUE_ALPHA = 128;
+
+/** An opaque texel whose brightest channel is at most this is outline ink, never a body color. */
+export const BOX_INK_MAX = 72;
+
+/**
+ * The darkest a generated side or back texel may be, as its brightest
+ * channel. Shading a dark piece's body color can land near black, which
+ * reads as a hole or a slab (the 2026-11-19 room: a dresser and a piano
+ * whose backs were their own outline ink), so a shaded color is lifted to
+ * this, keeping its hue.
+ */
+export const BOX_FACE_FLOOR = 64;
+
+/** Sides are the edge colors shaded this much; the back, `BOX_BACK_SHADE`. */
+export const BOX_SIDE_SHADE = 0.8;
+export const BOX_BACK_SHADE = 0.65;
+
+/** The back's one-pixel outline, along the silhouette. */
+export const BOX_BACK_EDGE: readonly number[] = [99, 90, 99];
+
+/** How far (source px) inside a side a row's outermost texel may stop and still meet it. */
+const BOX_SIDE_REACH = 1;
+
+/** One source row of a box's front strip. */
+export interface BoxEdgeRow {
+    /** The row's outermost opaque columns, inclusive. */
+    readonly first: number;
+    readonly last: number;
+    /** The body color nearest each edge, unshaded: the first opaque texel inward that is not ink. */
+    readonly left: readonly number[];
+    readonly right: readonly number[];
+}
+
+/**
+ * Where a box's front art really is inside its canvas. A drawing is often
+ * narrower than its picture (the dresser's art stops six source px short of
+ * its canvas's left edge), so the sides stand on the art's own edges, not
+ * the canvas's, and the back is cut to the front's silhouette, or it shows
+ * past the front as a slab.
+ */
+export interface BoxSilhouette {
+    readonly width: number;
+    readonly height: number;
+    /** The source column the left side stands on (its left edge), and the right side's right edge (exclusive). */
+    readonly left: number;
+    readonly right: number;
+    /** One per source row: null outside the front strip, or for a row with no opaque texel. */
+    readonly rows: readonly (BoxEdgeRow | null)[];
+}
+
+function isOpaque(image: RgbaImage, x: number, y: number): boolean {
+    return image.data[(y * image.width + x) * 4 + 3] >= OPAQUE_ALPHA;
+}
+
+function rgbAt(image: RgbaImage, x: number, y: number): number[] {
+    const i = (y * image.width + x) * 4;
+    return [image.data[i], image.data[i + 1], image.data[i + 2]];
+}
+
+function isInk(rgb: readonly number[]): boolean {
+    return Math.max(rgb[0], rgb[1], rgb[2]) <= BOX_INK_MAX;
+}
+
 /** The front's modal opaque RGB; ties choose the first encountered pixel. */
-export function boxFrontColour(image: RgbaImage, top: number, bottom: number): readonly number[] {
+export function boxFrontColor(
+    image: RgbaImage, top: number, bottom: number,
+    accept: (rgb: readonly number[]) => boolean = () => true,
+): readonly number[] {
     const counts = new Map<number, number>();
     let best = 0;
     let count = 0;
-    for (let y = Math.floor(top); y < Math.ceil(bottom); y++) {
+    for (let y = Math.max(0, Math.floor(top)); y < Math.min(image.height, Math.ceil(bottom)); y++) {
         for (let x = 0; x < image.width; x++) {
             const i = (y * image.width + x) * 4;
-            if (image.data[i + 3] < 128) continue;
+            if (image.data[i + 3] < OPAQUE_ALPHA) continue;
+            if (!accept([image.data[i], image.data[i + 1], image.data[i + 2]])) continue;
             const rgb = (image.data[i] << 16) | (image.data[i + 1] << 8) | image.data[i + 2];
-            const n = (counts.get(rgb) ?? 0) + 1;
-            counts.set(rgb, n);
-
+            counts.set(rgb, (counts.get(rgb) ?? 0) + 1);
         }
     }
     for (const [rgb, n] of counts) {
@@ -51,19 +118,146 @@ export function boxFrontColour(image: RgbaImage, top: number, bottom: number): r
     return [best >> 16, (best >> 8) & 255, best & 255];
 }
 
-/** Flat opaque back, shaded 35%, with the source picture's one-pixel ink edge. */
-export function boxBack(image: RgbaImage, top: number, bottom: number): RgbaImage {
+/** A color shaded by `shade`, then lifted to `BOX_FACE_FLOOR` if that left it near black. */
+export function shadeBoxFace(rgb: readonly number[], shade: number): number[] {
+    const shaded = rgb.slice(0, 3).map(c => c * shade);
+    const max = Math.max(...shaded);
+    if (max <= 0) return [BOX_FACE_FLOOR, BOX_FACE_FLOOR, BOX_FACE_FLOOR];
+    const lift = max >= BOX_FACE_FLOOR ? 1 : BOX_FACE_FLOOR / max;
+    return shaded.map(c => Math.min(255, Math.round(c * lift)));
+}
+
+/** The lower median. */
+function median(values: number[]): number {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor((sorted.length - 1) / 2)];
+}
+
+/** The front strip's silhouette, its sides' columns and the body color at each edge of each row. */
+export function boxSilhouette(image: RgbaImage, top: number, bottom: number): BoxSilhouette {
+    const from = Math.max(0, Math.floor(top));
+    const to = Math.min(image.height, Math.ceil(bottom));
+    const found: { first: number; last: number; left: number[] | null; right: number[] | null }[] = [];
+    const rowAt = new Map<number, number>();
+    for (let y = from; y < to; y++) {
+        let first = -1;
+        let last = -1;
+        for (let x = 0; x < image.width; x++) {
+            if (!isOpaque(image, x, y)) continue;
+            if (first < 0) first = x;
+            last = x;
+        }
+        if (first < 0) continue;
+        const middle = (first + last) / 2;
+        let left: number[] | null = null;
+        for (let x = first; x <= middle && !left; x++) {
+            if (isOpaque(image, x, y) && !isInk(rgbAt(image, x, y))) left = rgbAt(image, x, y);
+        }
+        let right: number[] | null = null;
+        for (let x = last; x >= middle && !right; x--) {
+            if (isOpaque(image, x, y) && !isInk(rgbAt(image, x, y))) right = rgbAt(image, x, y);
+        }
+        rowAt.set(y, found.length);
+        found.push({ first, last, left, right });
+    }
+    // A row that is all ink at an edge borrows the nearest row's color there,
+    // then the other edge's, then the front's commonest body color.
+    const body = boxFrontColor(image, top, bottom, rgb => !isInk(rgb));
+    const anyBody = found.some(row => row.left || row.right);
+    const fallback = anyBody ? body : boxFrontColor(image, top, bottom);
+    const nearest = (index: number, side: 'left' | 'right'): number[] | null => {
+        for (let d = 1; d < found.length; d++) {
+            const above = found[index - d]?.[side];
+            if (above) return above;
+            const below = found[index + d]?.[side];
+            if (below) return below;
+        }
+        return null;
+    };
+    const rows: (BoxEdgeRow | null)[] = Array.from({ length: image.height }, () => null);
+    found.forEach((row, index) => {
+        const left = row.left ?? nearest(index, 'left') ?? row.right ?? nearest(index, 'right') ?? [...fallback];
+        const right = row.right ?? nearest(index, 'right') ?? row.left ?? nearest(index, 'left') ?? [...fallback];
+        rows[from + index] = { first: row.first, last: row.last, left, right };
+    });
+    if (!found.length) return { width: image.width, height: image.height, left: 0, right: image.width, rows };
+    return {
+        width: image.width, height: image.height,
+        left: median(found.map(row => row.first)),
+        right: median(found.map(row => row.last)) + 1,
+        rows,
+    };
+}
+
+/**
+ * One side of a box as a one-column strip in source rows: each row of the
+ * front strip that reaches that side, in its edge color shaded
+ * `BOX_SIDE_SHADE`; every other row (above the strip, a row the art does
+ * not reach the side on, a fully transparent row) clear, so it does not draw.
+ */
+export function boxSide(silhouette: BoxSilhouette, side: 'left' | 'right'): RgbaImage {
+    const data = new Uint8Array(silhouette.height * 4);
+    silhouette.rows.forEach((row, y) => {
+        if (!row) return;
+        const reaches = side === 'left'
+            ? row.first <= silhouette.left + BOX_SIDE_REACH
+            : row.last + 1 >= silhouette.right - BOX_SIDE_REACH;
+        if (reaches) data.set([...shadeBoxFace(side === 'left' ? row.left : row.right, BOX_SIDE_SHADE), 255], y * 4);
+    });
+    return { width: 1, height: silhouette.height, data };
+}
+
+/**
+ * The back, seen from behind: the front strip's silhouette mirrored, in the
+ * edge colors shaded `BOX_BACK_SHADE`, with a one-pixel `BOX_BACK_EDGE`
+ * outline along that silhouette. Where the front is clear the back is too,
+ * so it never shows past the front's art.
+ */
+export function boxBack(image: RgbaImage, top: number, bottom: number, silhouette = boxSilhouette(image, top, bottom)): RgbaImage {
     const width = image.width;
     const height = Math.max(1, Math.round(bottom - top));
-    const colour = boxFrontColour(image, top, bottom).map(c => Math.round(c * 0.65));
+    const sourceRow = (y: number) => Math.min(image.height - 1, Math.max(0, Math.floor(top + (y + 0.5) * (bottom - top) / height)));
+    const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height &&
+        isOpaque(image, width - 1 - x, sourceRow(y));
     const data = new Uint8Array(width * height * 4);
     for (let y = 0; y < height; y++) {
+        const row = silhouette.rows[sourceRow(y)];
         for (let x = 0; x < width; x++) {
-            const edge = x === 0 || y === 0 || x === width - 1 || y === height - 1;
-            data.set([...(edge ? [99, 90, 99] : colour), 255], (y * width + x) * 4);
+            if (!row || !solid(x, y)) continue;
+            const edge = !solid(x - 1, y) || !solid(x + 1, y) || !solid(x, y - 1) || !solid(x, y + 1);
+            const front = width - 1 - x;
+            const nearer = front - row.first <= row.last - front ? row.left : row.right;
+            data.set([...(edge ? BOX_BACK_EDGE : shadeBoxFace(nearer, BOX_BACK_SHADE)), 255], (y * width + x) * 4);
         }
     }
     return { width, height, data };
+}
+
+/** A box atlas's width for a picture this wide: the picture, its back, two side columns. */
+export function boxAtlasWidth(sourceWidth: number): number {
+    return sourceWidth * 2 + 2;
+}
+
+/**
+ * A box's one texture for the 3D views (one material, one draw call): the
+ * picture, then its back (`boxBack`, as wide as the picture, from the top
+ * row down), then one column for the left side and one for the right
+ * (`boxSide`), all in source rows.
+ */
+export function boxAtlas(image: RgbaImage, top: number, bottom: number): RgbaImage {
+    const silhouette = boxSilhouette(image, top, bottom);
+    const back = boxBack(image, top, bottom, silhouette);
+    const sides = [boxSide(silhouette, 'left'), boxSide(silhouette, 'right')];
+    const width = boxAtlasWidth(image.width);
+    const data = new Uint8Array(width * image.height * 4);
+    for (let y = 0; y < image.height; y++) {
+        data.set(image.data.subarray(y * image.width * 4, (y + 1) * image.width * 4), y * width * 4);
+        sides.forEach((side, i) => data.set(side.data.subarray(y * 4, y * 4 + 4), (y * width + image.width * 2 + i) * 4));
+    }
+    for (let y = 0; y < back.height; y++) {
+        data.set(back.data.subarray(y * back.width * 4, (y + 1) * back.width * 4), (y * width + image.width) * 4);
+    }
+    return { width, height: image.height, data };
 }
 
 /** Exact quarter-turn sampling followed by nearest-neighbour resampling. */
