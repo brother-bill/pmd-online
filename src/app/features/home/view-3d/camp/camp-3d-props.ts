@@ -229,9 +229,9 @@ export function camp3dLotSignId(slot: number): string {
 }
 
 /**
- * Stand a slot sign's model (`CAMP_3D_LOT_SIGN_MODEL`) where its card
- * stands: its lowest point on the ground at the card's feet, centered there
- * across and deep, and scaled whole so its height is the card's
+ * Stand a signpost's model (`CAMP_3D_LOT_SIGN_MODEL`, the road sign's or a
+ * slot's) where its card stands: its lowest point on the ground at the
+ * card's feet, centered there across and deep, and scaled whole so its height is the card's
  * (`PLOT_SIGN_ART`'s cut, `camp3dSignCard`), so the label chip's lift
  * (`CAMP_3D_LOT_SIGN_CHIP_LIFT`) clears it as it clears the card. Its front
  * (+Z, doc 73) faces the camp's open front, as the house does; it never
@@ -349,12 +349,14 @@ function isUnlit(mesh: THREE.Mesh): boolean {
  *   stand-in for the house's model (`camp3dHouseModelIds`: a themed house's
  *   own, then the one it is drawn as), which is lit by the scene like every
  *   other model, so the night is the camp's grade and never the night sheet.
- * - The sign is a card, turned to the view plane with the pieces. Each
- *   friend-plot slot's sign (`PlotFacts.lotSigns`) is the crossroads
- *   signpost's model (`CAMP_3D_LOT_SIGN_MODEL`, one file cloned for every
- *   slot, `camp3dStandLotSignModel`), the road sign's card its placeholder
- *   by the yard pieces' rule; each is built once, on its own post, and the
- *   post stood or taken down as the 2D camp stands it (`syncLotSigns`).
+ * - Every signpost is the crossroads signpost's model
+ *   (`CAMP_3D_LOT_SIGN_MODEL`, one file cloned for every sign,
+ *   `camp3dStandLotSignModel`): the road sign (`PlotFacts.sign`) and each
+ *   friend-plot slot's (`PlotFacts.lotSigns`), the road's card, turned to
+ *   the view plane with the pieces, the placeholder of each by the yard
+ *   pieces' rule. The road sign always stands; each slot sign is built once,
+ *   on its own post, and the post stood or taken down as the 2D camp stands
+ *   it (`syncLotSigns`).
  * - Every contact shadow is one soft instance of ONE mesh (`ContactShadows`):
  *   one draw call however big the yard. Every standing piece and its model,
  *   every pickup and the sign stands on one at every tier, so nothing
@@ -540,10 +542,15 @@ export class Camp3dProps {
             this.group.add(this.signMesh);
             const w = sign.w * CONTACT_WIDTH;
             this.fixedBlobs.push({ x: sign.x, y: sign.y + CAMP_3D.view.shadowLift, z: sign.z, w, d: w * CONTACT_DEPTH });
+            // The crossroads model, as every slot's sign stands (operator
+            // screenshots 2026-11-19: the road sign was the last flat
+            // signpost); the card stands only if no model comes.
+            const feet = new THREE.Vector3(sign.x, sign.y, sign.z);
+            void this.swapIn(CAMP_3D_LOT_SIGN_MODEL, this.signMesh, model => camp3dStandLotSignModel(model, feet, sign.h), undefined, true);
         }
 
         // The friend-plot slots' signs, each the crossroads model on its own
-        // post, the road sign's card standing in only if no model comes;
+        // post, the road's card standing in only if no model comes;
         // those the 2D camp stood by the time the facts were read stand now.
         for (const fact of facts.lotSigns ?? []) {
             const card = camp3dSignCard(fact, field, camp3dLotSignId(fact.slot));

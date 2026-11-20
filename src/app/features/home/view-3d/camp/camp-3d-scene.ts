@@ -181,8 +181,8 @@ function heapBytes(): number | null {
  * - **Props.** `Camp3dProps`: the house through `Home3dHouseFacade`, the
  *   yard's pieces through the room's own layout and builders, laid at
  *   `yardOrigin` on the flat yard square, the ground pickups of the plot's
- *   frame, and the road sign as a card. Each has a model slot, asked of
- *   the scene's `PmdModelLibrary`; while a slot is a placeholder the
+ *   frame, and the road sign as the slot signs' crossroads model. Each
+ *   has a model slot, asked of the scene's `PmdModelLibrary`; while a slot is a placeholder the
  *   library makes no request and the drawing above is what stands.
  * - **Furniture lights.** `Camp3dLights`: each yard piece whose row has
  *   `emissive` lights the camp as the night comes, a fixed pool of point

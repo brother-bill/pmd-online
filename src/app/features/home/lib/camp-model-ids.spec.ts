@@ -40,6 +40,14 @@ describe('camp3dPrefetchModelIds', () => {
         expect(camp3dPrefetchModelIds({ house: null, yard: null, lotSigns: [] })).toEqual([]);
         expect(CAMP_3D_LOT_SIGN_MODEL).toBe('sign_crossroads');
     });
+
+    it('adds the same model for the road sign alone: every signpost on the camp is the crossroads model', () => {
+        const sign = { x: 340, y: 344 };
+        expect(camp3dPrefetchModelIds({ house: null, yard: null, sign })).toEqual([CAMP_3D_LOT_SIGN_MODEL]);
+        expect(camp3dPrefetchModelIds({ house: null, yard: null, sign, lotSigns: [{ slot: 0, x: 60, y: 200, label: 'For sale: plot 1' }] }))
+            .toEqual([CAMP_3D_LOT_SIGN_MODEL]);
+        expect(camp3dPrefetchModelIds({ house: null, yard: null, sign: null })).toEqual([]);
+    });
 });
 
 /**

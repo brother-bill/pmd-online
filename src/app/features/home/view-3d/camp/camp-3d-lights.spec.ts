@@ -190,6 +190,26 @@ describe('Camp3dLights — a burning piece gives its light once', () => {
 });
 
 describe('Camp3dLights — the glow tiers', () => {
+    it('lays a ROUND pool, never a square: the alpha map\'s green, the channel three reads, is clear along every edge', () => {
+        // Operator screenshots 2026-11-19: the Forest campfire's glow on the
+        // software preset drew as a straight-edged gold quad over the yard,
+        // its falloff written into alpha alone while three reads green.
+        const lights = new Camp3dLights();
+        lights.applyGraphics(GRAPHICS.presets.software);
+        lights.setSources([lamp('campfire', 0, { fire: true })]);
+        lights.setTime(campTimeBlend('golden'));
+        lights.step(0, true, { x: 0, z: 0 });
+        expect(lights.state()).toMatchObject({ mode: 'glow', glows: 1 });
+        const map = (lights.glowMesh.material as THREE.MeshBasicMaterial).alphaMap as THREE.DataTexture;
+        const { data, width, height } = map.image as { data: Uint8Array; width: number; height: number };
+        const green = (x: number, y: number) => data[(y * width + x) * 4 + 1];
+        for (let i = 0; i < width; i++) {
+            for (const [x, y] of [[i, 0], [i, height - 1], [0, i], [width - 1, i]]) expect(green(x, y), `${x},${y}`).toBe(0);
+        }
+        expect(green(width / 2, height / 2)).toBeGreaterThan(200);
+        lights.dispose();
+    });
+
     it('lays one ground pool a piece, on that piece\'s own ground, in ONE instanced draw', () => {
         const lights = new Camp3dLights();
         lights.applyGraphics(graphicsPreset('low'));

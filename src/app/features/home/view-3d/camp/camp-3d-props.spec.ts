@@ -379,6 +379,7 @@ describe('Camp3dProps', () => {
         });
 
         describe('as the crossroads sign model', () => {
+            // The slots alone: the road sign stands as the same model, and has its own spec below.
             /** Every slot sign's model standing under the props' group, by slot. */
             const signModels = (props: Camp3dProps) => new Map(props.modelObjects()
                 .filter(model => model.userData['model'] === CAMP_3D_LOT_SIGN_MODEL && isUnder(model, props.group))
@@ -391,7 +392,7 @@ describe('Camp3dProps', () => {
             it('stands each slot as the model, feet on the sign\'s point, as tall as the card, and draws no card', async () => {
                 const field = campTestField();
                 const models = modelSource({ [CAMP_3D_LOT_SIGN_MODEL]: () => fakeModel(2) });
-                const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS }), field, textures(), { sheets, gardenDay: DAY, defs, models });
+                const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS, sign: null }), field, textures(), { sheets, gardenDay: DAY, defs, models });
                 await props.settled();
                 expect(models.asked.filter(id => id === CAMP_3D_LOT_SIGN_MODEL)).toHaveLength(3);
                 // No card for any slot, standing or not: the model took its place.
@@ -414,7 +415,7 @@ describe('Camp3dProps', () => {
                     expect(props.blobs().some(blob => Math.abs(blob.x - card.x) < 1e-6 && Math.abs(blob.z - card.z) < 1e-6)).toBe(true);
                 }
                 // The two standing models are drawn; the third waits on its post.
-                expect(props.counts()).toMatchObject({ lotSigns: 2, models: 2, modelMeshes: 4, shadows: 5 });
+                expect(props.counts()).toMatchObject({ lotSigns: 2, models: 2, modelMeshes: 4, shadows: 4 });
                 // A model faces the camp's front and never turns to the view as a card does.
                 const turned = standing.get(0)!.rotation.y;
                 props.faceView(0.7);
@@ -467,7 +468,7 @@ describe('Camp3dProps', () => {
                 let answer!: (model: THREE.Object3D | null) => void;
                 const asked = new Promise<THREE.Object3D | null>(resolve => { answer = resolve; });
                 const models: Camp3dModelSource = { load: async (_id, placeholder) => (await asked) ?? placeholder };
-                const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+                const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS, sign: null }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
                 await settle();
                 expect(lotSign(props, 0)).toBeUndefined();
                 expect(props.standingLotSigns()).toEqual([0, 2]);
@@ -485,7 +486,7 @@ describe('Camp3dProps', () => {
 
             it('stands the card when the download fails', async () => {
                 const models: Camp3dModelSource = { load: () => Promise.reject(new Error('503')) };
-                const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+                const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS, sign: null }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
                 await props.settled();
                 expect(props.standingLotSigns()).toEqual([0, 2]);
                 expect(lotSign(props, 0)).toBeDefined();
@@ -496,14 +497,14 @@ describe('Camp3dProps', () => {
 
             it('takes a sold slot\'s model down with its blob, and stands it again when the road shows it', async () => {
                 const models = modelSource({ [CAMP_3D_LOT_SIGN_MODEL]: () => fakeModel(1) });
-                const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+                const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS, sign: null }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
                 await props.settled();
                 const sold = signModels(props).get(0)!;
                 props.syncLotSigns([2]);
                 expect(props.standingLotSigns()).toEqual([2]);
                 expect(isUnder(sold, props.group)).toBe(false);
                 expect([...signModels(props).keys()]).toEqual([2]);
-                expect(props.counts()).toMatchObject({ lotSigns: 1, models: 1, shadows: 4 });
+                expect(props.counts()).toMatchObject({ lotSigns: 1, models: 1, shadows: 3 });
                 // Back on the road: the same model, never its card.
                 props.syncLotSigns([0, 2]);
                 expect(signModels(props).get(0)).toBe(sold);
@@ -513,7 +514,7 @@ describe('Camp3dProps', () => {
 
             it('swaps each sign for its new tier on a reload, on its own post', async () => {
                 const models = modelSource({ [CAMP_3D_LOT_SIGN_MODEL]: () => fakeModel(1) });
-                const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+                const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS, sign: null }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
                 await props.settled();
                 const before = signModels(props).get(2)!;
                 const post = before.parent;
@@ -530,7 +531,7 @@ describe('Camp3dProps', () => {
 
             it('takes every sign model out on dispose, standing or down, and leaves its geometry to the library', async () => {
                 const models = modelSource({ [CAMP_3D_LOT_SIGN_MODEL]: () => fakeModel(1) });
-                const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+                const props = new Camp3dProps(facts({ lotSigns: LOT_SIGNS, sign: null }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
                 await props.settled();
                 expect(models.made).toHaveLength(3);
                 const spies = models.made.flatMap(model => {
@@ -544,6 +545,89 @@ describe('Camp3dProps', () => {
                 for (const model of models.made) expect(model.parent).toBeNull();
                 for (const spy of spies) expect(spy).not.toHaveBeenCalled();
             });
+        });
+    });
+
+    /**
+     * The road sign (operator screenshots 2026-11-19: it stood as the last
+     * flat signpost, between the plot 2 and plot 1 signs, after #1562 stood
+     * every slot's as the model): the crossroads model too, by the slot
+     * signs' rule, its card the placeholder.
+     */
+    describe('the road sign, as the crossroads sign model', () => {
+        const roadSignModel = (props: Camp3dProps) => props.modelObjects()
+            .find(model => model.userData['model'] === CAMP_3D_LOT_SIGN_MODEL && model.userData['lotSign'] === undefined);
+
+        it('stands as the model, feet on its point, as tall as its card, and draws no card', async () => {
+            const field = campTestField();
+            const models = modelSource({ [CAMP_3D_LOT_SIGN_MODEL]: () => fakeModel(2) });
+            const props = new Camp3dProps(facts({ yard: null, house: null }), field, textures(), { sheets, gardenDay: DAY, defs, models });
+            await props.settled();
+            expect(models.asked).toEqual([CAMP_3D_LOT_SIGN_MODEL]);
+            expect(props.group.getObjectByName('camp-3d-sign')).toBeUndefined();
+            expect(props.cardMeshes()).toEqual([]);
+            const model = roadSignModel(props)!;
+            expect(model.parent).toBe(props.group);
+            const card = camp3dSignCard(facts().sign!, field);
+            const box = new THREE.Box3().setFromObject(model);
+            expect(box.max.y - box.min.y).toBeCloseTo(card.h, 9);
+            expect(box.min.y).toBeCloseTo(card.y, 9);
+            const center = box.getCenter(new THREE.Vector3());
+            expect(center.x).toBeCloseTo(card.x, 9);
+            expect(center.z).toBeCloseTo(card.z, 9);
+            // Its blob stays on its feet, and it never turns to the view as the card did.
+            expect(props.blobs().some(blob => Math.abs(blob.x - card.x) < 1e-6 && Math.abs(blob.z - card.z) < 1e-6)).toBe(true);
+            const turned = model.rotation.y;
+            props.faceView(0.7);
+            expect(model.rotation.y).toBe(turned);
+            expect(props.counts()).toMatchObject({ sign: true, signLit: true, models: 1, modelMeshes: 2, shadows: 1 });
+            props.dispose();
+        });
+
+        it('is the same model as the slot signs beside it: every signpost on the camp is one', async () => {
+            const models = modelSource({ [CAMP_3D_LOT_SIGN_MODEL]: () => fakeModel(1) });
+            const lotSigns = [{ slot: 0, x: 60, y: 200, label: 'For sale: plot 1' }, { slot: 1, x: 100, y: 200, label: 'For sale: plot 2' }];
+            const props = new Camp3dProps(facts({ yard: null, house: null, lotSigns }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+            await props.settled();
+            const signs = props.modelObjects().filter(model => model.userData['model'] === CAMP_3D_LOT_SIGN_MODEL);
+            expect(signs).toHaveLength(3);
+            // No flat signpost is left on the camp.
+            expect(props.cardMeshes()).toEqual([]);
+            props.dispose();
+        });
+
+        it('holds the card out while the model is asked for, and stands it on a miss or a failed download', async () => {
+            let answer!: (model: THREE.Object3D | null) => void;
+            const asked = new Promise<THREE.Object3D | null>(resolve => { answer = resolve; });
+            const slow: Camp3dModelSource = { load: async (_id, placeholder) => (await asked) ?? placeholder };
+            const props = new Camp3dProps(facts({ yard: null, house: null }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models: slow });
+            await settle();
+            expect(props.group.getObjectByName('camp-3d-sign')).toBeUndefined();
+            answer(null);
+            await props.settled();
+            expect(props.group.getObjectByName('camp-3d-sign')!.parent).toBe(props.group);
+            expect(props.modelObjects()).toEqual([]);
+            props.dispose();
+
+            const failing: Camp3dModelSource = { load: () => Promise.reject(new Error('503')) };
+            const failed = new Camp3dProps(facts({ yard: null, house: null }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models: failing });
+            await failed.settled();
+            expect(failed.group.getObjectByName('camp-3d-sign')!.parent).toBe(failed.group);
+            expect(failed.counts()).toMatchObject({ sign: true, models: 0 });
+            failed.dispose();
+        });
+
+        it('swaps for its new tier on a reload', async () => {
+            const models = modelSource({ [CAMP_3D_LOT_SIGN_MODEL]: () => fakeModel(1) });
+            const props = new Camp3dProps(facts({ yard: null, house: null }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+            await props.settled();
+            const before = roadSignModel(props)!;
+            await props.reloadModels();
+            const after = roadSignModel(props)!;
+            expect(after).not.toBe(before);
+            expect(after.parent).toBe(props.group);
+            expect(before.parent).toBeNull();
+            props.dispose();
         });
     });
 
@@ -694,7 +778,7 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
         props.syncPickups(PICKUPS);
         await settle();
         expect([...models.asked].sort()).toEqual([
-            'bench', 'crop_reviver_seed', 'flower_sprout', 'house_house', 'pickup_twigs', 'pickup_wood',
+            'bench', 'crop_reviver_seed', 'flower_sprout', 'house_house', 'pickup_twigs', 'pickup_wood', CAMP_3D_LOT_SIGN_MODEL,
         ]);
         expect(props.counts()).toMatchObject({ pieces: 5, house: true, pickups: 2, models: 0, modelMeshes: 0 });
         expect(props.modelObjects()).toEqual([]);
@@ -1001,6 +1085,7 @@ describe('a themed owner\'s house in the 3D camp', () => {
     /** The hero house wanted, the plain house drawn: its sheets are not up yet. */
     const standIn = { structure: 'house' as const, intended: 'h1s10' as const, sheet: 'House_Plain', w: 96, h: 112, door: { x: 144, y: 136 } };
 
+    // The house alone (no road sign, which asks for its own model): the house's chain is the subject.
     it('stands house_h1sNN once it ships, the facade never seen meanwhile, and the night sheet gone with it', async () => {
         let release!: (model: THREE.Object3D) => void;
         const asked: string[] = [];
@@ -1010,7 +1095,7 @@ describe('a themed owner\'s house in the 3D camp', () => {
                 return id === 'house_h1s10' ? new Promise(resolve => (release = resolve)) : Promise.resolve(placeholder);
             },
         };
-        const props = new Camp3dProps(facts({ yard: null, house: drawn }), campTestField(), textures(), { sheets: heroSheets, defs, models });
+        const props = new Camp3dProps(facts({ yard: null, sign: null, house: drawn }), campTestField(), textures(), { sheets: heroSheets, defs, models });
         await settle();
         // The authored facade (day and night sheets) is built, and held out of the scene.
         expect(props.houseLook()).not.toBeNull();
@@ -1031,7 +1116,7 @@ describe('a themed owner\'s house in the 3D camp', () => {
 
     it('a placeholder row stands the hero sheet on its plane, as before the slot had a model', async () => {
         const models = modelSource();
-        const props = new Camp3dProps(facts({ yard: null, house: drawn }), campTestField(), textures(), { sheets: heroSheets, defs, models });
+        const props = new Camp3dProps(facts({ yard: null, sign: null, house: drawn }), campTestField(), textures(), { sheets: heroSheets, defs, models });
         await props.settled();
         expect(models.asked).toEqual(['house_h1s10']);
         const house = props.group.getObjectByName('camp-3d-house')!;
@@ -1043,7 +1128,7 @@ describe('a themed owner\'s house in the 3D camp', () => {
 
     it('with the hero sheets not up, asks the hero model first and the plain house\'s after it', async () => {
         const plainOnly = modelSource({ house_house: () => fakeModel(2) });
-        const plain = new Camp3dProps(facts({ yard: null, house: standIn }), campTestField(), textures(), { sheets, defs, models: plainOnly });
+        const plain = new Camp3dProps(facts({ yard: null, sign: null, house: standIn }), campTestField(), textures(), { sheets, defs, models: plainOnly });
         await plain.settled();
         expect(plainOnly.asked).toEqual(['house_h1s10', 'house_house']);
         expect(plain.group.getObjectByName('camp-3d-house')).toBe(plainOnly.made[0]);
@@ -1051,7 +1136,7 @@ describe('a themed owner\'s house in the 3D camp', () => {
         plain.dispose();
 
         const both = modelSource({ house_h1s10: () => fakeModel(1), house_house: () => fakeModel(2) });
-        const hero = new Camp3dProps(facts({ yard: null, house: standIn }), campTestField(), textures(), { sheets, defs, models: both });
+        const hero = new Camp3dProps(facts({ yard: null, sign: null, house: standIn }), campTestField(), textures(), { sheets, defs, models: both });
         await hero.settled();
         expect(both.asked).toEqual(['house_h1s10']);
         expect(hero.group.getObjectByName('camp-3d-house')!.userData['model']).toBe('house_h1s10');
@@ -1074,14 +1159,14 @@ describe('a themed owner\'s house in the 3D camp', () => {
         };
         const plainModel = fakeModel(2);
         const first = failingHero(() => plainModel);
-        const props = new Camp3dProps(facts({ yard: null, house: standIn }), campTestField(), textures(), { sheets, defs, models: first });
+        const props = new Camp3dProps(facts({ yard: null, sign: null, house: standIn }), campTestField(), textures(), { sheets, defs, models: first });
         await props.settled();
         expect(first.asked).toEqual(['house_h1s10', 'house_house']);
         expect(props.group.getObjectByName('camp-3d-house')).toBe(plainModel);
         props.dispose();
 
         const none = failingHero(null);
-        const bare = new Camp3dProps(facts({ yard: null, house: standIn }), campTestField(), textures(), { sheets, defs, models: none });
+        const bare = new Camp3dProps(facts({ yard: null, sign: null, house: standIn }), campTestField(), textures(), { sheets, defs, models: none });
         await bare.settled();
         const house = bare.group.getObjectByName('camp-3d-house') as THREE.Mesh;
         expect(house.parent).toBe(bare.group);
@@ -1092,7 +1177,7 @@ describe('a themed owner\'s house in the 3D camp', () => {
 
     it('a reload asks the same chain again and swaps the hero model for its new tier', async () => {
         const models = modelSource({ house_h1s10: () => fakeModel(1) });
-        const props = new Camp3dProps(facts({ yard: null, house: standIn }), campTestField(), textures(), { sheets, defs, models });
+        const props = new Camp3dProps(facts({ yard: null, sign: null, house: standIn }), campTestField(), textures(), { sheets, defs, models });
         await props.settled();
         const before = props.group.getObjectByName('camp-3d-house')!;
         await props.reloadModels();
