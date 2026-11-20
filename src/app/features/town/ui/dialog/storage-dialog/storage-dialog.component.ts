@@ -37,6 +37,8 @@ import { describeItem } from '../../../../../shared/config/item-registry';
 import { rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
+import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
 import {
     bagRoomFor,
     clampQty,
@@ -220,6 +222,24 @@ interface StorageCell {
  * card has no room for, and is still what a TAP opens
  * (`PmdHoverDetailDirective`, "Its actions").
  *
+ * ## …of item tiles, the Kecleon counter's (owner, 2026-11-20)
+ *
+ * > "kangaskhan storage UI should be similar to the kecleon shop. having the
+ * > name next to the icon and quantity is helpful without having to click on
+ * > individual items. Also the icons are too large in current kangaskhan
+ * > storage [...] we should make these types of lists consistent."
+ *
+ * The cells were bare icons that grew to share the row out, so a wide
+ * dialog drew them several times the shop's size, with the name one press
+ * away. A cell is now `PmdItemTileComponent`, the same tile as the shop's:
+ * the art in a 32px box, the name beside it, the count as the badge on the
+ * art and, under the name, what the count does not say (slots, locked,
+ * stuck, on loan). `PmdItemTileFitDirective` sizes the tiles off the grid's
+ * box, and the grid still pages them. Fewer piles fit on a page than bare
+ * icons did; reading them without pressing each one is what the owner
+ * traded that for. The info line, the hover card and the action panel are
+ * unchanged, and so are the moves.
+ *
  * ## The home chest (doc 58 §3.2)
  *
  * The same dialog, opened with `{ scope: 'home' }` from a chest at home. It
@@ -246,6 +266,8 @@ interface StorageCell {
         PmdHoverDetailDirective,
         TravellingPokemonPaneComponent,
         ItemIconComponent,
+        PmdItemTileComponent,
+        PmdItemTileFitDirective,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
@@ -351,6 +373,7 @@ interface StorageCell {
                     colWrap="continuous"
                     #grid="appPmdIconGrid"
                     [appPmdIconGrid]="cells()"
+                    [appPmdItemTileFit]="cells().length"
                     [appPmdHoverDetail]="hoverDetail()"
                     [hoverDetailDisabled]="panelCell() !== null"
                     [ariaLabel]="t(tab === 'bag' ? 'story.storage.bag' : 'story.storage.vault')">
@@ -359,31 +382,33 @@ interface StorageCell {
                         @for (slot of row.cells; track slot.item.itemId + slot.item.locked) {
                         @let item = slot.item;
                         <span class="cell" ngGridCell [colIndex]="slot.column">
+                            <!-- The one item row every item list shares
+                                 (appPmdItemTile, owner 2026-11-20: "similar
+                                 to the kecleon shop"): the art at the shop's
+                                 size, the name beside it, the count as the
+                                 badge on the art and, under the name, what
+                                 the count does not say (slots, locked,
+                                 stuck, on loan). The lock marker and the
+                                 word, in the label; never colour alone
+                                 (WCAG 1.4.1). -->
                             <button
                                 type="button"
                                 class="icon"
-                                [class.pmd-cursor-active]="slot.active"
-                                [class.lockedcell]="item.locked"
+                                appPmdItemTile
+                                [name]="item.name"
+                                [iconId]="hasIcon(item.itemId) ? item.itemId : null"
+                                [glyph]="hasIcon(item.itemId) ? null : '?'"
+                                [qty]="item.qty"
+                                [detail]="tileNote(item)"
+                                [mark]="item.locked || item.stickyQty > 0 ? '🔒' : ''"
+                                [tone]="item.locked ? 'locked' : 'plain'"
+                                [active]="slot.active"
                                 ngGridCellWidget
                                 [attr.aria-label]="cellLabel(item)"
+                                (iconFailed)="iconFailed($event)"
                                 (pointerenter)="hoverCell($event, grid, slot.index)"
                                 (focus)="point(slot.index)"
-                                (click)="openPanel(item, slot.index)">
-                                @if (hasIcon(item.itemId)) {
-                                <app-item-icon
-                                    class="art"
-                                    [itemId]="item.itemId"
-                                    (failed)="iconFailed(item.itemId)" />
-                                } @else {
-                                <span class="art placeholder" aria-hidden="true">?</span>
-                                }
-                                <span class="qty" aria-hidden="true">{{ item.qty }}</span>
-                                <!-- Marker AND the word, in the label; never
-                                     colour alone (WCAG 1.4.1). -->
-                                @if (item.locked || item.stickyQty > 0) {
-                                <span class="mark" aria-hidden="true">🔒</span>
-                                }
-                            </button>
+                                (click)="openPanel(item, slot.index)"></button>
                         </span>
                         }
                     </li>
@@ -531,10 +556,9 @@ interface StorageCell {
     `,
     styles: [
         `
-            /* One cell size for the dialog, so the arithmetic here and the
-               directive's measurement cannot drift apart. */
+            /* The gap between tiles, the one the tile fit counts with as
+               its upper bound (item-tile-fit.ts). */
             app-pmd-dialog-frame {
-                --pmd-icon-cell: var(--ui-icon-grid-min, 44px);
                 --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
@@ -635,34 +659,27 @@ interface StorageCell {
                 margin-inline-start: var(--pmd-icon-inset, 0);
             }
 
-            /* A box the grid sizes: counted off its minimum, then grown to
-               share the row out (appPmdIconGrid's markup contract). */
+            /* The grid's cell is only the tile's wrapper: the tile
+               (appPmdItemTile) is a FIXED box the fit directive sizes, and
+               the icon grid counts its columns off the drawn cell. So no
+               min-width here, which the grid would read as a cell that
+               fills (the old icons grew to fill the row, which is what made
+               them too large beside the shop's, owner 2026-11-20). */
             .cell {
                 display: block;
                 flex: 0 0 auto;
                 box-sizing: border-box;
-                /* At least the minimum, and the row shared out once measured
-                   (--pmd-icon-fill, appPmdIconGrid): the column count is taken
-                   off min-width, so the filled width cannot feed back into it. */
-                min-width: var(--pmd-icon-cell);
-                width: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                height: var(--pmd-icon-fill, var(--pmd-icon-cell));
                 /* Stated, and it has to be: a gridcell carries tabindex="-1",
                    which styles.scss's zero-specificity ring-clearance floor
-                   matches — 6px of padding inside a fixed 44px box, twice
-                   over (cell and button), would leave 14px of art. The cell
-                   never takes the ring itself while it holds a widget (it
-                   delegates its tab stop), so the clearance belongs to the
-                   button inside it, which takes the floor untouched. */
+                   matches. The cell never takes the ring itself while it
+                   holds a widget (it delegates its tab stop), so the
+                   clearance belongs to the button inside it. */
                 padding: 0;
             }
 
             /* …except the EMPTY cell, which holds no widget and therefore IS
                the focus target. It keeps the floor. */
             .cell.empty {
-                width: auto;
-                min-width: 0;
-                height: auto;
                 flex: 1 1 auto;
                 padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
@@ -670,83 +687,10 @@ interface StorageCell {
                 line-height: 1.2;
             }
 
-            /* 40 authored px against WCAG 2.2 AA's 24 CSS-px minimum (2.5.8);
-               a CDK pane's zoom only enlarges it from there. */
-            .icon {
-                position: relative;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                box-sizing: border-box;
-                width: 100%;
-                height: 100%;
-                /* No padding of its own: styles.scss's --lib-game-ring-clearance
-                   floor is the one that applies, so the inset focus ring has
-                   the band it needs and the audit has nothing to argue with. */
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: var(--ui-radius-sm);
-                color: inherit;
-                font: inherit;
-                cursor: pointer;
-                image-rendering: pixelated;
-            }
-
-            .icon:hover {
-                background: rgba(255, 255, 255, 0.18);
-            }
-
-            .icon.lockedcell {
-                border-color: rgba(255, 215, 0, 0.45);
-                background: rgba(255, 215, 0, 0.08);
-            }
-
-            /* The cursor cell, so the window's position is visible at a
-               glance — alongside the focus ring, never instead of it. */
-            .icon.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.22);
-                border-color: rgba(128, 216, 255, 0.65);
-            }
-
+            /* The action panel's thumbnail. */
             .art {
                 width: 100%;
                 height: 100%;
-                object-fit: contain;
-            }
-
-            .art.placeholder {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                opacity: 0.45;
-                font-size: calc(14px * var(--ui-font-scale, 1));
-                line-height: 1;
-            }
-
-            /* The count rides the icon rather than taking a line: it is the
-               one number a player reads off a bag at a glance, and the name,
-               the slot cost and the description are one focus away. */
-            .qty {
-                position: absolute;
-                right: 1px;
-                bottom: 0;
-                padding: 0 1px;
-                background: rgba(0, 0, 0, 0.65);
-                border-radius: calc(2px * var(--ui-chrome, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
-                line-height: 1.1;
-                color: #ffe082;
-            }
-
-            /* line-height 1 against its own size, not UI_FONT_LINE_HEIGHT:
-               🔒 is a glyph Pokemon-MD does not have and the game font's
-               0.625 box would collapse the fallback face that renders it. */
-            .mark {
-                position: absolute;
-                left: 0;
-                top: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
-                line-height: 1;
             }
 
             .usage {
@@ -1371,7 +1315,20 @@ export class StorageDialogComponent {
 
     /** Everything the icon cannot show, for the label and the panel. */
     protected cellDetail(cell: StorageCell): string {
-        const parts = [`×${cell.qty}`];
+        return [`×${cell.qty}`, ...this.cellNotes(cell)].join(' · ');
+    }
+
+    /**
+     * The tile's line under the name: what its count badge does not say.
+     * Empty for a plain pile, which is most of them.
+     */
+    protected tileNote(cell: StorageCell): string {
+        return this.cellNotes(cell).join(' · ');
+    }
+
+    /** The slot cost, the lock, the stuck copies and the loans, in words. */
+    private cellNotes(cell: StorageCell): string[] {
+        const parts: string[] = [];
         if (cell.stacks > 1) parts.push(this.t('story.storage.slots', { count: cell.stacks }));
         if (cell.locked) parts.push(this.t('story.storage.locked'));
         if (cell.stickyQty > 0) {
@@ -1387,7 +1344,7 @@ export class StorageDialogComponent {
                 parts.push(this.t('story.storage.on-loan', { count: loan.count, team: loan.name }));
             }
         }
-        return parts.join(' · ');
+        return parts;
     }
 
     /** The whole cell in words — what a screen reader hears on focus. */

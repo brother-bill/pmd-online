@@ -198,6 +198,42 @@ describe('StorageDialogComponent', () => {
         expect(el.querySelector('.info')!.textContent).toContain('oran-berry');
     });
 
+    /**
+     * Owner, 2026-11-20: "kangaskhan storage UI should be similar to the
+     * kecleon shop. having the name next to the icon and quantity is helpful
+     * without having to click on individual items." Every cell is the
+     * shop's own item tile: the icon, the name beside it, the count as the
+     * badge on the art, in a grid the tile fit sizes.
+     */
+    it('draws every pile as the Kecleon counter\'s tile: icon, name beside it, count', async () => {
+        const el = await render();
+        const grid = el.querySelector<HTMLElement>('.grid')!;
+        expect(grid.classList.contains('pmd-item-tiles')).toBe(true);
+        const tiles = cells(el).map(c => c.querySelector<HTMLButtonElement>('button')!);
+        expect(tiles).toHaveLength(BAG.length);
+        for (const [i, row] of BAG.entries()) {
+            const tile = tiles[i];
+            expect(tile.classList.contains('pmd-item-tile')).toBe(true);
+            // The fixture's ids are not in ITEM_REGISTRY, so the name is the id.
+            expect(tile.querySelector('.name')!.textContent!.trim()).toBe(row.itemId);
+            expect(tile.querySelector('.qty')!.textContent!.trim()).toBe(`×${row.qty}`);
+            // The words are drawn, and the label says them for AT.
+            expect(tile.querySelector('.text')!.getAttribute('aria-hidden')).toBe('true');
+            expect(tile.getAttribute('aria-label')).toContain(row.itemId);
+        }
+        // Under the name: what the badge does not say. Twelve unknown-id
+        // berries cost more than one bag slot; the apples are all stuck.
+        expect(tiles[0].querySelector('.detail')!.textContent).toContain('story.storage.slots');
+        expect(tiles[0].querySelector('.detail')!.textContent).not.toContain('×12');
+        expect(tiles[1].querySelector('.detail')!.textContent).toContain('story.bag.sticky.marker');
+
+        // The vault's piles are the same tile, with the same count badge.
+        await openSide(el, 'vault');
+        const vault = cells(el).map(c => c.querySelector<HTMLButtonElement>('button')!);
+        expect(vault[0].querySelector('.name')!.textContent!.trim()).toBe('oran-berry');
+        expect(vault[0].querySelector('.qty')!.textContent!.trim()).toBe('×40');
+    });
+
     it('says where a piece on loan stands: "on loan at <host>" (doc 22 §6.4)', async () => {
         // A piece on a friend's plot never left the pile (placing on a deed
         // moves nothing), so the count includes it and the words say where.
@@ -592,11 +628,13 @@ describe('StorageDialogComponent', () => {
         await openSide(el, 'vault');
         const all = cells(el);
         const locked = all[all.length - 1].querySelector<HTMLButtonElement>('button')!;
-        expect(locked.classList.contains('lockedcell')).toBe(true);
+        expect(locked.classList.contains('locked')).toBe(true);
         expect(locked.getAttribute('aria-label')).toContain('story.storage.locked');
         expect(locked.querySelector('.mark')).not.toBeNull();
+        // The tile says it in words too, under the name.
+        expect(locked.querySelector('.detail')!.textContent).toContain('story.storage.locked');
         // …and it is the LAST cell, so the stored items keep their positions.
-        expect(all.filter(c => c.querySelector('.lockedcell'))).toHaveLength(1);
+        expect(all.filter(c => c.querySelector('button.locked'))).toHaveLength(1);
     });
 
     /**

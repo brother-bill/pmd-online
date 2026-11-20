@@ -4841,7 +4841,8 @@
                     "put-back": "Put back",
                     "close": "Close",
                     "zoom": "Zoom",
-                    "recentre": "Recenter"
+                    "recentre": "Recenter",
+                    "turn": "Turn"
                 },
                 "view-3d-off": {
                     "no-webgl": "The 3D view needs WebGL 2, which this device does not offer."
@@ -9189,6 +9190,7 @@
             "title": "Controls",
             "hint": "Choose Change on an action, then press the key or controller button you want for it. Escape or B cancels.",
             "sharedNote": "Also uses {{actions}}, set above.",
+            "sharedNoteBelow": "Also uses {{actions}}, set below.",
             "keyboard": "Keyboard: {{keys}}",
             "controller": "Controller: {{buttons}}",
             "none": "none",
@@ -9352,6 +9354,7 @@
             "intro": {
                 "homeTouch": "On a touch screen, tap a square to move the cursor there, then use the editor's named buttons.",
                 "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place (with Free placement on, hold the piece and drag it, and it goes down where you let go), drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too.",
+                "home3dCampTurn": "When the yard is drawn on the 3D camp, the camera turns there as it does on the camp: with the camp camera's turns, set below, or the camera buttons at the top left.",
                 "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recenter the camera too."
             }
         },
