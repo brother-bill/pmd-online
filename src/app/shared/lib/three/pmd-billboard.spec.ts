@@ -10,25 +10,25 @@ import type { PmdAnimationSheet, PmdSpriteSheet } from './pmd-sprite-sheets';
 /**
  * The billboard in plain three (no WebGL: nothing here renders). The doc's
  * promise (§5.1, D7) is that the sprite is drawn at a WHOLE number of screen
- * pixels per texel wherever the orbit can put the camera — so a camera is
- * put exactly where the lake's orbit puts it, at the clamp's ends and the
- * start pose, and the scale is read back.
+ * pixels per texel wherever the camera can be put — so a camera is put
+ * exactly where the lake's puts it, at the zoom clamp's ends and the start,
+ * at each azimuth stop (and past them), and the scale is read back.
  */
 
 const anchor = new THREE.Vector3(...F.leaderAnchor);
-const pivot = anchor.clone().add(new THREE.Vector3(0, F.orbit.pivotRise, 0));
+const pivot = anchor.clone().add(new THREE.Vector3(0, F.cameraAim.pivotRise, 0));
 
 /** `LakesideScene.placeCamera`, for one pose. */
 function cameraAt(az: number, polar: number, dist: number, aspect = 16 / 9): THREE.PerspectiveCamera {
     const camera = new THREE.PerspectiveCamera(F.cameraFovDeg, aspect, F.cameraNear, F.cameraFar);
     const sp = Math.sin(polar);
     camera.position.set(pivot.x + dist * sp * Math.sin(az), pivot.y + dist * Math.cos(polar), pivot.z + dist * sp * Math.cos(az));
-    camera.position.y = Math.max(camera.position.y, F.orbit.minCameraY);
+    camera.position.y = Math.max(camera.position.y, F.cameraAim.minCameraY);
     const look = new THREE.Vector3(pivot.x - camera.position.x, 0, pivot.z - camera.position.z)
         .normalize()
-        .multiplyScalar(F.orbit.lookAhead)
+        .multiplyScalar(F.cameraAim.lookAhead)
         .add(pivot);
-    look.y += F.orbit.lookRise;
+    look.y += F.cameraAim.lookRise;
     camera.lookAt(look);
     camera.updateMatrixWorld();
     camera.updateProjectionMatrix();
@@ -57,8 +57,9 @@ function fakeSheet(): PmdSpriteSheet {
     return { dexId: '0025', variantId: '0000', animations: new Map([['Idle', idle]]) };
 }
 
-const DISTANCES = [F.orbit.minDistance, F.orbit.startDistance, F.orbit.maxDistance];
-const POLARS = [F.orbit.minPolar, F.orbit.startPolar, F.orbit.maxPolar];
+const DISTANCES = [F.camera.minDistance, F.camera.startDistance, F.camera.maxDistance];
+/** The lake's camera never tilts: its one pitch. */
+const POLARS = [F.camera.pitch];
 /** A 1080p desktop, a capped-DPR phone in portrait (390x844 at 2x), and a small pane. */
 const BUFFER_HEIGHTS = [1080, 1688, 480];
 
@@ -66,7 +67,7 @@ describe('PmdBillboard screen scale (doc 44 §5.1, D7)', () => {
     it('is a whole number of pixels per texel at every doc camera distance, angle and buffer', () => {
         for (const dist of DISTANCES) {
             for (const polar of POLARS) {
-                for (const az of [0, F.orbit.startAzimuth, Math.PI / 2, Math.PI]) {
+                for (const az of [...F.camera.stops, Math.PI / 2, Math.PI]) {
                     const camera = cameraAt(az, polar, dist);
                     for (const height of BUFFER_HEIGHTS) {
                         const scale = billboardTexelScale(camera, anchor, height, F.worldPerTexel);
@@ -80,18 +81,18 @@ describe('PmdBillboard screen scale (doc 44 §5.1, D7)', () => {
 
     it('is 6 px per texel at the start pose on a 1080-px buffer, and steps up as the camera closes in (§5.1)', () => {
         const at = (dist: number) =>
-            billboardTexelScale(cameraAt(F.orbit.startAzimuth, F.orbit.startPolar, dist), anchor, 1080, F.worldPerTexel);
-        expect(at(F.orbit.startDistance)).toBe(6);
-        expect(at(F.orbit.startDistance - 1)).toBe(7);
-        expect(at(F.orbit.startDistance - 2)).toBe(8);
-        expect(at(F.orbit.minDistance)).toBeGreaterThan(at(F.orbit.startDistance));
-        expect(at(F.orbit.maxDistance)).toBeLessThan(at(F.orbit.startDistance));
+            billboardTexelScale(cameraAt(F.camera.startAzimuth, F.camera.pitch, dist), anchor, 1080, F.worldPerTexel);
+        expect(at(F.camera.startDistance)).toBe(6);
+        expect(at(F.camera.startDistance - 1)).toBe(7);
+        expect(at(F.camera.startDistance - 2)).toBe(8);
+        expect(at(F.camera.minDistance)).toBeGreaterThan(at(F.camera.startDistance));
+        expect(at(F.camera.maxDistance)).toBeLessThan(at(F.camera.startDistance));
     });
 
     it('the billboard feeds that same integer to its shader, and shows its back to the start camera', () => {
         const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: -1 } });
         billboard.setAnchor(anchor);
-        const camera = cameraAt(F.orbit.startAzimuth, F.orbit.startPolar, F.orbit.startDistance);
+        const camera = cameraAt(F.camera.startAzimuth, F.camera.pitch, F.camera.startDistance);
         billboard.update(0, {
             camera,
             viewportPx: new THREE.Vector2(1920, 1080),
@@ -108,7 +109,7 @@ describe('PmdBillboard hand anchor (doc 44 §5.4)', () => {
     it('unprojects the marked hand onto the feet plane, beside the anchor and above it', () => {
         const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: -1 } });
         billboard.setAnchor(anchor);
-        const camera = cameraAt(F.orbit.startAzimuth, F.orbit.startPolar, F.orbit.startDistance);
+        const camera = cameraAt(F.camera.startAzimuth, F.camera.pitch, F.camera.startDistance);
         const view = { camera, viewportPx: new THREE.Vector2(1920, 1080), tint: new THREE.Color(), worldPerTexel: F.worldPerTexel };
         billboard.update(0, view);
         const hand = billboard.handWorld(camera, new THREE.Vector3());
@@ -143,7 +144,7 @@ describe('PmdBillboard hand anchor (doc 44 §5.4)', () => {
         const bare: PmdSpriteSheet = { ...sheet, animations: new Map([['Idle', { ...idle, offsets: undefined }]]) };
         const billboard = new PmdBillboard(bare, { facing: { x: 0, z: -1 } });
         billboard.setAnchor(anchor);
-        const camera = cameraAt(0, F.orbit.startPolar, F.orbit.startDistance);
+        const camera = cameraAt(0, F.camera.pitch, F.camera.startDistance);
         billboard.update(0, { camera, viewportPx: new THREE.Vector2(800, 600), tint: new THREE.Color(), worldPerTexel: F.worldPerTexel });
         expect(billboard.handWorld(camera, new THREE.Vector3())).toBeNull();
     });
@@ -191,7 +192,7 @@ describe('PmdBillboard playback speed (doc 77 §6: the run)', () => {
         billboard.play('Idle', 100);
         expect(billboard.animationMs(400)).toBe(300);
         // Frames of 30 ticks (500 ms): 300 ms in is still the first.
-        billboard.update(400, view(cameraAt(0, F.orbit.startPolar, F.orbit.startDistance)));
+        billboard.update(400, view(cameraAt(0, F.camera.pitch, F.camera.startDistance)));
         expect(billboard.frameIndex).toBe(0);
     });
 
@@ -201,7 +202,7 @@ describe('PmdBillboard playback speed (doc 77 §6: the run)', () => {
         billboard.setSpeed(2, 0);
         expect(billboard.animationMs(300)).toBe(600);
         // Frames of 30 ticks (500 ms): 300 ms on the clock is 600 ms of animation, the second frame.
-        billboard.update(300, view(cameraAt(0, F.orbit.startPolar, F.orbit.startDistance)));
+        billboard.update(300, view(cameraAt(0, F.camera.pitch, F.camera.startDistance)));
         expect(billboard.frameIndex).toBe(1);
         billboard.play('Idle', 100);
         expect(billboard.playbackSpeed).toBe(2);
@@ -223,7 +224,7 @@ describe('PmdBillboard playback speed (doc 77 §6: the run)', () => {
         const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: 1 } });
         billboard.play('Idle', 0);
         billboard.setSpeed(3, 0);
-        billboard.update(0, view(cameraAt(0, F.orbit.startPolar, F.orbit.startDistance)));
+        billboard.update(0, view(cameraAt(0, F.camera.pitch, F.camera.startDistance)));
         expect(billboard.frameIndex).toBe(0);
         expect(billboard.animationMs(0)).toBe(0);
     });

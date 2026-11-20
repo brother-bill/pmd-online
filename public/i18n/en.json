@@ -5834,14 +5834,10 @@
                         "dusk": "A wooden jetty running out over a lake at dusk, the sun setting beyond the far bank and the water turned to copper.",
                         "night": "A wooden jetty running out over a lake at night, under the moon and stars."
                     },
-                    "recentre": "Recenter",
                     "controls": {
-                        "keyboard": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: arrows or WASD turn it, Q and E zoom, and R recenters. You can also drag with the mouse and scroll to zoom.",
-                        "gamepad": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: either stick turns it, LT and RT zoom, and R3 recenters.",
-                        "touch": "Tap Cast to throw your line, then tap the button again the moment the bobber dips to hook the fish. Then HOLD the button (or anywhere on the lake) to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: drag the lake to turn it and pinch to zoom.",
-                        "button": "Controls",
-                        "title": "Controls",
-                        "close": "Close"
+                        "keyboard": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: {{turnLeft}} and {{turnRight}} turn it, {{zoomIn}} and {{zoomOut}} zoom, and {{recentre}} recenters. You can also scroll to zoom.",
+                        "gamepad": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: {{turnLeft}} and {{turnRight}} turn it, {{zoomIn}} and {{zoomOut}} zoom, and {{recentre}} recenters.",
+                        "touch": "Tap Cast to throw your line, then tap the button again the moment the bobber dips to hook the fish. Then HOLD the button (or anywhere on the lake) to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: the turn buttons at the top right turn it, and pinch to zoom."
                     },
                     "action": {
                         "cast": "Cast",
@@ -9242,8 +9238,8 @@
                 "colosseumPause": "Colosseum: pause or resume the bout",
                 "colosseumView3d": "Colosseum: 2D or 3D view",
                 "colosseumItem": "Colosseum: use a seed or orb next turn",
-                "campCameraTurnLeft": "3D camp camera: turn left",
-                "campCameraTurnRight": "3D camp camera: turn right"
+                "campCameraTurnLeft": "3D camera: turn left",
+                "campCameraTurnRight": "3D camera: turn right"
             },
             "key": {
                 "arrowUp": "Up Arrow",

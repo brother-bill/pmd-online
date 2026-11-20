@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
+import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { keyEchoTranslation } from '../../../../testing/fakes/translation';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
@@ -317,11 +319,33 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         lake.scene = null;
     });
 
-    it('the Controls panel has no fishing options: one mechanic, no time limit to turn off', () => {
+    it('says its controls as the canvas\'s hidden description, with no Controls panel and no fishing options', () => {
         const { el } = render();
-        const panel = el.querySelector<HTMLElement>('#lake-controls-panel')!;
-        expect(panel.querySelector('input[type="checkbox"]')).toBeNull();
-        expect(panel.querySelector('#lake-controls-hint')).not.toBeNull();
+        const hint = el.querySelector<HTMLElement>('#lake-controls-hint')!;
+        expect(hint.hidden).toBe(true);
+        expect(el.querySelector('canvas')!.getAttribute('aria-describedby')).toBe('lake-controls-hint');
+        expect(el.querySelector('#lake-controls-panel')).toBeNull();
+        expect(el.querySelector('[aria-controls="lake-controls-panel"]')).toBeNull();
+        expect(el.querySelector('input[type="checkbox"]')).toBeNull();
+    });
+
+    it('words the description from the player\'s bindings, on the device in hand', () => {
+        const { el, fixture } = render();
+        const params = vi.spyOn(TestBed.inject(TranslationService), 'instant');
+        // A remap re-words it: the bindings are read live.
+        TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, { keys: ['z'] });
+        fixture.detectChanges();
+        const call = params.mock.calls.filter(([key]) => key === 'story.fishing.ui.lake.controls.keyboard').at(-1);
+        expect(call?.[1]).toEqual({
+            strike: 'story.controls.key.space',
+            turnLeft: 'Z',
+            turnRight: 'story.controls.key.period',
+            zoomIn: '=',
+            zoomOut: '-',
+            recentre: 'C',
+        });
+        expect(el.querySelector('#lake-controls-hint')!.textContent).toContain('story.fishing.ui.lake.controls.keyboard');
+        TestBed.inject(InputBindingsService).reset();
     });
 
     it('a pad A held from the walk-up is not a cast, and an A on another control is not the lake\'s', () => {
@@ -388,37 +412,140 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         expect(fishing.press).toHaveBeenCalledTimes(2);
     });
 
-    it('keeps camera presentation keys and mouse/touch orbit operable', () => {
+    it('is the camp\'s stage-set camera on the lake\'s numbers: a fixed pitch, stops within ±π/4, the leader held', () => {
+        const { fixture } = render();
+        const camera = fixture.componentInstance.camera;
+        expect(camera.goal).toEqual({ az: FISHING_3D.camera.startAzimuth, polar: FISHING_3D.camera.pitch, dist: FISHING_3D.camera.startDistance });
+        expect(FISHING_3D.camera.stops).toContain(FISHING_3D.camera.startAzimuth);
+        for (const stop of FISHING_3D.camera.stops) expect(Math.abs(stop)).toBeLessThanOrEqual(Math.PI / 4);
+        expect([FISHING_3D.camera.minDistance, FISHING_3D.camera.maxDistance]).toEqual([4, 18]);
+        expect(camera.pivot).toEqual({ x: FISHING_3D.leaderAnchor[0], z: FISHING_3D.leaderAnchor[2] });
+        // No follow: the frame hands the camera no target, so the pivot stays on the leader.
+        (fixture.componentInstance as unknown as { frame(dt: number): unknown }).frame(1);
+        expect(camera.pivot).toEqual({ x: FISHING_3D.leaderAnchor[0], z: FISHING_3D.leaderAnchor[2] });
+    });
+
+    it('turns, zooms and recentres on the player\'s camera keys; no drag orbits, the wheel zooms', () => {
         const { el, fixture } = render();
+        const release = TestBed.inject(DialogService).claimInput({ element: el, cancel: () => undefined });
         const camera = fixture.componentInstance.camera;
         const canvas = el.querySelector('canvas')!;
-        canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', bubbles: true, cancelable: true }));
-        camera.step(0.5);
-        canvas.dispatchEvent(new KeyboardEvent('keyup', { key: 'q', bubbles: true }));
-        expect(camera.goal.dist).toBeCloseTo(FISHING_3D.orbit.startDistance + FISHING_3D.orbit.zoomPerSec * 0.5, 6);
-        canvas.dispatchEvent(pointer('pointerdown', { id: 2, x: 0, y: 0 }));
-        canvas.dispatchEvent(pointer('pointermove', { id: 2, x: 50, y: 0 }));
-        canvas.dispatchEvent(pointer('pointerup', { id: 2, x: 50, y: 0 }));
-        expect(camera.goal.az).not.toBe(FISHING_3D.orbit.startAzimuth);
+        canvas.focus();
+        const key = (type: 'keydown' | 'keyup', k: string) => {
+            const event = new KeyboardEvent(type, { key: k, bubbles: true, cancelable: true });
+            canvas.dispatchEvent(event);
+            return event;
+        };
+        const start = camera.stop;
+        expect(key('keydown', '.').defaultPrevented).toBe(true);
+        key('keyup', '.');
+        expect(camera.stop).toBe(start + 1);
+        key('keydown', ',');
+        key('keyup', ',');
+        key('keydown', ',');
+        key('keyup', ',');
+        expect(camera.stop).toBe(start - 1);
+        // Zoom is held: one frame of it moves the goal.
+        key('keydown', '-');
+        (fixture.componentInstance as unknown as { frame(dt: number): unknown }).frame(0.1);
+        key('keyup', '-');
+        expect(camera.goal.dist).toBeGreaterThan(FISHING_3D.camera.startDistance);
+        key('keydown', 'c');
+        key('keyup', 'c');
+        expect(camera.goal).toEqual({ az: FISHING_3D.camera.startAzimuth, polar: FISHING_3D.camera.pitch, dist: FISHING_3D.camera.startDistance });
+        // A drag is not an orbit.
+        canvas.dispatchEvent(pointer('pointerdown', { id: 2, x: 0, y: 0, kind: 'mouse' }));
+        canvas.dispatchEvent(pointer('pointermove', { id: 2, x: 200, y: 80, kind: 'mouse' }));
+        canvas.dispatchEvent(pointer('pointerup', { id: 2, x: 200, y: 80, kind: 'mouse' }));
+        expect(camera.goal.az).toBe(FISHING_3D.camera.startAzimuth);
+        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
+        expect(camera.goal.dist).toBeGreaterThan(FISHING_3D.camera.startDistance);
+        release();
     });
 
-    it('a desktop keeps Recenter and shows no pinch hint', () => {
-        const { el } = render();
-        expect(el.querySelector('.stage-tools button.recentre')?.textContent?.trim()).toBe('story.fishing.ui.lake.recentre');
+    it('leaves the reel\'s keys to the reel: a strike key or Enter on the canvas is never the camera\'s', () => {
+        const { el, fixture } = render();
+        const release = TestBed.inject(DialogService).claimInput({ element: el, cancel: () => undefined });
+        // A remap that puts a camera turn on the strike key: the reel keeps it.
+        TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT, { keys: ['e'] });
+        TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { keys: ['enter'] });
+        fishing.phase.set('bite');
+        fixture.detectChanges();
+        const camera = fixture.componentInstance.camera;
+        const start = camera.stop;
+        const canvas = el.querySelector('canvas')!;
+        canvas.focus();
+        canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true }));
+        expect(fishing.press).toHaveBeenCalledOnce();
+        expect(camera.stop).toBe(start);
+        fishing.phase.set('bite');
+        fixture.detectChanges();
+        canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        expect(fishing.press).toHaveBeenCalledTimes(2);
+        TestBed.inject(InputBindingsService).reset();
+        release();
+    });
+
+    it('takes no camera key while something is raised over the lake', () => {
+        const { el, fixture } = render();
+        const camera = fixture.componentInstance.camera;
+        const start = camera.stop;
+        const canvas = el.querySelector('canvas')!;
+        canvas.focus();
+        // No claim names the lake: a panel or a prompt has the keys.
+        const press = new KeyboardEvent('keydown', { key: '.', bubbles: true, cancelable: true });
+        canvas.dispatchEvent(press);
+        expect(press.defaultPrevented).toBe(false);
+        expect(camera.stop).toBe(start);
+    });
+
+    it('a desktop gets the camp\'s full camera strip, Recenter labelled, and no pinch hint', () => {
+        const { el, fixture } = render();
+        const strip = el.querySelector<HTMLElement>('.stage-corner app-view-3d-camera-tools')!;
+        expect(strip.getAttribute('role')).toBe('group');
+        expect(strip.getAttribute('aria-label')).toBe('story.home.view3d.camera.label');
+        const commands = [...strip.querySelectorAll<HTMLButtonElement>('button[data-command]')].map(b => b.dataset['command']);
+        expect(commands).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre']);
+        expect(strip.querySelector('button.toggle')).toBeNull();
+        const recentre = strip.querySelector<HTMLButtonElement>('button[data-command="recentre"]')!;
+        expect(recentre.classList).toContain('labelled');
+        expect(recentre.textContent?.trim()).toBe('story.home.view3d.recentre');
+        expect(strip.querySelector('button[data-command="turnRight"]')!.getAttribute('aria-keyshortcuts')).toBe('.');
         expect(el.querySelector('app-view-3d-pinch-hint')).toBeNull();
+        // Each button is one step of its gesture.
+        const camera = fixture.componentInstance.camera;
+        const start = camera.stop;
+        strip.querySelector<HTMLButtonElement>('button[data-command="turnRight"]')!.click();
+        expect(camera.stop).toBe(start + 1);
+        strip.querySelector<HTMLButtonElement>('button[data-command="zoomIn"]')!.click();
+        expect(camera.goal.dist).toBe(FISHING_3D.camera.startDistance - FISHING_3D.camera.zoomPerPress);
+        recentre.click();
+        expect(camera.stop).toBe(start);
+        expect(camera.goal.dist).toBe(FISHING_3D.camera.startDistance);
+        // No Controls disclosure is left among the stage's buttons.
+        expect(el.textContent).not.toContain('story.fishing.ui.lake.controls.button');
     });
 
-    it('a touch device drops Recenter for the pinch hint, which goes once a pinch zooms (owner 2026-11-06)', () => {
+    it('a touch device gets the compact strip, its fold remembered, and the pinch hint, which goes once a pinch zooms (owner 2026-11-06)', () => {
         const { el, fixture } = render({ touch: true });
-        expect(el.querySelector('.stage-tools button.recentre')).toBeNull();
-        expect(el.querySelector('.stage-tools button')?.textContent?.trim()).toBe('story.fishing.ui.lake.controls.button');
+        const strip = el.querySelector<HTMLElement>('.stage-corner app-view-3d-camera-tools')!;
+        const commands = [...strip.querySelectorAll<HTMLButtonElement>('button[data-command]')].map(b => b.dataset['command']);
+        expect(commands).toEqual(['turnLeft', 'turnRight']);
+        const toggle = strip.querySelector<HTMLButtonElement>('button.toggle')!;
+        expect(toggle.getAttribute('aria-label')).toBe('story.home.view3d.camera.toggle');
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        toggle.click();
+        fixture.detectChanges();
+        expect(TestBed.inject(View3dTouchService).toolsCollapsed()).toBe(true);
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        TestBed.inject(View3dTouchService).setToolsCollapsed(false);
         expect(el.querySelector('app-view-3d-pinch-hint .hint')?.getAttribute('aria-label')).toBe('story.home.view3d.camera.pinch-hint');
         const camera = fixture.componentInstance.camera;
         const canvas = el.querySelector('canvas')!;
         canvas.dispatchEvent(pointer('pointerdown', { id: 1, x: 100, y: 100 }));
         canvas.dispatchEvent(pointer('pointerdown', { id: 2, x: 200, y: 100 }));
         canvas.dispatchEvent(pointer('pointermove', { id: 2, x: 300, y: 100 }));
-        expect(camera.goal.dist).toBeLessThan(FISHING_3D.orbit.startDistance);
+        expect(camera.goal.dist).toBeLessThan(FISHING_3D.camera.startDistance);
         expect(TestBed.inject(View3dTouchService).pinchLearned()).toBe(true);
         TestBed.tick();
         fixture.detectChanges();
@@ -427,9 +554,10 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
 
     it('has no Detail of its own: Settings → Video is where the lake’s detail is chosen', () => {
         const { el } = render();
-        const panel = el.querySelector<HTMLElement>('#lake-controls-panel')!;
-        expect(panel.querySelector('[role="group"]')).toBeNull();
-        expect(panel.querySelectorAll('button')).toHaveLength(1);
+        // The stage's one group is the camera strip; nothing offers a detail choice.
+        expect([...el.querySelectorAll('[role="group"]')].map(group => group.getAttribute('aria-label'))).toEqual([
+            'story.home.view3d.camera.label',
+        ]);
         expect(el.textContent).not.toContain('story.fishing.ui.lake.quality');
     });
 
@@ -544,7 +672,7 @@ describe('LakesideViewComponent — one press at the bite hooks the fish, once',
     interface Lake {
         frame(dtSec: number): unknown;
         interrupted: { set(v: boolean): void };
-        controlsOpen(): boolean;
+        camera: { readonly stop: number };
     }
     const FRAME = 1 / 60;
     let releaseClaim = (): void => undefined;
@@ -701,9 +829,11 @@ describe('LakesideViewComponent — one press at the bite hooks the fish, once',
 
     it('pad A on another control is that control\'s click — no strike, no cast', () => {
         const { el, lake, bridge } = atTheBite();
-        el.querySelector<HTMLButtonElement>('.stage-tools button')!.focus();
+        const start = lake.camera.stop;
+        el.querySelector<HTMLButtonElement>('.stage-tools button[data-command="turnRight"]')!.focus();
         padA(lake, bridge, false);
-        expect(lake.controlsOpen()).toBe(true);
+        // The A clicked the camera's Turn right, and did nothing else.
+        expect(lake.camera.stop).toBe(start + 1);
         expect(fishing.press).not.toHaveBeenCalled();
         expect(fishing.cast).not.toHaveBeenCalled();
         expect(fishing.phase()).toBe('bite');
@@ -841,7 +971,7 @@ describe('LakesideViewComponent — the reel: hold to lift the band', () => {
         layer.dispatchEvent(pointer('pointerdown', { id: 3, kind: 'mouse', button: 2 }));
         expect(holds()).toEqual([true, false]);
         // While the reel runs, the camera does not orbit under the finger.
-        expect(fixture.componentInstance.camera.goal.az).toBe(FISHING_3D.orbit.startAzimuth);
+        expect(fixture.componentInstance.camera.goal.az).toBe(FISHING_3D.camera.startAzimuth);
     });
 
     it('the pad\'s strike button holds for as long as it is down', () => {
