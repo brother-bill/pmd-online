@@ -128,6 +128,11 @@ export class LandingScene extends DistrictScene {
         this.lastFishingPhase = 'idle';
     }
 
+    /** A peer's ghost here opens their card (parent #4541). */
+    protected override peerCardsEnabled(): boolean {
+        return true;
+    }
+
     protected override districtStations(): readonly DistrictStationDef[] {
         return SOUTH_STATIONS;
     }

@@ -1,0 +1,111 @@
+import { Injectable, computed, signal } from '@angular/core';
+import type { PlayerCardTarget } from './player-card-target';
+
+/**
+ * Where the card stands: the peer's ghost as drawn, in client px, published
+ * every frame by the town map while the card is open (`DistrictScene`), the
+ * way a room publishes the piece toolbar's anchor
+ * (`HomePieceToolbarService.setAnchor`). Null while the ghost is off camera
+ * or not drawn (a rebuild after a new leader).
+ */
+export interface PlayerCardAnchor {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+function sameAnchor(a: PlayerCardAnchor | null, b: PlayerCardAnchor | null): boolean {
+    if (a === b) return true;
+    return !!a && !!b && a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
+}
+
+/**
+ * The player card's seam (parent #4541): which peer's card is up, where it
+ * stands and whether it holds input. No UI here; the card component (p4)
+ * draws it from these signals, and the town maps open it (a click, a tap,
+ * `[E]` or the pad on a ghost) and close it (that peer left the room, was
+ * muted, or the map shut down).
+ *
+ * Every opening has a number (`open` returns it). What the map publishes
+ * afterwards (the figure, the anchor) and the map's own close carry it, so
+ * a figure that finishes drawing after the card moved to someone else, or a
+ * map shutting down after the next one opened a card, does nothing.
+ */
+@Injectable({ providedIn: 'root' })
+export class PlayerCardService {
+    private readonly _target = signal<PlayerCardTarget | null>(null);
+    /** The card's subject, or null with no card up. */
+    readonly target = this._target.asReadonly();
+
+    /** A card is up. */
+    readonly isOpen = computed(() => this._target() !== null);
+
+    private readonly _opening = signal(0);
+    /** Bumped on every `open`: a card component takes focus on a change. */
+    readonly opening = this._opening.asReadonly();
+
+    private readonly _anchor = signal<PlayerCardAnchor | null>(null);
+    /** Where the card stands, while one is up. */
+    readonly anchor = computed(() => (this._target() ? this._anchor() : null));
+
+    private readonly _focused = signal(false);
+    /**
+     * The card holds focus: the map stops reading the walker's keys, the
+     * walk-up press and clicks (`DistrictScene.isUiCaptured`), so typing or
+     * pressing in the card never walks the leader.
+     */
+    readonly capturesInput = computed(() => this._target() !== null && this._focused());
+
+    /**
+     * Put up the card for `target`, replacing any card already up. Returns
+     * the opening's number, for `setFigure`, `setAnchor` and `close`.
+     */
+    open(target: PlayerCardTarget): number {
+        const opening = this._opening() + 1;
+        this._anchor.set(null);
+        this._focused.set(false);
+        this._target.set(copyTarget(target));
+        this._opening.set(opening);
+        return opening;
+    }
+
+    /**
+     * Take the card down. With an opening's number, only if that opening is
+     * still the one up (a map closing its own card); without, whatever is up
+     * (the card's own Close, Escape, B).
+     */
+    close(opening?: number): void {
+        if (opening !== undefined && opening !== this._opening()) return;
+        if (!this._target()) return;
+        this._target.set(null);
+        this._anchor.set(null);
+        this._focused.set(false);
+    }
+
+    /** The opening `opening`'s figure is drawn (or could not be: null). Ignored once another card is up. */
+    setFigure(opening: number, figure: string | null): void {
+        const target = this._target();
+        if (!target || opening !== this._opening() || target.figure === figure) return;
+        this._target.set({ ...target, figure });
+    }
+
+    /** The map says where the opening's ghost is on screen (client px), or null when it cannot. */
+    setAnchor(opening: number, anchor: PlayerCardAnchor | null): void {
+        if (opening !== this._opening() || !this._target()) return;
+        if (sameAnchor(this._anchor(), anchor)) return;
+        this._anchor.set(anchor ? { left: anchor.left, top: anchor.top, right: anchor.right, bottom: anchor.bottom } : null);
+    }
+
+    /** The card component: focus entered (true) or left (false) the card. */
+    setCapturesInput(captures: boolean): void {
+        this._focused.set(captures && this._target() !== null);
+    }
+}
+
+function copyTarget(target: PlayerCardTarget): PlayerCardTarget {
+    return {
+        ...target,
+        presence: { ...target.presence, accessories: [...target.presence.accessories] },
+    };
+}

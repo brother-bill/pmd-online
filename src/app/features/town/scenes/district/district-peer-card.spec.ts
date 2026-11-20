@@ -1,0 +1,332 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
+import type { ClickWalk } from '../../../../core/scenes/district-kit/click-walk';
+import { PROMPT_LIFT_PX } from '../../../../core/scenes/district-kit/district-map';
+import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
+import { PlotScene } from '../../../home/scenes/plot.scene';
+import { RestaurantScene } from '../../../restaurant/scenes/restaurant.scene';
+import { PlayerCardService } from '../../services/player-card/player-card.service';
+import { HubWorldScene } from '../hub-world/hub-world.scene';
+import { LandingScene } from './landing.scene';
+import { GuildGroundsScene } from './guild-grounds.scene';
+import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
+import { ghostAtPoint, drawnGhostBox } from './peer-ghosts';
+import type { GhostSprite } from './peer-ghosts';
+
+/**
+ * The player card, the town map's half (parent #4541): a click, a tap or
+ * `[E]` on another player's ghost opens their card and never walks; a click
+ * beside them still walks; the card closes when they leave, are muted, or
+ * the map shuts down. Driven through the real `DistrictScene` methods on a
+ * prototype stand-in, as `district-click-walk.spec.ts` is.
+ */
+
+const START = { x: 450, y: 200 };
+/** A peer standing on the lawn, their body drawn 32×40 round their feet. */
+const FRIEND: PeerPresence = {
+    peerId: 'friend', name: 'Team Ember', species: 'Charmander', badge: '⭐', rankTier: 3, level: 12,
+    shiny: 1, accessories: 'nope-not-a-hat', wid: 'w-friend',
+    floor: 0, hp: 10, maxHp: 10, x: 450, y: 450, lastSeen: 0,
+};
+
+interface FakeGhost extends GhostSprite {
+    visible: boolean;
+    active: boolean;
+    getBounds(): { x: number; y: number; width: number; height: number };
+}
+
+function ghostSprite(at: { x: number; y: number }, depth = 1): FakeGhost {
+    const sprite: FakeGhost = {
+        x: at.x, y: at.y, depth, visible: true, active: true,
+        setPosition: (x: number, y: number) => Object.assign(sprite, { x, y }),
+        setAlpha: () => sprite, setScale: () => sprite, setDepth: () => sprite, destroy: () => sprite,
+        getBounds: () => ({ x: sprite.x - 16, y: sprite.y - 32, width: 32, height: 40 }),
+    };
+    return sprite;
+}
+
+function standIn(options: { proto?: object; peers?: PeerPresence[]; stations?: { key: string; x: number; y: number }[] } = {}) {
+    const proto = options.proto ?? GuildGroundsScene.prototype;
+    const sprite = { ...START };
+    const peers = [...(options.peers ?? [FRIEND])];
+    const ghosts = new Map<string, FakeGhost>(peers.map(peer => [peer.peerId, ghostSprite(peer)]));
+    const labels = new Map<string, { y: number; displayHeight: number }>(
+        peers.map(peer => [peer.peerId, { y: peer.y - 26, displayHeight: 10 }]),
+    );
+    const card = new PlayerCardService();
+    const company = { on: true };
+    const muted = new Set<string>();
+    const loadPokemon = vi.fn(async () => undefined);
+    const scene = Object.assign(Object.create(proto), {
+        scene: { isActive: () => true },
+        tweens: { add: vi.fn(), killTweensOf: vi.fn() },
+        add: { graphics: () => ({ setDepth() { return this; }, setPosition() { return this; }, fillStyle() { return this; }, fillEllipse() { return this; }, lineStyle() { return this; }, strokeEllipse() { return this; }, destroy: vi.fn() }) },
+        descriptor: NORTH_DESCRIPTOR,
+        stationNpcs: new Map(),
+        exitSignsHere: [],
+        map: { widthPx: 912, heightPx: 696 },
+        obstacles: {},
+        player: { sprite, inputLocked: false, face: vi.fn() },
+        stageGround: () => stageGround({ width: 912, height: 696, colliders: [], home: { x: sprite.x, y: sprite.y } }),
+        effectiveReducedMotion: () => true,
+        dialogService: { hasOpenDialogs: () => false },
+        hubMenu: { open: () => false },
+        worldMap: { isOpen: () => false },
+        chatCapture: { inputCaptured: () => false, isMuted: (name: string) => muted.has(name) },
+        chat: { inputCaptured: () => false },
+        gallery: { open: () => false },
+        layout: { gateTrigger: null },
+        selectOpen: false,
+        departing: false,
+        dialogBusy: false,
+        cutsceneFlag: false,
+        playerCard: card,
+        pokemonLoader: { loadPokemon },
+        session: { hasCompany: () => company.on, isPartyPeer: (id: string) => id === 'friend', inWorld: () => true },
+        peersHere: () => peers,
+        districtStations: () => [],
+        interactables: {
+            bodyOf: () => undefined,
+            get: () => undefined,
+            targets: () => (options.stations ?? []).map(station => ({ ...station })),
+        },
+        // The district's ghost layer, as `PeerGhostLayer` answers: the same hit rule.
+        ghostLayer: {
+            bodyAt: (at: { x: number; y: number }) => ghostAtPoint(at, ghosts),
+            boxOf: (peerId: string) => {
+                const ghost = ghosts.get(peerId);
+                return ghost ? drawnGhostBox(ghost) : null;
+            },
+            standing: () => [...ghosts].map(([peerId, ghost]) => ({ peerId, x: ghost.x, y: ghost.y })),
+            labelTop: (peerId: string) => {
+                const label = labels.get(peerId);
+                return label ? label.y - label.displayHeight : null;
+            },
+            reset: vi.fn(),
+        },
+        openStation: vi.fn(async () => undefined),
+        cameras: { main: { worldView: { x: 0, y: 0, width: 912, height: 696 }, x: 0, y: 0, width: 912, height: 696 } },
+        game: { canvas: { getBoundingClientRect: () => ({ left: 100, top: 50, width: 1824, height: 1392 }) } },
+        scale: { width: 912, height: 696 },
+        inputDevice: { prompt: (text: string) => `[E] ${text}` },
+        trans: { instant: (key: string) => key },
+        interactPrompt: {
+            text: '',
+            visible: false,
+            setText(text: string) { this.text = text; return this; },
+            setVisible(visible: boolean) { this.visible = visible; return this; },
+        },
+        followPrompt: () => undefined,
+        announceExitPrompt: () => undefined,
+        nearestExitTarget: () => null,
+        nearestTarget: null,
+        promptAnchor: null,
+    });
+    const call = <T = unknown>(method: string, ...args: unknown[]) =>
+        (Reflect.get(proto, method) as (...a: unknown[]) => T).call(scene, ...args);
+    return { scene, sprite, peers, ghosts, card, company, muted, loadPokemon, call };
+}
+
+const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
+describe('a click on a peer opens their card, and never walks', () => {
+    it('opens the card on a click on their body, with the walker left standing', async () => {
+        const h = standIn();
+        expect(h.call('clickWalkTo', { x: 455, y: 430 })).toBe(true);
+        expect((h.scene.clickWalk as ClickWalk).active).toBe(false);
+        expect(h.sprite).toEqual(START);
+        expect(h.card.target()).toEqual({
+            peerId: 'friend',
+            worldPeerId: 'w-friend',
+            presence: {
+                name: 'Team Ember', species: 'Charmander', shiny: true, accessories: [],
+                badge: '⭐', rankTier: 3, level: 12,
+            },
+            figure: null,
+        });
+        // The snapshot was asked for in the peer's own coat; a headless sheet is no figure.
+        await settle();
+        expect(h.loadPokemon).toHaveBeenCalledOnce();
+        expect(h.card.target()?.figure).toBeNull();
+    });
+
+    it('anchors the card on their ghost in client px, and follows them as they move', () => {
+        const h = standIn();
+        h.call('clickWalkTo', { x: 450, y: 440 });
+        // Body 434..466 × 418..458 world px; the canvas is drawn at 2× from (100, 50).
+        expect(h.card.anchor()).toEqual({ left: 968, top: 886, right: 1032, bottom: 966 });
+        h.ghosts.get('friend')!.setPosition(460, 450);
+        h.call('syncPeerCard');
+        expect(h.card.anchor()?.left).toBe(988);
+    });
+
+    it('stops a click walk already under way', () => {
+        const h = standIn();
+        h.call('clickWalkTo', { x: 100, y: 600 });
+        expect((h.scene.clickWalk as ClickWalk).active).toBe(true);
+        h.call('clickWalkTo', { x: 450, y: 440 });
+        expect((h.scene.clickWalk as ClickWalk).active).toBe(false);
+        expect(h.card.isOpen()).toBe(true);
+    });
+
+    it('a click beside them still walks, and opens nothing', () => {
+        const h = standIn();
+        // 10 px right of the body's right edge: inside a walk-up's hit radius, outside the body.
+        h.call('clickWalkTo', { x: 476, y: 440 });
+        expect(h.card.isOpen()).toBe(false);
+        const walk = h.scene.clickWalk as ClickWalk;
+        expect(walk.active).toBe(true);
+        expect(walk.targetKey).toBeNull();
+    });
+
+    it('a ghost that is not drawn is not hit', () => {
+        const h = standIn();
+        h.ghosts.get('friend')!.visible = false;
+        h.call('clickWalkTo', { x: 450, y: 440 });
+        expect(h.card.isOpen()).toBe(false);
+        expect((h.scene.clickWalk as ClickWalk).active).toBe(true);
+    });
+
+    it('shows the pointing hand over a ghost, the plain cursor beside it', () => {
+        const h = standIn();
+        const setDefaultCursor = vi.fn();
+        Object.assign(h.scene, {
+            input: { setDefaultCursor },
+            cameras: { main: { ...h.scene.cameras.main, getWorldPoint: (x: number, y: number) => ({ x, y }) } },
+        });
+        h.call('updateClickCursor', { x: 450, y: 440 });
+        h.call('updateClickCursor', { x: 476, y: 440 });
+        expect(setDefaultCursor.mock.calls).toEqual([['pointer'], ['']]);
+    });
+
+    it('while the card holds focus, the map takes no click and no walk-up press', () => {
+        const h = standIn();
+        h.call('clickWalkTo', { x: 450, y: 440 });
+        h.card.setCapturesInput(true);
+        expect(h.call('isUiCaptured')).toBe(true);
+        expect(h.call('clickWalkTo', { x: 100, y: 600 })).toBe(false);
+        h.card.setCapturesInput(false);
+        expect(h.call('isUiCaptured')).toBe(false);
+    });
+});
+
+describe('a peer as a walk-up: [E] and the pad open their card', () => {
+    it('is the prompt, in their shown name, when nothing nearer is offered', () => {
+        const h = standIn();
+        h.sprite.y = 420;
+        h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBe('peer:friend');
+        expect(h.scene.interactPrompt.text).toBe('[E] Team Ember');
+        h.call('interactWithNearestStation');
+        expect(h.card.target()?.peerId).toBe('friend');
+        expect(h.scene.openStation).not.toHaveBeenCalled();
+    });
+
+    it('a nearer station keeps the prompt, and [E] uses the station', () => {
+        const keeper = { key: 'npc:keeper', x: 450, y: 410 };
+        const h = standIn({ stations: [keeper] });
+        h.sprite.y = 400;
+        h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBe('npc:keeper');
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('hangs the prompt just over their name label, not on it', () => {
+        const h = standIn();
+        h.scene.promptAnchor = { x: 450, y: 450 };
+        h.scene.nearestTarget = 'peer:friend';
+        // Their label hangs from 26 px over their feet and is 10 px tall: its top is at 414.
+        expect(Reflect.get(GuildGroundsScene.prototype, 'peerPromptAnchor').call(h.scene, 'friend'))
+            .toEqual({ x: 450, y: 414 - 2 + PROMPT_LIFT_PX.target });
+    });
+
+    it('offers no peer walk-up where cards are off', () => {
+        const grounds = standIn();
+        expect(grounds.call('peerPromptTargets')).toEqual([{ key: 'peer:friend', x: 450, y: 450 }]);
+        const plot = standIn({ proto: PlotScene.prototype });
+        expect(plot.call('peerPromptTargets')).toEqual([]);
+        // …and a click on a ghost there is not a card.
+        expect(plot.call('peerCardAt', { x: 450, y: 440 })).toBeNull();
+    });
+});
+
+describe('the card closes', () => {
+    it('when their ghost despawns (they left the room, or were muted and hidden)', () => {
+        const h = standIn();
+        h.call('clickWalkTo', { x: 450, y: 440 });
+        h.call('syncPeerCard');
+        expect(h.card.isOpen()).toBe(true);
+        h.peers.length = 0;
+        h.call('syncPeerCard');
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('when we mute them, a party-mate (whom muting never hides) included', () => {
+        const h = standIn();
+        h.call('clickWalkTo', { x: 450, y: 440 });
+        h.muted.add('Team Ember');
+        h.call('syncPeerCard');
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('when the party and the world both end', () => {
+        const h = standIn();
+        h.call('clickWalkTo', { x: 450, y: 440 });
+        h.company.on = false;
+        h.call('syncPeerCard');
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('when the map shuts down', () => {
+        const h = standIn();
+        h.call('clickWalkTo', { x: 450, y: 440 });
+        h.call('closePeerCard');
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('never a card another map opened since', () => {
+        const h = standIn();
+        h.call('clickWalkTo', { x: 450, y: 440 });
+        const next = h.card.open({ ...h.card.target()!, peerId: 'someone-else' });
+        h.call('closePeerCard');
+        expect(h.card.target()?.peerId).toBe('someone-else');
+        h.card.close(next);
+    });
+});
+
+describe('which maps open cards', () => {
+    it('the square and the town districts do; the plot and the café do not', () => {
+        const enabled = (proto: object) => Reflect.get(proto, 'peerCardsEnabled').call({}) as boolean;
+        expect(enabled(HubWorldScene.prototype)).toBe(true);
+        expect(enabled(GuildGroundsScene.prototype)).toBe(true);
+        expect(enabled(LandingScene.prototype)).toBe(true);
+        expect(enabled(PlotScene.prototype)).toBe(false);
+        expect(enabled(RestaurantScene.prototype)).toBe(false);
+    });
+
+    it('the square answers the hit tests from its own interpolated ghosts', () => {
+        const near = ghostSprite({ x: 300, y: 300 }, 1);
+        const front = ghostSprite({ x: 305, y: 310 }, 2);
+        const hidden = ghostSprite({ x: 600, y: 600 });
+        hidden.visible = false;
+        const hubGhosts = new Map([
+            ['near', { sprite: near, label: { y: 274, displayHeight: 12 } }],
+            ['front', { sprite: front, label: { y: 284, displayHeight: 12 } }],
+            ['hidden', { sprite: hidden, label: { y: 574, displayHeight: 12 } }],
+        ]);
+        const scene = { hubGhosts };
+        const call = (method: string, ...args: unknown[]) =>
+            (Reflect.get(HubWorldScene.prototype, method) as (...a: unknown[]) => unknown).call(scene, ...args);
+        // Overlapping bodies: the one drawn in front wins.
+        expect(call('peerGhostAt', { x: 302, y: 290 })).toBe('front');
+        expect(call('peerGhostAt', { x: 600, y: 590 })).toBeNull();
+        expect(call('peerGhostBox', 'near')).toEqual({ left: 284, top: 268, right: 316, bottom: 308 });
+        expect(call('peerGhostBox', 'hidden')).toBeNull();
+        expect(call('peerGhostsStanding')).toEqual([
+            { peerId: 'near', x: 300, y: 300 },
+            { peerId: 'front', x: 305, y: 310 },
+        ]);
+        expect(call('peerGhostLabelTop', 'near')).toBe(262);
+    });
+});
