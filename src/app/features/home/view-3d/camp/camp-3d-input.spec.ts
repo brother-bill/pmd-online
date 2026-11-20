@@ -21,8 +21,10 @@ import {
     bindCamp3dInput,
     camp3dCameraKeyGate,
     camp3dCameraRoutes,
+    camp3dEditorKeyGate,
     padRouteTravel,
 } from './camp-3d-input';
+import { HOME_3D_EDITOR_KEYS, type Home3dPointerIntents } from '../home/home-3d-input';
 
 /**
  * The camp camera's input (ticket #3303, B3D-10) as plain events: keys, the
@@ -379,6 +381,252 @@ describe('the camera key gate', () => {
         expect(gate(typed)).toBe(false);
         driving = false;
         expect(gate(key(','))).toBe(false);
+    });
+});
+
+describe('the editor over the yard (doc 77 §2.3)', () => {
+    const SLOP = CAMP_3D.input.tapSlopPx;
+
+    /** Every intent the controls call, in order, as `name(x,y)`. */
+    function editorRig(opts: { arms?: boolean } = {}) {
+        const camera = new StageSetCamera({ reducedMotion: true });
+        const calls: string[] = [];
+        const onTap = vi.fn();
+        const onPinch = vi.fn();
+        const intents: Home3dPointerIntents = {
+            hover: (x, y) => calls.push(`hover(${x},${y})`),
+            tap: (x, y) => calls.push(`tap(${x},${y})`),
+            leave: () => calls.push('leave'),
+            press: (x, y) => {
+                calls.push(`press(${x},${y})`);
+                return opts.arms ?? false;
+            },
+            drag: (x, y) => calls.push(`drag(${x},${y})`),
+            drop: (x, y) => calls.push(`drop(${x},${y})`),
+        };
+        const controls = new Camp3dControls(camera, camp3dCameraRoutes(bindingsOf()), onPinch, onTap, intents);
+        controls.step(0, pad(), true);
+        return { camera, controls, calls, onTap, onPinch };
+    }
+
+    const mouse = (id: number, x: number, y: number, extra: { button?: number; buttons?: number } = {}) => ({
+        pointerId: id,
+        pointerType: 'mouse',
+        clientX: x,
+        clientY: y,
+        ...extra,
+    });
+    const finger = (id: number, x: number, y: number) => ({ pointerId: id, pointerType: 'touch', clientX: x, clientY: y });
+
+    it('a mouse or pen moving with no button down hovers, and leaving the canvas is leave; a finger does neither', () => {
+        const { controls, calls } = editorRig();
+        controls.pointerMove(mouse(1, 10, 20));
+        controls.pointerMove({ ...mouse(2, 30, 40), pointerType: 'pen' });
+        // A button held from outside the canvas is no hover.
+        controls.pointerMove(mouse(1, 50, 50, { buttons: 1 }));
+        controls.pointerMove(finger(3, 60, 60));
+        controls.pointerLeave({ pointerType: 'mouse' });
+        controls.pointerLeave({ pointerType: 'touch' });
+        expect(calls).toEqual(['hover(10,20)', 'hover(30,40)', 'leave']);
+    });
+
+    it('a primary click and a lone finger within the slop tap where they let go, and never tell the walk', () => {
+        const { camera, controls, calls, onTap } = editorRig();
+        const from = { ...camera.goal };
+        controls.pointerDown(mouse(1, 10, 10, { button: 0 }));
+        controls.pointerUp({ pointerId: 1, clientX: 10 + SLOP, clientY: 10 });
+        controls.pointerDown(finger(2, 100, 100));
+        controls.pointerMove(finger(2, 100, 100 + SLOP));
+        controls.pointerUp({ pointerId: 2, clientX: 100, clientY: 100 + SLOP });
+        expect(calls).toEqual(['press(10,10)', `tap(${10 + SLOP},10)`, 'press(100,100)', `tap(100,${100 + SLOP})`]);
+        expect(onTap).not.toHaveBeenCalled();
+        expect(camera.goal).toEqual(from);
+    });
+
+    it('a held primary moving hovers, as the room previews a pressed click', () => {
+        const { controls, calls } = editorRig();
+        controls.pointerDown(mouse(1, 10, 10));
+        controls.pointerMove(mouse(1, 12, 10, { buttons: 1 }));
+        controls.pointerUp({ pointerId: 1, clientX: 12, clientY: 10 });
+        expect(calls).toEqual(['press(10,10)', 'hover(12,10)', 'tap(12,10)']);
+    });
+
+    it('a right or middle click, a press moved past the slop (even back), a cancel and a blur are no tap', () => {
+        const { controls, calls } = editorRig();
+        controls.pointerDown(mouse(1, 10, 10, { button: 2 }));
+        controls.pointerUp({ pointerId: 1, clientX: 10, clientY: 10 });
+        controls.pointerDown(mouse(1, 10, 10, { button: 1 }));
+        controls.pointerUp({ pointerId: 1, clientX: 10, clientY: 10 });
+        controls.pointerDown(finger(2, 100, 100));
+        controls.pointerMove(finger(2, 101 + SLOP, 100));
+        controls.pointerMove(finger(2, 100, 100));
+        controls.pointerUp({ pointerId: 2, clientX: 100, clientY: 100 });
+        controls.pointerDown(finger(3, 100, 100));
+        controls.pointerCancel({ pointerId: 3 });
+        controls.pointerUp({ pointerId: 3, clientX: 100, clientY: 100 });
+        controls.pointerDown(mouse(4, 100, 100));
+        controls.release();
+        controls.pointerUp({ pointerId: 4, clientX: 100, clientY: 100 });
+        expect(calls.filter(call => call.startsWith('tap'))).toEqual([]);
+        // A right press is no primary press either: it is never offered to `press`.
+        expect(calls.filter(call => call.startsWith('press'))).toEqual(['press(100,100)', 'press(100,100)', 'press(100,100)']);
+    });
+
+    it('a right drag turns and slides nothing', () => {
+        const { camera, controls } = editorRig();
+        const from = { ...camera.goal };
+        controls.pointerDown(mouse(1, 10, 10, { button: 2 }));
+        controls.pointerMove(mouse(1, 300, 10, { buttons: 2 }));
+        controls.pointerUp({ pointerId: 1, clientX: 300, clientY: 10 });
+        expect(camera.goal).toEqual(from);
+        expect(camera.stop).toBe(start);
+    });
+
+    it('an armed press drags and drops, moved or not, and is never a tap', () => {
+        const { controls, calls } = editorRig({ arms: true });
+        controls.pointerDown(finger(1, 10, 10));
+        controls.pointerMove(finger(1, 40, 10));
+        controls.pointerMove(finger(1, 80, 20));
+        controls.pointerUp({ pointerId: 1, clientX: 80, clientY: 20 });
+        controls.pointerDown(mouse(2, 5, 5));
+        controls.pointerUp({ pointerId: 2, clientX: 5, clientY: 5 });
+        expect(calls).toEqual(['press(10,10)', 'drag(40,10)', 'drag(80,20)', 'drop(80,20)', 'press(5,5)', 'drop(5,5)']);
+    });
+
+    it('a second finger disarms the drag and pinches: nothing drops, nothing taps, and the camera zooms', () => {
+        const { camera, controls, calls, onPinch } = editorRig({ arms: true });
+        const from = camera.goal.dist;
+        controls.pointerDown(finger(1, 100, 100));
+        controls.pointerDown(finger(2, 300, 100));
+        // Neither finger drags now; the spread zooms in.
+        controls.pointerMove(finger(1, 50, 100));
+        controls.pointerMove(finger(2, 400, 100));
+        controls.pointerUp({ pointerId: 1, clientX: 50, clientY: 100 });
+        controls.pointerUp({ pointerId: 2, clientX: 400, clientY: 100 });
+        expect(calls).toEqual(['press(100,100)']);
+        expect(camera.goal.dist).toBeLessThan(from);
+        expect(onPinch).toHaveBeenCalledTimes(2);
+        // Two fingers that never moved still tap neither.
+        controls.pointerDown(finger(3, 100, 100));
+        controls.pointerDown(finger(4, 300, 100));
+        controls.pointerUp({ pointerId: 4, clientX: 300, clientY: 100 });
+        controls.pointerUp({ pointerId: 3, clientX: 100, clientY: 100 });
+        expect(calls).toEqual(['press(100,100)', 'press(100,100)']);
+    });
+
+    it('a cancel with another finger still down ends that gesture as no tap; the next lone press taps again', () => {
+        const { controls, calls } = editorRig();
+        controls.pointerDown(finger(1, 10, 10));
+        controls.pointerDown(finger(2, 90, 10));
+        controls.pointerCancel({ pointerId: 2 });
+        controls.pointerUp({ pointerId: 1, clientX: 10, clientY: 10 });
+        controls.pointerDown(finger(3, 20, 20));
+        controls.pointerUp({ pointerId: 3, clientX: 20, clientY: 20 });
+        expect(calls).toEqual(['press(10,10)', 'press(20,20)', 'tap(20,20)']);
+    });
+
+    it('only the first pointer down is offered the press', () => {
+        const { controls, calls } = editorRig({ arms: true });
+        controls.pointerDown(mouse(1, 10, 10));
+        controls.pointerDown(mouse(2, 20, 20));
+        controls.pointerUp({ pointerId: 2, clientX: 20, clientY: 20 });
+        controls.pointerUp({ pointerId: 1, clientX: 10, clientY: 10 });
+        expect(calls).toEqual(['press(10,10)', 'tap(20,20)', 'drop(10,10)']);
+    });
+
+    it('keys, the pad and the wheel stay the camera\'s', () => {
+        const { camera, controls } = editorRig();
+        controls.keyDown(key('.', { code: 'Period' }));
+        expect(camera.stop).toBe(start + 1);
+        const from = camera.goal.dist;
+        controls.wheel(100);
+        expect(camera.goal.dist).toBeGreaterThan(from);
+    });
+
+    it('the canvas forwards a hover, a leave and a captured press to the editor', () => {
+        const { controls, calls } = editorRig();
+        const canvas = document.createElement('canvas');
+        document.body.append(canvas);
+        const captured: number[] = [];
+        canvas.setPointerCapture = (id: number) => void captured.push(id);
+        const unbind = bindCamp3dInput(canvas, controls, () => true);
+        const pointer = (type: string, init: Record<string, unknown>) => {
+            const event = new MouseEvent(type, { bubbles: true, ...init });
+            Object.assign(event, { pointerId: init['pointerId'], pointerType: init['pointerType'] });
+            canvas.dispatchEvent(event);
+        };
+        pointer('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 3, clientY: 4 });
+        pointer('pointerdown', { pointerId: 1, pointerType: 'mouse', clientX: 5, clientY: 5, button: 0 });
+        pointer('pointerup', { pointerId: 1, pointerType: 'mouse', clientX: 5, clientY: 5, button: 0 });
+        pointer('pointerleave', { pointerId: 1, pointerType: 'mouse', clientX: 0, clientY: 0 });
+        expect(calls).toEqual(['hover(3,4)', 'press(5,5)', 'tap(5,5)', 'leave']);
+        expect(captured).toEqual([1]);
+        unbind();
+        pointer('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 3, clientY: 4 });
+        expect(calls).toHaveLength(4);
+        canvas.remove();
+    });
+
+    it('the walk\'s canvas captures nothing', () => {
+        const camera = new StageSetCamera({ reducedMotion: true });
+        const controls = new Camp3dControls(camera, camp3dCameraRoutes(bindingsOf()));
+        expect(controls.editsYard).toBe(false);
+        const canvas = document.createElement('canvas');
+        const capture = vi.fn();
+        canvas.setPointerCapture = capture;
+        const unbind = bindCamp3dInput(canvas, controls, () => true);
+        const down = new MouseEvent('pointerdown', { button: 0 });
+        Object.assign(down, { pointerId: 1, pointerType: 'mouse' });
+        canvas.dispatchEvent(down);
+        expect(capture).not.toHaveBeenCalled();
+        unbind();
+    });
+});
+
+describe('the editor key gate (doc 77 §2.3)', () => {
+    it('never passes a key bound to an editor, tab, page or report action', () => {
+        const gate = camp3dEditorKeyGate(bindingsOf(), () => true);
+        for (const action of HOME_3D_EDITOR_KEYS) {
+            for (const k of DEFAULT_INPUT_BINDINGS[action].keys) {
+                expect(gate(new KeyboardEvent('keydown', { key: k })), `${action} key ${k}`).toBe(false);
+            }
+        }
+    });
+
+    it('passes the turns, the zoom and the recentre, which the camera then takes', () => {
+        const gate = camp3dEditorKeyGate(bindingsOf(), () => true);
+        const camera = new StageSetCamera({ reducedMotion: true });
+        const controls = new Camp3dControls(camera, camp3dCameraRoutes(bindingsOf()), undefined, undefined, { hover: () => undefined, tap: () => undefined });
+        for (const action of CAMP_3D_CAMERA_ACTIONS) {
+            for (const k of DEFAULT_INPUT_BINDINGS[action].keys) {
+                const event = new KeyboardEvent('keydown', { key: k });
+                expect(gate(event), `${action} key ${k}`).toBe(true);
+                expect(controls.keyDown(event), `${action} key ${k}`).toBe(true);
+            }
+        }
+    });
+
+    it('a camera action remapped onto an editor key loses it to the editor', () => {
+        const map = {
+            ...DEFAULT_INPUT_BINDINGS,
+            [INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT]: { keys: [keyToken('r')], buttons: [PAD_STICK.RIGHT_LEFT] },
+        } as InputBindingMap;
+        const gate = camp3dEditorKeyGate(bindingsOf(map), () => true);
+        expect(gate(key('r'))).toBe(false);
+        expect(gate(key('.', { code: 'Period' }))).toBe(true);
+    });
+
+    it('never passes typed text, or anything while the view is not driving', () => {
+        let driving = true;
+        const gate = camp3dEditorKeyGate(bindingsOf(), () => driving);
+        const input = document.createElement('input');
+        const typed = key(',');
+        Object.defineProperty(typed, 'target', { value: input });
+        expect(gate(typed)).toBe(false);
+        expect(gate(key(','))).toBe(true);
+        driving = false;
+        expect(gate(key(','))).toBe(false);
+        expect(gate(key('='))).toBe(false);
     });
 });
 
