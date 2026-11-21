@@ -261,6 +261,39 @@ describe('Camp3dProps', () => {
         props.dispose();
     });
 
+    it("says what a walk's click hits first (owner 2026-11-21): the house as its door, the sign as its foot, a yard piece by id, else nothing", async () => {
+        const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
+        await settle();
+        props.group.updateMatrixWorld(true);
+        const ray = new THREE.Raycaster();
+        const centre = (object: THREE.Object3D) => new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3());
+        /** A ray from `lens` world units off `target`, aimed at it. */
+        const aim = (target: THREE.Vector3, lens: THREE.Vector3Like) => {
+            ray.set(target.clone().add(lens), new THREE.Vector3().copy(lens).negate().normalize());
+            return props.walkHit(ray);
+        };
+        const fromFront = { x: 0, y: 0, z: 6 };
+        const fromAbove = { x: 0, y: 6, z: 0.01 };
+
+        // The house, wherever on its face: the walk goes to its door, the plot's own anchor.
+        const house = centre(props.group.getObjectByName('camp-3d-house')!);
+        expect(aim(house, fromFront)).toEqual({ point: { x: 144, y: 136 }, piece: null });
+        expect(aim(house.clone().add(new THREE.Vector3(0.6, 0.8, 0)), fromFront)).toEqual({ point: { x: 144, y: 136 }, piece: null });
+        // The sign: its foot.
+        expect(aim(centre(props.group.getObjectByName('camp-3d-sign')!), fromFront)).toEqual({ point: { x: 260, y: 150 }, piece: null });
+        // A yard piece: its id, and the point hit, in plot px.
+        const tableMesh = props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === table.instanceId)!;
+        const top = centre(tableMesh);
+        const hit = aim(top, fromAbove)!;
+        expect(hit.piece).toBe(table.instanceId);
+        expect(hit.point.x).toBeCloseTo(top.x / CAMP_3D.worldPerPx, 0);
+        expect(hit.point.y).toBeCloseTo(top.z / CAMP_3D.worldPerPx, 0);
+        // Bare ground (the far corner of the camp) is not the props': the scene puts it on the ground.
+        expect(aim(new THREE.Vector3(10 * CAMP_3D.worldPerPx, flatHeight, 10 * CAMP_3D.worldPerPx), fromAbove)).toBeNull();
+        props.dispose();
+        expect(props.walkHit(ray)).toBeNull();
+    });
+
     it('tints a flower by its look, and stands the house where its door is', async () => {
         const field = campTestField();
         const props = new Camp3dProps(facts(), field, textures(), { sheets, gardenDay: DAY, defs });

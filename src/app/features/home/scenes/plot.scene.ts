@@ -81,7 +81,7 @@ import {
     starterGardenPlacements,
     yardOrigin,
 } from './base-ground';
-import { lotCampFacts, lotCampFrame } from './lot-camp-view';
+import { lotCampFacts, lotCampFrame, lotCampToRoom } from './lot-camp-view';
 import { campDoor, campExitFacts, campPlotFacts, yardCampFacts } from './yard-camp-view';
 import type { CampHouse } from './yard-camp-view';
 import type { LotCamp } from './lot-camp-view';
@@ -96,7 +96,11 @@ import { InputBindingsService } from '../../../core/services/input/input-binding
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { Home3dWalkService } from '../services/home-3d-walk.service';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
-import type { PlotFacts, PlotFrame, PlotLotSignFact, PlotLotSignFrame, PlotSceneSource } from '../services/camp-3d-walk.service';
+import type { PlotFacts, PlotFrame, PlotLotSignFact, PlotLotSignFrame, PlotSceneSource, PlotTap } from '../services/camp-3d-walk.service';
+import type { RoomTap } from '../services/plot-scene-source';
+import type { ClickWalkEnd } from '../../../core/scenes/district-kit/click-walk';
+import { faceTowardPointer } from '../../dungeon/lib/click-walk/pointer-face';
+import { pieceCellInReach, pieceWalkTarget, roomCellCentre, roomTileToWorld, type PieceWalkTarget } from './walk-3d-click';
 import { exitNameOfPromptKey } from '../../../core/scenes/district-kit/district-exit-signs';
 import { HomeEditorStore } from '../services/home-editor.store';
 import { HomePieceToolbarService, samePieceToolbarAnchor, type PieceToolbarAnchor } from '../services/home-piece-toolbar.service';
@@ -430,6 +434,18 @@ interface StagingTicket {
  */
 function drawableOnCdn(house: HouseDef, loader: Pick<SheetLoaderService, 'get'>): HouseDef {
     return drawableHouse(house, sheet => houseSheetUsable(house, sheet, key => loader.get('objects', key)));
+}
+
+/**
+ * Where a 3D click walk goes and what it does there (`PlotScene.walk3dTo`):
+ * a walk-up's key (a piece, the door, an anchor) and point, used by
+ * `arrive` once the walk ends; a null key is a bare point, walked to and no
+ * more.
+ */
+interface Walk3dUse {
+    readonly key: string | null;
+    readonly point: MapPoint;
+    arrive(end: ClickWalkEnd): void;
 }
 
 /**
@@ -1786,19 +1802,155 @@ export class PlotScene extends DistrictScene {
         if (this.scene.isActive() && !this.departing) this.publishYardDoor();
     }
 
+    // ─── click to walk in the 3D views (walk-3d-click.ts, owner 2026-11-21) ───
+
     /**
-     * A tap or a click on a 3D walk canvas (doc 77 §6, W2): the 3D view
+     * A tap or a click on the camp's 3D canvas (doc 77 §6, W2): the 3D view
      * hides this scene's canvas, so its pointerdown above never fires, and
-     * the view hands its taps here instead (`PlotSceneSource.tap`,
-     * `Home3dSceneSource.tap`). The 2D walk taps and nothing more: a tap
-     * stands a seated leader up. The room's view passes the cell under the
-     * tap, and walk mode reads none, as 2D's does not: interact acts on the
-     * walker's own cell (`roomInteractionCell`), and the pointerdown above
-     * aims `visitCursor` only with the editor open. Nothing walks to it
-     * either, since 2D has no tap to walk.
+     * the view hands its taps here instead (`PlotSceneSource.tap`). A seated
+     * leader stands up, and that press does nothing else, as with a key.
+     * Otherwise the leader walks to what it landed on (owner 2026-11-21:
+     * "Using left/right mouse click in 3D mode should also move my character
+     * in 3D space"): a yard piece, then uses it as `[E]` would; a walk-up the
+     * camp offers there (the door, a sign, a pickup, a road), then uses it;
+     * or the ground. 2D keeps no click walk on the plot (`clickWalkEnabled`).
      */
-    private walkTap(): void {
-        this.standUpOnInput();
+    private campWalkTap(at: PlotTap | null): void {
+        if (this.standUpOnInput() || !at) return;
+        const yard = this.yardRoom();
+        const piece = at.piece && yard && this.yardSet ? pieceWalkTarget(yard, this.yardOrigin, at.piece) : null;
+        if (piece && yard) {
+            this.walk3dTo(this.pieceUse(piece, yard, this.yardOrigin, this.visits.readOnly()));
+            return;
+        }
+        const target = this.clickTargetAt(at.point);
+        if (target) {
+            this.walk3dTo({ key: target.key, point: target.point, arrive: end => this.onClickWalkEnd(target, end) });
+            return;
+        }
+        this.walk3dTo({ key: null, point: at.point, arrive: () => undefined });
+    }
+
+    /**
+     * Walk mode's tap or click in the room's 3D view (`Home3dSceneSource.tap`):
+     * a sitter stands up; else the leader walks to the piece it landed on
+     * and uses it, to the door and leaves by it, as `[E]` there would, or to
+     * the floor point. Interact still reads the walker's own cell
+     * (`roomInteractionCell`), so a use waits until the walk has put the
+     * piece in reach.
+     */
+    private roomWalkTap(at: RoomTap | null): void {
+        if (this.standUpOnInput() || !at) return;
+        const room = this.walkRoom();
+        if (!room) return;
+        const origin = this.houseOrigin;
+        const piece = at.piece ? pieceWalkTarget(room, origin, at.piece) : null;
+        if (piece) {
+            this.walk3dTo(this.pieceUse(piece, room, origin, this.visits.readOnly() || !!this.lotView()));
+            return;
+        }
+        if (atRoomDoor(room, at.cell)) {
+            this.walk3dTo({
+                key: 'room-door',
+                point: roomCellCentre(origin, at.cell),
+                arrive: end => {
+                    if (end !== 'stuck' && this.atDoor()) this.interact();
+                },
+            });
+            return;
+        }
+        this.walk3dTo({ key: null, point: roomTileToWorld(origin, at.point), arrive: () => undefined });
+    }
+
+    /** A tap on a slot's lot drawn on its camp (`attachLotCamp3d`): the camp's point back in this room's world, then the room's walk. */
+    private lotCampWalkTap(lot: FriendLotView, camp: LotCamp, at: PlotTap | null): void {
+        if (this.standUpOnInput() || !at) return;
+        const room = this.lotRoom(lot);
+        const piece = at.piece ? pieceWalkTarget(room, this.houseOrigin, at.piece) : null;
+        if (piece) {
+            this.walk3dTo(this.pieceUse(piece, room, this.houseOrigin, true));
+            return;
+        }
+        this.walk3dTo({ key: null, point: lotCampToRoom(at.point, camp, room), arrive: () => undefined });
+    }
+
+    /**
+     * Walking up to a placed piece: the walk aims at its footprint's middle
+     * and ends beside it, and if the piece is then in the interact key's
+     * reach (`pieceCellInReach`) the leader faces it and uses it through
+     * THE dispatcher, exactly as `[E]` from there would. A piece out of
+     * reach (behind another), one with no verb, or a press the scene would
+     * refuse anyway (a dialog, the editor, a dug flower in hand) is left be.
+     */
+    private pieceUse(target: PieceWalkTarget, room: RoomLayout, origin: MapPoint, readOnly: boolean): Walk3dUse {
+        return {
+            key: `piece:${target.instanceId}`,
+            point: target.point,
+            arrive: end => {
+                const sprite = this.player?.sprite;
+                if (end === 'stuck' || !sprite || !this.walk3dAllowed() || this.editor.open() || this.digging) return;
+                const cell = pieceCellInReach(target, origin, sprite);
+                if (!cell) return;
+                this.faceToward(target.point);
+                const interaction = resolveHomeInteract(room, cell, { readOnly });
+                if (interaction?.target.item.instanceId === target.instanceId) this.dispatch(interaction, origin);
+            },
+        };
+    }
+
+    /**
+     * Whether a 3D click may walk or face the leader now: never while the
+     * leader is not the player's (seated, a line, a story, a departure, a
+     * visit in flight) or the UI owns input (a dialog, the editor). The
+     * walker drops a walk under way by the same gates (`HubWorldPlayer.update`).
+     */
+    private walk3dAllowed(): boolean {
+        const player = this.player;
+        return !!player?.sprite && !player.inputLocked && !this.cutsceneActive && !this.dialogBusy &&
+            !this.departing && !this.visitBusy && !this.isUiCaptured();
+    }
+
+    /**
+     * Start a 3D click walk: the outdoor maps' `ClickWalk`, over this
+     * scene's own collision (`stageGround`), round what is in the way or to
+     * the nearest spot that can be stood on. With a `use.key`, the walk
+     * stops in reach of it and `arrive` uses it; a bare point just walks.
+     * Replaces a walk under way. A key or the stick ends it, as on the hub.
+     */
+    private walk3dTo(use: Walk3dUse): void {
+        if (!this.walk3dAllowed()) return;
+        const ground = this.stageGround();
+        if (!ground) return;
+        const player = this.player;
+        player.autoWalk = this.clickWalk;
+        const from = { x: player.sprite.x, y: player.sprite.y };
+        if (use.key === null) {
+            this.clickWalk.start(ground, from, use.point);
+            return;
+        }
+        this.clickWalk.start(ground, from, use.point, {
+            target: { key: use.key, point: use.point },
+            onEnd: end => use.arrive(end),
+        });
+    }
+
+    /**
+     * The right button held over a 3D walk view, at a scene point: the
+     * leader turns to face it and takes no step, the dungeon's rule
+     * (`faceTowardPointer`, which leaves the facing be with the pointer on
+     * the leader itself). A click walk under way stops.
+     */
+    private walk3dFace(point: MapPoint): void {
+        if (!this.walk3dAllowed()) return;
+        this.clickWalk.cancel();
+        this.faceToward(point);
+    }
+
+    private faceToward(point: MapPoint): void {
+        const sprite = this.player?.sprite;
+        if (!sprite) return;
+        const direction = faceTowardPointer({ x: sprite.x, y: sprite.y }, point);
+        if (direction) this.player.face(direction);
     }
 
     /**
@@ -4617,7 +4769,8 @@ export class PlotScene extends DistrictScene {
                 }),
                 frame: () => this.home3dFrame(),
                 lot: () => this.home3dLot(),
-                tap: () => this.walkTap(),
+                tap: at => this.roomWalkTap(at),
+                face: point => this.walk3dFace(roomTileToWorld(this.houseOrigin, point)),
             });
             this.watchYardCamp();
             const lot = this.lotView();
@@ -5957,7 +6110,12 @@ export class PlotScene extends DistrictScene {
     private attachCamp3d(): void {
         if (this.roomScene || !this.camp3dWalk.pilots(this.terrain.id)) return;
         this.detachCamp3d?.();
-        this.camp3dSource = { facts: () => this.campFacts(), frame: () => this.campFrame(), tap: () => this.walkTap() };
+        this.camp3dSource = {
+            facts: () => this.campFacts(),
+            frame: () => this.campFrame(),
+            tap: at => this.campWalkTap(at),
+            face: at => this.walk3dFace(at),
+        };
         this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
         // Arriving under the curtain (out of the house, back from a road):
         // it lifts onto the camp's first 3D frame, not the 2D camp.
@@ -5980,7 +6138,8 @@ export class PlotScene extends DistrictScene {
         this.camp3dSource = {
             facts: () => lotCampFacts(camp, this.lotRoom(lot), this.lotCampHouse(lot, camp)),
             frame: () => this.lotCampFrame(lot, camp),
-            tap: () => this.walkTap(),
+            tap: at => this.lotCampWalkTap(lot, camp, at),
+            face: at => this.walk3dFace(lotCampToRoom(at, camp, this.lotRoom(lot))),
         };
         this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
         if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn());

@@ -1209,6 +1209,16 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
+             * The way the live scene's walker faces ('down', 'up-left', …),
+             * or null until this visit's walker exists: what a held right
+             * button over a 3D walk view turns (owner 2026-11-21).
+             */
+            playerFacing: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as { player?: SceneWalker };
+                return liveWalker(scene?.player)?.direction ?? null;
+            },
+
+            /**
              * Stand the live scene's walker on a world point without walking
              * there: `Body.reset`, as `DistrictScene.standOnDebugSpawn` does,
              * so the velocity goes too and the feet box follows next frame.

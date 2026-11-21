@@ -852,10 +852,15 @@ export class Home3dViewComponent {
         const target = home3dCameraTarget(this.camera, () => this.worldPerPx(), () => {
             this.followCursor = false;
         });
-        // Walk mode's pointer is the 2D scene's taps and nothing more (doc 77
-        // §6, W2): a tap reaches the scene; hovering and dragging do nothing.
+        // Walk mode's pointer (doc 77 §6, W2; owner 2026-11-21): a tap
+        // stands a sitter up or walks the leader there, the held right
+        // button faces the pointer, and hovering does nothing.
         const intents = walk
-            ? { hover: () => undefined, tap: (x: number, y: number) => this.walkTap(x, y) }
+            ? {
+                hover: () => undefined,
+                tap: (x: number, y: number) => this.walkTap(x, y),
+                face: (x: number, y: number) => this.walkFace(x, y),
+            }
             : {
                 hover: (x: number, y: number) => this.hover(x, y),
                 tap: (x: number, y: number) => this.tap(x, y),
@@ -1161,15 +1166,26 @@ export class Home3dViewComponent {
     }
 
     /**
-     * Walk mode's tap or click: the room cell under it (`Home3dScene.pick`,
-     * or null off the room) to the scene's pointerdown, which stands a
-     * sitter up, as 2D's walk tap does. Nothing walks to it.
+     * Walk mode's tap or click (owner 2026-11-21): what it landed on, to the
+     * scene, which stands a sitter up or walks the leader there. The piece
+     * drawn under it (`Home3dScene.pickPiece`, at its anchor cell) and the
+     * floor point (`pick`'s `free` aim, room tiles), or null off the room.
      */
     private walkTap(clientX: number, clientY: number): void {
         if (!this.walk() || !this.driving()) return;
         const rect = this.canvasRect();
-        const cell = rect && this.scene ? this.scene.pick(rect, clientX, clientY) : null;
-        this.overlay.sceneTap(cell);
+        const scene = this.scene;
+        const hit = rect && scene ? scene.pickPiece(rect, clientX, clientY) : null;
+        const point = rect && scene ? scene.pick(rect, clientX, clientY, 'free') : null;
+        this.overlay.sceneTap(hit && point ? { cell: hit.cell, point, piece: hit.instanceId } : null);
+    }
+
+    /** Walk mode's held right button: the floor point under it (room tiles), which the scene turns the leader to face. */
+    private walkFace(clientX: number, clientY: number): void {
+        if (!this.walk() || !this.driving()) return;
+        const rect = this.canvasRect();
+        const point = rect && this.scene ? this.scene.pick(rect, clientX, clientY, 'free') : null;
+        if (point) this.overlay.sceneFace(point);
     }
 
     /** A primary press (`home3dPress`): under Free placement it arms a drag of the piece in hand. */
@@ -1293,6 +1309,8 @@ export class Home3dViewComponent {
                     graphics: this.scene?.graphicsState() ?? null,
                     interrupted: this.interrupted(),
                     roomId: room?.id ?? null,
+                    /** The room's size in cells, or null with none: where its door is (`roomDoor`). */
+                    size: room ? { w: room.w, h: room.h } : null,
                     placed: room?.placed.length ?? 0,
                     camera: this.scene?.cameraState() ?? null,
                     lighting: this.scene?.lighting() ?? null,

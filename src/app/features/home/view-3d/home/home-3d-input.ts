@@ -129,6 +129,14 @@ export interface Home3dPointerIntents {
     drag?(clientX: number, clientY: number): void;
     /** An armed press let go, moved or not: place the piece there. */
     drop?(clientX: number, clientY: number): void;
+    /**
+     * A mouse or pen's secondary button went down here, or moved while it
+     * is held: walk mode turns the leader to face the point, as the
+     * dungeon's held right button does. A touch never faces. Given or not,
+     * the right press is still no tap, and still slides where the camera
+     * slides (the editor gives no `face`).
+     */
+    face?(clientX: number, clientY: number): void;
 }
 
 /** The parts of a `PointerEvent` the controls read. */
@@ -201,7 +209,8 @@ export interface Home3dPointerGesturesOptions {
  *   cancel with another pointer still down. A gesture also disarms a drag,
  *   so a pinch never places.
  * - A right drag slides; two fingers slide by their midpoint's travel and
- *   pinch by their span. One finger moving does nothing.
+ *   pinch by their span. One finger moving does nothing. A mouse or pen's
+ *   right press, and each move while it is held, also tells `face`.
  * - Any other button is not tracked at all.
  */
 export class Home3dPointerGestures {
@@ -243,6 +252,7 @@ export class Home3dPointerGestures {
         if (this.touches().length >= 2 || button === 2) this.gestured = true;
         if (this.gestured) this.disarm();
         else if (first && button === 0) tracked.armed = this.intents.press?.(event.clientX, event.clientY) ?? false;
+        if (!touch && button === 2) this.intents.face?.(event.clientX, event.clientY);
         this.measure();
     }
 
@@ -266,8 +276,12 @@ export class Home3dPointerGestures {
             return;
         }
         if (tracked.type !== 'touch') {
-            if (tracked.button === 2) this.camera.slide(dx);
-            else this.intents.hover(event.clientX, event.clientY);
+            if (tracked.button === 2) {
+                this.camera.slide(dx);
+                this.intents.face?.(event.clientX, event.clientY);
+            } else {
+                this.intents.hover(event.clientX, event.clientY);
+            }
             return;
         }
         const touches = this.touches();
@@ -384,7 +398,11 @@ export interface Home3dControlsOptions {
  *   slide's single-pointer twin is the cursor: the camera follows it to
  *   any cell, and the touch d-pad moves it.
  * - **Walk mode** (`walk`): a drag slides nothing — the camera follows the
- *   leader. Zoom and recentre stay.
+ *   leader. Zoom and recentre stay. A tap or a left click walks the leader
+ *   there (the view's `tap`, owner 2026-11-21), a held right button turns
+ *   it to face the pointer (`face`), and a press that strayed past the
+ *   slop is no tap even let go where it began (the camp's rule), so a
+ *   wandering press never sends the leader anywhere.
  */
 export class Home3dControls {
     private readonly gestures: Home3dPointerGestures;
@@ -417,7 +435,7 @@ export class Home3dControls {
                 // far; spreading two fingers brings the camera in, as on every map app.
                 pinch: (before, after) => this.camera.zoom(this.camera.goal.dist * (before / after - 1)),
             },
-            { tapSlopPx: INPUT.tapSlopPx },
+            { tapSlopPx: INPUT.tapSlopPx, strayEndsTap: this.walk },
         );
     }
 

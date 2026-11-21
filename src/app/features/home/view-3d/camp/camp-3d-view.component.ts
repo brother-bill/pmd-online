@@ -796,12 +796,19 @@ export class Camp3dViewComponent implements OnInit {
             scene.stageCamera,
             camp3dCameraRoutes(this.bindings),
             () => this.touchPrefs.markPinchLearned(),
-            // A tap is the 2D plot's pointerdown (doc 77 §6, W2): the scene stands a sitter up.
-            () => {
-                if (this.driving() && !this.editing()) this.walk.tap();
+            // A tap stands a sitter up, or walks the leader to what it
+            // landed on (owner 2026-11-21): the plot plans the walk.
+            (x, y) => {
+                if (this.driving() && !this.editing()) this.walk.tap(this.scene?.walkPick(this.canvasRect(), x, y) ?? null);
             },
             // Editing, a pointer means what it means in the room's editor (doc 77 §2.3).
             editing ? this.editorIntents() : undefined,
+            // The held right button turns the leader to the ground under it, without a step.
+            (x, y) => {
+                if (!this.driving() || this.editing()) return;
+                const at = this.scene?.groundAt(this.canvasRect(), x, y);
+                if (at) this.walk.face(at);
+            },
         );
         if (editing) {
             // The editor's cursor and highlight from the first frame; the
@@ -964,6 +971,11 @@ export class Camp3dViewComponent implements OnInit {
                 if (this.driving()) home3dDrop(this.editor, this.pickAt(x, y), report);
             },
         };
+    }
+
+    /** The canvas's client box, which a pointer's client px are read against. */
+    private canvasRect(): DOMRect {
+        return this.canvas().nativeElement.getBoundingClientRect();
     }
 
     /** The scene's yard picks at a client point, for the editor's verbs to choose between (`Home3dPointerPick`). */
@@ -1231,6 +1243,19 @@ export class Camp3dViewComponent implements OnInit {
                 const scene = this.scene;
                 if (!this.editing() || !scene) return null;
                 return scene.cellToClient(this.canvas().nativeElement.getBoundingClientRect(), { x, y });
+            },
+            /**
+             * Walking, where plot px (x, y) on the ground is on screen, client
+             * px (`Camp3dScene.plotToCanvas`), so a spec clicks the camp to walk
+             * there as a player does; null editing, with no camp, or off the lens.
+             */
+            plotToClient: (x: number, y: number) => {
+                const scene = this.scene;
+                if (this.editing() || !scene) return null;
+                const rect = this.canvasRect();
+                // Projected straight onto the client box, so the full view's zoom is already in it.
+                const at = scene.plotToCanvas(x, y, 0, rect.width, rect.height);
+                return at ? { x: rect.left + at.x, y: rect.top + at.y } : null;
             },
             /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
             bench: async (ms = 500, phaserParked = false) => {

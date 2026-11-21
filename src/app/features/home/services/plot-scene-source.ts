@@ -29,6 +29,29 @@ export interface PlotPoint {
 }
 
 /**
+ * Where a click (or a tap) on the camp's 3D canvas landed, for the plot's
+ * click to walk (owner 2026-11-21): `point` is the ground under it, or the
+ * walk-up point of what it hit (the house's door, a sign, a pickup), in plot
+ * px; `piece` is the yard piece it hit, by instance id, or null.
+ */
+export interface PlotTap {
+    readonly point: PlotPoint;
+    readonly piece: string | null;
+}
+
+/**
+ * Where a click (or a tap) on the room's 3D walk canvas landed: the cell
+ * under it (`cell`, the anchor of the piece hit, if one was), the floor
+ * point itself in room tiles (`point`, fractional), and the piece hit, by
+ * instance id, or null.
+ */
+export interface RoomTap {
+    readonly cell: Cell;
+    readonly point: Cell;
+    readonly piece: string | null;
+}
+
+/**
  * A way off the camp (owner playtest 2026-11-13), in plot-world px: the
  * trigger the 2D walker leaves by, the road patch leading into it and the
  * way it points — the plot's `ExitSign`s (`district-exit-signs.ts`), so the
@@ -196,9 +219,14 @@ export interface PlotSceneSource {
     garden?(): PlotGardenFrame | null;
     /**
      * A one-finger tap or a click on the 3D canvas (doc 77 §6, W2), which
-     * hides the Phaser canvas and so its pointer: the scene's own
-     * pointerdown, run for it. The camp has no cell to pass, so null; the
-     * room's view passes the cell under the tap (`Home3dSceneSource.tap`).
+     * hides the Phaser canvas and so its pointer: a seated leader stands up,
+     * and otherwise the leader walks to what it landed on (`PlotTap`), or
+     * stays put for null (it missed the ground).
      */
-    tap?(cell: Cell | null): void;
+    tap?(at: PlotTap | null): void;
+    /**
+     * The right button held over the 3D canvas, at the ground point under
+     * it: the leader turns to face it without a step (the dungeon's rule).
+     */
+    face?(at: PlotPoint): void;
 }

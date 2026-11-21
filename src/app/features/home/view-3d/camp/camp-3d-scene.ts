@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { PlotFacts, PlotSceneSource } from '../../services/camp-3d-walk.service';
+import type { PlotFacts, PlotPoint, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campBiome, type CampBiomeLightColumn } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
@@ -62,6 +62,7 @@ import { CampCloudSea } from './camp-3d-clouds';
 import { CampPond } from './camp-3d-water';
 import { campYardSquare, type CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
+import { camp3dGroundAt } from './camp-3d-walk-pick';
 
 export interface Camp3dSceneOptions {
     /** The outdoor plot (`Camp3dWalkService`'s source): its facts once, its frame every draw. */
@@ -276,6 +277,9 @@ export class Camp3dScene {
      * house and every unchanged piece stay up.
      */
     private readonly props: Camp3dProps;
+    /** The walk's click ray (`walkPick`, `groundAt`) and its NDC point: scratch. */
+    private readonly walkRay = new THREE.Raycaster();
+    private readonly walkNdc = new THREE.Vector2();
     /** The garden's watch over the frame and its damp marks (`Camp3dGarden`): it says when to restage the props. */
     private readonly garden: Camp3dGarden;
     private readonly scenery: CampScenery;
@@ -730,6 +734,44 @@ export class Camp3dScene {
      */
     pick(rect: Home3dViewRect, clientX: number, clientY: number, mode: PlacementMode = 'snap'): Cell | null {
         return this.disposed ? null : this.editorLayer().pick(rect, clientX, clientY, mode);
+    }
+
+    /**
+     * What a walk's click at a client point on the canvas at `rect` lands on
+     * (owner 2026-11-21): what the props stand there first (`Camp3dProps.walkHit`:
+     * the house's door, a sign, a pickup, a yard piece), else the ground
+     * under it (`groundAt`). Null off the ground (the sky), or disposed.
+     */
+    walkPick(rect: Home3dViewRect, clientX: number, clientY: number): PlotTap | null {
+        if (this.disposed || !this.aimWalkRay(rect, clientX, clientY)) return null;
+        const hit = this.props.walkHit(this.walkRay);
+        if (hit) return hit;
+        const point = this.groundUnderRay();
+        return point ? { point, piece: null } : null;
+    }
+
+    /**
+     * The ground under a client point, plot px: where the walker's feet would
+     * stand there (`CampWorld.walkHeightAt`, `camp3dGroundAt`), whatever
+     * stands on it. The held right button faces this. Null off the ground.
+     */
+    groundAt(rect: Home3dViewRect, clientX: number, clientY: number): PlotPoint | null {
+        if (this.disposed || !this.aimWalkRay(rect, clientX, clientY)) return null;
+        return this.groundUnderRay();
+    }
+
+    /** Aim the walk's ray from the lens, as it drew last, through a client point. False for an empty canvas. */
+    private aimWalkRay(rect: Home3dViewRect, clientX: number, clientY: number): boolean {
+        if (rect.width <= 0 || rect.height <= 0) return false;
+        this.walkNdc.set(((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1));
+        this.camera.updateMatrixWorld();
+        this.walkRay.setFromCamera(this.walkNdc, this.camera);
+        return true;
+    }
+
+    private groundUnderRay(): PlotPoint | null {
+        const world = this.world;
+        return camp3dGroundAt(this.walkRay.ray, { worldPerPx: this.field.worldPerPx, heightAt: (x, z) => world.walkHeightAt(x, z) });
     }
 
     /** Where Free placement aims a piece from a client point (`home3dFreePoint`'s offset). */

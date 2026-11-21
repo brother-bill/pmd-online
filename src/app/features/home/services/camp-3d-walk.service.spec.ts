@@ -499,18 +499,26 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.plotFrame()).toBe(frame);
     });
 
-    it("hands a canvas tap to the attached source with no cell, and to nothing once it detaches (doc 77 §6, W2)", () => {
+    it("hands a canvas tap and the held right button's ground point to the attached source, and to nothing once it detaches (doc 77 §6, W2; owner 2026-11-21)", () => {
         const { walk } = setup();
         expect(() => walk.tap()).not.toThrow();
         const tap = vi.fn();
-        const detach = walk.attachSource({ ...source('forest'), tap });
+        const face = vi.fn();
+        const detach = walk.attachSource({ ...source('forest'), tap, face });
+        const at = { point: { x: 120, y: 340 }, piece: 'table-1' };
+        walk.tap(at);
         walk.tap();
-        expect(tap).toHaveBeenCalledExactlyOnceWith(null);
+        walk.face({ x: 80, y: 90 });
+        expect(tap.mock.calls).toEqual([[at], [null]]);
+        expect(face).toHaveBeenCalledExactlyOnceWith({ x: 80, y: 90 });
         detach();
-        walk.tap();
-        expect(tap).toHaveBeenCalledOnce();
-        // A source with no tap of its own is fine too.
+        walk.tap(at);
+        walk.face({ x: 80, y: 90 });
+        expect(tap).toHaveBeenCalledTimes(2);
+        expect(face).toHaveBeenCalledOnce();
+        // A source with no tap or face of its own is fine too.
         walk.attachSource(source('forest'));
-        expect(() => walk.tap()).not.toThrow();
+        expect(() => walk.tap(at)).not.toThrow();
+        expect(() => walk.face({ x: 1, y: 1 })).not.toThrow();
     });
 });

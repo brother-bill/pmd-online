@@ -9,7 +9,7 @@ import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline,
 import { HOME_3D_DEVICE } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
-import type { PlotFacts, PlotFrame, PlotSceneSource } from './plot-scene-source';
+import type { PlotFacts, PlotFrame, PlotPoint, PlotSceneSource, PlotTap } from './plot-scene-source';
 
 /**
  * The camp's frame vocabulary lives in `plot-scene-source.ts`, a types-only
@@ -18,6 +18,7 @@ import type { PlotFacts, PlotFrame, PlotSceneSource } from './plot-scene-source'
  */
 export type {
     PlotPoint,
+    PlotTap,
     PlotExitFact,
     PlotLotSignFact,
     PlotLotSignFrame,
@@ -267,12 +268,17 @@ export class Camp3dWalkService extends FullViewHost {
     }
 
     /**
-     * A tap or a click on the open view's canvas: the attached plot's
-     * pointerdown (`PlotSceneSource.tap`), with no cell. Nothing without a
-     * source.
+     * A tap or a click on the open view's canvas, at what it landed on (null:
+     * nothing the walk can use): the attached plot stands a sitter up or
+     * walks there (`PlotSceneSource.tap`). Nothing without a source.
      */
-    tap(): void {
-        untracked(this.source)?.tap?.(null);
+    tap(at: PlotTap | null = null): void {
+        untracked(this.source)?.tap?.(at);
+    }
+
+    /** The right button held over the open view, at a ground point: the attached plot faces it (`PlotSceneSource.face`). */
+    face(at: PlotPoint): void {
+        untracked(this.source)?.face?.(at);
     }
 
     /** The camp's facts, or null with no outdoor plot attached. */
