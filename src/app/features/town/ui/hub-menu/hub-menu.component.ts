@@ -1086,10 +1086,15 @@ export class HubMenuComponent {
      * Your own player card (#4561), the card other players see of you, over
      * your walker, with Edit look. The menu closes first, so the card is
      * what has the keys; a map with no way to open it never enables the row.
+     * The seam hears the close at once rather than at the next change
+     * detection (the effect that mirrors `menuState`): the map may put the
+     * card up only after a leader read, and it drops a card the Tab menu
+     * took input from in the meantime (`DistrictScene.openOwnCard`).
      */
     protected openOwnCard(): void {
         if (!this.hubMenu.canOpenOwnCard()) return;
         this.closeMenu();
+        this.hubMenu.setOpen(false);
         this.hubMenu.openOwnCard();
     }
 
