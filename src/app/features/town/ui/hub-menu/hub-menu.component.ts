@@ -87,8 +87,12 @@ const PAD_ACTIONS = {
 const MAIN_ROWS = ['bag', 'moves', 'team', 'online', 'wiki', 'settings', 'devTools', 'skip'] as const;
 type MainRow = (typeof MAIN_ROWS)[number];
 
-/** The Team page's rows after the party, in order. */
-const TEAM_ROWS = ['teamLog', 'lastLog', 'rename'] as const;
+/**
+ * The Team page's rows after the party, in order. Your card (#4561) opens
+ * the player card other players see of you, with its Edit look; it is
+ * disabled where the map registered no way to (`HubMenuService.canOpenOwnCard`).
+ */
+const TEAM_ROWS = ['card', 'teamLog', 'lastLog', 'rename'] as const;
 
 /**
  * The Online page's rows, in order. Zosma is there only while a world is
@@ -117,7 +121,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * 2026-10-28), and every action is at most two steps from the main page.
  * Team is a page of its own, like the dungeon ground menu's party page: the
  * leader and the party, each opening the same Status panel the dungeon
- * shows, then the team's two records (the Team Log and the last
+ * shows, then Your card (the player card other players see of you, with
+ * its Edit look, #4561), the team's two records (the Team Log and the last
  * expedition's combat log) and a last row that renames the team. It is a
  * READ page. Editing the party happens only at the team desk (doc 08 §5),
  * and the Register is Chansey's (doc 28 §1), so this menu never opens
@@ -168,7 +173,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
  * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
  * `app-pmd-cursor-rail`. The main page is six fixed entries (seven with
- * Skip), Team is the party plus three and Online is two, and all three are
+ * Skip), Team is the party plus four and Online is two, and all three are
  * left alone: there is nothing to window. Moves use the same cursor but show the
  * whole moveset in a content-sized panel, just like the dungeon menu.
  *
@@ -343,8 +348,18 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 <span class="item-count">{{ t('story.hub_menu.level', { level: member.level }) }}</span>
             </button>
             }
-            <!-- Under the party: the team's records, then the rename, on the
-                 page titled by what they belong to. -->
+            <!-- Under the party: your own player card (and its Edit look),
+                 the team's records, then the rename, on the page titled by
+                 what they belong to. -->
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
+                data-testid="hub-menu-own-card"
+                [class.selected]="selectedIndex() === teamRow('card')"
+                [disabled]="!hubMenu.canOpenOwnCard()"
+                (mouseenter)="selectIndex(teamRow('card'))"
+                (click)="openOwnCard()">
+                {{ t('story.hub_menu.card') }}
+            </button>
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
                 [class.selected]="selectedIndex() === teamRow('teamLog')"
@@ -600,7 +615,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
 })
 export class HubMenuComponent {
     private readonly save = inject(SaveService);
-    private readonly hubMenu = inject(HubMenuService);
+    protected readonly hubMenu = inject(HubMenuService);
     private readonly journal = inject(HANDBOOK);
     protected readonly tutorialSkip = inject(TutorialSkipState);
     private readonly sceneService = inject(SceneService);
@@ -1016,7 +1031,7 @@ export class HubMenuComponent {
         this.playSound('menuConfirm');
     }
 
-    /** The Team page: the party, the Team Log, the last expedition, Rename. */
+    /** The Team page: the party, Your card, the Team Log, the last expedition, Rename. */
     protected openTeamPage(): void {
         this.menuState.set('team');
         this.selectedIndex.set(0);
@@ -1065,6 +1080,17 @@ export class HubMenuComponent {
         const current = this.teamName();
         this.closeMenu();
         openTeamNameDialog(this.dialogService, { mode: 'rename', current });
+    }
+
+    /**
+     * Your own player card (#4561), the card other players see of you, over
+     * your walker, with Edit look. The menu closes first, so the card is
+     * what has the keys; a map with no way to open it never enables the row.
+     */
+    protected openOwnCard(): void {
+        if (!this.hubMenu.canOpenOwnCard()) return;
+        this.closeMenu();
+        this.hubMenu.openOwnCard();
     }
 
     /** The Team Log (doc 19): the Charter page of town features. */
@@ -1199,6 +1225,7 @@ export class HubMenuComponent {
             const member = this.party()[this.selectedIndex()];
             if (member) return this.openMemberStatus(member);
             switch (TEAM_ROWS[this.selectedIndex() - this.party().length]) {
+                case 'card': return this.openOwnCard();
                 case 'teamLog': return this.openTeamLog();
                 case 'lastLog': return this.openLastRunLog();
                 case 'rename': return this.openTeamName();

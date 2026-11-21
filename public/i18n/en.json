@@ -9348,7 +9348,8 @@
             "online": "Online",
             "wiki": "Wiki",
             "back": "Back",
-            "close": "Close"
+            "close": "Close",
+            "card": "Your card"
         },
         "zosma": {
             "menu": "Zosma",
@@ -14681,7 +14682,15 @@
                 "registered": "Pokémon registered",
                 "joined": "Joined"
             },
-            "close": "Close"
+            "close": "Close",
+            "look": {
+                "title": "Your look",
+                "edit": "Edit look",
+                "done": "Done",
+                "loading": "Opening your wardrobe…",
+                "load-error": "Could not open your wardrobe. Please try again.",
+                "save-error": "Could not save that look, so your Pokémon is still wearing the last one. Please try again."
+            }
         }
     },
     "species": {

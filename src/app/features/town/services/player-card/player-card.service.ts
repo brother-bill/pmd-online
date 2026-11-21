@@ -23,6 +23,14 @@ export interface PlayerCardAnchor {
  */
 export type PlayerCardOpenedBy = 'pointer' | 'key';
 
+/**
+ * Draws the card's figure for a look: the opening map's `snapshotFigure` on
+ * its own scene, with the body's species and coat already bound. Handed to
+ * `open` for the player's own card, so Edit look can redraw the figure for
+ * every piece put on or taken off without knowing anything about Phaser.
+ */
+export type PlayerCardFigureSource = (accessories: readonly string[]) => Promise<string | null>;
+
 function sameAnchor(a: PlayerCardAnchor | null, b: PlayerCardAnchor | null): boolean {
     if (a === b) return true;
     return !!a && !!b && a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
@@ -30,7 +38,9 @@ function sameAnchor(a: PlayerCardAnchor | null, b: PlayerCardAnchor | null): boo
 
 /**
  * The player card's seam (parent #4541): which peer's card is up, where it
- * stands and whether it holds input. No UI here; the card component (p4)
+ * stands and whether it holds input. The player's own card goes through it
+ * too (`PlayerCardTarget.own`), with a figure source so Edit look can redraw
+ * the figure for each look (`previewLook`). No UI here; the card component (p4)
  * draws it from these signals, and the town maps open it (a click, a tap,
  * `[E]` or the pad on a ghost) and close it (that peer left the room, was
  * muted, or the map shut down).
@@ -69,18 +79,57 @@ export class PlayerCardService {
      */
     readonly capturesInput = computed(() => this._target() !== null && this._focused());
 
+    /** The opening map's figure source, for the card up now (own cards only). */
+    private figureSource: PlayerCardFigureSource | null = null;
+    /** Bumped on every draw through the source: only the newest draw's picture lands. */
+    private figureDraws = 0;
+
     /**
      * Put up the card for `target`, replacing any card already up. Returns
      * the opening's number, for `setFigure`, `setAnchor` and `close`.
      */
-    open(target: PlayerCardTarget, openedBy: PlayerCardOpenedBy = 'key'): number {
+    open(target: PlayerCardTarget, openedBy: PlayerCardOpenedBy = 'key', figure?: PlayerCardFigureSource): number {
         const opening = this._opening() + 1;
         this._anchor.set(null);
         this._focused.set(false);
         this._openedBy.set(openedBy);
         this._target.set(copyTarget(target));
         this._opening.set(opening);
+        this.figureSource = figure ?? null;
+        if (figure) this.drawFigure(opening, target.presence.accessories);
         return opening;
+    }
+
+    /**
+     * Edit look put a piece on or took one off the opening `opening`'s own
+     * card: the card says what is worn at once, and the figure is redrawn in
+     * it. The figure on show stays up until the new one is drawn, so the
+     * picture never blinks to the portrait between looks, and a draw that a
+     * later change overtook is dropped. Ignored on a peer's card, or once
+     * another card is up.
+     */
+    previewLook(opening: number, accessories: readonly string[]): void {
+        const target = this._target();
+        if (!target?.own || opening !== this._opening()) return;
+        this._target.set({ ...target, presence: { ...target.presence, accessories: [...accessories] } });
+        this.drawFigure(opening, accessories);
+    }
+
+    private drawFigure(opening: number, accessories: readonly string[]): void {
+        const source = this.figureSource;
+        if (!source) return;
+        const draw = ++this.figureDraws;
+        const land = (figure: string | null) => {
+            if (draw === this.figureDraws) this.setFigure(opening, figure);
+        };
+        let pending: Promise<string | null>;
+        try {
+            pending = source([...accessories]);
+        } catch {
+            land(null);
+            return;
+        }
+        void pending.then(land, () => land(null));
     }
 
     /**
@@ -94,6 +143,8 @@ export class PlayerCardService {
         this._target.set(null);
         this._anchor.set(null);
         this._focused.set(false);
+        this.figureSource = null;
+        this.figureDraws++;
     }
 
     /** The opening `opening`'s figure is drawn (or could not be: null). Ignored once another card is up. */
@@ -120,5 +171,6 @@ function copyTarget(target: PlayerCardTarget): PlayerCardTarget {
     return {
         ...target,
         presence: { ...target.presence, accessories: [...target.presence.accessories] },
+        ...(target.own ? { own: { ...target.own } } : {}),
     };
 }

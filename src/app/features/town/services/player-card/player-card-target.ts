@@ -40,6 +40,19 @@ export interface PlayerCardTarget {
      * (the card then shows the species portrait).
      */
     figure: string | null;
+    /**
+     * Set on the player's OWN card, and only there: the roster member whose
+     * look the card's Edit look edits (the leader they are walking as). A
+     * peer's card never carries it, so nothing on a peer's card can write a
+     * save.
+     */
+    own?: PlayerCardOwn;
+}
+
+/** Whose card it is, when it is the player's own. */
+export interface PlayerCardOwn {
+    /** The leader's roster id: what `AppearanceService` keys a look on, never the species. */
+    rosterId: string;
 }
 
 /** The two reads this file makes of `PartySessionService`. */
@@ -64,6 +77,35 @@ export function playerCardTargetOf(session: PlayerCardSessionSource, peer: PeerP
             level: wholeOrNull(peer.level),
         },
         figure: null,
+    };
+}
+
+/**
+ * The player's own card (the card other players see of them), from their
+ * own presence row: the name over their walker, their rank and level, and
+ * what they wear. `species` and `shiny` are the leader's, read off the
+ * roster rather than presence, so the card names the body on screen even
+ * before a presence tick has carried a new leader. No world id: nothing on
+ * the server is asked for about yourself, and no friend action is offered.
+ */
+export function ownCardTargetOf(
+    self: PeerPresence,
+    leader: { rosterId: string; species: string; shiny: boolean },
+): PlayerCardTarget {
+    return {
+        peerId: self.peerId,
+        worldPeerId: null,
+        presence: {
+            name: self.name,
+            species: leader.species,
+            shiny: leader.shiny,
+            accessories: parseAccessoryIds(self.accessories),
+            badge: self.badge,
+            rankTier: wholeOrNull(self.rankTier),
+            level: wholeOrNull(self.level),
+        },
+        figure: null,
+        own: { rosterId: leader.rosterId },
     };
 }
 
