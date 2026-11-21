@@ -448,7 +448,10 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
             .stats {
                 margin: 0.75em 0 0;
                 display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(6.5em, 1fr));
+                /* The three records in one row on the anchored card (6.5em
+                   wrapped the third under the others at 1280x720); a narrow
+                   card wraps them. */
+                grid-template-columns: repeat(auto-fit, minmax(5em, 1fr));
                 gap: 0.4em;
             }
 
