@@ -95,8 +95,8 @@ describe('floorEncounterBeats', () => {
         ]);
     });
 
-    it('is only the words for every scene the floor plays today, which stage nothing yet', () => {
-        for (const beat of ['act3.corsola-bound', 'act3.star-dreaming', 'act3.wingull-bound', 'act3.pachirisu-bound', 'act4.mouth', 'act4.lost-and-found']) {
+    it('is only the words for the floor scenes not staged yet (the mouth and the Lost and Found are, keeper-scenes.act4.spec.ts)', () => {
+        for (const beat of ['act3.corsola-bound', 'act3.star-dreaming', 'act3.wingull-bound', 'act3.pachirisu-bound']) {
             const def = floorEncounterDef(beat);
             expect(def, beat).toBeDefined();
             for (const block of [def?.scene.intro ?? [], def?.scene.outro ?? []]) {

@@ -582,8 +582,31 @@ export const PECHARUNT_ALSO_PLAYS = ['act4.unbinding', 'act4.farewell'] as const
 
 // ─── The Chasm's floors (A4-5a, A4-5b): story floor encounters ───
 
+/**
+ * Both are `scene` encounters (`story-floor-encounters.config.ts`):
+ * `floor-encounter.ts` stands the speaker beside the stairs as a display
+ * actor and plays the intro over the live floor when the team reaches it.
+ * The bodies on stage are the `keeper` (that actor), the `hero` and the
+ * `partner`; there is no cast. The floor plays the runner's staging
+ * directions between the boxes (`floor-staging.ts`) and drops the rest, so
+ * no black, prop or tint: the dark, the lamps and the shelves stay told.
+ */
 
-/** A4-5a, Darkrai at the mouth, B1F: dark with nightmares, or lit with lamps (`darkrai-verdict`). */
+/** The leads turn to the Keeper, and it turns to the hero. */
+const MOUTH_TURNS: KeeperBeat[] = [
+    { face: 'hero', to: 'keeper' },
+    { face: 'partner', to: 'keeper' },
+    { face: 'keeper', to: 'hero' },
+];
+
+/**
+ * A4-5a, Darkrai at the mouth, B1F, the `darkrai-verdict` read as a variant.
+ * Both sides: the hero and the Partner face Darkrai, and it turns to the
+ * hero. On `concede` (the mouth kept dark, told) it parts the dark with a
+ * slow Pose (Idle where its sprite has none) and a '…' before it sends them
+ * on. On `condemn` (the guild's lamps, told) the room gives a light shake
+ * under all that light, and the Partner answers its line with a '…'.
+ */
 export const DARKRAI_MOUTH: KeeperSceneSpec = {
     mood: 'calm',
     intro: [
@@ -591,29 +614,50 @@ export const DARKRAI_MOUTH: KeeperSceneSpec = {
             when: { choice: DARKRAI_VERDICT_CHOICE_ID, is: 'concede' },
             lines: [
                 narrator('story.act4.mouth.concede.0'),
+                ...MOUTH_TURNS,
                 k('story.act4.mouth.concede.1'),
+                { anim: 'keeper', name: 'Pose', fallback: 'Idle' },
                 narrator('story.act4.mouth.concede.2'),
+                { emote: 'keeper', glyph: '…' },
                 k('story.act4.mouth.concede.3', 'Worried'),
             ],
-            otherwise: [narrator('story.act4.mouth.condemn.0'), k('story.act4.mouth.condemn.1', 'Worried')],
+            otherwise: [
+                narrator('story.act4.mouth.condemn.0'),
+                ...MOUTH_TURNS,
+                { shake: 'light' },
+                k('story.act4.mouth.condemn.1', 'Worried'),
+                { emote: 'partner', glyph: '…' },
+            ],
         },
     ],
     challenge: [],
     outro: [],
 };
 
-
-/** A4-5b, the Lost and Found, B20F: the hoard's outer room, and Chime, bound, counting. */
+/**
+ * A4-5b, the Lost and Found, B20F: the hoard's outer room, and Chime, bound,
+ * counting. Chime stands with its back to the team (facing up, at the
+ * shelves the narration tells) and counts, a '…' per count and a Nod (Idle
+ * where its sprite has none) on "Good". The Partner turns to it with a '!'
+ * to ask, and Chime turns to the Partner for its last line.
+ */
 export const CHIME_LOST_AND_FOUND: KeeperSceneSpec = {
     mood: 'calm',
     keeperName: 'Chime',
     intro: [
+        { face: 'keeper', to: 'up' },
         narrator('story.act4.lost-and-found.0'),
         narrator('story.act4.lost-and-found.1'),
         // Without Tyranitar (the guest ally is not built): "One, two."
+        { emote: 'keeper', glyph: '…' },
+        { emote: 'keeper', glyph: '…' },
+        { anim: 'keeper', name: 'Nod', fallback: 'Idle' },
         k('story.act4.lost-and-found.2', 'Sad'),
         k('story.act4.lost-and-found.3', 'Sad'),
+        { face: 'partner', to: 'keeper' },
+        { emote: 'partner', glyph: '!' },
         partner('story.act4.lost-and-found.4', 'Worried'),
+        { face: 'keeper', to: 'partner' },
         k('story.act4.lost-and-found.5'),
     ],
     challenge: [],
