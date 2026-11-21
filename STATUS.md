@@ -76,6 +76,7 @@ within a week. Check the last CI run.
 | Town world (Zosma) | `apps/pmd-world` (WebSocket relay; client `WorldRoom`, prod `worldUrl` = `wss://world.pmd-online.com` since #557) | Public town presence, Quick Chat, emotes, party invites — fan-out only, never simulates ([doc 50](docs/design/50-zosma-world-server.md)) |
 | 3D views | three.js 0.185 (`shared/lib/three/`) | The home's 3D view, walk mode and editor (`features/home/view-3d/home/`, doc 58) the 3D pond (`features/fishing/view-3d/`, doc 44), the base camp (`features/home/view-3d/camp/`) and the Colosseum (`features/colosseum/view-3d/`); Phaser is parked or stepped headless beside it (`PhaserLoopPark`) |
 | Dungeon Gen | PIGO-based generator (seeded) | Deterministic floor layout per (runSeed, floor) |
+| Hosting | k3s, `sites` namespace, image `site-pmd-online` (since 2026-10-17) | pmd-online.com and www. Shipped by singularity's Build Site Images (`build-sites.yml`, `site=pmd-online`) from `main` or `hotfix/*`, which also cuts the `YYYY.MM.DD+<sha7>` tag and its draft; Sites Deployed publishes the patch notes. Deploy Sites refuses it, and its Cloudflare Pages project is only a rollback |
 | Assets | Cloudflare R2 (`assets.tahatime.com`) | Tilesets, sprites, portraits, particles, items — **dev and prod both use this CDN** (see Asset serving) |
 
 **Key directories:**

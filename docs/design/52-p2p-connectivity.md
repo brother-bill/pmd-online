@@ -176,7 +176,7 @@ This documentation synchronization performs no live apply or recheck.
   the box has IPv6 and coturn listens on it). **DNS-only, never proxied**:
   Cloudflare cannot proxy TURN. Managed in the private infra repository's Terraform
   (`terraform/envs/prod`), like every other record ("Domains move through
-  Terraform, never the dashboard", `deploy/pages/README.md:23`). It is not a
+  Terraform, never the dashboard", `deploy/pages/README.md:35`). It is not a
   `deploy/registry.yaml` API, because the registry derives tunnel hostnames
   and this host is deliberately not tunneled.
 - **TLS (phase B):** TURNS needs a publicly trusted certificate for

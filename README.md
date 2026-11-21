@@ -19,7 +19,10 @@ affiliation with any of them and no endorsement from them.
 - The game client: Angular 21 for the UI, Phaser 4 for the game, and
   [Trystero](https://github.com/dmotz/trystero) for peer-to-peer party play.
   It stores saves locally in RxDB. A small backend in the monorepo keeps the
-  shared state that outlives a session.
+  shared state that outlives a session. Live play is peer to peer, except
+  the public town world, Zosma, whose presence and chat go through a
+  WebSocket relay in the monorepo (`apps/pmd-world`, at
+  `world.pmd-online.com`) that never simulates the game.
 - Design documents, audits and handoffs under `docs/`; [`docs/README.md`](docs/README.md)
   says what each folder is. `STATUS.md` is the project overview.
 - **No sprite, tile or music library.** The game loads its art and audio

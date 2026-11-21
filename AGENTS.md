@@ -581,14 +581,19 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   --include <dir>` is not a cheap scoped run, because the builder type-checks
   and AOT-compiles the WHOLE spec program before vitest sees a file. When a
   directory-scoped Angular AOT run is needed, carry the full test script's
-  4 GiB heap allowance explicitly:
+  6 GiB heap allowance explicitly:
 
   ```bash
-  NODE_OPTIONS=--max-old-space-size=4096 pnpm exec ng test --watch=false --include='src/app/features/**/*.spec.ts'
+  NODE_OPTIONS=--max-old-space-size=6144 pnpm exec ng test --watch=false --include='src/app/features/**/*.spec.ts'
   ```
 
   A bare `ng test` does not inherit the heap flag from `pnpm run test` and
-  can exhaust Node's default heap while compiling the spec program. Prefer
+  can exhaust Node's default heap while compiling the spec program. 4 GiB
+  is no longer enough either (2026-11-20, `features/home/**`): the build
+  died with "Ineffective mark-compacts near heap limit", or, with the
+  compile on its worker thread, with the opaque "The expression evaluated
+  to a falsy value: (compilation)" (the worker died and took its state).
+  Both mean the heap, not the code. Prefer
   `pnpm run test:dir <dir>` during iteration; keep the include directory-scoped
   for Angular AOT checks, since a single-spec include changes the compiler's
   input and can report misleading template errors (see below). Measured
@@ -860,8 +865,9 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     (`chat-own-name`), the desktop layout probe (`ui-scale-probe`'s
     2560×1440) and the public reader (`wiki-navigation`'s first test). The
     whole suite runs nightly, on a `ci`-labeled PR, and at a deploy whose
-    last nightly is red or stale; unit tests, lint, typecheck and the
-    content validators still gate every deploy.
+    last nightly is red or more than 36 hours old (`build-sites.yml`'s
+    `e2e_tier: auto`), in the three parts above; unit tests, lint,
+    typecheck and the content validators still gate every deploy.
     - Run a tier from `e2e/`: `CI=1 PMD_E2E_WORKERS=1 npx playwright test
       --grep @smoke` (or `pnpm run test:e2e:smoke` from the app root), and
       the whole suite without `--grep`. `PMD_E2E_BUDGET_MIN=5` gives the
@@ -1503,20 +1509,36 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `software` row below Low, never a choice: doc 67 §9.2), and a model's tier file comes from
     `modelFileCandidates` (`model-tiers.ts`, the CDN's
     `models/manifest.json`, falling back DOWN). Tiers are derived with
-    `pnpm run models:tiers` (doc 67 §9.1). The camp and the home room read
-    it, both live (`setGraphics` / `setLimits`); only the camp measures for
-    Auto, and the room tells the store its GPU before its first frame. The
-    Colosseum and the lake still read only `ThreeQualitySettingService`.
+    `pnpm run models:tiers` (doc 67 §9.1). The camp, the home room and
+    Whiscash Pond's lake read it, all live (`setGraphics` / `setLimits`);
+    the camp and the lake measure for Auto (each runs `GraphicsAutoRun`,
+    with the once-per-device step-down notice), and the room tells the
+    store its GPU before its first frame. The lake reads the store's rows
+    as its own levers through `FISHING_3D.graphics` (`lakeGraphics` in
+    `lakeside-scene.ts`: Light water at Low and software, the shore thinned by foliage density
+    and cover share, the fog bounded by the draw distance). The Colosseum
+    still reads only `ThreeQualitySettingService`.
   - **Renderer lifecycle:** `ThreeStage` (`shared/lib/three/three-stage.ts`,
     doc 67 §3.1): the `WebGLRenderer` behind a protected `createRenderer`
     seam, the RAF loop (dt clamped to 0.1 s, a throw to `onFrameError`),
     `bench`, `resize` with a density cap per quality, the context-loss
     listener and a `dispose` that ends in `forceContextLoss()`. The owner
     fills `stage.scene`, places its camera in `draw`, and frees what it
-    built before `stage.dispose()`. `Home3dScene` composes it; `Camp3dScene`,
-    `LakesideScene` and `colosseum-3d-scene.ts` still carry their own
+    built before `stage.dispose()`. `Home3dScene` and `LakesideScene`
+    compose it (the lake sets `LinearSRGBColorSpace` back after building
+    it, doc 44 §5.3, and holds its fps cap by skipping a render through its
+    own `createRenderer`); `Camp3dScene` and `colosseum-3d-scene.ts` still carry their own
     copies, and move onto it next. Never write another one. Live actors as billboards are
     `PmdActorBillboards` (`shared/lib/three/pmd-actor-billboards.ts`).
+  - **Phaser behind a view:** `PhaserLoopPark.simulate(game, { hideCanvas:
+    true })` steps the scene headless and hides its canvas, and `wake()`
+    shows the canvas again only on Phaser's first DRAWN frame. A canvas
+    nobody drew on still holds the frame from before the view went up, so
+    showing it at once flashed that stale picture. The west road's exit
+    went black in 3D, showed the road, went black again, and only then
+    reached the square (owner playtest 2026-11-20,
+    `phaser-park-canvas.spec.ts`). Never toggle the canvas's `visibility`
+    by hand.
 - UI tokens: `--pmd-gold`, `--hud-panel-*`, `--pmd-info` / `--pmd-ok` /
   `--pmd-warn` (Phaser text: `PMD_INFO` in `ui-colours.config.ts`) instead of
   literals; `--pmd-menu-border` is a border-IMAGE value, never a color
