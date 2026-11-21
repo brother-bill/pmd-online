@@ -316,7 +316,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.long-walk': {
         chapter: 'A3-2b',
         title: 'The Long Walk',
-        scene: 'Square entry at or after the next dusk (the real-time wait).',
+        scene: 'Square entry at or after the next dusk (the real-time wait); the square hands off to the Skyreach waystation, which tells it.',
     },
     'act3.empty-post': {
         chapter: 'A3-3a',

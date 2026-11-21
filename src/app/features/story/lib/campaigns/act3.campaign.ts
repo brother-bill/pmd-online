@@ -33,9 +33,11 @@
  * requires either, so the act still needs one of the two dungeons.
  *
  * **Built** (part 1, 2026-11-03): Movements 0 to 3. The square plays A3-0a,
- * A3-0b, Halfturn over its painting, the refusal, the Long Walk, the empty post, the
+ * A3-0b, Halfturn over its painting, the refusal, the empty post, the
  * stash, the offer to climb to the waystation and Nib's name
- * (`act3-square-cutscenes.ts`); the café the Soul Dew
+ * (`act3-square-cutscenes.ts`); the Long Walk is handed out by the square
+ * and told at the Skyreach waystation (`skyreach-long-walk-cutscene.ts`),
+ * which records it; the café the Soul Dew
  * (`act3-soul-dew-cutscene.ts`); the boss floors Dialga, Palkia and Phione
  * (`keeper-scenes.act3.ts`); Chime is fought under the waystation bell at the
  * end of a one-floor story run (`story-runs.config.ts`). The board pins
@@ -350,7 +352,8 @@ export const ACT3_CAMPAIGN = defineCampaign({
         },
         {
             // A3-2b (E, core, key): the Long Walk, at the next dusk (§15.3).
-            // The bell handed to Chime. Told over the square at dusk.
+            // The bell handed to Chime. Handed out on a square entry, which
+            // hands off to the Skyreach waystation; told and recorded there.
             id: B.longWalk,
             requires: beat(B.offer),
             clock: LONG_WALK_CLOCK,
