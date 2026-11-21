@@ -8,10 +8,11 @@ import { webgl2Capable } from '../../../shared/lib/three/three-view-capability';
  *
  * Only the device's ability to draw counts here. 3D is the primary view of
  * the home room and the camp, and 2D is the last resort for a device that
- * cannot run 3D at all (owner, 2026-11-19), so save-data does NOT block it,
- * unlike `threeViewAvailable()` for the optional views (the lake, the
- * Colosseum). A browser that asks for less data gets 3D at the Low preset
- * instead, when its video setting is Auto (`GraphicsSettingsService`).
+ * cannot run 3D at all (owner, 2026-11-19), so save-data does NOT block it.
+ * The lake reads the same `webgl2Capable()` (`lakeside-capability.ts`);
+ * `threeViewAvailable()` is for the optional views (the Colosseum). A
+ * browser that asks for less data gets 3D at the Low preset instead, when
+ * its video setting is Auto (`GraphicsSettingsService`).
  *
  * Main chunk: the editor reads it to decide whether the lazy chunk is ever
  * offered. It may import `three-view-capability` and nothing else from

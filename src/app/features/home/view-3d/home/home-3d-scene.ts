@@ -875,7 +875,7 @@ export class Home3dScene {
         return { x, y, z };
     }
 
-    /** Frame times against wall time, for Auto's verdict and the probe. Renderer-only. */
+    /** Frame times against wall time, for the probe and the test API. Renderer-only. */
     bench(ms: number): Promise<ThreeStageBench | null> {
         return this.stage.bench(ms);
     }

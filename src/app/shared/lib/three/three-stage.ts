@@ -6,7 +6,7 @@ import type { ThreeQuality, ThreeQualityBench } from './three-quality.service';
 /** The longest step one frame may hand its draw, seconds: a tab back from the background does not lurch the world. */
 const MAX_FRAME_SEC = 0.1;
 
-/** What a bench saw: the shared Auto verdict's input, plus what the probe prints. */
+/** What a bench saw: the frame rate, plus what the probe prints. */
 export interface ThreeStageBench extends ThreeQualityBench {
     readonly bufferPx: { readonly width: number; readonly height: number };
     readonly drawCalls: number;
@@ -74,7 +74,7 @@ export interface ThreeStageOptions<Q extends string = ThreeQuality> {
 /**
  * The renderer lifecycle every 3D view shares (doc 67 §3.1, B3D-1): one
  * `WebGLRenderer` on the view's own canvas, a RAF loop while it is up, the
- * bench Auto and the probe read, the density cap per quality, and
+ * bench the probe reads, the density cap per quality, and
  * `dispose()` that frees the renderer and then `forceContextLoss()`es, so a
  * phone that opens a view ten times does not keep ten contexts.
  *
@@ -89,7 +89,7 @@ export class ThreeStage<Q extends string = ThreeQuality> {
     private raf = 0;
     private lastMs = 0;
     private frames = 0;
-    /** Auto and probes each own a window, removed on completion or disposal. */
+    /** Each open bench owns a window, removed on completion or disposal. */
     private readonly benches = new Map<ReturnType<typeof setTimeout>, {
         frames: number;
         readonly resolve: (bench: ThreeStageBench | null) => void;
@@ -192,7 +192,7 @@ export class ThreeStage<Q extends string = ThreeQuality> {
         return webglGpuRenderer(this.renderer);
     }
 
-    /** Frame times against wall time, for Auto's verdict and the probe. Renderer-only. */
+    /** Frame times against wall time, for the probe and the test API. Renderer-only. */
     bench(ms: number): Promise<ThreeStageBench | null> {
         if (this.disposed) return Promise.resolve(null);
         const from = performance.now();
