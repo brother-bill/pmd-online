@@ -356,6 +356,8 @@ export class Camp3dScene {
     private readonly outline = new ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'camp-3d-outline' });
     /** The camera's distance when the editor's cursor came up: where it goes back when it goes. */
     private walkDistance: number | null = null;
+    /** The editor's cursor stands where a pointer put it, and the camera holds still (`setCursor`'s `holdFollow`). */
+    private followHeld = false;
     /** The share of the canvas's width, on the right, the camera frames clear of (`setFrameInset`). */
     private inset = 0;
     /** The flat yard square on the plot (`campYardSquare`), whose scenery the editor may see through. */
@@ -688,8 +690,18 @@ export class Camp3dScene {
      * draws what stands in its way see-through: the yard's pieces, the
      * house and the scenery on the yard square, never the cursor's
      * subjects. With none, the walk's distance and looks come back.
+     *
+     * `holdFollow`: the cursor stands where a pointer put it
+     * (`HomeEditorStore.cursorByPointer`), and the camera holds still
+     * rather than follow it. A yard cell is half a world unit and the
+     * follow's dead zone is too, so following a hover two cells over
+     * panned the yard one cell under the still pointer, and the click a
+     * frame later landed one cell right of the ghost (home-3d.spec.ts's
+     * yard click, 2026-11-21). The room's editor never follows its cursor;
+     * the camp still does for the keys and the pad.
      */
-    setCursor(state: Home3dCursorState | null): void {
+    setCursor(state: Home3dCursorState | null, holdFollow = false): void {
+        this.followHeld = holdFollow;
         if (this.disposed || (!state && !this.editor)) return;
         const editor = this.editorLayer();
         const was = editor.active;
@@ -1203,8 +1215,9 @@ export class Camp3dScene {
         if (restage) this.restageYard(restage);
         const actors = camp3dActors(this.field, frame);
         const leader = actors[0];
-        // The editor's cursor, while it is up, is what the camera follows.
-        const pose = this.stageCamera.step(dt, this.editor?.followTarget() ?? (leader ? leader.anchor : null));
+        // The editor's cursor, while it is up, is what the camera follows,
+        // and nothing while a pointer put it there (`setCursor`'s hold).
+        const pose = this.stageCamera.step(dt, this.followHeld ? null : this.editor?.followTarget() ?? (leader ? leader.anchor : null));
         const { x, z } = this.stageCamera.pivot;
         this.pivot.set(x, this.world.heightAt(x, z) + CAMP_3D.view.pivotRise, z);
         placeOrbitCamera(this.camera, this.pivot, pose);

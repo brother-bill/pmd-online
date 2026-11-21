@@ -552,40 +552,94 @@ export const KYUREM_REVISIT: KeeperSceneSpec = {
 // mochi-bound one falls (or, for the dreaming star, once it is waved at).
 // `challenge` is empty: there is no stripes cut on a normal floor.
 
-// ─── The mochi-bound (§8.1): a faint chain, a fight, a heal, home ───
+// ─── The mochi-bound (§8.1): the bound line, a fight, the freed one walks home ───
+
+/**
+ * Staged on a live floor (`floor-encounter.ts`, `floor-staging.ts`), so the
+ * intro moves nobody: the bound one is the turn engine's mini-boss. The hero
+ * and the Partner turn to it, a '…' rises over it as it speaks, the floor
+ * gives a light shake and the Partner's '!' opens the fight. The outro plays
+ * on the freed one's display stand-in at its last tile: the leads turn to
+ * it, it comes to (a one-shot and a glyph), turns to the hero to speak, and
+ * after the narrator's last line walks `MOCHI_HOMEWARD` off and is gone.
+ * The chain is the narrator's words only; there is no chain art.
+ */
+const MOCHI_HOMEWARD = { x: 0, y: 3 } as const;
+
+/** The bound intro: the leads face it, '…' over it as it speaks (after `asleep`, the sleepwalker's pose), a light shake, '!' over the Partner. */
+function mochiBoundIntro(seen: KeeperLine, says: KeeperLine, asleep: KeeperBeat[] = []): KeeperBeat[] {
+    return [
+        ...LEADS_FACE_KEEPER,
+        seen,
+        ...asleep,
+        { emote: 'keeper', glyph: '…' },
+        says,
+        { shake: 'light' },
+        { emote: 'partner', glyph: '!' },
+    ];
+}
+
+/** The freed outro on the stand-in: it comes to (`wake`, then `glyph`), turns to the hero, speaks, and walks home. */
+function mochiFreedOutro(lines: { snaps: KeeperLine; says: KeeperLine; home: KeeperLine }, wake: KeeperBeat, glyph: string): KeeperBeat[] {
+    return [
+        ...LEADS_FACE_KEEPER,
+        lines.snaps,
+        wake,
+        { emote: 'keeper', glyph },
+        { face: 'keeper', to: 'hero' },
+        lines.says,
+        lines.home,
+        { walk: 'keeper', to: MOCHI_HOMEWARD },
+    ];
+}
 
 export const CORSOLA_BOUND: KeeperSceneSpec = {
     mood: 'calm',
-    intro: [narrator('story.act3.mochi.corsola.bound.0'), k('story.act3.mochi.corsola.bound.1')],
+    intro: mochiBoundIntro(narrator('story.act3.mochi.corsola.bound.0'), k('story.act3.mochi.corsola.bound.1')),
     challenge: [],
-    outro: [
-        narrator('story.act3.mochi.corsola.freed.0'),
-        k('story.act3.mochi.corsola.freed.1', 'Sad'),
-        narrator('story.act3.mochi.corsola.freed.2'),
-    ],
+    outro: mochiFreedOutro(
+        {
+            snaps: narrator('story.act3.mochi.corsola.freed.0'),
+            says: k('story.act3.mochi.corsola.freed.1', 'Sad'),
+            home: narrator('story.act3.mochi.corsola.freed.2'),
+        },
+        { anim: 'keeper', name: 'Nod', fallback: 'Idle' },
+        '?',
+    ),
 };
 
 export const WINGULL_BOUND: KeeperSceneSpec = {
     mood: 'calm',
     keeperName: 'Wingull',
-    intro: [narrator('story.act3.mochi.wingull.bound.0'), k('story.act3.mochi.wingull.bound.1')],
+    // It glides past with its eyes shut: asleep on the wing.
+    intro: mochiBoundIntro(narrator('story.act3.mochi.wingull.bound.0'), k('story.act3.mochi.wingull.bound.1'), [
+        { anim: 'keeper', name: 'Sleep', fallback: 'Idle' },
+    ]),
     challenge: [],
-    outro: [
-        narrator('story.act3.mochi.wingull.freed.0'),
-        k('story.act3.mochi.wingull.freed.1', 'Surprised'),
-        narrator('story.act3.mochi.wingull.freed.2'),
-    ],
+    outro: mochiFreedOutro(
+        {
+            snaps: narrator('story.act3.mochi.wingull.freed.0'),
+            says: k('story.act3.mochi.wingull.freed.1', 'Surprised'),
+            home: narrator('story.act3.mochi.wingull.freed.2'),
+        },
+        { anim: 'keeper', name: 'Hop', fallback: 'Nod' },
+        '!',
+    ),
 };
 
 export const PACHIRISU_BOUND: KeeperSceneSpec = {
     mood: 'calm',
-    intro: [narrator('story.act3.mochi.pachirisu.bound.0'), k('story.act3.mochi.pachirisu.bound.1')],
+    intro: mochiBoundIntro(narrator('story.act3.mochi.pachirisu.bound.0'), k('story.act3.mochi.pachirisu.bound.1')),
     challenge: [],
-    outro: [
-        narrator('story.act3.mochi.pachirisu.freed.0'),
-        k('story.act3.mochi.pachirisu.freed.1', 'Surprised'),
-        narrator('story.act3.mochi.pachirisu.freed.2'),
-    ],
+    outro: mochiFreedOutro(
+        {
+            snaps: narrator('story.act3.mochi.pachirisu.freed.0'),
+            says: k('story.act3.mochi.pachirisu.freed.1', 'Surprised'),
+            home: narrator('story.act3.mochi.pachirisu.freed.2'),
+        },
+        { anim: 'keeper', name: 'Hop', fallback: 'Nod' },
+        '!',
+    ),
 };
 
 // ─── A3-5c, a star, dreaming (The Nightmare, floor 6; nothing reads it) ───

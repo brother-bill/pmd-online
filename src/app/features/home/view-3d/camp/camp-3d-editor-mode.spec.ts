@@ -99,7 +99,9 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             expect(scene.setCursor).toHaveBeenCalled();
             expect(scene.setCursor.mock.invocationCallOrder[0]).toBeLessThan(scene.start.mock.invocationCallOrder[0]);
             const lookup = () => undefined;
-            expect(scene.setCursor).toHaveBeenLastCalledWith(home3dEditorCursorState(r.editor as never, lookup));
+            // No pointer has put the cursor anywhere yet, so the camera follows it.
+            expect(scene.setCursor.mock.lastCall?.[0]).toEqual(home3dEditorCursorState(r.editor as never, lookup));
+            expect(scene.setCursor.mock.lastCall?.[1] ?? false).toBe(false);
             // Empty-handed on the crate: the crate is lit.
             expect(scene.setHighlight).toHaveBeenLastCalledWith('crate-1');
             r.editor.cursor.set({ x: 4, y: 3 });
@@ -255,6 +257,74 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             r.editor.heldDef.set(getFurnitureDef('crate'));
             canvas.dispatchEvent(pointer('pointermove', 1, 'mouse', 25, 35));
             expect(r.editor.previewAt).toHaveBeenCalledWith({ x: 2, y: 3 });
+        });
+
+        it("a hover's cursor holds the camera, and a cursor a key moves gives it its follow back", async () => {
+            const r = await editing();
+            const scene = r.scene();
+            r.editor.heldDef.set(getFurnitureDef('crate'));
+            const canvas = r.el.querySelector('canvas')!;
+            canvas.dispatchEvent(pointer('pointermove', 1, 'mouse', 35, 45));
+            TestBed.tick();
+            expect(scene.setCursor.mock.lastCall?.[0]?.cells).toMatchObject({ x: 3, y: 4 });
+            expect(scene.setCursor.mock.lastCall?.[1]).toBe(true);
+            r.editor.cursor.set({ x: 0, y: 4 });
+            TestBed.tick();
+            expect(scene.setCursor.mock.lastCall?.[0]?.cells).toMatchObject({ x: 0, y: 4 });
+            expect(scene.setCursor.mock.lastCall?.[1]).toBe(false);
+        });
+
+        it('the ghost tracks a resting pointer as the yard moves under it, and the click lands on the ghost', async () => {
+            const r = await editing();
+            const scene = r.scene();
+            r.editor.heldDef.set(getFurnitureDef('crate'));
+            const canvas = r.el.querySelector('canvas')!;
+            canvas.dispatchEvent(pointer('pointermove', 1, 'mouse', 35, 45));
+            expect(r.editor.cursor()).toEqual({ x: 3, y: 4 });
+            // A still camera writes nothing to the store, frame after frame.
+            const ghost = r.editor.cursor();
+            r.draw();
+            r.draw();
+            expect(r.editor.cursor()).toBe(ghost);
+            // A turn or a zoom moves the yard a cell under the pointer: the
+            // next drawn frame previews the cell now under it, with no pointermove.
+            scene.pick.mockImplementation((rect, x, y) => ({ x: Math.floor((x - rect.left) / 10) + 1, y: Math.floor((y - rect.top) / 10) }));
+            r.draw();
+            expect(r.editor.cursor()).toEqual({ x: 4, y: 4 });
+            canvas.dispatchEvent(pointer('pointerdown', 1, 'mouse', 35, 45, 1));
+            canvas.dispatchEvent(pointer('pointerup', 1, 'mouse', 35, 45));
+            expect(r.editor.placeAt).toHaveBeenCalledExactlyOnceWith({ x: 4, y: 4 });
+        });
+
+        it("never pulls a key's cursor back under a resting pointer, and stops tracking once the pointer leaves or presses", async () => {
+            const r = await editing();
+            const scene = r.scene();
+            r.editor.heldDef.set(getFurnitureDef('crate'));
+            const canvas = r.el.querySelector('canvas')!;
+            const shift = (by: number) => scene.pick.mockImplementation((rect, x, y) => ({ x: Math.floor((x - rect.left) / 10) + by, y: Math.floor((y - rect.top) / 10) }));
+            canvas.dispatchEvent(pointer('pointermove', 1, 'mouse', 35, 45));
+            r.editor.cursor.set({ x: 1, y: 4 });
+            shift(1);
+            r.draw();
+            expect(r.editor.cursor()).toEqual({ x: 1, y: 4 });
+
+            canvas.dispatchEvent(pointer('pointermove', 1, 'mouse', 25, 45));
+            expect(r.editor.cursor()).toEqual({ x: 3, y: 4 });
+            canvas.dispatchEvent(pointer('pointerleave', 1, 'mouse', 25, 45));
+            shift(2);
+            r.draw();
+            expect(r.editor.cursor()).toEqual({ x: 3, y: 4 });
+
+            canvas.dispatchEvent(pointer('pointermove', 1, 'mouse', 25, 45));
+            expect(r.editor.cursor()).toEqual({ x: 4, y: 4 });
+            // A right press: its drag slides the camera under a moving pointer.
+            const right = new MouseEvent('pointerdown', { bubbles: true, clientX: 25, clientY: 45, button: 2, buttons: 2 });
+            Object.defineProperty(right, 'pointerId', { value: 2 });
+            Object.defineProperty(right, 'pointerType', { value: 'mouse' });
+            canvas.dispatchEvent(right);
+            shift(3);
+            r.draw();
+            expect(r.editor.cursor()).toEqual({ x: 4, y: 4 });
         });
 
         it("Free placement drags the piece in hand and drops it where it is let go", async () => {
