@@ -1,17 +1,22 @@
 /**
- * The capability gate for an optional three.js view (doc 44 §8.4) — the
- * lake's tab, and any view after it. THREE-FREE, and it must stay so: it is
- * read in the main chunk (the pond overlay, through `LAKESIDE_AVAILABLE`) to
- * decide whether a lazy 3D chunk is ever offered at all. It imports nothing.
+ * The capability gates for the three.js views (doc 44 §8.4). THREE-FREE, and
+ * it must stay so: it is read in the main chunk (the pond overlay through
+ * `LAKESIDE_AVAILABLE`, the home editor through `HOME_3D_DEVICE`) to decide
+ * whether a lazy 3D chunk is ever offered at all. It imports nothing.
  *
- * A view is offered only when all of these hold:
- * - its own balance switch is on;
- * - `WebGL2RenderingContext` exists (three r185 needs WebGL2);
- * - a trial context can be created;
- * - `MAX_TEXTURE_SIZE >= 2048`;
- * - the player has not asked the browser to save data — a 3D chunk is
- *   ~150 KB gzip of optional scenery, which is exactly what reduced-data is
- *   for.
+ * Two gates, for two kinds of view:
+ * - `webgl2Capable()` alone, for a view whose 3D is the way to play it: the
+ *   home room, the camp and the lake. Save-data does not block those; a
+ *   browser that asks for less data gets them at the Low preset when its
+ *   video setting is Auto (`GraphicsSettingsService`).
+ * - `threeViewAvailable(enabled)`, for an optional view with a 2D one beside
+ *   it (today the Colosseum's). It is offered only when all of these hold:
+ *   - its own balance switch is on;
+ *   - the player has not asked the browser to save data — a 3D chunk of
+ *     optional scenery is exactly what reduced-data is for;
+ *   - `webgl2Capable()`: `WebGL2RenderingContext` exists (three r185 needs
+ *     WebGL2), a trial context can be created, and
+ *     `MAX_TEXTURE_SIZE >= 2048`.
  *
  * The trial context is released straight away (`WEBGL_lose_context`): iOS
  * Safari caps live contexts at a small number and reclaims abandoned ones
@@ -49,8 +54,9 @@ export function webgl2Capable(): boolean {
 }
 
 /**
- * The whole gate: the view's balance switch (`BALANCE.fish3dEnabled`, …),
- * then the device. Cheap enough to run once per dialog, not per frame.
+ * The optional view's whole gate: its balance switch
+ * (`COLOSSEUM_3D.enabled`, …), then save-data, then the device. Cheap
+ * enough to run once per dialog, not per frame.
  */
 export function threeViewAvailable(enabled: boolean): boolean {
     return enabled && !prefersReducedData() && webgl2Capable();
