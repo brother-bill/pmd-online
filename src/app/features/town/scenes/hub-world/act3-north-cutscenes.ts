@@ -1,6 +1,6 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import { CUTSCENE_WALK_ANIMATIONS, HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { CUTSCENE_WALK_ANIMATIONS, HUB_STATION_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -23,6 +23,7 @@ import { ACT3_SQUARE_CAST, nibNameplate, type Act3SquareContext } from './act3-s
 // stage-audit: features/town/scenes/hub-world/worst-oath-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/grief-talk-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/charizard-goes-cutscene.spec.ts
+// stage-audit: features/town/scenes/hub-world/act3-epilogue-cutscene.spec.ts
 
 /**
  * Act 3's square scenes, Movements 4 to 7 and the epilogue (doc 70 §7, §10,
@@ -46,8 +47,9 @@ import { ACT3_SQUARE_CAST, nibNameplate, type Act3SquareContext } from './act3-s
  * - A3-7e "The Map": the summit, over a grey blizzard; Alakazam is
  *   Silenced mid-sentence (the box shows his unfinished line again under
  *   the ▯▯▯ nameplate), then the act card over Tyranitar walking home.
- * - §10.1 Charizard's letter (read at the board) and the OVERDUE charter
- *   (settled at Persian's bank, `alakazam-charter`).
+ * - §10.1 Charizard's letter (read at the board, the pair in front of it)
+ *   and the OVERDUE charter (settled at Persian's bank, `alakazam-charter`:
+ *   the pair walks there).
  *
  * Nib speaks under its nickname (`nibNameplate`), and every line may say
  * `{{nib}}` (the script builders inject it, `StoryStateService.storyParams`).
@@ -575,14 +577,126 @@ export async function playMap(ctx: Act2SquareContext): Promise<void> {
     }
 }
 
-/** §10.1: Charizard's letter, read off the board, with the P.S. by the dragon. */
+
+/** Cut (reduced motion) or pan the camera to a point; a cut also stops the follow. */
+async function lookAt(ctx: Act2SquareContext, point: StagePoint, ms: number): Promise<void> {
+    if (ctx.reducedMotion()) {
+        const camera = ctx.scene.cameras.main;
+        camera.stopFollow();
+        camera.centerOn(point.x, point.y);
+        return;
+    }
+    await ctx.director.panTo(point, ms);
+}
+
+/** The pair's species, each declared once with these animations (a hero and Partner of one species share a row). */
+function pairAnimations(script: StoryScript, animations: readonly string[]): CutsceneAnimationDecl {
+    return [...new Set([script.cast.hero.species, script.cast.partner.species])].map(species => ({ species, animations }));
+}
+
+/** The job board's station key. The board has no keeper, so it is found with `stationAt`, never `npcAt`. */
+export const LETTER_BOARD_STATION = 'board';
+
+/**
+ * §10.1's letter marks, from the board's point (world px): the pair side by
+ * side on the road in front of its legs (a collider: the board is read from
+ * the road like a counter), the hero on the left, and the camera between
+ * them and the board.
+ */
+export const CHARIZARD_LETTER_STAGING = {
+    hero: { dx: -12, dy: 26 },
+    partner: { dx: 12, dy: 26 },
+    camera: { dx: 0, dy: 12 },
+} as const satisfies Record<string, { dx: number; dy: number }>;
+
+/** What the letter loads before it spawns: the pair, who stand and turn and never walk. */
+export function charizardLetterAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return pairAnimations(script, SPRITE_STILL_ANIMATIONS);
+}
+
+/**
+ * §10.1: Charizard's letter, read off the board, with the P.S. by the
+ * dragon. All of it is narrated, so nobody speaks with a body: the walker
+ * hides and the hero and the Partner stand in front of the board, turned to
+ * it, the camera on the board. Before the P.S. the Partner looks back to the
+ * hero, with a "…". Nobody walks, so reduced motion changes only the pan
+ * (a cut). A map with no board, or a pair that will not load, leaves the
+ * lines to play over the square as before.
+ */
 export async function playCharizardLetter(ctx: Act2SquareContext, opts: { dragon: NorthDragon }): Promise<void> {
+    const { stage, director, script } = ctx;
     const say = linesFor(ctx);
     const L = ACT3_NORTH_LINES.letter;
-    await ctx.say(say(L.open));
-    await ctx.say(say(L.text));
-    await ctx.say(say(opts.dragon === 'zekrom' ? L.zekrom : L.reshiram));
-    ctx.restoreCamera();
+    const board = ctx.stationAt?.(LETTER_BOARD_STATION) ?? null;
+    const cast: StageActor[] = [];
+    let hero: StageActor | null = null;
+    let partner: StageActor | null = null;
+    try {
+        if (board) {
+            await stage.ensureLoaded(charizardLetterAnimations(script));
+            const S = CHARIZARD_LETTER_STAGING;
+            const { hero: heroMember, partner: partnerMember } = script.cast;
+            [hero, partner] = await Promise.all([
+                stage.spawn(heroMember.species, markFrom(board, S.hero), { facing: 'up', depth: 40, variant: spriteVariantFor(heroMember) }),
+                stage.spawn(partnerMember.species, markFrom(board, S.partner), { facing: 'up', depth: 40, variant: spriteVariantFor(partnerMember) }),
+            ]);
+            for (const actor of [hero, partner]) {
+                if (!actor) continue;
+                actor.faceToward(board);
+                cast.push(actor);
+            }
+            if (hero) ctx.setPlayerVisible(false);
+            await lookAt(ctx, markFrom(board, S.camera), 700);
+        }
+        await ctx.say(say(L.open));
+        await ctx.say(say(L.text));
+        // "Look after Tyranitar": the Partner looks back to the hero before the P.S.
+        if (partner && hero) {
+            partner.faceToward(hero.position);
+            await director.emote(partner.sprite, '…', 700);
+        }
+        await ctx.say(say(opts.dragon === 'zekrom' ? L.zekrom : L.reshiram));
+    } finally {
+        for (const actor of cast) stage.remove(actor);
+        ctx.setPlayerVisible(true);
+        ctx.restoreCamera();
+    }
+}
+
+/** Persian's bank: the counter the charter is settled at (`npcAt`). */
+export const CHARTER_BANK_STATION = 'bank';
+
+/**
+ * The charter's marks, from Persian behind the bank's counter (world px):
+ * the pair side by side on the street in front of it, the hero on the left,
+ * and the camera between them and the counter.
+ */
+export const CHARTER_STAGING = {
+    hero: { dx: -12, dy: 30 },
+    partner: { dx: 12, dy: 30 },
+    camera: { dx: 0, dy: 16 },
+} as const satisfies Record<string, { dx: number; dy: number }>;
+
+/** The Partner sets off this far right of the hero, px (the walker's spot is the hero's). */
+const CHARTER_PAIR_GAP = 20;
+
+/** The sound the fee makes as it is paid. */
+export const CHARTER_PAY_SFX = 'DUN_Money';
+
+/**
+ * The glyphs the charter puts up, and over whom: Persian's "!" as the fee
+ * is named, the Partner's "…" when the team cannot pay it, and Persian's
+ * "♪" when it is paid (over the bank's own NPC, who is never hidden).
+ */
+export const CHARTER_GLYPHS = {
+    fee: { over: 'persian', glyph: '!' },
+    short: { over: 'partner', glyph: '…' },
+    pay: { over: 'persian', glyph: '♪' },
+} as const satisfies Record<'fee' | 'short' | 'pay', { over: 'persian' | 'partner'; glyph: string }>;
+
+/** What the charter loads before it spawns: the pair, who walk to the bank. */
+export function overdueCharterAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return pairAnimations(script, CUTSCENE_WALK_ANIMATIONS);
 }
 
 /**
@@ -590,23 +704,71 @@ export async function playCharizardLetter(ctx: Act2SquareContext, opts: { dragon
  * the team can afford the fee; `charge` spends it, and a payment that fails
  * is a `leave`. A box closed without an answer is a `leave` too (the
  * trimmed default, doc 70 §10.1).
+ *
+ * The walker hides and the pair walks from where it stood to the street in
+ * front of the counter, the camera panning there; under reduced motion
+ * they are set down at the counter and the camera cuts. Persian stays
+ * behind her counter (the station's own NPC): a "!" over her as the fee is
+ * named, the money sound and a "♪" on a payment, and a "…" over the
+ * Partner when the team cannot pay. A map with no bank, or a pair that will
+ * not load, leaves the lines to play over the square as before.
  */
 export async function playCharter(
     ctx: Act2SquareContext,
     opts: { canPay: boolean; charge: () => Promise<boolean> },
 ): Promise<CharterAnswer> {
+    const { stage, director, script } = ctx;
     const say = linesFor(ctx);
     const L = ACT3_NORTH_LINES.charter;
+    const bank = ctx.npcAt(CHARTER_BANK_STATION);
+    const cast: StageActor[] = [];
+    let partner: StageActor | null = null;
+    const glyph = (block: keyof typeof CHARTER_GLYPHS): void => {
+        const { over, glyph: mark } = CHARTER_GLYPHS[block];
+        const target = over === 'persian' ? bank : partner?.sprite;
+        if (target) void director.emote(target, mark, 700);
+    };
+    /** One table, its first line `at` putting up `block`'s glyph as it shows. */
+    const withGlyph = (table: readonly SceneLine[], block: keyof typeof CHARTER_GLYPHS, at = 0): StoryLine[] =>
+        say(table).map((line, i) => (i === at ? { ...line, onShow: () => glyph(block) } : line));
     try {
-        await ctx.say(say(L.open));
-        if (!opts.canPay) await ctx.say(say(L.short));
+        if (bank) {
+            await stage.ensureLoaded(overdueCharterAnimations(script));
+            const still = ctx.reducedMotion();
+            const S = CHARTER_STAGING;
+            const heroMark = markFrom(bank, S.hero);
+            const partnerMark = markFrom(bank, S.partner);
+            const start = { x: ctx.playerSprite.x, y: ctx.playerSprite.y };
+            const { hero: heroMember, partner: partnerMember } = script.cast;
+            const [hero, partnerActor] = await Promise.all([
+                stage.spawn(heroMember.species, still ? heroMark : start, { facing: 'down', depth: 40, variant: spriteVariantFor(heroMember) }),
+                stage.spawn(partnerMember.species, still ? partnerMark : { x: start.x + CHARTER_PAIR_GAP, y: start.y }, {
+                    facing: 'down',
+                    depth: 40,
+                    variant: spriteVariantFor(partnerMember),
+                }),
+            ]);
+            partner = partnerActor;
+            for (const actor of [hero, partner]) if (actor) cast.push(actor);
+            if (hero) ctx.setPlayerVisible(false);
+            const pan = lookAt(ctx, markFrom(bank, S.camera), 900);
+            if (!still) await Promise.all([hero?.walkTo(heroMark), partner?.walkTo(partnerMark)]);
+            await pan;
+            for (const actor of cast) actor.faceToward(bank);
+        }
+        // "One thousand Poké": the fee, named.
+        await ctx.say(withGlyph(L.open, 'fee', L.open.findIndex(line => line.who === 'persian')));
+        if (!opts.canPay) await ctx.say(withGlyph(L.short, 'short'));
         const options: string[] = opts.canPay ? [...ALAKAZAM_CHARTER_CHOICE.options] : ['leave'];
         const result = await ctx.say([ctx.script.choice(ALAKAZAM_CHARTER_CHOICE.id, ALAKAZAM_CHARTER_CHOICE.prompt, options, ctx.script.cast.hero)]);
         const paid = result[ALAKAZAM_CHARTER_CHOICE.id] === 'pay' && opts.canPay && (await opts.charge());
         const answer: CharterAnswer = paid ? 'pay' : 'leave';
-        await ctx.say(say(answer === 'pay' ? L.pay : L.leave));
+        if (paid) ctx.playSfx(CHARTER_PAY_SFX);
+        await ctx.say(paid ? withGlyph(L.pay, 'pay') : say(L.leave));
         return answer;
     } finally {
+        for (const actor of cast) stage.remove(actor);
+        ctx.setPlayerVisible(true);
         ctx.restoreCamera();
     }
 }
