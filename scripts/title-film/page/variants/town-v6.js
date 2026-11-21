@@ -38,13 +38,13 @@ const BEAT = 0.4875;
  * capture (cards.js): each one frames the action, clear of the game's HUD.
  */
 export const NOTICES_V6 = [
-    { word: 'BUILD', clip: 'camp3d', clipIn: 0.3, crop: [0.3, 0.32, 1.6] },
+    { word: 'BUILD', clip: 'camp3d', clipIn: 0.3, crop: [0.47, 0.4, 1.5] },
     { word: 'PARTY UP', make: partyPanel },
     { word: 'FISH', clip: 'fishing', clipIn: 1.6, crop: [0.49, 0.62, 2.0] },
     { word: 'COLOSSEUM', clip: 'colosseum', clipIn: 1.0, crop: [0.5, 0.5, 1.2] },
     { word: 'COOK', clip: 'cafe', clipIn: 0.4, crop: [0.5, 0.5, 1.2] },
     { word: 'DANCE', clip: 'stadium', clipIn: 6.4, crop: [0.5, 0.5, 1.1] },
-    { word: 'TRADE', clip: 'post', clipIn: 0.6, crop: [0.42, 0.66, 1.6] },
+    { word: 'TRADE', clip: 'post', clipIn: 0.6, crop: [0.42, 0.6, 1.7] },
     { word: 'SPAR', make: sparPanel },
 ];
 
