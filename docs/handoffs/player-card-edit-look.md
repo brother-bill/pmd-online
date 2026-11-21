@@ -26,7 +26,7 @@ other players see the new look on their next presence tick.
 | **new** `e2e/tests/own-card-edit-look.spec.ts` | Tab → Team → Your card → Edit look → Straw hat: the card's figure is redrawn, the walker and presence wear it, the Top hat (unowned) is not listed, Escape twice |
 | `public/i18n/en.json`, `i18n/translation-state.json` | `story.player-card.look.*`, `story.hub_menu.card` (en only), state reconciled |
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **`[E]` on your own character** means: `[E]`, Space or the pad's X with
   no walk-up in reach, and only while the walker is standing still. A press
