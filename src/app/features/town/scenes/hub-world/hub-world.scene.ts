@@ -64,6 +64,7 @@ import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-r
 import { PIT_ID, PIT_NAME } from '../../../../shared/config/pit-config';
 import { isRegionVisit } from '../../services/world-map.service';
 import { isRegionSceneKey } from '../region/region-scene-keys';
+import { longWalkHandOffData, type LongWalkHandOff } from '../region/long-walk-handoff';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import { getStoryQuest } from '../../../story/config/story-quests';
 import {
@@ -117,6 +118,7 @@ import {
     type NorthDragon,
 } from './act3-north-cutscenes';
 import { CHARIZARD_LETTER_BEAT, OVERDUE_CHARTER_BEAT } from '../../../story/lib/campaigns/act3-epilogue.campaign';
+import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
 import {
     ACT4_COMPLETE_CARD,
     ACT4_SQUARE_DEX_NOS,
@@ -146,9 +148,7 @@ import { CHIME_VERDICT_CHOICE_ID, CHIME_VERDICT_OPTIONS, NORTH_DRAGON_CHOICE_ID,
 import { storyCampaign } from '../../../story/lib/campaign-registry';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
 import {
-    ACT3_SQUARE_CAST,
     ACT3_SQUARE_DEX_NOS,
-    ACT3_SQUARE_LINES,
     NIB_NICKNAME_CHOICE,
     REFUSAL_CHOICE,
     REFUSAL_WELL_LINES,
@@ -157,7 +157,6 @@ import {
     playEmptyPost,
     playHalfturn,
     playHourBefore,
-    playLongWalk,
     playNib,
     playRefrain,
     playSquareSkips,
@@ -3123,12 +3122,16 @@ export class HubWorldScene extends DistrictScene {
                     return beat;
                 }
                 case 'act3.long-walk': {
-                    // A3-2b: the first dusk after the refusal (the director's clock decided).
+                    // A3-2b: the first dusk after the refusal (the director's clock
+                    // decided). It is told at the Skyreach waystation, where it
+                    // happens: the square fades and hands off, and the waystation
+                    // plays it on arrival and records the beat once it has ended
+                    // (`SkyreachStepsScene`). A scene that fails or is left records
+                    // nothing, so the next entry hands off again.
                     const ember = await this.storyState.getChoice('faraway-ember');
                     if (!alive()) return null;
                     const night = isNightAt(this.storyClock.now());
-                    await this.playAct2Square(null, ctx => playLongWalk(ctx, { night, tookEmber: ember === 'take' }), script, ACT3_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
+                    await this.handOffLongWalk({ beat: ACT3_BEATS.longWalk, night, tookEmber: ember === 'take' }, alive);
                     return beat;
                 }
                 case 'act3.empty-post': {
@@ -3149,11 +3152,8 @@ export class HubWorldScene extends DistrictScene {
                 case 'act3.chime': {
                     // A3-3d is the Skyreach story run (`story-runs.config.ts`);
                     // its beat is played by Chime's fall, not here.
-                    if (company) {
-                        await this.sayStory(castLines(script, ACT3_SQUARE_CAST, s => this.storyState.speciesName(s))(ACT3_SQUARE_LINES.climb.company));
-                        return null;
-                    }
-                    const answer = await this.playAct2Square(null, ctx => playChimeClimbOffer(ctx), script, ACT3_SQUARE_DEX_NOS);
+                    // In a party the Partner says it is solo, and nothing is asked.
+                    const answer = await this.playAct2Square(null, ctx => playChimeClimbOffer(ctx, { company }), script, ACT3_SQUARE_DEX_NOS);
                     if (answer === 'go' && alive()) await this.launchStoryRun(SKYREACH_BELL_ID);
                     return null;
                 }
@@ -3337,11 +3337,8 @@ export class HubWorldScene extends DistrictScene {
                 case 'act2.rascal-chase': {
                     // The chase is a solo story run (`story-runs.config.ts`);
                     // its beat is played by the gang's fall, not here.
-                    if (company) {
-                        await this.sayStory(castLines(script, ACT2_SQUARE_CAST, s => this.storyState.speciesName(s))(ACT2_SQUARE_LINES.offer.company));
-                        return null;
-                    }
-                    const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx), script);
+                    // In a party the Partner says it is solo, and nothing is asked.
+                    const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx, { company }), script);
                     if (answer === 'go' && alive()) await this.launchRascalChase(script);
                     return null;
                 }
@@ -3409,6 +3406,8 @@ export class HubWorldScene extends DistrictScene {
                     npcAt: key => this.stationNpcAt(key),
                     stationAt: key => this.stationAt(key),
                     playerSprite: this.player.sprite,
+                    facePlayer: direction => this.player.face(direction),
+                    roadAt: name => this.roadLanding(name),
                     reducedMotion: () => this.effectiveReducedMotion(),
                     setPlayerVisible: v => this.setPlayerVisible(v),
                     playSfx: key => void this.battleSfx.play(key),
@@ -3512,11 +3511,28 @@ export class HubWorldScene extends DistrictScene {
         await this.changeScene();
     }
 
+    /**
+     * A3-2b's hand-off (`act3.long-walk`): the walker held, the square faded
+     * out, and the Skyreach waystation loaded behind the curtain with the
+     * scene in its data (`longWalkHandOffData`). The waystation plays it on
+     * arrival and records the beat; this records nothing.
+     */
+    private async handOffLongWalk(story: LongWalkHandOff, alive: () => boolean): Promise<void> {
+        if (this.player) this.player.inputLocked = true;
+        await this.fadeOut(500);
+        if (!alive()) return;
+        void this.transitionToLazy(Scenes.RegionSkyreach, longWalkHandOffData(story));
+    }
+
     /** Where coming up the south road lands, on the live layout: the Week's day 5 starts Whiscash there. */
     private southRoadLanding(): StagePoint {
-        const road = this.layout.roads.find(candidate => candidate.name === 'south');
-        const point = road?.returnSpawn ?? this.descriptor.spawnDefault;
-        return { x: point.x, y: point.y };
+        return this.roadLanding('south') ?? { x: this.descriptor.spawnDefault.x, y: this.descriptor.spawnDefault.y };
+    }
+
+    /** Where coming in by a road lands, on the live layout; null when the square has no such road. */
+    private roadLanding(name: string): StagePoint | null {
+        const point = this.layout.roads.find(candidate => candidate.name === name)?.returnSpawn;
+        return point ? { x: point.x, y: point.y } : null;
     }
 
     /**

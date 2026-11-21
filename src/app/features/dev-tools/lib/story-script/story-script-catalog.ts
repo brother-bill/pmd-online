@@ -606,6 +606,11 @@ const ACT1_OPENING: ScriptSection = {
             where: 'The tutorial run through Tiny Woods; each tip plays the first time its moment comes up (tutorial-coach.ts).',
             beatId: 'act1.tutorial',
             entries: [
+                stage(
+                    'Before each tip the Partner turns to what it is about (the nearest enemy, the item just picked up, ' +
+                        'the stairs, or the leader) and gives its glyph while the camera looks there; the camera comes ' +
+                        'back once the box closes. A party run fields no Partner and shows the bare box (tutorial-tip-staging.ts).',
+                ),
                 partner(TUTORIAL_TIPS.turns),
                 partner(TUTORIAL_TIPS['enemy-near']),
                 when('by input device; {{button}} is the real control', [

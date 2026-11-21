@@ -3,6 +3,7 @@ import { TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
 import type { TutorialTipId } from '../../../story/config/tutorial-lines';
 import { padGlyph } from '../../../../core/services/input/input-device.service';
 import type { InputDevice, PadFamily } from '../../../../core/services/input/input-device.service';
+import type { GridPosition } from '../../../../shared/types/grid';
 
 /** Scene-owned observations; enemiesNear counts living enemies within DANGER_RANGE_TILES. */
 export interface TutorialSnapshot {
@@ -16,6 +17,78 @@ export interface TutorialSnapshot {
     hpRatio: number;
     floor: number;
     onStairsRoom: boolean;
+    /**
+     * The nearest living enemy's tile (chebyshev from the leader), or null
+     * with none on the floor. Between equals, one the leader is not facing,
+     * so the facing lesson points at the enemy it is about.
+     */
+    nearestEnemy: GridPosition | null;
+    /** The floor's stairs, or null on a floor without any (the memory room). */
+    stairs: GridPosition | null;
+    /** Where each item key was last picked up this floor (`ITEM_PICKED_UP`'s tile). */
+    lastPickupAt: Readonly<Record<string, GridPosition>>;
+}
+
+/** The pickups a tip teaches, by the item key `pickedUp` hears. */
+const PICKUP_TIPS: ReadonlyMap<string, TutorialTipId> = new Map([
+    ['apple_red', 'belly'],
+    ['oran_berry', 'oran'],
+    ['reviver_seed', 'reviver'],
+]);
+
+/** What a tip is about, as the Partner points at it before the box. */
+export type TipSubject = 'enemy' | 'pickup' | 'stairs' | 'leader';
+
+/** The glyph the Partner gives before a tip, by `CutsceneDirector.emote`. */
+export type TipGlyph = '!' | '?' | '♪' | '…';
+
+export interface TipFocus {
+    subject: TipSubject;
+    /** The subject's tile; null for the leader, whose body the scene reads live. */
+    tile: GridPosition | null;
+    /** Null: the Partner turns and the camera looks, with no glyph. */
+    glyph: TipGlyph | null;
+}
+
+/** Each tip's glyph: the alarm, the question, the good news and the sigh. Unlisted tips give none. */
+const TIP_GLYPHS: Readonly<Partial<Record<TutorialTipId, TipGlyph>>> = {
+    'enemy-near': '!',
+    facing: '!',
+    journal: '?',
+    levels: '♪',
+    coop: '♪',
+    belly: '…',
+};
+
+/**
+ * Where a tip points before its box (the cutscene staging audit's
+ * row 7): the nearest enemy for the fight's lessons, the item just
+ * picked up for the pickups', the stairs for the journal's, and the leader
+ * for the rest. A subject that is gone by the time the tip speaks (the
+ * enemy fainted, no stairs) falls back to the leader. Pure: the scene
+ * plays it through the shared staging executor.
+ */
+export function tipFocus(tip: TutorialTipId, snapshot: Pick<TutorialSnapshot, 'nearestEnemy' | 'stairs' | 'lastPickupAt'>): TipFocus {
+    const glyph = TIP_GLYPHS[tip] ?? null;
+    const at = (subject: TipSubject, tile: GridPosition | null | undefined): TipFocus =>
+        tile ? { subject, tile: { x: tile.x, y: tile.y }, glyph } : { subject: 'leader', tile: null, glyph };
+    switch (tip) {
+        case 'enemy-near':
+        case 'facing':
+            return at('enemy', snapshot.nearestEnemy);
+        case 'belly':
+        case 'oran':
+        case 'reviver': {
+            const key = [...PICKUP_TIPS].find(([, taught]) => taught === tip)?.[0];
+            return at('pickup', key === undefined ? null : snapshot.lastPickupAt[key]);
+        }
+        case 'journal':
+            return at('stairs', snapshot.stairs);
+        case 'turns':
+        case 'levels':
+        case 'coop':
+            return at('leader', null);
+    }
 }
 
 /** Simultaneous candidates always use this order, regardless of callback order. */
@@ -58,11 +131,8 @@ export class TutorialCoach {
     }
 
     pickedUp(itemKey: string): void {
-        switch (itemKey) {
-            case 'apple_red': this.queue('belly'); break;
-            case 'oran_berry': this.queue('oran'); break;
-            case 'reviver_seed': this.queue('reviver'); break;
-        }
+        const tip = PICKUP_TIPS.get(itemKey);
+        if (tip) this.queue(tip);
     }
 
     /** Drains one candidate only when an observed turn has an unused speaking slot. */

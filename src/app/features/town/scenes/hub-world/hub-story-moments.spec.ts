@@ -5,6 +5,10 @@ import { HubWorldScene } from './hub-world.scene';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../../testing/fake-story-director';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
+import { StoryScript } from '../../../story/lib/story-script';
+import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { ACT2_SQUARE_LINES } from './act2-square-cutscenes';
+import { ACT3_SQUARE_LINES } from './act3-square-cutscenes';
 
 /**
  * The square's two story moments (doc 35 §2.1): `hub-enter`, raised where the
@@ -458,4 +462,78 @@ describe('tutorial first-visit seam ownership', () => {
             { where: 'hub/story-cutscene', error: expect.objectContaining({ message: 'plot unavailable' }) },
         ]);
     });
+});
+
+/**
+ * The two square re-asks (`act2.rascal-chase`, `act3.chime`) in a party: the
+ * company line used to be said here, outside any scene. It is the play
+ * function's now (`{ company }`), staged with the Partner beside the walker
+ * like the ask it stands in for (`square-reask-cutscene.spec.ts` stages it).
+ */
+describe('HubWorldScene hub-enter moment — the square re-asks, with company', () => {
+    const REASKS = [
+        { beat: 'act2.rascal-chase', company: ACT2_SQUARE_LINES.offer.company, launch: 'launchRascalChase' },
+        { beat: 'act3.chime', company: ACT3_SQUARE_LINES.climb.company, launch: 'launchStoryRun' },
+    ] as const;
+
+    /** The square, handed `beat` by the director, with the scene's own stage stubbed out. */
+    function reaskScene(beat: string, party: boolean) {
+        const made = makeScene({ held: ['act1.awakening', 'act1.tutorial'], party });
+        const plays: ((ctx: unknown) => Promise<unknown>)[] = [];
+        const launches = { launchRascalChase: vi.fn(async () => undefined), launchStoryRun: vi.fn(async () => undefined) };
+        Object.assign(made.scene, {
+            raiseStoryMoment: vi.fn(async () => ({ beat: { id: beat } })),
+            playAct2Square: vi.fn(async (_cast: unknown, play: (ctx: unknown) => Promise<unknown>) => {
+                plays.push(play);
+                return 'later';
+            }),
+            ...launches,
+        });
+        return { ...made, plays, launches };
+    }
+
+    /** Play a captured scene body over a stage whose sprite never loads: what the Partner says, choice ids for a box. */
+    async function sceneSays(play: (ctx: unknown) => Promise<unknown>) {
+        const lines: string[] = [];
+        const answer = await play({
+            script: new StoryScript({ instant: (key: string) => key }, {
+                hero: { species: 'Pikachu', dexNo: 25, name: 'Hero' },
+                partner: { species: 'Eevee', dexNo: 133, name: 'Partner' },
+            }),
+            speciesName: (species: string) => species,
+            stage: { ensureLoaded: async () => undefined, spawn: async () => null, remove: () => undefined },
+            director: { emote: async () => undefined },
+            playerSprite: { x: 100, y: 100 },
+            waypoint: () => ({ x: 100, y: 20 }),
+            roadAt: () => ({ x: 100, y: 20 }),
+            reducedMotion: () => true,
+            say: async (said: StoryLine[]) => {
+                lines.push(...said.map(line => line.choice?.id ?? line.text));
+                return {};
+            },
+        });
+        return { lines, answer };
+    }
+
+    for (const reask of REASKS) {
+        it(`${reask.beat}: says the company line inside the staged scene, asks nothing and launches nothing`, async () => {
+            const { scene, said, plays, launches } = reaskScene(reask.beat, true);
+            expect(await enterSquare(scene)).toBeNull();
+            // Not said inline by the square any more: the scene says it.
+            expect(said).toEqual([]);
+            expect(plays).toHaveLength(1);
+            const { lines, answer } = await sceneSays(plays[0]);
+            expect(lines).toEqual(reask.company.map(line => line.key));
+            expect(answer).toBe('later');
+            expect(launches[reask.launch]).not.toHaveBeenCalled();
+        });
+
+        it(`${reask.beat}: solo, the same scene asks instead of the company line`, async () => {
+            const { scene, plays } = reaskScene(reask.beat, false);
+            expect(await enterSquare(scene)).toBeNull();
+            const { lines } = await sceneSays(plays[0]);
+            expect(lines).not.toEqual(expect.arrayContaining(reask.company.map(line => line.key)));
+            expect(lines.length).toBeGreaterThan(1);
+        });
+    }
 });

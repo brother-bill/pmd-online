@@ -64,7 +64,8 @@ with `src/`.
 
 ## The count
 
-Today, at `5ce282ae9` (reconciled 2026-11-21):
+Today, at `5ce282ae9` (reconciled 2026-11-21), with the tutorial coach's
+tips staged after it (row 7, the same day):
 
 | area | scenes | `dialogue-only` | `tint-only` | `backdrop` | `light` | `staged` |
 |---|---|---|---|---|---|---|
@@ -72,18 +73,20 @@ Today, at `5ce282ae9` (reconciled 2026-11-21):
 | the districts | 10 | 0 | 0 | 2 | 3 | 5 |
 | home | 2 | 0 | 0 | 0 | 0 | 2 |
 | the beach | 3 | 0 | 0 | 0 | 1 | 2 |
-| dungeons, bespoke | 13 | 4 | 0 | 0 | 6 | 3 |
-| Keeper scenes on a story beat | 44 | 2 | 0 | 0 | 34 | 8 |
-| **total** | **120** | **12** | **2** | **17** | **49** | **40** |
+| dungeons, bespoke | 13 | 3 | 0 | 0 | 7 | 3 |
+| Keeper scenes on a story beat | 44 | 0 | 0 | 0 | 36 | 8 |
+| **total** | **120** | **9** | **2** | **17** | **52** | **40** |
 
 What moved: the square's three `dialogue-only` scenes (the walk to the gate,
 Two seats, the worst oath) and four `tint-only` ones (Charizard goes, the old
 well, the grief talk, Hold it) are `staged`. In the districts both Lantern
 Festivals went from `tint-only` to `staged`, and the Trade Post intro went from
 `dialogue-only` to `light` (a pan, an sfx and an emote over Pelipper, who
-already stood at the counter, which is what CS-10 asked for). Later the same
-day the three mochi-bound Keeper specs went from `dialogue-only` to `staged`
-(the Keeper row above).
+already stood at the counter, which is what CS-10 asked for). Among the
+Keeper scenes, the mouth and the Lost and Found went from `dialogue-only` to
+`light` (2026-11-21, after this table's reconciliation): turns, emotes, a
+pose and a shake on the floor, and nobody walks. Later the same day the three
+mochi-bound Keeper specs went from `dialogue-only` to `staged`.
 
 At the audit, `226a82e40` (2026-11-20):
 
@@ -107,11 +110,10 @@ The 120 are every catalog scene a player meets on a story beat:
 - **Inside Pecharunt's row.** `act4.unbinding` and `act4.farewell` are catalog
   entries played inside Pecharunt's scene, so they are counted in its 81 lines.
 
-Fourteen scenes are `dialogue-only` or `tint-only` today (twenty-seven at the
-audit). Twelve of them are the town and dungeon scenes still unstaged in the
-ranked list below. The other two are Keeper specs that `floor-encounter.ts`
-plays (the mouth, the Lost and Found), and they are covered with the Keeper
-family. The three mochi-bound were staged on 2026-11-21.
+Eleven scenes are `dialogue-only` or `tint-only` today (twenty-seven at the
+audit), all of them town and dungeon scenes still unstaged in the ranked list
+below. The five Keeper specs that `floor-encounter.ts` plays (the three
+mochi-bound, the mouth, the Lost and Found) were staged on 2026-11-21.
 
 ## Dialogue-only and tint-only scenes, ranked
 
@@ -121,9 +123,11 @@ most.
 
 The list is the audit's, kept as it was ranked. Since then rows 1 to 6 and 8 to
 12 have been staged (CS-1 to CS-10, reconciled 2026-11-21). Their verdict
-column shows the old verdict struck through and today's after it. Of the
-original top twelve, only `act3.long-walk` (row 4) and the tutorial coach (row
-7) are still unstaged.
+column shows the old verdict struck through and today's after it. The tutorial
+coach (row 7) was staged after that reconciliation, on the same day: before
+each tip the Partner turns to what the tip is about, gives a glyph and the
+camera looks there and back (`light`). Of the original top twelve, only
+`act3.long-walk` (row 4) is still unstaged.
 
 - **The top three are town-wide crowd scenes** where almost nobody who speaks
   is on the map:
@@ -145,7 +149,7 @@ original top twelve, only `act3.long-walk` (row 4) and the tutorial coach (row
 | 4 | `act3.long-walk` | The Long Walk | square | main (key) | 15 | 5 | `tint-only` | next |
 | 5 | `act3.charizard-goes` | Charizard goes | square | main (key) | 15 | 3 | ~~`tint-only`~~ `staged` | CS-2, done (#1612, #1622) |
 | 6 | `act4.two-seats` | Two seats | square | main (key) | 13 | 4 | ~~`dialogue-only`~~ `staged` | CS-3, done (#1616) |
-| 7 | `act1.tutorial` | Tiny Woods: the Partner coaches | dungeon | main | 11 | 1 | `dialogue-only` | — |
+| 7 | `act1.tutorial` | Tiny Woods: the Partner coaches | dungeon | main | 11 | 1 | ~~`dialogue-only`~~ `light` | staged 2026-11-21 (`tutorial-tip-staging.ts`) |
 | 8 | `act2.old-well` | The old well | square | main (key) | 11 | 1 | ~~`tint-only`~~ `staged` | CS-4, done (#1614) |
 | 9 | `act3.worst-oath` | The worst oath | square | main (trimmable) | 11 | 5 | ~~`dialogue-only`~~ `staged` | CS-5, done (#1627) |
 | 10 | `act3.grief-talk` | The grief talk | square | main (key) | 11 | 2 | ~~`tint-only`~~ `staged` | CS-6, done (#1612) |
@@ -269,7 +273,7 @@ These are not in the count, but they play close to it:
 
 | beat id | `file:function` | what it is for | where, when | story | lines | speakers | staging used | talks off stage | verdict | filed |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `act1.tutorial` | `dungeon/lib/tutorial/tutorial-coach.ts (shown by dungeon.scene.ts)` | One Partner tip the first time each tutorial moment comes up. | Tiny Woods tutorial run, at most one tip a turn | main | 11 | 1 | none; the journal tip can open the journal | none (the Partner is the tutorial ally) | `dialogue-only` | — |
+| `act1.tutorial` | `dungeon/lib/tutorial/tutorial-coach.ts (shown by dungeon.scene.ts)` | One Partner tip the first time each tutorial moment comes up. | Tiny Woods tutorial run, at most one tip a turn | main | 11 | 1 | before each box the Partner turns to the tip's subject and gives its glyph while the camera pans there; it pans back after (`tutorial-tip-staging.ts`, 2026-11-21); the journal tip can open the journal | none (the Partner is the tutorial ally) | ~~`dialogue-only`~~ `light` | — |
 | `act1.tutorial` | `dungeon/scenes/tutorial-memory-room.ts:TutorialMemoryRoom.update` | The child found in a gray circle on the last tutorial floor. | Tutorial last floor, the leader steps on the approach tile | main | 7 | 3 | spawns the child (Smeargle) walking a one-tile loop; it stops and faces the team; gray wash 0.55 while inside, healed over 2s on the last line | none (the parent is not there and does not speak) | `staged` | — |
 | `act1.bidoof` | `dungeon/scenes/boss-cutscene.ts:playBossIntro / playBossOutro (BIDOOF_FIRST)` | The first guardian; the bidoof-savings choice. | Tiny Woods boss floor, first win | main | 20 | 2 | the guardian template (walk-in, flash, Bidoof placed, roar, stripes; outro chest and the hero's walk to it) plus a "…" and a flash on "refuse" | none | `light` | — |
 | (frosty-forest boss) | `dungeon/scenes/articuno-encounter.ts:playArticunoIntro` | Articuno leads the team on, no fight; the route line. | Frosty Forest boss floor, first visit | main | 9 | 3 | walk-in; Articuno placed; "!"; Articuno walks to the top edge with the camera and the party following; "♪"; flash; stripes; floor passed | none | `staged` | — |
@@ -402,8 +406,16 @@ These are the `KeeperDirection` union and the spec fields, in
     display-only actor (the sleeper, the scene's body, a freed mini-boss's
     stand-in). It still drops black, backdrop, prop, cameo, music, white,
     prompt, pause, enter and leave, and it still voices a cast member as the
-    Keeper. None of the five specs carries a direction yet: this only makes
+    Keeper. None of the five specs carried a direction then: it only made
     staging them possible.
+  - **The mouth and the Lost and Found are staged** (2026-11-21,
+    `keeper-scenes.act4.spec.ts`). At the mouth the hero and the Partner face
+    Darkrai and it turns to the hero; `concede` adds a Pose (Idle where the
+    sprite lacks one) and a '…', `condemn` a light shake and a '…' over the
+    Partner. In the Lost and Found Chime counts with its back turned (a '…'
+    per count and a Nod), the Partner turns to it with a '!', and Chime turns
+    to the Partner for its last line. The three mochi-bound are still words
+    only.
 
 ### Outliers
 
@@ -483,8 +495,8 @@ These are the 20 story-beat specs that use something beyond the flat runner:
 | `act4.fezandipiti` | `keeper-scenes.act4.ts:FEZANDIPITI_FIRST` | Fezandipiti | Forest Path boss floor (A4-2d, key scene) | main (key) | 14 | 2 | playful; prop | none | `light` | — |
 | `act4.ogerpon` | `keeper-scenes.act4.ts:OGERPON_FIRST` | Ogerpon | Uproar Forest boss floor (A4-3a, key scene) | main (key) | 18 | 3 | unseen; prop | none | `light` | — |
 | `act4.terapagos` | `keeper-scenes.act4.ts:TERAPAGOS_FIRST` | Terapagos | Crystal Cave Depths boss floor (A4-3b, optional) | optional | 8 | 1 | calm; prop | none | `light` | — |
-| `act4.mouth` | `keeper-scenes.act4.ts:DARKRAI_MOUTH` | The mouth | Silent Chasm B1F, a story floor encounter (A4-5a, key scene) | main (key) | 4 | 1 | calm; played by floor-encounter.ts (directions dropped) | none | `dialogue-only` | — |
-| `act4.lost-and-found` | `keeper-scenes.act4.ts:CHIME_LOST_AND_FOUND` | The Lost and Found | Silent Chasm B20F, the descent's halfway floor, a story floor encounter (A4-5b, trimmable) | main (trimmable) | 6 | 2 | calm; played by floor-encounter.ts (directions dropped) | none | `dialogue-only` | — |
+| `act4.mouth` | `keeper-scenes.act4.ts:DARKRAI_MOUTH` | The mouth | Silent Chasm B1F, a story floor encounter (A4-5a, key scene) | main (key) | 4 | 1 | calm; played by floor-encounter.ts. Since 2026-11-21: the leads face Darkrai, it turns to the hero, a Pose and a '…' (concede) or a light shake and the Partner's '…' (condemn) | none | ~~`dialogue-only`~~ `light` | — |
+| `act4.lost-and-found` | `keeper-scenes.act4.ts:CHIME_LOST_AND_FOUND` | The Lost and Found | Silent Chasm B20F, the descent's halfway floor, a story floor encounter (A4-5b, trimmable) | main (trimmable) | 6 | 2 | calm; played by floor-encounter.ts. Since 2026-11-21: Chime counts facing away (two '…' and a Nod), the Partner turns to it with '!', Chime turns to the Partner for its last line | none | ~~`dialogue-only`~~ `light` | — |
 | `act4.pecharunt` | `keeper-scenes.act4.ts:PECHARUNT_FIRST` | Pecharunt: the hoard, the unbinding, the farewell, the credits | Silent Chasm B40F, the descent's Keeper (A4-5c to A4-6a, key scenes) | main (key) | 81 | 9 | playful; cast Okidogi, Munkidori, Fezandipiti, Uxie, Mesprit, Azelf; enter×9, music×5, black×2, prompt, white, sfx, pause, backdrop | none | `staged` | — |
 
 ## Doc comments that promise staging the code doesn't do
@@ -565,7 +577,10 @@ Others found on the way:
   effect. Fixed 2026-11-21: the scenes are staged and the comment says what
   is (the chain and the berry stay the narrator's words).
 - **The mouth and the Lost and Found** (`keeper-scenes.act4.ts:586`, `:606`):
-  see above. `floor-encounter.ts` cannot stage either.
+  see above. `floor-encounter.ts` could not stage either. Corrected
+  2026-11-21: both are staged, and their doc comments now say what plays
+  (the dark, the lamps and the shelves are still told, since a floor shows
+  no tint or prop).
 
 ## Filed: the child tickets
 
@@ -765,8 +780,9 @@ this tree: 62 tests, all green.
 - **The text was not cut** in any of the brief's five scenes; each PR says
   "no text changes". A2-4b is the one whose boxes changed (#1605).
 - **Still unstaged from the old top twelve:** `act3.long-walk` (`tint-only`,
-  on the Next list: it wants a Skyreach-stair painting) and the tutorial coach
-  (`dialogue-only`, the Partner is on stage as an ally).
+  on the Next list: it wants a Skyreach-stair painting). The tutorial coach,
+  `dialogue-only` here, was staged right after this reconciliation (`light`,
+  `tutorial-tip-staging.ts`).
 
 ## Figures re-verified against the planning run
 

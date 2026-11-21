@@ -1,3 +1,4 @@
+// stage-audit: features/town/scenes/hub-world/square-reask-cutscene.spec.ts
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { stageDirection, type CutsceneAnimationDecl, type StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -6,7 +7,7 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, sceneLine, type BackdropPoint, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
-import { CHIME_POST_STATION, type Act2SquareContext } from './act2-square-cutscenes';
+import { CHIME_POST_STATION, playSquareReask, type Act2SquareContext } from './act2-square-cutscenes';
 import { stageInPainting } from './act2-shore-cutscenes';
 import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
 
@@ -19,13 +20,17 @@ import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
  * - A3-2a "The Hour Before": the offer at the top of the tower, and the
  *   refusal in the Partner's words (`refusal`). Over the `door-of-dusk`
  *   painting: there is no walkable summit set (§14 item 4).
- * - A3-2b "The Long Walk": the next dusk, the bell handed to Chime.
+ * - A3-2b "The Long Walk": the next dusk, the bell handed to Chime. Its
+ *   lines are here; it is told at the Skyreach waystation, where it happens
+ *   (`region/skyreach-long-walk-cutscene.ts`): the square hands it over.
  * - A3-3a "The empty post": Zangoose at the party post from here on.
  * - A3-3b "The stash": over the hideout painting (no walkable set, §14 item 7),
  *   with the gang, the pair and the Partner's bell on it (`STASH_STAGING`).
  * - The climb offer: the square asks whether to go up to Chime tonight; the
  *   climb is the Skyreach story run (`story-runs.config.ts`), and Chime's
- *   fall at its end plays `act3.chime` (`keeper-scenes.act3.ts`).
+ *   fall at its end plays `act3.chime` (`keeper-scenes.act3.ts`). The
+ *   Partner asks it beside the walker, as Act 2's chase offer
+ *   (`playSquareReask`).
  * - A3-4a "Nib": the morning after, over the hideout painting; `nib-nickname`.
  *
  * Every line is a key in `ACT3_SQUARE_LINES` (the story browser's Script tab
@@ -216,24 +221,23 @@ export const ACT3_SQUARE_LINES = {
         ],
         close: [narrator('story.act3.offer.close.1')],
     },
-    // A3-2b
+    // A3-2b, told at the Skyreach waystation (`region/skyreach-long-walk-cutscene.ts`).
+    // The narrator's three lines that only described what the staging now
+    // shows (`open.1`, the walk up and the evening bell; `chime.0`, Chime
+    // tending the bell; `hand.1`, the two chimes) are out of the table.
     longWalk: {
-        open: [narrator('story.act3.long-walk.open.1')],
+        open: [],
         count: [
             partner('story.act3.long-walk.1', 'Sad'),
             partner('story.act3.long-walk.2'),
             hero('story.act3.long-walk.3'),
             partner('story.act3.long-walk.4'),
         ],
-        chime: [narrator('story.act3.long-walk.chime.0'), chime('story.act3.long-walk.5', 'Happy'), chime('story.act3.long-walk.6')],
+        chime: [chime('story.act3.long-walk.5', 'Happy'), chime('story.act3.long-walk.6')],
         /** Ho-Oh's cracked bell (`faraway-ember` = take): the buyer only wants what is not finished. */
         ember: [chime('story.act3.long-walk.ember.1')],
         give: [partner('story.act3.long-walk.7', 'Sad'), partner('story.act3.long-walk.8')],
-        hand: [
-            narrator('story.act3.long-walk.hand.1'),
-            chime('story.act3.long-walk.9', 'Happy'),
-            bronzong('story.act3.long-walk.10'),
-        ],
+        hand: [chime('story.act3.long-walk.9', 'Happy'), bronzong('story.act3.long-walk.10')],
         /** At night only (Noctowl's rule from Act 2). */
         night: [noctowl('story.act3.long-walk.noctowl.1')],
     },
@@ -507,30 +511,6 @@ async function askRefusal(ctx: Act2SquareContext, wellReply: WellReply | null): 
 }
 
 /**
- * A3-2b: the next dusk, up the pilgrims' stair to the Skyreach waystation,
- * told over the square in an evening grade. Chime chimes twice taking the
- * bell (the clue on screen at the betrayal); Noctowl says so, at night.
- */
-export async function playLongWalk(ctx: Act2SquareContext, opts: { night: boolean; tookEmber: boolean }): Promise<void> {
-    const say = linesFor(ctx);
-    const L = ACT3_SQUARE_LINES.longWalk;
-    const still = ctx.reducedMotion();
-    const light = lightScene(ctx.scene, opts.night ? 'night' : 'dusk', { reducedMotion: still });
-    try {
-        await ctx.say(say(L.open));
-        await ctx.say(say(L.count));
-        await ctx.say(say(L.chime));
-        if (opts.tookEmber) await ctx.say(say(L.ember));
-        await ctx.say(say(L.give));
-        await ctx.say(say(L.hand));
-        if (opts.night) await ctx.say(say(L.night));
-    } finally {
-        light.destroy();
-        ctx.restoreCamera();
-    }
-}
-
-/**
  * A3-3a: the morning after the Long Walk. Chime is not at the post; Zangoose
  * is, and Nib drifts down from the roof. The post changes hands here
  * (`restagePost`), per client.
@@ -729,17 +709,30 @@ export async function playStash(ctx: Act2SquareContext, opts: { rascalReport: 'r
     }
 }
 
-/** The climb offer: go up to Chime tonight, or later (asked again on the next square entry). */
-export async function playChimeClimbOffer(ctx: Act2SquareContext): Promise<ChimeClimbAnswer> {
+/**
+ * The climb offer: go up to Chime tonight, or later (asked again on the next
+ * square entry). The Partner asks it beside the walker (`playSquareReask`),
+ * and the way out is the north road. In a party the climb is solo, so the
+ * Partner says that instead and nothing is asked.
+ */
+export async function playChimeClimbOffer(ctx: Act2SquareContext, opts: { company?: boolean } = {}): Promise<ChimeClimbAnswer> {
     const say = linesFor(ctx);
     const { script } = ctx;
-    const result = await ctx.say([
-        script.choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, [...CHIME_CLIMB_CHOICE.options], script.cast.partner, 'Determined'),
-    ]);
-    // Closed without an answer is a "later": the climb never starts on nobody's say-so.
-    const answer: ChimeClimbAnswer = result[CHIME_CLIMB_CHOICE.id] === 'go' ? 'go' : 'later';
-    await ctx.say(say(answer === 'go' ? ACT3_SQUARE_LINES.climb.go : ACT3_SQUARE_LINES.climb.later));
-    return answer;
+    const L = ACT3_SQUARE_LINES.climb;
+    const ask = async (): Promise<ChimeClimbAnswer> => {
+        const result = await ctx.say([
+            script.choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, [...CHIME_CLIMB_CHOICE.options], script.cast.partner, 'Determined'),
+        ]);
+        // Closed without an answer is a "later": the climb never starts on nobody's say-so.
+        return result[CHIME_CLIMB_CHOICE.id] === 'go' ? 'go' : 'later';
+    };
+    return playSquareReask(ctx, {
+        ask,
+        lines: { go: say(L.go), later: say(L.later), company: say(L.company) },
+        // Up the north road; straight up from the walker on a map without one.
+        leaveToward: ctx.roadAt?.('north') ?? { x: ctx.playerSprite.x, y: ctx.playerSprite.y - 200 },
+        company: opts.company ?? false,
+    });
 }
 
 /**
