@@ -14,6 +14,7 @@ import { PlotLoansService } from './plot-loans.service';
 import { friendLotRoom } from '../config/friend-plots';
 import { addCounts, availableFurniture, loanedCounts, placedCounts } from '../lib/plot-loans';
 import { plotEditTarget, sameDeed } from '../lib/plot-edit-gate';
+import { DECORATE_BLOCK_KEYS, decorateEntry, sameHouseDoor, type HouseDoor } from '../lib/decorate-entry';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
 import {
     FURNITURE_REGISTRY,
@@ -496,10 +497,14 @@ export class HomeEditorStore {
             return false;
         }
         const beforeLoad = this._announcement();
+        const door = this.doorEpoch;
         if (!(await this.load())) {
             this.refuse('story.home.editor.no-room');
             return false;
         }
+        // The player left the room while the home was read: the editor would
+        // open with no room under it (`doorEpoch`).
+        if (door !== this.doorEpoch) return false;
         // The storage dialog's own rebalance, run once on open: it promotes
         // over-cap deliveries back into usable storage when the storeroom has
         // room for them. A locked copy is one the editor cannot debit, so
@@ -507,6 +512,7 @@ export class HomeEditorStore {
         // refusing at the commit. Idempotent, deterministic, and it changes
         // only the usable/locked split — never what the player owns.
         await this.save.normalizeStorageOverflow();
+        if (door !== this.doorEpoch) return false;
         // Every session opens in Snap (doc 73 §6): Free is never saved.
         this._free.set(false);
         this._bag.set(this._held() === null ? { row: null } : null);
@@ -674,24 +680,63 @@ export class HomeEditorStore {
     }
 
     /**
-     * Whether the player is standing in the house right now. The plot scene
-     * sets it; the overlay reads it to offer "Decorate" — which is how the
-     * editor is opened by tap, since a touch device has no F key and no
-     * face buttons (doc 22 §5.5).
+     * The door the scene has published (`decorate-entry.ts`): where the
+     * player stands on their own ground (the room or the yard) and whether
+     * the editor may open there, or null where the ground is not theirs to
+     * decorate. The plot scene sets it once the room or the yard is staged;
+     * the overlay reads it to offer "Decorate" — which is how the editor is
+     * opened by tap, since a touch device has no F key and no face buttons
+     * (doc 22 §5.5).
      */
-    private readonly _insideHouse = signal(false);
-    readonly insideHouse = this._insideHouse.asReadonly();
+    private readonly _door = signal<HouseDoor | null>(null);
+    readonly door = this._door.asReadonly();
+    /** Whether the player is standing in a room the editor may open on right now. */
+    readonly insideHouse = computed(() => {
+        const door = this._door();
+        return door?.place === 'room' && door.access === 'open';
+    });
+    /** What the Decorate entry is (`decorateEntry`): the dock's button and the key both read it. */
+    readonly entry = computed(() => decorateEntry(this._door(), this._open()));
     /**
-     * Which scene last set the door (`setInsideHouse`'s `owner`), so a scene
+     * Which scene last set the door (`setHouseDoor`'s `owner`), so a scene
      * leaving late takes down only its own (`leaveHouse`). Null when nobody
      * in particular did (a spec, the test API, the store's own revoke).
      */
     private houseOwner: object | null = null;
+    /** The yard's way in (`setHouseDoor`'s `walkIn`): the scene walks the player through its door. */
+    private walkIn: (() => void) | null = null;
+    /**
+     * Counts doors shut under the player. An `openEditor` whose load spans
+     * one does not open: pressed F, then walked out before the save read
+     * came back, the editor used to open over the camp outside, with no
+     * room under it and the walker held.
+     */
+    private doorEpoch = 0;
+    /** The blocked entry's line, said where the player pressed it (the dock), until the door changes. */
+    private readonly _doorNotice = signal<{ key: string; params?: Record<string, string>; seq: number } | null>(null);
+    readonly doorNotice = this._doorNotice.asReadonly();
 
+    /** The room's door as it always was: open, or no entry at all. */
     setInsideHouse(inside: boolean, owner: object | null = null): void {
+        this.setHouseDoor(inside ? { place: 'room', access: 'open' } : null, owner);
+    }
+
+    setHouseDoor(door: HouseDoor | null, owner: object | null = null, walkIn: (() => void) | null = null): void {
+        const wasInside = this.insideHouse();
         this.houseOwner = owner;
-        this._insideHouse.set(inside);
-        if (!inside && this._open()) this.close();
+        this.walkIn = door?.place === 'yard' ? walkIn : null;
+        if (!sameHouseDoor(this._door(), door)) this._doorNotice.set(null);
+        this._door.set(door);
+        if (wasInside && !this.insideHouse()) this.doorEpoch++;
+        if (!this.insideHouse() && this._open()) this.close();
+    }
+
+    /** The door changes under an editor the caller puts away itself. The owner stays. */
+    private shutDoor(door: HouseDoor | null): void {
+        const wasInside = this.insideHouse();
+        if (!sameHouseDoor(this._door(), door)) this._doorNotice.set(null);
+        this._door.set(door);
+        if (wasInside && !this.insideHouse()) this.doorEpoch++;
     }
 
     /**
@@ -704,7 +749,49 @@ export class HomeEditorStore {
      */
     leaveHouse(owner: object): void {
         if (this.houseOwner !== null && this.houseOwner !== owner) return;
-        this.setInsideHouse(false);
+        this.setHouseDoor(null);
+    }
+
+    /**
+     * The Decorate entry, pressed (the dock's button, F, the pad's Y): open
+     * the editor in the room, walk in from the yard, or say why not. False
+     * when there is no entry here at all.
+     */
+    pressDecorate(): boolean {
+        const entry = this.entry();
+        switch (entry.kind) {
+            case 'hidden':
+                return false;
+            case 'open':
+                void this.openEditor();
+                return true;
+            case 'walk-in':
+                this.walkIn?.();
+                return true;
+            case 'blocked': {
+                const team = this._plotTarget()?.hostName ?? '';
+                this._doorNotice.set({
+                    key: DECORATE_BLOCK_KEYS[entry.block],
+                    ...(entry.block === 'frozen' ? { params: { team } } : {}),
+                    seq: (this._doorNotice()?.seq ?? 0) + 1,
+                });
+                return true;
+            }
+        }
+    }
+
+    /**
+     * Open the editor on the Yard: the yard's Decorate walked the player in
+     * (`walk-in`), and the room the door led to calls this once it stands.
+     */
+    async openOnYard(): Promise<boolean> {
+        if (!(await this.openEditor())) return false;
+        const yard = this._rooms().findIndex(room => room.id === EXTERIOR_ID);
+        if (yard >= 0 && this._activeRoom() !== yard) {
+            this.selectRoom(yard);
+            this.announce('story.home.editor.room-shown', `story.home.room.${EXTERIOR_ID}`);
+        }
+        return true;
     }
 
     /**
@@ -1556,7 +1643,10 @@ export class HomeEditorStore {
     revokePlot(): void {
         const target = this._plotTarget();
         if (target?.mayDecorate) this._plotTarget.set({ ...target, mayDecorate: false });
-        this._insideHouse.set(false);
+        // The lot is still the player's own: the entry stays, frozen, and says so.
+        // Set in place, not through `setHouseDoor`: the editor is put away
+        // below without the saving refusal a `close()` mid-save would say.
+        if (this._door()?.place === 'room') this.shutDoor({ place: 'room', access: 'frozen' });
         if (this._plotEditing()) {
             this.exitPlot();
             this._open.set(false);
@@ -1836,7 +1926,7 @@ export class HomeEditorStore {
             this.refuse(outcome.key);
             this.exitPlot();
             this._open.set(false);
-            this._insideHouse.set(false);
+            this.shutDoor(null);
             return false;
         }
         this.refuse(outcome.code === 'stale' ? 'story.home.plots.outcome.offline' : outcome.key);

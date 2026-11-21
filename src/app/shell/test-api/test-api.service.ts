@@ -2827,6 +2827,10 @@ export class TestApiService implements TestApiHookSink {
                     cursor: { ...this.homeEditor.cursor() },
                     heading: this.homeEditor.heldHeading(),
                     announcement: this.homeEditor.announcement()?.key ?? null,
+                    /** The Decorate entry (`decorate-entry.ts`): hidden, open, walk-in, or blocked and why. */
+                    entry: { ...this.homeEditor.entry() },
+                    /** A blocked press's line, while it shows beside Decorate. */
+                    doorNotice: this.homeEditor.doorNotice()?.key ?? null,
                     /** The two surfaces, in whichever shape they are in. */
                     wallpaper: this.homeEditor.room()?.wallpaper ?? null,
                     floor: this.homeEditor.room()?.floor ?? null,

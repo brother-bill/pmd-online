@@ -352,6 +352,7 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
             seedCampFlowers: vi.fn(async () => undefined),
             refreshYard: vi.fn(async () => undefined),
             watchYard: vi.fn(),
+            watchYardDoor: vi.fn(),
             createCampScenery: vi.fn(async () => undefined),
             loadFriendPlots: vi.fn(async () => undefined),
             saySettledLine: vi.fn(async () => undefined),
@@ -858,6 +859,8 @@ describe('the outdoor plot and the camp 3D view', () => {
                 cameras: { main: { fadeIn: vi.fn() } },
                 houseSet: {},
                 walkRoom: () => undefined,
+                // The Decorate door's rules are decorate-entry.spec's.
+                roomDoor: () => ({ place: 'room', access: 'open' }),
                 attachLotCamp3d: () => false,
                 coverBefore3dLeaves: vi.fn(async () => {}),
                 leaveLotCamp3d: vi.fn(async () => {}),
@@ -865,7 +868,7 @@ describe('the outdoor plot and the camp 3D view', () => {
                 suspendOutdoorLighting: vi.fn(),
             });
             Object.assign(f.scene, {
-                editor: { ...Reflect.get(f.scene, 'editor'), setInsideHouse: vi.fn() },
+                editor: { ...Reflect.get(f.scene, 'editor'), setHouseDoor: vi.fn() },
             });
             await expect(Reflect.get(PlotScene.prototype, 'leaveInterior').call(f.scene)).rejects.toBe(failure);
             expect(f.detachYard).toHaveBeenCalledOnce();
@@ -974,6 +977,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             seedCampFlowers: vi.fn(async () => undefined),
             refreshYard: vi.fn(async () => undefined),
             watchYard: vi.fn(),
+            watchYardDoor: vi.fn(),
             createCampScenery: vi.fn(async () => undefined),
             loadFriendPlots: vi.fn(async () => undefined),
             saySettledLine: vi.fn(async () => undefined),

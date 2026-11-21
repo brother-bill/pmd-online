@@ -127,6 +127,7 @@ function plot() {
         seedCampFlowers: vi.fn(async () => undefined),
         loadAnimatedProps: vi.fn(() => yard.promise),
         watchYard: vi.fn(),
+        watchYardDoor: vi.fn(),
         createCampScenery: vi.fn(async () => undefined),
         crashReports: { reportRejection: () => () => undefined },
         // The camp's 3D view (ticket #3303): the pilot is dark, so the stage attaches nothing.

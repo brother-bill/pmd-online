@@ -33,7 +33,8 @@ import {
 } from '../../services/home-editor-controls-hint.service';
 import { enText } from '../../../../../testing/en-pack';
 import { startPmdApiServer, type PmdApiAnswer } from '../../../../../testing/pmd-api-testing';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
+import { NgSwitch, NgSwitchCase } from '@angular/common';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { HomeVisitStore } from '../../services/home-visit.store';
@@ -694,6 +695,137 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         );
         // The whole point: the name is the same one Lift and Put away act on.
         expect(ui.store.itemUnderCursor()?.furnitureId).toBe('table');
+    });
+});
+
+/**
+ * The Decorate entry in the dock (decorate-entry.ts; owner playtest
+ * 2026-11-20: "sometimes there was no Decorate menu at all" in the base).
+ * The button and F / Y read one rule, so they are driven together here.
+ */
+describe('HomeEditorComponent — the Decorate entry', () => {
+    const decorateButton = (dock: { root: HTMLElement }) => dock.root.querySelector<HTMLButtonElement>('.dock-button.decorate');
+
+    it('in my own yard: Decorate walks in by click, F and Y, and the house\'s Residents is not offered', async () => {
+        const ui = await setup([], { open: false });
+        const dock = mountDock();
+        const walkIn = vi.fn();
+        ui.store.setHouseDoor({ place: 'yard', access: 'open' }, {}, walkIn);
+        ui.fixture.detectChanges();
+        dock.sync();
+        const button = decorateButton(dock)!;
+        expect(button.textContent?.trim()).toBe('[F] story.home.editor.action.decorate');
+        expect(button.getAttribute('aria-disabled')).toBeNull();
+        expect(dock.root.querySelectorAll('.dock-button')).toHaveLength(1);
+        button.click();
+        (document.activeElement as HTMLElement | null)?.blur();
+        ui.press('f');
+        ui.pad.press(LibGamepadButton.Y);
+        expect(walkIn).toHaveBeenCalledTimes(3);
+        expect(ui.store.open()).toBe(false);
+    });
+
+    it('in my tent: Decorate stays reachable, aria-disabled, and a press says why beside it instead of nothing', async () => {
+        const ui = await setup([], { open: false });
+        const dock = mountDock();
+        ui.store.setHouseDoor({ place: 'room', access: 'tent' }, {});
+        ui.fixture.detectChanges();
+        dock.sync();
+        const button = decorateButton(dock)!;
+        // Focusable (not `disabled`), so a keyboard or reader can find it and hear why.
+        expect(button.disabled).toBe(false);
+        expect(button.tabIndex).toBe(0);
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        const reason = dock.root.querySelector(`#${button.getAttribute('aria-describedby')}`);
+        expect(reason?.textContent?.trim()).toBe('story.home.editor.no-room');
+        expect(dock.root.querySelector('.dock-notice')).toBeNull();
+        button.click();
+        ui.fixture.detectChanges();
+        dock.sync();
+        const notice = dock.root.querySelector('.dock-notice');
+        expect(notice?.getAttribute('role')).toBe('status');
+        expect(notice?.textContent?.trim()).toBe('story.home.editor.no-room');
+        // F says the same, and neither opens the editor.
+        ui.press('f');
+        await ui.fixture.whenStable();
+        expect(ui.store.open()).toBe(false);
+    });
+
+    it('on my frozen lot: the reason names the host', async () => {
+        const ui = await setup([], { open: false });
+        const dock = mountDock();
+        ui.store.setPlotTarget({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: false });
+        ui.store.setHouseDoor({ place: 'room', access: 'frozen' }, {});
+        ui.fixture.detectChanges();
+        dock.sync();
+        ui.pad.press(LibGamepadButton.Y);
+        ui.fixture.detectChanges();
+        dock.sync();
+        expect(ui.store.doorNotice()).toMatchObject({ key: 'story.home.plots.editor.frozen', params: { team: 'Team 328' } });
+        expect(dock.root.querySelector('.dock-notice')).not.toBeNull();
+    });
+
+    it('on somebody else\'s ground: nothing in the dock, and F does nothing', async () => {
+        const ui = await setup([], { open: false });
+        const dock = mountDock();
+        ui.store.setHouseDoor(null, {});
+        ui.fixture.detectChanges();
+        dock.sync();
+        expect(decorateButton(dock)).toBeNull();
+        const event = ui.press('f');
+        expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('the overlay\'s Plot / room swap keeps the pad\'s Y on Decorate in both copies (room → yard → room)', async () => {
+        // `base-ui-overlay.component.html` mounts one copy per scene key, and
+        // the incoming copy is built BEFORE the outgoing one is destroyed,
+        // whose teardown unregisters the editor's pad actions by name. The
+        // incoming copy's registration effect runs after that teardown and
+        // registers them again; this pins it, since the yard's Decorate
+        // lives in the Plot copy and is reached by Y there.
+        @Component({
+            imports: [NgSwitch, NgSwitchCase, HomeEditorComponent],
+            template: `<ng-container [ngSwitch]="key()"><app-home-editor *ngSwitchCase="'plot'" /><app-home-editor *ngSwitchCase="'room'" /></ng-container>`,
+        })
+        class OverlaySwitch {
+            readonly key = signal<'plot' | 'room'>('room');
+        }
+        const save = new FakeSave();
+        const pad = new FakePad();
+        TestBed.configureTestingModule({
+            imports: [OverlaySwitch],
+            providers: [
+                HomeEditorStore,
+                { provide: SaveService, useValue: save },
+                { provide: SyncService, useValue: { markDirty: () => undefined } },
+                { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
+                { provide: LibGamepadService, useValue: pad },
+                { provide: TranslationService, useValue: fakeTranslate },
+                { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn(), openDialog: vi.fn() } },
+                { provide: AssetService, useValue: { getAssetUrl: (p: string) => p } },
+                { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+            ],
+        });
+        const store = TestBed.inject(HomeEditorStore);
+        const overlay = TestBed.createComponent(OverlaySwitch);
+        overlay.detectChanges();
+        const room = {}, plot = {};
+        const walkIn = vi.fn();
+        // Out of the room into the yard: the plot's copy, the yard's door.
+        store.setHouseDoor(null, room);
+        overlay.componentInstance.key.set('plot');
+        overlay.detectChanges();
+        store.setHouseDoor({ place: 'yard', access: 'open' }, plot, walkIn);
+        expect(pad.registered.get(INPUT_ACTIONS.HOME_EDITOR)).toContain(LibGamepadButton.Y);
+        pad.press(LibGamepadButton.Y);
+        expect(walkIn).toHaveBeenCalledOnce();
+        // …and back into the room: the room's copy opens the editor on Y.
+        overlay.componentInstance.key.set('room');
+        overlay.detectChanges();
+        store.setHouseDoor({ place: 'room', access: 'open' }, room);
+        expect(pad.registered.get(INPUT_ACTIONS.HOME_EDITOR)).toContain(LibGamepadButton.Y);
+        pad.press(LibGamepadButton.Y);
+        await vi.waitFor(() => expect(store.open()).toBe(true));
     });
 });
 

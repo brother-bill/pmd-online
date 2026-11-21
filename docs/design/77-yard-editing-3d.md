@@ -167,6 +167,13 @@ not a fixed 16 real px (`ui-scale.config.spec.ts`). The house door
 shuts down after the room it walked into opened its door
 (`leaveHouse`) no longer closes that door. Before, Decorate, Residents
 and F were sometimes gone in the house.
+
+_Follow-up (2026-11-21, `docs/handoffs/decorate-entry.md`):_ the door is one
+rule, `decorate-entry.ts`. On the player's own ground Decorate is always in
+the dock: the room opens the editor, and the yard's Decorate walks through
+the house's door and opens the editor on the Yard (the entry is still the
+house's; the walk is the real door). A tent and a frozen lot show it
+`aria-disabled`, and a press says why.
 ### §2.2 What is new
 
 - **Scene (A2).** `Camp3dScene` gains an editor layer: a `Home3dCursor` in a
