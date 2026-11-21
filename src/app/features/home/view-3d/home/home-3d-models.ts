@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 
 import { flowerSpeciesOf, type FlowerSpecies } from '../../../../shared/config/flower-genetics';
-import { getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../../../shared/config/furniture-registry';
-import { HOME_3D } from '../../../../shared/config/home-3d.config';
+import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
 import { MODEL_REGISTRY, roomModelId, type ModelRow } from '../../../../shared/config/model-registry';
 import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
-import { footprintSize, poseHeading, surfaceHostAt, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld, headingYaw } from '../../../../shared/lib/three/grid-world';
+import { FURNITURE_3D_SURFACE_FALLBACK_Y, furniture3dPress } from '../../config/furniture-3d-heights.config';
+import { furniture3dFit, furniture3dSeat, furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
 import { camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { dressFlowerModel, type PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dPiece, homeGrid, type Home3dDefLookup } from './home-3d-layout';
@@ -39,15 +40,15 @@ export interface Home3dModelSpot {
     readonly heading: number;
     readonly maxH: number;
     /**
-     * A piece things stand on (a table, a counter), or one named in
-     * `HOME_3D_MODEL_TOP_CELLS`: its top is no higher than this, world
-     * units (owner 2026-11-20: "tables should usually be as tall as a
-     * crate"). Absent: only `maxH` bounds it.
+     * A table-class piece, or one with a named top: its top is no higher
+     * than this, world units (`furniture3dTopCells`, the one height table
+     * the room and the yard read; owner 2026-11-20: "tables should usually
+     * be as tall as a crate"). Absent: only `maxH` bounds it.
      */
     readonly topH?: number;
     /**
      * A surface piece (a candle, a vase): the instance it stands on. Its
-     * model is lifted to that piece's top by the room (`home3dSeatHeight`),
+     * model is lifted to that piece's top by the view (`home3dSeat`),
      * and stands on a table-high point while it has no host.
      */
     readonly on?: string;
@@ -68,48 +69,6 @@ export interface Home3dFlowerSpot {
     readonly cells: { readonly w: number; readonly h: number };
 }
 
-/** A model may stand this much taller than its piece's 2D picture before it is scaled down to it. */
-const HEIGHT_ALLOWANCE = 1.15;
-/** A model fills this share of its footprint, so neighbours never touch. */
-const FOOTPRINT_FILL = 0.92;
-/** A surface piece's model fills this share of its one cell: it is an ornament on a table top, not a floor piece. */
-const SURFACE_FILL = 0.62;
-/** A table top's height in cells: a crate's, well under a Pokémon's shoulder (owner 2026-11-20). */
-const TABLE_TOP_CELLS = 0.85;
-/**
- * A model over its `topH` is first pressed down, to no less than this share
- * of its height (short legs read as a low table; more would flatten its top),
- * and only then scaled down whole.
- */
-const MIN_PRESS = 0.7;
-/** The share of a host model's box, about its middle, that is its flat top. */
-const SURFACE_TOP_SHARE = 0.8;
-
-/**
- * Tops by furniture id, in cells, for the pieces the rule in `home3dTopCells`
- * gets wrong: a counter and a desk are worked at standing, so they sit a
- * little higher than a table; the deep storage box is a big chest, not a
- * cupboard; the Gummi table is a table without slots.
- */
-export const HOME_3D_MODEL_TOP_CELLS: Readonly<Partial<Record<string, number>>> = {
-    kitchen_counter: 1,
-    desk_study: 1,
-    extra_desk_writing: 1,
-    gummi_table: TABLE_TOP_CELLS,
-    storage_box: 1.4,
-    bed_double: 1.15,
-};
-
-/** The height a piece's top is held to, in cells: a table that takes surface pieces is a crate high. Null: unbounded. */
-export function home3dTopCells(def: Pick<FurnitureDef, 'id' | 'category' | 'surfaceSlots' | 'layer'>): number | null {
-    const named = HOME_3D_MODEL_TOP_CELLS[def.id];
-    if (named !== undefined) return named;
-    return def.layer === 'object' && def.category === 'tables' && (def.surfaceSlots ?? 0) > 0 ? TABLE_TOP_CELLS : null;
-}
-
-/** Where a surface piece's model stands with no host model to stand on: a table top. */
-export const HOME_3D_SURFACE_FALLBACK_Y = TABLE_TOP_CELLS * HOME_3D.cellWorld;
-
 /**
  * Every standing piece of `room` that has a model slot, in placement order.
  * Floor, rug and wall pieces never do, but for a flower bed: it
@@ -129,41 +88,25 @@ export function home3dModelSpots(room: RoomLayout, defs: Home3dDefLookup = getFu
         if (!modelId) continue;
         const piece = home3dPiece(room, item, defs);
         if (!piece) continue;
-        if (surface) {
-            // On its own cell of the host's top, small: the room lifts it to that top once both stand.
-            const cell = gridToWorld(grid, item.x + 0.5, item.y + 0.5);
-            const host = surfaceHostAt(room, { x: item.x, y: item.y });
-            spots.push({
-                instanceId: item.instanceId,
-                modelId,
-                x: cell.x,
-                z: cell.z,
-                w: HOME_3D.cellWorld * (SURFACE_FILL / FOOTPRINT_FILL),
-                d: HOME_3D.cellWorld * (SURFACE_FILL / FOOTPRINT_FILL),
-                rot: item.rot,
-                heading: poseHeading(item),
-                maxH: piece.h,
-                ...(host ? { on: host.instanceId } : {}),
-            });
-            continue;
-        }
-        const topCells = flower ? null : home3dTopCells(def);
-        const footprint = footprintSize(def, item);
-        const centre = gridToWorld(grid, item.x + footprint.w / 2, item.y + footprint.h / 2);
+        // The plan both views fit by (`furniture3dSpotPlan`): a surface piece small on its own cell
+        // of its host's top, any other on its footprint's middle, its top held by the height table.
+        const plan = furniture3dSpotPlan(room, item, def, flower !== null);
+        const at = gridToWorld(grid, plan.col, plan.row);
         spots.push({
             instanceId: item.instanceId,
             modelId,
-            x: centre.x,
-            z: centre.z,
-            w: footprint.w * HOME_3D.cellWorld,
-            d: footprint.h * HOME_3D.cellWorld,
+            x: at.x,
+            z: at.z,
+            w: plan.w,
+            d: plan.d,
             rot: item.rot,
             heading: poseHeading(item),
             // The picture's height on every kind. A box's own `height` is only its front strip
             // (the picture less its top face), which stood a low, deep piece (a pool table, a
             // chest) at a fraction of its footprint.
             maxH: piece.h,
-            ...(topCells !== null ? { topH: topCells * HOME_3D.cellWorld } : {}),
+            ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
+            ...(plan.on !== undefined ? { on: plan.on } : {}),
             ...(flower ? { flower } : {}),
         });
     }
@@ -243,26 +186,18 @@ function gradeModel(model: THREE.Object3D, modelId: string): void {
 
 /**
  * Where a surface piece's model stands: on the top of its host's model
- * (`host`, as `home3dStandModel` stood it) and pulled in over it, since a
- * model rarely covers its whole footprint (a stump table's round top) and a
- * piece on an outer cell would hang in the air beside it. With no host
- * model it stands on its own cell at a table-high point.
+ * (`host`, as `home3dStandModel` stood it), by `furniture3dSeat`: pulled in
+ * over it, or table high over `floorY` with no host model (the room's floor
+ * is 0; the yard passes the ground's height under the piece).
  */
-export function home3dSeat(spot: Pick<Home3dModelSpot, 'x' | 'z' | 'w' | 'd'>, host: THREE.Object3D | null): { x: number; y: number; z: number } {
+export function home3dSeat(
+    spot: Pick<Home3dModelSpot, 'x' | 'z' | 'w' | 'd'>, host: THREE.Object3D | null, floorY = 0,
+): { x: number; y: number; z: number } {
     const box = host ? new THREE.Box3().setFromObject(host) : null;
-    if (!box || box.isEmpty()) return { x: spot.x, y: HOME_3D_SURFACE_FALLBACK_Y, z: spot.z };
-    const within = (at: number, min: number, max: number, half: number): number => {
-        // The flat of a top is the middle of the model's box: its rim, roots and feet reach further out.
-        const reach = Math.max(0, ((max - min) * SURFACE_TOP_SHARE) / 2 - Math.min(half, (max - min) / 2) * (1 - SURFACE_TOP_SHARE));
-        const middle = (min + max) / 2;
-        return Math.min(middle + reach, Math.max(middle - reach, at));
-    };
-    const half = (Math.min(spot.w, spot.d) * FOOTPRINT_FILL) / 2;
-    return { x: within(spot.x, box.min.x, box.max.x, half), y: box.max.y, z: within(spot.z, box.min.z, box.max.z, half) };
+    return furniture3dSeat(spot, box && !box.isEmpty() ? box : null, floorY);
 }
 
-export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot, petals?: PetalsMaterialSource): THREE.Group {
-    if (spot.flower && petals) return home3dStandFlower(model, spot, spot.flower, petals);
+export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): THREE.Group {
     gradeModel(model, spot.modelId);
     const holder = new THREE.Group();
     holder.name = `home-3d-model:${spot.instanceId}`;
@@ -278,20 +213,38 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot, p
     const box = new THREE.Box3().setFromObject(turn);
     const size = box.getSize(new THREE.Vector3());
     if (box.isEmpty() || size.x <= 0 || size.z <= 0) return holder;
-    let scale = Math.min((spot.w * FOOTPRINT_FILL) / size.x, (spot.d * FOOTPRINT_FILL) / size.z);
-    if (size.y > 0 && spot.maxH > 0) scale = Math.min(scale, (spot.maxH * HEIGHT_ALLOWANCE) / size.y);
-    // A top held low (a table): press the model down first, so it keeps its footprint, then shrink what is left over.
-    let press = 1;
-    const tall = size.y * scale;
-    if (spot.topH !== undefined && spot.topH > 0 && tall > spot.topH) {
-        press = Math.max(MIN_PRESS, spot.topH / tall);
-        scale *= Math.min(1, spot.topH / (tall * press));
-    }
+    // Fill the footprint; a top held low (a table) pressed down first, so it keeps its footprint (`furniture3dFit`).
+    const { scale, press } = furniture3dFit(size, spot);
     turn.scale.set(scale, scale * press, scale);
     const centre = box.getCenter(new THREE.Vector3());
     turn.position.set(-centre.x * scale, -box.min.y * scale * press, -centre.z * scale);
-    holder.position.set(spot.x, spot.on === undefined ? 0 : HOME_3D_SURFACE_FALLBACK_Y, spot.z);
+    holder.position.set(spot.x, spot.on === undefined ? 0 : FURNITURE_3D_SURFACE_FALLBACK_Y, spot.z);
     return holder;
+}
+
+/**
+ * Hold a model that stands at its own size (a yard row the registry sizes,
+ * `shipped(id, size, base)`, as `Camp3dProps` stands it) under `topH` by
+ * the room's rule (`furniture3dPress`): pressed down, then shrunk whole,
+ * about its feet and its middle, so it keeps its place on the ground. A
+ * model already low enough, or no `topH`, is left as it is. The model is
+ * turned about its up axis only, and scaled uniformly by its row.
+ */
+export function home3dHoldToTop(model: THREE.Object3D, topH: number | undefined): void {
+    if (topH === undefined) return;
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model);
+    if (box.isEmpty()) return;
+    const { press, shrink } = furniture3dPress(box.max.y - box.min.y, topH);
+    if (press === 1 && shrink === 1) return;
+    const centre = box.getCenter(new THREE.Vector3());
+    model.scale.multiply(new THREE.Vector3(shrink, shrink * press, shrink));
+    model.position.set(
+        centre.x + (model.position.x - centre.x) * shrink,
+        box.min.y + (model.position.y - box.min.y) * shrink * press,
+        centre.z + (model.position.z - centre.z) * shrink,
+    );
+    model.updateMatrixWorld(true);
 }
 
 /**
@@ -303,7 +256,7 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot, p
  * Never scaled to fill the footprint: a 2x2 bed is four plants, not one
  * plant four times the size.
  */
-function home3dStandFlower(model: THREE.Object3D, spot: Home3dModelSpot, flower: Home3dFlowerSpot, petals: PetalsMaterialSource): THREE.Group {
+export function home3dStandFlower(model: THREE.Object3D, spot: Home3dModelSpot, flower: Home3dFlowerSpot, petals: PetalsMaterialSource): THREE.Group {
     dressFlowerModel(model, flower.look, flower.species, flower.cells, petals);
     const holder = new THREE.Group();
     holder.name = `home-3d-model:${spot.instanceId}`;

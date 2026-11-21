@@ -1,0 +1,107 @@
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
+import { HOME_3D } from '../../../shared/config/home-3d.config';
+
+/**
+ * How tall a piece of furniture stands as a 3D model, in the room
+ * (`home3dStandModel`) and in the yard (`Camp3dProps`) alike: ONE table,
+ * read by both views (owner playtest 2026-11-20: "table legs must not stand
+ * taller than a Pokémon sprite; tables about as tall as a crate. Barstools
+ * and tall tables may be tall, but the rule must be consistent").
+ *
+ * Every length is in placement cells (`HOME_3D.cellWorld`, half a world
+ * unit in both views) unless it says world. Deliberately free of three.js:
+ * the coverage list and the specs read it.
+ */
+export const FURNITURE_3D_HEIGHTS = {
+    /** A table top's height: a crate's, well under a Pokémon's shoulder. */
+    tableTopCells: 0.85,
+    /**
+     * A model over its top is first pressed down, to no less than this share
+     * of its height (short legs read as a low table; more would flatten its
+     * top), and only then scaled down whole.
+     */
+    minPress: 0.7,
+    /**
+     * Tops by furniture id, for the pieces the table rule gets wrong: a
+     * counter and a desk are worked at standing, so they sit a little higher
+     * than a table; the deep storage box is a big chest, not a cupboard; the
+     * double bed's headboard.
+     */
+    topCells: {
+        kitchen_counter: 1,
+        desk_study: 1,
+        extra_desk_writing: 1,
+        storage_box: 1.4,
+        bed_double: 1.15,
+    } as Readonly<Partial<Record<string, number>>>,
+    /**
+     * The tall tables: a bar and the like, which may stand taller than a
+     * Pokémon (the owner's "barstools and tall tables"). A row here is a
+     * table, but no top holds it; only its picture's height does. The
+     * registry has no barstool today; one goes here when it comes.
+     */
+    tall: ['spinda_juice_bar'] as readonly string[],
+    /** Ids that name a table and are not one: a lamp on a side table is a lamp. */
+    notTables: ['extra_side_table_lamp'] as readonly string[],
+    /**
+     * The leader's sprite as it stands in either view, world units: a
+     * standing Pokémon's head (`HOME_3D.chatHeadWorld`, 28 sprite texels),
+     * where both views hang its chat line. No table but a tall one stands
+     * above it (`furniture-3d-heights.spec.ts`).
+     */
+    leaderSpriteWorld: HOME_3D.chatHeadWorld,
+} as const;
+
+type HeightRow = Pick<FurnitureDef, 'id' | 'category' | 'surfaceSlots' | 'layer'>;
+
+/** An id that names a table, a desk, a counter or a bar, as a word of it (`chess_table`, not `stable`). */
+const TABLE_WORD = /(^|_)(table|desk|counter|bar|kotatsu)(_|$)/;
+
+/**
+ * Is this a table-class piece: a standing piece with a table's top? A
+ * table things are set on (`tables` with surface slots), or any object row
+ * whose id names a table, a desk, a counter or a bar. The tall ones
+ * (`FURNITURE_3D_HEIGHTS.tall`) are tables too.
+ */
+export function furniture3dIsTable(def: HeightRow): boolean {
+    if (def.layer !== 'object' || FURNITURE_3D_HEIGHTS.notTables.includes(def.id)) return false;
+    return (def.category === 'tables' && (def.surfaceSlots ?? 0) > 0) || TABLE_WORD.test(def.id);
+}
+
+/** Is this one of the tables allowed to stand tall (a bar)? */
+export function furniture3dIsTall(def: Pick<FurnitureDef, 'id'>): boolean {
+    return FURNITURE_3D_HEIGHTS.tall.includes(def.id);
+}
+
+/**
+ * The height a piece's top is held to, in cells: a named top, else a
+ * crate's for every table but a tall one. Null: no top holds it (only its
+ * picture's height does).
+ */
+export function furniture3dTopCells(def: HeightRow): number | null {
+    const named = FURNITURE_3D_HEIGHTS.topCells[def.id];
+    if (named !== undefined) return named;
+    return furniture3dIsTable(def) && !furniture3dIsTall(def) ? FURNITURE_3D_HEIGHTS.tableTopCells : null;
+}
+
+/** `furniture3dTopCells` in world units, or undefined when nothing holds it. */
+export function furniture3dTopWorld(def: HeightRow): number | undefined {
+    const cells = furniture3dTopCells(def);
+    return cells === null ? undefined : cells * HOME_3D.cellWorld;
+}
+
+/** Where a surface piece's model stands over the floor with no host model to stand on: a table's top, world units. */
+export const FURNITURE_3D_SURFACE_FALLBACK_Y = FURNITURE_3D_HEIGHTS.tableTopCells * HOME_3D.cellWorld;
+
+/**
+ * How a model `height` world units tall is held under `topH`: pressed down
+ * on its height first (`press`, never below `minPress`), so it keeps its
+ * footprint, then shrunk whole by `shrink` for what is left over. Both 1
+ * when it is low enough already or nothing holds it. The stood height is
+ * `height * press * shrink`, never over `topH`.
+ */
+export function furniture3dPress(height: number, topH: number | undefined): { readonly press: number; readonly shrink: number } {
+    if (topH === undefined || !(topH > 0) || !(height > topH)) return { press: 1, shrink: 1 };
+    const press = Math.max(FURNITURE_3D_HEIGHTS.minPress, topH / height);
+    return { press, shrink: Math.min(1, topH / (height * press)) };
+}

@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
-import { HOME_3D_MODEL_GRADE, home3dModelKey, home3dModelSpots, home3dSeat, home3dStandModel, home3dTopCells } from './home-3d-models';
+import { furniture3dTopCells } from '../../config/furniture-3d-heights.config';
+import { HOME_3D_MODEL_GRADE, home3dModelKey, home3dModelSpots, home3dSeat, home3dStandModel } from './home-3d-models';
 import { home3dPiece, home3dPieces, home3dShell, type Home3dBox } from './home-3d-layout';
 import { Home3dRoom, home3dTurnKey, type Home3dModelSource } from './home-3d-room';
 
@@ -139,10 +140,10 @@ describe('room furniture as 3D models', () => {
     });
 
     it('names the taller tops, and bounds nothing that is not a table', () => {
-        expect(home3dTopCells(getFurnitureDef('kitchen_counter')!)).toBe(1);
-        expect(home3dTopCells(getFurnitureDef('driftwood_table')!)).toBe(0.85);
-        expect(home3dTopCells(getFurnitureDef('lamp')!)).toBeNull();
-        expect(home3dTopCells(getFurnitureDef('bookshelf')!)).toBeNull();
+        expect(furniture3dTopCells(getFurnitureDef('kitchen_counter')!)).toBe(1);
+        expect(furniture3dTopCells(getFurnitureDef('driftwood_table')!)).toBe(0.85);
+        expect(furniture3dTopCells(getFurnitureDef('lamp')!)).toBeNull();
+        expect(furniture3dTopCells(getFurnitureDef('bookshelf')!)).toBeNull();
     });
 
     it('stands a surface piece as a small model on its host model\'s top', async () => {

@@ -27,7 +27,8 @@ import { camp3dPieceModelId } from './camp-model-ids';
  *    `roomModelId` finds it a slot, as `home3dModelSpots` asks; the slot is
  *    the row's own room slot (`ROOM_MODEL_FURNITURE`) or its yard slot;
  *  - a yard piece's slot is `camp3dPieceModelId`, which is
- *    `hasYardModel` / `yardModelId` for a standing piece and
+ *    `hasYardModel` / `yardModelId` for a standing piece, `roomModelId`
+ *    for a surface piece on a yard table, and
  *    `flowerModelId` / `cropModelId` for a bed at each stage it can show
  *    (`flowerLook` and `asCrop` read the stage off a placed bed's state,
  *    exactly as `camp3dYardPieces` does);
@@ -79,9 +80,8 @@ export type Furniture3dDraw =
     }
     /**
      * The picture, for good. `slotless` when the view WOULD stand a model
-     * here had the row a slot (an object-layer piece, or a surface piece in
-     * a room: a slot is the one thing missing); false for a decal, which
-     * never stands as one, and for a surface item in the yard.
+     * here had the row a slot (an object-layer or surface piece: a slot is
+     * the one thing missing); false for a decal, which never stands as one.
      */
     | { readonly kind: Furniture3dPicture; readonly slotless: boolean }
     /** The row is never placed here. */
@@ -166,7 +166,8 @@ function yardDraw(def: FurnitureDef, models: Furniture3dModelLookup): Furniture3
         return { kind: picture, slotless: true };
     }
     const modelId = camp3dPieceModelId(sampleItem(def), null);
-    return modelId ? slotDraw(modelId, picture, models) : { kind: picture, slotless: false };
+    // A surface piece on a yard table stands as a model as in a room: with no slot, a slot is what it lacks.
+    return modelId ? slotDraw(modelId, picture, models) : { kind: picture, slotless: def.layer === 'surface' };
 }
 
 /**

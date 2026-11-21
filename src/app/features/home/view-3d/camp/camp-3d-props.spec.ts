@@ -1542,3 +1542,84 @@ describe('Camp3dProps — a restage per piece (doc 77 §2.2, A3)', () => {
         expect(props.counts().fires).toBe(0);
     });
 });
+
+describe('Camp3dProps — the room\'s heights and seats in the yard (owner playtest 2026-11-20)', () => {
+    /** A file as the library hands one back: a box `w × h × w` in its own units, base on y = 0, at its row's scale. */
+    function file(w: number, h: number, scale = 1): THREE.Object3D {
+        const holder = new THREE.Group();
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), new THREE.MeshBasicMaterial());
+        mesh.position.y = h / 2;
+        holder.add(mesh);
+        holder.scale.setScalar(scale);
+        return holder;
+    }
+    const at = (props: Camp3dProps, id: string) => props.modelObjects().find(object => object.userData['instanceId'] === id)!;
+    const topOf = (object: THREE.Object3D) => new THREE.Box3().setFromObject(object).max.y;
+
+    const drift: PlacedItem = { instanceId: 'drift-yard', furnitureId: 'driftwood_table', x: 1, y: 1, rot: 0, layer: 'object' };
+    const candle: PlacedItem = { instanceId: 'candle-yard', furnitureId: 'candle', x: 2, y: 2, rot: 0, layer: 'surface' };
+    const stump: PlacedItem = { instanceId: 'stump-yard', furnitureId: 'stump_table', x: 4, y: 1, rot: 0, layer: 'object' };
+    const TABLE_YARD: RoomLayout = { id: EXTERIOR_ID, w: 8, h: 6, placed: [drift, candle, stump] };
+
+    it('names a slot for the candle on a yard table, and fits the driftwood table as the room does', () => {
+        expect(camp3dPieceModelId(candle, null)).toBe('candle');
+        const pieces = camp3dYardPieces(TABLE_YARD, FLAT_YARD_ORIGIN, campTestField());
+        const table = pieces.find(entry => entry.piece.instanceId === drift.instanceId)!.model!;
+        expect(table.fitted).toBe(true);
+        expect(table.spot?.topH).toBeCloseTo(0.85 * HOME_3D.cellWorld);
+        const seat = pieces.find(entry => entry.piece.instanceId === candle.instanceId)!.model!;
+        expect(seat.spot?.on).toBe(drift.instanceId);
+        // A yard row sized by its registry row is not fitted, but its top is held all the same.
+        const own = pieces.find(entry => entry.piece.instanceId === stump.instanceId)!.model!;
+        expect(own.fitted).toBeUndefined();
+        expect(own.spot?.topH).toBeCloseTo(0.85 * HOME_3D.cellWorld);
+    });
+
+    it('stands every table a crate high and the candle on the driftwood table\'s real top, as models, never cards', async () => {
+        const models = modelSource({
+            // A low table, so its top is not the height a candle stands at with no table under it.
+            driftwood_table: () => file(1, 0.3),
+            candle: () => file(0.3, 0.5),
+            // The stump table at its row's own size (1.5 units): far taller than a Pokémon until it is held.
+            stump_table: () => file(1, 1, MODEL_REGISTRY.stump_table.scale),
+        });
+        const props = new Camp3dProps(facts({ yard: TABLE_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, models });
+        await props.settled();
+        await settle();
+        const ids = [drift.instanceId, candle.instanceId, stump.instanceId];
+        expect(props.pieceMeshes().filter(mesh => ids.includes(mesh.userData['instanceId'] as string) && mesh.parent)).toEqual([]);
+        const table = at(props, drift.instanceId);
+        const top = topOf(table);
+        // Fitted to its 2×2 footprint as the room fits it: 0.92 of a unit across, so 0.276 high.
+        expect(top).toBeCloseTo(flatHeight + 0.3 * 0.92, 6);
+        expect(topOf(at(props, stump.instanceId))).toBeCloseTo(flatHeight + 0.85 * HOME_3D.cellWorld, 6);
+        // The candle's feet on that top, over the table's own box.
+        const lit = at(props, candle.instanceId);
+        const box = new THREE.Box3().setFromObject(table);
+        expect(new THREE.Box3().setFromObject(lit).min.y).toBeCloseTo(top, 6);
+        expect(lit.position.x).toBeGreaterThanOrEqual(box.min.x);
+        expect(lit.position.x).toBeLessThanOrEqual(box.max.x);
+        expect(lit.position.z).toBeGreaterThanOrEqual(box.min.z);
+        expect(lit.position.z).toBeLessThanOrEqual(box.max.z);
+        props.dispose();
+    });
+
+    it('holds a long-legged driftwood table to a crate\'s height, and the candle on it', async () => {
+        const models = modelSource({ driftwood_table: () => file(1, 1), candle: () => file(0.3, 0.5) });
+        const props = new Camp3dProps(facts({ yard: TABLE_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, models });
+        await props.settled();
+        await settle();
+        const top = topOf(at(props, drift.instanceId));
+        expect(top).toBeCloseTo(flatHeight + 0.85 * HOME_3D.cellWorld, 6);
+        expect(new THREE.Box3().setFromObject(at(props, candle.instanceId)).min.y).toBeCloseTo(top, 6);
+        props.dispose();
+    });
+
+    it('stands the candle table high over the ground while its table has no model', async () => {
+        const models = modelSource({ candle: () => file(0.3, 0.5) });
+        const props = new Camp3dProps(facts({ yard: TABLE_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, models });
+        await props.settled();
+        expect(at(props, candle.instanceId).position.y).toBeCloseTo(flatHeight + 0.85 * HOME_3D.cellWorld, 6);
+        props.dispose();
+    });
+});
