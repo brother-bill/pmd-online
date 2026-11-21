@@ -1,12 +1,16 @@
+// stage-audit: features/town/scenes/hub-world/square-reask-cutscene.spec.ts
 import type Phaser from 'phaser';
 import type { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
-import type {
-    CutsceneAnimationDecl,
-    CutsceneStage,
-    StageActor,
-    StagePoint,
+import {
+    stageDirection,
+    type CutsceneAnimationDecl,
+    type CutsceneStage,
+    type StageActor,
+    type StagePoint,
 } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
+import type { Direction8 } from '../../../../shared/types/grid';
 import type {
     StoryLine,
     StoryTextResult,
@@ -22,6 +26,8 @@ import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine 
  *   Latias's Soul Dew, and Chime is first on the scene.
  * - The chase offer: the heist ends on "after them?", and a square entry
  *   after a "later" asks again, until the team goes (`act2.rascal-chase`).
+ *   The Partner asks it in person, beside the walker (`playSquareReask`,
+ *   which Act 3's climb offer shares).
  *
  * Every line is a key in `ACT2_SQUARE_LINES`, which the story browser's
  * Script tab imports rather than copies. Stage directions live in the play
@@ -132,6 +138,13 @@ export interface Act2SquareContext {
      */
     stationAt?(stationKey: string): StagePoint | null;
     playerSprite: { x: number; y: number; displayHeight?: number };
+    /** Turn the walker (`HubWorldPlayer.face`). A context without it leaves the walker as it stands. */
+    facePlayer?(direction: Direction8): void;
+    /**
+     * Where a road leaves the square: its landing (`SquareRoad.returnSpawn`),
+     * null when the map has no such road.
+     */
+    roadAt?(name: 'north' | 'south'): StagePoint | null;
     reducedMotion(): boolean;
     /** Hide the walker while a scene stages the hero (or puts them off stage); the scene shows them again. */
     setPlayerVisible(visible: boolean): void;
@@ -267,12 +280,20 @@ export async function playRascalHeist(ctx: Act2SquareContext): Promise<RascalCha
     }
 }
 
-/** A square entry after a "later": the Partner asks again. */
-export async function playRascalChaseOffer(ctx: Act2SquareContext): Promise<RascalChaseAnswer> {
+/**
+ * A square entry after a "later": the Partner asks again, beside the walker
+ * (`playSquareReask`), and the way out is the gate. In a party the chase is
+ * solo, so the Partner says that instead and nothing is asked.
+ */
+export async function playRascalChaseOffer(ctx: Act2SquareContext, opts: { company?: boolean } = {}): Promise<RascalChaseAnswer> {
     const say = linesFor(ctx);
-    const answer = await askChase(ctx, RASCAL_CHASE_CHOICE.offerPrompt);
-    await ctx.say(say(answer === 'go' ? ACT2_SQUARE_LINES.offer.go : ACT2_SQUARE_LINES.offer.later));
-    return answer;
+    const L = ACT2_SQUARE_LINES.offer;
+    return playSquareReask(ctx, {
+        ask: () => askChase(ctx, RASCAL_CHASE_CHOICE.offerPrompt),
+        lines: { go: say(L.go), later: say(L.later), company: say(L.company) },
+        leaveToward: ctx.waypoint('gate'),
+        company: opts.company ?? false,
+    });
 }
 
 async function askChase(ctx: Act2SquareContext, promptKey: string): Promise<RascalChaseAnswer> {
@@ -282,4 +303,90 @@ async function askChase(ctx: Act2SquareContext, promptKey: string): Promise<Rasc
     // A teardown that closes the box without an answer is a "later": the
     // chase is never started on nobody's say-so.
     return result[RASCAL_CHASE_CHOICE.id] === 'go' ? 'go' : 'later';
+}
+
+/** A square re-ask's marks, from the walker (map px): where the Partner stands, and how far it steps toward the way out on a "go". */
+export const SQUARE_REASK_MARKS = {
+    partner: { x: 24, y: 0 },
+    goStepPx: 16,
+} as const;
+
+/** The two answers every square re-ask takes. */
+export type SquareReaskAnswer = 'go' | 'later';
+
+/** One square re-ask (`playSquareReask`): the choice box, the lines after it, and where the team would leave by. */
+export interface SquareReask {
+    /** Show the Partner's choice box; closed without an answer is a "later". */
+    ask(): Promise<SquareReaskAnswer>;
+    /** Already resolved against the scene's cast. `company` is said in place of the ask. */
+    lines: { go: StoryLine[]; later: StoryLine[]; company: StoryLine[] };
+    /** The way out a "go" takes: the gate, a road's landing. */
+    leaveToward: StagePoint;
+    /** A party in the square: the run is solo, so the Partner says so and nothing is asked. */
+    company: boolean;
+}
+
+/** What a square re-ask loads before it stages (`CutsceneStage.ensureLoaded`): the Partner's idle and its step. */
+export function squareReaskAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return [{ species: script.cast.partner.species, animations: CUTSCENE_WALK_ANIMATIONS }];
+}
+
+/**
+ * A choice the square asks again on a later entry (the chase, the climb):
+ * the Partner, off stage until now, stands beside the walker and the two
+ * turn to each other for it.
+ *
+ * - `go`: both face the way out, the Partner a step along it, and a '!' over
+ *   the Partner.
+ * - `later`: a '…' over the Partner.
+ * - `company`: the Partner says the party line, turned to the hero, and the
+ *   answer is a "later", so nothing starts.
+ *
+ * Under reduced motion nobody walks: the Partner turns where it stands. A
+ * Partner whose sprite does not load leaves the lines to play alone. The
+ * Partner is struck at the end, however the scene ends.
+ */
+export async function playSquareReask(ctx: Act2SquareContext, reask: SquareReask): Promise<SquareReaskAnswer> {
+    const { stage, director, script } = ctx;
+    const still = ctx.reducedMotion();
+    const walker = { x: ctx.playerSprite.x, y: ctx.playerSprite.y };
+    let partner: StageActor | null = null;
+    try {
+        await stage.ensureLoaded(squareReaskAnimations(script));
+        const member = script.cast.partner;
+        partner = await stage.spawn(
+            member.species,
+            { x: walker.x + SQUARE_REASK_MARKS.partner.x, y: walker.y + SQUARE_REASK_MARKS.partner.y },
+            { facing: 'left', depth: 40, variant: spriteVariantFor(member) },
+        );
+        if (partner) {
+            partner.faceToward(walker);
+            ctx.facePlayer?.(stageDirection(partner.position.x - walker.x, partner.position.y - walker.y));
+        }
+        if (reask.company) {
+            await ctx.say(reask.lines.company);
+            return 'later';
+        }
+        const answer = await reask.ask();
+        if (answer === 'go') {
+            const out = reask.leaveToward;
+            ctx.facePlayer?.(stageDirection(out.x - walker.x, out.y - walker.y));
+            if (partner) {
+                const from = partner.position;
+                const distance = Math.hypot(out.x - from.x, out.y - from.y);
+                if (!still && distance > SQUARE_REASK_MARKS.goStepPx) {
+                    const step = SQUARE_REASK_MARKS.goStepPx / distance;
+                    await partner.walkTo({ x: from.x + (out.x - from.x) * step, y: from.y + (out.y - from.y) * step });
+                }
+                partner.faceToward(out);
+                await director.emote(partner.sprite, '!', 700);
+            }
+        } else if (partner) {
+            await director.emote(partner.sprite, '…', 900);
+        }
+        await ctx.say(answer === 'go' ? reask.lines.go : reask.lines.later);
+        return answer;
+    } finally {
+        if (partner) stage.remove(partner);
+    }
 }

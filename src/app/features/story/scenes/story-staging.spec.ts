@@ -72,10 +72,18 @@ describe("Act 2's town scenes (doc 68 §2.2 to §2.4)", () => {
 
     it('the chase offer starts the chase only on a "go"', async () => {
         const said: StoryLine[][] = [];
+        // The offer stages the Partner (`playSquareReask`); a sprite that never
+        // loads leaves the choice and its lines to play alone, which is all
+        // this case reads. The stage itself is `square-reask-cutscene.spec.ts`'s.
         const ctx = (answer: Record<string, string>) =>
             ({
                 script: script(),
                 speciesName: (species: string) => species,
+                stage: { ensureLoaded: async () => undefined, spawn: async () => null, remove: () => undefined },
+                director: { emote: async () => undefined },
+                playerSprite: { x: 100, y: 100 },
+                waypoint: () => ({ x: 100, y: 20 }),
+                reducedMotion: () => true,
                 say: async (lines: (string | StoryLine)[]) => {
                     said.push(lines as StoryLine[]);
                     return lines.some(line => typeof line !== 'string' && line.choice) ? answer : {};
@@ -86,6 +94,28 @@ describe("Act 2's town scenes (doc 68 §2.2 to §2.4)", () => {
         // A box closed without an answer is never a "go".
         expect(await playRascalChaseOffer(ctx({}))).toBe('later');
         expect(said[0][0].choice?.id).toBe(RASCAL_CHASE_CHOICE.id);
+        expect(said[1].map(line => line.text)).toEqual(ACT2_SQUARE_LINES.offer.go.map(line => line.key));
+        expect(said[3].map(line => line.text)).toEqual(ACT2_SQUARE_LINES.offer.later.map(line => line.key));
+    });
+
+    it('the chase offer in a party says the company line and asks nothing', async () => {
+        const said: StoryLine[] = [];
+        const ctx = {
+            script: script(),
+            speciesName: (species: string) => species,
+            stage: { ensureLoaded: async () => undefined, spawn: async () => null, remove: () => undefined },
+            director: { emote: async () => undefined },
+            playerSprite: { x: 100, y: 100 },
+            waypoint: () => ({ x: 100, y: 20 }),
+            reducedMotion: () => true,
+            say: async (lines: (string | StoryLine)[]) => {
+                said.push(...(lines as StoryLine[]));
+                return { [RASCAL_CHASE_CHOICE.id]: 'go' };
+            },
+        } as unknown as Act2SquareContext;
+        expect(await playRascalChaseOffer(ctx, { company: true })).toBe('later');
+        expect(said.map(line => line.text)).toEqual(ACT2_SQUARE_LINES.offer.company.map(line => line.key));
+        expect(said.some(line => line.choice)).toBe(false);
     });
 });
 

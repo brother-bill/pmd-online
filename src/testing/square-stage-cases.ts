@@ -135,6 +135,10 @@ export function squareContext(square: SquareCase, player: MapPoint, overrides: R
         stone: () => ({ x: stone.x, y: stone.y }),
         hill: () => ({ x: hill.x, y: hill.y }),
         southRoad: () => ({ x: southRoad.x, y: southRoad.y }),
+        roadAt: (name: string) => {
+            const landing = square.layout.roads.find(road => road.name === name)?.returnSpawn;
+            return landing ? { x: landing.x, y: landing.y } : null;
+        },
         hillWaypoint: () => ({ x: hill.x, y: hill.y }),
         playerSprite: { x: player.x, y: player.y },
         reducedMotion: () => true,
