@@ -536,6 +536,7 @@ pnpm run e2e:build                        # the e2e build; Playwright only SERVE
 cd e2e && npx playwright test             # MUST run from e2e/ — from the app root,
                                           # playwright discovers vitest *.spec.ts instead
 pnpm run validate:story-keys              # whenever story content / i18n keys changed
+pnpm run lint:spelling                    # AGAIN after the handoff note is written (below)
 ```
 
 - **Lint and typecheck are cached** (2026-09-28), both under
@@ -720,6 +721,10 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     with no session, answered by a `page.route` stub the relay's own mint
     script signs. It closes every other WebSocket, so the P2P party link
     never forms there — the world is what it tests.
+    Its first player is signed in from boot (the last-user hint and a
+    `current-user` stub, every other `/api` a 503, as `dojo-seal`), because
+    the player card's test clicks the other player's ghost and needs the
+    card's server half and Add friend (#4541); the second stays a guest.
   - **A real P2P party has one e2e, `dojo-seal.spec.ts`** (doc 62 §9
     lane 7). Its signaling is `e2e/helpers/nostr-relay.ts`, which answers
     the six relays pinned in `PARTY_SIGNALING_RELAYS` inside the spec's own
@@ -1734,6 +1739,23 @@ bug, because it hand-rolled its buttons and focus CSS. So:
   above and obeyed it. `git add -A` (not `-a`, which stages only tracked
   files) and commit before you finish, and report `git status --porcelain` in
   the handoff.
+- **The handoff note is linted like shipped text.** `pnpm run lint` ends
+  with the American-spelling guard (`scripts/american-spelling/check.mjs`),
+  and it reads every hand-written Markdown file, `docs/handoffs/*.md`
+  included: the owner wants American English everywhere, and docs are not
+  excluded. Three jobs in a row (#6558, #6564, #6567, 2026-11-21) were
+  publish-blocked by it and each needed a repair job, the first two for
+  nothing but the handoff note, written after lint had passed on the code.
+  So:
+  - Write "Behavior (decided)", "centered", "color". The runner's handoff
+    template says `Behaviour (decided)`; that heading is the commonest hit.
+  - After writing or editing the handoff, run `pnpm run lint:spelling`
+    (a second or two, no cache), or write the note before the final
+    `pnpm run lint`.
+  - A hit is `path:line:col  British → American`, and the summary under the
+    hits names the files and the fix: `pnpm run lint:spelling:fix -- <file>`
+    rewrites them in place (no path: the whole app). A word that is
+    American too comes out of `scripts/american-spelling/british-words.mjs`.
 - Dev server: `ng serve --port 4201`. Every developer tool is the Dev
   tools hub (F3, or the Dev tools row of the main, town and dungeon menus),
   one gate `DebugToolsService.canUseDevTools()`: the dev server opens it with

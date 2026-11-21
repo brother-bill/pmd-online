@@ -4,8 +4,13 @@
  * The owner's rule is American English everywhere (2026-11-01 consolidation
  * audit). This is its guard, chained in `pnpm run lint`:
  *
- *   node scripts/american-spelling/check.mjs          # report, exit 1 on a hit
- *   node scripts/american-spelling/check.mjs --fix    # rewrite every hit in place
+ *   pnpm run lint:spelling                    # report, exit 1 on a hit
+ *   pnpm run lint:spelling:fix                # rewrite every hit in place
+ *   pnpm run lint:spelling[:fix] -- <path...> # only these files or directories
+ *
+ * (`node scripts/american-spelling/check.mjs [--fix] [path...]` underneath.)
+ * A failure ends with a summary naming every file and the fix command
+ * (`formatReport`), because a publish gate shows the tail of `pnpm run lint`.
  *
  * What it reads (`readerFor`): the English pack's VALUES (`public/i18n/en.json`,
  * never a key), the text and the human-facing attributes of every component
@@ -31,8 +36,8 @@
  * (`british-words.mjs`), on Node builtins only, like the other scripts here.
  */
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRITISH_TO_AMERICAN } from './british-words.mjs';
 
@@ -322,43 +327,87 @@ function* walk(dir) {
     }
 }
 
-function lineAndColumn(text, index) {
+/** 1-based line and column of `index` in `text`. */
+export function lineAndColumn(text, index) {
     const before = text.slice(0, index);
-    const line = before.split('\n').length;
-    return `${line}:${index - before.lastIndexOf('\n')}`;
+    return { line: before.split('\n').length, column: index - before.lastIndexOf('\n') };
 }
 
-function main(argv) {
+/** The command that rewrites every hit, whole app or the given files. */
+export const FIX_COMMAND = 'pnpm run lint:spelling:fix';
+
+/**
+ * @typedef {{ path: string, line: number, column: number, word: string, american: string }} Finding
+ *
+ * The report for a run that found British spellings: one `path:line:col  word → american`
+ * line a hit, then a summary naming the files and the one command that fixes them.
+ * The summary comes LAST and stands alone, because a publish gate or a CI log
+ * often shows only the tail of `pnpm run lint`; a repair should be one edit or one
+ * command from what it shows. Returns '' when there is nothing to report.
+ *
+ * @param {Finding[]} findings
+ */
+export function formatReport(findings) {
+    if (findings.length === 0) return '';
+    const files = [...new Set(findings.map((f) => f.path))];
+    const lines = findings.map((f) => `${f.path}:${f.line}:${f.column}  ${f.word} → ${f.american}`);
+    const handoff = files.some((path) => path.split(sep).join('/').startsWith('docs/handoffs/'));
+    return [
+        ...lines,
+        '',
+        `american-spelling: ${findings.length} British spelling(s) in ${files.length} file(s): ${files.join(', ')}.`,
+        'pmd-online is written in American English everywhere: shipped text, docs and handoff notes alike.',
+        ...(handoff
+            ? ['A handoff note is checked like any doc: write "Behavior (decided)", even where a template says "Behaviour".']
+            : []),
+        `Fix: ${FIX_COMMAND} -- ${files.join(' ')}   (or ${FIX_COMMAND} for the whole app), then re-run pnpm run lint:spelling.`,
+        'A word that is American too comes out of scripts/american-spelling/british-words.mjs instead.',
+    ].join('\n');
+}
+
+/** The guarded files to read: the whole app, or the given files and directories (relative to `cwd`). */
+function* targets(paths, cwd) {
+    if (paths.length === 0) {
+        yield* walk(APP_ROOT);
+        return;
+    }
+    for (const path of paths) {
+        const absolute = resolve(cwd, path);
+        if (statSync(absolute).isDirectory()) yield* walk(absolute);
+        else yield absolute;
+    }
+}
+
+/**
+ * `check.mjs [--fix] [path...]`: report (exit 1 on a hit) or rewrite in place,
+ * over the whole app or only the paths given.
+ */
+export function main(argv, { cwd = process.cwd(), log = console.log, error = console.error } = {}) {
     const fix = argv.includes('--fix');
-    let total = 0;
-    let files = 0;
-    for (const file of walk(APP_ROOT)) {
+    const paths = argv.filter((arg) => arg !== '--fix' && arg !== '--');
+    /** @type {Finding[]} */
+    const findings = [];
+    let rewritten = 0;
+    for (const file of targets(paths, cwd)) {
         const path = relative(APP_ROOT, file);
         const reader = readerFor(path);
         if (!reader) continue;
         const text = readFileSync(file, 'utf8');
         const hits = findInRanges(text, reader(text));
         if (hits.length === 0) continue;
-        total += hits.length;
-        files++;
         if (fix) {
             writeFileSync(file, applyFixes(text, hits));
-        } else {
-            for (const hit of hits) {
-                console.error(`${path}:${lineAndColumn(text, hit.start)}  ${hit.word} → ${hit.american}`);
-            }
+            rewritten++;
         }
+        for (const hit of hits) findings.push({ path, ...lineAndColumn(text, hit.start), word: hit.word, american: hit.american });
     }
     if (fix) {
-        console.log(`american-spelling: rewrote ${total} British spelling(s) in ${files} file(s).`);
+        log(`american-spelling: rewrote ${findings.length} British spelling(s) in ${rewritten} file(s).`);
+        for (const f of findings) log(`  ${f.path}:${f.line}:${f.column}  ${f.word} → ${f.american}`);
         return 0;
     }
-    if (total > 0) {
-        console.error(
-            `\namerican-spelling: ${total} British spelling(s) in ${files} file(s). pmd-online is written in American ` +
-                'English: run `node scripts/american-spelling/check.mjs --fix`. A word that is American too ' +
-                'comes out of scripts/american-spelling/british-words.mjs instead.',
-        );
+    if (findings.length > 0) {
+        error(formatReport(findings));
         return 1;
     }
     return 0;
