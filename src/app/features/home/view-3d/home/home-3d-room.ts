@@ -23,7 +23,7 @@ import type { PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dTurnaroundArt } from './home-3d-art';
 import { Home3dStrips } from './home-3d-strip';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
-import { home3dModelKey, home3dSeat, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
+import { home3dModelKey, home3dSeat, home3dStandFlower, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
 import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
 import { Home3dHouseFacade, type Home3dHouseLook } from './home-3d-house';
 import { home3dFloorOcclusion, home3dOcclusionTexture, home3dWallOcclusion } from './home-3d-surfaces';
@@ -769,7 +769,7 @@ export class Home3dRoom {
                 // The same file again (an untiered row) changes nothing.
                 const file: unknown = model.userData[MODEL_FILE];
                 if (visual.model && file !== undefined && visual.model.userData[MODEL_FILE] === file) return;
-                const holder = home3dStandModel(model, spot, this.petalsMaterial);
+                const holder = spot.flower ? home3dStandFlower(model, spot, spot.flower, this.petalsMaterial) : home3dStandModel(model, spot);
                 holder.traverse(node => {
                     node.castShadow = true;
                     node.receiveShadow = true;
