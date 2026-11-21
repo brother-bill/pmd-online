@@ -86,7 +86,12 @@ already stood at the counter, which is what CS-10 asked for). Among the
 Keeper scenes, the mouth and the Lost and Found went from `dialogue-only` to
 `light` (2026-11-21, after this table's reconciliation): turns, emotes, a
 pose and a shake on the floor, and nobody walks. Later the same day the three
-mochi-bound Keeper specs went from `dialogue-only` to `staged`.
+mochi-bound Keeper specs went from `dialogue-only` to `staged`. Also after the
+reconciliation, the square's two one-line hand-offs (rows 21 and 22 below): the plea with a
+party in town went from `dialogue-only` to `staged` (Smeargle walks in from
+the gate road and back out), and the Quick Chat badge went from
+`dialogue-only` to `light` (a pan, an sfx and an "!" over Ampharos, who
+already stood at the desk, as CS-10).
 
 At the audit, `226a82e40` (2026-11-20):
 
@@ -163,8 +168,8 @@ camera looks there and back (`light`). Of the original top twelve, only
 | 18 | `act2.rascal-chase` | After Team Rascal | square | main | 3 | 1 | `dialogue-only` | — |
 | 19 | `act3.chime` | Up to the waystation | square | main | 3 | 1 | `dialogue-only` | — |
 | 20 | `epilogue.well` | The well | square | optional | 3 | 1 | `tint-only` | — |
-| 21 | — | The plea, with a party in town | square | main | 1 | 1 | `dialogue-only` | — |
-| 22 | `square.chat-intro` | The Quick Chat badge | square | main | 1 | 1 | `dialogue-only` | — |
+| 21 | — | The plea, with a party in town | square | main | 1 | 1 | ~~`dialogue-only`~~ `staged` | done (2026-11-21) |
+| 22 | `square.chat-intro` | The Quick Chat badge | square | main | 1 | 1 | ~~`dialogue-only`~~ `light` | done (2026-11-21) |
 
 ### Near misses (`light`, but nearly unstaged)
 
@@ -186,12 +191,12 @@ These are not in the count, but they play close to it:
 
 | beat id | `file:function` | what it is for | where, when | story | lines | speakers | staging used | talks off stage | verdict | filed |
 |---|---|---|---|---|---|---|---|---|---|---|
-| — | `town/scenes/hub-world/hub-world.scene.ts:maybePlayStoryCutscenes (inline)` | Tells a party player the tutorial is solo. | Square entry, tutorial owed, in a party | main | 1 | 1 | none (not inside runStoryScene) | Smeargle | `dialogue-only` | — |
+| — | `town/scenes/hub-world/tutorial-party-plea-cutscene.ts:playTutorialPartyPlea` | Tells a party player the tutorial is solo. | Square entry, tutorial owed, in a party | main | 1 | 1 | inside `runStoryScene` now (walker held); Smeargle walks in from the gate road to the walker, the two turn to each other, "…" over Smeargle; it walks back out and is struck (set down beside the walker under reduced motion) | none | `staged` (2026-11-21; `dialogue-only` at the audit) | done |
 | `act1.alakazam-sighting` | `town/scenes/hub-world/team-alakazam-cutscene.ts:playTeamAlakazamIntro` | Team Alakazam appear at the gate: the town's heroes, and the rivalry. | Square, first entry after Tiny Woods | main | 12 | 5 | flash; spawns Alakazam, Charizard, Tyranitar at the gate; pan; "!" over station NPCs; Team Charm sting; walks; leave on a double flash | Partner | `staged` | — |
 | `act1.guild-induction` | `town/scenes/hub-world/guild-induction-cutscene.ts:playGuildInduction` | The team joins the guild: rank, badge, Ampharos. | Guild desk [E] in the square | main | 19 | 4 | fade; the guild-hall painting with zoom; spawns Sentret, the hero, the Partner and Ampharos on it; flash; "!"; guild theme; badge sfx | none | `backdrop` | — |
 | `square.charter` | `town/scenes/hub-world/charter-cutscene.ts:playCharterScene` | Ampharos opens the Team Log (the charter). | Square, first entry after the induction | main | 7 | 2 | pan; an Ampharos twin walks to the storage counter and back (the station NPC hidden); "!"; money sfx | none | `staged` | — |
 | `square.plot` | `town/scenes/hub-world/plot-cutscene.ts:playPlotGrant` | Persian grants the plot, then the walk there. | Square, at the bank | main | 7 | 2 | pan to the bank; "!" over Persian; money sfx; "…" over the player | Partner | `light` | — |
-| `square.chat-intro` | `town/scenes/hub-world/hub-world.scene.ts:openGuildStation (inline)` | Ampharos hands over the chat badge. | Guild desk, once after the induction | main | 1 | 1 | none | none (Ampharos is the desk NPC) | `dialogue-only` | — |
+| `square.chat-intro` | `town/scenes/hub-world/chat-intro-cutscene.ts:playChatIntro` | Ampharos hands over the chat badge. | Guild desk, once after the induction | main | 1 | 1 | inside `runStoryScene` now (walker held); camera pans to Ampharos at the desk, the hero turns to him, the badge sfx and "!" over him, then pans home (cuts under reduced motion) | none (Ampharos is the desk NPC) | `light` (2026-11-21; `dialogue-only` at the audit) | done |
 | `act1.vignette-bell` | `town/scenes/hub-world/vignette-bell-cutscene.ts:playVignetteBell` | Evening on the hill: the bell, and bell-response. | Square, first entry after Mt. Blaze | main | 8 | 1 | fade; evening rectangles (own copy of the dusk tint); reframe; spawns the hero and the Partner; bell prop; the hero walks closer on "sit-closer"; End of Day theme | none | `staged` | — |
 | `act1.wrongness-posted` | `board notice (bulletin-board-dialog)` | A note pinned among the jobs. | Job board | notice | 1 | 0 | a board notice, not a scene | - | `dialogue-only` | — |
 | `act1.wrongness-1` | `board notice (bulletin-board-dialog)` | The same note, canceled, with a talk button. | Job board, a later visit | notice | 3 | 1 | a board notice, not a scene | - | `dialogue-only` | — |

@@ -104,6 +104,7 @@ import {
     ALAKAZAM_CHARTER_CHOICE,
     CHARIZARD_GOES_ANIMATIONS,
     CHARTER_FEE,
+    GUILD_DESK_STATION,
     griefTalkAnimations,
     playCharizardGoes,
     playCharizardLetter,
@@ -282,8 +283,12 @@ import {
     charterAnimations,
     CHARTER_DEX_NOS,
 } from './charter-cutscene';
-import { tutorialCast } from '../../../story/config/tutorial.config';
-import { TUTORIAL_LINES } from '../../../story/config/tutorial-lines';
+import { CHAT_INTRO_DEX_NOS, playChatIntro } from './chat-intro-cutscene';
+import {
+    playTutorialPartyPlea,
+    tutorialPartyPleaAnimations,
+    TUTORIAL_PARTY_PLEA_DEX_NOS,
+} from './tutorial-party-plea-cutscene';
 import { FeatureGateService } from '../../services/feature-gate.service';
 import { HomeDeedsService } from '../../../home/services/home-deeds.service';
 import { getTownFeature } from '../../../../shared/config/town/town-features';
@@ -1150,8 +1155,8 @@ export class HubWorldScene extends DistrictScene {
                     return;
                 case 'square.chat-intro':
                     // Chat badge beat (doc 23 §7): once, the Guildmaster
-                    // hands the team its Quick Chat words.
-                    await this.sayStory([master('story.square.chat.badge')]);
+                    // hands the team its Quick Chat words, staged at the desk.
+                    await this.playChatIntro(script);
                     await this.recordStoryBeat(due, beat);
                     return;
                 case 'act3.worst-oath': {
@@ -1213,6 +1218,46 @@ export class HubWorldScene extends DistrictScene {
             try { return await scene(); }
             finally { release?.(); }
         }, animations), false, 'story staging');
+    }
+
+    /** `square.chat-intro`, staged at the desk (`chat-intro-cutscene.ts`); the desk records the beat. */
+    private async playChatIntro(script: StoryScript): Promise<void> {
+        await this.runStoryScene(script, [...CHAT_INTRO_DEX_NOS], () =>
+            playChatIntro({
+                director: this.sceneDirector!,
+                script,
+                speciesName: s => this.storyState.speciesName(s),
+                say: lines => this.sayStory(lines),
+                desk: this.stationNpcAt(GUILD_DESK_STATION),
+                keeper: this.stationNpcs.get(GUILD_DESK_STATION)?.sprite ?? null,
+                playerSprite: this.player.sprite,
+                facePlayer: direction => this.player.face(direction),
+                reducedMotion: () => this.effectiveReducedMotion(),
+                playSfx: key => void this.battleSfx.play(key),
+                restoreCamera: () => this.restoreCameraFollow(),
+            }),
+        );
+    }
+
+    /** The plea with a party in town, staged (`tutorial-party-plea-cutscene.ts`): the parent walks in, says it, walks out. */
+    private async playTutorialPartyPlea(script: StoryScript): Promise<void> {
+        await this.runStoryScene(
+            script,
+            [...TUTORIAL_PARTY_PLEA_DEX_NOS],
+            () =>
+                playTutorialPartyPlea({
+                    stage: this.sceneStage!,
+                    director: this.sceneDirector!,
+                    script,
+                    speciesName: s => this.storyState.speciesName(s),
+                    say: lines => this.sayStory(lines),
+                    waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
+                    playerSprite: this.player.sprite,
+                    facePlayer: direction => this.player.face(direction),
+                    reducedMotion: () => this.effectiveReducedMotion(),
+                }),
+            tutorialPartyPleaAnimations(),
+        );
     }
 
     /** A1-4, staged at the desk (`guild-induction-cutscene.ts`). */
@@ -2989,8 +3034,7 @@ export class HubWorldScene extends DistrictScene {
                     // that could not be asked.
                     if (this.session.isActive() && this.session.hasCompany() && !this.tutorialPartyDeferred) {
                         this.tutorialPartyDeferred = true;
-                        const parent = tutorialCast().parent;
-                        await this.sayStory([script.as({ ...parent, name: this.storyState.speciesName(parent.species) })(TUTORIAL_LINES.partyDeferral.parent)]);
+                        await this.playTutorialPartyPlea(script);
                     }
                     return null;
                 }

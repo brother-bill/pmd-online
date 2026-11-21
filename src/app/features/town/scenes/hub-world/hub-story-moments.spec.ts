@@ -9,6 +9,8 @@ import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { ACT2_SQUARE_LINES } from './act2-square-cutscenes';
 import { ACT3_SQUARE_LINES } from './act3-square-cutscenes';
+import { CHAT_INTRO_DEX_NOS, CHAT_INTRO_SFX } from './chat-intro-cutscene';
+import { TUTORIAL_PARTY_PLEA_DEX_NOS, tutorialPartyPleaAnimations } from './tutorial-party-plea-cutscene';
 
 /**
  * The square's two story moments (doc 35 §2.1): `hub-enter`, raised where the
@@ -71,8 +73,18 @@ function makeScene(
         crashReports,
         db: database.service,
         auth: { get accountVersion() { return ownership.account; }, isSignedIn: () => false },
-        player: { sprite: { x: 200, y: 100 } },
-        sceneStage: { spawn: vi.fn(async () => null), remove: vi.fn() }, sceneDirector: {},
+        player: { sprite: { x: 200, y: 100 }, face: vi.fn() },
+        // The staged one-liners' hooks (the chat badge, the party plea): a
+        // desk with no keeper and a stage whose sprite never loads, so each
+        // plays its line alone. Their staging is their own specs'.
+        sceneStage: { spawn: vi.fn(async () => null), remove: vi.fn(), place: vi.fn() },
+        sceneDirector: { panTo: vi.fn(async () => undefined), emote: vi.fn(async () => undefined) },
+        stations: [],
+        stationNpcs: new Map(),
+        storyWaypoint: () => ({ x: 300, y: 150 }),
+        effectiveReducedMotion: () => true,
+        battleSfx: { play: vi.fn() },
+        restoreCameraFollow: vi.fn(),
         runStoryScene: vi.fn(async (_script, _portraits, play: () => Promise<unknown>) => play()),
         scene: { isActive: () => true },
         session: { isActive: () => options.party ?? false, hasCompany: () => options.party ?? false },
@@ -261,13 +273,20 @@ describe('HubWorldScene station moment — the Guildmaster desk', () => {
     });
 
     it('hands over the chat badge through the director once the charter has played', async () => {
-        const { scene, director, marked, said } = makeScene({
+        const { scene, director, marked, said, crashReports } = makeScene({
             held: ['act1.alakazam-sighting', 'act1.guild-induction', 'square.charter'],
         });
 
         await openGuild(scene);
+        await openGuild(scene);
 
-        expect(said).toEqual(['story.square.chat.badge']);
+        expect(crashReports.reported).toEqual([]);
+        // Staged at the desk (`chat-intro-cutscene.ts`), inside a story scene,
+        // once; the second visit is the standing line, said by the desk.
+        expect(scene['runStoryScene']).toHaveBeenCalledOnce();
+        expect(vi.mocked(scene['runStoryScene']).mock.calls[0][1]).toEqual([...CHAT_INTRO_DEX_NOS]);
+        expect(scene['battleSfx'].play).toHaveBeenCalledExactlyOnceWith(CHAT_INTRO_SFX);
+        expect(said).toEqual(['story.square.chat.badge', 'story.act1.guild.done.1']);
         expect(director.playedIds()).toEqual(['square.chat-intro']);
         expect(marked).toEqual([]);
     });
@@ -280,8 +299,10 @@ describe('HubWorldScene station moment — the Guildmaster desk', () => {
         });
 
         await openGuild(scene);
+        await openGuild(scene);
 
-        expect(said).toEqual(['story.square.chat.badge']);
+        expect(scene['runStoryScene']).toHaveBeenCalledOnce();
+        expect(said).toEqual(['story.square.chat.badge', 'story.act1.guild.done.1']);
         expect(director.played).not.toHaveBeenCalled();
         expect(marked).toEqual(['square.chat-intro']);
     });
@@ -363,6 +384,12 @@ describe('tutorial rescue hub flow', () => {
         expect(await enterSquare(scene)).toBeNull();
         expect(await enterSquare(scene)).toBeNull();
         expect(said).toEqual(['story.act1.tutorial.party-deferral.parent']);
+        // Staged (`tutorial-party-plea-cutscene.ts`): the parent walks in for
+        // it, inside a story scene, once a visit (`tutorialPartyDeferred`).
+        expect(scene['runStoryScene']).toHaveBeenCalledOnce();
+        expect(vi.mocked(scene['runStoryScene']).mock.calls[0].slice(1, 2)).toEqual([[...TUTORIAL_PARTY_PLEA_DEX_NOS]]);
+        expect(vi.mocked(scene['runStoryScene']).mock.calls[0][3]).toEqual(tutorialPartyPleaAnimations());
+        expect(scene['sceneStage']!.spawn).toHaveBeenCalledOnce();
         // A party is not sent to the beach: the tutorial is solo.
         expect(scene.transitionTo).not.toHaveBeenCalled();
         expect(scene['run'].startTutorialRun).not.toHaveBeenCalled();
