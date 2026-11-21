@@ -11,7 +11,7 @@ import {
 } from '../../town/scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_LINES } from '../../town/scenes/district/act2-landing-cutscenes';
 import { ACT2_CAFE_LINES } from '../../town/scenes/district/act2-cafe-cutscene';
-import { CHIME_GUEST } from '../../dungeon/scenes/story-guests';
+import { CHIME_GUEST, isStoryGuestLine } from '../../dungeon/scenes/story-guests';
 import en from '../../../../../public/i18n/en.json';
 
 const HERO = { species: 'Pikachu', dexNo: 25, name: 'Hero' };
@@ -24,7 +24,7 @@ const lookup = (key: string): unknown =>
 /** Every line table Act 2's town scenes speak. */
 function allTables(): { key: string }[] {
     const groups: Record<string, readonly { key: string }[]>[] = [...Object.values(ACT2_SQUARE_LINES), ...Object.values(ACT2_LANDING_LINES), ACT2_CAFE_LINES];
-    return [...groups.flatMap(group => Object.values(group).flat()), ...CHIME_GUEST.joinLines];
+    return [...groups.flatMap(group => Object.values(group).flat()), ...CHIME_GUEST.joinLines.filter(isStoryGuestLine)];
 }
 
 describe('the story staging kit', () => {

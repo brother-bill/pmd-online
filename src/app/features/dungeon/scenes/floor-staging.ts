@@ -62,14 +62,24 @@ export interface CutsceneBody {
 
 /**
  * Who a staging direction moves or points at: `keeper`, `hero`, `partner`,
- * or a cast member by its `id` (`KeeperCastMember.id`, never `cast:<id>`).
+ * or a cast member by its `id` (`KeeperCastMember.id`, never `cast:<id>`);
+ * on a floor that fields one, `guest` is the story guest (`story-guests.ts`).
  * A body that is not on stage (a cast member not entered yet, a Partner a
  * co-op run does not field) is skipped: the scene says its lines anyway.
  */
 export type KeeperActorId = 'keeper' | 'hero' | 'partner' | (string & {});
 
-/** Where a `{ face }` turns: a direction, or toward one of the three leads. */
-export type KeeperFaceTarget = Direction8 | 'hero' | 'partner' | 'keeper';
+/**
+ * Where a `{ face }` turns: a direction, or toward one of the three leads,
+ * or toward a floor's story guest (`guest`, `story-guests.ts`), a body only
+ * a guest scene's host puts on stage.
+ */
+export type KeeperFaceTarget = Direction8 | 'hero' | 'partner' | 'keeper' | 'guest';
+
+/** Is a `{ face }`'s target a body rather than a direction? */
+export function isFaceLead(to: KeeperFaceTarget): to is 'hero' | 'partner' | 'keeper' | 'guest' {
+    return to === 'hero' || to === 'partner' || to === 'keeper' || to === 'guest';
+}
 
 /**
  * The runner's in-dialogue directions (the dungeon side's shared contract):
@@ -162,7 +172,7 @@ export function keeperBody(bodies: StagingBodies, id: KeeperActorId): CutsceneBo
 
 /** Where a `{ face }` turns `body`: the direction, or toward the named lead (null when either is off stage, or they stand on one spot). */
 function faceDirection(bodies: StagingBodies, body: CutsceneBody, to: KeeperFaceTarget): Direction8 | null {
-    if (to !== 'hero' && to !== 'partner' && to !== 'keeper') return to;
+    if (!isFaceLead(to)) return to;
     const from = body.target();
     const at = keeperBody(bodies, to)?.target();
     if (!from || !at) return null;
