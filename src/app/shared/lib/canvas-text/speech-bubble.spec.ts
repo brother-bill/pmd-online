@@ -1247,3 +1247,175 @@ describe('createSpeechBubble — the DOM HUD steps off it (owner 2026-11-06)', (
         expect(hudClearanceCount(g)).toBe(0);
     });
 });
+
+describe('createSpeechBubble — the tail joins the frame as one outline (owner 2026-11-21)', () => {
+    /**
+     * "The chat bubbles have the old arrow issue where the edge of the top
+     * arrow line is appearing and the arrow doesn't flow with the container."
+     * The box's bottom row used to open as wide as the tail's top row, so the
+     * tail's first two wall pixels sat inside the opening, under fill: the two
+     * ends of a line across the top of the arrow. These specs rasterise the
+     * Graphics commands the bubble actually issues and read the join.
+     */
+    const INK = 0x1d1f3e;
+    const FILL = 0xfffbef;
+    const PHONE_DISPLAY_SCALE = 2338 / 390;
+
+    /** World pixel → colour, from the bubble's own fillRect calls in draw order. */
+    function worldImage(draws: DrawCall[]): Map<string, number> {
+        const pixels = new Map<string, number>();
+        let colour = 0;
+        for (const { op, args } of draws) {
+            if (op === 'fillStyle') colour = args[0];
+            else if (op === 'fillRect') {
+                const [left, top, width, height] = args;
+                for (let y = top; y < top + height; y++) {
+                    for (let x = left; x < left + width; x++) pixels.set(`${x},${y}`, colour);
+                }
+            } else expect(op, 'only whole-pixel rectangles draw the frame').toBe('lineStyle');
+        }
+        return pixels;
+    }
+
+    interface Case {
+        name: string;
+        draws: DrawCall[];
+        unit: number;
+        boxLeft: number;
+        boxW: number;
+    }
+
+    /** Every bubble shape the game draws: town zooms, a phone, a slid box, a portrait. */
+    function cases(): Case[] {
+        const out: Case[] = [];
+        const read = (name: string, stub: ReturnType<typeof stubScene>, bubble: ReturnType<typeof createSpeechBubble>) => {
+            const { unit, boxLeft, boxW } = bubble.metrics();
+            out.push({ name, draws: [...stub.draws], unit, boxLeft: boxLeft - bubble.metrics().x, boxW });
+        };
+        for (const zoom of [1, 3, 4, 5]) {
+            for (const lines of [1, 3]) {
+                const stub = stubScene({ textHeight: () => 19 * lines, camera: { zoom, roundPixels: true } });
+                const bubble = createSpeechBubble(stub.scene, 'hello', { zoom, textSizeWorldPx: 8, reducedMotion: true });
+                bubble.setPosition(0, 0);
+                read(`zoom ${zoom}, ${lines} line(s)`, stub, bubble);
+            }
+        }
+        // A 390×844 portrait phone: the frame on a grid of 2+ world px.
+        const game = { scale: { displayScale: { x: PHONE_DISPLAY_SCALE, y: PHONE_DISPLAY_SCALE } } };
+        const phone = stubScene({ game, camera: { zoom: 4, roundPixels: true } });
+        const onPhone = createSpeechBubble(phone.scene, 'hello there', { zoom: 4, textSizeWorldPx: 8, reducedMotion: true });
+        onPhone.setPosition(100, 100);
+        expect(onPhone.metrics().unit).toBeGreaterThanOrEqual(2);
+        read('phone', phone, onPhone);
+        // Slid both ways at the edge of the view, as far as the tail allows.
+        for (const side of [-1, 1]) {
+            const view = { x: 0, width: 400 };
+            const slid = stubScene({ camera: { zoom: 4, roundPixels: true, worldView: view }, textWidth: () => 300 });
+            const bubble = createSpeechBubble(slid.scene, 'a long line', { zoom: 4, textSizeWorldPx: 8, reducedMotion: true });
+            bubble.setPosition(side < 0 ? 2 : 398, 100);
+            expect(bubble.metrics().shiftX * side).toBeLessThan(0);
+            read(`slid ${side < 0 ? 'right' : 'left'}`, slid, bubble);
+        }
+        // A portrait reaction shares the frame.
+        const KEY = 'emote-portrait-0025-Happy';
+        const icon = stubScene({ textures: [KEY], camera: { zoom: 3, roundPixels: true } });
+        const portrait = createSpeechBubble(icon.scene, 'Happy', {
+            zoom: 3, textSizeWorldPx: 8, reducedMotion: true, icon: emotePortraitIcon(KEY),
+        });
+        portrait.setPosition(0, 0);
+        read('portrait', icon, portrait);
+        return out;
+    }
+
+    it('opens the box only over the tail, and turns its border straight down into the walls', () => {
+        for (const c of cases()) {
+            const image = worldImage(c.draws);
+            // One frame px is `unit` world px; sample each at its corner.
+            const at = (x: number, y: number) => image.get(`${x * c.unit},${y * c.unit}`);
+            const left = c.boxLeft / c.unit;
+            const right = left + c.boxW / c.unit;
+            const columns = (y: number, colour: number) => {
+                const xs: number[] = [];
+                for (let x = left - 1; x <= right; x++) if (at(x, y) === colour) xs.push(x);
+                return xs;
+            };
+            // Frame rows: the tail is -4..-1 above its tip, the box's bottom row -5.
+            const mouth = columns(-5, FILL);
+            const tailTop = columns(-4, FILL);
+            // The opening IS the tail's fill: no column where the tail is
+            // light under a dark border (the old seam), and no light column
+            // over a tail wall (the stub ends of a line across the arrow).
+            expect(mouth, `${c.name}: the mouth`).toEqual(tailTop);
+            expect(mouth.length, `${c.name}: an opening`).toBeGreaterThan(0);
+            // Each wall's top pixel has the border directly above it: the
+            // outline turns down, four-connected, with no corner-only touch.
+            const walls = columns(-4, INK);
+            expect(walls, `${c.name}: two walls`).toEqual([mouth[0] - 1, mouth[mouth.length - 1] + 1]);
+            for (const x of walls) expect(at(x, -5), `${c.name}: border over the wall at ${x}`).toBe(INK);
+            // The border is unbroken from the rounded corner to the mouth on both sides.
+            for (let x = left + 2; x < right - 2; x++) {
+                if (x >= mouth[0] && x <= mouth[mouth.length - 1]) continue;
+                expect(at(x, -5), `${c.name}: border at ${x}`).toBe(INK);
+            }
+            // The fill flows from the box into the tail: every light row of
+            // the tail sits under light pixels, and no light pixel is exposed.
+            for (const [key, value] of image) {
+                if (value !== FILL) continue;
+                const [x, y] = key.split(',').map(Number);
+                for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                    expect(image.get(`${x + dx},${y + dy}`), `${c.name}: exposed fill at ${key}`).toBeDefined();
+                }
+            }
+            for (const x of columns(-3, FILL)) expect(at(x, -4), `${c.name}: tail fill at ${x}`).toBe(FILL);
+            // The tip still points at the anchor.
+            expect(columns(-1, INK), `${c.name}: tip`).toEqual([-1, 0]);
+        }
+    });
+
+    it('reaches every device pixel as that pixel of the silhouette: 1x, 1.25x, 1.5x, 2x and a phone, off-grid', () => {
+        // The GPU fills a pixel when its centre is inside a rectangle, and the
+        // last rectangle drawn wins. So at any device px per world px, and with
+        // the container on a fractional world position (it follows the sprite
+        // unfloored), each device pixel must show exactly the world pixel under
+        // its centre: no doubled line, no gap, no seam at either join.
+        const renderScales = [1, 1.25, 1.5, 2];
+        for (const c of cases()) {
+            const image = worldImage(c.draws);
+            const rects: { colour: number; x: number; y: number; w: number; h: number }[] = [];
+            let colour = 0;
+            for (const { op, args } of c.draws) {
+                if (op === 'fillStyle') colour = args[0];
+                else if (op === 'fillRect') rects.push({ colour, x: args[0], y: args[1], w: args[2], h: args[3] });
+            }
+            expect(Math.min(...rects.map(r => r.y)), `${c.name}: the box is above the band read`).toBeLessThan(-7 * c.unit);
+            // A phone: zoom 4 over a 2338-wide game in 1170 device px (DPR 3).
+            const scales = c.name === 'phone'
+                ? [4 * (1170 / 2338)]
+                : [3, 4].flatMap(zoom => renderScales.map(renderScale => zoom * renderScale));
+            for (const s of scales) {
+                const [ox, oy] = [120.37 * s, 63.61 * s];
+                // Only the band around the tail and the bottom border.
+                const y0 = Math.floor(-7 * c.unit * s + oy);
+                const y1 = Math.ceil(oy) + 1;
+                const x0 = Math.floor((c.boxLeft - 1) * s + ox);
+                const x1 = Math.ceil((c.boxLeft + c.boxW + 1) * s + ox);
+                let mismatches = 0;
+                for (let py = y0; py < y1; py++) {
+                    for (let px = x0; px < x1; px++) {
+                        const cx = px + 0.5;
+                        const cy = py + 0.5;
+                        let drawn: number | undefined;
+                        for (const r of rects) {
+                            if (cx >= r.x * s + ox && cx < (r.x + r.w) * s + ox && cy >= r.y * s + oy && cy < (r.y + r.h) * s + oy) {
+                                drawn = r.colour;
+                            }
+                        }
+                        const wanted = image.get(`${Math.floor((cx - ox) / s)},${Math.floor((cy - oy) / s)}`);
+                        if (drawn !== wanted) mismatches++;
+                    }
+                }
+                expect(mismatches, `${c.name} at ${s} device px per world px`).toBe(0);
+            }
+        }
+    });
+});
