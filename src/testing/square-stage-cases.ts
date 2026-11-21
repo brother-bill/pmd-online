@@ -127,6 +127,11 @@ export function squareContext(square: SquareCase, player: MapPoint, overrides: R
             return { x: at.x + dx, y: at.y + dy };
         },
         npcAt: station,
+        stationAt: (key: string) => {
+            const row = square.layout.stations.find(candidate => candidate.key === key);
+            const at = row ? (square.anchors.get(row.anchor) ?? row) : null;
+            return at ? { x: at.x, y: at.y } : null;
+        },
         stone: () => ({ x: stone.x, y: stone.y }),
         hill: () => ({ x: hill.x, y: hill.y }),
         southRoad: () => ({ x: southRoad.x, y: southRoad.y }),

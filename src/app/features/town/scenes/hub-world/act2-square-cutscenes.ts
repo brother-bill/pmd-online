@@ -125,6 +125,12 @@ export interface Act2SquareContext {
     say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
     waypoint(name: 'gate' | 'spawn', dx?: number, dy?: number): StagePoint;
     npcAt(stationKey: string): StagePoint | null;
+    /**
+     * Where any station stands, manned or not (the job board has no keeper,
+     * so `npcAt` has no answer for it); null when the map has none. A context
+     * without it stages nothing at an unmanned station.
+     */
+    stationAt?(stationKey: string): StagePoint | null;
     playerSprite: { x: number; y: number; displayHeight?: number };
     reducedMotion(): boolean;
     /** Hide the walker while a scene stages the hero (or puts them off stage); the scene shows them again. */

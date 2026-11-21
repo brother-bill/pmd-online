@@ -10,12 +10,12 @@ import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/fur
 import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { pickupModelId } from '../../../../shared/config/model-registry';
+import { MODEL_REGISTRY, pickupModelId, type ModelId } from '../../../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { CAMP_3D_LOT_SIGN_MODEL, camp3dHouseModelIds, camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
-import { footprintSize, poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
 import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
@@ -31,6 +31,8 @@ import {
     type Home3dSheetLookup,
 } from '../home/home-3d-art';
 import { Home3dHouseFacade, type Home3dHouseLook } from '../home/home-3d-house';
+import { home3dHoldToTop, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
+import { furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
 import {
     HOME_3D_WORLD_PER_PX,
     home3dPieces,
@@ -83,12 +85,29 @@ export interface Camp3dModelSlot {
     readonly heading: number;
     /** The footprint in whole cells at the quarter-turn: a flower bed stands one plant on each. */
     readonly cells: { readonly w: number; readonly h: number };
+    /**
+     * The room's spot for the piece (`home3dModelSpots`), moved onto the
+     * camp: its footprint, its top held to the one height table
+     * (`furniture3dTopCells`, a table a crate high) and, for a piece on a
+     * table, the instance it stands on (`on`). Present only for a piece the
+     * room's rules reach: a table-class or named-top piece, a surface piece,
+     * or a `fitted` row.
+     */
+    readonly spot?: Home3dModelSpot;
+    /** Its row carries no size (`ModelRow.fitted`): it is fitted to `spot` as the room fits it (`home3dStandModel`). */
+    readonly fitted?: true;
 }
+
+/**
+ * Stand a loaded model in its place. It may hand back a holder it stood the
+ * model in (a `fitted` row, `home3dStandModel`'s): that is what stands then.
+ */
+type ModelPlacer = (model: THREE.Object3D) => THREE.Object3D | void;
 
 /** How a standing model was asked for: its slots in order, where it stands, whether it is still wanted, and what it stands in. */
 interface ModelSlotRequest {
     readonly ids: readonly string[];
-    readonly place: (model: THREE.Object3D) => void;
+    readonly place: ModelPlacer;
     readonly wanted: () => boolean;
     readonly into: THREE.Object3D;
 }
@@ -146,7 +165,7 @@ export function camp3dYardPieces(
         if (piece.kind === 'wall') continue;
         const item = items.get(piece.instanceId);
         const flower = item ? flowerLook(item, options.gardenDay) : null;
-        const model = item ? yardModelSlot(item, flower, defs, origin, field) : null;
+        const model = item ? yardModelSlot(yard, item, flower, defs, origin, field, piece.h) : null;
         const x = piece.x + dx;
         const z = piece.z + dz;
         const ground = field.heightAt(x / field.worldPerPx, z / field.worldPerPx);
@@ -171,18 +190,54 @@ export function camp3dYardPieces(
 
 /** A placement's slot, stood on the middle of its turned footprint (`footprintSize`, float anchors and all), on the ground there. */
 function yardModelSlot(
-    item: PlacedItem, flower: FlowerLook | null, defs: Home3dDefLookup, origin: PlotPoint, field: CampHeightfield,
+    yard: RoomLayout, item: PlacedItem, flower: FlowerLook | null, defs: Home3dDefLookup, origin: PlotPoint, field: CampHeightfield,
+    pictureH: number,
 ): Camp3dModelSlot | null {
     const id = camp3dPieceModelId(item, flower, defs);
     const def = defs(item.furnitureId);
     if (!id || !def) return null;
-    const footprint = footprintSize(def, item);
-    const centre = field.toWorld(origin.x + (item.x + footprint.w / 2) * CELL_PX, origin.y + (item.y + footprint.h / 2) * CELL_PX);
-    return {
-        id, x: centre.x, y: centre.y, z: centre.z, rot: item.rot, heading: poseHeading(item),
-        // Whole cells, at the nearest quarter-turn: a bed stands one plant on each.
-        cells: rotatedFootprint(def, item.rot),
+    // The room's plan for it (`furniture3dSpotPlan`): where it stands, and the heights and seat it is held to.
+    const plan = furniture3dSpotPlan(yard, item, def, flower !== null);
+    const centre = field.toWorld(origin.x + plan.col * CELL_PX, origin.y + plan.row * CELL_PX);
+    const rot = item.rot;
+    const heading = poseHeading(item);
+    const fitted = !flower && MODEL_REGISTRY[id as ModelId]?.fitted === true;
+    const reached = fitted || plan.topH !== undefined || plan.on !== undefined;
+    const spot: Home3dModelSpot = {
+        instanceId: item.instanceId, modelId: id, x: centre.x, z: centre.z, w: plan.w, d: plan.d, rot, heading, maxH: pictureH,
+        ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
+        ...(plan.on !== undefined ? { on: plan.on } : {}),
     };
+    return {
+        id, x: centre.x, y: centre.y, z: centre.z, rot, heading,
+        // Whole cells, at the nearest quarter-turn: a bed stands one plant on each.
+        cells: rotatedFootprint(def, rot),
+        ...(reached ? { spot } : {}),
+        ...(fitted ? { fitted: true as const } : {}),
+    };
+}
+
+/**
+ * Stand a yard piece's loaded model on its slot, by the room's rules
+ * (owner playtest 2026-11-20: a table stands a crate high, and a piece on
+ * it sits on its top). A `fitted` row (a file sized by nothing, the room's)
+ * is fitted to its footprint and held to its top as the room fits it
+ * (`home3dStandModel`), in a holder on the ground, which is what stands
+ * then. Any other row stands at its own size (`ModelRow.scale`), turned by
+ * its heading, and a table among them is held to the same top
+ * (`home3dHoldToTop`). A piece on a table is lifted onto its host's model
+ * afterwards (`Camp3dProps.seatSurfaceModels`).
+ */
+export function camp3dStandYardModel(model: THREE.Object3D, slot: Camp3dModelSlot): THREE.Object3D {
+    if (slot.fitted && slot.spot) {
+        const holder = home3dStandModel(model, slot.spot);
+        holder.position.y += slot.y;
+        return holder;
+    }
+    model.position.set(slot.x, slot.y, slot.z);
+    model.rotation.y = headingYaw(slot.heading);
+    home3dHoldToTop(model, slot.spot?.topH);
+    return model;
 }
 
 /**
@@ -726,9 +781,8 @@ export class Camp3dProps {
             if (pending) this.land(stand);
             return stand;
         }
-        const asked = this.swapIn(model.id, mesh, standing => {
-            standing.position.set(model.x, model.y, model.z);
-            standing.rotation.y = headingYaw(model.heading);
+        const asked = this.swapIn(model.id, mesh, loaded => {
+            const standing = camp3dStandYardModel(loaded, model);
             stand.model = standing;
             if (flower) {
                 standing.userData['flower'] = flower.stage;
@@ -739,6 +793,7 @@ export class Camp3dProps {
                 // In the camp's wind, seeded by the bed as the 2D bed is.
                 this.flowerSway.add(standing, flower, species, piece.instanceId, model);
             }
+            return standing;
         }, () => this.stands.get(stand.id) === stand || this.pending.get(stand.id) === stand, true);
         if (pending) {
             // `settled` waits for the swap itself, not only the answer.
@@ -767,12 +822,31 @@ export class Camp3dProps {
         this.group.add(fire.group);
     }
 
-    /** What stands moved: the blobs laid again, the lamps read again, and the scene told. */
+    /** What stands moved: the pieces on tables seated again, the blobs laid again, the lamps read again, and the scene told. */
     private restood(fires: boolean): void {
+        this.seatSurfaceModels();
         this.standingCache = null;
         this.lamps = this.standingLamps();
         this.layBlobs();
         this.options.restood?.({ fires });
+    }
+
+    /**
+     * Every piece on a yard table onto the top of the model it stands on (a
+     * candle on its table), wherever that top came out once the host stood
+     * (`home3dSeat`, the room's own seat), or table high over the ground
+     * while the host has no model. Run whenever a model lands or a stand
+     * goes, as the room's `seatSurfaceModels` is.
+     */
+    private seatSurfaceModels(): void {
+        for (const stand of [...this.stands.values(), ...this.pending.values()]) {
+            const slot = stand.entry.model;
+            const on = slot?.spot?.on;
+            if (!slot?.spot || on === undefined || !stand.model) continue;
+            const host = this.stands.get(on)?.model ?? null;
+            const seat = home3dSeat(slot.spot, host && this.models.has(host) ? host : null, slot.y);
+            stand.model.position.set(seat.x, seat.y, seat.z);
+        }
     }
 
     /** The lamps of the pieces standing now, in the save's order (`camp3dLampSources`). */
@@ -1367,7 +1441,7 @@ export class Camp3dProps {
     private swapIn(
         slot: string | readonly string[],
         placeholder: THREE.Object3D,
-        place: (model: THREE.Object3D) => void,
+        place: ModelPlacer,
         wanted: () => boolean = () => true,
         hold = false,
         into: THREE.Object3D = this.group,
@@ -1385,28 +1459,34 @@ export class Camp3dProps {
             if (parent && !this.disposed && wanted() && !placeholder.parent) parent.add(placeholder);
         };
         const asked = this.loadFirst(models, ids, placeholder).then(
-            ({ id, model }) => {
+            ({ id, model: loaded }) => {
                 if (this.disposed || !wanted()) return;
-                if (model === placeholder) {
+                if (loaded === placeholder) {
                     standBack();
                     return;
                 }
                 // A reload that resolved to the file already standing (an untiered row) changes nothing.
-                const file: unknown = model.userData[MODEL_FILE];
+                const file: unknown = loaded.userData[MODEL_FILE];
                 if (file !== undefined && file === placeholder.userData[MODEL_FILE]) {
                     standBack();
                     return;
                 }
                 const yardPiece = this.pieces.includes(placeholder as THREE.Mesh) || placeholder.userData['yardPiece'] === true;
-                model.name = `camp-3d-model:${id}`;
                 // The library's own key (the file it is a clone of) survives the placeholder's.
-                model.userData = { ...placeholder.userData, [MODEL_FILE]: model.userData[MODEL_FILE], model: id, yardPiece };
-                model.traverse(child => {
+                const userData = { ...placeholder.userData, [MODEL_FILE]: file, model: id, yardPiece };
+                loaded.userData = userData;
+                loaded.name = `camp-3d-model:${id}`;
+                loaded.traverse(child => {
                     if (!(child as THREE.Mesh).isMesh) return;
                     child.castShadow = true;
                     child.receiveShadow = true;
                 });
-                place(model);
+                // What stands: the model, or the holder its place stood it in (a `fitted` row's).
+                const model = place(loaded) ?? loaded;
+                if (model !== loaded) {
+                    model.userData = { ...userData };
+                    model.name = loaded.name;
+                }
                 into.add(model);
                 this.models.add(model);
                 this.slots.set(model, { ids, place, wanted, into });
@@ -1414,6 +1494,7 @@ export class Camp3dProps {
                 // The model is the piece now; its picture goes, and no look ever brings it back.
                 this.takeDown(placeholder);
                 this.standingCache = null;
+                if (yardPiece) this.seatSurfaceModels();
                 const instanceId: unknown = model.userData['instanceId'];
                 // A piece faded as its model comes fades its model.
                 if (yardPiece && typeof instanceId === 'string' && this.fadedPieces.has(instanceId)) this.showPiece(instanceId);

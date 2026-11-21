@@ -46,6 +46,13 @@ export interface ModelRow {
     readonly status: ModelStatus;
     /** One file per tier, `<id>.<tier>.glb`, beside `path`; absent, the one file at `path`. */
     readonly tiered?: boolean;
+    /**
+     * The file carries no size of its own (`scale` 1, `yOffset` 0): every
+     * view fits it to its piece's footprint and height (`home3dStandModel`),
+     * the yard as the room does. Absent: the row's `scale` and `yOffset`
+     * stand it, and the room alone re-fits it.
+     */
+    readonly fitted?: boolean;
 }
 
 /** The file a view at `tier` fetches for a row: `path`, or its tier's beside it. */
@@ -58,12 +65,12 @@ function placeholder(id: string, scale = 1, yOffset = 0): ModelRow {
 }
 
 /**
- * A room piece's uploaded tiers: the room fits each model to its piece's
- * footprint and height itself (`home-3d-models.ts`), so the row carries no
- * size or base of its own.
+ * A room piece's uploaded tiers: the view fits each model to its piece's
+ * footprint and height itself (`home-3d-models.ts`; the yard too, for the
+ * outdoor rows among them), so the row carries no size or base of its own.
  */
 function roomShipped(id: string): ModelRow {
-    return { ...placeholder(id), status: 'shipped', tiered: true };
+    return { ...placeholder(id), status: 'shipped', tiered: true, fitted: true };
 }
 
 /**
@@ -369,6 +376,10 @@ export const MODEL_REGISTRY = {
     'crop_reviver_sprout': flowerShipped('crop_reviver_sprout'),
     'crop_reviver_bud': shipped('crop_reviver_bud', 0.55, 0.5),
     'crop_reviver_bloom': shipped('crop_reviver_bloom', 0.55, 0.5),
+    // A beach table for the yard or a room (owner playtest 2026-11-20: a driftwood table with a
+    // candle on it, out in the yard). Its file is the room's, sized by nothing, so the yard fits it
+    // to its footprint as the room does (`fitted`).
+    'driftwood_table': roomShipped('driftwood_table'),
     // The ground pickups, one a material (`camp-pickups.config.ts`).
     // The fallen log scenery model (`scenery_log_fallen`) copied to this id and stood at a pickup's size.
     'pickup_wood': shipped('pickup_wood', 0.6, 0.302),
@@ -451,7 +462,6 @@ export const MODEL_REGISTRY = {
     'gummi_jar_shelf': roomShipped('gummi_jar_shelf'),
     'cafe_juice_press': roomShipped('cafe_juice_press'),
     'chair_soft': roomShipped('chair_soft'),
-    'driftwood_table': roomShipped('driftwood_table'),
     // The surface pieces (owner 2026-11-20: "the candle in my base is still 2D"): what stands on a table top.
     'candle': roomShipped('candle'),
     'vase': roomShipped('vase'),
@@ -571,7 +581,7 @@ export const ROOM_MODEL_FURNITURE: readonly string[] = [
     'toys_ball_pit', 'toys_blocks', 'toys_plush', 'toys_train', 'winter_cocoa', 'winter_present', 'doll_bulbasaur',
     'doll_charmander', 'doll_squirtle', 'doll_eevee', 'doll_jigglypuff', 'doll_togepi', 'doll_psyduck', 'doll_mudkip',
     'bath_rubber_duck', 'kitchen_stove_small', 'kitchen_fridge', 'glass_lamp', 'trophy_gold', 'trophy_master',
-    'treasure_chest_deluxe', 'gummi_jar_shelf', 'cafe_juice_press', 'chair_soft', 'driftwood_table', 'bathtub',
+    'treasure_chest_deluxe', 'gummi_jar_shelf', 'cafe_juice_press', 'chair_soft', 'bathtub',
     'bed_double', 'bunk_bed', 'kotatsu', 'sofa_cozy', 'extra_armchair_leather', 'toys_rocking_horse', 'bath_toilet',
     'snorlax_beanbag', 'bed_canopy', 'spinning_wheel', 'loom', 'sewing_machine', 'patchwork_quilt_bed',
     'trophy_bronze', 'trophy_silver', 'trophy_diamond', 'chest', 'stove', 'aquarium', 'arcade_cabinet',
@@ -579,7 +589,8 @@ export const ROOM_MODEL_FURNITURE: readonly string[] = [
     'bath_sink', 'kitchen_microwave', 'kitchen_counter', 'trophy_shelf', 'bookcase_wide', 'dresser',
     'wardrobe_closet', 'extra_desk_writing', 'extra_dresser_small', 'extra_fireplace_small', 'pokeball_shelf',
     'plank_shelf',
-    // The surface pieces: they stand on a host's top, not the floor.
+    // The surface pieces: they stand on a host's top, not the floor. A surface piece's slot is its
+    // own id wherever it may go, so the candle, which goes in the yard too, keeps this one there.
     'candle', 'vase', 'teaset', 'cafe_bread_basket', 'cafe_cake_stand', 'cafe_coffee_machine', 'cafe_cup_stack', 'crystal_geode',
     'crystal_lamp', 'crystal_vase', 'extra_teapot', 'tech_console', 'tech_radio', 'bouquet_vase', 'bouquet_wrapped',
 ];

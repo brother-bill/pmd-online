@@ -4,7 +4,6 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { By } from '@angular/platform-browser';
-import { onTestFinished } from 'vitest';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { StorageDialogComponent } from './storage-dialog.component';
@@ -17,8 +16,6 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { PmdHoverDetailDirective } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
-import type { PlacementRect } from '../../../../../shared/components/hover-detail/hover-detail-placement';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { PlotLoansService } from '../../../../home/services/plot-loans.service';
 import { LibGamepadService } from '@singularity/ngx-ui';
@@ -139,23 +136,24 @@ describe('StorageDialogComponent', () => {
         return [...el.querySelectorAll<HTMLElement>('.grid [role="gridcell"]')];
     }
 
-    /** Open one cell's action menu — the only way to act on an item now. */
+    /**
+     * Press one cell: it is selected into the detail pane and focus moves
+     * onto the pane's first move, as at the Kecleon counter.
+     */
     async function openCell(el: HTMLElement, at: number): Promise<void> {
         cells(el)[at].querySelector<HTMLButtonElement>('button')!.click();
         fixture.detectChanges();
         await fixture.whenStable();
     }
 
-    /** The action menu's move buttons (its close is the × in the corner). */
+    /** The detail pane's move buttons (the picker's − and + are not moves). */
     function actions(el: HTMLElement): HTMLButtonElement[] {
-        return [...el.querySelectorAll<HTMLButtonElement>('.panel-actions button')];
+        return [...el.querySelectorAll<HTMLButtonElement>('.panel-actions button.action')];
     }
 
-    /** Close the action menu the way the × does. */
-    async function closeMenu(el: HTMLElement): Promise<void> {
-        el.querySelector<HTMLButtonElement>('.panel-close')!.click();
-        fixture.detectChanges();
-        await fixture.whenStable();
+    /** The detail pane's heading: the name of the pile it shows. */
+    function paneTitle(el: HTMLElement): string {
+        return el.querySelector('.panel .panel-title')!.textContent!.trim();
     }
 
     it('shows only the selected grid, with one pager and one tab stop', async () => {
@@ -194,8 +192,10 @@ describe('StorageDialogComponent', () => {
         const label = cells(el)[0].querySelector('button')!.getAttribute('aria-label')!;
         expect(label).toContain('oran-berry');
         expect(label).toContain('×12');
-        // …and the footer preview carries the same thing for sighted play.
-        expect(el.querySelector('.info')!.textContent).toContain('oran-berry');
+        // …and the detail pane beside the grid shows the cursor's pile for
+        // sighted play: the name, the facts and the description.
+        expect(paneTitle(el)).toBe('oran-berry');
+        expect(el.querySelector('.panel-sub')!.textContent).toContain('×12');
     });
 
     /**
@@ -321,9 +321,9 @@ describe('StorageDialogComponent', () => {
         const panel = el.querySelector('[role="tabpanel"]')!;
         expect(panel.querySelector('app-travelling-pokemon-pane')).not.toBeNull();
         expect(panel.querySelector('.grid')).toBeNull();
-        // The kind filter and the item preview are about items.
+        // The kind filter and the item pane are about items.
         expect(el.querySelector('.filter')).toBeNull();
-        expect(el.querySelector('.footer .info')).toBeNull();
+        expect(el.querySelector('.panel')).toBeNull();
         // Signed out in this fixture: the pane says so rather than fetching.
         expect(panel.textContent).toContain('transfer.pane.signedOut');
     });
@@ -368,39 +368,44 @@ describe('StorageDialogComponent', () => {
         expect(el.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
     });
 
-    it('offers the picked amount and all in the action menu, and refuses a stuck pile', async () => {
+    it('offers the picked amount and all in the detail pane, and refuses a stuck pile', async () => {
         const el = await render();
         await openCell(el, 0);
         // Oran Berry ×12: deposit the picked amount (one to start), deposit
-        // all, back.
+        // all.
         expect(actions(el).map(b => b.textContent!.trim())).toEqual([
             'story.storage.deposit-some',
             'story.storage.deposit-all',
         ]);
-        expect(el.querySelector('.panel-actions button')!.hasAttribute('disabled')).toBe(false);
-        // The menu sits OVER the grid rather than replacing it, so the grid
-        // is still there to go back to — and the × is what closes it.
+        expect(actions(el)[0].hasAttribute('disabled')).toBe(false);
+        // Pressing the cell put focus on the pane's first move, so the next
+        // press moves.
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(document.activeElement).toBe(actions(el)[0]);
+        });
+        // The pane is BESIDE the grid, never instead of it, and has no close
+        // of its own: Escape or B goes back to the cell.
         expect(el.querySelectorAll('.grid')).toHaveLength(1);
-        await closeMenu(el);
-        expect(el.querySelector('.panel')).toBeNull();
+        expect(el.querySelector('.panel-close')).toBeNull();
 
         // Apple ×3, all of it stuck: nothing is movable, so there is no
-        // "all" at all and the one-move control is refused outright.
+        // "all" at all and the one-move control is refused outright. (A
+        // real click focuses the cell it presses; jsdom's click() does not.)
+        cells(el)[1].querySelector<HTMLButtonElement>('button')!.focus();
         await openCell(el, 1);
+        expect(paneTitle(el)).toBe('apple');
         expect(actions(el)).toHaveLength(1);
         expect(actions(el)[0].disabled).toBe(true);
         // …and no picker: there is nothing to choose between.
         expect(el.querySelector('[role="spinbutton"]')).toBeNull();
         expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.sticky.marker');
-        // …and focus still lands somewhere. A menu whose ONLY action is
-        // refused has no enabled control to take it, so without the
-        // `.panel-close` fallback focus drops to <body> and the next Tab
-        // restarts at the top of the dialog — in precisely the state where
-        // the player most needs a way out.
-        await vi.waitFor(() => {
-            fixture.detectChanges();
-            expect(document.activeElement).toBe(el.querySelector('.panel-close'));
-        });
+        // …and no shortcut to name for a refused move.
+        expect(el.querySelector('.panel-hint')).toBeNull();
+        // A disabled control cannot hold focus, so it stays on the cell, which
+        // the pane's facts explain (the Kecleon counter does the same).
+        await settle();
+        expect(document.activeElement).toBe(cells(el)[1].querySelector('button'));
     });
 
     it('routes regular and locked withdrawals separately, one or all', async () => {
@@ -638,14 +643,18 @@ describe('StorageDialogComponent', () => {
     });
 
     /**
-     * Escape belongs to the MENU while one is open. The CDK overlay listens
-     * for it on the document, so only stopping propagation keeps a player
-     * who is backing out of an item menu from closing the whole counter.
+     * Escape in the pane goes back to the cell. The CDK overlay listens for
+     * it on the document, so only stopping propagation keeps a player who is
+     * backing out of the pane from closing the whole counter.
      */
-    it('closes the menu on Escape without closing the dialog', async () => {
+    it('comes back to the cell on Escape from the pane, without closing the dialog', async () => {
         const el = await render();
+        await openCell(el, 1);
         await openCell(el, 0);
-        expect(el.querySelector('.panel')).not.toBeNull();
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(document.activeElement).toBe(actions(el)[0]);
+        });
         // The overlay's own Escape listener is on the document, so "does it
         // still reach the document" IS the assertion — `cancelBubble` is a
         // reflection jsdom does not keep in step with `stopPropagation`.
@@ -656,15 +665,18 @@ describe('StorageDialogComponent', () => {
             bubbles: true,
             cancelable: true,
         });
-        el.querySelector('.panel')!.dispatchEvent(event);
+        actions(el)[0].dispatchEvent(event);
         document.removeEventListener('keydown', reachedDocument);
         fixture.detectChanges();
         expect(event.defaultPrevented).toBe(true);
         expect(reachedDocument).not.toHaveBeenCalled();
-        expect(el.querySelector('.panel')).toBeNull();
         expect(TestBed.inject(DialogRef).close).not.toHaveBeenCalled();
-        // …and the grid it was over never went away.
-        expect(el.querySelectorAll('.grid')).toHaveLength(1);
+        // Focus is back on the cell the pane shows, and the pane stays.
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(document.activeElement).toBe(cells(el)[0].querySelector('button'));
+        });
+        expect(paneTitle(el)).toBe('oran-berry');
     });
 
     it('splits base furniture out of the dungeon items with the kind filter', async () => {
@@ -712,17 +724,20 @@ describe('StorageDialogComponent', () => {
         expect(pane.querySelector('[role="grid"]')).not.toBeNull();
         expect(pane.getAttribute('tabindex')).toBeNull();
 
-        // One tab stop inside the pane, and it is the roving cursor's cell.
-        const stops = [...pane.querySelectorAll<HTMLElement>('[tabindex="0"]')];
+        // One tab stop inside the grid, and it is the roving cursor's cell;
+        // the detail pane beside it holds the moves (and the picker's number).
+        const stops = [...pane.querySelectorAll<HTMLElement>('.grid [tabindex="0"]')];
         expect(stops).toHaveLength(1);
         expect(cells(el)[0].contains(stops[0])).toBe(true);
     });
 
     it('declares the tab strip and the grid as arrow owners', async () => {
         const el = await render();
-        // The strip says so itself; the grid says so by being a role="grid",
-        // which DialogService's ARROW_OWNER_SELECTOR already matches.
-        expect(el.querySelectorAll('[data-pmd-arrow-owner]')).toHaveLength(1);
+        // The strip says so itself (and the pane's quantity spinbutton for
+        // its own Up/Down); the grid says so by being a role="grid", which
+        // DialogService's ARROW_OWNER_SELECTOR already matches.
+        const owners = [...el.querySelectorAll('[data-pmd-arrow-owner]')];
+        expect(owners.filter(owner => !owner.closest('.panel'))).toHaveLength(1);
         const grid = el.querySelector('.grid')!;
         expect(grid.getAttribute('role')).toBe('grid');
         expect(grid.getAttribute('aria-label')).toBeTruthy();
@@ -730,201 +745,100 @@ describe('StorageDialogComponent', () => {
         expect(grid.getAttribute('aria-colcount')).toBe(String(BALANCE.iconGridColumns));
     });
 
-    /** A tap must not fire a hover-preview before its own activation (§3.4). */
-    it('previews an item for a mouse, never for a tap', async () => {
+    /**
+     * The pane follows the CURSOR, which focus and a press move and a pointer
+     * passing over does not, so a mouse can travel to the pane's buttons
+     * without the pane switching to whatever it crossed, and a tap never
+     * pre-selects before its own activation (§3.4).
+     */
+    it('keeps the pane on the cursor pile while a pointer passes over others', async () => {
         const el = await render();
         const second = cells(el)[1].querySelector<HTMLButtonElement>('button')!;
-        const info = () => el.querySelector('.info')!.textContent!.trim();
-        const before = info();
+        expect(paneTitle(el)).toBe('oran-berry');
 
         pointerEnter(second, 'touch');
-        fixture.detectChanges();
-        expect(info()).toBe(before);
-
         pointerEnter(second, 'mouse');
         fixture.detectChanges();
-        expect(info()).not.toBe(before);
-        const preview = info();
+        expect(paneTitle(el)).toBe('oran-berry');
 
-        // …and focus does the same thing hover does, which is what keeps the
-        // name reachable from a keyboard and a controller.
-        cells(el)[0].querySelector<HTMLButtonElement>('button')!.focus();
-        fixture.detectChanges();
-        expect(info()).toBe(before);
+        // Focus moves it, which is what keeps the details reachable from a
+        // keyboard and a controller.
         second.focus();
         fixture.detectChanges();
-        expect(info()).toBe(preview);
+        expect(paneTitle(el)).toBe('apple');
+        cells(el)[0].querySelector<HTMLButtonElement>('button')!.focus();
+        fixture.detectChanges();
+        expect(paneTitle(el)).toBe('oran-berry');
     });
 
     /**
-     * The owner's ask (2026-09-22): "it should just automatically pop out the
-     * panel that appears when clicking on them… That is easier than looking
-     * at the bottom of the screen." So the words in the popout have to BE the
-     * words in the pane — both are derived from the one cursor, and this is
-     * the assertion that keeps them that way.
+     * One place for an item's details (owner, 2026-11-13, at the Kecleon
+     * counter, and storage reads like it since 2026-11-21): the description
+     * is the pane's alone. No footer line repeats it, and no hover card pops
+     * out over the grid for a mouse.
      */
-    it('pops the cursor cell out under it, saying exactly what the pane says', async () => {
+    it('draws the description once, in the pane, and opens no hover card', async () => {
         media.set(FINE_POINTER_QUERY, true);
         const el = await render();
         const appRef = TestBed.inject(ApplicationRef);
+        expect(el.querySelector('.panel-desc')).not.toBeNull();
+        expect(el.querySelector('.info')).toBeNull();
+        expect(el.querySelector('[role="note"]')).toBeNull();
         vi.useFakeTimers();
         try {
             const button = cells(el)[1].querySelector<HTMLElement>('button')!;
             button.dispatchEvent(new Event('pointerover', { bubbles: true }));
             pointerEnter(button, 'mouse');
+            button.focus();
             fixture.detectChanges();
             appRef.tick();
-            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+            vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs * 2);
             fixture.detectChanges();
             appRef.tick();
-
-            const card = document.querySelector<HTMLElement>('app-pmd-hover-detail-panel')!;
-            expect(card.closest('.cdk-overlay-pane')).not.toBeNull();
-            // The pane reads "<name> — <description>"; the card splits the
-            // same two facts over two lines and adds the count the cell's
-            // badge shows. Nothing in the pane is missing from the card.
-            const pane = el.querySelector('.info')!.textContent!;
-            const [name, description] = pane.split(' — ');
-            expect(card.textContent).toContain(name.trim());
-            expect(card.textContent).toContain(description.trim());
-            // Decorative only: the cell's own label is what AT reads, so the
-            // card's words must not be a second thing to announce.
-            expect(card.querySelector('.info')!.getAttribute('aria-hidden')).toBe('true');
+            expect(document.querySelector('app-pmd-hover-detail-panel')).toBeNull();
         } finally {
             vi.useRealTimers();
         }
     });
 
     /**
-     * The owner's report (2026-09-23): in this dialog the card painted UNDER
-     * the grid, and a top-row item's card opened several rows below it.
-     *
-     * jsdom has neither layout nor a popover API, so both are supplied: the
-     * vault's first three cells are laid out one per row (rows 1-3 of a grid whose
-     * last row ends near the bottom of jsdom's 768px viewport), and
-     * `showPopover` records which hosts CDK promotes to the top layer. The
-     * real `:popover-open` is `scripts/probe-hover-detail.cjs`'s to show.
+     * Portrait on a narrow screen: the pane goes UNDER the shelf, a thumb's
+     * reach from it, the Kecleon counter's phone layout (the shared item
+     * shelf's), and back beside it for landscape.
      */
-    it('opens the card in the top layer, directly under the hovered cell, flipping at the bottom', async () => {
-        media.set(FINE_POINTER_QUERY, true);
-        const shown: HTMLElement[] = [];
-        const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
-        proto['showPopover'] = function (this: HTMLElement) {
-            shown.push(this);
-        };
-        onTestFinished(() => {
-            delete proto['showPopover'];
-        });
-
+    it('puts the detail pane under the grid in portrait, and beside it for landscape', async () => {
         const el = await render();
-        await openSide(el, 'vault');
-        const appRef = TestBed.inject(ApplicationRef);
-        const hover = fixture.debugElement
-            .query(By.directive(PmdHoverDetailDirective))
-            .injector.get(PmdHoverDetailDirective);
-        const stub = (element: Element, rect: PlacementRect) => {
-            element.getBoundingClientRect = () =>
-                ({ ...rect, width: rect.right - rect.left, height: rect.bottom - rect.top }) as DOMRect;
-        };
-        // One cell per row: 100px cells, 150px apart. Row 3 ends 50px from
-        // the bottom of the viewport — no room for the card under it.
-        const bottom = window.innerHeight - 50;
-        const rowRect = (row: number): PlacementRect => ({
-            left: 40,
-            right: 140,
-            top: bottom - 100 - (2 - row) * 150,
-            bottom: bottom - (2 - row) * 150,
-        });
-        const CARD = { width: 300, height: 120 };
-        const GAP = BALANCE.hoverDetailGapPx;
-
-        vi.useFakeTimers();
-        try {
-            // Rows 1-3 are the vault's first three cells (the locked
-            // Reviver Seeds are a fourth, which nothing here hovers).
-            const vault = cells(el).slice(0, 3);
-            expect(vault).toHaveLength(3);
-            stub(el.querySelector('.grid')!, { left: 40, top: rowRect(0).top, right: 900, bottom });
-            vault.forEach((cell, row) => stub(cell, rowRect(row)));
-
-            const hoverRow = (row: number) => {
-                const button = vault[row].querySelector<HTMLElement>('button')!;
-                button.dispatchEvent(new Event('pointerover', { bubbles: true }));
-                pointerEnter(button, 'mouse');
-                fixture.detectChanges();
-                appRef.tick();
-                vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
-                fixture.detectChanges();
-                appRef.tick();
-            };
-
-            hoverRow(0);
-            const card = document.querySelector<HTMLElement>('app-pmd-hover-detail-panel')!;
-            const host = card.closest('.cdk-overlay-pane')!.parentElement!;
-            expect(host.getAttribute('popover')).toBe('manual');
-            expect(shown.at(-1)).toBe(host);
-
-            // Measured from here on — the card is built by the first open.
-            stub(card, { left: 0, top: 0, right: CARD.width, bottom: CARD.height });
-            hover.dismiss();
-            hoverRow(0);
-            expect(hover.placement()).toMatchObject({ side: 'below', top: rowRect(0).bottom + GAP });
-
-            hoverRow(1);
-            expect(hover.placement()).toMatchObject({ side: 'below', top: rowRect(1).bottom + GAP });
-
-            hoverRow(2);
-            const flipped = hover.placement()!;
-            expect(flipped.side).toBe('above');
-            expect(flipped.top + CARD.height).toBe(rowRect(2).top - GAP);
-            // Every re-anchor is a new pane, promoted over everything else.
-            expect(shown.at(-1)).toBe(card.closest('.cdk-overlay-pane')!.parentElement);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-
-    /**
-     * Portrait on a narrow screen: same pane, same words, one row above the
-     * grid instead of the length of a phone away in the footer — and ONE of
-     * them, because `role="note"` twice is two things to read.
-     */
-    it('moves the detail pane above the grid in portrait, and back for landscape', async () => {
-        const el = await render();
-        expect(el.querySelector('.foot-row .info')).not.toBeNull();
-        expect(el.querySelector('.pane .info-top')).toBeNull();
+        const shelf = el.querySelector<HTMLElement>('app-pmd-item-shelf')!;
+        expect(shelf.classList.contains('stacked')).toBe(false);
 
         media.set(PORTRAIT_DETAIL_QUERY, true);
         fixture.detectChanges();
-        const near = el.querySelector('.pane .info-top')!;
-        expect(near).not.toBeNull();
-        expect(el.querySelector('.foot-row .info')).toBeNull();
-        expect(el.querySelectorAll('[role="note"]')).toHaveLength(1);
-        expect(near.textContent).toContain('oran-berry');
-        // Above the grid, not below it — the point of the move.
-        expect(near.compareDocumentPosition(el.querySelector('.grid')!)).toBe(
+        expect(shelf.classList.contains('stacked')).toBe(true);
+        expect(el.querySelectorAll('.panel')).toHaveLength(1);
+        // After the grid in the document either way: beside it, or under it.
+        expect(el.querySelector('.grid')!.compareDocumentPosition(el.querySelector('.panel')!)).toBe(
             Node.DOCUMENT_POSITION_FOLLOWING,
         );
 
         media.set(PORTRAIT_DETAIL_QUERY, false);
         fixture.detectChanges();
-        expect(el.querySelector('.foot-row .info')).not.toBeNull();
-        expect(el.querySelector('.pane .info-top')).toBeNull();
+        expect(shelf.classList.contains('stacked')).toBe(false);
     });
 
     /**
-     * The owner's ask (2026-09-29): "can we add the withdraw and deposit
-     * buttons in the panel that appears when hovering too? … Should be
-     * reachable via controller too." The card's moves are the sub-panel's —
-     * the same `act` — so what is asserted is that each input reaches the
-     * right SaveService call. The directive's own spec owns the mechanics.
+     * The owner's ask (2026-09-29): "its annoying to hover each then click
+     * the item then move the cursor down to deposit/withdraw." Y / F moves
+     * one copy straight from a focused cell, through the same `act` as the
+     * pane's buttons, and the pane's hint names the key. What is asserted is
+     * that each input reaches the right SaveService call; the directive's
+     * own spec owns the mechanics.
      */
-    describe('moves on the hover card', () => {
+    describe('the shortcut and the pane', () => {
         let pad: Subject<{ action: string; type: 'down' | 'up' }>;
 
         /**
          * The real DialogService, fed by a pad the test presses. Built
-         * BEFORE the dialog, so the service and the card both subscribe to
+         * BEFORE the dialog, so the service and the grid both subscribe to
          * this stream; `drivesInput` is told yes because no CDK dialog is
          * open around a fixture.
          */
@@ -952,88 +866,36 @@ describe('StorageDialogComponent', () => {
             tick();
         }
 
-        function card(): HTMLElement | null {
-            const panel = document.querySelector<HTMLElement>('app-pmd-hover-detail-panel');
-            return panel?.closest('.cdk-overlay-pane') ? panel : null;
-        }
-
-        function cardButtons(): HTMLButtonElement[] {
-            return [...(card()?.querySelectorAll<HTMLButtonElement>('.actions button') ?? [])];
-        }
-
         function widget(el: HTMLElement, at: number): HTMLButtonElement {
             return cells(el)[at].querySelector<HTMLButtonElement>('button')!;
         }
 
-        it('withdraws from the card: hover, travel onto it, click Withdraw', async () => {
-            media.set(FINE_POINTER_QUERY, true);
-            const withdraw = vi.spyOn(TestBed.inject(SaveService), 'withdrawFromStorage');
-            const el = await render();
-            await openSide(el, 'vault');
-            vi.useFakeTimers();
-            try {
-                const button = widget(el, 0);
-                button.dispatchEvent(new Event('pointerover', { bubbles: true }));
-                pointerEnter(button, 'mouse');
-                tick();
-                vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
-                tick();
-                // Off the cell and onto the card, inside the grace.
-                el.querySelector('.grid')!.dispatchEvent(new Event('pointerleave'));
-                vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs - 1);
-                card()!.dispatchEvent(new Event('pointerenter'));
-                vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs);
-                tick();
-            } finally {
-                vi.useRealTimers();
-            }
-            // Oran Berry ×40 in the vault: one (the primary) and all of it.
-            expect(cardButtons().map(b => b.textContent!.trim())).toEqual([
-                'story.storage.withdraw-some',
-                'story.storage.withdraw-all',
-            ]);
-            expect(cardButtons()[0].getAttribute('aria-label')).toBe('story.storage.withdraw-one');
-            cardButtons()[0].click();
-            await settle();
-            expect(withdraw).toHaveBeenCalledWith('oran-berry', 1);
-            cardButtons()[1].click();
-            await settle();
-            expect(withdraw).toHaveBeenLastCalledWith('oran-berry', 40);
-            // The existing menu is untouched by any of it.
-            expect(el.querySelector('.panel')).toBeNull();
-        });
-
-        it('offers Deposit on the bag side, refused for a stuck pile', async () => {
-            media.set(FINE_POINTER_QUERY, true);
+        it('refuses the shortcut for a stuck pile and deposits one from a loose one', async () => {
             const deposit = vi.spyOn(TestBed.inject(SaveService), 'depositToStorage');
             wirePad();
             const el = await render();
             widget(el, 1).focus();
             tick();
-            // Focus opens the card after the same delay a hover does.
-            await vi.waitFor(() => {
-                tick();
-                expect(card()).not.toBeNull();
-            });
-            // Apple ×3, all stuck: one refused move and no "all".
-            expect(cardButtons()).toHaveLength(1);
-            expect(cardButtons()[0].textContent!.trim()).toBe('story.storage.deposit');
-            expect(cardButtons()[0].disabled).toBe(true);
+            // Apple ×3, all stuck: the pane's one move is refused and names
+            // no shortcut, and Y moves nothing.
+            expect(actions(el)).toHaveLength(1);
+            expect(actions(el)[0].textContent!.trim()).toBe('story.storage.deposit');
+            expect(actions(el)[0].disabled).toBe(true);
             press('pmdHoverDetailPrimary');
-            // …and X has nothing to take focus to, so it stays on the cell.
-            press('pmdHoverDetailActions');
             await settle();
             expect(deposit).not.toHaveBeenCalled();
             expect(document.activeElement).toBe(widget(el, 1));
 
             widget(el, 0).focus();
             tick();
+            // "F on the shelf: Deposit ×1", after the moves.
+            expect(el.querySelector('.panel-actions .panel-hint')!.textContent).toContain('story.shop.grid.shortcut');
             press('pmdHoverDetailPrimary');
             await settle();
             expect(deposit).toHaveBeenCalledWith('oran-berry', 1);
         });
 
-        it('withdraws the focused cell on the pad’s Y and on F, without opening anything', async () => {
+        it('withdraws the focused cell on the pad’s Y and on F, with focus left on the cell', async () => {
             const withdraw = vi.spyOn(TestBed.inject(SaveService), 'withdrawFromStorage');
             wirePad();
             const el = await render();
@@ -1050,46 +912,18 @@ describe('StorageDialogComponent', () => {
             );
             await settle();
             expect(withdraw).toHaveBeenCalledTimes(2);
-            expect(el.querySelector('.panel')).toBeNull();
+            expect(document.activeElement).toBe(widget(el, 1));
         });
 
-        it('takes focus into the card on X, presses with A, and comes back on B', async () => {
-            media.set(FINE_POINTER_QUERY, true);
-            const withdraw = vi.spyOn(TestBed.inject(SaveService), 'withdrawFromStorage');
-            const close = TestBed.inject(DialogRef).close as ReturnType<typeof vi.fn>;
-            wirePad();
-            const el = await render();
-            await openSide(el, 'vault');
-            widget(el, 0).focus();
-            tick();
-
-            press('pmdHoverDetailActions');
-            expect(document.activeElement).toBe(cardButtons()[0]);
-
-            // A is DialogService's own confirm, scoped to the card by the
-            // claim the card made when focus arrived.
-            press('pmdDialogConfirm');
-            await settle();
-            expect(withdraw).toHaveBeenCalledWith('oran-berry', 1);
-
-            // B comes back to the cell — and does NOT close the counter.
-            press('pmdDialogCancel');
-            expect(document.activeElement).toBe(widget(el, 0));
-            expect(close).not.toHaveBeenCalled();
-            expect(card()).not.toBeNull();
-        });
-
-        /**
-         * A tap has no hover, and the card stays off on touch: the tap opens
-         * the cell's own menu, which carries the same moves (and the picker).
-         */
-        it('shows the moves on a tap through the action menu, never the card', async () => {
+        /** A tap selects the cell into the pane, which carries the moves (and the picker). */
+        it('shows the moves in the pane after a tap, with the picker', async () => {
             const withdraw = vi.spyOn(TestBed.inject(SaveService), 'withdrawFromStorage');
             const el = await render();
             await openSide(el, 'vault');
             pointerEnter(widget(el, 0), 'touch');
             await openCell(el, 0);
-            expect(card()).toBeNull();
+            expect(document.querySelector('app-pmd-hover-detail-panel')).toBeNull();
+            expect(el.querySelector('[role="spinbutton"]')).not.toBeNull();
             expect(actions(el).map(b => b.textContent!.trim())).toEqual([
                 'story.storage.withdraw-some',
                 'story.storage.withdraw-all',
@@ -1302,12 +1136,14 @@ describe('StorageDialogComponent', () => {
             await openCell(el, 0);
             el.querySelectorAll<HTMLButtonElement>('.qty-step')[1].click();
             fixture.detectChanges();
+            expect(el.querySelector('[role="spinbutton"]')!.getAttribute('aria-valuenow')).toBe('2');
             filter(el, 'crafting');
-            expect(el.querySelector('.panel')).toBeNull();
             expect(grid.cursor()).toBe(0);
             expect(shownIds()).toEqual(['wood']);
-            await openCell(el, 0);
+            // The pane now shows the filtered list's first pile, picked from one.
+            expect(paneTitle(el)).toBe('Wood');
             expect(el.querySelector('[role="spinbutton"]')!.getAttribute('aria-valuenow')).toBe('1');
+            await openCell(el, 0);
             el.querySelectorAll<HTMLButtonElement>('.qty-step')[1].click();
             fixture.detectChanges();
             actions(el)[0].click();
