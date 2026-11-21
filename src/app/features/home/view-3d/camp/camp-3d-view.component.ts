@@ -448,6 +448,8 @@ export class Camp3dViewComponent implements OnInit {
      * pointer next moves.
      */
     private readonly pointedPiece = signal<string | null>(null);
+    /** Where a mouse or pen rests over the canvas, client px, from its last hover (`framed` re-picks there); null off it or once a button goes down. */
+    private hoverAt: { readonly x: number; readonly y: number } | null = null;
     /** The selection highlight, empty-handed: the pointed piece, else the cursor's (`home3dEditorHighlight`). */
     private readonly highlighted = computed<string | null>(() =>
         this.editing() ? home3dEditorHighlight(this.editor, this.pointedPiece()) : null);
@@ -603,7 +605,8 @@ export class Camp3dViewComponent implements OnInit {
         // over may have moved or gone). Walking, none of these run.
         effect(() => {
             const cursor = this.cursorState();
-            if (this.editing()) untracked(() => this.scene?.setCursor(cursor));
+            // Whether a pointer put it there changes only with the cursor itself.
+            if (this.editing()) untracked(() => this.scene?.setCursor(cursor, this.editor.cursorByPointer()));
         });
         effect(() => {
             const highlighted = this.highlighted();
@@ -624,6 +627,11 @@ export class Camp3dViewComponent implements OnInit {
                 // Editing, the editor's keys stay the docked editor's; walking, the plot's stay the plot's.
                 const gate = this.editing() ? camp3dEditorKeyGate : camp3dCameraKeyGate;
                 unbind = bindCamp3dInput(canvas, controls, gate(this.bindings, () => this.driving()));
+                // A button down ends the rest `framed` re-picks at: a right
+                // drag slides the camera under a pointer that is moving.
+                canvas.addEventListener('pointerdown', () => {
+                    this.hoverAt = null;
+                });
                 observer = new ResizeObserver(() => this.fit(canvas));
                 observer.observe(canvas);
                 const frameArea = this.frameArea()?.nativeElement;
@@ -850,6 +858,20 @@ export class Camp3dViewComponent implements OnInit {
         this.directCamera(scene, frame);
         this.updateFrame(scene, frame);
         if (this.editSource) {
+            // The piece in hand under a resting pointer follows the yard as
+            // the camera moves it. The camera holds still for a pointed
+            // cursor (`HomeEditorStore.cursorByPointer`), but a turn, a zoom
+            // or a resize still moves the yard under a pointer that has not
+            // moved, and with no pointermove the ghost would stay on the cell
+            // it was over before. Re-picked through the camera this frame
+            // drew, the ghost is the cell a click now lands on, since a click
+            // picks through that same camera; `previewAt` writes nothing for
+            // the cell it already holds. Only while the cursor is still the
+            // pointer's, so a key's cursor is never pulled back under the mouse.
+            const at = this.hoverAt;
+            if (at && this.editor.heldFurnitureId() && this.editor.cursorByPointer() && driving) {
+                home3dHover(this.editor, this.pickAt(at.x, at.y), () => undefined);
+            }
             this.updateNameChip(scene);
             this.updateToolbarAnchor(scene);
         }
@@ -923,13 +945,17 @@ export class Camp3dViewComponent implements OnInit {
         const report = this.crashReports.reportRejection('camp-3d/place');
         return {
             hover: (x, y) => {
+                this.hoverAt = { x, y };
                 if (this.driving()) home3dHover(this.editor, this.pickAt(x, y), id => this.pointedPiece.set(id));
                 else this.pointedPiece.set(null);
             },
             tap: (x, y) => {
                 if (this.driving()) home3dTap(this.editor, this.pickAt(x, y), report);
             },
-            leave: () => this.pointedPiece.set(null),
+            leave: () => {
+                this.hoverAt = null;
+                this.pointedPiece.set(null);
+            },
             press: (x, y) => this.driving() && home3dPress(this.editor, this.pickAt(x, y)),
             drag: (x, y) => {
                 if (this.driving()) home3dDrag(this.editor, this.pickAt(x, y));

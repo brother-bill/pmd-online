@@ -214,6 +214,19 @@ export class HomeEditorStore {
 
     private readonly _cursor = signal<Cell>({ x: 0, y: 0 });
     readonly cursor = this._cursor.asReadonly();
+    /** The cursor exactly as a pointer last put it (`pointTo`), the very object; null before any. */
+    private readonly _pointerCursor = signal<Cell | null>(null);
+    /**
+     * Is the cursor where a pointer put it (a hover's preview, a tap, a
+     * placement), with no key, pad, room switch or other write since? A 3D
+     * view holds its camera still while it is (`Camp3dScene.setCursor`):
+     * a camera that follows a pointed cursor moves the room under the
+     * pointer, and the next click lands a cell off the ghost.
+     */
+    readonly cursorByPointer = computed(() => {
+        const pointed = this._pointerCursor();
+        return pointed !== null && pointed === this._cursor();
+    });
 
     private readonly _rot = signal(0);
     readonly rot = this._rot.asReadonly();
@@ -858,15 +871,28 @@ export class HomeEditorStore {
      */
     setCursor(cell: Cell): void {
         if (this.refuseWhileSaving()) return;
-        this._cursor.set(this.clamp(this.onQuantum(cell)));
+        this.pointTo(this.clamp(this.onQuantum(cell)));
         this.closeMenuOffPiece();
     }
 
-    /** Hover previews the actual pointed cell (or Free's point), including refused room edges. */
+    /**
+     * Hover previews the actual pointed cell (or Free's point), including
+     * refused room edges. The cell the pointer already holds writes nothing,
+     * so a view may ask every frame (`Camp3dViewComponent.framed`).
+     */
     previewAt(cell: Cell): void {
         if (this._saving() || !this._held()) return;
-        this._cursor.set(this.onQuantum(cell));
+        const next = this.onQuantum(cell);
+        const now = this._cursor();
+        if (this.cursorByPointer() && now.x === next.x && now.y === next.y) return;
+        this.pointTo(next);
         this.closeMenuOffPiece();
+    }
+
+    /** The cursor, moved by a pointer: `cursorByPointer` holds until anything else moves it. */
+    private pointTo(cell: Cell): void {
+        this._cursor.set(cell);
+        this._pointerCursor.set(cell);
     }
 
     /**
@@ -1359,7 +1385,7 @@ export class HomeEditorStore {
             this.refuse(refusalKey('out-of-bounds'), def.nameKey);
             return false;
         }
-        this._cursor.set(this.onQuantum(cell));
+        this.pointTo(this.onQuantum(cell));
         return this.place();
     }
 

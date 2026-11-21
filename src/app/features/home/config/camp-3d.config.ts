@@ -660,8 +660,12 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 174,917 B
-     * (2026-11-20: the view's editor mode, doc 77 A5's view half: the
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 179,200 B,
+     * exactly the ceiling (2026-11-21: the yard editor's camera holds still
+     * for a pointer's cursor and the ghost tracks a resting pointer; 179,085 B
+     * on `main` the same day by the spec's own measure, and the pointer's
+     * cursor itself went into `HomeEditorStore`, outside this chunk, to fit);
+     * 174,917 B (2026-11-20: the view's editor mode, doc 77 A5's view half: the
      * room's cursor, highlight and name-chip rules and pointer verbs,
      * `home-3d-editor-surface.ts`; the last 5 KB step under the 175 KB
      * ceiling, so the next growth in this chunk has to pay for itself);
