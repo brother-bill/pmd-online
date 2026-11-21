@@ -300,6 +300,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private peerCard: { opening: number; peerId: string; own?: { rosterId: string } } | null = null;
     /** Takes this visit's own-card opener back off the Tab menu (`HubMenuService.setOwnCardOpener`). */
     private releaseOwnCardOpener?: () => void;
+    /**
+     * Bumped by every own-card ask and by shutdown: an ask that waited on a
+     * leader read (`openOwnCard`) puts the card up only while it is still
+     * the newest one of this visit.
+     */
+    private ownCardAsk = 0;
     /** Emote particles over a speaker (doc 23 §11.3); the manifest is game-wide. */
     private readonly chatParticles = inject(ParticleLoaderService);
     protected readonly chatterService = inject(HubChatterService);
@@ -2724,11 +2730,59 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * is drawn here, for whatever look Edit look asks for, in the leader's
      * own coat. Stops a click walk under way. False with no leader or walker
      * yet, or on a map whose walker opens nothing.
+     *
+     * The card is for the leader the SAVE holds, so while a leader read is
+     * under way (`refreshLeaderSprite`, after a dialog or the Tab menu
+     * closed) it goes up once that read lands, not before. Put up for the
+     * leader `this.leader` held a moment earlier, the read's answer would
+     * close it the next frame (`syncPeerCard`: "no longer the one walking")
+     * whenever that answer is a different roster row, and the press would
+     * have done nothing a player could see. True means the card is up or
+     * will be; a newer ask, another card opening, the UI taking input or the
+     * map shutting down in the meantime drops the waiting one.
      */
     protected openOwnCard(openedBy: PlayerCardOpenedBy = 'key'): boolean {
+        if (!this.leader || !this.player?.sprite || !this.ownCardEnabled()) return false;
+        this.clickWalk.cancel();
+        const ask = ++this.ownCardAsk;
+        const refreshing = this.leaderRefresh;
+        if (!refreshing) return this.putUpOwnCard(openedBy);
+        const player = this.player;
+        const opening = this.playerCard.opening();
+        void this.leaderSettled(refreshing).then(() => {
+            if (ask !== this.ownCardAsk || this.player !== player || !this.scene.isActive()) return;
+            if (this.playerCard.opening() !== opening || this.ownCardBlocked()) return;
+            this.putUpOwnCard(openedBy);
+        });
+        return true;
+    }
+
+    /** Every leader read under way, `first` and any queued behind it, has landed. */
+    private async leaderSettled(first: Promise<void>): Promise<void> {
+        let pending: Promise<void> | undefined = first;
+        // Bounded: each pass is a whole read, and a read only queues another
+        // when something changed the roster while it ran.
+        for (let pass = 0; pending && pass < 4; pass++) {
+            await pending;
+            pending = this.leaderRefresh;
+        }
+    }
+
+    /**
+     * What stops a waiting own card going up: a dialog, the Tab menu, the
+     * world map or a cutscene took input while the leader was read. (The
+     * card's own capture is not one; another card opening is checked by its
+     * opening number.)
+     */
+    private ownCardBlocked(): boolean {
+        return this.dialogService.hasOpenDialogs() || this.hubMenu.open() || this.worldMap.isOpen() ||
+            this.cutsceneActive || this.chatCapture.inputCaptured();
+    }
+
+    /** `openOwnCard`'s card, for the leader as it stands now. */
+    private putUpOwnCard(openedBy: PlayerCardOpenedBy): boolean {
         const leader = this.leader;
         if (!leader || !this.player?.sprite || !this.ownCardEnabled()) return false;
-        this.clickWalk.cancel();
         const target = ownCardTargetOf(this.session.localPresence(), {
             rosterId: leader.id,
             species: leader.species,
@@ -2749,8 +2803,18 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * focus has just closed, so focus has to move into the card or it is
      * left nowhere. Only a click or tap on a walker in the world is a
      * `pointer` opening, which leaves focus with the game.
+     *
+     * The menu closing re-reads the leader a frame later anyway
+     * (`onUiClosed`), and a swap or a save written underneath the map
+     * changes it. That read starts here, so the card waits for it
+     * (`openOwnCard`) instead of opening for the old row and being closed
+     * by the answer: the e2e reset re-stamps the starter as a new roster
+     * row without rebuilding the square, and `own-card-edit-look` lost its
+     * card that way (2026-11-21).
      */
     private openOwnCardFromMenu(): boolean {
+        if (!this.leader || !this.player?.sprite || !this.ownCardEnabled()) return false;
+        void this.refreshLeaderSprite();
         return this.openOwnCard('key');
     }
 
@@ -3307,6 +3371,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     protected override onShutdown(): void {
         this.interactableOwner = undefined;
+        this.ownCardAsk++;
         this.closePeerCard();
         this.clickWalk.cancel();
         this.hideClickMarker();

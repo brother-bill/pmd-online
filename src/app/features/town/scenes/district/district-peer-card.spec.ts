@@ -6,6 +6,7 @@ import { PROMPT_LIFT_PX } from '../../../../core/scenes/district-kit/district-ma
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { PlotScene } from '../../../home/scenes/plot.scene';
 import { RestaurantScene } from '../../../restaurant/scenes/restaurant.scene';
+import { spriteVariantFor, spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
 import { PlayerCardService } from '../../services/player-card/player-card.service';
 import { HubWorldScene } from '../hub-world/hub-world.scene';
 import { LandingScene } from './landing.scene';
@@ -82,6 +83,8 @@ function standIn(options: { proto?: object; peers?: PeerPresence[]; stations?: {
         dialogBusy: false,
         cutsceneFlag: false,
         playerCard: card,
+        // A class field, so the prototype stand-in states it.
+        ownCardAsk: 0,
         pokemonLoader: { loadPokemon },
         session: { hasCompany: () => company.on, isPartyPeer: (id: string) => id === 'friend', inWorld: () => true },
         peersHere: () => peers,
@@ -393,16 +396,107 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
         expect(h.card.openedBy()).toBe('key');
     });
 
-    it('Team → Your card in the Tab menu moves focus in, whatever clicked the row', () => {
+    /**
+     * The walker with the save behind it: `refreshLeaderSprite` reads
+     * `saved` (the slot-0 row), and applying it is the real method's one
+     * effect on the card, `this.leader`. The walker already wears the
+     * leader's species and coat, so a read changes no sprite.
+     */
+    function withSave(saved: { id: string }) {
         const h = withWalker();
+        let release!: () => void;
+        const gate = { held: false, opened: new Promise<void>(resolve => { release = resolve; }) };
+        const getLeader = vi.fn(async () => {
+            if (gate.held) await gate.opened;
+            return { ...LEADER, ...saved };
+        });
+        Object.assign(h.scene.player, {
+            currentPokemonId: '0133',
+            currentCoat: spriteVariantKey(spriteVariantFor(LEADER as never)),
+            switchPokemon: vi.fn(async () => undefined),
+        });
+        Object.assign(h.scene, {
+            save: { getLeader },
+            crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
+            applyLeaderAppearance: async (leader: unknown) => { h.scene.leader = leader; },
+        });
+        return { ...h, getLeader, hold: () => { gate.held = true; }, release };
+    }
+
+    it('Team → Your card in the Tab menu moves focus in, whatever clicked the row', async () => {
+        const h = withSave({ id: 'leader-1' });
         expect(h.call('openOwnCardFromMenu')).toBe(true);
+        await settle();
         expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1' });
         // A key opening: the menu that had focus just closed, so the card takes it.
         expect(h.card.openedBy()).toBe('key');
     });
 
-    it('an open card hides the walk-up prompt, which comes back when it closes', () => {
+    it('from the Tab menu, opens for the leader the save holds, and stays up (own-card-edit-look, 2026-11-21)', async () => {
+        // The map still holds the row it arrived with; the save has a new one
+        // (the e2e reset re-stamps the starter, a swap, a restored save).
+        const h = withSave({ id: 'leader-2' });
+        h.hold();
+        expect(h.call('openOwnCardFromMenu')).toBe(true);
+        // Nothing for the old row while the read is out: that card would be
+        // closed by the answer, and the press would have done nothing.
+        expect(h.card.isOpen()).toBe(false);
+        // The menu closing asks for the same read a frame later (`onUiClosed`).
+        void h.call('refreshLeaderSprite');
+        h.release();
+        await settle();
+        await settle();
+        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-2' });
+        h.call('syncPeerCard');
+        expect(h.card.isOpen()).toBe(true);
+        expect(h.card.openedBy()).toBe('key');
+    });
+
+    it('a waiting card is dropped when something else takes over before the leader read lands', async () => {
+        const dialog = withSave({ id: 'leader-2' });
+        dialog.hold();
+        dialog.call('openOwnCardFromMenu');
+        Object.assign(dialog.scene, { dialogService: { hasOpenDialogs: () => true } });
+        dialog.release();
+        await settle();
+        await settle();
+        expect(dialog.card.isOpen()).toBe(false);
+
+        const shut = withSave({ id: 'leader-2' });
+        shut.hold();
+        shut.call('openOwnCardFromMenu');
+        shut.scene.ownCardAsk++; // onShutdown's bump
+        shut.release();
+        await settle();
+        await settle();
+        expect(shut.card.isOpen()).toBe(false);
+
+        const peer = withSave({ id: 'leader-2' });
+        peer.hold();
+        peer.call('openOwnCardFromMenu');
+        peer.card.open({ ...peer.card.target(), peerId: 'friend', worldPeerId: null, presence: { name: 'x', species: 'Pikachu', shiny: false, accessories: [], badge: '', rankTier: 0, level: 1 }, figure: null } as never, 'pointer');
+        peer.release();
+        await settle();
+        await settle();
+        expect(peer.card.target()?.peerId).toBe('friend');
+    });
+
+    it('a click on the walker while a leader read is out waits for it too', async () => {
+        const h = withSave({ id: 'leader-2' });
+        h.hold();
+        void h.call('refreshLeaderSprite');
+        expect(h.call('clickWalkTo', { x: START.x, y: START.y - 10 })).toBe(true);
+        expect(h.card.isOpen()).toBe(false);
+        h.release();
+        await settle();
+        await settle();
+        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-2' });
+        expect(h.card.openedBy()).toBe('pointer');
+    });
+
+    it('an open card hides the walk-up prompt, which comes back when it closes', async () => {
         const h = withWalker({ stations: [{ key: 'npc:keeper', x: START.x, y: START.y + 10 }] });
+        Object.assign(h.scene, { refreshLeaderSprite: () => Promise.resolve() });
         h.call('updatePrompt');
         expect(h.scene.interactPrompt.visible).toBe(true);
         h.call('openOwnCardFromMenu');
