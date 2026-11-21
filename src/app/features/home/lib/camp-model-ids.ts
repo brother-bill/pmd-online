@@ -9,6 +9,7 @@ import {
     hasYardModel,
     houseModelId,
     MODEL_REGISTRY,
+    roomModelId,
     yardModelId,
     type ModelRow,
 } from '../../../shared/config/model-registry';
@@ -50,7 +51,9 @@ export function camp3dHouseModelIds(house: Pick<Home3dYardHouse, 'structure' | '
 /**
  * Which model slot a yard placement asks for: a flower bed's species at
  * the stage its look shows (`flowerLook().stage`), a crop bed's crop at its
- * rung (`asCrop`), any other standing outdoor row its own; null for a decal.
+ * rung (`asCrop`), a surface piece on a yard table its own row's (null
+ * when it has none), any other standing outdoor row its own; null for a
+ * decal.
  */
 export function camp3dPieceModelId(item: PlacedItem, flower: FlowerLook | null, defs: CampFurnitureLookup = getFurnitureDef): string | null {
     if (flower) {
@@ -60,7 +63,10 @@ export function camp3dPieceModelId(item: PlacedItem, flower: FlowerLook | null, 
     const crop = asCrop(item);
     if (crop) return cropModelId(crop.crop, crop.state.stage);
     const def = defs(item.furnitureId);
-    return def && hasYardModel(def) ? yardModelId(def.id) : null;
+    if (!def) return null;
+    // A piece on a yard table (a candle) stands as its own model, as it does in a room (`home3dModelSpots`).
+    if (def.layer === 'surface') return roomModelId(def.id);
+    return hasYardModel(def) ? yardModelId(def.id) : null;
 }
 
 /**
