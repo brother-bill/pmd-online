@@ -11,7 +11,7 @@
  *            BUILD      a decorated yard on a 3D base camp (was: the 2D garden room)
  *            PARTY UP   the drawn party panel (unchanged)
  *            FISH       Whiscash Pond's 3D lake, the bite and the reel-in meter
- *            COLOSSEUM  Marowak's Colosseum in 3D (was: SPAR, a drawn dojo panel)
+ *            COLOSSEUM  Marowak's Colosseum, the 30-a-side Final (was: SPAR, a drawn dojo panel)
  *            COOK       Spinda's Café, a real service (was: drawn card art)
  *            DANCE      Stadium Rave, re-shot
  *            TRADE      the Trade Post's market, re-shot
@@ -41,10 +41,10 @@ export const NOTICES_V6 = [
     { word: 'BUILD', clip: 'camp3d', clipIn: 0.3, crop: [0.47, 0.4, 1.5] },
     { word: 'PARTY UP', make: partyPanel },
     { word: 'FISH', clip: 'fishing', clipIn: 1.6, crop: [0.49, 0.62, 2.0] },
-    { word: 'COLOSSEUM', clip: 'colosseum', clipIn: 1.0, crop: [0.5, 0.5, 1.2] },
-    { word: 'COOK', clip: 'cafe', clipIn: 0.4, crop: [0.5, 0.5, 1.2] },
-    { word: 'DANCE', clip: 'stadium', clipIn: 6.4, crop: [0.5, 0.5, 1.1] },
-    { word: 'TRADE', clip: 'post', clipIn: 0.6, crop: [0.42, 0.6, 1.7] },
+    { word: 'COLOSSEUM', clip: 'colosseum', clipIn: 2.8, crop: [0.5, 0.47, 1.7] },
+    { word: 'COOK', clip: 'cafe', clipIn: 1.6, crop: [0.55, 0.465, 1.6] },
+    { word: 'DANCE', clip: 'stadium', clipIn: 6.4, crop: [0.5, 0.52, 1.25] },
+    { word: 'TRADE', clip: 'post', clipIn: 0.6, crop: [0.495, 0.6, 1.28] },
     { word: 'SPAR', make: sparPanel },
 ];
 
