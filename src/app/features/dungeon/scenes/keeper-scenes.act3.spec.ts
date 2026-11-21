@@ -20,9 +20,12 @@ import {
     ARCEUS_FIRST,
     CHIME_BELL,
     CHIME_VERDICT_CHOICE_ID,
+    CORSOLA_BOUND,
     DARKRAI_FIRST,
     DIALGA_FIRST,
+    PACHIRISU_BOUND,
     PALKIA_FIRST,
+    WINGULL_BOUND,
 } from './keeper-scenes.act3';
 import { buildBossArena } from '../lib/boss/boss-arena-builder';
 import { bossCutsceneCenter, bossCutsceneFlanks, bossCutsceneTile } from '../lib/boss/boss-cutscene-staging';
@@ -223,6 +226,75 @@ describe("Act 3's key Keepers, staged (Arceus, Dialga, Darkrai)", () => {
             expect(needs.hero, name).toEqual([]);
             expect(needs.partner, name).toEqual([]);
             for (const body of needs.stage) expect([...body.animations].sort(), name).toEqual([...CUTSCENE_WALK_ANIMATIONS].sort());
+        }
+    });
+});
+
+describe('The three mochi-bound, staged on a live floor (doc 70 §8.1)', () => {
+    const BOUND = { Corsola: CORSOLA_BOUND, Wingull: WINGULL_BOUND, Pachirisu: PACHIRISU_BOUND } as const;
+    const slug = (name: string) => name.toLowerCase();
+    const directions = (block: KeeperBlock) => block.filter(entry => isKeeperDirection(entry));
+
+    it('says the same five lines as before, in the same order', () => {
+        for (const [name, spec] of Object.entries(BOUND)) {
+            const at = `story.act3.mochi.${slug(name)}`;
+            expect(keysOf(spec.intro as KeeperBeat[]), name).toEqual([`${at}.bound.0`, `${at}.bound.1`]);
+            expect(keysOf(spec.outro as KeeperBeat[]), name).toEqual([`${at}.freed.0`, `${at}.freed.1`, `${at}.freed.2`]);
+            expect(spec.challenge, name).toEqual([]);
+            expect(keeperSceneKeys(spec), name).toHaveLength(5);
+        }
+        expect(WINGULL_BOUND.keeperName).toBe('Wingull');
+    });
+
+    it('moves nobody in the intro, which plays over the live mini-boss', () => {
+        for (const [name, spec] of Object.entries(BOUND)) {
+            const intro = directions(spec.intro);
+            expect(intro.some(entry => 'walk' in entry), name).toBe(false);
+            expect(intro.slice(0, 2), name).toEqual([
+                { face: 'hero', to: 'keeper' },
+                { face: 'partner', to: 'keeper' },
+            ]);
+            expect(intro, name).toContainEqual({ emote: 'keeper', glyph: '…' });
+            expect(intro, name).toContainEqual({ shake: 'light' });
+            expect(intro.at(-1), name).toEqual({ emote: 'partner', glyph: '!' });
+        }
+        // The Wingull glides past asleep: a sleep pose, at rest where its manifest has none.
+        expect(directions(WINGULL_BOUND.intro)).toContainEqual({ anim: 'keeper', name: 'Sleep', fallback: 'Idle' });
+    });
+
+    it('wakes the stand-in, turns it to the hero, and walks it home after the last line', () => {
+        for (const [name, spec] of Object.entries(BOUND)) {
+            const outro = spec.outro as KeeperBeat[];
+            const wake = outro.findIndex(entry => 'anim' in entry);
+            const glyph = outro.findIndex(entry => 'emote' in entry && entry.emote === 'keeper');
+            const turn = outro.findIndex(entry => 'face' in entry && entry.face === 'keeper' && entry.to === 'hero');
+            const says = outro.findIndex(entry => !isKeeperDirection(entry) && entry.key.endsWith('.freed.1'));
+            expect(outro[wake], name).toEqual({ anim: 'keeper', name: expect.stringMatching(/^(Nod|Hop)$/), fallback: expect.any(String) });
+            expect(wake, name).toBeLessThan(glyph);
+            expect(glyph, name).toBeLessThan(turn);
+            expect(turn, name).toBeLessThan(says);
+            const walks = outro.filter(entry => 'walk' in entry);
+            expect(walks, name).toHaveLength(1);
+            expect(walks[0], name).toMatchObject({ walk: 'keeper' });
+            // The walk is the outro's last beat: the stand-in is taken down after it.
+            expect(outro.at(-1), name).toBe(walks[0]);
+            const to = (walks[0] as { to: { x: number; y: number } }).to;
+            expect(Math.max(Math.abs(to.x), Math.abs(to.y)), name).toBeGreaterThanOrEqual(2);
+        }
+    });
+
+    it('declares every { anim } through keeperSceneAnimations, fallbacks included', () => {
+        for (const [name, spec] of Object.entries(BOUND)) {
+            const needs = keeperSceneAnimations(spec, name);
+            const played = keeperSceneBeats(spec).flatMap(entry =>
+                isKeeperDirection(entry) && 'anim' in entry ? [entry.name, ...(entry.fallback ? [entry.fallback] : [])] : [],
+            );
+            expect(played.length, name).toBeGreaterThan(0);
+            expect(needs.hero, name).toEqual([]);
+            expect(needs.partner, name).toEqual([]);
+            const [keeper] = needs.stage;
+            expect(keeper?.species, name).toBe(name);
+            expect(keeper?.animations, name).toEqual(expect.arrayContaining([...CUTSCENE_WALK_ANIMATIONS, ...played]));
         }
     });
 });
