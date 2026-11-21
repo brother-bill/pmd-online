@@ -77,6 +77,7 @@ function standIn(proto: object, options: { at: { x: number; y: number }; station
         player: { sprite, inputLocked: false },
         dialogService: { hasOpenDialogs: () => false },
         hubMenu: { open: () => false },
+        playerCard: { isOpen: () => false, capturesInput: () => false },
         worldMap: { isOpen: () => false },
         chatCapture: { inputCaptured: () => false },
         chat: { inputCaptured: () => false },

@@ -1,4 +1,5 @@
 import type { PlayerProfileStats } from '@singularity/pmd-contracts';
+import type { LibIconName } from '@singularity/ngx-ui';
 import { ACCESSORIES, canWearAccessory, selectAccessories, wardrobeKey } from '../../../../shared/config/accessories.config';
 import { ACCESSORY_SLOTS, type AccessorySlot } from '../../../../shared/lib/sprites/accessory-pose';
 import { accessoryPreview, type AccessoryPreview } from '../../../../shared/lib/wardrobe/accessory-preview';
@@ -17,12 +18,21 @@ export interface PlayerCardStatRow {
     /** A `story.player-card.stat.*` key. */
     readonly key: PlayerCardStatKey;
     readonly value: string;
+    /** Its tile's icon (decorative: the label says the same in words). */
+    readonly icon: LibIconName;
 }
 
 export type PlayerCardStatKey =
     | 'story.player-card.stat.dungeons-cleared'
     | 'story.player-card.stat.registered'
     | 'story.player-card.stat.joined';
+
+/** Each record's icon from lib-icon's set: a cleared flag, the Pokédex, the calendar. */
+export const PLAYER_CARD_STAT_ICONS: Readonly<Record<PlayerCardStatKey, LibIconName>> = {
+    'story.player-card.stat.dungeons-cleared': 'flag',
+    'story.player-card.stat.registered': 'menu_book',
+    'story.player-card.stat.joined': 'calendar_month',
+};
 
 /**
  * The records the server has, in a fixed order, a null one left out: the
@@ -34,14 +44,41 @@ export function playerCardStatRows(stats: PlayerProfileStats | null, lang: strin
     if (!stats) return [];
     const rows: PlayerCardStatRow[] = [];
     if (stats.dungeonsCleared !== null) {
-        rows.push({ key: 'story.player-card.stat.dungeons-cleared', value: formatCount(stats.dungeonsCleared, lang) });
+        rows.push(statRow('story.player-card.stat.dungeons-cleared', formatCount(stats.dungeonsCleared, lang)));
     }
     if (stats.registered !== null) {
-        rows.push({ key: 'story.player-card.stat.registered', value: formatCount(stats.registered, lang) });
+        rows.push(statRow('story.player-card.stat.registered', formatCount(stats.registered, lang)));
     }
     const joined = stats.joinedAt === null ? null : formatJoined(stats.joinedAt, lang);
-    if (joined !== null) rows.push({ key: 'story.player-card.stat.joined', value: joined });
+    if (joined !== null) rows.push(statRow('story.player-card.stat.joined', joined));
     return rows;
+}
+
+function statRow(key: PlayerCardStatKey, value: string): PlayerCardStatRow {
+    return { key, value, icon: PLAYER_CARD_STAT_ICONS[key] };
+}
+
+// ─── The figure (the card's hero) ───
+
+/** The figure is never drawn smaller than three screen px a sprite px: it is the card's hero. */
+export const PLAYER_CARD_FIGURE_MIN_SCALE = 3;
+/** Nor larger than this, for a tiny sprite on a large font. */
+export const PLAYER_CARD_FIGURE_MAX_SCALE = 8;
+/** The stage the figure fills, in the card's em: the scale is the largest whole one that fits. */
+export const PLAYER_CARD_FIGURE_STAGE_EM = 7;
+
+/**
+ * The whole-number scale the figure (or the portrait in its place) is drawn
+ * at, nearest-neighbour, so every sprite pixel is the same square of screen
+ * pixels: the largest that fits `stagePx` on its longer side, never below
+ * `PLAYER_CARD_FIGURE_MIN_SCALE` (a large species overflows the stage, which
+ * grows, rather than shrinking to a blur) and never above the max.
+ */
+export function playerCardFigureScale(width: number, height: number, stagePx: number): number {
+    const longest = Math.max(width, height);
+    if (!(longest > 0) || !(stagePx > 0)) return PLAYER_CARD_FIGURE_MIN_SCALE;
+    const fit = Math.floor(stagePx / longest);
+    return Math.min(PLAYER_CARD_FIGURE_MAX_SCALE, Math.max(PLAYER_CARD_FIGURE_MIN_SCALE, fit));
 }
 
 /** Their leader's level: what their presence said, else what the server has, else none. */

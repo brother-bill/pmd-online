@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    booleanAttribute,
     computed,
     inject,
     input,
@@ -91,7 +92,7 @@ export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): st
             @case ('incoming') {
                 <button
                     type="button"
-                    libGameBtn variant="secondary" class="action"
+                    libGameBtn [variant]="positiveVariant()" class="action"
                     [attr.aria-label]="t('story.friends.action.accept-name', { team: name() })"
                     [attr.aria-disabled]="busy() ? 'true' : null"
                     [attr.aria-describedby]="busy() ? reasonId : null"
@@ -111,7 +112,7 @@ export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): st
             @default {
                 <button
                     type="button"
-                    libGameBtn variant="secondary" class="action"
+                    libGameBtn [variant]="positiveVariant()" class="action"
                     [attr.aria-label]="t('story.friends.action.add-name', { team: name() })"
                     [attr.aria-disabled]="reason() ? 'true' : null"
                     [attr.aria-describedby]="reason() ? reasonId : null"
@@ -171,6 +172,12 @@ export class FriendActionComponent {
     readonly world = input<Readonly<WorldFriendTarget> | null>(null);
     /** Every non-stale answer, for the host's live region. */
     readonly outcome = output<FriendsOutcome>();
+    /**
+     * Add friend and Accept as the filled primary button, for a host where
+     * they are the main action (the player card); a list keeps them secondary.
+     */
+    readonly emphasis = input(false, { transform: booleanAttribute });
+    protected readonly positiveVariant = computed(() => (this.emphasis() ? 'primary' : 'secondary'));
 
     protected readonly reasonId = `pmd-friend-action-reason-${FriendActionComponent.nextId++}`;
     private destroyed = false;
