@@ -3,16 +3,17 @@ import type Phaser from 'phaser';
 import { StoryScript } from '../../../story/lib/story-script';
 import { oldWellAnimations, oldWellMark, playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
 import type { OLD_WELL_MARKS, WellReply } from './act2-well-cutscene';
-import { playWell } from './act4-square-cutscenes';
+import { aboveFrameY, act4WellAnimations, playWell, WELL_STAGING } from './act4-square-cutscenes';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import { CRACKED_BELL_HANG, oldWellFootprint, oldWellLook, oldWellSheet, OLD_WELL_POINT } from './square-old-well';
 import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { WALKER_FEET_DY } from '../../../../core/scenes/district-kit/district-plumbing';
 import { playOnSquare, SQUARE_CASES, squareGrid, squareSceneFaults } from '../../../../../testing/square-stage-cases';
 import { onGround } from '../../../../../testing/stage-walk-audit';
+import { offViewClearancePx } from '../../../../shared/lib/cutscene-stage/off-view';
 
 /** `Well_Old.None` / `Well_Old_Gray.None`: one 42×52 frame. */
 const ART = { w: 42, h: 52 } as const;
@@ -50,9 +51,10 @@ describe('the Old Well (doc 68 §3.2 item 7)', () => {
 });
 
 /** Just enough Phaser for `lightScene`: chainable shapes, instant tweens. */
-function fakeScene(): Phaser.Scene {
+function fakeScene(shapes: Record<string, unknown>[] = []): Phaser.Scene {
     const shape = () => {
         const obj: Record<string, unknown> = { active: true, alpha: 0 };
+        shapes.push(obj);
         for (const method of ['setScrollFactor', 'setDepth', 'setAlpha', 'setY', 'setAngle', 'setPosition', 'setBlendMode', 'setOrigin']) {
             obj[method] = () => obj;
         }
@@ -71,10 +73,11 @@ function fakeScene(): Phaser.Scene {
 }
 
 /** A stage actor that only remembers what it was told: where it stands, the way it faces, its walks. */
-function fakeActor(species: string, at: StagePoint, opts: Record<string, unknown>) {
+function fakeActor(species: string, at: StagePoint, opts: Record<string, unknown>, log: string[] = []) {
     const actor = {
         species,
         opts,
+        sprite: { displayHeight: species === 'Ho-Oh' ? 96 : 40 },
         position: { ...at },
         direction: (opts['facing'] as string | undefined) ?? 'down',
         walks: [] as StagePoint[],
@@ -85,6 +88,7 @@ function fakeActor(species: string, at: StagePoint, opts: Record<string, unknown
                 : (point.y < actor.position.y ? 'up' : 'down');
         }),
         walkTo: vi.fn(async (point: StagePoint) => {
+            log.push(`walk ${species}`);
             actor.walks.push({ ...point });
             actor.position = { ...point };
         }),
@@ -94,28 +98,43 @@ function fakeActor(species: string, at: StagePoint, opts: Record<string, unknown
 }
 type FakeActor = ReturnType<typeof fakeActor>;
 
-function wellContext(opts: { reply?: WellReply; still?: boolean } = {}) {
+function wellContext(opts: { reply?: WellReply; still?: boolean; missing?: readonly string[] } = {}) {
     const hero = { rosterId: 'hero', dexNo: 25, name: 'Pikachu', species: 'Pikachu' };
     const partner = { rosterId: 'partner', dexNo: 133, name: 'Eevee', species: 'Eevee' };
+    /** What happened, in order: spawns, walks, removals, sparkles, and each line block by its first key. */
+    const log: string[] = [];
     const panTo = vi.fn(() => Promise.resolve());
     const wait = vi.fn(() => Promise.resolve());
-    const director = new Proxy({ panTo, wait } as Record<string, unknown>, {
+    const sparkle = vi.fn(async () => void log.push('sparkle'));
+    const director = new Proxy({ panTo, wait, sparkle } as Record<string, unknown>, {
         get: (target, key: string) => target[key] ?? vi.fn(() => Promise.resolve()),
     });
     const actors: FakeActor[] = [];
     /** Each line block as the box got it, with the way the pair faced when it opened. */
-    const blocks: { keys: string[]; partner?: string; hero?: string }[] = [];
+    const blocks: { keys: string[]; partner?: string; hero?: string; hooh?: string; hoohOnStage: boolean }[] = [];
     const byName = (species: string) => actors.find(actor => actor.species === species);
+    const removed: FakeActor[] = [];
     const stage = {
+        ensureLoaded: vi.fn(async () => void log.push('ensureLoaded')),
         spawn: vi.fn(async (species: string, at: StagePoint, spawnOpts: Record<string, unknown> = {}) => {
-            const actor = fakeActor(species, at, spawnOpts);
+            log.push(`spawn ${species}`);
+            if (opts.missing?.includes(species)) return null;
+            const actor = fakeActor(species, at, spawnOpts, log);
             actors.push(actor);
             return actor;
         }),
-        destroyAll: vi.fn(),
+        remove: vi.fn((actor: FakeActor) => {
+            log.push(`remove ${actor.species}`);
+            removed.push(actor);
+        }),
+        destroyAll: vi.fn(() => void log.push('destroyAll')),
     };
     const say = vi.fn(async (lines: unknown[]) => {
+        const hooh = byName('Ho-Oh');
+        log.push(`say ${(lines[0] as StoryLine).text}`);
         blocks.push({
+            hooh: hooh?.direction,
+            hoohOnStage: !!hooh && !removed.includes(hooh),
             // The fake translator answers each key with itself.
             keys: lines.map(line => (line as StoryLine).choice?.id ?? (line as StoryLine).text),
             partner: byName('Eevee')?.direction,
@@ -123,20 +142,36 @@ function wellContext(opts: { reply?: WellReply; still?: boolean } = {}) {
         });
         return opts.reply ? { [WELL_REPLY_CHOICE.id]: opts.reply } : {};
     });
+    /** Every shape the scene drew: the light's grade layers. */
+    const shapes: Record<string, unknown>[] = [];
     const ctx = {
-        scene: fakeScene(),
+        scene: fakeScene(shapes),
         stage,
         director,
         script: new StoryScript({ instant: (key: string) => key } as never, { hero, partner } as never),
         speciesName: (s: string) => s,
         say,
         reducedMotion: () => opts.still ?? true,
-        setPlayerVisible: vi.fn(),
+        setPlayerVisible: vi.fn((visible: boolean) => void log.push(`walker ${visible ? 'shown' : 'hidden'}`)),
         playNightTheme: vi.fn(),
         restoreTheme: vi.fn(),
         restoreCamera: vi.fn(),
     } as unknown as Act2SquareContext;
-    return { ctx, panTo, wait, stage, actors, blocks, partner: () => byName('Eevee')!, hero: () => byName('Pikachu')! };
+    return {
+        ctx,
+        panTo,
+        wait,
+        sparkle,
+        stage,
+        actors,
+        blocks,
+        log,
+        removed,
+        shapes,
+        partner: () => byName('Eevee')!,
+        hero: () => byName('Pikachu')!,
+        hooh: () => byName('Ho-Oh'),
+    };
 }
 
 describe("the well's scenes frame the well where it stands", () => {
@@ -272,6 +307,194 @@ describe('A2-5d "The old well" holds its cast to the square', () => {
             const hero = run.cast.find(actor => actor.species === 'Pikachu')!;
             expect(onGround(squareGrid(square), hero.spawn)).toBe(true);
             expect(hero.walks.at(-1)?.legs.at(-1)).toEqual(oldWellMark(OLD_WELL_POINT, 'heroSeat'));
+        });
+    }
+});
+
+describe('A4-7d "The well": Ho-Oh over the cracked bell, at dusk', () => {
+    const mark = (key: 'hero' | 'partner' | 'hover'): StagePoint => ({
+        x: OLD_WELL_POINT.x + WELL_STAGING[key].x,
+        y: OLD_WELL_POINT.y + WELL_STAGING[key].y,
+    });
+    const bell = { x: OLD_WELL_POINT.x + CRACKED_BELL_HANG.dx, y: OLD_WELL_POINT.y + CRACKED_BELL_HANG.dy };
+    /** The fake camera is 320×180 at zoom 1 with no live view: on the well, its frame's top is 90px above it. */
+    const frameTop = OLD_WELL_POINT.y - 90;
+    const OPEN = 'say story.act4.well.open.1';
+    const HOOH = 'say story.act4.well.1';
+    const CLOSE = 'say story.act4.well.close.1';
+
+    it('loads what it plays with stage.ensureLoaded before anyone is spawned: Ho-Oh flying, the pair standing', async () => {
+        const { ctx, stage, log } = wellContext({ still: false });
+        await playWell(ctx, { well: OLD_WELL_POINT });
+        expect(stage.ensureLoaded).toHaveBeenCalledWith(act4WellAnimations(ctx.script));
+        expect(log.indexOf('ensureLoaded')).toBeLessThan(log.findIndex(entry => entry.startsWith('spawn')));
+        expect(act4WellAnimations(ctx.script)).toEqual([
+            { species: 'Ho-Oh', animations: CUTSCENE_WALK_ANIMATIONS },
+            { species: 'Pikachu', animations: SPRITE_STILL_ANIMATIONS },
+            { species: 'Eevee', animations: SPRITE_STILL_ANIMATIONS },
+        ]);
+    });
+
+    it('keeps the dusk grade up and the pan to the well', async () => {
+        const { ctx, panTo, shapes } = wellContext({ still: false });
+        await playWell(ctx, { well: OLD_WELL_POINT });
+        expect(panTo).toHaveBeenCalledWith(OLD_WELL_POINT, 700);
+        expect(shapes.length).toBeGreaterThan(0);
+    });
+
+    it('hides the walker and stands the hero and the Partner on the cobbles in front of the well, facing it', async () => {
+        const { ctx, stage, hero, partner, log } = wellContext({ still: false });
+        await playWell(ctx, { well: OLD_WELL_POINT });
+        expect(stage.spawn).toHaveBeenCalledWith('Pikachu', mark('hero'), expect.objectContaining({ facing: 'up' }));
+        expect(stage.spawn).toHaveBeenCalledWith('Eevee', mark('partner'), expect.objectContaining({ facing: 'up' }));
+        for (const actor of [hero(), partner()]) {
+            // Walkers on the ground (judged by it), in their saved coats, and nobody walks.
+            expect(actor.opts['footing']).toBeUndefined();
+            expect(actor.opts['variant']).toBeDefined();
+            expect(actor.walkTo).not.toHaveBeenCalled();
+            // Below the art's foot, so the feet sort draws them over its ring; either side of the well.
+            expect(actor.position.y + WALKER_FEET_DY).toBeGreaterThan(OLD_WELL_POINT.y + ART.h / 2);
+            expect(Math.abs(actor.position.x - OLD_WELL_POINT.x)).toBeLessThanOrEqual(ART.w / 2);
+        }
+        expect(hero().position.x).toBeLessThan(partner().position.x);
+        expect(log.indexOf('walker hidden')).toBeLessThan(log.indexOf(OPEN));
+        // They face the well for every line.
+        expect(log.filter(entry => entry.startsWith('say'))).toEqual([OPEN, HOOH, CLOSE]);
+    });
+
+    it('flies Ho-Oh in from above the frame to hover over the bell, in the air, before the open line', async () => {
+        const { ctx, stage, hooh, log } = wellContext({ still: false });
+        await playWell(ctx, { well: OLD_WELL_POINT });
+        const [, from, spawnOpts] = stage.spawn.mock.calls.find(([species]) => species === 'Ho-Oh')!;
+        expect(spawnOpts).toMatchObject({ footing: 'air' });
+        expect(from.y).toBeLessThan(frameTop);
+        const bird = hooh()!;
+        // Placed again for the body it drew (96px tall): wholly above the frame.
+        const start = bird.placeAt.mock.calls[0][0];
+        expect(start.y + 96 / 2).toBeLessThan(frameTop);
+        expect(start.y).toBe(aboveFrameY({ width: 320, height: 180 } as never, OLD_WELL_POINT, 96));
+        expect(bird.walks[0]).toEqual(mark('hover'));
+        // Over the bell: level with it, its feet above it.
+        expect(mark('hover').x).toBe(bell.x);
+        expect(mark('hover').y + WALKER_FEET_DY).toBeLessThan(bell.y);
+        expect(log.indexOf('walk Ho-Oh')).toBeLessThan(log.indexOf(OPEN));
+    });
+
+    it('looks down at the bell for the open line and turns to the pair for its own', async () => {
+        const { ctx, blocks, hooh } = wellContext({ still: false });
+        await playWell(ctx, { well: OLD_WELL_POINT });
+        expect(blocks[0]).toMatchObject({ keys: ['story.act4.well.open.1'], hooh: 'down', hoohOnStage: true, hero: 'up', partner: 'up' });
+        expect(blocks[1]).toMatchObject({ keys: ['story.act4.well.1'], hoohOnStage: true });
+        const between = { x: (mark('hero').x + mark('partner').x) / 2, y: (mark('hero').y + mark('partner').y) / 2 };
+        expect(hooh()!.faceToward).toHaveBeenCalledWith(between);
+    });
+
+    it('sparkles on the bell after its line, then flies off the top of the frame and is struck before the close line', async () => {
+        const { ctx, sparkle, hooh, log, removed, blocks } = wellContext({ still: false });
+        await playWell(ctx, { well: OLD_WELL_POINT });
+        expect(sparkle).toHaveBeenCalledWith(expect.objectContaining(bell), expect.any(Number), expect.any(Number), expect.any(Number));
+        const bird = hooh()!;
+        expect(bird.walks).toHaveLength(2);
+        expect(bird.walks[1].y + 96 / 2).toBeLessThan(frameTop);
+        expect(bird.direction).toBe('up');
+        expect(removed).toEqual([bird]);
+        const order = [HOOH, 'sparkle', 'walk Ho-Oh', 'remove Ho-Oh', CLOSE];
+        const at = order.map(entry => log.lastIndexOf(entry));
+        expect(at).toEqual([...at].sort((a, b) => a - b));
+        // Gone before the close line, and before the grade lifts.
+        expect(blocks[2]).toMatchObject({ keys: ['story.act4.well.close.1'], hoohOnStage: false });
+        expect(log.lastIndexOf('remove Ho-Oh')).toBeLessThan(log.indexOf('destroyAll'));
+    });
+
+    it('under reduced motion sets Ho-Oh over the bell with no flight, and it is gone from there at once', async () => {
+        const { ctx, stage, hooh, panTo, removed, sparkle } = wellContext({ still: true });
+        await playWell(ctx, { well: OLD_WELL_POINT });
+        expect(stage.spawn).toHaveBeenCalledWith('Ho-Oh', mark('hover'), expect.objectContaining({ footing: 'air' }));
+        const bird = hooh()!;
+        expect(bird.walkTo).not.toHaveBeenCalled();
+        expect(bird.placeAt).not.toHaveBeenCalled();
+        expect(bird.position).toEqual(mark('hover'));
+        expect(removed).toEqual([bird]);
+        expect(sparkle).toHaveBeenCalled();
+        expect(panTo).toHaveBeenCalledWith(OLD_WELL_POINT, 0);
+    });
+
+    it('with no Ho-Oh sprite, stages no body for it and still says every line', async () => {
+        const { ctx, actors, sparkle, log } = wellContext({ still: false, missing: ['Ho-Oh'] });
+        await playWell(ctx, { well: OLD_WELL_POINT });
+        expect(actors.map(actor => actor.species).sort()).toEqual(['Eevee', 'Pikachu']);
+        expect(sparkle).not.toHaveBeenCalled();
+        expect(log.filter(entry => entry.startsWith('say'))).toEqual([OPEN, HOOH, CLOSE]);
+    });
+
+    it('strikes the cast, lifts the grade and gives the walker and camera back, even when the box throws', async () => {
+        const { ctx, stage, shapes, log } = wellContext({ still: false });
+        vi.mocked(ctx.say).mockRejectedValueOnce(new Error('box closed'));
+        await expect(playWell(ctx, { well: OLD_WELL_POINT })).rejects.toThrow('box closed');
+        expect(stage.destroyAll).toHaveBeenCalled();
+        expect(log.at(-1)).toBe('walker shown');
+        expect(log.indexOf('destroyAll')).toBeLessThan(log.indexOf('walker shown'));
+        expect(shapes.length).toBeGreaterThan(0);
+        for (const shape of shapes) expect(shape['destroy']).toHaveBeenCalled();
+        expect(ctx.restoreCamera).toHaveBeenCalled();
+    });
+
+    it("reads the frame's top off the live view when a pan the map's bounds stopped short shows more above", () => {
+        const camera = { width: 960, height: 540, zoom: 3 };
+        // On the well at zoom 3 the frame is 180 tall: its top 90 above the well.
+        expect(aboveFrameY(camera as never, OLD_WELL_POINT, 96)).toBe(OLD_WELL_POINT.y - 90 - offViewClearancePx([96]));
+        const clamped = { ...camera, worldView: { x: 0, y: OLD_WELL_POINT.y - 140, width: 320, height: 180 } };
+        expect(aboveFrameY(clamped as never, OLD_WELL_POINT, 96)).toBe(OLD_WELL_POINT.y - 140 - offViewClearancePx([96]));
+        // A sprite not drawn yet is cleared by the floor's width.
+        expect(aboveFrameY(camera as never, OLD_WELL_POINT)).toBe(OLD_WELL_POINT.y - 90 - offViewClearancePx());
+    });
+});
+
+/**
+ * The ground audit for A4-7d (`hub-cutscene-ground.spec.ts`'s "every staged
+ * cast is audited" reads this file's marker in `act4-square-cutscenes.ts`):
+ * the scene played on a real stage over both squares, from every arrival,
+ * with Ho-Oh's flight taken.
+ */
+describe('A4-7d "The well" holds its cast to the square', () => {
+    const flying = { reducedMotion: () => false };
+    const play = (ctx: Record<string, unknown>) => playWell(ctx as unknown as Act2SquareContext, { well: OLD_WELL_POINT });
+    const mark = (key: 'hero' | 'partner' | 'hover'): StagePoint => ({
+        x: OLD_WELL_POINT.x + WELL_STAGING[key].x,
+        y: OLD_WELL_POINT.y + WELL_STAGING[key].y,
+    });
+
+    for (const square of SQUARE_CASES) {
+        it(`${square.name}: the pair stand on their marks, ground the walker could reach, and Ho-Oh flies in and out over it`, async () => {
+            expect(await squareSceneFaults(square, play, flying)).toEqual([]);
+            const run = await playOnSquare(square, square.layout.descriptor.spawnDefault, play, flying);
+            expect(run.cast.map(actor => actor.species).sort()).toEqual(['Eevee', 'Ho-Oh', 'Pikachu']);
+            for (const [species, key] of [['Pikachu', 'hero'], ['Eevee', 'partner']] as const) {
+                const actor = run.cast.find(member => member.species === species)!;
+                expect(actor.footing).toBe('ground');
+                // On the mark itself: the stage did not have to move it to find ground.
+                expect(actor.spawn).toEqual(mark(key));
+                expect(onGround(squareGrid(square), actor.spawn)).toBe(true);
+                expect(actor.walks).toEqual([]);
+            }
+            const hooh = run.cast.find(member => member.species === 'Ho-Oh')!;
+            expect(hooh.footing).toBe('air');
+            expect(hooh.walks).toHaveLength(2);
+            const [arrive, leave] = hooh.walks;
+            expect(arrive.legs).toEqual([mark('hover')]);
+            expect(arrive.from.y).toBeLessThan(mark('hover').y);
+            expect(leave.from).toEqual(mark('hover'));
+            expect(leave.legs).toHaveLength(1);
+            expect(leave.legs[0].y).toBe(arrive.from.y);
+        });
+    }
+
+    for (const square of SQUARE_CASES) {
+        it(`${square.name}: under reduced motion nobody moves`, async () => {
+            const run = await playOnSquare(square, square.layout.descriptor.spawnDefault, play);
+            expect(run.cast.map(actor => actor.species).sort()).toEqual(['Eevee', 'Ho-Oh', 'Pikachu']);
+            expect(run.cast.flatMap(actor => actor.walks)).toEqual([]);
+            expect(run.cast.find(member => member.species === 'Ho-Oh')!.spawn).toEqual(mark('hover'));
         });
     }
 });
