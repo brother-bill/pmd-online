@@ -373,7 +373,16 @@ decide it. What it adds to the trade-off:
 The release version (`YYYY.MM.DD+<sha7>`, `guidelines/workflow/release-train.md`)
 is the **singularity** release commit's date and SHA. It is minted when a
 release merges to `main`, which is after the item's PR merged into `develop`.
-No author can know it when they write the row. So a hand-authored
+No author can know it when they write the row.
+
+> **Corrected 2026-11-21.** The release train and its release PR are gone
+> and `develop` is frozen (superseded 2026-09-29). Work merges to `main`, and a release is
+> a deploy: Build Site Images (`build-sites.yml`, `site=pmd-online`, from
+> `main` or `hotfix/*`) cuts the tag and its draft, and the version names
+> the singularity commit being **deployed**. The argument holds unchanged:
+> the version is minted after the item's PR merged, so no author can know
+> it. Read option (a)'s "bot commit on `develop`" below as a commit on
+> `main`, and "the train" as the deploy's cut. So a hand-authored
 `introducedIn` would be a guess, and guesses in a released-items list are
 worse than no list.
 
@@ -411,9 +420,10 @@ How (b) works:
 to list merged PRs. It can diff the two revisions of
 `item-manifest.generated.json` the same way and append a **New items**
 section to the draft GitHub Release (added ids by kind, their English name,
-and the event they belong to, if any). The owner still rewrites the draft
-for players (the train's rule), but no longer has to remember what was
-added. The generated block goes inside the draft's existing
+and the event they belong to, if any). The draft is still rewritten for
+players before Sites Deployed (`sites-deployed.yml`) publishes it after the
+rollout (corrected 2026-11-21: this said "the owner rewrites the draft, the
+train's rule"), but nobody has to remember what was added. The generated block goes inside the draft's existing
 `pmd-release:generated` hash, so an edited draft is still left alone.
 Optionally, and client-only, the in-game wiki's patch-notes page could show
 "new in this version" from `ITEM_MANIFEST` filtered by `introducedIn`. That
