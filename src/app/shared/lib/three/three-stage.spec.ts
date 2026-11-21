@@ -152,6 +152,43 @@ describe('ThreeStage — the frame loop', () => {
         }
     });
 
+    it('skips draw, render and the count on a frame not due, and the next drawn frame takes its seconds', () => {
+        const draw = vi.fn();
+        const due = [true, false, true];
+        const frameDue = vi.fn((_nowMs: number) => due.shift() ?? true);
+        const subject = stage({ draw, frameDue });
+        try {
+            subject.start();
+            callbacks[0]!(1016);
+            callbacks[1]!(1032);
+            // An early frame still asks for the next one.
+            expect(callbacks).toHaveLength(3);
+            callbacks[2]!(1048);
+            expect(frameDue.mock.calls.map(([now]) => now)).toEqual([1016, 1032, 1048]);
+            expect(draw.mock.calls.map(([dt, now]) => [dt, now])).toEqual([[0.016, 1016], [0.032, 1048]]);
+            expect(subject.gpu.render).toHaveBeenCalledTimes(2);
+            expect(subject.frameCount()).toBe(2);
+        } finally {
+            subject.dispose();
+        }
+    });
+
+    it('hands a throw from frameDue to onFrameError like one from draw', () => {
+        const failure = new Error('gate threw');
+        const onFrameError = vi.fn();
+        const draw = vi.fn();
+        const subject = stage({ draw, frameDue: () => { throw failure; }, onFrameError });
+        try {
+            subject.start();
+            expect(() => callbacks[0]!(1016)).not.toThrow();
+            expect(onFrameError).toHaveBeenCalledExactlyOnceWith(failure);
+            expect(draw).not.toHaveBeenCalled();
+            expect(callbacks).toHaveLength(1);
+        } finally {
+            subject.dispose();
+        }
+    });
+
     it('hands a throw to onFrameError once, counts no frame and asks for no further one', () => {
         const failure = new Error('frame threw');
         let fail = false;
@@ -185,7 +222,10 @@ describe('ThreeStage — the frame loop', () => {
 });
 
 describe('ThreeStage — benches', () => {
-    async function sample(check: (subject: HeadlessStage, next: (ms: number) => void) => Promise<void>) {
+    async function sample(
+        check: (subject: HeadlessStage, next: (ms: number) => void) => Promise<void>,
+        overrides: Partial<ThreeStageOptions> = {},
+    ) {
         vi.useFakeTimers();
         let now = 0;
         let callback: FrameRequestCallback | undefined;
@@ -195,7 +235,7 @@ describe('ThreeStage — benches', () => {
             return 1;
         });
         const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
-        const subject = stage();
+        const subject = stage(overrides);
         subject.resize(640, 360, 1);
         try {
             subject.start();
@@ -236,6 +276,16 @@ describe('ThreeStage — benches', () => {
             });
             expect(vi.getTimerCount()).toBe(0);
         });
+    });
+
+    it('counts only the frames that were due', async () => {
+        let tick = 0;
+        await sample(async (subject, next) => {
+            const done = subject.bench(400);
+            for (let i = 0; i < 4; i++) next(100);
+            expect(await done).toMatchObject({ frames: 2, fps: 5 });
+            expect(subject.frameCount()).toBe(2);
+        }, { frameDue: () => tick++ % 2 === 0 });
     });
 
     it('settles every open window with null on dispose, and a bench after it is null at once', async () => {
@@ -374,5 +424,13 @@ describe('ThreeStage — context loss and dispose', () => {
         expect(subject.gpu.renderLists.dispose).toHaveBeenCalledOnce();
         expect(subject.gpu.forceContextLoss).toHaveBeenCalledOnce();
         expect(subject.scene.children).toEqual([]);
+    });
+
+    it('disposes a headless renderer that carries no render lists', () => {
+        const bare: Partial<FakeRenderer> = fakeRenderer();
+        delete bare.renderLists;
+        const subject = new ThreeStage(document.createElement('canvas'), options({ createRenderer: () => bare as unknown as THREE.WebGLRenderer }));
+        expect(() => subject.dispose()).not.toThrow();
+        expect(bare.forceContextLoss).toHaveBeenCalledOnce();
     });
 });

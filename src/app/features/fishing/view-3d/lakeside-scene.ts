@@ -20,7 +20,7 @@ import type { LakePhase, TacklePose } from './lake-reel';
 import { aimBillboardRim, PmdBillboard, type BillboardView } from '../../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets, type PmdSpriteSheetsOptions } from '../../../shared/lib/three/pmd-sprite-sheets';
 import { orbitPosition } from '../../../shared/lib/three/orbit-placement';
-import { createStageRenderer, ThreeStage, webglGpuRenderer } from '../../../shared/lib/three/three-stage';
+import { ThreeStage, webglGpuRenderer } from '../../../shared/lib/three/three-stage';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../shared/lib/three/pmd-model-library';
 import { lakeLayout, lakeProps, landHeight } from './lake-layout';
 import { LakesideDressing, type LakeDressingCounts, type LakePlaceholders } from './lakeside-dressing';
@@ -192,17 +192,6 @@ function share(value: number): number {
     return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
 }
 
-/**
- * A spec's headless renderer (`createRenderer`), given the render lists the
- * stage frees on dispose, which a fake built for the lake's own renderer
- * never needed. A real renderer has them and is untouched.
- */
-function withRenderLists(renderer: THREE.WebGLRenderer): THREE.WebGLRenderer {
-    const lists = renderer as { renderLists?: Pick<THREE.WebGLRenderer['renderLists'], 'dispose'> };
-    lists.renderLists ??= { dispose: () => undefined };
-    return renderer;
-}
-
 /** What Settings → Video has the lake draw at: the store's row, and which preset it is (null for Custom). */
 export interface LakeGraphicsChoice {
     readonly settings: GraphicsSettings;
@@ -339,15 +328,8 @@ export class LakesideScene {
     private detail: LakeGraphics = lakeGraphics(this.settings, 'high');
     /** The caps beside it (`setLimits`). */
     private limits: GraphicsLimits;
+    /** The fps cap (Settings → Video's `fpsCap`): the stage's `frameDue`. */
     private readonly frameCap = new GraphicsFrameCap();
-    /**
-     * The fps cap said this animation frame is early: `draw` did nothing,
-     * and the render that follows it is skipped (`gateRender`), which leaves
-     * the last drawn frame on the canvas.
-     */
-    private frameSkipped = false;
-    /** The seconds of the frames the cap skipped, handed to the next one it draws. */
-    private skippedSec = 0;
     /**
      * The near scenery (doc 44 §13): the jetty, the shore, the bank and the
      * fisher's things, each its model once in and its procedural piece (or
@@ -427,14 +409,15 @@ export class LakesideScene {
         this.stage = new ThreeStage<LakeWater>(canvas, {
             camera: this.camera,
             draw: (dt, nowMs) => this.draw(dt, nowMs),
+            // A frame the cap says is early is neither drawn nor rendered; the next drawn one takes its seconds.
+            frameDue: nowMs => this.frameCap.due(nowMs),
             onFrameError: error => (options.onFrameError ? options.onFrameError(error) : options.onContextLost?.()),
             onContextLost: () => options.onContextLost?.(),
             // The camp's rule: the preset's render scale over the device's
             // ratio under the player's cap (Settings → Video).
             pixelRatio: dpr => graphicsPixelRatio(this.settings, dpr, this.limits.devicePixelRatioCap),
             quality: 'full',
-            createRenderer: next =>
-                this.gateRender(options.createRenderer ? withRenderLists(options.createRenderer(next)) : createStageRenderer(next)),
+            createRenderer: options.createRenderer,
         });
         // The context exists from here: a throw while the lake is built
         // would leave the view no scene to dispose, so free it first, and
@@ -831,32 +814,11 @@ export class LakesideScene {
     }
 
     /**
-     * The stage's renderer with the fps cap's gate on its `render`. The
-     * stage renders every animation frame it draws, so a frame the cap
-     * (`GraphicsFrameCap`, Settings → Video's `fpsCap`) says is early skips
-     * the render here, and the canvas keeps the last frame drawn.
+     * One drawn frame (the stage's `draw`, on a frame the fps cap let
+     * through): `dtSec` since the last drawn frame, clamped to 0.1 s,
+     * `nowMs` the RAF clock.
      */
-    private gateRender(renderer: THREE.WebGLRenderer): THREE.WebGLRenderer {
-        const render = renderer.render.bind(renderer);
-        renderer.render = (scene, camera) => {
-            if (!this.frameSkipped) render(scene, camera);
-        };
-        return renderer;
-    }
-
-    /**
-     * One animation frame (the stage's `draw`): `frameSec` clamped to 0.1 s,
-     * `nowMs` the RAF clock. A frame the fps cap says is early does nothing
-     * and is not rendered; the next one it draws takes its seconds.
-     */
-    private draw(frameSec: number, nowMs: number): void {
-        this.frameSkipped = !this.frameCap.due(nowMs);
-        if (this.frameSkipped) {
-            this.skippedSec += frameSec;
-            return;
-        }
-        const dtSec = Math.min(0.1, frameSec + this.skippedSec);
-        this.skippedSec = 0;
+    private draw(dtSec: number, nowMs: number): void {
         if (this.benchFrames && this.lastDrawMs !== null) this.benchFrames.push(nowMs - this.lastDrawMs);
         this.lastDrawMs = nowMs;
         const dtMs = dtSec * 1000;
