@@ -1461,9 +1461,11 @@ test('walks the 3D camp by real mouse clicks and faces a held right button', asy
         return { paced: api.camp3d.pace(fps) as boolean, door: api.plotBase().door as { x: number; y: number } };
     }, CAMP_PACE_FPS);
     expect(paced).toBe(true);
-    // On the path below the door, clear of the porch and the campfire (two cells right, three down).
-    const near = { x: door.x, y: door.y + 16 };
-    const far = { x: door.x, y: door.y + 48 };
+    // On the path below the door, clear of the porch and the campfire (two cells right, three down),
+    // and far enough down it that neither click lands in reach of a walk-up (the door, the campfire):
+    // a click there walks to the walk-up, not to the spot (measured 2026-11-21 at 16/48 and 40/72).
+    const near = { x: door.x, y: door.y + 56 };
+    const far = { x: door.x, y: door.y + 88 };
     expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y), near)).toBe(true);
     const groundOnScreen = async (point: { x: number; y: number }) => {
         await cameraSettled(page, 'camp3d');
