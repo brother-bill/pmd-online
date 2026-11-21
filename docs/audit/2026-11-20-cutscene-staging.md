@@ -65,7 +65,8 @@ with `src/`.
 ## The count
 
 Today, at `5ce282ae9` (reconciled 2026-11-21), with the tutorial coach's
-tips staged after it (row 7, the same day):
+tips (row 7) and the three story guests' joins (rows 13, 14 and 17) staged
+after it, the same day:
 
 | area | scenes | `dialogue-only` | `tint-only` | `backdrop` | `light` | `staged` |
 |---|---|---|---|---|---|---|
@@ -73,9 +74,9 @@ tips staged after it (row 7, the same day):
 | the districts | 10 | 0 | 0 | 2 | 3 | 5 |
 | home | 2 | 0 | 0 | 0 | 0 | 2 |
 | the beach | 3 | 0 | 0 | 0 | 1 | 2 |
-| dungeons, bespoke | 13 | 3 | 0 | 0 | 7 | 3 |
+| dungeons, bespoke | 13 | 0 | 0 | 0 | 10 | 3 |
 | Keeper scenes on a story beat | 44 | 3 | 0 | 0 | 36 | 5 |
-| **total** | **120** | **12** | **2** | **17** | **52** | **37** |
+| **total** | **120** | **9** | **2** | **17** | **55** | **37** |
 
 What moved: the square's three `dialogue-only` scenes (the walk to the gate,
 Two seats, the worst oath) and four `tint-only` ones (Charizard goes, the old
@@ -109,8 +110,8 @@ The 120 are every catalog scene a player meets on a story beat:
 - **Inside Pecharunt's row.** `act4.unbinding` and `act4.farewell` are catalog
   entries played inside Pecharunt's scene, so they are counted in its 81 lines.
 
-Fourteen scenes are `dialogue-only` or `tint-only` today (twenty-seven at the
-audit). Eleven of them are the town and dungeon scenes still unstaged in the
+Eleven scenes are `dialogue-only` or `tint-only` today (twenty-seven at the
+audit). Eight of them are the town and dungeon scenes still unstaged in the
 ranked list below. The other three are Keeper specs that `floor-encounter.ts`
 plays (the three mochi-bound), and they are covered with the Keeper family.
 The mouth and the Lost and Found were two more until they were staged on
@@ -128,7 +129,11 @@ column shows the old verdict struck through and today's after it. The tutorial
 coach (row 7) was staged after that reconciliation, on the same day: before
 each tip the Partner turns to what the tip is about, gives a glyph and the
 camera looks there and back (`light`). Of the original top twelve, only
-`act3.long-walk` (row 4) is still unstaged.
+`act3.long-walk` (row 4) is still unstaged. The three story guests' joins
+(rows 13, 14 and 17) were staged the same day too (`light`,
+`story-guest-staging.ts`): Chime is found by the camera and chimes, the
+Partner turns to it, and Jirachi sleeps through its joining and wakes with a
+sparkle at its first heal.
 
 - **The top three are town-wide crowd scenes** where almost nobody who speaks
   is on the map:
@@ -156,11 +161,11 @@ camera looks there and back (`light`). Of the original top twelve, only
 | 10 | `act3.grief-talk` | The grief talk | square | main (key) | 11 | 2 | ~~`tint-only`~~ `staged` | CS-6, done (#1612) |
 | 11 | `act4.hold-it` | Hold it for me | square | main (key) | 9 | 2 | ~~`tint-only`~~ `staged` | CS-7, done (#1616) |
 | 12 | `square.post-intro` | Pelipper's post station | district | main | 6 | 1 | ~~`dialogue-only`~~ `light` | CS-10, done (#1626) |
-| 13 | — (northern-range floor 1) | Chime comes along | dungeon | main | 5 | 2 | `dialogue-only` | — |
-| 14 | — (wish-cave floor 1) | Walk me home (Jirachi, day 7) | dungeon | main | 5 | 2 | `dialogue-only` | — |
+| 13 | — (northern-range floor 1) | Chime comes along | dungeon | main | 5 | 2 | ~~`dialogue-only`~~ `light` | staged 2026-11-21 (`story-guest-staging.ts`) |
+| 14 | — (wish-cave floor 1) | Walk me home (Jirachi, day 7) | dungeon | main | 5 | 2 | ~~`dialogue-only`~~ `light` | staged 2026-11-21 (`story-guest-staging.ts`) |
 | 15 | `act3.epilogue.charizard-letter` | Epilogue: Charizard's letter | square | main | 5 | 0 | `dialogue-only` | — |
 | 16 | `act3.epilogue.charter` | Epilogue: the OVERDUE charter | square | main | 5 | 2 | `dialogue-only` | — |
-| 17 | — (sky-tower floor 1) | Chime comes along again | dungeon | main | 4 | 3 | `dialogue-only` | — |
+| 17 | — (sky-tower floor 1) | Chime comes along again | dungeon | main | 4 | 3 | ~~`dialogue-only`~~ `light` | staged 2026-11-21 (`story-guest-staging.ts`) |
 | 18 | `act2.rascal-chase` | After Team Rascal | square | main | 3 | 1 | `dialogue-only` | — |
 | 19 | `act3.chime` | Up to the waystation | square | main | 3 | 1 | `dialogue-only` | — |
 | 20 | `epilogue.well` | The well | square | optional | 3 | 1 | `tint-only` | — |
@@ -284,9 +289,9 @@ These are not in the count, but they play close to it:
 | (buried-relic boss) | `dungeon/scenes/mew-encounter.ts:playMewIntro` | Mew's offer and its quiz (up to three questions), or a fight. | Buried Relic boss floor, first visit | main | 29 | 1 | walk-in; fade-white arrival; the hero faces up; then nothing through the vote and the quiz; floor passed or stripes | none | `light` | next |
 | `act1.lugia` | `dungeon/scenes/lugia-cutscene.ts:playLugiaIntro / playLugiaOutro` | Act 1 finale: Lugia over a gray sea. | Surrounded Sea boss floor, first visit | main | 12 | 2 | music cut; full gray wash; walk-in; camera pan up; Lugia placed; light column; "Farther Away"; two "♪"; "!" and a turn; roar; "Defy Legends"; stripes; outro flash and the wash heals over 3s | none | `staged` | — |
 | — | `dungeon/scenes/boss-cutscene.ts:playBossIntro / playBossOutro` | Every guardian without its own scene; raids and the pit. | Any boss floor without a scene | optional | 19 | 2 | walk-in; flash; "!"; the hero looks left, right, up; guardian placed; roar; stripes; outro chest and the hero's walk to it | none | `light` | — |
-| — (northern-range floor 1) | `dungeon/scenes/story-guests.ts (CHIME_GUEST, dungeon.scene.ts)` | Chime joins as a guest ally. | Northern Range floor 1, solo, Latios due | main | 5 | 2 | Chime spawned as a real ally; join lines 700ms later | none | `dialogue-only` | — |
-| — (sky-tower floor 1) | `dungeon/scenes/story-guests.ts (CHIME_SKY_TOWER_GUEST)` | Chime's second guest run. | Sky Tower floor 1, solo, Rayquaza due | main | 4 | 3 | as above | none | `dialogue-only` | — |
-| — (wish-cave floor 1) | `dungeon/scenes/story-guests.ts (JIRACHI_GUEST)` | Jirachi walks home with the team and heals once a floor. | Wish Cave floor 1, solo, day 7 due | main | 5 | 2 | Jirachi spawned as an ally; the heal is HP and a log line, no wake/sleep animation | none | `dialogue-only` | — |
+| — (northern-range floor 1) | `dungeon/scenes/story-guests.ts (CHIME_GUEST, dungeon.scene.ts)` | Chime joins as a guest ally. | Northern Range floor 1, solo, Latios due | main | 5 | 2 | Chime spawned as a real ally; join lines 700ms later, staged (2026-11-21, `story-guest-staging.ts`): the camera pans to Chime, "♪" over it, the Partner turns to it with "!", and Chime turns to the hero on its last line; a cut under Reduce motion | none | ~~`dialogue-only`~~ `light` | — |
+| — (sky-tower floor 1) | `dungeon/scenes/story-guests.ts (CHIME_SKY_TOWER_GUEST)` | Chime's second guest run. | Sky Tower floor 1, solo, Rayquaza due | main | 4 | 3 | as above, and the hero turns to Chime to answer | none | ~~`dialogue-only`~~ `light` | — |
+| — (wish-cave floor 1) | `dungeon/scenes/story-guests.ts (JIRACHI_GUEST)` | Jirachi walks home with the team and heals once a floor. | Wish Cave floor 1, solo, day 7 due | main | 5 | 2 | Jirachi spawned as an ally; the camera pans to it and it plays Sleep (Idle where the sheet has none) before its first line and after its "Zzz…"; the Partner turns to it. The heal is HP and a log line, and the first one plays Wake and a gold sparkle before its line (2026-11-21, `story-guest-staging.ts`) | none | ~~`dialogue-only`~~ `light` | — |
 
 ## The Keeper family
 
@@ -572,7 +577,9 @@ Others found on the way:
   the camera does not move.
 - **Jirachi as a guest** (`dungeon/scenes/story-guests.ts:19-21`): the comment
   says "a sleepy guest that wakes once a floor to heal". The heal is HP and a
-  log line, with no sleep or wake.
+  log line, with no sleep or wake. Since 2026-11-21 it sleeps through its
+  joining and the first heal wakes it with a sparkle; later heals are still
+  HP and a log line.
 - **The mochi-bound** (`dungeon/scenes/keeper-scenes.act3.ts:490`): the comment
   says "a faint chain, a fight, a heal, home". There is no chain and no heal
   effect.

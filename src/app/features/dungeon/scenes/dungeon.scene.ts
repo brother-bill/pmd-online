@@ -268,7 +268,8 @@ import {
 import { canTarget, DarknessLayer } from '../lib/visibility';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { StoryDirectorService } from '../../story/services/story-director.service';
-import { STORY_GUESTS, storyGuestFor, type StoryGuestDef } from './story-guests';
+import { STORY_GUESTS, storyGuestFor, storyGuestLoadAnimations, type StoryGuestBeat, type StoryGuestDef } from './story-guests';
+import { playStoryGuestBeats, type StoryGuestStage } from './story-guest-staging';
 import type { DueStoryBeat } from '../../story/lib/story-director';
 import type { StoryMomentKind } from '../../story/lib/campaign';
 import { StoryScript } from '../../story/lib/story-script';
@@ -10862,8 +10863,9 @@ export class DungeonScene extends BaseScene {
             carry?.stats.level ??
             Math.max(1, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) - guest.levelsUnder);
         const moves = carry ? [...carry.moves] : await getDefaultMoveset(guest.species, level);
+        // Its moves' set and every one-shot its scenes play (`storyGuestAnimations`).
         const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, guest.species, {
-            animations: animationsForMoves(moves),
+            animations: storyGuestLoadAnimations(guest, moves),
         });
         if (!manager || !this.entityGrid) return;
         const stats = carry
@@ -10921,10 +10923,9 @@ export class DungeonScene extends BaseScene {
         }
         if (this.storyGuestHealed.has(guest.id)) return;
         this.storyGuestHealed.add(guest.id);
-        const line = support.firstLine;
         this.time.delayedCall(700, () => {
             if (!this.scene.isActive()) return;
-            void this.sayStoryGuestLines(guest, [{ who: 'guest', ...line }]).catch(
+            void this.sayStoryGuestLines(guest, support.firstHeal).catch(
                 this.crashReports.reportRejection('dungeon/story-guest'),
             );
         });
@@ -10934,22 +10935,61 @@ export class DungeonScene extends BaseScene {
         return this.sayStoryGuestLines(guest, guest.joinLines);
     }
 
-    private async sayStoryGuestLines(guest: StoryGuestDef, joinLines: StoryGuestDef['joinLines']): Promise<void> {
+    /**
+     * A guest scene (`story-guest-staging.ts`): its lines in story boxes, and
+     * the directions between them on the live floor. It stops once the
+     * floor it began on is gone.
+     */
+    private async sayStoryGuestLines(guest: StoryGuestDef, beats: readonly StoryGuestBeat[]): Promise<void> {
         const script = await this.buildDungeonStoryScript();
         const speaker = script.as({ species: guest.species, dexNo: guest.dexNo, name: guest.name });
-        const lines = joinLines.map(line =>
-            line.who === 'guest'
-                ? speaker(line.key, line.emotion)
-                : line.who === 'partner'
-                  ? script.partner(line.key, line.emotion)
-                  : script.hero(line.key, line.emotion),
-        );
-        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
-            data: { lines },
-            disableClose: true,
-            ...STORY_DIALOG_BACKDROP,
+        const player = this.player;
+        const floor = this.dungeonTurnStore.floorNumber();
+        const live = () => this.scene.isActive() && this.player === player && this.dungeonTurnStore.floorNumber() === floor;
+        if (!live()) return;
+        const held = this.cutsceneActive;
+        await playStoryGuestBeats(beats, {
+            stage: this.storyGuestStage(guest),
+            live,
+            holdInput: on => {
+                this.cutsceneActive = on || held;
+            },
+            say: async joinLines => {
+                const lines = joinLines.map(line =>
+                    line.who === 'guest'
+                        ? speaker(line.key, line.emotion)
+                        : line.who === 'partner'
+                          ? script.partner(line.key, line.emotion)
+                          : script.hero(line.key, line.emotion),
+                );
+                const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
+                    data: { lines },
+                    disableClose: true,
+                    ...STORY_DIALOG_BACKDROP,
+                });
+                await firstValueFrom(ref.closed);
+            },
         });
-        await firstValueFrom(ref.closed);
+    }
+
+    /** The live floor as a guest scene stages it: the floor encounters' stage, the guest's own body, and a sparkle. */
+    private storyGuestStage(guest: StoryGuestDef): StoryGuestStage | null {
+        const stage = this.floorEncounterStage();
+        if (!stage) return null;
+        const sparkles = new CutsceneDirector(this);
+        return {
+            hero: () => stage.hero(),
+            partner: () => stage.partner(),
+            guest: () => {
+                const ally = this.entityGrid?.getAllAllies().find(a => a.id === guest.id && a.stats.hp > 0) as EnemyEntity | undefined;
+                return ally && typeof ally.cinematicTarget === 'function' ? liveEntityBody(ally) : null;
+            },
+            director: stage.director,
+            camera: () => stage.camera(),
+            reducedMotion: () => stage.reducedMotion(),
+            reframe: () => stage.reframe(),
+            sparkle: at => sparkles.sparkle(at),
+        };
     }
 
     /**
@@ -11742,9 +11782,15 @@ export class DungeonScene extends BaseScene {
         };
     }
 
-    /** The local Partner on this floor, as the floor encounter stages it: the first ally that is not a teammate's ghost. */
+    /**
+     * The local Partner on this floor, as the floor encounter stages it: the
+     * first ally that is neither a teammate's ghost nor a story guest (a
+     * guest's scene names it `guest`, and it may outlast a fainted Partner).
+     */
     private floorEncounterPartner(): EnemyEntity | null {
-        const ally = this.entityGrid?.getAllAllies().find(a => !a.isRemotePeer) as EnemyEntity | undefined;
+        const ally = this.entityGrid
+            ?.getAllAllies()
+            .find(a => !a.isRemotePeer && !STORY_GUESTS.some(guest => guest.id === a.id)) as EnemyEntity | undefined;
         return ally && typeof ally.cinematicTarget === 'function' ? ally : null;
     }
 

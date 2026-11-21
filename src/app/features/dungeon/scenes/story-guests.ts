@@ -1,3 +1,5 @@
+import { DUNGEON_ACTOR_ANIMATIONS, animationsForMoves } from '../../../shared/config/sprite-animation-sets';
+import type { KeeperActorId, KeeperStagingDirection } from './floor-staging';
 import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes.act2';
 
 /**
@@ -19,7 +21,36 @@ import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes
  * Sky Tower (doc 68 §2.5) is Chime's second guest expedition, and Wish Cave
  * on day 7 of the Week is Jirachi's walk home: a sleepy guest that wakes
  * once a floor to heal the team (doc 68 §2.6 A2-4c).
+ *
+ * Its lines are staged (the cutscene staging audit's rows 13, 14 and 17):
+ * between them run the runner's staging directions, with `guest` as an
+ * actor id beside `hero` and `partner`, played by `story-guest-staging.ts`
+ * through the floor encounters' one executor (`floor-staging.ts`). The
+ * guest is a live ally on a live floor, so nothing walks there: not the
+ * guest, not the hero, not the Partner.
  */
+
+/** One line a guest scene says: the guest, the Partner or the hero. */
+export interface StoryGuestLine {
+    who: 'guest' | 'partner' | 'hero';
+    key: string;
+    emotion?: string;
+}
+
+/**
+ * A direction a guest scene plays: the runner's staging ones (never a
+ * `{ walk }`, see above), and `{ sparkle }`, a ring of gold sparkles off a
+ * body (`CutsceneDirector.sparkle`).
+ */
+export type StoryGuestDirection = Exclude<KeeperStagingDirection, { walk: KeeperActorId }> | { sparkle: KeeperActorId };
+
+/** A guest scene, in the order it plays: lines and directions. */
+export type StoryGuestBeat = StoryGuestLine | StoryGuestDirection;
+
+export function isStoryGuestLine(entry: StoryGuestBeat): entry is StoryGuestLine {
+    return 'key' in entry;
+}
+
 export interface StoryGuestDef {
     /** Entity id; the carry map keys on it. */
     id: string;
@@ -32,18 +63,21 @@ export interface StoryGuestDef {
     beat: string;
     /** Set once it has joined, so later scenes can say so. */
     flag: string;
-    /** Its lines on joining, said on floor 1. */
-    joinLines: readonly { who: 'guest' | 'partner' | 'hero'; key: string; emotion?: string }[];
+    /**
+     * Its scene on joining, played on floor 1: its lines, with staging
+     * directions between them. Consecutive lines share one box.
+     */
+    joinLines: readonly StoryGuestBeat[];
     /** Levels under the floor curve (escorts take 2; a guest fights, so less). */
     levelsUnder: number;
     /**
      * What it does besides fighting. `heal-per-floor`: on every floor after
      * the first, while it is still with the team, it wakes and heals the
      * party to full (each healed member logs `dungeon.log.combat.recovered`),
-     * and the first time it does, says
-     * `firstLine`.
+     * and the first time it does, plays `firstHeal` (its line, and the
+     * directions around it).
      */
-    support?: { kind: 'heal-per-floor'; firstLine: { key: string; emotion?: string } };
+    support?: { kind: 'heal-per-floor'; firstHeal: readonly StoryGuestBeat[] };
 }
 
 export const CHIME_GUEST: StoryGuestDef = {
@@ -55,9 +89,14 @@ export const CHIME_GUEST: StoryGuestDef = {
     beat: 'act2.latios',
     flag: CHIME_NORTHERN_RANGE_FLAG,
     joinLines: [
+        { pan: 'guest' },
+        { emote: 'guest', glyph: '♪' },
         { who: 'guest', key: 'story.act2.chime.northern.join.1', emotion: 'Happy' },
+        { face: 'partner', to: 'guest' },
+        { emote: 'partner', glyph: '!' },
         { who: 'partner', key: 'story.act2.chime.northern.join.2', emotion: 'Surprised' },
         { who: 'guest', key: 'story.act2.chime.northern.join.3' },
+        { face: 'guest', to: 'hero' },
         { who: 'guest', key: 'story.act2.chime.northern.join.4', emotion: 'Happy' },
         { who: 'partner', key: 'story.act2.chime.northern.join.5', emotion: 'Happy' },
     ],
@@ -74,9 +113,15 @@ export const CHIME_SKY_TOWER_GUEST: StoryGuestDef = {
     beat: 'act2.rayquaza',
     flag: CHIME_SKY_TOWER_FLAG,
     joinLines: [
+        { pan: 'guest' },
+        { emote: 'guest', glyph: '♪' },
         { who: 'guest', key: 'story.act2.chime.sky.join.1', emotion: 'Happy' },
+        { face: 'partner', to: 'guest' },
+        { emote: 'partner', glyph: '!' },
         { who: 'partner', key: 'story.act2.chime.sky.join.2', emotion: 'Happy' },
+        { face: 'guest', to: 'hero' },
         { who: 'guest', key: 'story.act2.chime.sky.join.3' },
+        { face: 'hero', to: 'guest' },
         { who: 'hero', key: 'story.act2.chime.sky.join.4' },
     ],
     levelsUnder: 1,
@@ -84,6 +129,9 @@ export const CHIME_SKY_TOWER_GUEST: StoryGuestDef = {
 
 /** Jirachi's walk home (doc 68 A2-4c): day 7 of the Week, Wish Cave. */
 export const JIRACHI_WISH_CAVE_FLAG = 'act2.jirachi-guest.wish-cave';
+
+/** Jirachi dozing: its Sleep, or at rest where the sheet has none. */
+const JIRACHI_SLEEP: StoryGuestDirection = { anim: 'guest', name: 'Sleep', fallback: 'Idle' };
 
 export const JIRACHI_GUEST: StoryGuestDef = {
     id: 'story-guest-jirachi',
@@ -93,16 +141,25 @@ export const JIRACHI_GUEST: StoryGuestDef = {
     dungeonId: 'wish-cave',
     beat: 'act2.jirachi-day-7',
     flag: JIRACHI_WISH_CAVE_FLAG,
+    // Asleep as it joins ("Fwaah…"), and asleep again on its "Zzz…".
     joinLines: [
+        { pan: 'guest' },
+        JIRACHI_SLEEP,
         { who: 'guest', key: 'story.act2.jirachi.day7.join.1' },
+        { face: 'partner', to: 'guest' },
         { who: 'partner', key: 'story.act2.jirachi.day7.join.2', emotion: 'Sad' },
         { who: 'guest', key: 'story.act2.jirachi.day7.join.3', emotion: 'Happy' },
         { who: 'guest', key: 'story.act2.jirachi.day7.join.4' },
+        JIRACHI_SLEEP,
     ],
     levelsUnder: 2,
     support: {
         kind: 'heal-per-floor',
-        firstLine: { key: 'story.act2.jirachi.day7.heal', emotion: 'Happy' },
+        firstHeal: [
+            { anim: 'guest', name: 'Wake' },
+            { sparkle: 'guest' },
+            { who: 'guest', key: 'story.act2.jirachi.day7.heal', emotion: 'Happy' },
+        ],
     },
 };
 
@@ -130,4 +187,30 @@ export function storyGuestFor(input: {
     if (!guest || !input.beatDue(guest.beat)) return null;
     if (input.carried(guest.id)) return { guest, mode: 'carry' };
     return input.floor === 1 ? { guest, mode: 'join' } : null;
+}
+
+/** Every scene a guest plays: its join and, for a healer, its first heal. */
+export function storyGuestBeats(guest: StoryGuestDef): readonly StoryGuestBeat[] {
+    return [...guest.joinLines, ...(guest.support?.firstHeal ?? [])];
+}
+
+/** Every one-shot a guest's scenes play on it (each `{ anim: 'guest' }` name and fallback), sorted. */
+export function storyGuestAnimations(guest: StoryGuestDef): readonly string[] {
+    const names = new Set<string>();
+    for (const entry of storyGuestBeats(guest)) {
+        if (isStoryGuestLine(entry) || !('anim' in entry) || entry.anim !== 'guest') continue;
+        names.add(entry.name);
+        if (entry.fallback) names.add(entry.fallback);
+    }
+    return [...names].sort();
+}
+
+/**
+ * What the guest loads with: a combatant's set for its moves, and every
+ * one-shot its scenes play, so a staged Sleep or Wake never loads a sheet
+ * whole (and a carried guest, whose first heal plays on a later floor,
+ * loads them there too).
+ */
+export function storyGuestLoadAnimations(guest: StoryGuestDef, moves: readonly string[]): readonly string[] {
+    return animationsForMoves(moves, [...DUNGEON_ACTOR_ANIMATIONS, ...storyGuestAnimations(guest)]);
 }

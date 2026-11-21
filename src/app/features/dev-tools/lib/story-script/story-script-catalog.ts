@@ -37,6 +37,7 @@ import type {
     KeeperStagingDirection,
 } from '../../../dungeon/scenes/keeper-scene';
 import { isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
+import { isFaceLead } from '../../../dungeon/scenes/floor-staging';
 import {
     ACT1_KEEPER_SCENES,
     ENTEI_FIRST,
@@ -80,7 +81,14 @@ import {
     UXIE_REVISIT,
     ACT2_KEEPER_SCENES,
 } from '../../../dungeon/scenes/keeper-scenes.act2';
-import { CHIME_GUEST, CHIME_SKY_TOWER_GUEST, JIRACHI_GUEST, type StoryGuestDef } from '../../../dungeon/scenes/story-guests';
+import {
+    CHIME_GUEST,
+    CHIME_SKY_TOWER_GUEST,
+    isStoryGuestLine,
+    JIRACHI_GUEST,
+    type StoryGuestBeat,
+    type StoryGuestDef,
+} from '../../../dungeon/scenes/story-guests';
 import { ACT2_SHORE_CAST, ACT2_SHORE_LINES } from '../../../town/scenes/hub-world/act2-shore-cutscenes';
 import { ACT2_WELL_LINES, WELL_REPLY_CHOICE } from '../../../town/scenes/hub-world/act2-well-cutscene';
 import {
@@ -367,12 +375,13 @@ function keeperOffsetWords(to: { x: number; y: number }, keeper: string): string
 
 /** A staging direction (`KeeperStagingDirection`) as the stage direction a reader sees. */
 function keeperStaging(spec: KeeperSceneSpec, entry: KeeperStagingDirection, keeper: string): string {
-    const who = (id: KeeperActorId) => keeperActorName(spec, id, keeper);
-    if ('walk' in entry) return `${who(entry.walk)} walks to ${keeperOffsetWords(entry.to, keeper)}.`;
-    if ('face' in entry) {
-        const lead = entry.to === 'hero' || entry.to === 'partner' || entry.to === 'keeper';
-        return `${who(entry.face)} turns ${lead ? `to ${who(entry.to)}` : entry.to}.`;
-    }
+    return stagingWords(entry, id => keeperActorName(spec, id, keeper));
+}
+
+/** A staging direction in words, each body named by `who` (`who('keeper')` is what a walk's offset is from). */
+function stagingWords(entry: KeeperStagingDirection, who: (id: KeeperActorId) => string): string {
+    if ('walk' in entry) return `${who(entry.walk)} walks to ${keeperOffsetWords(entry.to, who('keeper'))}.`;
+    if ('face' in entry) return `${who(entry.face)} turns ${isFaceLead(entry.to) ? `to ${who(entry.to)}` : entry.to}.`;
     if ('emote' in entry) return `${who(entry.emote)}: ${entry.glyph}`;
     if ('pan' in entry) return `The camera pans to ${who(entry.pan)}.`;
     if ('shake' in entry) return entry.shake === 'heavy' ? 'The ground shakes hard.' : 'The ground shakes.';
@@ -1231,9 +1240,24 @@ const L_HEIST = ACT2_SQUARE_LINES.heist;
 const L_OFFER = ACT2_SQUARE_LINES.offer;
 const L_CAFE = ACT2_CAFE_LINES;
 
-/** A story guest's join lines (`story-guests.ts`), as the reader shows them. */
-function guestLines(guest: StoryGuestDef): ScriptLine[] {
-    return guest.joinLines.map(line => ({ speaker: line.who === 'guest' ? guest.name : line.who, key: line.key }));
+/**
+ * A story guest's scene (`story-guests.ts`; its join lines unless `beats`
+ * says otherwise), as the reader shows it: the lines, and each direction
+ * between them as a stage direction, named the way `keeperBlock` names a
+ * Keeper scene's.
+ */
+function guestLines(guest: StoryGuestDef, beats: readonly StoryGuestBeat[] = guest.joinLines): ScriptEntry[] {
+    const who = (id: KeeperActorId): string => {
+        if (id === 'guest') return guest.name;
+        if (id === 'hero') return 'The hero';
+        if (id === 'partner') return 'The Partner';
+        return id;
+    };
+    return beats.map(entry => {
+        if (isStoryGuestLine(entry)) return { speaker: entry.who === 'guest' ? guest.name : entry.who, key: entry.key };
+        if ('sparkle' in entry) return stage(`Gold sparkles burst off ${who(entry.sparkle)}.`);
+        return stage(stagingWords(entry, who));
+    });
 }
 const L_WEATHERS = ACT2_SHORE_LINES.weathers;
 const L_CLASH = ACT2_SHORE_LINES.clash;
@@ -1519,7 +1543,7 @@ const ACT2: ScriptSection = {
             entries: [
                 ...guestLines(JIRACHI_GUEST),
                 stage('Each floor after the first: Jirachi wakes and heals the team. The first time:'),
-                { speaker: JIRACHI_GUEST.name, key: JIRACHI_GUEST.support!.firstLine.key },
+                ...guestLines(JIRACHI_GUEST, JIRACHI_GUEST.support?.firstHeal ?? []),
             ],
         },
         { id: 'act2-jirachi-day-7', title: "Jirachi's bed (Jirachi, day 7)", where: 'Wish Cave boss floor, the day after day 6 and after Sky Tower (A2-4c, key scene). No fight.', beatId: 'act2.jirachi-day-7', dungeonId: 'wish-cave', entries: keeperSceneEntries(JIRACHI_WISH_CAVE, 'Jirachi') },
