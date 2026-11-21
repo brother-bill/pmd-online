@@ -18,7 +18,7 @@ and Add friend.
 | `shell/phaser-game/phaser-game.component.{ts,html}` | Mounts `<app-player-card>` beside the wheels |
 | `public/i18n/en.json`, `i18n/translation-state.json` | `story.player-card.*` (en only), state reconciled |
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Focus goes in only for a key or pad opening.** The seam did not say how
   a card was opened, and `InputDeviceService` reads a mouse as `keyboard`, so
@@ -41,7 +41,7 @@ and Add friend.
   muted, or the map shuts down.
 - **A ghost off camera keeps the card where it was last drawn** (this
   opening's last anchor), rather than dropping it into flow. With no anchor
-  at all yet it sits centred in the viewport.
+  at all yet it sits centered in the viewport.
 - **The level** is the presence's, else the server's `leaderLevel`; the
   records list never repeats it. Records: dungeons cleared, Pokémon
   registered, joined (month and year).
