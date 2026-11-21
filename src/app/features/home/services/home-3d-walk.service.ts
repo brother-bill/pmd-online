@@ -77,6 +77,8 @@ export class Home3dWalkService extends FullViewHost {
      * player walking the camp in 3D walks into the room in 3D, whatever an
      * older press stored for the room (owner 2026-11-04: "it switches from
      * 3d to 2d"); a press of the toggle in here is a new choice, and wins.
+     * The editor opens in this view too (`HomeEditorComponent`), so walk
+     * mode and Decorate never disagree about which one the room is in.
      */
     readonly renderer = computed(() => this.visitRenderer() ?? this.preference.renderer());
 
@@ -154,6 +156,16 @@ export class Home3dWalkService extends FullViewHost {
      */
     retry(): void {
         this.recover();
+    }
+
+    /**
+     * The editor's own toggle stored a choice (its "3D view", or the docked
+     * surface's "2D view"): like J here, a press in the room is a new
+     * choice and wins over the one carried in through the door, so walk
+     * mode after the editor and the next editor both follow it.
+     */
+    chose(): void {
+        this.visitRenderer.set(null);
     }
 
     /** The walk chip's "2D view": an explicit choice, so it is stored. */

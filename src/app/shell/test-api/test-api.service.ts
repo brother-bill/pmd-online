@@ -2401,7 +2401,13 @@ export class TestApiService implements TestApiHookSink {
                     // Walk mode is a separate full-view owner from the editor.
                     // Its disposal restores Phaser's render callback; wake()
                     // alone only restarts the frame clock, not that callback.
-                    await this.home3dWalk.leaveRoom();
+                    // The reset ENDS the visit: a renderer an earlier test
+                    // carried in through the camp's 3D door must not open the
+                    // next test's room in 3D over the 2D chosen above
+                    // (decorate-entry after camp-3d-default, 2026-11-21). A
+                    // 3D failure's session hold is that test's too.
+                    await this.home3dWalk.leaveRoom(true);
+                    this.home3dWalk.retry();
                     // The camp's view too: 2D was chosen above, so this waits
                     // for its renderer to dispose and wake Phaser.
                     await this.camp3dWalk.close();

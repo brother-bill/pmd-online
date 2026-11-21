@@ -21,7 +21,6 @@ import { HomePieceToolbarService } from '../../services/home-piece-toolbar.servi
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../services/home-3d-capability';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
-import { HomeRendererPreferenceService } from '../../services/home-renderer-preference.service';
 import { HomeEditorControlsHintService } from '../../services/home-editor-controls-hint.service';
 import type { CatalogueRow } from '../../services/home-editor.store';
 import type { FurnitureSetProgress } from '../../lib/furniture-sets';
@@ -1349,7 +1348,6 @@ export class HomeEditorComponent {
     protected readonly home3d = inject(Home3dOverlayService);
     /** The piece toolbar (#4474): docked, Enter and A open it, and the pad drives it while it is up. */
     private readonly toolbar = inject(HomePieceToolbarService);
-    private readonly rendererPreference = inject(HomeRendererPreferenceService);
     /** Holds the room's 3D off for the session after a failure (`Home3dWalkService.held`). */
     private readonly roomWalk3d = inject(Home3dWalkService);
     private readonly home3dDevice = inject(HOME_3D_DEVICE);
@@ -1781,7 +1779,10 @@ export class HomeEditorComponent {
         // The wanted view (ticket #1583): 3D for a player who has never
         // chosen (owner playtest 2026-10-07) and for one who left it in 3D,
         // on a device that can. A device that cannot stays in 2D with the
-        // reason beside the toggle; a stored 2D stays 2D. `open()`, not
+        // reason beside the toggle; a stored 2D stays 2D, unless this visit
+        // carried 3D in through the camp's door: the editor opens in the
+        // view the room is in (`Home3dWalkService.renderer`), never the
+        // other one (decorate-entry e2e, 2026-11-21). `open()`, not
         // `show3d()`: the default is not a choice, so nothing is stored.
         // The 3D chunk is fetched by the overlay this mounts, so never
         // before the editor opens. After a 3D failure this session the
@@ -1791,7 +1792,7 @@ export class HomeEditorComponent {
             const view = this.view3d();
             untracked(() => {
                 if (this.docked()) return;
-                if (view && view.block === null && this.rendererPreference.renderer() === '3d' && !this.home3d.isOpen()
+                if (view && view.block === null && this.roomWalk3d.renderer() === '3d' && !this.home3d.isOpen()
                     && !this.roomWalk3d.held()) {
                     void this.home3d.open();
                 }
@@ -2095,6 +2096,7 @@ export class HomeEditorComponent {
         // Docked, this button is the pressed half: it leads back to 2D. From
         // 2D it is the player asking for 3D, which lifts a failure's hold.
         if (!this.docked()) this.roomWalk3d.retry();
+        this.roomWalk3d.chose();
         void (this.docked() ? this.home3d.show2d() : this.home3d.show3d());
         return true;
     }

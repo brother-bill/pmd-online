@@ -371,6 +371,7 @@ export class Home3dOverlayComponent {
 
     /** Back to the 2D room, remembered for next time. The view wakes Phaser on its way out. */
     protected to2d(): Promise<void> {
+        this.walk.chose();
         return this.home3d.show2d();
     }
 

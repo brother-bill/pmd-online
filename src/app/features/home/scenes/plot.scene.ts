@@ -6335,7 +6335,13 @@ export class PlotScene extends DistrictScene {
         this.unavailableNotice = undefined;
         unavailableNotice?.close();
         this.stagingGeneration++;
-        if (this.roomScene) void this.home3dWalk.leaveRoom();
+        // A room left any way but its door (a warp, a run, a summons, the
+        // test reset) ends the visit too: the choice carried in through the
+        // camp's door goes with it, or the NEXT visit opened in 3D against a
+        // stored 2D, and J and Decorate then disagreed with what was on
+        // screen (decorate-entry e2e, 2026-11-21). Only the camp's door
+        // starts a room scene, and it carries afresh.
+        if (this.roomScene) void this.home3dWalk.leaveRoom(true);
         // Phaser may shut this scene down after the next one attached its
         // own source (the camp entering a slot's view): that one stays.
         if ((!this.roomScene || this.detachCamp3d) && !this.camp3dWalk.holdsOther(this.camp3dSource)) {
