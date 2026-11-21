@@ -19,12 +19,26 @@
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   W=1920 H=1080 DPR=1 DOOR=landing STATES=open,log,log-closed,cast \
- *     HOURS=+12 QUALITY=Full TOUCH=mobile \
+ *     HOURS=+12 PRESET=low BENCH_MS=5000 TOUCH=mobile \
  *     node scripts/probe-pond-overlay.cjs http://localhost:4201 /tmp/pond
  *
  * HOURS shifts the page's clock (the lake's sky follows New York time);
- * QUALITY presses that quality button in the lake's Controls; TOUCH is
- * `1` (a touchscreen laptop) or `mobile`. Not a spec: nothing is asserted.
+ * TOUCH is `1` (a touchscreen laptop) or `mobile`. Not a spec: nothing is
+ * asserted.
+ *
+ * PRESET is the Settings → Video choice the lake opens at: `auto`, `low`,
+ * `medium`, `high` or `ultra`. It is written to `localStorage['pmd:graphics']`
+ * as `{ v: 1, mode }` before every page load, so `GraphicsSettingsService`
+ * restores it at boot (the caps stay at their defaults). It replaces the old
+ * QUALITY, which pressed the lake's own Full/Light buttons; those are gone,
+ * and the lake reads the Settings → Video store now (`lakeGraphics`).
+ *
+ * BENCH_MS, once the lake has drawn, prints `__pmdTestApi.lakeside.bench(ms)`
+ * (frames, fps, p50/p95/worst frame ms, buffer, draw calls, triangles) and
+ * `lakeside.graphics()` (the mode, the preset, and what the scene draws).
+ * A Low/High comparison is two runs, `PRESET=low` then `PRESET=high`, with
+ * `STATES=open` if the shots are not wanted. Run it on a real GPU, outside a
+ * fleet job: on SwiftShader every preset measures the software rasterizer.
  *
  * What it found on 2026-11-20 (job 6476), headless Chromium on SwiftShader:
  * nothing over the lake in any of those states, at 1280x720, 1280x800 touch,
@@ -52,6 +66,12 @@ const OUT = process.argv[3] || '/tmp/pond';
 const W = Number(process.env.W || 1280);
 const H = Number(process.env.H || 720);
 const STATES = (process.env.STATES || 'open,log,log-closed,cast').split(',');
+const PRESETS = ['auto', 'low', 'medium', 'high', 'ultra'];
+const PRESET = process.env.PRESET;
+const BENCH_MS = process.env.BENCH_MS ? Number(process.env.BENCH_MS) : null;
+if (process.env.QUALITY) throw new Error('QUALITY is gone (the lake has no Full/Light buttons now); use PRESET=low|high');
+if (PRESET && !PRESETS.includes(PRESET)) throw new Error(`PRESET must be one of ${PRESETS.join(', ')}; got ${PRESET}`);
+if (BENCH_MS !== null && !(BENCH_MS > 0)) throw new Error(`BENCH_MS must be a positive number of ms; got ${process.env.BENCH_MS}`);
 const BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat-intro'];
 
 /** Runs in the page: what is rendered over a big share of the viewport. */
@@ -121,6 +141,11 @@ function edges(file, barPx) {
                 };
             }, Number(process.env.HOURS) * 3_600_000);
         }
+        if (PRESET) {
+            await page.addInitScript(mode => {
+                localStorage.setItem('pmd:graphics', JSON.stringify({ v: 1, mode }));
+            }, PRESET);
+        }
         await auto.bootToHub(page, { beats: BEATS });
         if (process.env.DOOR === 'landing') {
             await auto.enterSouth(page);
@@ -139,11 +164,16 @@ function edges(file, barPx) {
         await page.waitForSelector('app-lakeside-view canvas, .lake-unavailable', { timeout: 60_000 });
         const frame = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
         await page.waitForTimeout(2000); // a command: let the lake draw (and Auto bench) before the first shot
-        if (process.env.QUALITY) {
-            await page.getByRole('button', { name: /^controls$/i }).click();
-            await page.getByRole('button', { name: new RegExp(`^${process.env.QUALITY}`, 'i') }).click();
-            await page.getByRole('button', { name: /^close$/i }).first().click();
-            await frame();
+        if (BENCH_MS !== null) {
+            const result = await page.evaluate(async ms => {
+                const lake = window.__pmdTestApi.lakeside;
+                if (!lake) return null;
+                return { graphics: lake.graphics(), bench: await lake.bench(ms) };
+            }, BENCH_MS);
+            if (!result) throw new Error('no __pmdTestApi.lakeside: the lake is not up (see .lake-unavailable)');
+            console.log(`\n== bench ${BENCH_MS}ms (PRESET=${PRESET ?? 'unset'})`);
+            console.log('graphics:', JSON.stringify(result.graphics));
+            console.log('bench:', JSON.stringify(result.bench));
         }
         const barPx = await page.evaluate(() => Math.round(document.querySelector('app-pond-overlay .bar').getBoundingClientRect().bottom));
         for (const state of STATES) {
