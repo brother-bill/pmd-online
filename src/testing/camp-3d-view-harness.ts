@@ -66,6 +66,10 @@ export class FakeCamp3dScene {
     }));
     /** Where a plot px lands on the canvas: x as is, y lifted by 100 px a world unit. */
     readonly plotToCanvas = vi.fn((px: number, py: number, lift: number) => ({ x: px + 0.4, y: py - lift * 100 }));
+    /** The walk's click (`Camp3dScene.walkPick`): the client point itself as plot px, nothing hit. */
+    readonly walkPick = vi.fn((_rect: Home3dViewRect, x: number, y: number): { point: { x: number; y: number }; piece: string | null } | null => ({ point: { x, y }, piece: null }));
+    /** The held right button's ground (`Camp3dScene.groundAt`): the client point itself as plot px. */
+    readonly groundAt = vi.fn((_rect: Home3dViewRect, x: number, y: number): { x: number; y: number } | null => ({ x, y }));
     timeOfDay = 'golden';
     timeBlend: CampTimeBlend = { day: 0, golden: 1, night: 0 };
     currentGraphics: GraphicsSettings = graphicsPreset('high');
@@ -243,6 +247,8 @@ export interface Camp3dViewRig {
     readonly reportCameraYaw: ReturnType<typeof vi.fn>;
     /** `Camp3dWalkService.tap`: a tap or click on the canvas, handed to the plot (doc 77 §6, W2). */
     readonly tap: ReturnType<typeof vi.fn>;
+    /** `Camp3dWalkService.face`: the held right button's ground point, handed to the plot. */
+    readonly face: ReturnType<typeof vi.fn>;
     readonly game: {
         canvas: HTMLCanvasElement;
         loop: { callback: (time: number, delta: number) => void; sleep: ReturnType<typeof vi.fn>; wake: ReturnType<typeof vi.fn> };
@@ -301,6 +307,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     const reportCameraYaw = vi.fn((az: number) => { cameraYaw = az; });
     const inputYaw = () => cameraYaw;
     const tap = vi.fn();
+    const face = vi.fn();
     const ownStep = vi.fn();
     const game = {
         canvas: document.createElement('canvas'),
@@ -341,7 +348,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: HomeEditorStore, useValue: editor },
             { provide: HomePieceToolbarService, useValue: toolbar },
             { provide: Home3dOverlayService, useValue: { sceneLot } },
-            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame, reportCameraYaw, inputYaw, tap } },
+            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame, reportCameraYaw, inputYaw, tap, face } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
@@ -377,6 +384,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         holdFirstFrame,
         reportCameraYaw,
         tap,
+        face,
         attach,
         reported,
         game,

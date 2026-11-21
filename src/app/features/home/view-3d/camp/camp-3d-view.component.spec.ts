@@ -433,8 +433,20 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             canvas.dispatchEvent(pointer('pointerup', 1, 'touch', 100));
             canvas.dispatchEvent(pointer('pointerdown', 2, 'mouse', 40));
             canvas.dispatchEvent(pointer('pointerup', 2, 'mouse', 40));
-            expect(rig.tap).toHaveBeenCalledTimes(2);
+            // Each with what it landed on (`Camp3dScene.walkPick`), for the plot to walk to.
+            expect(rig.tap.mock.calls).toEqual([[{ point: { x: 100, y: 100 }, piece: null }], [{ point: { x: 40, y: 100 }, piece: null }]]);
             expect(camera.goal).toEqual(from);
+            // The held right button hands the ground under it to the plot, and is no tap.
+            const right = (type: string) => {
+                const event = new MouseEvent(type, { bubbles: true, clientX: 70, clientY: 90, button: 2, buttons: type === 'pointerup' ? 0 : 2 });
+                Object.defineProperty(event, 'pointerId', { value: 3 });
+                Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+                return event;
+            };
+            canvas.dispatchEvent(right('pointerdown'));
+            canvas.dispatchEvent(right('pointerup'));
+            expect(rig.face).toHaveBeenCalledExactlyOnceWith({ x: 70, y: 90 });
+            expect(rig.tap).toHaveBeenCalledTimes(2);
         });
 
         it('a pinch is not a tap, and nothing is while a dialog is up', async () => {
