@@ -90,6 +90,21 @@ describe('Home3dWalkService', () => {
         expect(walk.renderer()).toBe('2d');
     });
 
+    it("drops the door's carry when the editor's own toggle stores a choice: a press in the room wins, as J's does", () => {
+        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
+        const { walk, preference, flush } = setup();
+        walk.carryThroughDoor('3d');
+        walk.enterRoom();
+        flush();
+        expect(walk.renderer()).toBe('3d');
+        // The docked surface's "2D view": `chose()`, then the stored 2D.
+        walk.chose();
+        preference.setRenderer('2d');
+        flush();
+        expect(walk.renderer()).toBe('2d');
+        expect(walk.isOpen()).toBe(false);
+    });
+
     it('never mounts the yard pane', () => {
         const { walk, room, sceneRoom, flush } = setup();
         room.set({ id: 'yard', w: 8, h: 6, placed: [] });

@@ -1831,6 +1831,29 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         expect(ui.home3d.isOpen()).toBe(true);
     });
 
+    it('opens in the view the room is in: 3D when this visit carried it through the camp door over a stored 2D, until its own toggle chooses (decorate-entry e2e, 2026-11-21)', async () => {
+        const ui = await setup3d({ stored: '2d' });
+        expect(ui.home3d.isOpen(), 'a stored 2D, nothing carried').toBe(false);
+        ui.store.close();
+        ui.fixture.detectChanges();
+        const walk = TestBed.inject(Home3dWalkService);
+        walk.carryThroughDoor('3d');
+        walk.enterRoom();
+        await ui.store.openEditor();
+        ui.fixture.detectChanges();
+        TestBed.tick();
+        expect(ui.home3d.isOpen(), 'walking the room in 3D, Decorate opens in 3D').toBe(true);
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY), 'the walk in stored nothing').toBe('2d');
+        // The docked surface's toggle is a choice made in the room: it wins
+        // over the carry, so walk mode after the editor and the next editor follow it.
+        ui.fixture.componentRef.setInput('docked', true);
+        ui.fixture.detectChanges();
+        expect(ui.fixture.componentInstance['toggle3d']()).toBe(true);
+        await ui.home3d.close();
+        expect(walk.renderer()).toBe('2d');
+        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+    });
+
     it('reopens in 3D for a player who left it in 3D — on a device that can', async () => {
         const remembered = await setup3d({ stored: '3d' });
         expect(remembered.home3d.isOpen()).toBe(true);

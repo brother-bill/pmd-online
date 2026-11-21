@@ -339,6 +339,30 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         }
     });
 
+    it('a room shut down any way but its door ends the visit, so a renderer carried in through the camp door does not outlive it (decorate-entry e2e, 2026-11-21)', () => {
+        // A warp, a run or the test reset shuts the room down without
+        // `leaveInterior`: the next visit, through a 2D camp's door, opened
+        // in 3D over a stored 2D, and J and Decorate disagreed with it.
+        const base = vi.spyOn(DistrictScene.prototype as unknown as { onShutdown(): void }, 'onShutdown')
+            .mockImplementation(() => undefined);
+        const leaveRoom = vi.fn(async (_endVisit?: boolean) => undefined);
+        const subject = {
+            ...WALK_HELPERS,
+            roomScene: true, stagingGeneration: 1, structureLoad: 0, suspendOutdoorLighting: vi.fn(),
+            editor: { leaveHouse: vi.fn(), setBlockedGround: vi.fn(), setHouseDoor: vi.fn() },
+            home3dWalk: { leaveRoom, isOpen: () => false },
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
+        };
+        try {
+            try {
+                staging.onShutdown.call(subject);
+            } catch { /* the rest of the teardown has nothing to tear down here */ }
+            expect(leaveRoom).toHaveBeenCalledExactlyOnceWith(true);
+        } finally {
+            base.mockRestore();
+        }
+    });
+
     it('invalidates visit identity even when shutdown teardown fails', () => {
         const base = vi.spyOn(DistrictScene.prototype as unknown as { onShutdown(): void }, 'onShutdown')
             .mockImplementation(() => undefined);

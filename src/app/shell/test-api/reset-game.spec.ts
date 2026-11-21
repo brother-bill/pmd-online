@@ -103,7 +103,7 @@ function setup() {
         pond: { close: vi.fn(async () => { loop.wake(); }) },
         fishing: { autoReelForTest: vi.fn() },
         home3dOverlay: { close: vi.fn(async () => {}), setForced: vi.fn() },
-        home3dWalk: { leaveRoom: vi.fn(async () => {}) },
+        home3dWalk: { leaveRoom: vi.fn(async () => {}), retry: vi.fn() },
         bindings: { reset: vi.fn() }, serverClock: { unpin: vi.fn() }, chat: { resetSession: vi.fn() },
         chatter: { hush: vi.fn((on: boolean) => order.push(`hush ${on}`)) },
         session: { unstageWorld: vi.fn(() => order.push('unstage world')), unstageParty: vi.fn(() => order.push('unstage party')) },
@@ -372,19 +372,27 @@ describe('installed resetGame lifecycle', () => {
             inside: signal(true),
             lost: signal(false),
             interrupted: signal(false),
+            visitRenderer: signal<'2d' | '3d' | null>('3d'),
+            pendingCarry: null,
             recover: Home3dWalkService.prototype['recover'],
         }) as unknown as Home3dWalkService;
-        const leaveRoom = vi.fn(() => Home3dWalkService.prototype.leaveRoom.call(walk));
-        Object.assign(h.service, { home3dWalk: { leaveRoom } });
+        const leaveRoom = vi.fn((endVisit?: boolean) => Home3dWalkService.prototype.leaveRoom.call(walk, endVisit));
+        const retry = vi.fn();
+        Object.assign(h.service, { home3dWalk: { leaveRoom, retry } });
         const reset = h.reset();
         await vi.advanceTimersByTimeAsync(2000);
-        expect(leaveRoom).toHaveBeenCalledOnce();
+        // The reset ENDS the visit: a renderer an earlier test carried in
+        // through the camp's 3D door is gone (decorate-entry, 2026-11-21),
+        // and so is a 3D failure's session hold.
+        expect(leaveRoom).toHaveBeenCalledExactlyOnceWith(true);
+        expect((walk as unknown as { visitRenderer: () => unknown }).visitRenderer()).toBeNull();
         expect(view.isOpen()).toBe(false);
         expect(h.save.resetSave).not.toHaveBeenCalled();
         expect(h.order).not.toContain('sleep');
         expect(h.hub.debugLifecycleTasks).toContain('create');
         detach();
         await drain(); await reset;
+        expect(retry).toHaveBeenCalledOnce();
         expect(h.order.indexOf('old-walk-write')).toBeLessThan(h.order.indexOf('wipe'));
     });
 
