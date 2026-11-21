@@ -393,6 +393,27 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
         expect(h.card.openedBy()).toBe('key');
     });
 
+    it('Team → Your card in the Tab menu moves focus in, whatever clicked the row', () => {
+        const h = withWalker();
+        expect(h.call('openOwnCardFromMenu')).toBe(true);
+        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1' });
+        // A key opening: the menu that had focus just closed, so the card takes it.
+        expect(h.card.openedBy()).toBe('key');
+    });
+
+    it('an open card hides the walk-up prompt, which comes back when it closes', () => {
+        const h = withWalker({ stations: [{ key: 'npc:keeper', x: START.x, y: START.y + 10 }] });
+        h.call('updatePrompt');
+        expect(h.scene.interactPrompt.visible).toBe(true);
+        h.call('openOwnCardFromMenu');
+        h.call('updatePrompt');
+        expect(h.scene.interactPrompt.visible).toBe(false);
+        expect(h.scene.nearestTarget).toBe('npc:keeper');
+        h.card.close();
+        h.call('updatePrompt');
+        expect(h.scene.interactPrompt.visible).toBe(true);
+    });
+
     it('[E] in reach of something uses that, never your card', () => {
         const h = withWalker({ stations: [{ key: 'npc:keeper', x: START.x, y: START.y + 10 }] });
         h.call('updatePrompt');

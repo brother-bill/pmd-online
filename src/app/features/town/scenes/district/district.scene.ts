@@ -879,7 +879,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // Team → Your card in the Tab menu, on a map whose walker opens it.
             this.releaseOwnCardOpener?.();
             this.releaseOwnCardOpener = this.ownCardEnabled()
-                ? this.hubMenu.setOwnCardOpener(() => this.openOwnCard('key'))
+                ? this.hubMenu.setOwnCardOpener(() => this.openOwnCardFromMenu())
                 : undefined;
 
             if (this.debugMarkers) this.setupClickLogger();
@@ -2167,7 +2167,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             exit ? [...targets, exit] : targets,
         );
         this.nearestTarget = nearest?.key ?? null;
-        if (nearest) {
+        // A player card up hides the prompt: it would draw under the card's
+        // text (owner 2026-11-20, '[E] Milotic' behind the card). What is in
+        // reach is still worked out, so it comes back the frame the card goes.
+        if (nearest && !this.playerCard.isOpen()) {
             this.promptAnchor = nearest.onPlayer ? null : { x: nearest.x, y: nearest.y };
             this.interactPrompt.setText(this.interactionPrompt(this.walkUpLabel(nearest.key))).setVisible(true);
         } else {
@@ -2738,6 +2741,17 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.peerCard = { opening, peerId: target.peerId, own: { rosterId: leader.id } };
         this.publishPeerCardAnchor();
         return true;
+    }
+
+    /**
+     * Team → Your card in the Tab menu. Always a `key` opening, whatever
+     * device pressed the row (a mouse click included): the menu that held
+     * focus has just closed, so focus has to move into the card or it is
+     * left nowhere. Only a click or tap on a walker in the world is a
+     * `pointer` opening, which leaves focus with the game.
+     */
+    private openOwnCardFromMenu(): boolean {
+        return this.openOwnCard('key');
     }
 
     /** The peer a click at `at` opens the card of, or null (cards off here, or no ghost there). */
