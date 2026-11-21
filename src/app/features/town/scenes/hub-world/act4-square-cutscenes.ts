@@ -1,3 +1,4 @@
+import type Phaser from 'phaser';
 import type { ActCompleteData } from '../../../story/ui/dialog/act-complete-dialog/act-complete-dialog.component';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { BOSS_ENDING_BGM } from '../../../../shared/config/music-registry';
@@ -5,6 +6,7 @@ import { castLines, lightScene, sceneLine, type HeldBlack, type SceneCastMember,
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { offViewClearancePx } from '../../../../shared/lib/cutscene-stage/off-view';
 import { spriteVariantFor, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
@@ -17,6 +19,7 @@ import { JIRACHI_STAGE_CLEARS } from './jirachi-week-cutscene';
 
 // stage-audit: features/town/scenes/hub-world/act4-walk-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/act4-stone-hill-cutscene.spec.ts
+// stage-audit: features/town/scenes/hub-world/square-old-well.spec.ts
 
 /**
  * Act 4's square scenes, Movements 0 to 2 (doc 71 §3 to §5):
@@ -50,7 +53,9 @@ import { JIRACHI_STAGE_CLEARS } from './jirachi-week-cutscene';
  *   the act card (`ACT4_COMPLETE_CARD`).
  * - The epilogue (A4-7a to A4-7d): Nib's name (over the guild hall
  *   painting), the post (`chime-post`), Evensong (over the Partner's town at
- *   dusk), and Ho-Oh at the well at dusk.
+ *   dusk), and Ho-Oh at the well at dusk. Staged on the square: the pair
+ *   before the well, Ho-Oh flying in over the cracked bell and off the top
+ *   of the frame again (`playWell`).
  *
  * Every painting is on the CDN (`story-backdrops.ts`); plain black shows only
  * while one fails to load.
@@ -1039,20 +1044,136 @@ export async function playEvensong(ctx: Act4SquareContext, opts: { lantern: Blan
 }
 
 /**
+ * A4-7d's marks, from the well handed to the scene (`OLD_WELL_POINT`, map
+ * px; a sprite's position, whose feet are 16px below it).
+ *
+ * The pair stand on the cobbles in front of the well, below its art (the
+ * art's foot is 26px under its centre) so the feet sort draws them over its
+ * ring, on both squares' ground (`square-old-well.spec.ts`). Ho-Oh hovers
+ * over the cracked bell (`CRACKED_BELL_HANG`), its feet just above it.
+ * `fromDx` and `toDx` are where it comes in and leaves, sideways from the
+ * hover: the row is above the camera's frame, read when it flies.
+ */
+export const WELL_STAGING = {
+    hero: { x: -12, y: 30 },
+    partner: { x: 12, y: 30 },
+    hover: { x: CRACKED_BELL_HANG.dx, y: CRACKED_BELL_HANG.dy - 30 },
+    fromDx: 48,
+    toDx: -64,
+    /** Ho-Oh's flight speed, px a second: a wing beat faster than a walk. */
+    flightPxPerSec: 120,
+} as const;
+
+/** A mark from `WELL_STAGING` on the well handed to the scene. */
+function wellStagingMark(well: StagePoint, key: 'hero' | 'partner' | 'hover'): StagePoint {
+    return { x: well.x + WELL_STAGING[key].x, y: well.y + WELL_STAGING[key].y };
+}
+
+/**
+ * What A4-7d asks of its cast (`CutsceneStage.ensureLoaded`): Ho-Oh flies
+ * (Walk, in the air) and hovers (Idle); the pair only stand and look (Idle).
+ */
+export function act4WellAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return declareAnimations([
+        { species: ACT4_SQUARE_CAST.hooh.species, animations: CUTSCENE_WALK_ANIMATIONS },
+        { species: script.cast.hero.species, animations: SPRITE_STILL_ANIMATIONS },
+        { species: script.cast.partner.species, animations: SPRITE_STILL_ANIMATIONS },
+    ]);
+}
+
+/**
+ * The row above the camera's frame once it is on `center`, for a sprite this
+ * tall, world px. The frame's top is the higher of where the camera shows
+ * now and where a pan to `center` puts it (a pan the map's bounds stop short
+ * shows more above, never less), and the row is past it by the whole drawn
+ * height plus the off-view margin (`offViewClearancePx`), so no part pokes in.
+ */
+export function aboveFrameY(camera: Phaser.Cameras.Scene2D.Camera, center: StagePoint, spriteHeightPx?: number): number {
+    const zoom = camera.zoom > 0 ? camera.zoom : 1;
+    const centered = center.y - camera.height / zoom / 2;
+    const shown = (camera.worldView as Phaser.Geom.Rectangle | undefined)?.y;
+    const top = typeof shown === 'number' && Number.isFinite(shown) ? Math.min(shown, centered) : centered;
+    return top - offViewClearancePx(spriteHeightPx === undefined ? [] : [spriteHeightPx]);
+}
+
+/**
  * A4-7d: Ho-Oh at the Old Well, once, at dusk. Only called when the cracked
- * bell hangs there. The camera pans to the well (`opts.well`: the scene
- * passes `OLD_WELL_POINT`), where the bell hangs on its post.
+ * bell hangs there. The dusk grade comes up and the camera pans to the well
+ * (`opts.well`: the scene passes `OLD_WELL_POINT`), where the bell hangs on
+ * its post. The walker hides; the hero and the Partner stand on the cobbles
+ * in front of the well, facing it (`WELL_STAGING`). Ho-Oh flies in from
+ * above the frame to hover over the bell, looking down at it for the open
+ * line, turns to the pair for its own, sparkles the bell, and flies off the
+ * top of the frame; the close line is said over the bell alone, and the
+ * grade lifts. Under reduced motion Ho-Oh is set over the bell and is gone
+ * from it at once, with no flight. A Ho-Oh with no sprite is left out; the
+ * lines still play.
  */
 export async function playWell(ctx: Act2SquareContext, opts: { well: StagePoint }): Promise<void> {
+    const { stage, director, script } = ctx;
     const say = linesFor(ctx);
     const L = ACT4_SQUARE_LINES.well;
-    const light = lightScene(ctx.scene, 'dusk', { reducedMotion: ctx.reducedMotion() });
+    const S = WELL_STAGING;
+    const still = ctx.reducedMotion();
+    const camera = ctx.scene.cameras.main;
+    const hover = wellStagingMark(opts.well, 'hover');
+    const bell = { x: opts.well.x + CRACKED_BELL_HANG.dx, y: opts.well.y + CRACKED_BELL_HANG.dy };
+    const light = lightScene(ctx.scene, 'dusk', { reducedMotion: still });
     try {
-        await ctx.director.panTo(opts.well, ctx.reducedMotion() ? 0 : 700);
+        await stage.ensureLoaded(act4WellAnimations(script));
+        const [hero, partner] = await Promise.all([
+            stage.spawn(script.cast.hero.species, wellStagingMark(opts.well, 'hero'), {
+                facing: 'up',
+                depth: 40,
+                variant: spriteVariantFor(script.cast.hero),
+            }),
+            stage.spawn(script.cast.partner.species, wellStagingMark(opts.well, 'partner'), {
+                facing: 'up',
+                depth: 40,
+                variant: spriteVariantFor(script.cast.partner),
+            }),
+        ]);
+        if (hero) ctx.setPlayerVisible(false);
+        await director.panTo(opts.well, still ? 0 : 700);
+
+        // Ho-Oh, down from above the frame to hover over the bell.
+        const hooh = await stage.spawn(ACT4_SQUARE_CAST.hooh.species, still ? hover : { x: hover.x + S.fromDx, y: aboveFrameY(camera, opts.well) }, {
+            facing: 'down',
+            depth: 42,
+            footing: 'air',
+            walkSpeed: S.flightPxPerSec,
+        });
+        if (hooh && !still) {
+            // Re-read the row for the body it drew: a tall sprite starts higher.
+            hooh.placeAt({ x: hover.x + S.fromDx, y: aboveFrameY(camera, opts.well, hooh.sprite.displayHeight) });
+            await hooh.walkTo(hover);
+        }
+        // It looks at the bell.
+        hooh?.face('down');
         await ctx.say(say(L.open));
+
+        // To the pair for its line.
+        const pair = [hero, partner].filter((actor): actor is StageActor => actor !== null);
+        if (hooh && pair.length > 0) {
+            hooh.faceToward({
+                x: pair.reduce((sum, actor) => sum + actor.position.x, 0) / pair.length,
+                y: pair.reduce((sum, actor) => sum + actor.position.y, 0) / pair.length,
+            });
+        }
         await ctx.say(say(L.hooh));
+
+        if (hooh) {
+            // The bell, sparkling under it; then home, off the top.
+            await director.sparkle({ ...bell, displayHeight: 12 }, 6, 14, 520);
+            hooh.face('up');
+            if (!still) await hooh.walkTo({ x: hover.x + S.toDx, y: aboveFrameY(camera, opts.well, hooh.sprite.displayHeight) });
+            stage.remove(hooh);
+        }
+        // The bell, which never rings.
         await ctx.say(say(L.close));
     } finally {
+        stage.destroyAll();
+        ctx.setPlayerVisible(true);
         light.destroy();
         ctx.restoreCamera();
     }

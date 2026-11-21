@@ -3407,6 +3407,7 @@ export class HubWorldScene extends DistrictScene {
                     say: lines => this.sayStory(lines),
                     waypoint: (name, dx, dy) => this.storyWaypoint(name, dx, dy),
                     npcAt: key => this.stationNpcAt(key),
+                    stationAt: key => this.stationAt(key),
                     playerSprite: this.player.sprite,
                     reducedMotion: () => this.effectiveReducedMotion(),
                     setPlayerVisible: v => this.setPlayerVisible(v),

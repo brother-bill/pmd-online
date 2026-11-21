@@ -23,12 +23,19 @@ describe('itemTileFit', () => {
         expect(fit).toEqual({ cols: 2, width: 197, height: ITEM_TILE_HEIGHT, rows: 4 });
     });
 
-    it('never makes more columns than items', () => {
+    /**
+     * Operator, 2026-11-21: storage with one pile drew one tile across the
+     * whole dialog beside the shop's columns. The columns are the box's,
+     * never the list's, so a tile is the same width in every list.
+     */
+    it('lays out the same columns and tile width however few items there are', () => {
         const wide = { width: 600, height: 210 };
-        expect(itemTileFit(wide, 2)?.cols).toBe(2);
-        expect(itemTileFit(wide, 1)?.cols).toBe(1);
-        // A lone item is one wide tile, not a narrow one beside empty slots.
-        expect(itemTileFit(wide, 1)?.width).toBe(599);
+        const full = itemTileFit(wide, 40);
+        expect(full?.cols).toBe(4);
+        for (const count of [1, 2, 3, 4]) {
+            expect(itemTileFit(wide, count)).toEqual(full);
+        }
+        expect(itemTileFit(wide, 1)?.width).toBe(146);
     });
 
     it('never makes more columns than the icon grid slices a row into', () => {
