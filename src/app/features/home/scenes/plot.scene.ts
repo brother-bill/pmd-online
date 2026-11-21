@@ -231,6 +231,7 @@ import { FriendPlotsService } from '../services/friend-plots.service';
 import type { FriendLotView, FriendPlotsRead } from '../services/friend-plots.service';
 import { plotEditTarget } from '../lib/plot-edit-gate';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
+import { houseDoor, type HouseDoor } from '../lib/decorate-entry';
 import type { FriendPlot, FriendPlotsResponse } from '@singularity/pmd-contracts';
 import { FriendPlotSignDialogComponent } from '../ui/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import type {
@@ -598,6 +599,14 @@ export class PlotScene extends DistrictScene {
     private yardSet?: YardSet;
     /** Redraws the yard when an editor commit — or a visit — changes it. */
     private yardWatcher?: EffectRef;
+    /** Publishes the yard's Decorate door (`publishYardDoor`) as the visit and the tier change. */
+    private yardDoorWatcher?: EffectRef;
+    /**
+     * This room was walked into by the yard's Decorate (`decorateFromYard`):
+     * the editor opens on the Yard once the room stands. Read from this
+     * visit's scene data, so it can never outlive the one walk.
+     */
+    private decorateOnArrival = false;
     /** The blob under a standing prop; null until (and unless) the art lands. */
     private shadowArt: ShadowArt | null = null;
     /**
@@ -1558,6 +1567,8 @@ export class PlotScene extends DistrictScene {
             await this.refreshYard(stage);
             if (!this.stillStaging(stage)) return;
             this.watchYard();
+            // The yard's Decorate, now that the walker is the player's.
+            this.watchYardDoor();
             // The camp's 3D view (ticket #3303): on a pilot camp only, and
             // only now that the walker, the yard and the sign are standing.
             this.attachCamp3d();
@@ -1684,6 +1695,95 @@ export class PlotScene extends DistrictScene {
         // or the yard pane's facade), before the lighting's postupdate.
         this.houseVisuals?.listen(this.events);
         this.stagingSettled = true;
+        this.decorateIfWalkedIn();
+    }
+
+    /**
+     * Walked in by the yard's Decorate (`decorateFromYard`): open on the
+     * Yard, the press the player would otherwise make again on arriving.
+     * Once per walk in, and only through a door that opens (a frozen lot or
+     * a tent never armed it, but a door can change on the way).
+     */
+    private decorateIfWalkedIn(): void {
+        if (!this.roomScene || !this.decorateOnArrival) return;
+        this.decorateOnArrival = false;
+        if (!this.editor.insideHouse()) return;
+        void this.editor.openOnYard().catch(this.crashReports.reportRejection('PlotScene.openOnYard'));
+    }
+
+    protected override onInit(data?: object): void {
+        super.onInit(data);
+        this.decorateOnArrival = this.roomScene && (data as { decorate?: unknown } | undefined)?.decorate === 'yard';
+    }
+
+    // ─── the Decorate entry (decorate-entry.ts) ───
+
+    /**
+     * The door this room publishes: my own house (a tent's is blocked), my
+     * own deed's lot (frozen without "May decorate"), or none — a visit, a
+     * show home, another player's lot. `edit` is a lot's gate just re-read
+     * from a live host (`watchPlotPermission`); otherwise the one the view
+     * was entered with.
+     */
+    private roomDoor(edit?: PlotEditTarget | null): HouseDoor | null {
+        if (!this.interiorOpen) return null;
+        const lot = this.lotView();
+        return houseDoor({
+            place: 'room',
+            visiting: this.visits.readOnly(),
+            lot: lot ? { edit: edit !== undefined ? edit : lot.edit } : null,
+            hasRooms: !!this.viewRoom(),
+            preview: this.mapPreview.active(),
+        });
+    }
+
+    /**
+     * Keep the yard's Decorate door in step with the visit (somebody else's
+     * camp has none) and the tier (a tent's is blocked), for as long as the
+     * camp is up.
+     */
+    private watchYardDoor(): void {
+        this.yardDoorWatcher?.destroy();
+        this.yardDoorWatcher = this.sceneEffect(() => {
+            this.visits.readOnly();
+            this.editor.rooms();
+            this.mapPreview.active();
+            untracked(() => this.publishYardDoor());
+        });
+    }
+
+    /**
+     * The yard's door, unless this camp is on its way into the house: a room
+     * the walk-in already reached owns the door then, and a re-publish from
+     * here (an editor load changes `rooms`) would shut it under the player.
+     */
+    private publishYardDoor(): void {
+        if (this.roomScene || this.departing || !this.scene.isActive()) return;
+        const door = houseDoor({
+            place: 'yard',
+            visiting: this.visits.readOnly(),
+            lot: null,
+            hasRooms: this.editor.rooms().length > 0,
+            preview: this.mapPreview.active(),
+        });
+        this.editor.setHouseDoor(door, this, () => void this.decorateFromYard().catch(this.crashReports.reportRejection('PlotScene.decorateFromYard')));
+    }
+
+    /**
+     * The yard's Decorate, pressed: through the house's door, as the walk-up
+     * would, and the room opens the editor on the Yard (`decorateOnArrival`).
+     * The editor has always decorated the yard from inside the house (doc 77
+     * §2.1); this only stops the player having to find the door first.
+     * Nothing happens while the walker is not the player's (a line, a
+     * dialog, a visit in flight), as with the walk-up.
+     */
+    private async decorateFromYard(): Promise<void> {
+        if (this.roomScene || this.dialogBusy || this.departing || this.visitBusy || this.isUiCaptured()) return;
+        if (!this.player?.sprite || this.player.inputLocked) return;
+        this.friendPlots.lot.set(null);
+        await this.enterInterior({ decorate: true });
+        // Called off and still here: the yard's door stands again.
+        if (this.scene.isActive() && !this.departing) this.publishYardDoor();
     }
 
     /**
@@ -3283,6 +3383,8 @@ export class PlotScene extends DistrictScene {
         }
         switch (key) {
             case 'door':
+                // The house's own door: no slot's view rides along (`enterLot`).
+                this.friendPlots.lot.set(null);
                 void this.enterInterior();
                 return true;
             case 'sign':
@@ -3587,6 +3689,10 @@ export class PlotScene extends DistrictScene {
         });
         // Through the sign, not the house: the house's door stays shut.
         await this.enterInterior({ door: false });
+        // Still standing here, not on the way out (a handoff that failed, a
+        // walk called off): the slot's view goes with it, or the house's
+        // own door would lead into the show home next, with no Decorate.
+        if (this.scene.isActive() && !this.departing && !this.roomScene) this.friendPlots.lot.set(null);
     }
 
     /** The camp on screen as a slot's 3D view borrows it (`lot-camp-view.ts`). */
@@ -3639,7 +3745,7 @@ export class PlotScene extends DistrictScene {
                 if (!live || !this.lotView()) return;
                 const edit = this.plotEditGate(lot.slot, live);
                 this.editor.setPlotTarget(edit);
-                this.editor.setInsideHouse(!!edit?.mayDecorate, this);
+                this.editor.setHouseDoor(this.roomDoor(edit), this);
             });
         });
     }
@@ -4417,7 +4523,7 @@ export class PlotScene extends DistrictScene {
         return this.interiorOpen && !!this.houseSet;
     }
 
-    private async enterInterior({ door: throughDoor = true }: { door?: boolean } = {}): Promise<void> {
+    private async enterInterior({ door: throughDoor = true, decorate = false }: { door?: boolean; decorate?: boolean } = {}): Promise<void> {
         if (this.roomScene || this.departing || !this.player?.sprite) return;
         this.departing = true;
         this.player.inputLocked = true;
@@ -4462,7 +4568,9 @@ export class PlotScene extends DistrictScene {
             await this.handoffInterior(
                 () => this.fadeOut(BALANCE.homeRoomFadeMs),
                 () => { this.restaging = true; },
-                () => this.transitionToLazy(Scenes.HomeRoom),
+                // The yard's Decorate (`decorateFromYard`) rides in the scene
+                // data, so it belongs to this one walk in and nothing later.
+                () => this.transitionToLazy(Scenes.HomeRoom, decorate ? { decorate: 'yard' } : undefined),
             );
         } catch (error) {
             // `handoffInterior` has already given back the walker and the light.
@@ -4515,14 +4623,15 @@ export class PlotScene extends DistrictScene {
             const lot = this.lotView();
             if (lot?.sold) void this.loadLotHolder(lot).catch(this.crashReports.reportRejection('PlotScene.loadLotHolder'));
             this.applyRoomEffects();
-            // The editor's door: my own house, or my own deed's lot with
-            // "May decorate" (doc 22 §6.4) — never anything else on a visit.
-            // `loadForView` cleared any older target; only a lot sets one.
-            if (lot) {
-                this.editor.setPlotTarget(lot.edit);
-                this.watchPlotPermission(lot);
-            }
-            this.editor.setInsideHouse(!!saved && (lot ? !!lot.edit?.mayDecorate : !this.visits.readOnly()), this);
+            // The editor's door (`roomDoor`): my own house, or my own deed's
+            // lot (frozen without "May decorate", doc 22 §6.4) — never
+            // anything else on a visit. The target is set either way: the
+            // house clears a lot's that a refused `loadForView` (a save in
+            // flight) left standing, or Decorate in my own room would open
+            // the lot and Residents would stay hidden.
+            this.editor.setPlotTarget(lot ? lot.edit : null);
+            if (lot) this.watchPlotPermission(lot);
+            this.editor.setHouseDoor(this.roomDoor(), this);
             await this.spawnResidents(room);
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             // Every room walks in 3D, the tent included (owner 2026-11-04:
@@ -4568,8 +4677,7 @@ export class PlotScene extends DistrictScene {
                     // hands the camp over again when the editor next opens.
                     this.leaveYardCamp();
                     // The same door `mountRoom` opened: my house, or my own deed's lot.
-                    const lot = this.lotView();
-                    this.editor.setInsideHouse(this.houseOpen && (lot ? !!lot.edit?.mayDecorate : !this.visits.readOnly()), this);
+                    this.editor.setHouseDoor(this.roomDoor(), this);
                     const room = this.walkRoom();
                     if (room && (!isOutdoorRoom(room) || this.lotView()) && !this.attachLotCamp3d()) this.home3dWalk.enterRoom();
                 }
@@ -4628,7 +4736,7 @@ export class PlotScene extends DistrictScene {
         this.leaveYardCamp();
         await this.home3dWalk.leaveRoom(true);
         await this.leaveLotCamp3d();
-        this.editor.setInsideHouse(false, this);
+        this.editor.setHouseDoor(null, this);
         await this.handoffInterior(
             () => this.fadeOut(BALANCE.homeRoomFadeMs),
             () => { this.restaging = true; },
@@ -5064,6 +5172,7 @@ export class PlotScene extends DistrictScene {
      * true only once HomeRoomScene has actually staged the room.
      */
     async openDebugInterior(): Promise<boolean> {
+        this.friendPlots.lot.set(null);
         await this.enterInterior();
         return this.houseOpen;
     }
@@ -6243,6 +6352,8 @@ export class PlotScene extends DistrictScene {
             // pointed at a scene Phaser has already shut down.
             this.yardWatcher?.destroy();
             this.yardWatcher = undefined;
+            this.yardDoorWatcher?.destroy();
+            this.yardDoorWatcher = undefined;
             this.roomWatcher?.destroy();
             this.roomWatcher = undefined;
             // Only this scene's own door: Phaser may shut it down after the

@@ -329,6 +329,117 @@ describe('HomeEditorStore — the house door has an owner (owner 2026-11-20: stu
     });
 });
 
+describe('HomeEditorStore — the Decorate entry (decorate-entry.ts)', () => {
+    const ROOM = { place: 'room', access: 'open' } as const;
+    const YARD = { place: 'yard', access: 'open' } as const;
+
+    it('is hidden with no door, open in the room, a walk-in in the yard, and hidden while the editor is up', async () => {
+        const { store } = setup();
+        expect(store.entry()).toEqual({ kind: 'hidden' });
+        store.setHouseDoor(YARD, {}, vi.fn());
+        expect(store.entry()).toEqual({ kind: 'walk-in' });
+        expect(store.insideHouse()).toBe(false);
+        store.setHouseDoor(ROOM, {});
+        expect(store.entry()).toEqual({ kind: 'open' });
+        expect(store.insideHouse()).toBe(true);
+        expect(await store.openEditor()).toBe(true);
+        expect(store.entry()).toEqual({ kind: 'hidden' });
+    });
+
+    it('a press opens the editor in the room and walks in from the yard, through the scene\'s own way in', async () => {
+        const { store } = setup();
+        const walkIn = vi.fn();
+        store.setHouseDoor(YARD, {}, walkIn);
+        expect(store.pressDecorate()).toBe(true);
+        expect(walkIn).toHaveBeenCalledOnce();
+        expect(store.open()).toBe(false);
+        store.setHouseDoor(ROOM, {});
+        expect(store.pressDecorate()).toBe(true);
+        await vi.waitFor(() => expect(store.open()).toBe(true));
+        // A room's door carries no walk-in: the yard's is dropped with its door.
+        expect(walkIn).toHaveBeenCalledOnce();
+        store.setHouseDoor(null);
+        expect(store.pressDecorate()).toBe(false);
+    });
+
+    it('a blocked press says why, beside the button, until the door changes, and never opens', () => {
+        const { store } = setup();
+        store.setHouseDoor({ place: 'room', access: 'tent' }, {});
+        expect(store.entry()).toEqual({ kind: 'blocked', block: 'tent' });
+        expect(store.doorNotice()).toBeNull();
+        expect(store.pressDecorate()).toBe(true);
+        expect(store.doorNotice()).toMatchObject({ key: 'story.home.editor.no-room' });
+        expect(store.open()).toBe(false);
+        // The same door published again (a rooms re-read) keeps the line…
+        store.setHouseDoor({ place: 'room', access: 'tent' }, {});
+        expect(store.doorNotice()).not.toBeNull();
+        // …a different one drops it.
+        store.setHouseDoor({ place: 'yard', access: 'tent' }, {});
+        expect(store.doorNotice()).toBeNull();
+    });
+
+    it('a frozen lot names its host in the reason', () => {
+        const { store } = setup();
+        store.setPlotTarget({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: false });
+        store.setHouseDoor({ place: 'room', access: 'frozen' }, {});
+        store.pressDecorate();
+        expect(store.doorNotice()).toMatchObject({ key: 'story.home.plots.editor.frozen', params: { team: 'Team 328' } });
+    });
+
+    it('a revoked lot keeps its entry, frozen, rather than taking it away (it is still my lot)', () => {
+        const { store } = setup();
+        const room = {};
+        store.setPlotTarget({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: true });
+        store.setHouseDoor(ROOM, room);
+        store.revokePlot();
+        expect(store.entry()).toEqual({ kind: 'blocked', block: 'frozen' });
+        // …and it is still the room's door: the room's late leave takes it down.
+        store.leaveHouse(room);
+        expect(store.entry()).toEqual({ kind: 'hidden' });
+    });
+
+    it('an open whose home read spans a walk out does not open over the camp (F, then the door)', async () => {
+        let release!: () => void;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        const { store, save } = setup();
+        const read = save.getHome.bind(save);
+        save.getHome = async () => {
+            await held;
+            return read();
+        };
+        const room = {};
+        store.setHouseDoor(ROOM, room);
+        const opening = store.openEditor();
+        // The player walked out while the save was read: the plot's yard door now.
+        store.setHouseDoor(null, room);
+        store.setHouseDoor(YARD, {}, vi.fn());
+        release();
+        expect(await opening).toBe(false);
+        expect(store.open()).toBe(false);
+        expect(store.entry()).toEqual({ kind: 'walk-in' });
+    });
+
+    it('an open with no door ever published still opens (a spec, the test API)', async () => {
+        const { store } = setup();
+        expect(await store.openEditor()).toBe(true);
+    });
+
+    it('openOnYard opens the editor on the Yard and says so', async () => {
+        const { store } = setup();
+        store.setHouseDoor(ROOM, {});
+        expect(await store.openOnYard()).toBe(true);
+        expect(store.open()).toBe(true);
+        expect(store.room()?.id).toBe(EXTERIOR_ID);
+        expect(store.announcement()).toMatchObject({ key: 'story.home.editor.room-shown', itemKey: `story.home.room.${EXTERIOR_ID}` });
+    });
+
+    it('openOnYard opens nothing at tier 0: a tent has no yard either', async () => {
+        const { store } = setup(save => { save.home = { id: 'main', tier: 0 }; });
+        expect(await store.openOnYard()).toBe(false);
+        expect(store.open()).toBe(false);
+    });
+});
+
 describe('HomeEditorStore — opening', () => {
     it('opens a purchased floor with the same migrated coordinates as the visitor snapshot', async () => {
         const { store } = setup(save => {

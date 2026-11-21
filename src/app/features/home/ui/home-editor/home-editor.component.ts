@@ -42,6 +42,7 @@ import type { InputAction } from '../../../../shared/config/input-bindings.confi
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
+import { DECORATE_BLOCK_KEYS } from '../../lib/decorate-entry';
 import type { PmdTab } from '../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -189,17 +190,31 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
              walk view's "2D view", rather than a row in its own corner of
              the design box: Decorate nearer the corner, Residents beyond it,
              which is also their focus order. The label names the real key
-             or pad button, bare on touch (boundPrompt). -->
-        @if (store.insideHouse() && !store.open() && !docked()) {
+             or pad button, bare on touch (boundPrompt).
+             Decorate follows ONE rule (decorate-entry.ts, store.entry()):
+             on the player's own ground it is always there, in the room and
+             in the yard (where it walks in and opens on the Yard); where it
+             cannot open (a tent, a frozen lot) it stays reachable,
+             aria-disabled, and a press says why beside it. -->
+        @if (decorateShown()) {
         <ng-template appHudDockItem [dockOrder]="20">
-            <button #decorateButton type="button" libGameBtn variant="secondary" class="dock-button" (click)="openEditor()">{{ inputDevice.boundPrompt(t('story.home.editor.action.decorate'), actions.HOME_EDITOR) }}</button>
+            <button #decorateButton type="button" libGameBtn variant="secondary" class="dock-button decorate"
+                [attr.aria-disabled]="decorateBlock() ? 'true' : null"
+                [attr.aria-describedby]="decorateBlock() ? decorateReasonId : null"
+                (click)="decorate()">{{ inputDevice.boundPrompt(t('story.home.editor.action.decorate'), actions.HOME_EDITOR) }}</button>
+            @if (decorateBlock()) {
+            <span class="sr-only" [id]="decorateReasonId">{{ decorateReason() }}</span>
+            }
+            @if (doorNotice(); as notice) {
+            <p class="dock-notice" role="status">{{ notice }}</p>
+            }
         </ng-template>
+        }
         <!-- A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there. -->
-        @if (!store.plotTarget()) {
+        @if (store.insideHouse() && !store.open() && !docked() && !store.plotTarget()) {
         <ng-template appHudDockItem [dockOrder]="21">
             <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="openResidents()">{{ inputDevice.boundPrompt(t('story.home.residents.title'), actions.HOME_RESIDENTS) }}</button>
         </ng-template>
-        }
         }
         @if (store.reconciliationNotice()) {
         <p class="announce reconciliation-notice"
@@ -671,6 +686,20 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 border-radius: 0.25em;
                 border-width: max(1px, 0.03em);
                 min-height: 44px;
+            }
+
+            /* A blocked Decorate's reason, said beside it after a press. The
+               dock's font, a reading measure, and the HUD panel's colors. */
+            .dock-notice {
+                margin: 0;
+                max-width: 18em;
+                padding: 0.3em 0.6em;
+                border-radius: 0.25em;
+                background: var(--hud-panel-bg, rgba(16, 20, 32, 0.92));
+                color: var(--pmd-warn, #ffd479);
+                font-size: 0.75em;
+                line-height: 1.3;
+                pointer-events: none;
             }
 
             /* Docked to one edge of the DESIGN box so the room stays visible
@@ -1339,6 +1368,25 @@ export class HomeEditorComponent {
      */
     readonly docked = input(false);
     private readonly destroyRef = inject(DestroyRef);
+
+    /** The dock's Decorate: the 2D copy draws it whenever the entry is not hidden (`store.entry()`). */
+    protected readonly decorateShown = computed(() => !this.docked() && this.store.entry().kind !== 'hidden');
+    /** Why Decorate does not open here, or null where it does. */
+    protected readonly decorateBlock = computed(() => {
+        const entry = this.store.entry();
+        return entry.kind === 'blocked' ? entry.block : null;
+    });
+    /** The block's line, for the button's description. */
+    protected readonly decorateReason = computed(() => {
+        const block = this.decorateBlock();
+        return block ? this.t(DECORATE_BLOCK_KEYS[block], { team: this.store.plotTarget()?.hostName ?? '' }) : '';
+    });
+    protected readonly decorateReasonId = `home-editor-decorate-reason-${++legendIds}`;
+    /** A blocked press's line, shown beside Decorate until the door changes. */
+    protected readonly doorNotice = computed(() => {
+        const notice = this.store.doorNotice();
+        return notice ? this.t(notice.key, notice.params) : null;
+    });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /**
@@ -1910,12 +1958,10 @@ export class HomeEditorComponent {
                 this.openResidents();
                 return true;
             }
-            // The editor key/button also OPENS the editor from inside the
-            // house. Nothing else reaches a closed overlay.
-            if (action === INPUT_ACTIONS.HOME_EDITOR && this.store.insideHouse()) {
-                this.openEditor();
-                return true;
-            }
+            // The editor key/button is the Decorate entry while it is closed:
+            // the same press as the dock's button, by the same rule
+            // (`store.entry()`). Nothing else reaches a closed overlay.
+            if (action === INPUT_ACTIONS.HOME_EDITOR && !this.docked()) return this.decorate();
             return false;
         }
         // The piece's bar (#4474), while it is up over the room: this copy
@@ -2098,9 +2144,11 @@ export class HomeEditorComponent {
      * close puts focus on the new Decorate button instead (WCAG 2.4.3), the
      * way a dialog returns it to its opener.
      */
-    protected openEditor(): void {
-        this.returnFocusToDecorate = document.activeElement === this.decorateButton()?.nativeElement;
-        void this.store.openEditor();
+    protected decorate(): boolean {
+        if (this.store.entry().kind === 'open') {
+            this.returnFocusToDecorate = document.activeElement === this.decorateButton()?.nativeElement;
+        }
+        return this.store.pressDecorate();
     }
 
     protected openResidents(): void {

@@ -93,6 +93,13 @@ const map = () => ({
 });
 const FOREST = FRIEND_PLOT_SIGNS.forest;
 
+/** The scene's `enterInterior` as a walk that got through: it leaves `departing` set, as the real one does. */
+function walkIn() {
+    return vi.fn(async function (this: { departing: boolean }) {
+        this.departing = true;
+    });
+}
+
 describe('friend-plot signs on the plot scene', () => {
     it('stands each slot\'s sign where the terrain\'s row in FRIEND_PLOT_SIGNS says', () => {
         const { scene } = subject();
@@ -256,7 +263,7 @@ describe('friend-plot signs on the plot scene', () => {
     describe('a slot\'s own view (option A)', () => {
         it('Look around hands the room scene the slot: the show home while unsold', async () => {
             const { scene, closed } = subject();
-            const enterInterior = vi.fn(async () => undefined);
+            const enterInterior = walkIn();
             Object.assign(scene, { enterInterior, departing: false, player: { face: vi.fn(), sprite: {} } });
             call(scene, 'onMapRead', map());
             await call(scene, 'loadFriendPlots');
@@ -272,7 +279,7 @@ describe('friend-plot signs on the plot scene', () => {
             const { scene } = subject();
             const painting = { key: 'below-snow', image: 'maps/snow.png', w: 640, h: 480 };
             Object.assign(scene, {
-                enterInterior: vi.fn(async () => undefined), departing: false, player: { face: vi.fn(), sprite: {} },
+                enterInterior: walkIn(), departing: false, player: { face: vi.fn(), sprite: {} },
                 terrain: { id: 'snow', water: false, descriptor: {} },
                 camp3dWalk: { pilots: (id: string) => id === 'snow' },
                 campFacts: () => ({ painting }),
@@ -282,9 +289,18 @@ describe('friend-plot signs on the plot scene', () => {
             expect(scene.friendPlots.lot()).toMatchObject({ slot: 2, camp: { terrainId: 'snow', painting, door: { x: 312, y: 200 } } });
         });
 
+        it('a walk in that is called off takes the slot\'s view with it, so the house\'s door leads home', async () => {
+            const { scene } = subject();
+            // The real `enterInterior` leaves `departing` false when it bails
+            // (a failed handoff, a visit that moved): nothing walked in.
+            Object.assign(scene, { enterInterior: vi.fn(async () => undefined), departing: false, player: { face: vi.fn(), sprite: {} } });
+            await call(scene, 'enterLot', 2);
+            expect(scene.friendPlots.lot()).toBeNull();
+        });
+
         it('…and the holder\'s lot once sold', async () => {
             const { scene } = subject();
-            Object.assign(scene, { enterInterior: vi.fn(async () => undefined), departing: false, player: { face: vi.fn(), sprite: {} } });
+            Object.assign(scene, { enterInterior: walkIn(), departing: false, player: { face: vi.fn(), sprite: {} } });
             scene.plotRead = read(5);
             await call(scene, 'enterLot', 1);
             expect(scene.friendPlots.lot()).toMatchObject({ slot: 1, sold: true, room: { w: 9, h: 9, placed: [] } });
@@ -362,7 +378,7 @@ describe('friend-plot signs on the plot scene', () => {
 
         describe('the decorate gate (doc 22 §6.4)', () => {
             const enterable = (scene: object) => Object.assign(scene, {
-                enterInterior: vi.fn(async () => undefined), departing: false, player: { face: vi.fn(), sprite: {} },
+                enterInterior: walkIn(), departing: false, player: { face: vi.fn(), sprite: {} },
             });
             const edit = (scene: { friendPlots: { lot: () => unknown } }) => (scene.friendPlots.lot() as { edit: unknown }).edit;
             /** Slot 1 held by `owner`, with or without "May decorate". */
@@ -381,6 +397,8 @@ describe('friend-plot signs on the plot scene', () => {
                 await call(scene, 'enterLot', 1);
                 expect(edit(scene)).toEqual({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: false });
                 scene.plotRead = held(5, true);
+                // Back out at the sign, as the next walk would be.
+                scene.departing = false;
                 await call(scene, 'enterLot', 1);
                 expect(edit(scene)).toEqual({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: true });
             });
