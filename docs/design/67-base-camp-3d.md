@@ -179,8 +179,9 @@ context has been lost on this visit.
 `Home3dScene` with no behavior change, and `Home3dScene` composes it. The
 billboard registry moved with it, as `PmdActorBillboards`
 (`shared/lib/three/pmd-actor-billboards.ts`), which the camp already uses.
-`Camp3dScene` and `LakesideScene` are not on the stage yet; the rest of
-this section is what was true before, and still is for those two.
+`LakesideScene` composes it too now; `Camp3dScene` is not on the stage
+yet. The rest of this section is what was true before, and still is for the
+camp.
 
 #3303's plan had a B3D-1, `ThreeStage`: a shared renderer, loop and
 lifecycle that `Camp3dScene` would compose. **It never landed** before the
@@ -194,7 +195,9 @@ each scene today, in the same shape:
 - a RAF loop that asks for the next frame only after this one drew, and hands
   a throw to `onFrameError` instead of letting it escape;
 - `resize(width, height, dpr)` in device pixels;
-- a `bench(ms)` for `ThreeAutoQuality`;
+- a `bench(ms)`: frame times against wall time, for the probe and the test
+  API (`ThreeAutoQuality` is deleted; Auto is `GraphicsAutoRun`, fed the
+  view's drawn frames, §9.2);
 - `dispose()`, which frees every geometry, material, texture and render target
   and then calls `forceContextLoss()`. A throw during the build frees what was
   built and the context before it rethrows.

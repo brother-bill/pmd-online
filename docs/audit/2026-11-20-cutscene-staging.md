@@ -5,6 +5,12 @@ verdict, and a ranked count of the scenes that are only dialogue, or dialogue
 under a tint. It describes the code at `226a82e40`, not the design docs. Where a
 doc comment promises staging the code doesn't do, that is listed separately.
 
+**Reconciled 2026-11-21** against `5ce282ae9`, for the ten scenes the audit
+filed (CS-1 to CS-10) and nothing else. All ten were staged on 2026-11-20 and
+are on `main`. The count, the ranked list and their ten rows say so now. See
+"Reconciled 2026-11-21" near the end for the scene-by-scene reading. Every
+other row is still the `226a82e40` reading.
+
 Paths are relative to `apps/pmd-online/src/app/features/` unless they start
 with `src/`.
 
@@ -58,6 +64,27 @@ with `src/`.
 
 ## The count
 
+Today, at `5ce282ae9` (reconciled 2026-11-21):
+
+| area | scenes | `dialogue-only` | `tint-only` | `backdrop` | `light` | `staged` |
+|---|---|---|---|---|---|---|
+| the square | 48 (+4 board notices) | 6 | 2 | 15 | 5 | 20 |
+| the districts | 10 | 0 | 0 | 2 | 3 | 5 |
+| home | 2 | 0 | 0 | 0 | 0 | 2 |
+| the beach | 3 | 0 | 0 | 0 | 1 | 2 |
+| dungeons, bespoke | 13 | 4 | 0 | 0 | 6 | 3 |
+| Keeper scenes on a story beat | 44 | 5 | 0 | 0 | 34 | 5 |
+| **total** | **120** | **15** | **2** | **17** | **49** | **37** |
+
+What moved: the square's three `dialogue-only` scenes (the walk to the gate,
+Two seats, the worst oath) and four `tint-only` ones (Charizard goes, the old
+well, the grief talk, Hold it) are `staged`. In the districts both Lantern
+Festivals went from `tint-only` to `staged`, and the Trade Post intro went from
+`dialogue-only` to `light` (a pan, an sfx and an emote over Pelipper, who
+already stood at the counter, which is what CS-10 asked for).
+
+At the audit, `226a82e40` (2026-11-20):
+
 | area | scenes | `dialogue-only` | `tint-only` | `backdrop` | `light` | `staged` |
 |---|---|---|---|---|---|---|
 | the square | 48 (+4 board notices) | 9 | 6 | 15 | 5 | 13 |
@@ -78,16 +105,23 @@ The 120 are every catalog scene a player meets on a story beat:
 - **Inside Pecharunt's row.** `act4.unbinding` and `act4.farewell` are catalog
   entries played inside Pecharunt's scene, so they are counted in its 81 lines.
 
-Twenty-seven scenes are `dialogue-only` or `tint-only`. Twenty-two of them are
-the town and dungeon scenes ranked below. The other five are Keeper specs that
-`floor-encounter.ts` plays (the three mochi-bound, the mouth, the Lost and
-Found), and they are covered with the Keeper family.
+Seventeen scenes are `dialogue-only` or `tint-only` today (twenty-seven at the
+audit). Twelve of them are the town and dungeon scenes still unstaged in the
+ranked list below. The other five are Keeper specs that `floor-encounter.ts`
+plays (the three mochi-bound, the mouth, the Lost and Found), and they are
+covered with the Keeper family.
 
 ## Dialogue-only and tint-only scenes, ranked
 
 The ranking is by length on the longest path. A long scene that is
 prominent (a key scene, the act's spine) and unstaged is where staging buys the
 most.
+
+The list is the audit's, kept as it was ranked. Since then rows 1 to 6 and 8 to
+12 have been staged (CS-1 to CS-10, reconciled 2026-11-21). Their verdict
+column shows the old verdict struck through and today's after it. Of the
+original top twelve, only `act3.long-walk` (row 4) and the tutorial coach (row
+7) are still unstaged.
 
 - **The top three are town-wide crowd scenes** where almost nobody who speaks
   is on the map:
@@ -103,18 +137,18 @@ most.
 
 | # | beat id | scene | area | story | lines | speakers | verdict | filed |
 |---|---|---|---|---|---|---|---|---|
-| 1 | `act4.festival` | Lantern Festival #2 | district | main (key) | 34 | 8 | `tint-only` | CS-9 |
-| 2 | `act2.jirachi-day-4` | The Lantern Festival (Jirachi, day 4) | district | main (key) | 29 | 17 | `tint-only` | CS-8 |
-| 3 | `act4.walk` | The walk to the gate | square | main (trimmable) | 19 | 13 | `dialogue-only` | CS-1 |
+| 1 | `act4.festival` | Lantern Festival #2 | district | main (key) | 34 | 8 | ~~`tint-only`~~ `staged` | CS-9, done (#1610, #1623) |
+| 2 | `act2.jirachi-day-4` | The Lantern Festival (Jirachi, day 4) | district | main (key) | 29 | 17 | ~~`tint-only`~~ `staged` | CS-8, done (#1605, #1618) |
+| 3 | `act4.walk` | The walk to the gate | square | main (trimmable) | 19 | 13 | ~~`dialogue-only`~~ `staged` | CS-1, done (#1613) |
 | 4 | `act3.long-walk` | The Long Walk | square | main (key) | 15 | 5 | `tint-only` | next |
-| 5 | `act3.charizard-goes` | Charizard goes | square | main (key) | 15 | 3 | `tint-only` | CS-2 |
-| 6 | `act4.two-seats` | Two seats | square | main (key) | 13 | 4 | `dialogue-only` | CS-3 |
+| 5 | `act3.charizard-goes` | Charizard goes | square | main (key) | 15 | 3 | ~~`tint-only`~~ `staged` | CS-2, done (#1612, #1622) |
+| 6 | `act4.two-seats` | Two seats | square | main (key) | 13 | 4 | ~~`dialogue-only`~~ `staged` | CS-3, done (#1616) |
 | 7 | `act1.tutorial` | Tiny Woods: the Partner coaches | dungeon | main | 11 | 1 | `dialogue-only` | — |
-| 8 | `act2.old-well` | The old well | square | main (key) | 11 | 1 | `tint-only` | CS-4 |
-| 9 | `act3.worst-oath` | The worst oath | square | main (trimmable) | 11 | 5 | `dialogue-only` | CS-5 |
-| 10 | `act3.grief-talk` | The grief talk | square | main (key) | 11 | 2 | `tint-only` | CS-6 |
-| 11 | `act4.hold-it` | Hold it for me | square | main (key) | 9 | 2 | `tint-only` | CS-7 |
-| 12 | `square.post-intro` | Pelipper's post station | district | main | 6 | 1 | `dialogue-only` | CS-10 |
+| 8 | `act2.old-well` | The old well | square | main (key) | 11 | 1 | ~~`tint-only`~~ `staged` | CS-4, done (#1614) |
+| 9 | `act3.worst-oath` | The worst oath | square | main (trimmable) | 11 | 5 | ~~`dialogue-only`~~ `staged` | CS-5, done (#1627) |
+| 10 | `act3.grief-talk` | The grief talk | square | main (key) | 11 | 2 | ~~`tint-only`~~ `staged` | CS-6, done (#1612) |
+| 11 | `act4.hold-it` | Hold it for me | square | main (key) | 9 | 2 | ~~`tint-only`~~ `staged` | CS-7, done (#1616) |
+| 12 | `square.post-intro` | Pelipper's post station | district | main | 6 | 1 | ~~`dialogue-only`~~ `light` | CS-10, done (#1626) |
 | 13 | — (northern-range floor 1) | Chime comes along | dungeon | main | 5 | 2 | `dialogue-only` | — |
 | 14 | — (wish-cave floor 1) | Walk me home (Jirachi, day 7) | dungeon | main | 5 | 2 | `dialogue-only` | — |
 | 15 | `act3.epilogue.charizard-letter` | Epilogue: Charizard's letter | square | main | 5 | 0 | `dialogue-only` | — |
@@ -165,7 +199,7 @@ These are not in the count, but they play close to it:
 | `act2.jirachi-day-3` | `town/scenes/hub-world/jirachi-week-cutscene.ts:playDay3` | Chime visits; Jirachi pulls a face. | Square, next game day | main (key) | 6 | 3 | fade; a Chimecho twin walks there and back; "💢"; sleep | none | `staged` | — |
 | `act2.jirachi-day-5` | `town/scenes/hub-world/jirachi-week-cutscene.ts:playDay5` | Whiscash comes up from the Landing. | Square, the day after the festival | main (key) | 7 | 2 | fade; Whiscash walks up the south road; sparkle | none | `staged` | — |
 | `act2.jirachi-day-6` | `town/scenes/hub-world/jirachi-week-cutscene.ts:playDay6` | The Partner alone with Jirachi at dusk. | Square at dusk, next game day | main (key) | 8 | 2 | fade; dusk tint (own copy); End of Day theme; the Partner set on the rim; Jirachi drifts to it | none | `staged` | — |
-| `act2.old-well` | `town/scenes/hub-world/act2-well-cutscene.ts:playOldWell` | Act 2 finale: the Partner on the well rim, the thesis, the well-reply choice; then the act card. | Square at night, first entry after the three lakes | main (key) | 11 | 1 | night tint; night theme; camera pans to the Old Well and holds 1.4s | Partner (the narrator puts it on the rim; nobody is staged there) | `tint-only` | CS-4 (staged 2026-11-20: the Partner on the rim, the hero beside it and onto the rim on `sit`) |
+| `act2.old-well` | `town/scenes/hub-world/act2-well-cutscene.ts:playOldWell` | Act 2 finale: the Partner on the well rim, the thesis, the well-reply choice; then the act card. | Square at night, first entry after the three lakes | main (key) | 11 | 1 | night grade; night theme; the Partner spawned sitting on the well rim and the hero beside it, turned to the Partner; camera pans to the well; the Partner looks up on the bell lines and turns to the hero for the reply; `sit` walks the hero onto the rim (set down under reduced motion); both look up at the close; the 1.4s hold on the bell kept | none | `staged` (2026-11-21; `tint-only` at the audit) | CS-4, done (#1614) |
 | `act2.epilogue.kecleon-dinner` | `town/scenes/hub-world/act2-kecleon-dinner.ts:playKecleonDinner` | Act 2 epilogue: the Kecleon brothers share one table at dusk. | Square at dusk, first entry after the act card | main | 11 | 3 | dusk tint (lifted for the "next morning" lines); pan to the shop; "♪" over the green shop, "!" over the purple one | Partner (Kecleon and Persian are their station NPCs; no table, nobody moves) | `light` | next |
 | `act3.square-skips` | `town/scenes/hub-world/act3-square-cutscenes.ts:playSquareSkips` | Act 3 cold open: the light stutters and the two Kecleon stand side by side. | Square, first entry after the Kecleon dinner | main (trimmable) | 10 | 2 | scripted dusk/dawn/night flicker; two camera shakes; pan to the shop; "?" and "!" over the two Kecleon stations | none (the brothers are station NPCs; they do not move "side by side") | `light` | — |
 | `act3.briefing` | `town/scenes/hub-world/act3-square-cutscenes.ts:playRefrain` | Team Alakazam name the Refrain and the blank corner of the map. | Square, the entry after the stutter | main (key) | 15 | 4 | as A2-0b: spawn the three at the gate, pan, walk in, "?" over Alakazam, walk out, fade; Team Charm sting | Partner | `staged` | — |
@@ -178,20 +212,20 @@ These are not in the count, but they play close to it:
 | `act3.chime` | `town/scenes/hub-world/act3-square-cutscenes.ts:playChimeClimbOffer` | Asks whether to climb to Chime tonight. | Square, every entry after the stash until the climb | main | 3 | 1 | none (a choice box) | Partner | `dialogue-only` | — |
 | `act3.nib` | `town/scenes/hub-world/act3-square-cutscenes.ts:playNib` | Nib has lost its name; the nib-nickname choice. | Square, the morning after Chime | main (key) | 14 | 3 | hideout painting; one gray flare; no music | Sableye, Nib, Zangoose (painting scene) | `backdrop` | — |
 | `act3.return-to-sender` | `town/scenes/hub-world/act3-north-cutscenes.ts:playReturnToSender` | The stash goes home, a montage. | Square, the entry after A3-4a | main (trimmable) | 5 | 2 | pond-morning painting, lifted | Whiscash, Nib (painting scene) | `backdrop` | — |
-| `act3.worst-oath` | `town/scenes/hub-world/act3-north-cutscenes.ts:playWorstOath` | Team Rascal swear their worst oath at the guild desk. | Guild desk, any visit after A3-4a (openGuildStation) | main (trimmable) | 11 | 5 | none | Sableye, Nib, Magnemite; Zangoose (at the party post, not the desk). Ampharos is the desk NPC | `dialogue-only` | CS-5 |
-| `act3.grief-talk` | `town/scenes/hub-world/act3-north-cutscenes.ts:playGriefTalk` | The hero and the Partner talk about grief; reads yveltal-question. | Square at night, the entry after Giratina | main (key) | 11 | 2 | night tint; no music change, no pan | Partner | `tint-only` | CS-6 |
+| `act3.worst-oath` | `town/scenes/hub-world/act3-north-cutscenes.ts:playWorstOath` | Team Rascal swear their worst oath at the guild desk. | Guild desk, any visit after A3-4a (openGuildStation) | main (trimmable) | 11 | 5 | Zangoose, Sableye, Nib (air) and, when `rascal-report` was answered, Magnemite spawned in a row before the guild desk, each turned to Ampharos; the post's Zangoose hidden and restored; camera pans to the desk; a glyph opens each block (♪ over Sableye, ! over Ampharos on `words`, ! over Magnemite on `report`) | none | `staged` (2026-11-21; `dialogue-only` at the audit) | CS-5, done (#1627) |
+| `act3.grief-talk` | `town/scenes/hub-world/act3-north-cutscenes.ts:playGriefTalk` | The hero and the Partner talk about grief; reads yveltal-question. | Square at night, the entry after Giratina | main (key) | 11 | 2 | fade to the square's hill under a night grade; the walker hidden; the pair spawned side by side facing up, backs to the camera; camera cut to them and held; the Partner turns to the hero on the ask; ? over the Partner on a deny, … over the hero on a silence (`yveltal-question`); the Partner faces the night again before the fade | none | `staged` (2026-11-21; `tint-only` at the audit) | CS-6, done (#1612) |
 | — | `board-notices.ts, square-pois.ts` | The freed mochi-bound come home. | Board and square after each is freed | notice | 5 | 0 | board notices; Pachirisu stands as a townsfolk POI | - | `dialogue-only` | — |
 | `act3.the-road-north` | `town/scenes/hub-world/act3-north-cutscenes.ts:playObservatory` | Team Alakazam's camp in the snow; opens the two dragon doors. | Square, after Arceus | main (key) | 15 | 4 | observatory painting; one cold white flare | Alakazam, Charizard, Tyranitar, Cubchoo (painting scene) | `backdrop` | — |
-| `act3.charizard-goes` | `town/scenes/hub-world/act3-north-cutscenes.ts:playCharizardGoes` | Charizard reads the dragon the team met, and leaves the team. | Square, after the first dragon door | main (key) | 15 | 3 | dawn tint; nothing else | Charizard, Alakazam, Tyranitar | `tint-only` | CS-2 |
+| `act3.charizard-goes` | `town/scenes/hub-world/act3-north-cutscenes.ts:playCharizardGoes` | Charizard reads the dragon the team met, and leaves the team. | Square, after the first dragon door | main (key) | 15 | 3 | told over the `observatory` painting (the camp) with a dawn flare, none under reduced motion; Tyranitar, Alakazam and Charizard pinned on the snow; Alakazam looks away, Charizard turns to the hero, then on `gone` rises over the fire and leaves off the top of the frame | none (all three pinned on the painting) | `staged` (2026-11-21; `tint-only` at the audit) | CS-2, done (#1612, #1622) |
 | `act3.map` | `town/scenes/hub-world/act3-north-cutscenes.ts:playMap` | Act 3 finale: Alakazam is Silenced mid-sentence; then the act card. | Square, the entry after Kyurem with eight dungeons cleared | main (key) | 15 | 4 | sky-of-wells painting; two gray flares | Alakazam, Tyranitar, Partner (painting scene) | `backdrop` | — |
 | `act3.epilogue.charizard-letter` | `town/scenes/hub-world/act3-north-cutscenes.ts:playCharizardLetter` | Charizard's letter, read at the board. | Square, the entry after the card, at the board | main | 5 | 0 | none | none (narrated) | `dialogue-only` | — |
 | `act3.epilogue.charter` | `town/scenes/hub-world/act3-north-cutscenes.ts:playCharter` | The OVERDUE charter, settled (or not) at Persian's bank. | Square, at the bank after the letter | main | 5 | 2 | none (a choice box at the bank NPC) | none (Persian is the bank NPC) | `dialogue-only` | — |
-| `act4.two-seats` | `town/scenes/hub-world/act4-square-cutscenes.ts:playTwoSeats` | Act 4 opens: Tyranitar alone on the crossroads stone, Starly, the map's margin note. | Square, after the letter and the charter | main (key) | 13 | 4 | none | Tyranitar, Partner (Starly is a townsfolk POI) | `dialogue-only` | CS-3 |
+| `act4.two-seats` | `town/scenes/hub-world/act4-square-cutscenes.ts:playTwoSeats` | Act 4 opens: Tyranitar alone on the crossroads stone, Starly, the map's margin note. | Square, after the letter and the charter | main (key) | 13 | 4 | Tyranitar spawned on the crossroads stone (a post); the walker hidden and the pair spawned below it, facing up; Ampharos steps out of his rim post; camera pans to the stone; Starly flies in, perches on Tyranitar's head for its line and lifts off; a sparkle on Tyranitar and then the Partner as the map passes on "Good. Read."; … over the Partner on the margin note; camera pans to the gate for the road | none | `staged` (2026-11-21; `dialogue-only` at the audit) | CS-3, done (#1616) |
 | `act4.harrowfield` | `town/scenes/hub-world/act4-square-cutscenes.ts:playHarrowfield` | Harrowfield village and its shrine carrot. | Square, the entry after Two seats | main (trimmable) | 10 | 4 | harrowfield painting, lifted | Miltank, Skwovet, Applin, Partner (painting scene) | `backdrop` | — |
-| `act4.hold-it` | `town/scenes/hub-world/act4-square-cutscenes.ts:playHoldIt` | "Hold it for me": the Partner hands the hero something to keep. | Square at night, the entry after Calyrex | main (key) | 9 | 2 | night tint; night theme ("At the End of the Day") | Partner | `tint-only` | CS-7 |
+| `act4.hold-it` | `town/scenes/hub-world/act4-square-cutscenes.ts:playHoldIt` | "Hold it for me": the Partner hands the hero something to keep. | Square at night, the entry after Calyrex | main (key) | 9 | 2 | fade to the square's hill under a night grade and the night theme ("At the End of the Day"); the walker hidden; the pair spawned sitting side by side, backs to the camera; camera centered on them; the Partner turns to the hero on "Hold it for me"; ♪ over the Partner; fade back to the square | none | `staged` (2026-11-21; `tint-only` at the audit) | CS-7, done (#1616) |
 | `act4.lastlight` | `town/scenes/hub-world/act4-square-cutscenes.ts:playLastlight` | Lastlight and Kirlia's board. | Square, the entry after Hold it | main (trimmable) | 9 | 3 | lastlight painting, lifted | Lampent, Kirlia, Spiritomb (painting scene) | `backdrop` | — |
 | `act4.masks` | `town/scenes/hub-world/act4-square-cutscenes.ts:playMasks` | Kirlia and the three masks laid on the road. | Square, the entry after the third Path | main (trimmable) | 3 | 1 | lastlight painting; the board and three mask props fade in on it | Kirlia (painting scene) | `backdrop` | — |
-| `act4.walk` | `town/scenes/hub-world/act4-square-cutscenes.ts:playWalk` | The town walks the team to the gate, a line each. | Square, the game day after the festival | main (trimmable) | 19 | 13 | none: no walk, no pan, no actors | Whiscash, Magnemite, Munchlax, Pelipper, Manaphy, Wobbuffet, Sentret (townsfolk POI), Smeargle (townsfolk POI), Partner. On stage: Kangaskhan, Chansey, Persian, Kecleon (station NPCs) | `dialogue-only` | CS-1 |
+| `act4.walk` | `town/scenes/hub-world/act4-square-cutscenes.ts:playWalk` | The town walks the team to the gate, a line each. | Square, the game day after the festival | main (trimmable) | 19 | 13 | the walker hidden; the hero and the Partner spawned and walk the route, the camera following; at the Old Well Whiscash walks to the rim (the camera on the well for his line), and with `faraway-ember` the Partner walks to the rope post to hang the cracked bell; on the road each station keeper turns to the pair and emotes as their line plays, and the rest of the town is spawned along the road, each turning and emoting as the pair passes; the pair steps into the gate and the screen fades | none | `staged` (2026-11-21; `dialogue-only` at the audit) | CS-1, done (#1613) |
 | `act4.three-seats` | `town/scenes/hub-world/act4-square-cutscenes.ts:playThreeSeats` | Mid-credits: Alakazam and Tyranitar on the hill at dusk; alakazam-charter. | Square, first entry after the farewell | main (key) | 10 | 2 | hill-dusk painting, lifted | Alakazam, Tyranitar (painting scene) | `backdrop` | — |
 | `act4.return` | `town/scenes/hub-world/act4-square-cutscenes.ts:playReturn` | The last scene of Act 4: the well's voices, the bell, the hill, Vow 3's echo; the act card. | Square, after Three seats | main (key) | 28 | 1 | dusk tint; bell sfx; "A Wish for Peace"; hill-dusk painting; tail-flame flare | Partner | `backdrop` | — |
 | `epilogue.names` | `town/scenes/hub-world/act4-square-cutscenes.ts:playNames` | Everyone says Nib's name. | Square, first entry after the act card | main (key) | 8 | 4 | guild-hall painting, lifted | Ampharos, Nib, Sableye, Zangoose (painting scene) | `backdrop` | — |
@@ -205,14 +239,14 @@ These are not in the count, but they play close to it:
 |---|---|---|---|---|---|---|---|---|---|---|
 | `square.pond` | `town/scenes/hub-world/pond-cutscene.ts:playPondUnlock (played by town/scenes/district/landing.scene.ts)` | Whiscash gives the rod; the pond remembers its color. | The Landing, after Frosty Forest | main | 6 | 1 | sfx; white flash; spawns Whiscash on his post (the station NPC stays visible: two Whiscash); pan; "…", "💢", "!"; the gray pond heals over 3s | none | `staged` | — |
 | `square.yard` | `town/scenes/hub-world/yard-opening-cutscene.ts:playYardOpening (played by town/scenes/district/guild-grounds.scene.ts)` | The Play Yard opens: Munchlax, Bidoof and Alakazam at the tables. | Guild Grounds, the yard notice [E] | main | 5 | 3 | pan to the gummi table; spawns Munchlax, Bidoof, Alakazam on their seats (the Munchlax station NPC stays visible); sfx; "!"; turns | none | `staged` | — |
-| `square.post-intro` | `town/scenes/district/landing.scene.ts:openTradePost` | Pelipper introduces the Trade Post. | The Landing, first [E] at the Trade Post counter | main | 6 | 1 | none; not inside runStoryScene (no input lock, no camera) | none (Pelipper is the counter NPC) | `dialogue-only` | CS-10 |
+| `square.post-intro` | `town/scenes/district/landing.scene.ts:openTradePost` | Pelipper introduces the Trade Post. | The Landing, first [E] at the Trade Post counter | main | 6 | 1 | inside `runStoryScene` now (`post-intro-cutscene.ts`: walker held); camera pans to Pelipper at the counter, a mail sfx and ! over him, then pans home before the Trade Post dialog opens | none (Pelipper is the counter NPC) | `light` (2026-11-21; `dialogue-only` at the audit) | CS-10, done (#1626) |
 | `act2.sea-sound` | `town/scenes/district/act2-landing-cutscenes.ts:playSeaSound` | Act 2 opens: the sea makes a sound at dawn. | The Landing at dawn, first visit after Lugia | main | 8 | 3 | dawn tint; "♪" over the pond NPC, "!" over the spring NPC | Partner | `light` | — |
 | `act2.saltlight` | `town/scenes/district/act2-landing-cutscenes.ts:playSaltlight` | Lanturn lights the Saltlight lamp; the first toll. | The Landing, the visit after the sea sound | main | 12 | 5 | saltlight-dusk painting; two gold flares | Lanturn, Wingull, Corsola, Partner (painting scene) | `backdrop` | — |
 | `act2.cafe-visitor` | `town/scenes/district/act2-cafe-cutscene.ts:playCafeVisitor` | Latias sits at Spinda's café in plain sight. | Guild Grounds, on arrival with the beat due | main | 13 | 4 | spawns Latias at the café table; pan; she turns to the door; "♪"; rises and fades | Partner | `staged` | — |
-| `act2.jirachi-day-4` | `town/scenes/district/act2-festival-cutscene.ts:playLanternFestival` | The Lantern Festival: the town floats lanterns; blank-lantern. | The Landing, the evening of day 4, on arrival | main (key) | 29 | 17 | night tint; End of Day theme; 9 lanterns float from the pier, then the Partner's; no pan, no emote, no actor | Jirachi, Partner, both Kecleon, Persian, Chansey, Kangaskhan, Wobbuffet, Chime, Marowak, Munchlax, Ampharos, Pachirisu, Smeargle, Sudowoodo (14). On the map: Whiscash, Manaphy (their stations), Pelipper (at the post, 256px off) | `tint-only` | CS-8 |
+| `act2.jirachi-day-4` | `town/scenes/district/act2-festival-cutscene.ts:playLanternFestival` | The Lantern Festival: the town floats lanterns; blank-lantern. | The Landing, the evening of day 4, on arrival | main (key) | 29 | 17 | a dip to black and the set at the pier: the hero and the Partner on the pier, Jirachi over its end, fourteen townsfolk spawned along the bank; Whiscash and Manaphy turned and emoted over; each speaker reacts (a glyph, three hop) as they speak; lanterns light on the water below their owners, Jirachi's and the Partner's last; Celebi at the far edge when met. Ten crowd lines are overhead bubbles now and four narrator lines were cut (#1605), so the box count is lower than 29 | none | `staged` (2026-11-21; `tint-only` at the audit) | CS-8, done (#1605, #1618) |
 | `act2.epilogue.saltlight` | `town/scenes/district/act2-saltlight-epilogue.ts:playSaltlightEpilogue` | Act 2 epilogue: Ampharos at Saltlight; the light holds. | The Landing, on arrival after the act card | main | 12 | 3 | saltlight-dusk painting; two flares; lifted, last lines on the bare map | Ampharos, Lanturn, Partner | `backdrop` | — |
 | `act3.soul-dew` | `town/scenes/district/act3-soul-dew-cutscene.ts:playSoulDew` | The Soul Dew goes home to the café; latias-home. | Guild Grounds, on arrival after the stash | main (trimmable) | 7 | 4 | pan to the café door; a sparkle; the context has no stage, so no actor | Latias, Latios, Chansey, Partner (every speaker) | `light` | — |
-| `act4.festival` | `town/scenes/district/act4-festival-cutscene.ts:playAct4Festival` | The second festival, the Lamp oath before the Chasm. | The Landing, evening, on arrival | main (key) | 34 | 8 | night tint; night theme; 14 lanterns; nothing else | Bidoof, Sableye, Ogerpon, Celebi, Ampharos, Partner. On the map: Whiscash | `tint-only` | CS-9 |
+| `act4.festival` | `town/scenes/district/act4-festival-cutscene.ts:playAct4Festival` | The second festival, the Lamp oath before the Chasm. | The Landing, evening, on arrival | main (key) | 34 | 8 | on A2-4b's set: a dip to black, the pair on the pier, and the bank holding whoever the save remembers (Bidoof with the gang, Tyranitar, the Kecleon, Latias and Latios, Ogerpon, Ampharos); each lantern set on the water below its owner as its line plays; a glyph as each speaker's block opens, Hop for Bidoof and Ogerpon; Celebi shows at the far edge and fades; the cast turns to the pond for the Lamp oath | none | `staged` (2026-11-21; `tint-only` at the audit) | CS-9, done (#1610, #1623) |
 
 ### Home (the plot) (2)
 
@@ -532,6 +566,9 @@ message. They are repeated here so the audit stays the record. `depends_on`
 numbers refer to the order below. Tickets that edit the same scene file are
 chained so that two runs never edit it at once.
 
+All ten have landed (reconciled 2026-11-21; the PRs are in the table under
+"Reconciled 2026-11-21" below).
+
 | ticket | scene | lines | what to stage | depends on |
 |---|---|---|---|---|
 | CS-1 | `act4.walk`, the walk to the gate | 19 | The townsfolk who speak lined along the route, the hero and the Partner walking to the gate, and a stop at the Old Well for the ember line | — |
@@ -653,7 +690,7 @@ reason given:
 - **`epilogue.post`** (17 lines, `light`). Chime's return to the post is
   currently a station swap between two boxes. It needs Chime flying in and
   Zangoose stepping aside. It edits `act4-square-cutscenes.ts`, so it should
-  come after CS-7.
+  come after CS-7 (which landed in #1616).
 - **`act3.long-walk`** (15 lines, `tint-only`, key scene). The doc promises the
   pilgrims' stair, and the honest fix is a Skyreach-stair painting with Chime
   pinned on it, which is new art. The cheap version (Chime, Bronzong and
@@ -674,6 +711,48 @@ reason given:
   square scene, told over the door-of-dusk painting with no sprite on it. Dialga
   and Palkia pinned on the painting (`placeStoryActor`, as the Clash does) would
   put the scene's two speakers on screen.
+
+## Reconciled 2026-11-21: the ten filed scenes
+
+The bar a scene had to meet: every speaker who has a box is on stage, they
+move or emote on cue, and the camera works around them (a pan, a cut or a
+fade to the set). A tint alone does not count. That is `staged` above, read
+with one allowance. Three scenes are people standing or sitting: the worst
+oath, the grief talk and Hold it. They count as staged without a walk,
+because their whole speaking cast is spawned and turns or emotes on cue. On
+the original wording (the actors walk, fly or move on a painting) those
+three would be `light`, and the square would read 17 `staged` and 8 `light`.
+
+Each scene was read in its play function. Its `// stage-audit:` marker names
+the spec that holds the cast to every square's (or the Landing's) ground and
+asserts the staging. The four specs for the brief's five scenes were run on
+this tree: 62 tests, all green.
+
+| ticket | scene | at the audit | today | landed in | spec (`stage-audit`) |
+|---|---|---|---|---|---|
+| CS-1 | `act4.walk`, the walk to the gate | `dialogue-only` | `staged` | #1613 | `act4-walk-cutscene.spec.ts` |
+| CS-2 | `act3.charizard-goes` | `tint-only` | `staged` | #1612, #1622 | `charizard-goes-cutscene.spec.ts` |
+| CS-3 | `act4.two-seats` | `dialogue-only` | `staged` | #1616 | `act4-stone-hill-cutscene.spec.ts` |
+| CS-4 | `act2.old-well` | `tint-only` | `staged` | #1614 | `square-old-well.spec.ts` |
+| CS-5 | `act3.worst-oath` | `dialogue-only` | `staged` | #1627 | `worst-oath-cutscene.spec.ts` |
+| CS-6 | `act3.grief-talk` | `tint-only` | `staged` | #1612 | `grief-talk-cutscene.spec.ts` |
+| CS-7 | `act4.hold-it` | `tint-only` | `staged` | #1616 | `act4-stone-hill-cutscene.spec.ts` |
+| CS-8 | `act2.jirachi-day-4` | `tint-only` | `staged` | #1605, #1618 | `act2-festival-cutscene.spec.ts`, `landing-cutscene-ground.spec.ts` |
+| CS-9 | `act4.festival` | `tint-only` | `staged` | #1610, #1623 | `act4-festival-cutscene.spec.ts`, `landing-cutscene-ground.spec.ts` |
+| CS-10 | `square.post-intro` | `dialogue-only` | `light` | #1626 | `district-story-moments.spec.ts` |
+
+- **Hold it for me** (`act4.hold-it`) is staged in code, not only in a PR
+  title. `playHoldIt` fades to the hill under the night grade, spawns the
+  pair sitting with their backs to the camera, turns the Partner to the hero
+  on "Hold it for me", ends on a ♪ and fades back. It is not the hand-off
+  CS-7 sketched (the Partner stepping to the hero, a "…" before), but it puts
+  both speakers on stage with a turn, an emote and its own camera, which is
+  the bar.
+- **The text was not cut** in any of the brief's five scenes; each PR says
+  "no text changes". A2-4b is the one whose boxes changed (#1605).
+- **Still unstaged from the old top twelve:** `act3.long-walk` (`tint-only`,
+  on the Next list: it wants a Skyreach-stair painting) and the tutorial coach
+  (`dialogue-only`, the Partner is on stage as an ally).
 
 ## Figures re-verified against the planning run
 
@@ -710,4 +789,5 @@ spec>`, which takes about ten seconds.
 
 The staging columns are read from the play functions named in each row. When
 a scene's staging changes, its row here goes stale. This file is a record of
-2026-11-20, not a living list.
+2026-11-20, not a living list. It was reconciled once, on 2026-11-21, for the
+ten filed scenes only.
