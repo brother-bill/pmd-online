@@ -8,6 +8,7 @@ import { floorEncounterBeat } from '../../story/lib/party-story';
 import type { PartyStoryWord } from '../../story/lib/party-story';
 import { FloorEncounter, floorEncounterBeats, floorEncounterTile } from './floor-encounter';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
+import { isKeeperDirection } from './keeper-scene';
 import type { KeeperBlock, KeeperLine, KeeperSceneSpec } from './keeper-scene';
 import type { CutsceneBody } from './boss-cutscene';
 import type { FloorStage } from './floor-staging';
@@ -95,12 +96,22 @@ describe('floorEncounterBeats', () => {
         ]);
     });
 
-    it('is only the words for every scene the floor plays today, which stage nothing yet', () => {
-        for (const beat of ['act3.corsola-bound', 'act3.star-dreaming', 'act3.wingull-bound', 'act3.pachirisu-bound', 'act4.mouth', 'act4.lost-and-found']) {
+    it('is only the words for every floor scene that stages nothing yet', () => {
+        for (const beat of ['act3.star-dreaming', 'act4.mouth', 'act4.lost-and-found']) {
             const def = floorEncounterDef(beat);
             expect(def, beat).toBeDefined();
             for (const block of [def?.scene.intro ?? [], def?.scene.outro ?? []]) {
                 expect(floorEncounterBeats(block).every(entry => 'key' in entry), beat).toBe(true);
+            }
+        }
+    });
+
+    it('keeps every direction the mochi-bound stage: a floor drops none of them', () => {
+        for (const beat of ['act3.corsola-bound', 'act3.wingull-bound', 'act3.pachirisu-bound']) {
+            const def = floorEncounterDef(beat);
+            expect(def, beat).toBeDefined();
+            for (const block of [def?.scene.intro ?? [], def?.scene.outro ?? []]) {
+                expect(floorEncounterBeats(block), beat).toEqual(block);
             }
         }
     });
@@ -427,21 +438,61 @@ describe('FloorEncounter staging (the runner\'s directions on a floor)', () => {
     });
 
     it('a block with no directions is one box and holds nothing, as it always was', async () => {
+        const words = (block: KeeperBlock) => block.filter(entry => !isKeeperDirection(entry));
+        const shipped = floorEncounterDef(CORSOLA)!.scene;
+        await withScene(CORSOLA, { intro: words(shipped.intro), outro: words(shipped.outro) }, async () => {
+            const timeline: string[] = [];
+            const { host, state, calls } = fakeFloor({ stage: timelineStage(timeline), timeline });
+            const encounter = new FloorEncounter(host);
+            await encounter.arm(CORSOLA);
+            state.leader = { x: 20, y: 3 };
+            encounter.poll();
+            await settle();
+            expect(timeline).toEqual(['say:story.act3.mochi.corsola.bound.0,story.act3.mochi.corsola.bound.1']);
+            expect(calls.held).toEqual([]);
+            // Freed with no direction on the Keeper: no stand-in.
+            state.enemyAt = null;
+            encounter.poll();
+            await settle();
+            expect(calls.sleepers).toBe(0);
+            expect(timeline.at(-1)).toBe('say:story.act3.mochi.corsola.freed.0,story.act3.mochi.corsola.freed.1,story.act3.mochi.corsola.freed.2');
+        });
+    });
+
+    it("plays Corsola's shipped scene: the intro moves nobody, the freed stand-in wakes, turns to the hero and walks home", async () => {
         const timeline: string[] = [];
-        const { host, state, calls } = fakeFloor({ stage: timelineStage(timeline), timeline });
+        const { host, state } = fakeFloor({
+            stage: timelineStage(timeline),
+            timeline,
+            sleeper: async () => {
+                timeline.push('stand-in up');
+                // Two tiles east of the hero, so a turn toward the hero has a way to face.
+                return { destroy: () => void timeline.push('stand-in down'), body: () => timelineBody('stand-in', timeline, { x: 48, y: 0 }) };
+            },
+        });
         const encounter = new FloorEncounter(host);
         await encounter.arm(CORSOLA);
         state.leader = { x: 20, y: 3 };
         encounter.poll();
         await settle();
-        expect(timeline).toEqual(['say:story.act3.mochi.corsola.bound.0,story.act3.mochi.corsola.bound.1']);
-        expect(calls.held).toEqual([]);
-        // Freed with no direction on the Keeper: no stand-in.
+        expect(timeline.filter(entry => entry.includes('walk'))).toEqual([]);
+        expect(timeline).toContain('shake');
+        timeline.length = 0;
         state.enemyAt = null;
         encounter.poll();
         await settle();
-        expect(calls.sleepers).toBe(0);
-        expect(timeline.at(-1)).toBe('say:story.act3.mochi.corsola.freed.0,story.act3.mochi.corsola.freed.1,story.act3.mochi.corsola.freed.2');
+        expect(timeline[0]).toBe('stand-in up');
+        const at = (match: (entry: string) => boolean) => timeline.findIndex(match);
+        const anim = at(entry => entry.startsWith('stand-in:anim:'));
+        const turn = at(entry => entry === 'stand-in:face:left');
+        const walk = at(entry => entry.startsWith('stand-in:walk:'));
+        const home = at(entry => entry.includes('story.act3.mochi.corsola.freed.2'));
+        expect(anim).toBeGreaterThan(0);
+        expect(anim).toBeLessThan(turn);
+        expect(home).toBeLessThan(walk);
+        expect(timeline.at(-1)).not.toBe('stand-in up');
+        expect(timeline).toContain('stand-in down');
+        expect(walk).toBeLessThan(at(entry => entry === 'stand-in down'));
     });
 
     it('stands a display stand-in at the fallen mini-boss\'s last tile for an outro that stages it, walks it, and takes it down after', async () => {
