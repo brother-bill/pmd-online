@@ -339,10 +339,16 @@ What each one settled, where it is not obvious from the code:
   there; `verify.yml` typechecks every push to main; `pr-checks.yml` runs
   lint, unit tests, content validation and the Playwright suite on a
   `ci`-labeled singularity PR that touches `apps/pmd-online`; and
-  `build-sites.yml` (site=pmd-online) runs lint, the unit suite, content
-  validation and the e2e suite before publishing the k3s image. Flux rolls
-  that image out; `sites-deployed.yml` then verifies both public domains
-  and records the deploy on the fleet board. The build workflow's `test` job is
+  `build-sites.yml` (site=pmd-online, from `main` or `hotfix/*`) runs lint,
+  the unit suite, content validation and e2e before publishing the k3s image
+  `site-pmd-online`. Its e2e is the `@smoke` tier while the nightly full
+  suite is green and under 36 hours old, and otherwise the full suite in
+  three Playwright parts (`e2e_shards: 3` in `deploy/registry.yaml`). Flux
+  rolls that image out into the `sites` namespace; `sites-deployed.yml`
+  then verifies both public domains (pmd-online.com and www), records the
+  deploy on the fleet board and publishes the patch notes the build drafted.
+  Deploy Sites (`deploy-sites.yml`, Cloudflare Pages) refuses pmd-online;
+  its Pages project is kept only as a rollback. The build workflow's `test` job is
   skipped when `pr-checks.yml` already passed the same tree, its e2e when
   nothing the suite reads changed since the last green run, and either can
   be switched off by hand (`skip_tests`, `skip_e2e`). Fleet jobs do not run

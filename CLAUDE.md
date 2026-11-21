@@ -365,8 +365,9 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     (`chat-own-name`), the desktop layout probe (`ui-scale-probe`'s
     2560×1440) and the public reader (`wiki-navigation`'s first test). The
     whole suite runs nightly, on a `ci`-labeled PR, and at a deploy whose
-    last nightly is red or stale; unit tests, lint, typecheck and the
-    content validators still gate every deploy.
+    last nightly is red or more than 36 hours old (`build-sites.yml`'s
+    `e2e_tier: auto`), in the three parts above; unit tests, lint,
+    typecheck and the content validators still gate every deploy.
     - Run a tier from `e2e/`: `CI=1 PMD_E2E_WORKERS=1 npx playwright test
       --grep @smoke` (or `pnpm run test:e2e:smoke` from the app root), and
       the whole suite without `--grep`. `PMD_E2E_BUDGET_MIN=5` gives the

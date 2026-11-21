@@ -429,11 +429,15 @@ back to IP for guests):
 
 **No SSE at launch.** The dialog polls `GET /pmd/market` every 15 s while
 open and stops on close. When a live ticker is wanted, `SseService`
-(`src/app-modules/cache/sse.service.ts`) is the reusable piece, and the
-pmd-online server block in `infra/tahatime/nginx/nginx.prod.conf:409-486` has
-**no SSE location** — a stream would buffer and die at the default read
-timeout, exactly the gotcha `project_fleet_deploy_gotchas` records. That is a
-separate ticket with an infra half.
+(`src/app-modules/cache/sse.service.ts`) is the reusable piece. When this
+was written, the pmd-online server block in
+`infra/tahatime/nginx/nginx.prod.conf` had **no SSE location**, so a stream
+would buffer and die at the default read timeout. That block no longer
+serves the game: since 2026-10-17 pmd-online.com is the k3s image
+`site-pmd-online` (`sites` namespace), and `/api/*` reaches api-time by
+`deploy/registry.yaml`'s path route (corrected 2026-11-21). Nobody has
+checked whether a stream survives that path, so it is still a separate
+ticket with an infra half.
 
 ### 4.1 Contracts: what the server will mint or sell at all
 

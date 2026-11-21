@@ -9,11 +9,21 @@ reconstruct what a player would have noticed, period by period, from the
 first commit (2024-11-25) to the last release before the notes began.
 
 **From the first tagged release onward, GitHub Releases on
-`brother-bill/pmd-online` are the source, not this folder.** The release
-train (singularity `guidelines/workflow/release-train.md`) tags every
-release and drafts its GitHub Release; the owner rewrites the draft for
-players and publishes it. Do not add new notes here — this folder is
+`brother-bill/pmd-online` are the source, not this folder.** A release is a
+deploy: singularity's **Build Site Images** (`build-sites.yml`,
+`site=pmd-online`, dispatched from `main` or a `hotfix/*` branch) cuts the
+`YYYY.MM.DD+<sha7>` tag and drafts its GitHub Release
+(`scripts/pmd-release.mjs`), and once Flux has rolled the image out,
+**Sites Deployed** (`sites-deployed.yml`) publishes the draft, rewritten for
+players, as the patch notes. Do not add new notes here — this folder is
 finished once it has been published.
+
+The release train this folder was written under (singularity
+`guidelines/workflow/release-train.md`, superseded 2026-09-29) is gone:
+nothing merges to `develop` (frozen at the tag `archive/develop-final`), and
+there is no release PR or `deploy-plan` any more. The periods and
+version strings below describe how the backfill was cut, in that train's
+terms, and stay as they were.
 
 ## What a note is
 
@@ -62,13 +72,16 @@ honest.
     releases before 2026-09-04 still recorded.
 -   **The last note is singularity #409 (2026-09-23).** pmd-online commits
     merged after the pointer it records belong to the next release, whose
-    draft the release train writes: it finds the previous release by the
+    draft the tagger writes (then the release train's, since 2026-09-29 the
+    deploy's cut in `build-sites.yml`): it finds the previous release by the
     _singularity_ sha7 in the tag name, so once these tags exist its range
     starts exactly where this folder stops.
 
 ### The version string
 
-`YYYY.MM.DD+<sha7>`, exactly the release train's. For a **release**, sha7 is
+`YYYY.MM.DD+<sha7>`, exactly the release train's, and still the tag's shape
+today (where the sha7 now names the singularity commit being deployed).
+For a **release** in this folder, sha7 is
 the singularity release commit and the date is its UTC committer date — the
 tag the tagger would have produced had it existed. The **monthly** notes
 predate the train and have no singularity commit to name, so their sha7 is
@@ -101,7 +114,7 @@ already exists at the same commit is reused, a release that already exists is
 skipped (`--update` rewrites it from the note, and publishes it if it was a
 draft), and a tag that exists at a _different_ commit is never moved — that
 note is reported as a conflict and left alone. "Latest" is only given to the
-newest note, and only if no release from the train has been published yet.
+newest note, and only if no release cut at a deploy has been published yet.
 
 Once they are published, **api-time's healing sync imports them** the same
 way it mirrors every published release on pmd-online (keyed by `tag_name`) —
