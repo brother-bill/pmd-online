@@ -125,6 +125,16 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  * game reads its keys (Phaser listens on window, and the canvas itself is
  * never focusable: `scope-phaser-keyboard.ts`).
  *
+ * ## How it looks (owner 2026-11-20)
+ *
+ * The navy HUD panel (`--dhud-panel-*`, `--dhud-frame-soft`), opaque, so
+ * nothing on the map reads through it; the map also hides its walk-up
+ * prompt while a card is up. The figure is the hero: drawn nearest-neighbour
+ * at a whole-number scale, at least 3x (`playerCardFigureScale`), on a stage
+ * with a pedestal, bobbing one sprite pixel times `--ui-motion-shift` (still
+ * under Reduce motion). The records are icon tiles, and Add friend is the
+ * primary button (`FriendActionComponent`'s `emphasis`).
+ *
  * Screen space: one font size off `--ui-magnification` on the host (and on
  * the sheet, which leaves the host's DOM for the overlay container), `em`
  * for every other length, real px only for the 44px and 24px tap floors and
