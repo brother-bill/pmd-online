@@ -289,6 +289,16 @@ const DEFAULT_MAX_WIDTH_PX = 110;
  * One pixel silhouette, including the tail. Its four-neighbour interior is
  * the fill; everything else is ink. Integer rectangles avoid anti-aliased
  * curves and independently rounded fill/stroke paths leaking pale corners.
+ *
+ * **The mouth (owner 2026-11-21: "the edge of the top arrow line is
+ * appearing and the arrow doesn't flow with the container").** The plain
+ * four-neighbour rule opened the box's bottom row as wide as the tail's
+ * top row, so the tail's first two wall pixels sat INSIDE the opening, under
+ * fill, one row below the border's cut ends. They read as the two ends of a
+ * line across the top of the arrow, and the walls met the border only at a
+ * corner. The opening is therefore the tail's own fill (`mouth` below): the
+ * border runs on to the pixel above each wall and turns straight down into
+ * it, so outline and fill both go from the box into the tail with no seam.
  */
 function drawBubbleSilhouette(
     graphics: Phaser.GameObjects.Graphics,
@@ -316,8 +326,10 @@ function drawBubbleSilhouette(
         const above = rows[y - 1];
         const below = rows[y + 1];
         if (!above || !below) continue;
-        const left = Math.max(row.left + 1, above.left, below.left);
-        const right = Math.min(row.right - 1, above.right, below.right);
+        // The box's bottom row opens only over the tail's fill (the mouth).
+        const mouth = y === height - 1 ? 1 : 0;
+        const left = Math.max(row.left + 1, above.left, below.left + mouth);
+        const right = Math.min(row.right - 1, above.right, below.right - mouth);
         if (right > left) {
             graphics.fillStyle(0xfffbef, 1);
             graphics.fillRect(left * unit, (top + y) * unit, (right - left) * unit, unit);
