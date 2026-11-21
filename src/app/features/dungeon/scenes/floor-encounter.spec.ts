@@ -1,14 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import '../../story/lib/campaigns';
-import { floorEncounterEnemyId } from '../../story/config/story-floor-encounters.config';
+import { floorEncounterDef, floorEncounterEnemyId } from '../../story/config/story-floor-encounters.config';
 import type { FloorEncounterDef } from '../../story/config/story-floor-encounters.config';
 import { parseRunStart } from '../../multiplayer/lib/parse';
 import type { GridPosition } from '../lib/turn-system';
 import { floorEncounterBeat } from '../../story/lib/party-story';
 import type { PartyStoryWord } from '../../story/lib/party-story';
-import { FloorEncounter, floorEncounterLines, floorEncounterTile } from './floor-encounter';
-import type { FloorEncounterHost } from './floor-encounter';
-import type { KeeperLine } from './keeper-scene';
+import { FloorEncounter, floorEncounterBeats, floorEncounterTile } from './floor-encounter';
+import type { FloorActor, FloorEncounterHost } from './floor-encounter';
+import type { KeeperBlock, KeeperLine, KeeperSceneSpec } from './keeper-scene';
+import type { CutsceneBody } from './boss-cutscene';
+import type { FloorStage } from './floor-staging';
 import { JIRACHI_PARTNER_WAVE_KEY } from './keeper-scenes.act3';
 
 const CORSOLA = 'act3.corsola-bound';
@@ -62,9 +64,9 @@ describe('floorEncounterBeat: which floor stages what', () => {
     });
 });
 
-describe('floorEncounterLines', () => {
-    it("says only the words: every direction is dropped, the runner's staging ones included", () => {
-        const lines = floorEncounterLines(
+describe('floorEncounterBeats', () => {
+    it("keeps every word and the runner's staging directions and sfx, in order, and drops what a floor cannot stage", () => {
+        const beats = floorEncounterBeats(
             [
                 { who: 'keeper', key: 'a' },
                 { walk: 'keeper', to: { x: 0, y: 1 } },
@@ -74,12 +76,33 @@ describe('floorEncounterLines', () => {
                 { shake: 'light' },
                 { flash: 1 },
                 { anim: 'keeper', name: 'Nod' },
+                { sfx: 'EVT_Bell' },
                 { enter: 'cub' },
-                { when: { flag: 'f' }, lines: [{ anim: 'hero', name: 'Pose' }, { who: 'hero', key: 'b' }] },
+                { leave: 'keeper' },
+                { black: true, backdrop: 'giratina-inverted' as never },
+                { prop: 'table' as never },
+                { cameo: { species: 'Lugia', at: { x: 0, y: 0 } } },
+                { music: null },
+                { white: true },
+                { prompt: 'p' },
+                { pause: 400 },
+                { when: { flag: 'f' }, lines: [{ anim: 'hero', name: 'Pose' }, { who: 'hero', key: 'b' }], otherwise: [{ who: 'hero', key: 'x' }] },
             ],
             () => true,
         );
-        expect(lines.map(line => line.key)).toEqual(['a', 'b']);
+        expect(beats.map(beat => ('key' in beat ? beat.key : Object.keys(beat)[0]))).toEqual([
+            'a', 'walk', 'face', 'emote', 'pan', 'shake', 'flash', 'anim', 'sfx', 'anim', 'b',
+        ]);
+    });
+
+    it('is only the words for every scene the floor plays today, which stage nothing yet', () => {
+        for (const beat of ['act3.corsola-bound', 'act3.star-dreaming', 'act3.wingull-bound', 'act3.pachirisu-bound', 'act4.mouth', 'act4.lost-and-found']) {
+            const def = floorEncounterDef(beat);
+            expect(def, beat).toBeDefined();
+            for (const block of [def?.scene.intro ?? [], def?.scene.outro ?? []]) {
+                expect(floorEncounterBeats(block).every(entry => 'key' in entry), beat).toBe(true);
+            }
+        }
     });
 });
 
@@ -94,8 +117,20 @@ describe('floorEncounterTile', () => {
 });
 
 /** A floor as the controller sees it, with every call it makes recorded. */
-function fakeFloor(opts: { floor?: number; dungeonId?: string | null; word?: PartyStoryWord | null; party?: boolean; dueOnOwn?: boolean; share?: number } = {}) {
-    const calls = { spawned: [] as string[], said: [] as string[], played: [] as string[], settled: [] as string[], waves: 0, music: [] as boolean[], sleepers: 0 };
+function fakeFloor(
+    opts: {
+        floor?: number;
+        dungeonId?: string | null;
+        word?: PartyStoryWord | null;
+        party?: boolean;
+        dueOnOwn?: boolean;
+        share?: number;
+        stage?: FloorStage;
+        sleeper?: (tile: GridPosition) => Promise<FloorActor | null>;
+        timeline?: string[];
+    } = {},
+) {
+    const calls = { spawned: [] as string[], said: [] as string[], played: [] as string[], settled: [] as string[], waves: 0, music: [] as boolean[], sleepers: 0, held: [] as boolean[] };
     const state = {
         runId: 'run-1',
         floor: opts.floor ?? 12,
@@ -126,11 +161,20 @@ function fakeFloor(opts: { floor?: number; dungeonId?: string | null; word?: Par
             state.enemyAt = { ...tile };
             return true;
         },
-        spawnSleeper: async () => {
+        spawnSleeper: async (_def: FloorEncounterDef, tile: GridPosition) => {
+            if (opts.sleeper) return opts.sleeper(tile);
             calls.sleepers++;
             return { destroy: () => void calls.sleepers-- };
         },
-        say: async (_def: FloorEncounterDef, lines: readonly KeeperLine[]) => void calls.said.push(...lines.map(line => line.key)),
+        say: async (_def: FloorEncounterDef, lines: readonly KeeperLine[]) => {
+            calls.said.push(...lines.map(line => line.key));
+            opts.timeline?.push(`say:${lines.map(line => line.key).join(',')}`);
+        },
+        ...(opts.stage ? { floorStage: () => opts.stage ?? null } : {}),
+        holdInput: held => {
+            calls.held.push(held);
+            opts.timeline?.push(`hold:${held}`);
+        },
         partnerWave: async () => void calls.waves++,
         holdMusic: held => void calls.music.push(held),
         wait: () => new Promise<void>(resolve => state.waitResolvers.push(resolve)),
@@ -290,5 +334,237 @@ describe('FloorEncounter on a floor', () => {
         // Leaving the floor takes the sleeper down.
         asleep.clear();
         expect(quiet.calls.sleepers).toBe(0);
+    });
+});
+
+/** A body that writes what is done to it into the shared timeline. */
+function timelineBody(name: string, timeline: string[], at = { x: 0, y: 0 }): CutsceneBody {
+    return {
+        target: () => ({ x: at.x, y: at.y, displayHeight: 24 }),
+        facing: () => 'down',
+        face: direction => void timeline.push(`${name}:face:${direction}`),
+        walkTo: async tile => void timeline.push(`${name}:walk:${tile.x},${tile.y}`),
+        playOnce: async anim => void timeline.push(`${name}:anim:${anim}`),
+        preloadAnimations: async () => undefined,
+    };
+}
+
+/** A floor's stage on fakes: the leader, the Partner, the live mini-boss, and a director that logs. */
+function timelineStage(timeline: string[]): FloorStage {
+    return {
+        hero: () => timelineBody('hero', timeline),
+        partner: () => timelineBody('partner', timeline),
+        enemy: () => timelineBody('enemy', timeline),
+        director: {
+            wait: async () => undefined,
+            flashWhite: async (times: number) => void timeline.push(`flash:${times}`),
+            emote: async (_at: unknown, glyph: string) => void timeline.push(`emote:${glyph}`),
+            panTo: async () => void timeline.push('pan'),
+        } as unknown as FloorStage['director'],
+        camera: () => ({ shake: () => void timeline.push('shake'), stopFollow: () => undefined, centerOn: () => undefined }) as unknown as ReturnType<FloorStage['camera']>,
+        reducedMotion: () => false,
+        reframe: () => void timeline.push('reframe'),
+        sfx: key => void timeline.push(`sfx:${key}`),
+    };
+}
+
+/** Run `body` with an encounter's scene swapped for `scene`, and put the shipped one back. */
+async function withScene(beat: string, scene: Partial<KeeperSceneSpec>, body: () => Promise<void>): Promise<void> {
+    const def = floorEncounterDef(beat);
+    if (!def) throw new Error(`no encounter ${beat}`);
+    const shipped = def.scene;
+    def.scene = { ...shipped, ...scene };
+    try {
+        await body();
+    } finally {
+        def.scene = shipped;
+    }
+}
+
+const say = (key: string): KeeperLine => ({ who: 'keeper', key });
+
+describe('FloorEncounter staging (the runner\'s directions on a floor)', () => {
+    it('plays lines and directions in order: consecutive lines in one box, a direction between, input held throughout', async () => {
+        const intro: KeeperBlock = [
+            say('a'),
+            say('b'),
+            { emote: 'keeper', glyph: '!' },
+            { walk: 'keeper', to: { x: 0, y: 1 } },
+            { sfx: 'EVT_Bell' },
+            { black: true },
+            say('c'),
+            { pause: 300 },
+            say('d'),
+            { anim: 'hero', name: 'Nod' },
+            { face: 'partner', to: 'left' },
+            say('e'),
+            { pan: 'keeper' },
+        ];
+        await withScene(CORSOLA, { intro }, async () => {
+            const timeline: string[] = [];
+            const { host, state } = fakeFloor({ stage: timelineStage(timeline), timeline });
+            const encounter = new FloorEncounter(host);
+            await encounter.arm(CORSOLA);
+            state.leader = { x: 20, y: 3 };
+            encounter.poll();
+            await settle();
+            expect(timeline).toEqual([
+                'hold:true',
+                'say:a,b',
+                'emote:!',
+                // The bound mini-boss is live: its walk is skipped.
+                'sfx:EVT_Bell',
+                // `black` and `pause` are dropped on a floor, so c and d share a box.
+                'say:c,d',
+                'hero:anim:Nod',
+                'partner:face:left',
+                'say:e',
+                'pan',
+                'reframe',
+                'hold:false',
+            ]);
+        });
+    });
+
+    it('a block with no directions is one box and holds nothing, as it always was', async () => {
+        const timeline: string[] = [];
+        const { host, state, calls } = fakeFloor({ stage: timelineStage(timeline), timeline });
+        const encounter = new FloorEncounter(host);
+        await encounter.arm(CORSOLA);
+        state.leader = { x: 20, y: 3 };
+        encounter.poll();
+        await settle();
+        expect(timeline).toEqual(['say:story.act3.mochi.corsola.bound.0,story.act3.mochi.corsola.bound.1']);
+        expect(calls.held).toEqual([]);
+        // Freed with no direction on the Keeper: no stand-in.
+        state.enemyAt = null;
+        encounter.poll();
+        await settle();
+        expect(calls.sleepers).toBe(0);
+        expect(timeline.at(-1)).toBe('say:story.act3.mochi.corsola.freed.0,story.act3.mochi.corsola.freed.1,story.act3.mochi.corsola.freed.2');
+    });
+
+    it('stands a display stand-in at the fallen mini-boss\'s last tile for an outro that stages it, walks it, and takes it down after', async () => {
+        const outro: KeeperBlock = [say('free.0'), { walk: 'keeper', to: { x: 1, y: 0 } }, { emote: 'keeper', glyph: '♪' }, say('free.1')];
+        await withScene(CORSOLA, { outro }, async () => {
+            const timeline: string[] = [];
+            const destroyed = vi.fn();
+            const spawnedAt: GridPosition[] = [];
+            const { host, state } = fakeFloor({
+                stage: timelineStage(timeline),
+                timeline,
+                sleeper: async tile => {
+                    spawnedAt.push(tile);
+                    timeline.push('stand-in up');
+                    return { destroy: () => { destroyed(); timeline.push('stand-in down'); }, body: () => timelineBody('stand-in', timeline) };
+                },
+            });
+            const encounter = new FloorEncounter(host);
+            await encounter.arm(CORSOLA);
+            // It wandered a tile before it fell: the stand-in goes where poll last saw it.
+            state.enemyAt = { x: 11, y: 10 };
+            encounter.poll();
+            state.enemyAt = null;
+            encounter.poll();
+            await settle();
+            expect(spawnedAt).toEqual([{ x: 11, y: 10 }]);
+            expect(timeline).toEqual([
+                'stand-in up',
+                'hold:true',
+                'say:free.0',
+                'stand-in:walk:12,10',
+                'emote:♪',
+                'say:free.1',
+                'hold:false',
+                'stand-in down',
+            ]);
+            expect(destroyed).toHaveBeenCalledTimes(1);
+            encounter.clear();
+            expect(destroyed).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    it('the generation guard: a floor left while the stand-in loads takes it down and says nothing', async () => {
+        const outro: KeeperBlock = [{ anim: 'keeper', name: 'Nod' }, say('free.0')];
+        await withScene(CORSOLA, { outro }, async () => {
+            const timeline: string[] = [];
+            let deliver: (actor: FloorActor) => void = () => undefined;
+            const destroyed = vi.fn();
+            const { host, state, calls } = fakeFloor({
+                stage: timelineStage(timeline),
+                timeline,
+                sleeper: () => new Promise(resolve => { deliver = resolve; }),
+            });
+            const encounter = new FloorEncounter(host);
+            await encounter.arm(CORSOLA);
+            state.enemyAt = null;
+            encounter.poll();
+            await settle();
+            expect(calls.played).toEqual([CORSOLA]);
+            encounter.clear();
+            deliver({ destroy: destroyed, body: () => timelineBody('stand-in', timeline) });
+            await settle();
+            expect(destroyed).toHaveBeenCalledTimes(1);
+            expect(calls.said).toEqual([]);
+            expect(timeline).toEqual([]);
+        });
+    });
+
+    it('the generation guard: a floor left mid-block plays nothing more, hands the input back, and leaves the camera to the new floor', async () => {
+        const intro: KeeperBlock = [say('a'), { pan: 'keeper' }, say('b'), { emote: 'keeper', glyph: '!' }, say('c')];
+        await withScene(CORSOLA, { intro }, async () => {
+            const timeline: string[] = [];
+            const { host, state } = fakeFloor({ stage: timelineStage(timeline), timeline });
+            let encounter: FloorEncounter | null = null;
+            const realSay = host.say;
+            host.say = async (def, lines) => {
+                await realSay(def, lines);
+                if (lines[0]?.key === 'b') encounter?.clear();
+            };
+            encounter = new FloorEncounter(host);
+            await encounter.arm(CORSOLA);
+            state.leader = { x: 20, y: 3 };
+            encounter.poll();
+            await settle();
+            expect(timeline).toEqual(['hold:true', 'say:a', 'pan', 'say:b', 'hold:false']);
+        });
+    });
+
+    it('the sleeper is the dreaming star\'s Keeper, and a display actor walks', async () => {
+        const intro: KeeperBlock = [say('asleep'), { walk: 'keeper', to: { x: -1, y: 0 } }, { anim: 'keeper', name: 'Sleep' }];
+        await withScene(STAR, { intro }, async () => {
+            const timeline: string[] = [];
+            const { host, state, calls } = fakeFloor({
+                dungeonId: 'the-nightmare',
+                floor: 6,
+                stage: timelineStage(timeline),
+                timeline,
+                sleeper: async () => ({ destroy: () => undefined, body: () => timelineBody('star', timeline) }),
+            });
+            const star = new FloorEncounter(host);
+            await star.arm(STAR);
+            state.leader = { x: 9, y: 9 };
+            star.poll();
+            await settle();
+            expect(timeline).toEqual(['hold:true', 'say:asleep', 'star:walk:9,10', 'star:anim:Sleep', 'hold:false']);
+            // The wave still settles it.
+            star.noteLocalEmote();
+            await settle();
+            expect(calls.played).toEqual([STAR]);
+        });
+    });
+
+    it('with no stage to play on, every direction is skipped and every line still said', async () => {
+        const intro: KeeperBlock = [say('a'), { emote: 'keeper', glyph: '!' }, say('b')];
+        await withScene(CORSOLA, { intro }, async () => {
+            const { host, state, calls } = fakeFloor();
+            const encounter = new FloorEncounter(host);
+            await encounter.arm(CORSOLA);
+            state.leader = { x: 20, y: 3 };
+            encounter.poll();
+            await settle();
+            expect(calls.said).toEqual(['a', 'b']);
+            expect(calls.held).toEqual([true, false]);
+        });
     });
 });

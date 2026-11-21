@@ -1,4 +1,9 @@
 import type { BossEncounterContext, CutsceneActor, CutsceneBody } from './boss-cutscene';
+import { cutsceneActorBody, endStaging, heroBody, newStagingState, playStagingDirection, type StagingHost } from './floor-staging';
+import type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection } from './floor-staging';
+
+/** The runner's staging contract lives with its one executor (`floor-staging.ts`); re-exported for every spec and scene that reads it here. */
+export type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection };
 import type { StoryLine, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StorySpeakerInfo } from '../../story/lib/story-script';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
@@ -7,11 +12,8 @@ import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, storyProp
 import type { BackdropPoint, HeldBlack } from '../../story/scenes/story-staging';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
-import { playOneShot } from '../../../shared/lib/cutscene-stage/one-shot';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import { BALANCE } from '../../../shared/config/balance.config';
-import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
-import type { Direction8, GridPosition } from '../../../shared/types/grid';
+import type { Direction8 } from '../../../shared/types/grid';
 
 /**
  * The Keeper scene (doc 13 §11 "Keeper moods", doc 61 §5 item 15, owner
@@ -106,56 +108,6 @@ export type KeeperDirection =
     | { prompt: string }
     | KeeperCueDirection
     | KeeperStagingDirection;
-
-/**
- * Who a staging direction moves or points at: `keeper`, `hero`, `partner`,
- * or a cast member by its `id` (`KeeperCastMember.id`, never `cast:<id>`).
- * A body that is not on stage (a cast member not entered yet, a Partner a
- * co-op run does not field) is skipped: the scene says its lines anyway.
- */
-export type KeeperActorId = 'keeper' | 'hero' | 'partner' | (string & {});
-
-/** Where a `{ face }` turns: a direction, or toward one of the three leads. */
-export type KeeperFaceTarget = Direction8 | 'hero' | 'partner' | 'keeper';
-
-/**
- * The runner's in-dialogue directions (the dungeon side's shared contract):
- * each closes the open box batch like every direction, plays, and the next
- * line opens a new one.
- *
- * - `{ walk: id, to }` walks a body to a tile, `to` an offset in tiles from
- *   the Keeper's own tile (as `KeeperCastMember.offset` is). Under Reduce
- *   motion it stands there at once, facing the way it would have walked.
- * - `{ face: id, to }` turns a body to a direction, or toward the Keeper,
- *   the hero or the Partner.
- * - `{ emote: id, glyph }` pops a glyph over a body ('!', '?', '…', '♪').
- * - `{ pan: id }` eases the camera onto a body (a cut under Reduce motion).
- *   It is block-local like `{ black }`: the block's end hands the camera
- *   back to the scene's framing.
- * - `{ shake }` rumbles the camera, `light` (the swift mood's) or `heavy`
- *   (the loud mood's). Dropped entirely under Reduce motion.
- * - `{ flash }` flashes the screen white once or twice (two at most, WCAG
- *   2.3.1's three flashes a second).
- * - `{ anim: id, name, fallback? }` plays one animation once (`Nod`,
- *   `Hop`, `Pose`) and stands the body back at rest. A species whose sprite
- *   manifest lacks `name` plays `fallback`, and with neither it stays at
- *   rest. Every name is declared up front (`keeperSceneAnimations` in
- *   `cutscene-assets.ts`), so no sprite is ever loaded whole for it.
- *
- * Every one is this client's own presentation: nothing goes on the wire,
- * nothing waits on a teammate, and each is `bounded`, so a party's readers
- * (`waitForBossReaders`) and votes see the same scene with or without them.
- * A walk moves the hero and the Partner for real (the boss floor resyncs
- * the grid when the scene ends, as it does after the walk-in).
- */
-export type KeeperStagingDirection =
-    | { walk: KeeperActorId; to: { x: number; y: number } }
-    | { face: KeeperActorId; to: KeeperFaceTarget }
-    | { emote: KeeperActorId; glyph: string }
-    | { pan: KeeperActorId }
-    | { shake: 'light' | 'heavy' }
-    | { flash: 1 | 2 }
-    | { anim: KeeperActorId; name: string; fallback?: string };
 
 /** The keys `isKeeperDirection` reads a direction by, one per kind. */
 const KEEPER_DIRECTION_KEYS = [
@@ -527,7 +479,7 @@ export class KeeperStage {
     actorBody(id: string): CutsceneBody | null {
         const actor = this.actors.get(id);
         if (!actor?.sprite.active) return null;
-        return cutsceneActorBody(this.ctx, actor, {
+        return cutsceneActorBody(this.ctx.scene, ms => this.ctx.director.wait(ms), actor, {
             get: () => this.facings.get(id) ?? 'down',
             set: direction => this.facings.set(id, direction),
         });
@@ -559,164 +511,30 @@ export class KeeperStage {
     }
 }
 
-/** A staged actor as a `CutsceneBody`: tweened straight to its tile, its facing kept by the stage. */
-function cutsceneActorBody(
-    ctx: BossEncounterContext,
-    actor: CutsceneActor,
-    facing: { get(): Direction8; set(direction: Direction8): void },
-): CutsceneBody {
-    const alive = () => actor.sprite.active;
-    return {
-        target: () => (alive() ? actor.sprite : null),
-        facing: () => facing.get(),
-        face: direction => {
-            facing.set(direction);
-            actor.driver?.setIdle(direction);
-        },
-        walkTo: async (tile, { speedPxPerSec, snap }) => {
-            const x = tileToWorld(tile.x);
-            const y = tileToWorld(tile.y);
-            const dx = x - actor.sprite.x;
-            const dy = y - actor.sprite.y;
-            const distance = Math.hypot(dx, dy);
-            if (distance < 1) return;
-            const direction = stageDirection(dx, dy);
-            facing.set(direction);
-            const parts = [actor.sprite, actor.shadow];
-            if (snap) {
-                ctx.scene.tweens.killTweensOf(parts);
-                for (const part of parts) part.setPosition(x, y);
-                actor.driver?.setIdle(direction);
-                return;
-            }
-            actor.driver?.playWalk(direction);
-            await new Promise<void>(resolve => {
-                ctx.scene.tweens.add({
-                    targets: parts,
-                    x,
-                    y,
-                    duration: Math.max(1, (distance / speedPxPerSec) * 1000),
-                    ease: 'Linear',
-                    onComplete: () => resolve(),
-                });
-            });
-            if (alive()) actor.driver?.setIdle(direction);
-        },
-        playOnce: async (name, fallback, maxMs) => {
-            if (!actor.driver) return;
-            await playOneShot(actor.driver, { name, fallback, direction: facing.get(), maxMs }, ms => ctx.director.wait(ms), alive);
-        },
-        preloadAnimations: names => actor.driver?.preloadAnimations?.(names) ?? Promise.resolve(),
-    };
-}
-
-/** The hero (this client's leader) as a `CutsceneBody`: a real walk on the grid, resynced by the boss floor after the scene. */
-function heroBody(ctx: BossEncounterContext): CutsceneBody {
-    const { player } = ctx;
-    return {
-        target: () => (player.sprite?.active ? player.sprite : null),
-        facing: () => player.direction,
-        face: direction => player.face(direction),
-        walkTo: async (tile, { speedPxPerSec, snap }) => {
-            const from = player.currentGridPosition;
-            if (from.x === tile.x && from.y === tile.y) return;
-            if (snap) player.cinematicStandAt(tile.x, tile.y, stageDirection(tile.x - from.x, tile.y - from.y));
-            else await player.cinematicWalkTo(tile.x, tile.y, speedPxPerSec);
-        },
-        playOnce: (name, fallback, maxMs) => player.cinematicPlayOnce(name, fallback, maxMs),
-        preloadAnimations: names => player.preloadAnimations(names),
-    };
-}
-
-/** The body a staging direction names, or null when it is not on stage. */
-function keeperBody(ctx: BossEncounterContext, stage: KeeperStage | null, id: KeeperActorId): CutsceneBody | null {
-    if (id === 'hero') return heroBody(ctx);
-    if (id === 'partner') return ctx.partnerBody?.() ?? null;
-    return stage?.actorBody(id) ?? null;
-}
-
-/** Where a `{ face }` turns `body`: the direction, or toward the named lead (null when either is off stage, or they stand on one spot). */
-function faceDirection(
-    ctx: BossEncounterContext,
-    stage: KeeperStage | null,
-    body: CutsceneBody,
-    to: KeeperFaceTarget,
-): Direction8 | null {
-    if (to !== 'hero' && to !== 'partner' && to !== 'keeper') return to;
-    const from = body.target();
-    const at = keeperBody(ctx, stage, to)?.target();
-    if (!from || !at) return null;
-    const dx = at.x - from.x;
-    const dy = at.y - from.y;
-    return Math.hypot(dx, dy) < 1 ? null : stageDirection(dx, dy);
-}
-
-/** What a block's staging directions leave for its end to undo. */
-interface StagingState {
-    /** A `{ pan }` moved the camera off the scene's framing. */
-    panned: boolean;
-}
-
 /** Is Reduce motion on (the in-game setting, which defaults to the OS)? */
 function motionReduced(ctx: BossEncounterContext): boolean {
     return ctx.reducedMotion?.() ?? prefersReducedMotion();
 }
 
 /**
- * Play one staging direction (`KeeperStagingDirection`). Local and bounded,
- * every one: a body that is not on stage is skipped, and a beat that cannot
- * finish (a starved game loop) is given up on at `cutsceneBeatDeadlineMs`.
+ * The boss floor's stage for the runner's directions (`floor-staging.ts`):
+ * the hero walks the grid, the Partner is `ctx.partnerBody`, the Keeper and
+ * the cast are the stage's actors, and a walk's offset is from the Keeper's
+ * tile. Every body walks (the boss floor resyncs the grid after the scene).
  */
-async function playStagingDirection(
-    ctx: BossEncounterContext,
-    stage: KeeperStage | null,
-    entry: KeeperStagingDirection,
-    state: StagingState,
-): Promise<void> {
-    const tuning = BALANCE.keeperDirections;
-    if ('shake' in entry) {
-        if (motionReduced(ctx)) return;
-        const [ms, intensity] = tuning.shake[entry.shake];
-        ctx.scene.cameras.main.shake(ms, intensity);
-        await bounded(ctx.director.wait(ms));
-        return;
-    }
-    if ('flash' in entry) {
-        await bounded(ctx.director.flashWhite(Math.min(entry.flash, 2), tuning.flash.ms, tuning.flash.gapMs));
-        return;
-    }
-    if ('walk' in entry) {
-        const tile: GridPosition = { x: ctx.bossTile.x + entry.to.x, y: ctx.bossTile.y + entry.to.y };
-        const body = keeperBody(ctx, stage, entry.walk);
-        if (body) await bounded(body.walkTo(tile, { speedPxPerSec: tuning.walkPxPerSec, snap: motionReduced(ctx) }));
-        return;
-    }
-    if ('face' in entry) {
-        const body = keeperBody(ctx, stage, entry.face);
-        const direction = body && faceDirection(ctx, stage, body, entry.to);
-        if (body && direction) body.face(direction);
-        return;
-    }
-    if ('emote' in entry) {
-        const at = keeperBody(ctx, stage, entry.emote)?.target();
-        if (at) await bounded(ctx.director.emote(at, entry.glyph, tuning.emoteHoldMs));
-        return;
-    }
-    if ('pan' in entry) {
-        const at = keeperBody(ctx, stage, entry.pan)?.target();
-        if (!at) return;
-        state.panned = true;
-        if (motionReduced(ctx)) {
-            const camera = ctx.scene.cameras.main;
-            camera.stopFollow();
-            camera.centerOn(at.x, at.y);
-        } else {
-            await bounded(ctx.director.panTo({ x: at.x, y: at.y }, tuning.panMs));
-        }
-        return;
-    }
-    const body = keeperBody(ctx, stage, entry.anim);
-    if (body) await bounded(body.playOnce(entry.name, entry.fallback, tuning.animMaxMs));
+function keeperStagingHost(ctx: BossEncounterContext, stage: KeeperStage | null): StagingHost {
+    return {
+        bodies: {
+            hero: () => heroBody(ctx.player),
+            partner: () => ctx.partnerBody?.() ?? null,
+            actor: id => stage?.actorBody(id) ?? null,
+        },
+        origin: ctx.bossTile,
+        director: ctx.director,
+        camera: () => ctx.scene.cameras.main,
+        reducedMotion: () => motionReduced(ctx),
+        reframe: () => ctx.reframe?.(),
+    };
 }
 
 /**
@@ -737,7 +555,8 @@ async function sayBeats(
     let held: HeldBlack | null = null;
     const props: Phaser.GameObjects.Image[] = [];
     const cameos: CutsceneActor[] = [];
-    const staging: StagingState = { panned: false };
+    const staging = newStagingState();
+    const host = keeperStagingHost(ctx, stage);
     const flush = async () => {
         if (batch.length === 0) return;
         const lines = batch;
@@ -752,7 +571,7 @@ async function sayBeats(
                 continue;
             }
             await flush();
-            if (isKeeperStagingDirection(entry)) await playStagingDirection(ctx, stage, entry, staging);
+            if (isKeeperStagingDirection(entry)) await playStagingDirection(host, entry, staging);
             else if ('enter' in entry) await stage?.enter(entry.enter);
             else if ('leave' in entry) await stage?.leave(entry.leave);
             else if ('black' in entry) {
@@ -790,7 +609,7 @@ async function sayBeats(
         for (const actor of cameos) actor.destroy();
         if (white && ctx.isActive?.() !== false) await toWhite(ctx, false);
         // A pan is the block's: the scene's own framing takes the camera back.
-        if (staging.panned && ctx.isActive?.() !== false) ctx.reframe?.();
+        if (ctx.isActive?.() !== false) endStaging(host, staging);
     }
 }
 

@@ -30,7 +30,9 @@ import { overheadStackFor } from '../../multiplayer/lib/chat/overhead-stack';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { DungeonFloorEntryService } from '../../../core/services/scene/dungeon-floor-entry.service';
 import { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
-import { warmPortraitsBounded } from './cutscene-assets';
+import { keeperSceneAnimations, warmPortraitsBounded } from './cutscene-assets';
+import { cutsceneActorBody, facingMemory, heroBody, liveEntityBody } from './floor-staging';
+import type { FloorStage } from './floor-staging';
 import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
 import type { AcquisitionRunGrant, AcquisitionSlotGrant } from '@singularity/pmd-contracts';
@@ -251,7 +253,7 @@ import { bossCutsceneCast } from './boss-cutscene';
 import type { BossEncounterState, CutsceneActor } from './boss-cutscene';
 import { GraypatchRoom, chooseGraypatchRoom } from './graypatch-room';
 import { FloorEncounter, floorEncounterTile } from './floor-encounter';
-import type { FloorEncounterHost } from './floor-encounter';
+import type { FloorActor, FloorEncounterHost } from './floor-encounter';
 import { readKeeperConditions } from './keeper-scene';
 import type { KeeperLine } from './keeper-scene';
 import type { FloorEncounterDef } from '../../story/config/story-floor-encounters.config';
@@ -941,8 +943,12 @@ export class DungeonScene extends BaseScene {
                 return enemy && enemy.stats.hp > 0 ? { ...enemy.position } : null;
             },
             spawnBound: (def, id, tile) => scene.spawnFloorEncounterEnemy(def, id, tile),
-            spawnSleeper: (def, tile) => scene.spawnCutsceneActor(def.species, tile),
+            spawnSleeper: (def, tile) => scene.spawnFloorEncounterActor(def, tile),
             say: (def, lines) => scene.sayFloorEncounter(def, lines),
+            floorStage: () => scene.floorEncounterStage(),
+            holdInput: held => {
+                scene.cutsceneActive = held;
+            },
             partnerWave: async () => {
                 const ally = scene.entityGrid?.getAllAllies().find(a => !a.isRemotePeer);
                 if (!ally) return;
@@ -11628,8 +11634,11 @@ export class DungeonScene extends BaseScene {
         const level = Math.min(100, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) + BALANCE.storyMiniBossLevelBonus);
         const moves = await getDefaultMoveset(def.species, level);
         const sprite = getPMDSpriteInfo(def.species);
+        // Its fight set, plus every one-shot its scene's `{ anim }` names on
+        // it, so a direction never loads the sprite whole.
+        const scene = this.declareFloorEncounterAnimations(def);
         const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, def.species, {
-            animations: animationsForMoves(moves),
+            animations: [...new Set([...animationsForMoves(moves), ...scene.keeper])],
         });
         if (!manager || this.turnEngine !== engine) return false;
         const stats = createEntityStats(def.species, level);
@@ -11643,6 +11652,75 @@ export class DungeonScene extends BaseScene {
         }
         this.enemies = engine.getAllEnemies() as EnemyEntity[];
         return true;
+    }
+
+    /**
+     * Declare what a floor encounter's scene plays (`keeperSceneAnimations`):
+     * the display actors' sets on the cutscene stage (the sleeper, the scene
+     * body, a freed mini-boss's stand-in), and the hero's and the Partner's
+     * one-shots on their own sprites. Starts the loads and waits for none.
+     * Returns the Keeper's whole set, for the live mini-boss's own load.
+     */
+    private declareFloorEncounterAnimations(def: FloorEncounterDef): { keeper: readonly string[] } {
+        const needs = keeperSceneAnimations(def.scene, def.species);
+        if (getPMDSpriteInfo(def.species).hasSprite) this.declareCutsceneAnimations(needs.stage, 'Floor encounter animation declaration failed');
+        if (needs.hero.length) void this.player?.preloadAnimations(needs.hero);
+        if (needs.partner.length) void this.floorEncounterPartner()?.preloadAnimations(needs.partner);
+        return { keeper: needs.stage.find(need => need.species === def.species)?.animations ?? [] };
+    }
+
+    /**
+     * A floor encounter's display-only actor (the sleeper, a `scene` body, a
+     * freed mini-boss's outro stand-in), declared for its scene's one-shots,
+     * with the body the scene's directions move.
+     */
+    private async spawnFloorEncounterActor(def: FloorEncounterDef, tile: GridPosition): Promise<FloorActor | null> {
+        this.declareFloorEncounterAnimations(def);
+        const actor = await this.spawnCutsceneActor(def.species, tile);
+        if (!actor) return null;
+        const facing = facingMemory();
+        const wait = (ms: number) => new Promise<void>(resolve => this.time.delayedCall(ms, () => resolve()));
+        return {
+            destroy: () => actor.destroy(),
+            body: () => cutsceneActorBody(this, wait, actor, facing),
+        };
+    }
+
+    /** The local Partner on this floor, as the floor encounter stages it: the first ally that is not a teammate's ghost. */
+    private floorEncounterPartner(): EnemyEntity | null {
+        const ally = this.entityGrid?.getAllAllies().find(a => !a.isRemotePeer) as EnemyEntity | undefined;
+        return ally && typeof ally.cinematicTarget === 'function' ? ally : null;
+    }
+
+    /**
+     * The live floor as a floor encounter's directions see it
+     * (`floor-staging.ts`): the leader, the local Partner and the bound
+     * mini-boss as the engine's own bodies (none of them walks there), and
+     * the camera back on the leader after a pan.
+     */
+    private floorEncounterStage(): FloorStage | null {
+        const player = this.player;
+        if (!player) return null;
+        const director = new CutsceneDirector(this, {
+            onFlash: () => void this.battleSfx.play('EVT_Battle_Flash'),
+            onExclaim: () => void this.battleSfx.play('EVT_Emote_Exclaim_Surprised'),
+        });
+        return {
+            hero: () => (this.player === player ? heroBody(player) : null),
+            partner: () => {
+                const ally = this.floorEncounterPartner();
+                return ally ? liveEntityBody(ally) : null;
+            },
+            enemy: id => {
+                const enemy = this.turnEngine?.getAllEnemies().find(e => e.id === id && e.stats.hp > 0) as EnemyEntity | undefined;
+                return enemy && typeof enemy.cinematicTarget === 'function' ? liveEntityBody(enemy) : null;
+            },
+            director,
+            camera: () => this.cameras.main,
+            reducedMotion: () => this.uiSettings.reduceMotion(),
+            reframe: () => this.followLeader(),
+            sfx: key => void this.battleSfx.play(key),
+        };
     }
 
     /** A floor encounter's lines as story boxes, holding the input while they are up. */
@@ -11663,6 +11741,9 @@ export class DungeonScene extends BaseScene {
                     return script.as(speaker)(line.key, emotion);
             }
         });
+        // A block that stages between its boxes already holds the input
+        // (`holdInput`), and keeps it held after this box closes.
+        const held = this.cutsceneActive;
         this.cutsceneActive = true;
         try {
             const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
@@ -11672,7 +11753,7 @@ export class DungeonScene extends BaseScene {
             });
             await firstValueFrom(ref.closed);
         } finally {
-            this.cutsceneActive = false;
+            this.cutsceneActive = held;
         }
     }
 
