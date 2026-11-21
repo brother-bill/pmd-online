@@ -19,7 +19,7 @@ What to look for:
   text, and on the phone the chat widget showed through the sheet. After,
   the card is the navy HUD panel, and the walk-up prompt is hidden while a
   card is up.
-- **The figure is the hero.** It is drawn nearest-neighbour at a whole-number
+- **The figure is the hero.** It is drawn nearest-neighbor at a whole-number
   scale of at least 3x, on a stage with a pedestal. It bobs one sprite pixel,
   which a still screenshot cannot show, and stays still under Reduce motion.
 - **Records are icon tiles**, and Add friend is the primary button.

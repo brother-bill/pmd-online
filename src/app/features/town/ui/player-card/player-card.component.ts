@@ -129,7 +129,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  *
  * The navy HUD panel (`--dhud-panel-*`, `--dhud-frame-soft`), opaque, so
  * nothing on the map reads through it; the map also hides its walk-up
- * prompt while a card is up. The figure is the hero: drawn nearest-neighbour
+ * prompt while a card is up. The figure is the hero: drawn nearest-neighbor
  * at a whole-number scale, at least 3x (`playerCardFigureScale`), on a stage
  * with a pedestal, bobbing one sprite pixel times `--ui-motion-shift` (still
  * under Reduce motion). The records are icon tiles, and Add friend is the

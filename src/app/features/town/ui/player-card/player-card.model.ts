@@ -69,7 +69,7 @@ export const PLAYER_CARD_FIGURE_STAGE_EM = 7;
 
 /**
  * The whole-number scale the figure (or the portrait in its place) is drawn
- * at, nearest-neighbour, so every sprite pixel is the same square of screen
+ * at, nearest-neighbor, so every sprite pixel is the same square of screen
  * pixels: the largest that fits `stagePx` on its longer side, never below
  * `PLAYER_CARD_FIGURE_MIN_SCALE` (a large species overflows the stage, which
  * grows, rather than shrinking to a blur) and never above the max.
