@@ -272,13 +272,12 @@ function staging(opts: { still?: boolean; missing?: string[]; failOn?: string } 
 }
 
 describe('the Long Walk: staging', () => {
-    it.each(VARIANTS)('says every line of the variant in order, and none of the three narrations the staging shows (%o)', async story => {
+    it.each(VARIANTS)('says every line of the variant in order, and no narration: the staging shows what the narrator said (%o)', async story => {
         const run = staging();
         await expect(playLongWalk(run.ctx, story)).resolves.toBe(true);
         expect(run.said).toEqual(expectedKeys(story));
-        for (const dropped of ['story.act3.long-walk.open.1', 'story.act3.long-walk.chime.0', 'story.act3.long-walk.hand.1']) {
-            expect(run.said).not.toContain(dropped);
-        }
+        const narrated = Object.values(ACT3_SQUARE_LINES.longWalk).flat().filter(line => line.who === 'narrator');
+        expect(narrated).toEqual([]);
     });
 
     it('loads the cast\'s animations first, inside the play code (Noctowl only at night)', async () => {

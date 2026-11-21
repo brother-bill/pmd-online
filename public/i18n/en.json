@@ -12869,7 +12869,7 @@
                 }
             },
             "long-walk": {
-                "1": "(not looking at you) I lost count today.",
+                "1": "I lost count today.",
                 "2": "Of the days. I've counted every one since the beach. I don't know what day it is.",
                 "3": "Is that bad?",
                 "4": "…I don't know. It doesn't feel bad. It feels like putting something down.",
@@ -12879,17 +12879,8 @@
                 "8": "I keep holding it like it's going to fix itself. Maybe it needs somebody who knows bells.",
                 "9": "By morning. I promise. I'll count it back to you myself.",
                 "10": "Rest. The bell will wait.",
-                "open": {
-                    "1": "Dusk. {{partner}} walks ahead of you up the pilgrims' stair to the Skyreach waystation. The bell there rings the evening, and {{partner}} stops and listens to it, all the way to the end."
-                },
-                "chime": {
-                    "0": "Chime is at the waystation, helping Bronzong oil the clapper. It chimes, softly."
-                },
                 "ember": {
                     "1": "Just the little one. The other's finished. I can hear it."
-                },
-                "hand": {
-                    "1": "{{partner}} holds the bell out. Chime takes it, and chimes twice."
                 },
                 "noctowl": {
                     "1": "Hoo. Nervous little thing, that one. Chimes like it's been caught."
@@ -14413,10 +14404,10 @@
             "well": {
                 "1": "Kshaaa… Ash can be carried. So can a bell, it seems. Good.",
                 "open": {
-                    "1": "Dusk. Ho-Oh's cracked bell hangs at the Old Well. Ho-Oh lands on the rim and looks at it."
+                    "1": "Ho-Oh's cracked bell hangs at the Old Well."
                 },
                 "close": {
-                    "1": "Ho-Oh flies home. The bell never rings."
+                    "1": "The bell never rings."
                 }
             }
         },

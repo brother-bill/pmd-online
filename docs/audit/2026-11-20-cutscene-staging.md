@@ -5,11 +5,14 @@ verdict, and a ranked count of the scenes that are only dialogue, or dialogue
 under a tint. It describes the code at `226a82e40`, not the design docs. Where a
 doc comment promises staging the code doesn't do, that is listed separately.
 
-**Reconciled 2026-11-21** against `5ce282ae9`, for the ten scenes the audit
-filed (CS-1 to CS-10) and nothing else. All ten were staged on 2026-11-20 and
-are on `main`. The count, the ranked list and their ten rows say so now. See
-"Reconciled 2026-11-21" near the end for the scene-by-scene reading. Every
-other row is still the `226a82e40` reading.
+**Reconciled twice on 2026-11-21.** First against `5ce282ae9`, for the ten
+scenes the audit filed (CS-1 to CS-10). Then against `1d6b64f0e`, for the
+seventeen scenes that were still `dialogue-only` or `tint-only` after that
+(#4576: PRs #1658 to #1661 and #1663 to #1668). Nothing on the story path is
+`dialogue-only` or `tint-only` now. The two "Reconciled" sections near the
+end give the scene-by-scene reading. The count, the ranked list and those 27
+rows say so, and so do three Act 3 Keeper rows that #1602 staged after the
+audit. Every other row is still the `226a82e40` reading.
 
 Paths are relative to `apps/pmd-online/src/app/features/` unless they start
 with `src/`.
@@ -59,40 +62,50 @@ with `src/`.
   (trimmable)` when doc 70 or doc 71 calls it trimmable, `optional` for an
   optional dungeon or a conditional scene, and `notice` for a board notice. A
   notice is listed for completeness and left out of every count.
-- **Filed** names the child ticket proposed below (`CS-1` to `CS-10`). `next`
-  marks a scene on the follow-up list, and `—` means no ticket.
+- **Filed** names the child ticket proposed below (`CS-1` to `CS-10`) and,
+  once a scene was staged, the PR that did it (`#1613`). `next` marks a scene
+  on the follow-up list, and `—` means no ticket.
 
 ## The count
 
-Today, at `5ce282ae9` (reconciled 2026-11-21), with the tutorial coach's
-tips (row 7) and the three story guests' joins (rows 13, 14 and 17) staged
-after it, the same day:
+Today, at `1d6b64f0e` (the second reconciliation, 2026-11-21):
 
 | area | scenes | `dialogue-only` | `tint-only` | `backdrop` | `light` | `staged` |
 |---|---|---|---|---|---|---|
-| the square | 48 (+4 board notices) | 6 | 2 | 15 | 5 | 20 |
-| the districts | 10 | 0 | 0 | 2 | 3 | 5 |
+| the square | 47 (+4 board notices) | 0 | 0 | 15 | 8 | 24 |
+| the districts and the Skyreach Steps | 11 | 0 | 0 | 2 | 3 | 6 |
 | home | 2 | 0 | 0 | 0 | 0 | 2 |
 | the beach | 3 | 0 | 0 | 0 | 1 | 2 |
 | dungeons, bespoke | 13 | 0 | 0 | 0 | 10 | 3 |
-| Keeper scenes on a story beat | 44 | 0 | 0 | 0 | 36 | 8 |
-| **total** | **120** | **6** | **2** | **17** | **55** | **40** |
+| Keeper scenes on a story beat | 44 | 0 | 0 | 0 | 34 | 10 |
+| **total** | **120** | **0** | **0** | **17** | **56** | **47** |
 
-What moved: the square's three `dialogue-only` scenes (the walk to the gate,
-Two seats, the worst oath) and four `tint-only` ones (Charizard goes, the old
-well, the grief talk, Hold it) are `staged`. In the districts both Lantern
-Festivals went from `tint-only` to `staged`, and the Trade Post intro went from
-`dialogue-only` to `light` (a pan, an sfx and an emote over Pelipper, who
-already stood at the counter, which is what CS-10 asked for). Among the
-Keeper scenes, the mouth and the Lost and Found went from `dialogue-only` to
-`light` (2026-11-21, after this table's reconciliation): turns, emotes, a
-pose and a shake on the floor, and nobody walks. Later the same day the three
-mochi-bound Keeper specs went from `dialogue-only` to `staged`. Also after the
-reconciliation, the square's two one-line hand-offs (rows 21 and 22 below): the plea with a
-party in town went from `dialogue-only` to `staged` (Smeargle walks in from
-the gate road and back out), and the Quick Chat badge went from
-`dialogue-only` to `light` (a pan, an sfx and an "!" over Ampharos, who
-already stood at the desk, as CS-10).
+What moved since the audit:
+
+- **The ten filed scenes** (CS-1 to CS-10, the first reconciliation). In the
+  square the walk to the gate, Two seats and the worst oath went from
+  `dialogue-only` to `staged`, and Charizard goes, the old well, the grief
+  talk and Hold it from `tint-only` to `staged`. Both Lantern Festivals went
+  from `tint-only` to `staged`. The Trade Post intro went from
+  `dialogue-only` to `light`: a pan, an sfx and an emote over Pelipper, who
+  already stood at the counter.
+- **The seventeen after them** (#4576, the second reconciliation). In the
+  square:
+  - the plea with a party in town, the letter, the charter and the well are
+    `staged`;
+  - the Quick Chat badge and the two re-asks are `light`.
+
+  The Long Walk is `staged`, and it moved from the square's row to the
+  second row: the square hands it off and it plays on the Skyreach Steps
+  map. So the square counts 47 scenes and that row 11. In the dungeons the
+  tutorial coach and the three story guests' joins went from
+  `dialogue-only` to `light`. Among the Keeper scenes, the three mochi-bound
+  went from `dialogue-only` to `staged`, and the mouth and the Lost and
+  Found to `light`.
+- **Outside both batches,** #1602 gave three Act 3 Keepers the runner's
+  staging directions. Darkrai and Arceus went from `light` to `staged`,
+  because a Keeper walks on a line. Dialga gained turns, emotes, a flash and
+  a held pause, and stays `light`.
 
 At the audit, `226a82e40` (2026-11-20):
 
@@ -116,11 +129,8 @@ The 120 are every catalog scene a player meets on a story beat:
 - **Inside Pecharunt's row.** `act4.unbinding` and `act4.farewell` are catalog
   entries played inside Pecharunt's scene, so they are counted in its 81 lines.
 
-Eight scenes are `dialogue-only` or `tint-only` today (twenty-seven at the
-audit), all of them town scenes still unstaged in the ranked list below. The
-five Keeper specs that `floor-encounter.ts` plays (the three mochi-bound, the
-mouth, the Lost and Found) were staged on 2026-11-21, and so were the three
-story guests' joins (rows 13, 14 and 17).
+No scene is `dialogue-only` or `tint-only` today. There were twenty-seven at
+the audit: the ten filed scenes and the seventeen in the second batch.
 
 ## Dialogue-only and tint-only scenes, ranked
 
@@ -128,17 +138,16 @@ The ranking is by length on the longest path. A long scene that is
 prominent (a key scene, the act's spine) and unstaged is where staging buys the
 most.
 
-The list is the audit's, kept as it was ranked. Since then rows 1 to 6 and 8 to
-12 have been staged (CS-1 to CS-10, reconciled 2026-11-21). Their verdict
-column shows the old verdict struck through and today's after it. The tutorial
-coach (row 7) was staged after that reconciliation, on the same day: before
-each tip the Partner turns to what the tip is about, gives a glyph and the
-camera looks there and back (`light`). Of the original top twelve, only
-`act3.long-walk` (row 4) is still unstaged. The three story guests' joins
-(rows 13, 14 and 17) were staged the same day too (`light`,
-`story-guest-staging.ts`): Chime is found by the camera and chimes, the
-Partner turns to it, and Jirachi sleeps through its joining and wakes with a
-sparkle at its first heal.
+The list is the audit's, kept as it was ranked, with its lines and speakers
+as measured then. Every row has been staged since:
+
+- rows 1 to 6 and 8 to 12 by CS-1 to CS-10 (the first reconciliation);
+- the other eleven by #4576's tickets (the second).
+
+The verdict column shows the old verdict struck through and today's after
+it, and the filed column names the PR. Where a scene's box count changed,
+the lines column says so. The scene-by-scene reading is in the two
+"Reconciled" sections near the end.
 
 - **The top three are town-wide crowd scenes** where almost nobody who speaks
   is on the map:
@@ -146,9 +155,9 @@ sparkle at its first heal.
     speakers;
   - the walk to the gate: 19 lines and 13 speakers.
 - **Rows 4 to 11, apart from the tutorial coach at 7, are the act's spine in
-  the square.** They are played over the live map with nobody placed, mostly
-  the Partner and one or two others: the Long Walk, Charizard goes, Two seats,
-  the old well, the worst oath, the grief talk and Hold it.
+  the square.** At the audit they were played over the live map with nobody
+  placed, mostly the Partner and one or two others: the Long Walk, Charizard
+  goes, Two seats, the old well, the worst oath, the grief talk and Hold it.
 - **Below row 12 the scenes are short.** These are one-line hand-offs and
   choice re-asks, where staging would add little.
 
@@ -157,25 +166,25 @@ sparkle at its first heal.
 | 1 | `act4.festival` | Lantern Festival #2 | district | main (key) | 34 | 8 | ~~`tint-only`~~ `staged` | CS-9, done (#1610, #1623) |
 | 2 | `act2.jirachi-day-4` | The Lantern Festival (Jirachi, day 4) | district | main (key) | 29 | 17 | ~~`tint-only`~~ `staged` | CS-8, done (#1605, #1618) |
 | 3 | `act4.walk` | The walk to the gate | square | main (trimmable) | 19 | 13 | ~~`dialogue-only`~~ `staged` | CS-1, done (#1613) |
-| 4 | `act3.long-walk` | The Long Walk | square | main (key) | 15 | 5 | `tint-only` | next |
+| 4 | `act3.long-walk` | The Long Walk | square (the Skyreach Steps since #1661) | main (key) | 15 (12 since #1661) | 5 | ~~`tint-only`~~ `staged` | done (#1661) |
 | 5 | `act3.charizard-goes` | Charizard goes | square | main (key) | 15 | 3 | ~~`tint-only`~~ `staged` | CS-2, done (#1612, #1622) |
 | 6 | `act4.two-seats` | Two seats | square | main (key) | 13 | 4 | ~~`dialogue-only`~~ `staged` | CS-3, done (#1616) |
-| 7 | `act1.tutorial` | Tiny Woods: the Partner coaches | dungeon | main | 11 | 1 | ~~`dialogue-only`~~ `light` | staged 2026-11-21 (`tutorial-tip-staging.ts`) |
+| 7 | `act1.tutorial` | Tiny Woods: the Partner coaches | dungeon | main | 11 | 1 | ~~`dialogue-only`~~ `light` | done (#1665) |
 | 8 | `act2.old-well` | The old well | square | main (key) | 11 | 1 | ~~`tint-only`~~ `staged` | CS-4, done (#1614) |
 | 9 | `act3.worst-oath` | The worst oath | square | main (trimmable) | 11 | 5 | ~~`dialogue-only`~~ `staged` | CS-5, done (#1627) |
 | 10 | `act3.grief-talk` | The grief talk | square | main (key) | 11 | 2 | ~~`tint-only`~~ `staged` | CS-6, done (#1612) |
 | 11 | `act4.hold-it` | Hold it for me | square | main (key) | 9 | 2 | ~~`tint-only`~~ `staged` | CS-7, done (#1616) |
 | 12 | `square.post-intro` | Pelipper's post station | district | main | 6 | 1 | ~~`dialogue-only`~~ `light` | CS-10, done (#1626) |
-| 13 | — (northern-range floor 1) | Chime comes along | dungeon | main | 5 | 2 | ~~`dialogue-only`~~ `light` | staged 2026-11-21 (`story-guest-staging.ts`) |
-| 14 | — (wish-cave floor 1) | Walk me home (Jirachi, day 7) | dungeon | main | 5 | 2 | ~~`dialogue-only`~~ `light` | staged 2026-11-21 (`story-guest-staging.ts`) |
-| 15 | `act3.epilogue.charizard-letter` | Epilogue: Charizard's letter | square | main | 5 | 0 | `dialogue-only` | — |
-| 16 | `act3.epilogue.charter` | Epilogue: the OVERDUE charter | square | main | 5 | 2 | `dialogue-only` | — |
-| 17 | — (sky-tower floor 1) | Chime comes along again | dungeon | main | 4 | 3 | ~~`dialogue-only`~~ `light` | staged 2026-11-21 (`story-guest-staging.ts`) |
-| 18 | `act2.rascal-chase` | After Team Rascal | square | main | 3 | 1 | `dialogue-only` | — |
-| 19 | `act3.chime` | Up to the waystation | square | main | 3 | 1 | `dialogue-only` | — |
-| 20 | `epilogue.well` | The well | square | optional | 3 | 1 | `tint-only` | — |
-| 21 | — | The plea, with a party in town | square | main | 1 | 1 | ~~`dialogue-only`~~ `staged` | done (2026-11-21) |
-| 22 | `square.chat-intro` | The Quick Chat badge | square | main | 1 | 1 | ~~`dialogue-only`~~ `light` | done (2026-11-21) |
+| 13 | — (northern-range floor 1) | Chime comes along | dungeon | main | 5 | 2 | ~~`dialogue-only`~~ `light` | done (#1668) |
+| 14 | — (wish-cave floor 1) | Walk me home (Jirachi, day 7) | dungeon | main | 5 | 2 | ~~`dialogue-only`~~ `light` | done (#1668) |
+| 15 | `act3.epilogue.charizard-letter` | Epilogue: Charizard's letter | square | main | 5 | 0 | ~~`dialogue-only`~~ `staged` | done (#1658) |
+| 16 | `act3.epilogue.charter` | Epilogue: the OVERDUE charter | square | main | 5 | 2 | ~~`dialogue-only`~~ `staged` | done (#1658) |
+| 17 | — (sky-tower floor 1) | Chime comes along again | dungeon | main | 4 | 3 | ~~`dialogue-only`~~ `light` | done (#1668) |
+| 18 | `act2.rascal-chase` | After Team Rascal | square | main | 3 (2 in the catalog today) | 1 | ~~`dialogue-only`~~ `light` | done (#1666) |
+| 19 | `act3.chime` | Up to the waystation | square | main | 3 (2 in the catalog today) | 1 | ~~`dialogue-only`~~ `light` | done (#1666) |
+| 20 | `epilogue.well` | The well | square | optional | 3 | 1 | ~~`tint-only`~~ `staged` | done (#1659) |
+| 21 | — | The plea, with a party in town | square | main | 1 | 1 | ~~`dialogue-only`~~ `staged` | done (#1667) |
+| 22 | `square.chat-intro` | The Quick Chat badge | square | main | 1 | 1 | ~~`dialogue-only`~~ `light` | done (#1667) |
 
 ### Near misses (`light`, but nearly unstaged)
 
@@ -193,23 +202,26 @@ These are not in the count, but they play close to it:
 
 ## The table
 
-### The square (48 scenes and 4 board notices)
+### The square (47 scenes and 4 board notices)
+
+48 at the audit. The Long Walk's row stays here as a pointer, and its
+reading is in the next table.
 
 | beat id | `file:function` | what it is for | where, when | story | lines | speakers | staging used | talks off stage | verdict | filed |
 |---|---|---|---|---|---|---|---|---|---|---|
-| — | `town/scenes/hub-world/tutorial-party-plea-cutscene.ts:playTutorialPartyPlea` | Tells a party player the tutorial is solo. | Square entry, tutorial owed, in a party | main | 1 | 1 | inside `runStoryScene` now (walker held); Smeargle walks in from the gate road to the walker, the two turn to each other, "…" over Smeargle; it walks back out and is struck (set down beside the walker under reduced motion) | none | `staged` (2026-11-21; `dialogue-only` at the audit) | done |
+| — | `town/scenes/hub-world/tutorial-party-plea-cutscene.ts:playTutorialPartyPlea` | Tells a party player the tutorial is solo. | Square entry, tutorial owed, in a party | main | 1 | 1 | inside `runStoryScene` now (walker held); Smeargle walks in from the gate road to the walker, the two turn to each other, "…" over Smeargle; it walks back out and is struck (set down beside the walker under reduced motion) | none | `staged` (2026-11-21; `dialogue-only` at the audit) | done (#1667) |
 | `act1.alakazam-sighting` | `town/scenes/hub-world/team-alakazam-cutscene.ts:playTeamAlakazamIntro` | Team Alakazam appear at the gate: the town's heroes, and the rivalry. | Square, first entry after Tiny Woods | main | 12 | 5 | flash; spawns Alakazam, Charizard, Tyranitar at the gate; pan; "!" over station NPCs; Team Charm sting; walks; leave on a double flash | Partner | `staged` | — |
 | `act1.guild-induction` | `town/scenes/hub-world/guild-induction-cutscene.ts:playGuildInduction` | The team joins the guild: rank, badge, Ampharos. | Guild desk [E] in the square | main | 19 | 4 | fade; the guild-hall painting with zoom; spawns Sentret, the hero, the Partner and Ampharos on it; flash; "!"; guild theme; badge sfx | none | `backdrop` | — |
 | `square.charter` | `town/scenes/hub-world/charter-cutscene.ts:playCharterScene` | Ampharos opens the Team Log (the charter). | Square, first entry after the induction | main | 7 | 2 | pan; an Ampharos twin walks to the storage counter and back (the station NPC hidden); "!"; money sfx | none | `staged` | — |
 | `square.plot` | `town/scenes/hub-world/plot-cutscene.ts:playPlotGrant` | Persian grants the plot, then the walk there. | Square, at the bank | main | 7 | 2 | pan to the bank; "!" over Persian; money sfx; "…" over the player | Partner | `light` | — |
-| `square.chat-intro` | `town/scenes/hub-world/chat-intro-cutscene.ts:playChatIntro` | Ampharos hands over the chat badge. | Guild desk, once after the induction | main | 1 | 1 | inside `runStoryScene` now (walker held); camera pans to Ampharos at the desk, the hero turns to him, the badge sfx and "!" over him, then pans home (cuts under reduced motion) | none (Ampharos is the desk NPC) | `light` (2026-11-21; `dialogue-only` at the audit) | done |
+| `square.chat-intro` | `town/scenes/hub-world/chat-intro-cutscene.ts:playChatIntro` | Ampharos hands over the chat badge. | Guild desk, once after the induction | main | 1 | 1 | inside `runStoryScene` now (walker held); camera pans to Ampharos at the desk, the hero turns to him, the badge sfx and "!" over him, then pans home (cuts under reduced motion) | none (Ampharos is the desk NPC) | `light` (2026-11-21; `dialogue-only` at the audit) | done (#1667) |
 | `act1.vignette-bell` | `town/scenes/hub-world/vignette-bell-cutscene.ts:playVignetteBell` | Evening on the hill: the bell, and bell-response. | Square, first entry after Mt. Blaze | main | 8 | 1 | fade; evening rectangles (own copy of the dusk tint); reframe; spawns the hero and the Partner; bell prop; the hero walks closer on "sit-closer"; End of Day theme | none | `staged` | — |
 | `act1.wrongness-posted` | `board notice (bulletin-board-dialog)` | A note pinned among the jobs. | Job board | notice | 1 | 0 | a board notice, not a scene | - | `dialogue-only` | — |
 | `act1.wrongness-1` | `board notice (bulletin-board-dialog)` | The same note, canceled, with a talk button. | Job board, a later visit | notice | 3 | 1 | a board notice, not a scene | - | `dialogue-only` | — |
 | `act2.team-alakazam` | `town/scenes/hub-world/act2-square-cutscenes.ts:playTeamAlakazamAgain` | Team Alakazam send the team to Mt. Faraway and the Spine of the Sky. | Square, first entry after Act 1 | main (key) | 13 | 3 | spawns Alakazam, Charizard, Tyranitar at the gate; pan to gate; all three walk in, face the hero, Alakazam turns away and back; walk out, fade; Team Charm sting | none | `staged` | — |
 | `act2.jirachi-day-1` | `town/scenes/hub-world/jirachi-week-cutscene.ts:playDay1` | A star lands on the crossroads stone: Jirachi, asleep. | Square at night, first entry after Act 1 | main (key) | 6 | 2 | fade; night tint (own copy); End of Day theme; spawns the hero and the Partner; walks; a star glyph falls; sparkle; Jirachi fades in; emotes | none | `staged` | — |
 | `act2.rascal-heist` | `town/scenes/hub-world/act2-square-cutscenes.ts:playRascalHeist` | Team Rascal cross the square with the Soul Dew; Chime saw it; the chase choice. | Square, first entry after Pitfall Valley | main (key) | 16 | 6 | night tint + rain; night theme; spawns Sableye, Zangoose, Nib; walk in; Nib "…" emote, Sableye "!"; walk to gate, fade; "!" over Chime at the post | Partner | `staged` | — |
-| `act2.rascal-chase` | `town/scenes/hub-world/act2-square-cutscenes.ts:playRascalChaseOffer` | Re-asks the chase after a "later". | Square, every entry after a "later" | main | 3 | 1 | none (a choice box) | Partner | `dialogue-only` | — |
+| `act2.rascal-chase` | `town/scenes/hub-world/act2-square-cutscenes.ts:playRascalChaseOffer` | Re-asks the chase after a "later". | Square, every entry after a "later" | main | 2 (3 at the audit) | 1 | through `playSquareReask` now: the Partner spawned beside the walker, the two turned to each other; on `go` both face the gate, the Partner takes one 16px step toward it (none under reduced motion) and gets an "!"; on `later` a "…"; in a party the company line replaces the ask; the camera stays on the walker | none | `light` (2026-11-21; `dialogue-only` at the audit) | done (#1666) |
 | `act2.two-weathers` | `town/scenes/hub-world/act2-shore-cutscenes.ts:playTwoWeathers` | Opens Movement 3: the town complains about the alternating weather; a note from Saltlight. | Square, first entry once Movement 1 or 2 is done | main | 8 | 4 | one "!" over the Kecleon shop (the weather itself is the square's own, mounted on entry) | Partner | `light` | — |
 | `act2.clash` | `town/scenes/hub-world/act2-shore-cutscenes.ts:playClash` | Kyogre and Groudon fight at the Sealed Coast until Rayquaza comes down. | Square, first entry after Kyogre and Groudon | main (key) | 17 | 5 | sealed-coast-clash painting; Kyogre, Groudon, Rayquaza sprites pinned on it and moved (Rayquaza descends, Kyogre sinks, Groudon walks off); rain/sun/sky flares; camera shake; night theme | Partner (painting scene) | `staged` | — |
 | `act2.jirachi-day-2` | `town/scenes/hub-world/jirachi-week-cutscene.ts:playDay2` | Green Kecleon sits with Jirachi. | Square, next game day | main (key) | 9 | 2 | fade; a Kecleon twin walks to the stone and back; emotes | none | `staged` | — |
@@ -223,10 +235,10 @@ These are not in the count, but they play close to it:
 | — | `board-notices.ts` | Corsola missing. | Board, from the Refrain until Palkia | notice | 1 | 0 | a board notice, not a scene | - | `dialogue-only` | — |
 | `act3.halfturn` | `town/scenes/hub-world/act3-square-cutscenes.ts:playHalfturn` | The ferry village of Halfturn, where time turns back half a step. | Square, the entry after the Refrain | main (trimmable) | 7 | 4 | halfturn painting, lifted at the end | Lapras, Hoothoot, Slowpoke, Partner (painting scene) | `backdrop` | — |
 | `act3.offer` | `town/scenes/hub-world/act3-square-cutscenes.ts:playHourBefore` | Dialga and Palkia offer the door of dusk; the refusal, in the Partner's words. | Square, the entry after both Movement 1 Keepers | main (key) | 32 | 4 | door-of-dusk painting; one amber flare; a 4s silence | Dialga, Palkia, Partner (painting scene, no sprites pinned) | `backdrop` | next |
-| `act3.long-walk` | `town/scenes/hub-world/act3-square-cutscenes.ts:playLongWalk` | The bell is handed to Chime at the Skyreach waystation (the betrayal's clue). | Square, first entry at or after the next dusk | main (key) | 15 | 5 | dusk tint (night after 21:00); nothing else, no music change | Chime, Bronzong, Noctowl, Partner (Chime's post NPC stays where it is) | `tint-only` | next |
+| `act3.long-walk` | moved: see the next table | The bell is handed to Chime at the Skyreach waystation. | The square hands it off since #1661 | main (key) | — | — | — | — | moved | #1661 |
 | `act3.empty-post` | `town/scenes/hub-world/act3-square-cutscenes.ts:playEmptyPost` | Chime is gone; Zangoose keeps the party post from here and Nib arrives. | Square, the morning after the Long Walk | main (key) | 11 | 5 | hides Chime's post NPC; pan to the post; spawns Zangoose at the post and Nib on the roof; Nib floats down and faces the hero; "!" over Zangoose; restages the post | Pachirisu (townsfolk POI only), Magnemite, Partner | `staged` | — |
 | `act3.stash` | `town/scenes/hub-world/act3-square-cutscenes.ts:playStash` | Team Rascal's hideout: the labeled stash, and why they took the bell. | Square, after the empty post | main (key) | 31 | 6 | hideout painting, lifted at the end | Sableye, Zangoose, Nib, Magnemite, Partner (painting scene) | `backdrop` | — |
-| `act3.chime` | `town/scenes/hub-world/act3-square-cutscenes.ts:playChimeClimbOffer` | Asks whether to climb to Chime tonight. | Square, every entry after the stash until the climb | main | 3 | 1 | none (a choice box) | Partner | `dialogue-only` | — |
+| `act3.chime` | `town/scenes/hub-world/act3-square-cutscenes.ts:playChimeClimbOffer` | Asks whether to climb to Chime tonight. | Square, every entry after the stash until the climb | main | 2 (3 at the audit) | 1 | as `act2.rascal-chase` (`playSquareReask`), the way out the north road's landing | none | `light` (2026-11-21; `dialogue-only` at the audit) | done (#1666) |
 | `act3.nib` | `town/scenes/hub-world/act3-square-cutscenes.ts:playNib` | Nib has lost its name; the nib-nickname choice. | Square, the morning after Chime | main (key) | 14 | 3 | hideout painting; one gray flare; no music | Sableye, Nib, Zangoose (painting scene) | `backdrop` | — |
 | `act3.return-to-sender` | `town/scenes/hub-world/act3-north-cutscenes.ts:playReturnToSender` | The stash goes home, a montage. | Square, the entry after A3-4a | main (trimmable) | 5 | 2 | pond-morning painting, lifted | Whiscash, Nib (painting scene) | `backdrop` | — |
 | `act3.worst-oath` | `town/scenes/hub-world/act3-north-cutscenes.ts:playWorstOath` | Team Rascal swear their worst oath at the guild desk. | Guild desk, any visit after A3-4a (openGuildStation) | main (trimmable) | 11 | 5 | Zangoose, Sableye, Nib (air) and, when `rascal-report` was answered, Magnemite spawned in a row before the guild desk, each turned to Ampharos; the post's Zangoose hidden and restored; camera pans to the desk; a glyph opens each block (♪ over Sableye, ! over Ampharos on `words`, ! over Magnemite on `report`) | none | `staged` (2026-11-21; `dialogue-only` at the audit) | CS-5, done (#1627) |
@@ -235,8 +247,8 @@ These are not in the count, but they play close to it:
 | `act3.the-road-north` | `town/scenes/hub-world/act3-north-cutscenes.ts:playObservatory` | Team Alakazam's camp in the snow; opens the two dragon doors. | Square, after Arceus | main (key) | 15 | 4 | observatory painting; one cold white flare | Alakazam, Charizard, Tyranitar, Cubchoo (painting scene) | `backdrop` | — |
 | `act3.charizard-goes` | `town/scenes/hub-world/act3-north-cutscenes.ts:playCharizardGoes` | Charizard reads the dragon the team met, and leaves the team. | Square, after the first dragon door | main (key) | 15 | 3 | told over the `observatory` painting (the camp) with a dawn flare, none under reduced motion; Tyranitar, Alakazam and Charizard pinned on the snow; Alakazam looks away, Charizard turns to the hero, then on `gone` rises over the fire and leaves off the top of the frame | none (all three pinned on the painting) | `staged` (2026-11-21; `tint-only` at the audit) | CS-2, done (#1612, #1622) |
 | `act3.map` | `town/scenes/hub-world/act3-north-cutscenes.ts:playMap` | Act 3 finale: Alakazam is Silenced mid-sentence; then the act card. | Square, the entry after Kyurem with eight dungeons cleared | main (key) | 15 | 4 | sky-of-wells painting; two gray flares | Alakazam, Tyranitar, Partner (painting scene) | `backdrop` | — |
-| `act3.epilogue.charizard-letter` | `town/scenes/hub-world/act3-north-cutscenes.ts:playCharizardLetter` | Charizard's letter, read at the board. | Square, the entry after the card, at the board | main | 5 | 0 | none | none (narrated) | `dialogue-only` | — |
-| `act3.epilogue.charter` | `town/scenes/hub-world/act3-north-cutscenes.ts:playCharter` | The OVERDUE charter, settled (or not) at Persian's bank. | Square, at the bank after the letter | main | 5 | 2 | none (a choice box at the bank NPC) | none (Persian is the bank NPC) | `dialogue-only` | — |
+| `act3.epilogue.charizard-letter` | `town/scenes/hub-world/act3-north-cutscenes.ts:playCharizardLetter` | Charizard's letter, read at the board. | Square, the entry after the card, at the board | main | 5 | 0 | the walker hidden; the hero and the Partner spawned side by side in front of the job board, turned to it (`CHARIZARD_LETTER_STAGING`); camera pans to the board (cuts under reduced motion); before the P.S. the Partner turns back to the hero with a "…"; nobody walks | none (narrated) | `staged` (2026-11-21; `dialogue-only` at the audit; `light` on the strict wording, see "Reconciled") | done (#1658) |
+| `act3.epilogue.charter` | `town/scenes/hub-world/act3-north-cutscenes.ts:playCharter` | The OVERDUE charter, settled (or not) at Persian's bank. | Square, at the bank after the letter | main | 5 | 2 | the walker hidden; the pair spawned on the walker's spot walk to the street in front of the counter (`CHARTER_STAGING`; set down there under reduced motion) and turn to Persian, the camera panning with them; "!" over Persian as she names the fee; "…" over the Partner when the team is short; on a payment the money sfx and a "♪" over her | none (Persian is the bank NPC) | `staged` (2026-11-21; `dialogue-only` at the audit) | done (#1658) |
 | `act4.two-seats` | `town/scenes/hub-world/act4-square-cutscenes.ts:playTwoSeats` | Act 4 opens: Tyranitar alone on the crossroads stone, Starly, the map's margin note. | Square, after the letter and the charter | main (key) | 13 | 4 | Tyranitar spawned on the crossroads stone (a post); the walker hidden and the pair spawned below it, facing up; Ampharos steps out of his rim post; camera pans to the stone; Starly flies in, perches on Tyranitar's head for its line and lifts off; a sparkle on Tyranitar and then the Partner as the map passes on "Good. Read."; … over the Partner on the margin note; camera pans to the gate for the road | none | `staged` (2026-11-21; `dialogue-only` at the audit) | CS-3, done (#1616) |
 | `act4.harrowfield` | `town/scenes/hub-world/act4-square-cutscenes.ts:playHarrowfield` | Harrowfield village and its shrine carrot. | Square, the entry after Two seats | main (trimmable) | 10 | 4 | harrowfield painting, lifted | Miltank, Skwovet, Applin, Partner (painting scene) | `backdrop` | — |
 | `act4.hold-it` | `town/scenes/hub-world/act4-square-cutscenes.ts:playHoldIt` | "Hold it for me": the Partner hands the hero something to keep. | Square at night, the entry after Calyrex | main (key) | 9 | 2 | fade to the square's hill under a night grade and the night theme ("At the End of the Day"); the walker hidden; the pair spawned sitting side by side, backs to the camera; camera centered on them; the Partner turns to the hero on "Hold it for me"; ♪ over the Partner; fade back to the square | none | `staged` (2026-11-21; `tint-only` at the audit) | CS-7, done (#1616) |
@@ -248,9 +260,14 @@ These are not in the count, but they play close to it:
 | `epilogue.names` | `town/scenes/hub-world/act4-square-cutscenes.ts:playNames` | Everyone says Nib's name. | Square, first entry after the act card | main (key) | 8 | 4 | guild-hall painting, lifted | Ampharos, Nib, Sableye, Zangoose (painting scene) | `backdrop` | — |
 | `epilogue.post` | `town/scenes/hub-world/act4-square-cutscenes.ts:playPost` | Chime's own bell; the post goes back to Chime; chime-post choice. | Square, after the names | main (key) | 17 | 4 | one station swap: the post NPC changes from Zangoose to Chime between two boxes (restagePost); no pan, no walk | Chime until the swap, Partner | `light` | next |
 | `epilogue.evensong` | `town/scenes/hub-world/act4-square-cutscenes.ts:playEvensong` | The Partner's town at dusk; the last lantern. | Square, after the post | main (key) | 21 | 5 | partner-town-dusk painting; four lit-lantern props fade in down the lane; "Goodnight" | Slurpuff, Persian, someone small, Whiscash, Partner (painting scene) | `backdrop` | — |
-| `epilogue.well` | `town/scenes/hub-world/act4-square-cutscenes.ts:playWell` | Ho-Oh at the Old Well, once. | Square at dusk, only when faraway-ember = take | optional | 3 | 1 | dusk tint; pan to the Old Well (the cracked bell prop hangs there) | Ho-Oh | `tint-only` | — |
+| `epilogue.well` | `town/scenes/hub-world/act4-square-cutscenes.ts:playWell` | Ho-Oh at the Old Well, once. | Square at dusk, only when faraway-ember = take | optional | 3 | 1 | dusk grade; the walker hidden; the pair spawned on the cobbles before the well, facing it (`WELL_STAGING`); camera pans to the well; Ho-Oh flies down from above the frame to hover over the cracked bell and looks at it, turns to the pair for its line, sparkles the bell and flies off the top of the frame before the close line (set on its mark and struck under reduced motion) | none | `staged` (2026-11-21; `tint-only` at the audit) | done (#1659) |
 
-### The districts (the Landing, the Guild Grounds) (10)
+### The districts and the Skyreach Steps (11)
+
+The Landing, the Guild Grounds and the Skyreach waystation. The Long Walk
+joined this table in the second reconciliation: the square hands it off and
+it plays on the Skyreach Steps map (#1661). At the audit it was a square
+row.
 
 | beat id | `file:function` | what it is for | where, when | story | lines | speakers | staging used | talks off stage | verdict | filed |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -263,6 +280,7 @@ These are not in the count, but they play close to it:
 | `act2.jirachi-day-4` | `town/scenes/district/act2-festival-cutscene.ts:playLanternFestival` | The Lantern Festival: the town floats lanterns; blank-lantern. | The Landing, the evening of day 4, on arrival | main (key) | 29 | 17 | a dip to black and the set at the pier: the hero and the Partner on the pier, Jirachi over its end, fourteen townsfolk spawned along the bank; Whiscash and Manaphy turned and emoted over; each speaker reacts (a glyph, three hop) as they speak; lanterns light on the water below their owners, Jirachi's and the Partner's last; Celebi at the far edge when met. Ten crowd lines are overhead bubbles now and four narrator lines were cut (#1605), so the box count is lower than 29 | none | `staged` (2026-11-21; `tint-only` at the audit) | CS-8, done (#1605, #1618) |
 | `act2.epilogue.saltlight` | `town/scenes/district/act2-saltlight-epilogue.ts:playSaltlightEpilogue` | Act 2 epilogue: Ampharos at Saltlight; the light holds. | The Landing, on arrival after the act card | main | 12 | 3 | saltlight-dusk painting; two flares; lifted, last lines on the bare map | Ampharos, Lanturn, Partner | `backdrop` | — |
 | `act3.soul-dew` | `town/scenes/district/act3-soul-dew-cutscene.ts:playSoulDew` | The Soul Dew goes home to the café; latias-home. | Guild Grounds, on arrival after the stash | main (trimmable) | 7 | 4 | pan to the café door; a sparkle; the context has no stage, so no actor | Latias, Latios, Chansey, Partner (every speaker) | `light` | — |
+| `act3.long-walk` | `town/scenes/region/skyreach-long-walk-cutscene.ts:playLongWalk` (handed off from the square by `town/scenes/region/long-walk-handoff.ts`) | The bell is handed to Chime at the Skyreach waystation (the betrayal's clue). | The Skyreach waystation (`SkyreachStepsScene`). At the square's first entry at or after the next dusk the square fades and hands off; the waystation plays it on arrival and records the beat | main (key) | 12 (15 at the audit) | 5 | dusk grade (night after 21:00) on the Steps; the walker hidden; the pair spawned at the stair's foot walk up halfway with the camera; the evening bell rings and stops them, the Partner listening up the stair and turning to the hero on the last count line; on up to the waystation, where Chime stands beside Bronzong at the bell, tends it (a one-shot, then ♪) and turns to the pair; on `hand` the Partner steps up and Chime chimes twice (a ring and a ♪ each); Noctowl on the lookout at night only, the camera taking in Chime and Noctowl for its line; a fade out, the walker stood where the hero ended. Under reduced motion everyone is placed and the camera cuts | none | `staged` (2026-11-21; `tint-only` at the audit) | done (#1661) |
 | `act4.festival` | `town/scenes/district/act4-festival-cutscene.ts:playAct4Festival` | The second festival, the Lamp oath before the Chasm. | The Landing, evening, on arrival | main (key) | 34 | 8 | on A2-4b's set: a dip to black, the pair on the pier, and the bank holding whoever the save remembers (Bidoof with the gang, Tyranitar, the Kecleon, Latias and Latios, Ogerpon, Ampharos); each lantern set on the water below its owner as its line plays; a glyph as each speaker's block opens, Hop for Bidoof and Ogerpon; Celebi shows at the far edge and fades; the cast turns to the pond for the Lamp oath | none | `staged` (2026-11-21; `tint-only` at the audit) | CS-9, done (#1610, #1623) |
 
 ### Home (the plot) (2)
@@ -284,7 +302,7 @@ These are not in the count, but they play close to it:
 
 | beat id | `file:function` | what it is for | where, when | story | lines | speakers | staging used | talks off stage | verdict | filed |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `act1.tutorial` | `dungeon/lib/tutorial/tutorial-coach.ts (shown by dungeon.scene.ts)` | One Partner tip the first time each tutorial moment comes up. | Tiny Woods tutorial run, at most one tip a turn | main | 11 | 1 | before each box the Partner turns to the tip's subject and gives its glyph while the camera pans there; it pans back after (`tutorial-tip-staging.ts`, 2026-11-21); the journal tip can open the journal | none (the Partner is the tutorial ally) | ~~`dialogue-only`~~ `light` | — |
+| `act1.tutorial` | `dungeon/lib/tutorial/tutorial-coach.ts (shown by dungeon.scene.ts)` | One Partner tip the first time each tutorial moment comes up. | Tiny Woods tutorial run, at most one tip a turn | main | 11 | 1 | before each box the Partner turns to the tip's subject and gives its glyph while the camera pans there; it pans back after (`tutorial-tip-staging.ts`, 2026-11-21); the journal tip can open the journal | none (the Partner is the tutorial ally) | ~~`dialogue-only`~~ `light` | done (#1665) |
 | `act1.tutorial` | `dungeon/scenes/tutorial-memory-room.ts:TutorialMemoryRoom.update` | The child found in a gray circle on the last tutorial floor. | Tutorial last floor, the leader steps on the approach tile | main | 7 | 3 | spawns the child (Smeargle) walking a one-tile loop; it stops and faces the team; gray wash 0.55 while inside, healed over 2s on the last line | none (the parent is not there and does not speak) | `staged` | — |
 | `act1.bidoof` | `dungeon/scenes/boss-cutscene.ts:playBossIntro / playBossOutro (BIDOOF_FIRST)` | The first guardian; the bidoof-savings choice. | Tiny Woods boss floor, first win | main | 20 | 2 | the guardian template (walk-in, flash, Bidoof placed, roar, stripes; outro chest and the hero's walk to it) plus a "…" and a flash on "refuse" | none | `light` | — |
 | (frosty-forest boss) | `dungeon/scenes/articuno-encounter.ts:playArticunoIntro` | Articuno leads the team on, no fight; the route line. | Frosty Forest boss floor, first visit | main | 9 | 3 | walk-in; Articuno placed; "!"; Articuno walks to the top edge with the camera and the party following; "♪"; flash; stripes; floor passed | none | `staged` | — |
@@ -294,9 +312,9 @@ These are not in the count, but they play close to it:
 | (buried-relic boss) | `dungeon/scenes/mew-encounter.ts:playMewIntro` | Mew's offer and its quiz (up to three questions), or a fight. | Buried Relic boss floor, first visit | main | 29 | 1 | walk-in; fade-white arrival; the hero faces up; then nothing through the vote and the quiz; floor passed or stripes | none | `light` | next |
 | `act1.lugia` | `dungeon/scenes/lugia-cutscene.ts:playLugiaIntro / playLugiaOutro` | Act 1 finale: Lugia over a gray sea. | Surrounded Sea boss floor, first visit | main | 12 | 2 | music cut; full gray wash; walk-in; camera pan up; Lugia placed; light column; "Farther Away"; two "♪"; "!" and a turn; roar; "Defy Legends"; stripes; outro flash and the wash heals over 3s | none | `staged` | — |
 | — | `dungeon/scenes/boss-cutscene.ts:playBossIntro / playBossOutro` | Every guardian without its own scene; raids and the pit. | Any boss floor without a scene | optional | 19 | 2 | walk-in; flash; "!"; the hero looks left, right, up; guardian placed; roar; stripes; outro chest and the hero's walk to it | none | `light` | — |
-| — (northern-range floor 1) | `dungeon/scenes/story-guests.ts (CHIME_GUEST, dungeon.scene.ts)` | Chime joins as a guest ally. | Northern Range floor 1, solo, Latios due | main | 5 | 2 | Chime spawned as a real ally; join lines 700ms later, staged (2026-11-21, `story-guest-staging.ts`): the camera pans to Chime, "♪" over it, the Partner turns to it with "!", and Chime turns to the hero on its last line; a cut under Reduce motion | none | ~~`dialogue-only`~~ `light` | — |
-| — (sky-tower floor 1) | `dungeon/scenes/story-guests.ts (CHIME_SKY_TOWER_GUEST)` | Chime's second guest run. | Sky Tower floor 1, solo, Rayquaza due | main | 4 | 3 | as above, and the hero turns to Chime to answer | none | ~~`dialogue-only`~~ `light` | — |
-| — (wish-cave floor 1) | `dungeon/scenes/story-guests.ts (JIRACHI_GUEST)` | Jirachi walks home with the team and heals once a floor. | Wish Cave floor 1, solo, day 7 due | main | 5 | 2 | Jirachi spawned as an ally; the camera pans to it and it plays Sleep (Idle where the sheet has none) before its first line and after its "Zzz…"; the Partner turns to it. The heal is HP and a log line, and the first one plays Wake and a gold sparkle before its line (2026-11-21, `story-guest-staging.ts`) | none | ~~`dialogue-only`~~ `light` | — |
+| — (northern-range floor 1) | `dungeon/scenes/story-guests.ts (CHIME_GUEST, dungeon.scene.ts)` | Chime joins as a guest ally. | Northern Range floor 1, solo, Latios due | main | 5 | 2 | Chime spawned as a real ally; join lines 700ms later, staged (2026-11-21, `story-guest-staging.ts`): the camera pans to Chime, "♪" over it, the Partner turns to it with "!", and Chime turns to the hero on its last line; a cut under Reduce motion | none | ~~`dialogue-only`~~ `light` | done (#1668) |
+| — (sky-tower floor 1) | `dungeon/scenes/story-guests.ts (CHIME_SKY_TOWER_GUEST)` | Chime's second guest run. | Sky Tower floor 1, solo, Rayquaza due | main | 4 | 3 | as above, and the hero turns to Chime to answer | none | ~~`dialogue-only`~~ `light` | done (#1668) |
+| — (wish-cave floor 1) | `dungeon/scenes/story-guests.ts (JIRACHI_GUEST)` | Jirachi walks home with the team and heals once a floor. | Wish Cave floor 1, solo, day 7 due | main | 5 | 2 | Jirachi spawned as an ally; the camera pans to it and it plays Sleep (Idle where the sheet has none) before its first line and after its "Zzz…"; the Partner turns to it. The heal is HP and a log line, and the first one plays Wake and a gold sparkle before its line (2026-11-21, `story-guest-staging.ts`) | none | ~~`dialogue-only`~~ `light` | done (#1668) |
 
 ## The Keeper family
 
@@ -305,12 +323,14 @@ The specs live in `dungeon/scenes/keeper-scenes.act1.ts` to `.act4.ts`. They
 are played by `dungeon/scenes/keeper-scene.ts` (`playKeeperIntro` and
 `playKeeperOutro`), or by `floor-encounter.ts` for a floor encounter.
 
-There are **154 specs**, and **134 of them are flat**: lines and at most one
-choice, with no cast, directions, wash or pass.
+There are **154 specs**, and **131 of them are flat**: lines and at most one
+choice, with no cast, directions, wash or pass. There were 134 at the audit.
+Since then #1602 gave Dialga, Darkrai and Arceus the runner's staging
+directions.
 
 | group | specs | lines (longest path) | staging |
 |---|---|---|---|
-| story-beat firsts (table below) | 44 | 4 to 81 | 24 flat, 20 outliers |
+| story-beat firsts (table below) | 44 | 4 to 81 | 21 flat, 23 outliers (24 and 20 at the audit) |
 | revisits (`*_REVISIT`) | 75 | 4 to 8 | all flat |
 | off-story firsts (`*_WILD_FIRST`) | 31 | 7 to 10 | all flat |
 | beatless optional firsts (Regirock, Regice, Registeel, Deoxys) | 4 | 10 to 12 | all flat |
@@ -341,11 +361,12 @@ Every flat spec plays the same way, whatever its mood:
 `:1431`). The lone-Keeper family is therefore `light` by this audit's rule.
 Its arrival is staged, but the lines are not.
 
-The 24 flat story-beat firsts are:
+The 21 flat story-beat firsts are below. Arceus, Darkrai and Dialga were
+flat at the audit and are outliers since #1602.
 
 - 20 lines: Zapdos, Kyogre, Groudon.
-- 16 or 17 lines: Mesprit, Arceus, Raikou, Entei.
-- 12 to 15 lines: Latias, Uxie, Celebi, Darkrai, Suicune, Dialga.
+- 16 or 17 lines: Mesprit, Raikou, Entei.
+- 12 to 15 lines: Latias, Uxie, Celebi, Suicune.
 - 11 lines or fewer: Azelf, Enamorus, Palkia, Phione, Regigigas, Kyurem,
   Shaymin, Reshiram, Cresselia, Zekrom, Mew after the fight.
 
@@ -380,57 +401,60 @@ These are the `KeeperDirection` union and the spec fields, in
   a choice can be `local` and `skipWhen`.
 - **Graypatch:** `wash: 'graypatch'` turns the whole arena gray from the
   arrival, and it heals in the outro.
+- **Staging on a line** (since #1593, the day after the audit; the
+  `KeeperStagingDirection` union in `floor-staging.ts`): `{ walk }` walks a
+  body to a tile, `{ face }` turns it, `{ emote }` pops a glyph over it,
+  `{ pan }` eases the camera onto it, `{ shake }` and `{ flash }` move the
+  screen, and `{ anim }` plays one animation (`Nod`, `Hop`, `Pose`, `Sleep`)
+  with a fallback. Each is bounded and local to this client.
 - **No fight:** `pass` plays the outro inside the intro and passes the floor
   without a fight.
 
 ### What it cannot stage
 
-- **Nobody moves during the lines.** There is no walk, move or fly direction.
-  A cast member can only dash in on `enter` and fade on `leave`. The Keeper
-  never moves after it arrives, and its outro respawn stands still.
-- **No emote or turn on a line.** The only emotes are in the arrival
-  (`playful`'s "♪", the "!" over the hero for `loud`, `swift` and `enter`).
-  Nobody turns: the only facing call is `player.face('up')`
-  (`keeper-scene.ts:840`, `:930`).
-- **No pose.** No Sleep, Attack, Hurt or Pose animation can be played on a
-  line. That is why Jirachi "sleeping" and Ogerpon "hiding" are narrated.
-- **No camera direction.** There is no pan, zoom or shake on a beat. The camera
-  frames the cast by itself, and a shake only comes with an arrival or an
-  `enter`.
+At the audit the runner could not move, turn or pose anybody on a line, and
+had no camera direction at all. #1593 added those, so the first four limits
+the audit listed are gone:
+
+- ~~Nobody moves during the lines.~~ `{ walk }` moves a body on a line
+  (Arceus steps forward, Darkrai drifts at the Partner, a freed mochi-bound
+  walks home). There is still no fly direction: a flier walks.
+- ~~No emote or turn on a line.~~ `{ emote }` and `{ face }`.
+- ~~No pose.~~ `{ anim }` plays one animation (the sleepwalking Wingull's
+  Sleep, Darkrai's Pose at the mouth). Jirachi "sleeping" and Ogerpon
+  "hiding" are still narrated in their Keeper scenes: neither spec stages
+  them yet.
+- ~~No camera direction.~~ `{ pan }` and `{ shake }`. There is still no zoom.
+
+What it still cannot do:
+
 - **No light on the room.** There is no tint, no `lightScene`, no rain and no
   lanterns. The only change to the arena's look is the graypatch wash, which
   is all or nothing for the whole scene.
 - **No flare on a painting.** `HeldBlack.flare` exists but is not a direction,
   so a Keeper's painting cannot flare the way the square's paintings do.
 - **One painting per block.** A prop lives only until its block ends.
-- **The floor-encounter runner drops every direction.** It plays the
-  mochi-bound, the star dreaming, the mouth and the Lost and Found
-  (`floor-encounter.ts:83`, `blockLines`), and it voices any cast member as
-  the Keeper's species. So, for example, the specs say "dark with nightmares,
-  or lit with lamps" (`DARKRAI_MOUTH`, `keeper-scenes.act4.ts:586`) and "Chime,
-  bound, counting" (`CHIME_LOST_AND_FOUND`, `:606`). The runner could not
-  stage either.
-  - **Since 2026-11-21 it plays the runner's staging directions** (walk,
-    face, emote, pan, shake, flash, anim) and `{ sfx }`, through the same
-    executor as the boss floor (`floor-staging.ts`,
-    `floorEncounterBeats`). The floor is live, so a walk moves only a
-    display-only actor (the sleeper, the scene's body, a freed mini-boss's
-    stand-in). It still drops black, backdrop, prop, cameo, music, white,
-    prompt, pause, enter and leave, and it still voices a cast member as the
-    Keeper. None of the five specs carried a direction then: it only made
-    staging them possible.
-  - **The mouth and the Lost and Found are staged** (2026-11-21,
-    `keeper-scenes.act4.spec.ts`). At the mouth the hero and the Partner face
-    Darkrai and it turns to the hero; `concede` adds a Pose (Idle where the
-    sprite lacks one) and a '…', `condemn` a light shake and a '…' over the
-    Partner. In the Lost and Found Chime counts with its back turned (a '…'
-    per count and a Nod), the Partner turns to it with a '!', and Chime turns
-    to the Partner for its last line. The three mochi-bound are still words
-    only.
+- **A floor encounter plays only part of the kit.** `floor-encounter.ts`
+  plays the mochi-bound, the star dreaming, the mouth and the Lost and Found,
+  and it voices any cast member as the Keeper's species.
+  - At the audit it dropped every direction (`blockLines`).
+  - Since #1660 it plays the staging directions above and `{ sfx }`, through
+    the boss floor's executor (`floor-staging.ts`, `floorEncounterBeats`).
+    The floor is live, so a walk moves only a display-only actor: the
+    sleeper, the scene's body, or a freed mini-boss's stand-in.
+  - It still drops black, backdrop, prop, cameo, music, white, prompt, pause,
+    enter and leave.
+  - So the dark, the lamps and the shelves of the mouth and the Lost and
+    Found are still told, not shown: a floor has no tint or prop.
+  - Five of its six specs carry directions now. The mochi-bound were staged
+    in #1664, the mouth and the Lost and Found in #1663, and their rows below
+    say what plays. The star dreaming carries none: the floor cuts its music
+    and waits for a wave itself.
 
 ### Outliers
 
-These are the 20 story-beat specs that use something beyond the flat runner:
+These are the 23 story-beat specs that use something beyond the flat runner
+(20 at the audit):
 
 - **The real staging:**
   - **Pecharunt** (81 lines, 9 speakers): six cast members entering nine times,
@@ -456,10 +480,17 @@ These are the 20 story-beat specs that use something beyond the flat runner:
   - Jirachi's bed (`pass`, no fight).
 - **Played by `floor-encounter.ts`:** the three mochi-bound, the star dreaming,
   the mouth and the Lost and Found. The mini-boss or sleeper stands near the
-  stairs and the lines play over it. Only the star dreaming does more: it cuts
-  the music, waits for a wave and gives a "👋" over the Partner.
-  Their blocks can carry the runner's staging directions now (2026-11-21,
-  `floor-staging.ts`), which play between the boxes.
+  stairs. At the audit the lines played over it and nothing more, except at
+  the star dreaming, which cuts the music, waits for a wave and gives a "👋"
+  over the Partner. Since #1660 their blocks carry staging directions that
+  play between the boxes, and five of the six use them (#1663, #1664).
+- **Staging directions on a boss floor** (#1602, on #1593's directions):
+  - **Arceus** steps two tiles forward to ask the Second Vow.
+  - **Darkrai** drifts at the Partner, and the hero steps between them.
+  - **Dialga's** tower clock is a flash and a held second with no box, and
+    it turns east on "toward HIM".
+  - In all three the pair face the Keeper, a glyph opens their lines, and
+    the Keeper turns to whoever it answers.
 - **Inside Pecharunt's row:** `act4.unbinding` and `act4.farewell` are catalog
   scenes of their own, but they play inside Pecharunt's scene.
 
@@ -482,19 +513,19 @@ These are the 20 story-beat specs that use something beyond the flat runner:
 | `act2.uxie` | `keeper-scenes.act2.ts:UXIE_FIRST` | Uxie, knowledge | Foggy Forest boss floor, once Movements 2 to 4 are done (A2-5a, key scene) | main (key) | 15 | 3 | calm | none | `light` | — |
 | `act2.mesprit` | `keeper-scenes.act2.ts:MESPRIT_FIRST` | Mesprit, emotion | Quicksand Cave boss floor, once Movements 2 to 4 are done (A2-5b, key scene) | main (key) | 17 | 2 | playful | none | `light` | next |
 | `act2.azelf` | `keeper-scenes.act2.ts:AZELF_FIRST` | Azelf, willpower | Crystal Crossing boss floor, last of the three lakes (A2-5c, key scene) | main (key) | 11 | 1 | swift | none | `light` | — |
-| `act3.dialga` | `keeper-scenes.act3.ts:DIALGA_FIRST` | Dialga | Temporal Tower boss floor, when Act 3 hands it its beat (A3-1b, key scene) | main (key) | 12 | 2 | loud | none | `light` | — |
-| `act3.corsola-bound` | `keeper-scenes.act3.ts:CORSOLA_BOUND` | Corsola, mochi-bound | Spacial Rift floor 12, a mid-run mini-boss in the stairs' room (doc 70 §8.1, trimmable; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; played by floor-encounter.ts: the leads face it, '…' over it, a light shake, '!' over the Partner; the freed stand-in wakes (a one-shot and a glyph), faces the hero and walks off | Partner | ~~`dialogue-only`~~ `staged` | done (2026-11-21) |
+| `act3.dialga` | `keeper-scenes.act3.ts:DIALGA_FIRST` | Dialga | Temporal Tower boss floor, when Act 3 hands it its beat (A3-1b, key scene) | main (key) | 12 | 2 | loud. Since #1602: the pair face Dialga, a glyph opens their lines, a flash and a held second with no box for the tower clock, and it turns east on "toward HIM" | none | `light` | — |
+| `act3.corsola-bound` | `keeper-scenes.act3.ts:CORSOLA_BOUND` | Corsola, mochi-bound | Spacial Rift floor 12, a mid-run mini-boss in the stairs' room (doc 70 §8.1, trimmable; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; played by floor-encounter.ts: the leads face it, '…' over it, a light shake, '!' over the Partner; the freed stand-in wakes (a one-shot and a glyph), faces the hero and walks off | none | ~~`dialogue-only`~~ `staged` | done (#1664) |
 | `act3.palkia` | `keeper-scenes.act3.ts:PALKIA_FIRST` | Palkia | Spacial Rift boss floor, when Act 3 hands it its beat (A3-1c, key scene) | main (key) | 9 | 2 | loud | none | `light` | — |
 | `act3.phione` | `keeper-scenes.act3.ts:PHIONE_FIRST` | Phione | Miracle Sea boss floor, when Act 3 hands it its beat (optional, comedy) | optional | 9 | 3 | playful | none | `light` | — |
 | (skyreach-bell boss) | `keeper-scenes.act3.ts:CHIME_BELL` | Under the waystation bell | Skyreach Steps at night, a one-floor story run, its boss floor (A3-3d, key scene; story-runs.config.ts) | main (key) | 22 | 3 | solemn; leave | none | `light` | — |
 | `act3.giratina` | `keeper-scenes.act3.ts:GIRATINA_FIRST` | Giratina | World Abyss boss floor (A3-4d, key scene; yveltal-question) | main (key) | 21 | 2 | solemn; backdrop | none | `light` | — |
 | `act3.regigigas` | `keeper-scenes.act3.ts:REGIGIGAS_FIRST` | Regigigas | Concealed Ruins boss floor (optional; the cipher payoff) | optional | 9 | 2 | loud | none | `light` | — |
-| `act3.star-dreaming` | `keeper-scenes.act3.ts:JIRACHI_DREAMING` | A star, dreaming | The Nightmare floor 6, a sleeper in the stairs' room (A3-5c, trimmable, nothing reads it; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; no fight (pass); played by floor-encounter.ts (directions dropped) | none | `light` | — |
-| `act3.wingull-bound` | `keeper-scenes.act3.ts:WINGULL_BOUND` | A Wingull twin, mochi-bound | The Nightmare floor 9, a mid-run mini-boss, sleepwalking (doc 70 §8.1, trimmable; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; played by floor-encounter.ts: the leads face it, '…' over it, a light shake, '!' over the Partner; the freed stand-in wakes (a one-shot and a glyph), faces the hero and walks off | Partner | ~~`dialogue-only`~~ `staged` | done (2026-11-21) |
+| `act3.star-dreaming` | `keeper-scenes.act3.ts:JIRACHI_DREAMING` | A star, dreaming | The Nightmare floor 6, a sleeper in the stairs' room (A3-5c, trimmable, nothing reads it; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; no fight (pass); played by floor-encounter.ts, which cuts the music and waits for a wave ("👋" over the Partner). The spec carries no staging direction | none | `light` | — |
+| `act3.wingull-bound` | `keeper-scenes.act3.ts:WINGULL_BOUND` | A Wingull twin, mochi-bound | The Nightmare floor 9, a mid-run mini-boss, sleepwalking (doc 70 §8.1, trimmable; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; played by floor-encounter.ts: the leads face it, '…' over it, a light shake, '!' over the Partner; the freed stand-in wakes (a one-shot and a glyph), faces the hero and walks off | none | ~~`dialogue-only`~~ `staged` | done (#1664) |
 | `act3.cresselia` | `keeper-scenes.act3.ts:CRESSELIA_FIRST` | Cresselia | The Nightmare boss floor (A3-5a) | main | 7 | 1 | calm | none | `light` | — |
-| `act3.pachirisu-bound` | `keeper-scenes.act3.ts:PACHIRISU_BOUND` | Pachirisu, mochi-bound | Dark Crater floor 14, a mid-run mini-boss (doc 70 §8.1, trimmable; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; played by floor-encounter.ts: the leads face it, '…' over it, a light shake, '!' over the Partner; the freed stand-in wakes (a one-shot and a glyph), faces the hero and walks off | Partner | ~~`dialogue-only`~~ `staged` | done (2026-11-21) |
-| `act3.darkrai` | `keeper-scenes.act3.ts:DARKRAI_FIRST` | Darkrai | Dark Crater boss floor (A3-5b, key scene; darkrai-verdict) | main (key) | 14 | 3 | solemn | none | `light` | — |
-| `act3.arceus` | `keeper-scenes.act3.ts:ARCEUS_FIRST` | Arceus | Hidden Land boss floor (A3-6a, key scene; Vow 2) | main (key) | 17 | 3 | calm | none | `light` | — |
+| `act3.pachirisu-bound` | `keeper-scenes.act3.ts:PACHIRISU_BOUND` | Pachirisu, mochi-bound | Dark Crater floor 14, a mid-run mini-boss (doc 70 §8.1, trimmable; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; played by floor-encounter.ts: the leads face it, '…' over it, a light shake, '!' over the Partner; the freed stand-in wakes (a one-shot and a glyph), faces the hero and walks off | none | ~~`dialogue-only`~~ `staged` | done (#1664) |
+| `act3.darkrai` | `keeper-scenes.act3.ts:DARKRAI_FIRST` | Darkrai | Dark Crater boss floor (A3-5b, key scene; darkrai-verdict) | main (key) | 14 | 3 | solemn. Since #1602: the pair face Darkrai and a glyph opens their lines; Darkrai drifts at the Partner on its threat, the hero steps between them, and it looks away on the town in the hills | none | ~~`light`~~ `staged` | #1602 |
+| `act3.arceus` | `keeper-scenes.act3.ts:ARCEUS_FIRST` | Arceus | Hidden Land boss floor (A3-6a, key scene; Vow 2) | main (key) | 17 | 3 | calm. Since #1602: the pair face Arceus and a glyph opens their lines; Arceus steps two tiles forward to ask the Second Vow and turns to the Partner on "There." | none | ~~`light`~~ `staged` | #1602 |
 | `act3.shaymin` | `keeper-scenes.act3.ts:SHAYMIN_FIRST` | Shaymin | Sky Peak Summit boss floor (optional) | optional | 8 | 2 | playful | none | `light` | — |
 | `act3.reshiram` | `keeper-scenes.act3.ts:RESHIRAM_FIRST` | Reshiram | Wyvern Hill boss floor, if it is the first door taken (A3-7b) | main | 8 | 1 | solemn | none | `light` | — |
 | `act3.zekrom` | `keeper-scenes.act3.ts:ZEKROM_FIRST` | Zekrom | Far Amp Plains boss floor, if it is the first door taken (A3-7b) | main | 6 | 1 | loud | none | `light` | — |
@@ -506,8 +537,8 @@ These are the 20 story-beat specs that use something beyond the flat runner:
 | `act4.fezandipiti` | `keeper-scenes.act4.ts:FEZANDIPITI_FIRST` | Fezandipiti | Forest Path boss floor (A4-2d, key scene) | main (key) | 14 | 2 | playful; prop | none | `light` | — |
 | `act4.ogerpon` | `keeper-scenes.act4.ts:OGERPON_FIRST` | Ogerpon | Uproar Forest boss floor (A4-3a, key scene) | main (key) | 18 | 3 | unseen; prop | none | `light` | — |
 | `act4.terapagos` | `keeper-scenes.act4.ts:TERAPAGOS_FIRST` | Terapagos | Crystal Cave Depths boss floor (A4-3b, optional) | optional | 8 | 1 | calm; prop | none | `light` | — |
-| `act4.mouth` | `keeper-scenes.act4.ts:DARKRAI_MOUTH` | The mouth | Silent Chasm B1F, a story floor encounter (A4-5a, key scene) | main (key) | 4 | 1 | calm; played by floor-encounter.ts. Since 2026-11-21: the leads face Darkrai, it turns to the hero, a Pose and a '…' (concede) or a light shake and the Partner's '…' (condemn) | none | ~~`dialogue-only`~~ `light` | — |
-| `act4.lost-and-found` | `keeper-scenes.act4.ts:CHIME_LOST_AND_FOUND` | The Lost and Found | Silent Chasm B20F, the descent's halfway floor, a story floor encounter (A4-5b, trimmable) | main (trimmable) | 6 | 2 | calm; played by floor-encounter.ts. Since 2026-11-21: Chime counts facing away (two '…' and a Nod), the Partner turns to it with '!', Chime turns to the Partner for its last line | none | ~~`dialogue-only`~~ `light` | — |
+| `act4.mouth` | `keeper-scenes.act4.ts:DARKRAI_MOUTH` | The mouth | Silent Chasm B1F, a story floor encounter (A4-5a, key scene) | main (key) | 4 | 1 | calm; played by floor-encounter.ts. Since 2026-11-21: the leads face Darkrai, it turns to the hero, a Pose and a '…' (concede) or a light shake and the Partner's '…' (condemn) | none | ~~`dialogue-only`~~ `light` | done (#1663) |
+| `act4.lost-and-found` | `keeper-scenes.act4.ts:CHIME_LOST_AND_FOUND` | The Lost and Found | Silent Chasm B20F, the descent's halfway floor, a story floor encounter (A4-5b, trimmable) | main (trimmable) | 6 | 2 | calm; played by floor-encounter.ts. Since 2026-11-21: Chime counts facing away (two '…' and a Nod), the Partner turns to it with '!', Chime turns to the Partner for its last line | none | ~~`dialogue-only`~~ `light` | done (#1663) |
 | `act4.pecharunt` | `keeper-scenes.act4.ts:PECHARUNT_FIRST` | Pecharunt: the hoard, the unbinding, the farewell, the credits | Silent Chasm B40F, the descent's Keeper (A4-5c to A4-6a, key scenes) | main (key) | 81 | 9 | playful; cast Okidogi, Munkidori, Fezandipiti, Uxie, Mesprit, Azelf; enter×9, music×5, black×2, prompt, white, sfx, pause, backdrop | none | `staged` | — |
 
 ## Doc comments that promise staging the code doesn't do
@@ -523,11 +554,14 @@ The four this audit was asked to check:
     Tyranitar speaks with no sprite.
   - The header does admit that "the stone has no staged Tyranitar yet", but the
     function's own comment does not.
+  - **Since #1616 (CS-3)** Tyranitar sits on the stone.
 - **The grief talk** (`act3.grief-talk`):
   - **The promise:** `town/scenes/hub-world/act3-north-cutscenes.ts:226` says
     "A3-4e: two sitting, backs to the camera, at night".
   - **The code:** `playGriefTalk` lays a night tint and says the lines. Nobody
     is spawned, nobody sits, and the camera does not move.
+  - **Since #1612 (CS-6)** the pair sit on the hill with their backs to the
+    camera.
 - **Charizard goes** (`act3.charizard-goes`):
   - **The promise:** `act3-north-cutscenes.ts:261` says "A3-7c: dawn at the
     camp. Charizard reads the dragon in one line, and goes."
@@ -535,6 +569,8 @@ The four this audit was asked to check:
     camp. There is no Observatory painting (A3-7a has one), and Charizard
     never appears or leaves. Charizard, Alakazam and Tyranitar all speak off
     stage.
+  - **Since #1612 and #1622 (CS-2)** it is told over the observatory painting,
+    with the three pinned on it and Charizard flying off.
 - **The Long Walk** (`act3.long-walk`):
   - **The promise:** `town/scenes/hub-world/act3-square-cutscenes.ts:504` says
     "the next dusk, up the pilgrims' stair to the Skyreach waystation, told over
@@ -543,6 +579,11 @@ The four this audit was asked to check:
     painting, and no Chime, Bronzong or Noctowl on the map. "Chime chimes twice
     taking the bell (the clue on screen at the betrayal)" is a line, not
     something on screen.
+  - **Since #1661** the square hands the scene off to the Skyreach Steps map,
+    where the pair climb the real stair and Chime chimes twice on screen. The
+    "told over the square" comments are gone from `act3-square-cutscenes.ts`
+    and `act3.campaign.ts`. The three narrations that described it are out
+    of the scene, and their rows are out of the packs.
 
 Others found on the way:
 
@@ -609,7 +650,9 @@ numbers refer to the order below. Tickets that edit the same scene file are
 chained so that two runs never edit it at once.
 
 All ten have landed (reconciled 2026-11-21; the PRs are in the table under
-"Reconciled 2026-11-21" below).
+"Reconciled 2026-11-21: the ten filed scenes" below). The seventeen scenes
+left after them were filed later, as #4576's tickets, and landed too (see
+"Reconciled 2026-11-21: the seventeen after them").
 
 | ticket | scene | lines | what to stage | depends on |
 |---|---|---|---|---|
@@ -733,19 +776,19 @@ reason given:
   currently a station swap between two boxes. It needs Chime flying in and
   Zangoose stepping aside. It edits `act4-square-cutscenes.ts`, so it should
   come after CS-7 (which landed in #1616).
-- **`act3.long-walk`** (15 lines, `tint-only`, key scene). The doc promises the
-  pilgrims' stair, and the honest fix is a Skyreach-stair painting with Chime
-  pinned on it, which is new art. The cheap version (Chime, Bronzong and
-  Noctowl in the square) would contradict the scene's place.
 - **`act4.calyrex`** (59 lines, 47 shortest, `light`). It is the second-longest
-  Keeper scene; the planning run counted 51. It needs runner work first: a cast
-  `move` direction (the steeds and the meal), and probably a line-level emote.
+  Keeper scene; the planning run counted 51. The runner work it waited for
+  landed in #1593, and a cast member can walk, turn, emote and pose on a line
+  now. So the steeds and the meal need only directions in the spec, as #1602
+  wrote for Arceus and Darkrai.
 - **`ZAPDOS_FIRST`** (20 lines, 17 shortest) and **`MESPRIT_FIRST`** (17 lines,
   16 shortest). These are the longest flat lone-Keeper scenes on the main path.
   Kyogre and Groudon are as long only on the path where they ask
-  `shore-side`. Staging them needs the same runner additions as Calyrex: a
-  Keeper emote, a turn and a move direction. Those are better built once than
-  hand-rolled per Keeper.
+  `shore-side`. Like Calyrex, they now need only directions in the spec.
+- **The two square re-asks** (`act2.rascal-chase`, `act3.chime`, `light`).
+  They are two lines each, and the Partner is placed and turns. The camera
+  never moves and the walk is a single 16px step, which is enough for a
+  choice box. They are listed only so that nobody counts them as unstaged.
 - **The Mew quiz** (`mew-encounter.ts:playMewIntro`, 29 lines, `light`). Up to
   three questions are asked with Mew standing still. Mew's emote on a right or
   wrong answer, and a hop, are the obvious adds.
@@ -795,7 +838,102 @@ this tree: 62 tests, all green.
 - **Still unstaged from the old top twelve:** `act3.long-walk` (`tint-only`,
   on the Next list: it wants a Skyreach-stair painting). The tutorial coach,
   `dialogue-only` here, was staged right after this reconciliation (`light`,
-  `tutorial-tip-staging.ts`).
+  `tutorial-tip-staging.ts`). Both are staged now: see the next section.
+
+## Reconciled 2026-11-21: the seventeen after them
+
+#4576 staged the seventeen scenes the first reconciliation left `dialogue-only`
+or `tint-only`, one PR each. Its tickets 1 and 3 to 10 were the scenes.
+Ticket 2 (#1660) was the floor-encounter runner, which the five Keeper specs
+needed first. Read against `1d6b64f0e`: no story scene is `dialogue-only` or
+`tint-only` now.
+
+Each scene was read in its play function or spec. The line and speaker
+counts are the walker's (see "Re-measuring"), run on this tree. Every count
+is the audit's except three:
+
+- the Long Walk, 12 boxes where it had 15;
+- the two re-asks, 2 where they had 3. In a party the company line takes the
+  ask's place, and the catalog now says so.
+
+The stage-audit specs of the seventeen, with the floor executor's and the
+square's story-moment specs, were run here: 14 files, 320 tests, all green.
+
+| scene | at the audit | today | landed in | spec |
+|---|---|---|---|---|
+| `act3.long-walk`, the Long Walk | `tint-only` | `staged` | #1661 | `region/skyreach-long-walk-cutscene.spec.ts` |
+| `act3.epilogue.charizard-letter` | `dialogue-only` | `staged` | #1658 | `act3-epilogue-cutscene.spec.ts` |
+| `act3.epilogue.charter` | `dialogue-only` | `staged` | #1658 | `act3-epilogue-cutscene.spec.ts` |
+| `epilogue.well` | `tint-only` | `staged` | #1659 | `square-old-well.spec.ts` |
+| `act4.mouth` | `dialogue-only` | `light` | #1663 | `keeper-scenes.act4.spec.ts` |
+| `act4.lost-and-found` | `dialogue-only` | `light` | #1663 | `keeper-scenes.act4.spec.ts` |
+| `act3.corsola-bound`, `act3.wingull-bound`, `act3.pachirisu-bound` | `dialogue-only` | `staged` | #1664 | `keeper-scenes.act3.spec.ts`, `floor-encounter.spec.ts` |
+| `act1.tutorial`, the coach's tips | `dialogue-only` | `light` | #1665 | `tutorial-coach.spec.ts`, `tutorial-floor-wiring.spec.ts` |
+| `act2.rascal-chase`, `act3.chime`, the re-asks | `dialogue-only` | `light` | #1666 | `square-reask-cutscene.spec.ts` |
+| `square.chat-intro`, the Quick Chat badge | `dialogue-only` | `light` | #1667 | `chat-intro-cutscene.spec.ts` |
+| the plea, with a party in town | `dialogue-only` | `staged` | #1667 | `tutorial-party-plea-cutscene.spec.ts` |
+| the three story guests' joins (Chime twice, Jirachi) | `dialogue-only` | `light` | #1668 | `story-guests.spec.ts` |
+
+The runner ticket, #1660, staged nothing by itself: it let a floor
+encounter play the runner's staging directions (`floor-staging.ts`).
+
+- **The Long Walk plays on the Skyreach Steps map now.** The square no longer
+  tells it. At the first entry at or after the dusk it fades and hands off to
+  `SkyreachStepsScene` (`long-walk-handoff.ts`). The waystation plays the
+  scene on the real stair and records the beat only when it was told to the
+  end. That is why its row moved from the square's table to the second one,
+  and why the doc comment's promise ("up the pilgrims' stair to the Skyreach
+  waystation") is kept. The audit's "honest fix" was a stair painting, which
+  would have been new art. The walkable set already existed, so no painting
+  was needed. Three narrator lines only said what is now on screen. They
+  left the scene in #1661, and their en.json rows left in this
+  reconciliation: `story.act3.long-walk.open.1`, `.chime.0` and `.hand.1`.
+- **Why the chat intro is `light`.** Nobody is spawned and nobody walks.
+  Ampharos is the desk's own keeper, standing where the station puts him.
+  The scene pans to him, turns the hero to him, plays the badge sound and
+  pops an "!" over him, then pans home. By the Method's rule that is a pan,
+  an sfx and an emote over a standing NPC, which is `light`. It is the same
+  as CS-10's Pelipper at the Trade Post. Spawning a second Ampharos to walk
+  him would have been the two-Whiscash fault the audit found at the pond. A
+  one-line hand-off needs nothing more.
+- **The re-asks are `light` too.** The Partner is spawned beside the walker,
+  the two turn to each other, and a glyph follows the answer. A "go" adds one
+  16px step, and the camera stays on the walker. That is a placed sprite and
+  an emote, not a scene the camera works around.
+- **The letter counts as `staged` under the allowance** the first
+  reconciliation made for people standing or sitting. Its pair stand at the
+  board, the camera pans to it, and the Partner turns to the hero with a "…"
+  before the P.S. It has no speaking cast (the narrator reads the letter),
+  and nobody walks. So on the original wording it is `light`, as the worst
+  oath, the grief talk and Hold it would be. On that wording the square
+  reads 20 `staged` and 12 `light`.
+- **The guests and the Keeper scenes render on their own** in the Script
+  tab. Their stage directions are converted from the specs and the guest
+  definitions (`keeperSceneEntries`, the guest beats), so a direction
+  #1663, #1664 or #1668 added shows up there without a hand-written note.
+  The catalog's hand-written notes and `where` text for the eight town
+  scenes were rewritten here to say what plays: the Long Walk at the
+  waystation, the letter, the charter, both re-asks, the well, the chat
+  intro and the plea.
+- **Lines shortened where the staging shows them.** Three English lines
+  told what the scene now shows, so the shown part was cut:
+  - `story.act3.long-walk.1` loses "(not looking at you)". The Partner faces
+    up the stair until its last count line.
+  - `story.act4.well.open.1` loses "Dusk." and "Ho-Oh lands on the rim and
+    looks at it". The grade is up, and Ho-Oh hovers over the bell looking
+    at it. The line said it landed, which it does not.
+  - `story.act4.well.close.1` loses "Ho-Oh flies home". Ho-Oh has flown off
+    the top of the frame before the line.
+
+  The es and ja packs carry no Act 3 or Act 4 story rows, so nothing went
+  stale there, and the translation manifest only lost the three removed
+  keys. The narrator lines of the letter and the charter were kept. Each one
+  says something the staging does not show: the claw-writing, the OVERDUE
+  stamp, the 1,000 Poké the team lacks. No tutorial tip was touched.
+- **Outside the seventeen.** #1602, on 2026-11-20 and so before the first
+  reconciliation but not read by it, staged Arceus, Darkrai and Dialga with
+  the runner's directions. Their rows and the flat counts are updated above:
+  Arceus and Darkrai are `staged`, and Dialga stays `light`.
 
 ## Figures re-verified against the planning run
 
@@ -832,5 +970,15 @@ spec>`, which takes about ten seconds.
 
 The staging columns are read from the play functions named in each row. When
 a scene's staging changes, its row here goes stale. This file is a record of
-2026-11-20, not a living list. It was reconciled once, on 2026-11-21, for the
-ten filed scenes only.
+2026-11-20, not a living list. It was reconciled twice on 2026-11-21: once for
+the ten filed scenes, and once for the seventeen after them, along with the
+three Act 3 Keepers #1602 staged.
+
+The walker for the second reconciliation was the same throwaway spec, beside
+the catalog, deleted after the run. For each catalog scene it printed the
+section, the scene id, the beat, the box count on the longest path (a choice
+is its prompt plus its longest reply, a conditional its longer branch) and
+the speakers with a box (a choice's asker included, the narrator left out).
+A second pass over `ACT1_KEEPER_SCENES` to `ACT4_KEEPER_SCENES` listed every
+spec carrying a staging direction (`isKeeperStagingDirection`). That pass is
+where the three #1602 rows and the flat count of 131 come from.
