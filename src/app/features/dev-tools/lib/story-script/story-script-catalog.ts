@@ -674,7 +674,7 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'tutorial-party-deferral',
             title: 'The plea, with a party in town',
-            where: `The square, when the tutorial is owed but the player is in a party (hub-world.scene.ts).`,
+            where: `The square, when the tutorial is owed but the player is in a party (tutorial-party-plea-cutscene.ts).`,
             entries: [smeargle(partyDeferral.parent)],
         },
         {
@@ -805,7 +805,7 @@ const SQUARE: ScriptSection = {
         {
             id: 'square-chat',
             title: 'The Quick Chat badge',
-            where: 'The guild desk in the square, once, after the induction (hub-world.scene.ts).',
+            where: 'The guild desk in the square, once, after the induction (chat-intro-cutscene.ts).',
             beatId: 'square.chat-intro',
             entries: [as('Ampharos')('story.square.chat.badge')],
         },
