@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { test, expect } from '@playwright/test';
+import { WorldPlayerCardResponseSchema } from '@singularity/pmd-contracts';
 import {
     DUNGEON_ASSETS,
     assetsReachable,
@@ -12,7 +13,7 @@ import {
     playFromMenu,
     waitForHub,
 } from '../helpers/boot';
-import { waitForPlayerControl } from '../helpers/walk';
+import { waitForPlayerControl, walkerRested } from '../helpers/walk';
 import { closeDialog } from '../helpers/close-dialog';
 import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import { mirrorAssets } from '../helpers/asset-mirror';
@@ -35,6 +36,13 @@ import type { WorldRelay } from '../helpers/world-relay';
  * session (`WorldConfigService`, gated on `environment.debugHooks`). Signing
  * in for real would switch on save sync and the rest of the signed-in game,
  * none of which is the subject.
+ *
+ * The one exception is A, who is signed in from boot, because a player card's
+ * server half and its Add friend are a signed-in player's (#4541): the
+ * last-known-user hint and a `GET /api/auth/current-user` stub, as
+ * `dojo-seal` does, with every other `/api` call a 503 so the account syncs
+ * nothing. B stays a guest. The card's two api-time calls are `page.route`
+ * stubs in that test, with bodies the contract schemas parse.
  *
  * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): two
  * players are two browser contexts, each with its own IndexedDB save, its own
@@ -69,12 +77,15 @@ interface PlayerSpec {
     /** The pseudonym the relay stamps on presence and lists in the roster. */
     alias: string;
     starter: { nature: string; species: string };
+    /** Signed in from boot (see the header); the account id is `sub`. */
+    signedIn?: boolean;
 }
 
 const A_SPEC: PlayerSpec = {
     sub: '9001',
     alias: 'Brave Charmander #9001',
     starter: { nature: 'Docile', species: 'Charmander' },
+    signedIn: true,
 };
 const B_SPEC: PlayerSpec = {
     sub: '9002',
@@ -105,8 +116,31 @@ interface WorldReadout {
 
 interface GhostReadout {
     peerId: string;
+    x: number;
+    y: number;
+    targetX: number;
+    targetY: number;
+    walking: boolean;
     label: string;
     labelColour: string;
+}
+
+/** `__pmdTestApi.playerCard()`: the player card as it stands (#4541). */
+interface CardReadout {
+    open: boolean;
+    target: { peerId: string; worldPeerId: string | null; name: string } | null;
+    openedBy: 'pointer' | 'key';
+    focused: boolean;
+    visible: boolean;
+    rows: string[];
+}
+
+/** `__pmdTestApi.peerScreenPoint(peerId)`: a ghost's middle in client px. */
+interface PeerPoint {
+    x: number;
+    y: number;
+    onCanvas: boolean;
+    onGhost: boolean;
 }
 
 /** `__pmdTestApi.rhythmSession()`: the Stadium session's shared run and board. */
@@ -137,6 +171,8 @@ const rhythmSession = (page: Page) =>
     page.evaluate(() => (window as any).__pmdTestApi.rhythmSession() as RhythmReadout);
 const rhythmLobby = (page: Page) =>
     page.evaluate(() => (window as any).__pmdTestApi.rhythmLobby() as RhythmLobbyReadout);
+const playerCard = (page: Page) =>
+    page.evaluate(() => (window as any).__pmdTestApi.playerCard() as CardReadout);
 
 /** Our world peer id, once `welcome` has given us one. */
 async function worldId(player: Player): Promise<string> {
@@ -159,11 +195,43 @@ async function cutPartySignalling(context: BrowserContext): Promise<void> {
 /** api-time's `GET /api/pmd/population` body (`PopulationResponseSchema`), for the Zosma row's counts. */
 const POPULATION = { online: 37, inTown: 2, totalPlayers: 900, totalTrainers: 1234, at: '2026-11-03T12:00:00.000Z' };
 
+/** A returning player's last-known-user hint: an id, never a credential. */
+const LAST_USER_HINT_KEY = 'pmd-auth-last-user';
+
+const json = (route: Route, status: number, body: unknown) =>
+    route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+/**
+ * A signed-in player with nobody to sync with (see the header): the cookie
+ * session's restore answered, every other `/api` call a 503. Registered
+ * before the ticket and population stubs, which win because Playwright runs
+ * the LAST matching route first.
+ */
+/**
+ * api-time's answer for B's card (`POST /api/pmd/players/world-card`): a
+ * stranger with a team name of their own and no request either way.
+ */
+const B_CARD = WorldPlayerCardResponseSchema.parse({
+    card: { teamName: 'Team Leafage', alias: B_SPEC.alias, aliasAvatar: 'Bulbasaur', leaderSpecies: 'Bulbasaur', rankTier: 2 },
+    stats: { leaderLevel: 5, dungeonsCleared: 3, registered: 12, joinedAt: '2026-10-01T00:00:00.000Z' },
+    relation: 'none',
+});
+
+async function signIn(context: BrowserContext, spec: PlayerSpec): Promise<void> {
+    const id = Number(spec.sub);
+    await context.addInitScript(([key, user]) => {
+        localStorage.setItem(key, JSON.stringify({ id: user }));
+    }, [LAST_USER_HINT_KEY, id] as const);
+    await context.route('**/api/**', route => json(route, 503, {}));
+    await context.route('**/api/auth/current-user', route => json(route, 200, { id, email: `${id}@example.test` }));
+}
+
 /** A cold context on the square, pointed at the relay — or null with no CDN. */
 async function bootPlayer(browser: Browser, spec: PlayerSpec, to: WorldRelay): Promise<Player | null> {
     const context = await browser.newContext({ viewport: { ...VIEWPORT } });
     await mirrorAssets(context);
     await cutPartySignalling(context);
+    if (spec.signedIn) await signIn(context, spec);
     await routeTickets(context, to, spec);
     await context.route('**/api/pmd/population', route =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(POPULATION) }),
@@ -305,6 +373,85 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
         // Under the pseudonym the relay stamped, never a team name (§9).
         const bOnA = (await ghosts(a.page)).find(ghost => ghost.peerId === bId);
         expect(bOnA?.label).toContain(b.alias);
+    });
+
+    test("A clicks B's ghost: B's card opens, A's walker stays put, Add friend goes out, Escape closes it", async () => {
+        const bId = await worldId(b);
+        // The card's two api-time calls (#4541). The relay is real, so the
+        // token in each body is one it minted for B.
+        const cardTokens: string[] = [];
+        const friendTokens: string[] = [];
+        await a.page.route('**/api/pmd/players/world-card', route => {
+            cardTokens.push((route.request().postDataJSON() as { token: string }).token);
+            return json(route, 200, B_CARD);
+        });
+        await a.page.route('**/api/pmd/friends/world', route => {
+            friendTokens.push((route.request().postDataJSON() as { token: string }).token);
+            return route.fulfill({ status: 204 });
+        });
+
+        // Both arrived on the same stone, where a walk to B would go
+        // nowhere: B steps a little south first, so a walk would show.
+        const bFrom = await walkerRested(b.page);
+        expect(bFrom, 'B has no walker in the square').not.toBeNull();
+        const placed = await b.page.evaluate(
+            ([x, y]: [number, number]) => (window as any).__pmdTestApi.placeWalker(x, y),
+            [bFrom!.x, bFrom!.y + 56] as [number, number],
+        );
+        expect(placed, 'B could not be placed').toBe(true);
+        await walkerRested(b.page);
+        // B's ghost on A's screen has caught up with B and stands still.
+        await expect
+            .poll(async () => {
+                const ghost = (await ghosts(a.page)).find(g => g.peerId === bId);
+                return !!ghost && !ghost.walking && Math.hypot(ghost.x - ghost.targetX, ghost.y - ghost.targetY) < 1;
+            }, { message: "B's ghost never came to rest on A's screen" })
+            .toBe(true);
+
+        const before = await walkerRested(a.page);
+        expect(before, 'A has no walker in the square').not.toBeNull();
+        const ghost = (await ghosts(a.page)).find(g => g.peerId === bId)!;
+        expect(Math.hypot(ghost.x - before!.x, ghost.y - before!.y), 'B stands too close to A for a walk to show')
+            .toBeGreaterThan(24);
+
+        // A real mouse click, through Phaser's own listeners, on B's body.
+        const at = await a.page.evaluate(id => (window as any).__pmdTestApi.peerScreenPoint(id) as PeerPoint | null, bId);
+        expect(at, "B's ghost is not clickable on A's screen").toMatchObject({ onCanvas: true, onGhost: true });
+        await a.page.mouse.click(at!.x, at!.y);
+
+        const card = a.page.getByRole('dialog', { name: b.alias, exact: true });
+        await expect(card).toBeVisible();
+        // A click leaves focus with the game, so the pointer player walks on…
+        expect(await playerCard(a.page)).toMatchObject({
+            open: true,
+            target: { peerId: bId, worldPeerId: bId, name: b.alias },
+            openedBy: 'pointer',
+            focused: false,
+            visible: true,
+        });
+        // …and the click opened the card INSTEAD of walking to B.
+        expect(await walkerRested(a.page), "A's walker moved on the click").toEqual(before);
+
+        // B's pseudonym over the team name api-time answered, and Add friend.
+        await expect
+            .poll(async () => (await playerCard(a.page)).rows, { message: "B's card never showed the server's half" })
+            .toEqual(expect.arrayContaining([b.alias, `Rescue team: ${B_CARD.card.teamName}`, 'Add friend']));
+        expect(cardTokens, 'the card was asked for once, with a relay token').toHaveLength(1);
+        expect(cardTokens[0]).toBeTruthy();
+
+        const add = card.getByRole('button', { name: `Add friend: ${b.alias}`, exact: true });
+        await add.click();
+        await expect(card.getByText('Request sent', { exact: true })).toBeVisible();
+        await expect(add).toBeHidden();
+        expect(friendTokens, 'Add friend went out with the token the card came with').toEqual([cardTokens[0]]);
+
+        // Escape is the card's own key, so it needs focus inside: the button
+        // that held it is gone, and a pointer player clicks into the card.
+        await card.getByRole('heading', { name: b.alias, exact: true }).click();
+        expect((await playerCard(a.page)).focused, 'clicking into the card did not focus it').toBe(true);
+        await a.page.keyboard.press('Escape');
+        await expect(card).toBeHidden();
+        expect((await playerCard(a.page)).open).toBe(false);
     });
 
     test("A invites B from the roster; B accepts and holds A's share code", async () => {
