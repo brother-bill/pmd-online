@@ -393,6 +393,15 @@ These are the `KeeperDirection` union and the spec fields, in
   or lit with lamps" (`DARKRAI_MOUTH`, `keeper-scenes.act4.ts:586`) and "Chime,
   bound, counting" (`CHIME_LOST_AND_FOUND`, `:606`). The runner could not
   stage either.
+  - **Since 2026-11-21 it plays the runner's staging directions** (walk,
+    face, emote, pan, shake, flash, anim) and `{ sfx }`, through the same
+    executor as the boss floor (`floor-staging.ts`,
+    `floorEncounterBeats`). The floor is live, so a walk moves only a
+    display-only actor (the sleeper, the scene's body, a freed mini-boss's
+    stand-in). It still drops black, backdrop, prop, cameo, music, white,
+    prompt, pause, enter and leave, and it still voices a cast member as the
+    Keeper. None of the five specs carries a direction yet: this only makes
+    staging them possible.
 
 ### Outliers
 
@@ -424,6 +433,8 @@ These are the 20 story-beat specs that use something beyond the flat runner:
   the mouth and the Lost and Found. The mini-boss or sleeper stands near the
   stairs and the lines play over it. Only the star dreaming does more: it cuts
   the music, waits for a wave and gives a "👋" over the Partner.
+  Their blocks can carry the runner's staging directions now (2026-11-21,
+  `floor-staging.ts`), which play between the boxes.
 - **Inside Pecharunt's row:** `act4.unbinding` and `act4.farewell` are catalog
   scenes of their own, but they play inside Pecharunt's scene.
 

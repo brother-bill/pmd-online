@@ -8,51 +8,17 @@ import type {
     StoryTextResult,
 } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { GridPosition } from '../lib/turn-system';
-import type { Direction8 } from '../../../shared/types/grid';
 import type {
     StoryScript,
     StoryScriptCast,
     StorySpeakerInfo,
 } from '../../story/lib/story-script';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
-import type { OneShotDriver } from '../../../shared/lib/cutscene-stage/one-shot';
+import type { CutsceneActor, CutsceneBody } from './floor-staging';
 import type { KeeperSceneSpec } from './keeper-scene';
 
-/** A cutscene-only NPC sprite (no turn-system entity behind it). */
-export interface CutsceneActor {
-    sprite: Phaser.GameObjects.Sprite;
-    shadow: Phaser.GameObjects.Sprite;
-    /**
-     * Animation driver, when the actor needs to walk/face during staging.
-     * The one-shot half (`OneShotDriver`) is what a Keeper scene's `{ anim }`
-     * plays through; a stand-in without it only walks and stands.
-     */
-    driver?: OneShotDriver & {
-        playWalk(direction: Direction8): void;
-        setIdle(direction: Direction8): void;
-        preloadAnimations?(names: readonly string[]): Promise<void>;
-    };
-    destroy(): void;
-}
-
-/**
- * A body a Keeper scene's staging directions move (`keeper-scene.ts`,
- * `KeeperStagingDirection`): the Keeper, a cast member, the hero or the
- * Partner, each behind the same five verbs. Presentation only; a party
- * body's grid is kept in step by whoever builds it.
- */
-export interface CutsceneBody {
-    /** The body as an emote or a pan points at it, read live; null once it is gone. */
-    target(): { readonly x: number; readonly y: number; readonly displayHeight?: number } | null;
-    facing(): Direction8;
-    face(direction: Direction8): void;
-    /** Walk straight to a tile, or (`snap`, Reduce motion) stand there at once facing the way it would have walked. */
-    walkTo(tile: GridPosition, opts: { speedPxPerSec: number; snap: boolean }): Promise<void>;
-    /** One animation once (`fallback` when the manifest lacks `name`), then at rest; at most `maxMs`. */
-    playOnce(name: string, fallback: string | undefined, maxMs: number): Promise<void>;
-    /** Fetch a scene's one-shots ahead of their first play: manifest names only, never a full load. */
-    preloadAnimations(names: readonly string[]): Promise<void>;
-}
+/** The staged bodies' contract lives with the one staging executor (`floor-staging.ts`); re-exported for every importer here. */
+export type { CutsceneActor, CutsceneBody };
 
 export interface BossPartyChoice {
     step: string;

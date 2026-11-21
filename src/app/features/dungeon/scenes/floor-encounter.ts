@@ -8,8 +8,18 @@ import {
     guestStoryWrite,
 } from '../../story/lib/party-story';
 import type { PartyStoryWord, StoryMissionTally } from '../../story/lib/party-story';
-import { isKeeperDirection, resolveKeeperBlock } from './keeper-scene';
-import type { KeeperBlock, KeeperCondition, KeeperLine, KeeperSceneSpec } from './keeper-scene';
+import { isKeeperDirection, isKeeperStagingDirection, resolveKeeperBlock } from './keeper-scene';
+import type {
+    KeeperBeat,
+    KeeperBlock,
+    KeeperCondition,
+    KeeperDirection,
+    KeeperLine,
+    KeeperSceneSpec,
+    KeeperStagingDirection,
+} from './keeper-scene';
+import { endStaging, floorStagingHost, newStagingState, playStagingDirection, stagingNames } from './floor-staging';
+import type { CutsceneBody, FloorKeeper, FloorStage } from './floor-staging';
 import { JIRACHI_PARTNER_WAVE_KEY } from './keeper-scenes.act3';
 
 /**
@@ -58,11 +68,25 @@ export interface FloorEncounterHost {
     enemyPosition(enemyId: string): GridPosition | null;
     /** Stand the mini-boss up (or adopt the carried body with that id). */
     spawnBound(def: FloorEncounterDef, enemyId: string, tile: GridPosition): Promise<boolean>;
-    /** A display-only actor (no turn-system entity). */
-    spawnSleeper(def: FloorEncounterDef, tile: GridPosition): Promise<{ destroy(): void } | null>;
+    /**
+     * A display-only actor (no turn-system entity): the sleeper, a `scene`
+     * body, and a freed mini-boss's stand-in for its outro.
+     */
+    spawnSleeper(def: FloorEncounterDef, tile: GridPosition): Promise<FloorActor | null>;
     // ─── the scene ───
     /** Say these lines as story boxes, holding the input until the last closes. */
     say(def: FloorEncounterDef, lines: readonly KeeperLine[]): Promise<void>;
+    /**
+     * The floor's stage for the runner's staging directions
+     * (`floor-staging.ts`), read when a block plays one. Absent or null:
+     * every direction is skipped, and the lines play as they would.
+     */
+    floorStage?(): FloorStage | null;
+    /**
+     * Hold the input across a block that stages between its boxes (true),
+     * and give it back (false), so nobody takes a turn mid-scene.
+     */
+    holdInput?(held: boolean): void;
     partnerWave(): Promise<void>;
     /** Hold the floor's music (true) or bring it back (false). */
     holdMusic(held: boolean): void;
@@ -70,23 +94,56 @@ export interface FloorEncounterHost {
     reportError(error: unknown): void;
 }
 
+/** A display-only actor a floor encounter stands up, and the body its directions move. */
+export interface FloorActor {
+    destroy(): void;
+    /** The actor as a staged body; absent (a stand-in with no driver), the directions on it are skipped. */
+    body?(): CutsceneBody | null;
+}
+
 interface LiveEncounter {
     def: FloorEncounterDef;
     beat: string;
     tile: GridPosition;
     phase: 'waiting' | 'met' | 'done';
-    sleeper: { destroy(): void } | null;
+    sleeper: FloorActor | null;
     board: unknown;
+    /** A bound mini-boss's tile as `poll` last saw it: where its outro stand-in stands. */
+    lastAt: GridPosition | null;
+    /** The freed mini-boss's display stand-in, up only while its outro plays. */
+    standIn: FloorActor | null;
+}
+
+/** A direction a floor plays: the runner's staging ones and `{ sfx }`. */
+type FloorDirection = KeeperStagingDirection | { sfx: string };
+
+function isFloorDirection(entry: KeeperDirection): entry is FloorDirection {
+    return isKeeperStagingDirection(entry) || 'sfx' in entry;
 }
 
 /**
- * The lines of a scene block this save hears: variants resolved, directions
- * dropped. A floor encounter has no Keeper stage, so every direction goes,
- * the runner's staging ones (`KeeperStagingDirection`) included: the same
- * block can be written once for both and the floor says only its words.
+ * The beats of a scene block this save hears on a floor: variants resolved,
+ * the lines, and the directions a floor encounter plays, in order. Those are
+ * the runner's staging directions (`KeeperStagingDirection`: walk, face,
+ * emote, pan, shake, flash, anim, played by `floor-staging.ts`) and
+ * `{ sfx }`. Every other direction is dropped on a floor, because a live
+ * floor has no Keeper stage to give them: `black` (and its backdrop),
+ * `prop`, `cameo`, `music`, `white`, `prompt`, `pause`, and the cast's
+ * `enter` and `leave`. So one block can be written for both runners, and
+ * the floor plays what it can and says every word.
  */
-export function floorEncounterLines(block: KeeperBlock, holds: (condition: KeeperCondition) => boolean = () => false): KeeperLine[] {
-    return resolveKeeperBlock(block, holds).filter((entry): entry is KeeperLine => !isKeeperDirection(entry));
+export function floorEncounterBeats(
+    block: KeeperBlock,
+    holds: (condition: KeeperCondition) => boolean = () => false,
+): (KeeperLine | FloorDirection)[] {
+    return resolveKeeperBlock(block, holds).filter(
+        (entry): entry is KeeperLine | FloorDirection => !isKeeperDirection(entry) || isFloorDirection(entry),
+    );
+}
+
+/** Does any staging direction in these beats point at the Keeper (so its body has to be on stage)? */
+function namesKeeper(beats: readonly KeeperBeat[]): boolean {
+    return beats.some(entry => isKeeperDirection(entry) && isKeeperStagingDirection(entry) && stagingNames(entry, 'keeper'));
 }
 
 /**
@@ -117,6 +174,12 @@ export function floorEncounterTile(candidates: readonly GridPosition[], stairs: 
  * rejoin or a run lost before the fight leaves it due, and the floor stages
  * it again. A same-floor rebuild adopts the carried body (`spawnBound`), and
  * one already settled this run is never staged twice (`settled`).
+ *
+ * **Staging.** A block's staging directions and `{ sfx }` play between its
+ * boxes (`play`), each this client's own and bounded, nothing on the wire.
+ * `keeper` is the encounter's body: the live mini-boss for its bound line,
+ * the sleeper or scene actor, and for a freed mini-boss's outro a display
+ * stand-in at its last tile (the body is off the board by then).
  */
 export class FloorEncounter {
     private live: LiveEncounter | null = null;
@@ -151,7 +214,7 @@ export class FloorEncounter {
         if (!beat || !def) return;
         const tile = this.host.pickTile();
         if (!tile) return;
-        let sleeper: { destroy(): void } | null = null;
+        let sleeper: FloorActor | null = null;
         if (def.kind === 'bound') {
             const placed = await this.host.spawnBound(def, floorEncounterEnemyId(beat), tile);
             if (!placed || generation !== this.generation) return;
@@ -164,7 +227,7 @@ export class FloorEncounter {
             if (!sleeper) return;
         }
         console.debug(`[FloorEncounter] ${beat} staged at (${tile.x},${tile.y})`);
-        this.live = { def, beat, tile, phase: 'waiting', sleeper, board: this.host.board() };
+        this.live = { def, beat, tile, phase: 'waiting', sleeper, board: this.host.board(), lastAt: null, standIn: null };
     }
 
     /** Every frame: speak when the leader arrives, settle when it is over. */
@@ -178,6 +241,7 @@ export class FloorEncounter {
                 this.run(() => this.free(live));
                 return;
             }
+            live.lastAt = at;
             if (live.phase === 'waiting' && this.host.canSpeak() && this.near(at)) this.run(() => this.meet(live));
             return;
         }
@@ -193,7 +257,10 @@ export class FloorEncounter {
     /** The floor ends (a new floor, the scene's shutdown). */
     clear(): void {
         this.generation++;
-        this.live?.sleeper?.destroy();
+        const live = this.live;
+        live?.sleeper?.destroy();
+        live?.standIn?.destroy();
+        if (live) live.standIn = null;
         this.live = null;
         this.busy = false;
         this.waved = null;
@@ -223,36 +290,114 @@ export class FloorEncounter {
             });
     }
 
-    /** The scene's block as this save hears it. */
-    private async lines(def: FloorEncounterDef, block: KeeperBlock): Promise<KeeperLine[]> {
+    /** The scene's block as this save hears it on a floor. */
+    private async beats(def: FloorEncounterDef, block: KeeperBlock): Promise<(KeeperLine | FloorDirection)[]> {
         const holds = (await this.host.readConditions?.(def.scene)) ?? (() => false);
-        return floorEncounterLines(block, holds);
+        return floorEncounterBeats(block, holds);
     }
 
-    /** The bound line, said once as the team reaches it. */
+    /** The sleeper or scene actor as the block's Keeper: display only, so it may walk. */
+    private actorKeeper(live: LiveEncounter): FloorKeeper {
+        return { body: () => live.sleeper?.body?.() ?? null, origin: live.tile, displayOnly: true };
+    }
+
+    /**
+     * Play a resolved block, as the boss floor's `sayBeats` does: consecutive
+     * lines share one `say` (the box never blinks between two sentences),
+     * and a direction closes the batch, plays, and the next line opens a new
+     * one. The input is held across a block that stages anything, and a pan
+     * hands the camera back to the leader at the block's end. A block with
+     * no direction is one `say`, as it always was.
+     */
+    private async play(live: LiveEncounter, beats: readonly (KeeperLine | FloorDirection)[], keeper: FloorKeeper): Promise<void> {
+        const generation = this.generation;
+        const staged = beats.some(entry => isKeeperDirection(entry));
+        if (!staged) {
+            await this.host.say(live.def, beats as readonly KeeperLine[]);
+            return;
+        }
+        const stage = this.host.floorStage?.() ?? null;
+        const host = stage ? floorStagingHost(stage, keeper) : null;
+        const staging = newStagingState();
+        let batch: KeeperLine[] = [];
+        const flush = async () => {
+            if (batch.length === 0) return;
+            const lines = batch;
+            batch = [];
+            await this.host.say(live.def, lines);
+        };
+        this.host.holdInput?.(true);
+        try {
+            for (const entry of beats) {
+                if (generation !== this.generation) return;
+                if (!isKeeperDirection(entry)) {
+                    batch.push(entry);
+                    continue;
+                }
+                await flush();
+                if (generation !== this.generation) return;
+                if ('sfx' in entry) stage?.sfx(entry.sfx);
+                else if (host) await playStagingDirection(host, entry, staging);
+            }
+            await flush();
+        } finally {
+            if (host && generation === this.generation) endStaging(host, staging);
+            this.host.holdInput?.(false);
+        }
+    }
+
+    /** The bound line, said once as the team reaches it, over the live mini-boss. */
     private async meet(live: LiveEncounter): Promise<void> {
         live.phase = 'met';
-        await this.host.say(live.def, await this.lines(live.def, live.def.scene.intro));
+        const id = floorEncounterEnemyId(live.beat);
+        const origin = this.host.enemyPosition(id) ?? live.lastAt ?? live.tile;
+        const stage = () => this.host.floorStage?.() ?? null;
+        await this.play(live, await this.beats(live.def, live.def.scene.intro), {
+            body: () => stage()?.enemy(id) ?? null,
+            origin,
+            displayOnly: false,
+        });
     }
 
     /** A `scene` encounter (the Chasm's mouth, the Lost and Found): said, and over. */
     private async speak(live: LiveEncounter): Promise<void> {
         const generation = this.generation;
         live.phase = 'met';
-        await this.host.say(live.def, await this.lines(live.def, live.def.scene.intro));
+        await this.play(live, await this.beats(live.def, live.def.scene.intro), this.actorKeeper(live));
         if (generation !== this.generation) return;
         await this.settle(live);
         if (generation !== this.generation) return;
-        const outro = await this.lines(live.def, live.def.scene.outro);
-        if (outro.length) await this.host.say(live.def, outro);
+        const outro = await this.beats(live.def, live.def.scene.outro);
+        if (generation !== this.generation) return;
+        if (outro.length) await this.play(live, outro, this.actorKeeper(live));
     }
 
-    /** The mini-boss fell: the hold breaks, the beat plays, they go home. */
+    /**
+     * The mini-boss fell: the hold breaks, the beat plays, they go home. Its
+     * body went with the fall, so an outro that stages the Keeper stands a
+     * display actor at its last tile for the lines, and takes it down after.
+     */
     private async free(live: LiveEncounter): Promise<void> {
         const generation = this.generation;
         await this.settle(live);
         if (generation !== this.generation) return;
-        await this.host.say(live.def, await this.lines(live.def, live.def.scene.outro));
+        const outro = await this.beats(live.def, live.def.scene.outro);
+        if (generation !== this.generation) return;
+        const origin = live.lastAt ?? live.tile;
+        if (namesKeeper(outro)) {
+            const standIn = await this.host.spawnSleeper(live.def, origin);
+            if (generation !== this.generation) {
+                standIn?.destroy();
+                return;
+            }
+            live.standIn = standIn;
+        }
+        try {
+            await this.play(live, outro, { body: () => live.standIn?.body?.() ?? null, origin, displayOnly: true });
+        } finally {
+            live.standIn?.destroy();
+            live.standIn = null;
+        }
     }
 
     /** A3-5c: the star talks in its sleep, waits for a wave, and smiles. */
@@ -261,7 +406,7 @@ export class FloorEncounter {
         live.phase = 'met';
         this.host.holdMusic(true);
         try {
-            await this.host.say(live.def, await this.lines(live.def, live.def.scene.intro));
+            await this.play(live, await this.beats(live.def, live.def.scene.intro), this.actorKeeper(live));
             if (generation !== this.generation) return;
             const waved = await this.waitForWave(generation);
             if (generation !== this.generation) return;
@@ -273,7 +418,7 @@ export class FloorEncounter {
             }
             await this.settle(live);
             if (generation !== this.generation) return;
-            await this.host.say(live.def, await this.lines(live.def, live.def.scene.outro));
+            await this.play(live, await this.beats(live.def, live.def.scene.outro), this.actorKeeper(live));
         } finally {
             if (generation === this.generation) this.host.holdMusic(false);
         }
