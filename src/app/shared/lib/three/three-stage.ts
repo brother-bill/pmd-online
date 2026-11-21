@@ -44,6 +44,16 @@ export interface ThreeStageOptions<Q extends string = ThreeQuality> {
      */
     readonly draw: (dtSec: number, nowMs: number) => void;
     /**
+     * Is this animation frame due a draw? Asked first on every frame, with
+     * the RAF clock. A frame that is not due skips `draw`, the render and
+     * the frame count (`frameCount`, every open bench), so the canvas keeps
+     * the last frame drawn and the next drawn frame's `dtSec` runs from the
+     * last drawn one. The fps cap's gate: `nowMs => frameCap.due(nowMs)`
+     * (`GraphicsFrameCap`, Settings → Video's `fpsCap`). Absent, every
+     * frame is due.
+     */
+    readonly frameDue?: (nowMs: number) => boolean;
+    /**
      * A frame threw. The loop has already stopped (no next frame is asked
      * for), so the owner reports it and takes the same way out as a lost
      * context; called once.
@@ -226,7 +236,8 @@ export class ThreeStage<Q extends string = ThreeQuality> {
         this.benches.clear();
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
         this.renderer.dispose();
-        this.renderer.renderLists.dispose();
+        // An owner's headless renderer may carry no render lists.
+        (this.renderer as { renderLists?: Pick<THREE.WebGLRenderer['renderLists'], 'dispose'> }).renderLists?.dispose();
         this.renderer.forceContextLoss();
         this.scene.clear();
     }
@@ -250,6 +261,8 @@ export class ThreeStage<Q extends string = ThreeQuality> {
     };
 
     private tick(nowMs: number): void {
+        // A frame not due leaves `lastMs` on the last drawn one, so the next draw takes its seconds.
+        if (this.options.frameDue && !this.options.frameDue(nowMs)) return;
         const dt = Math.min(MAX_FRAME_SEC, Math.max(0, nowMs - this.lastMs) / 1000);
         this.lastMs = nowMs;
         for (const sample of this.benches.values()) sample.frames += 1;

@@ -1526,14 +1526,16 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   - **Renderer lifecycle:** `ThreeStage` (`shared/lib/three/three-stage.ts`,
     doc 67 §3.1): the `WebGLRenderer` behind a protected `createRenderer`
     seam, the RAF loop (dt clamped to 0.1 s, a throw to `onFrameError`),
+    the fps cap's gate `frameDue` (a frame not due skips draw, render and
+    the bench count, and the next draw's dt runs from the last drawn frame),
     `bench`, `resize` with a density cap per quality, the context-loss
     listener and a `dispose` that ends in `forceContextLoss()`. The owner
     fills `stage.scene`, places its camera in `draw`, and frees what it
     built before `stage.dispose()`. `Home3dScene` and `LakesideScene`
     compose it (the lake sets `LinearSRGBColorSpace` back after building
-    it, doc 44 §5.3, and holds its fps cap by skipping a render through its
-    own `createRenderer`); `Camp3dScene` and `colosseum-3d-scene.ts` still carry their own
-    copies, and move onto it next. Never write another one. Live actors as billboards are
+    it, doc 44 §5.3, and holds its fps cap through `frameDue` over a
+    `GraphicsFrameCap`); `Camp3dScene` and `colosseum-3d-scene.ts` still carry their own
+    copies, and move onto it next (the camp's `GraphicsFrameCap` becomes its `frameDue`). Never write another one. Live actors as billboards are
     `PmdActorBillboards` (`shared/lib/three/pmd-actor-billboards.ts`).
   - **Phaser behind a view:** `PhaserLoopPark.simulate(game, { hideCanvas:
     true })` steps the scene headless and hides its canvas, and `wake()`
