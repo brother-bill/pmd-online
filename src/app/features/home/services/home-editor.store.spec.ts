@@ -251,6 +251,32 @@ describe('HomeEditorStore — placement transaction', () => {
         },
     );
 
+    it("knows a pointer's cursor until anything else moves it, and a preview of the cell it holds writes nothing", async () => {
+        // A 3D view holds its camera still for a pointed cursor
+        // (`Camp3dScene.setCursor`) and asks every frame (`Camp3dViewComponent.framed`).
+        const { store } = setup(s => { stock(s, 'lamp'); stock(s, 'table'); });
+        await store.openEditor();
+        expect(store.cursorByPointer()).toBe(false);
+        store.select('lamp');
+        store.previewAt({ x: 3, y: 2 });
+        expect(store.cursorByPointer()).toBe(true);
+        const pointed = store.cursor();
+        store.previewAt({ x: 3, y: 2 });
+        expect(store.cursor()).toBe(pointed);
+        store.moveCursor(-1, 0);
+        expect(store.cursor()).toEqual({ x: 2, y: 2 });
+        expect(store.cursorByPointer()).toBe(false);
+        // The same cell again, now the key's: the pointer takes it back.
+        store.previewAt({ x: 2, y: 2 });
+        expect(store.cursorByPointer()).toBe(true);
+        expect(await store.placeAt({ x: 2, y: 2 })).toBe(true);
+        store.select('table');
+        store.setCursor({ x: 1, y: 1 });
+        expect(store.cursorByPointer()).toBe(true);
+        store.selectRoom(1);
+        expect(store.cursorByPointer()).toBe(false);
+    });
+
     it('previews an outside cell without clamping it to a different drop location', async () => {
         const { store } = setup(s => stock(s, 'lamp'));
         await store.openEditor();

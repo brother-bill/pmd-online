@@ -1874,6 +1874,33 @@ describe('Camp3dScene — the yard editor\'s layer (doc 77 §2.2 and §2.5, A2)'
         expect(cursor.parent).toBeNull();
     });
 
+    it("holds the camera for a pointer's cursor, so the cell under a still pointer stays the cell the ghost shows", async () => {
+        // home-3d.spec.ts's yard click (2026-11-21): the cursor on (1, 4),
+        // the pointer moved over (3, 4), and the hover's preview there. A
+        // yard cell is half a world unit and the follow's dead zone is too,
+        // so a camera that followed panned the yard under the still pointer,
+        // and the click a frame later landed right of the ghost.
+        const { scene, yard } = await editing();
+        scene.setCursor(cursorAt(yard, 1, 4));
+        tick!(200);
+        tick!(216);
+        const point = scene.cellToClient(RECT, { x: 3, y: 4 })!;
+        expect(scene.pick(RECT, point.x, point.y)).toEqual({ x: 3, y: 4 });
+
+        scene.setCursor(cursorAt(yard, 3, 4), true);
+        tick!(232);
+        tick!(248);
+        expect(scene.pick(RECT, point.x, point.y), 'held').toEqual({ x: 3, y: 4 });
+
+        // What it was: the follow takes the camera right under the pointer,
+        // and the cell there is no longer the one the ghost stands on.
+        scene.setCursor(cursorAt(yard, 3, 4), false);
+        tick!(264);
+        tick!(280);
+        expect(scene.pick(RECT, point.x, point.y)!.x, 'followed').toBeGreaterThan(3);
+        scene.dispose();
+    });
+
     it('picks the yard cell a client point is over and projects a cell back to it, with and without the dock inset', async () => {
         const { scene, yard } = await editing();
         scene.setCursor(cursorAt(yard, 2, 3));
