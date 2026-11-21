@@ -526,6 +526,23 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
     const furniture = dialog.getByRole('tabpanel', { name: 'Furniture', exact: true });
     await furniture.getByRole('button', { name: /^Fence Post,/ }).click();
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBe('fence');
+    // The point is read through the camera as it drew last, so it waits for
+    // that camera to be at rest: the keyboard's cursor above, the zoom and
+    // the turn of the phone all ease it. At rest is two reads a drawn frame
+    // apart that agree to a thousandth of a world unit (a cell is half of
+    // one). From the hover on, the camera holds still for the pointer's
+    // cursor (`HomeEditorStore.cursorByPointer`), so the ghost is the cell
+    // the click lands on.
+    let lastRead: { frames: number; camera: { x: number; y: number; z: number } } | null = null;
+    await expect.poll(async () => {
+        const read = await camp3dState();
+        const before = lastRead;
+        if (!read?.camera || (before && read.frames <= before.frames)) return false;
+        lastRead = read;
+        if (!before) return false;
+        const { x, y, z } = read.camera;
+        return Math.abs(x - before.camera.x) + Math.abs(y - before.camera.y) + Math.abs(z - before.camera.z) < 1e-3;
+    }, { message: 'the camp camera comes to rest', timeout: 30_000 }).toBe(true);
     const point = await page.evaluate(() => (window as any).__pmdTestApi.camp3d.cellToClient(3, 4));
     expect(point, 'the camp could not project a yard cell').not.toBeNull();
     expect(
@@ -535,6 +552,9 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
     await page.mouse.move(point.x, point.y);
     // The piece in hand is drawn as a ghost at the cursor.
     await expect.poll(async () => (await camp3dState())?.editor?.drawn?.ghost).toBe(true);
+    // The ghost stands on the cell under the pointer, and the camera holds
+    // still for it: what a click lands on is what the player sees.
+    await expect.poll(async () => (await camp3dState())?.editor?.cursor).toMatchObject({ x: 3, y: 4 });
     await page.mouse.click(point.x, point.y);
     await expect.poll(() => placedPiece(page, 'fence')).toMatchObject({ x: 3, y: 4 });
 

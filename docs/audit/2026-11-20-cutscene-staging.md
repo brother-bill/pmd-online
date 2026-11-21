@@ -75,8 +75,8 @@ after it, the same day:
 | home | 2 | 0 | 0 | 0 | 0 | 2 |
 | the beach | 3 | 0 | 0 | 0 | 1 | 2 |
 | dungeons, bespoke | 13 | 0 | 0 | 0 | 10 | 3 |
-| Keeper scenes on a story beat | 44 | 3 | 0 | 0 | 36 | 5 |
-| **total** | **120** | **9** | **2** | **17** | **55** | **37** |
+| Keeper scenes on a story beat | 44 | 0 | 0 | 0 | 36 | 8 |
+| **total** | **120** | **6** | **2** | **17** | **55** | **40** |
 
 What moved: the square's three `dialogue-only` scenes (the walk to the gate,
 Two seats, the worst oath) and four `tint-only` ones (Charizard goes, the old
@@ -86,7 +86,8 @@ Festivals went from `tint-only` to `staged`, and the Trade Post intro went from
 already stood at the counter, which is what CS-10 asked for). Among the
 Keeper scenes, the mouth and the Lost and Found went from `dialogue-only` to
 `light` (2026-11-21, after this table's reconciliation): turns, emotes, a
-pose and a shake on the floor, and nobody walks.
+pose and a shake on the floor, and nobody walks. Later the same day the three
+mochi-bound Keeper specs went from `dialogue-only` to `staged`.
 
 At the audit, `226a82e40` (2026-11-20):
 
@@ -110,12 +111,11 @@ The 120 are every catalog scene a player meets on a story beat:
 - **Inside Pecharunt's row.** `act4.unbinding` and `act4.farewell` are catalog
   entries played inside Pecharunt's scene, so they are counted in its 81 lines.
 
-Eleven scenes are `dialogue-only` or `tint-only` today (twenty-seven at the
-audit). Eight of them are the town and dungeon scenes still unstaged in the
-ranked list below. The other three are Keeper specs that `floor-encounter.ts`
-plays (the three mochi-bound), and they are covered with the Keeper family.
-The mouth and the Lost and Found were two more until they were staged on
-2026-11-21.
+Eight scenes are `dialogue-only` or `tint-only` today (twenty-seven at the
+audit), all of them town scenes still unstaged in the ranked list below. The
+five Keeper specs that `floor-encounter.ts` plays (the three mochi-bound, the
+mouth, the Lost and Found) were staged on 2026-11-21, and so were the three
+story guests' joins (rows 13, 14 and 17).
 
 ## Dialogue-only and tint-only scenes, ranked
 
@@ -478,16 +478,16 @@ These are the 20 story-beat specs that use something beyond the flat runner:
 | `act2.mesprit` | `keeper-scenes.act2.ts:MESPRIT_FIRST` | Mesprit, emotion | Quicksand Cave boss floor, once Movements 2 to 4 are done (A2-5b, key scene) | main (key) | 17 | 2 | playful | none | `light` | next |
 | `act2.azelf` | `keeper-scenes.act2.ts:AZELF_FIRST` | Azelf, willpower | Crystal Crossing boss floor, last of the three lakes (A2-5c, key scene) | main (key) | 11 | 1 | swift | none | `light` | — |
 | `act3.dialga` | `keeper-scenes.act3.ts:DIALGA_FIRST` | Dialga | Temporal Tower boss floor, when Act 3 hands it its beat (A3-1b, key scene) | main (key) | 12 | 2 | loud | none | `light` | — |
-| `act3.corsola-bound` | `keeper-scenes.act3.ts:CORSOLA_BOUND` | Corsola, mochi-bound | Spacial Rift floor 12, a mid-run mini-boss in the stairs' room (doc 70 §8.1, trimmable; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; played by floor-encounter.ts (directions dropped) | none | `dialogue-only` | — |
+| `act3.corsola-bound` | `keeper-scenes.act3.ts:CORSOLA_BOUND` | Corsola, mochi-bound | Spacial Rift floor 12, a mid-run mini-boss in the stairs' room (doc 70 §8.1, trimmable; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; played by floor-encounter.ts: the leads face it, '…' over it, a light shake, '!' over the Partner; the freed stand-in wakes (a one-shot and a glyph), faces the hero and walks off | Partner | ~~`dialogue-only`~~ `staged` | done (2026-11-21) |
 | `act3.palkia` | `keeper-scenes.act3.ts:PALKIA_FIRST` | Palkia | Spacial Rift boss floor, when Act 3 hands it its beat (A3-1c, key scene) | main (key) | 9 | 2 | loud | none | `light` | — |
 | `act3.phione` | `keeper-scenes.act3.ts:PHIONE_FIRST` | Phione | Miracle Sea boss floor, when Act 3 hands it its beat (optional, comedy) | optional | 9 | 3 | playful | none | `light` | — |
 | (skyreach-bell boss) | `keeper-scenes.act3.ts:CHIME_BELL` | Under the waystation bell | Skyreach Steps at night, a one-floor story run, its boss floor (A3-3d, key scene; story-runs.config.ts) | main (key) | 22 | 3 | solemn; leave | none | `light` | — |
 | `act3.giratina` | `keeper-scenes.act3.ts:GIRATINA_FIRST` | Giratina | World Abyss boss floor (A3-4d, key scene; yveltal-question) | main (key) | 21 | 2 | solemn; backdrop | none | `light` | — |
 | `act3.regigigas` | `keeper-scenes.act3.ts:REGIGIGAS_FIRST` | Regigigas | Concealed Ruins boss floor (optional; the cipher payoff) | optional | 9 | 2 | loud | none | `light` | — |
 | `act3.star-dreaming` | `keeper-scenes.act3.ts:JIRACHI_DREAMING` | A star, dreaming | The Nightmare floor 6, a sleeper in the stairs' room (A3-5c, trimmable, nothing reads it; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; no fight (pass); played by floor-encounter.ts (directions dropped) | none | `light` | — |
-| `act3.wingull-bound` | `keeper-scenes.act3.ts:WINGULL_BOUND` | A Wingull twin, mochi-bound | The Nightmare floor 9, a mid-run mini-boss, sleepwalking (doc 70 §8.1, trimmable; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; played by floor-encounter.ts (directions dropped) | none | `dialogue-only` | — |
+| `act3.wingull-bound` | `keeper-scenes.act3.ts:WINGULL_BOUND` | A Wingull twin, mochi-bound | The Nightmare floor 9, a mid-run mini-boss, sleepwalking (doc 70 §8.1, trimmable; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; played by floor-encounter.ts: the leads face it, '…' over it, a light shake, '!' over the Partner; the freed stand-in wakes (a one-shot and a glyph), faces the hero and walks off | Partner | ~~`dialogue-only`~~ `staged` | done (2026-11-21) |
 | `act3.cresselia` | `keeper-scenes.act3.ts:CRESSELIA_FIRST` | Cresselia | The Nightmare boss floor (A3-5a) | main | 7 | 1 | calm | none | `light` | — |
-| `act3.pachirisu-bound` | `keeper-scenes.act3.ts:PACHIRISU_BOUND` | Pachirisu, mochi-bound | Dark Crater floor 14, a mid-run mini-boss (doc 70 §8.1, trimmable; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; played by floor-encounter.ts (directions dropped) | none | `dialogue-only` | — |
+| `act3.pachirisu-bound` | `keeper-scenes.act3.ts:PACHIRISU_BOUND` | Pachirisu, mochi-bound | Dark Crater floor 14, a mid-run mini-boss (doc 70 §8.1, trimmable; floor-encounter.ts) | main (trimmable) | 5 | 1 | calm; played by floor-encounter.ts: the leads face it, '…' over it, a light shake, '!' over the Partner; the freed stand-in wakes (a one-shot and a glyph), faces the hero and walks off | Partner | ~~`dialogue-only`~~ `staged` | done (2026-11-21) |
 | `act3.darkrai` | `keeper-scenes.act3.ts:DARKRAI_FIRST` | Darkrai | Dark Crater boss floor (A3-5b, key scene; darkrai-verdict) | main (key) | 14 | 3 | solemn | none | `light` | — |
 | `act3.arceus` | `keeper-scenes.act3.ts:ARCEUS_FIRST` | Arceus | Hidden Land boss floor (A3-6a, key scene; Vow 2) | main (key) | 17 | 3 | calm | none | `light` | — |
 | `act3.shaymin` | `keeper-scenes.act3.ts:SHAYMIN_FIRST` | Shaymin | Sky Peak Summit boss floor (optional) | optional | 8 | 2 | playful | none | `light` | — |
@@ -581,8 +581,9 @@ Others found on the way:
   joining and the first heal wakes it with a sparkle; later heals are still
   HP and a log line.
 - **The mochi-bound** (`dungeon/scenes/keeper-scenes.act3.ts:490`): the comment
-  says "a faint chain, a fight, a heal, home". There is no chain and no heal
-  effect.
+  said "a faint chain, a fight, a heal, home". There was no chain and no heal
+  effect. Fixed 2026-11-21: the scenes are staged and the comment says what
+  is (the chain and the berry stay the narrator's words).
 - **The mouth and the Lost and Found** (`keeper-scenes.act4.ts:586`, `:606`):
   see above. `floor-encounter.ts` could not stage either. Corrected
   2026-11-21: both are staged, and their doc comments now say what plays

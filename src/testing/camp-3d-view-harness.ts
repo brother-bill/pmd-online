@@ -79,7 +79,7 @@ export class FakeCamp3dScene {
     counts = () => ({ actors: 1, actorsShown: 1 });
 
     // ─── the editor layer (doc 77 §2.2), as `Camp3dScene` exposes it ───
-    readonly setCursor: Mock<(state: Home3dCursorState | null) => void> = vi.fn();
+    readonly setCursor: Mock<(state: Home3dCursorState | null, holdFollow?: boolean) => void> = vi.fn();
     readonly setHighlight: Mock<(instanceId: string | null) => void> = vi.fn();
     readonly setFrameInset: Mock<(fraction: number) => void> = vi.fn();
     /** The yard cell under a client point: one cell per 10 client px from the canvas's corner. */
@@ -169,6 +169,7 @@ export interface FakeHomeEditor {
     readonly validity: WritableSignal<{ ok: boolean } | null>;
     readonly itemUnderCursor: () => PlacedItem | undefined;
     readonly heldFurnitureId: () => string | null;
+    readonly cursorByPointer: () => boolean;
     readonly previewAt: Mock<(cell: Cell) => void>;
     readonly placeAt: Mock<(cell: Cell) => Promise<boolean>>;
     readonly setCursor: Mock<(cell: Cell) => void>;
@@ -178,6 +179,13 @@ function fakeHomeEditor(): FakeHomeEditor {
     const room = signal<RoomLayout | undefined>(EDITOR_YARD);
     const cursor = signal<Cell>({ x: 1, y: 1 });
     const heldDef = signal<FurnitureDef | undefined>(undefined);
+    // As the store: a pointer's moves are the pointer's until anything else moves the cursor (`HomeEditorStore.cursorByPointer`).
+    const pointed = signal<Cell | null>(null);
+    const pointTo = (cell: Cell): void => {
+        cursor.set(cell);
+        pointed.set(cell);
+    };
+    const cursorByPointer = computed(() => pointed() !== null && pointed() === cursor());
     const itemUnderCursor = computed(() => {
         const c = cursor();
         return room()?.placed.find(item => item.x === Math.floor(c.x) && item.y === Math.floor(c.y));
@@ -192,9 +200,16 @@ function fakeHomeEditor(): FakeHomeEditor {
         validity: signal(null),
         itemUnderCursor,
         heldFurnitureId: computed(() => heldDef()?.id ?? null),
-        previewAt: vi.fn(),
-        placeAt: vi.fn(() => Promise.resolve(true)),
-        setCursor: vi.fn((cell: Cell) => cursor.set(cell)),
+        cursorByPointer,
+        previewAt: vi.fn((cell: Cell) => {
+            const now = cursor();
+            if (!cursorByPointer() || now.x !== cell.x || now.y !== cell.y) pointTo(cell);
+        }),
+        placeAt: vi.fn((cell: Cell) => {
+            pointTo(cell);
+            return Promise.resolve(true);
+        }),
+        setCursor: vi.fn(pointTo),
     };
 }
 
