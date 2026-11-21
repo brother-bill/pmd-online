@@ -45,6 +45,7 @@ import { EmoteWheelComponent } from '../../features/multiplayer/ui/emote-wheel/e
 import { PartyRejoinBannerComponent } from '../../features/multiplayer/ui/party-rejoin/party-rejoin-banner.component';
 import { TransferNoticeBannerComponent } from '../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
 import { GiftPromptComponent } from '../../features/town/ui/gift-prompt/gift-prompt.component';
+import { PlayerCardComponent } from '../../features/town/ui/player-card/player-card.component';
 import { MapPreviewBannerComponent } from '../../features/dev-tools/ui/map-preview/map-preview-banner.component';
 import { StoryDevBannerComponent } from '../../features/dev-tools/ui/story-dev/story-dev-banner.component';
 import { PondOverlayComponent } from '../../features/fishing/ui/pond/pond-overlay.component';
@@ -94,6 +95,7 @@ import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon
         PartyRejoinBannerComponent,
         TransferNoticeBannerComponent,
         GiftPromptComponent,
+        PlayerCardComponent,
         MapPreviewBannerComponent,
         StoryDevBannerComponent,
         PondOverlayComponent,

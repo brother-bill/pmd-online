@@ -14671,6 +14671,17 @@
                 "deliver-item": "{{client}}: \"Deliver a {{item}}!\"",
                 "escort": "{{client}}: \"Escort me, please!\""
             }
+        },
+        "player-card": {
+            "team": "Rescue team: {{team}}",
+            "level": "Lv. {{level}}",
+            "stats": "Records",
+            "stat": {
+                "dungeons-cleared": "Dungeons cleared",
+                "registered": "Pokémon registered",
+                "joined": "Joined"
+            },
+            "close": "Close"
         }
     },
     "species": {

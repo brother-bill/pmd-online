@@ -48,6 +48,16 @@ describe('PlayerCardService', () => {
         expect(card.anchor()).toBeNull();
     });
 
+    it('records how each opening was made, a key press by default', () => {
+        const card = new PlayerCardService();
+        card.open(TARGET);
+        expect(card.openedBy()).toBe('key');
+        card.open(TARGET, 'pointer');
+        expect(card.openedBy()).toBe('pointer');
+        card.open(TARGET, 'key');
+        expect(card.openedBy()).toBe('key');
+    });
+
     it('keeps the same anchor object while the box does not move', () => {
         const card = new PlayerCardService();
         const opening = card.open(TARGET);

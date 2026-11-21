@@ -144,7 +144,7 @@ import { letterboxFitZoom, mountLetterboxBackdrop } from '../../../../core/scene
 import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
 import { PeerGhostLayer } from './peer-ghosts';
 import type { GhostBox } from './peer-ghosts';
-import { PlayerCardService } from '../../services/player-card/player-card.service';
+import { PlayerCardService, type PlayerCardOpenedBy } from '../../services/player-card/player-card.service';
 import { playerCardTargetOf } from '../../services/player-card/player-card-target';
 import { snapshotFigure } from '../../../../shared/lib/pokemon-sprite/figure-snapshot';
 import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
@@ -2207,7 +2207,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         // A peer's ghost is never walked to: the click opens their card
         // where they stand, and the walker stays put.
         const peerId = this.peerCardAt(at);
-        if (peerId !== null && this.openPeerCard(peerId)) return true;
+        if (peerId !== null && this.openPeerCard(peerId, 'pointer')) return true;
         const ground = this.stageGround();
         const sprite = this.player.sprite;
         if (!ground) return false;
@@ -2700,12 +2700,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * Put up `peerId`'s card: their presence row as it stands now, and the
      * figure (their Pokémon in what it wears) once it is drawn. Stops a
      * click walk under way. False when they are not standing here.
+     * `openedBy` is a click or tap (`pointer`) or the walk-up press (`key`):
+     * the card takes focus only for the second.
      */
-    protected openPeerCard(peerId: string): boolean {
+    protected openPeerCard(peerId: string, openedBy: PlayerCardOpenedBy = 'key'): boolean {
         const peer = this.peersHere().find(candidate => candidate.peerId === peerId);
         if (!peer) return false;
         this.clickWalk.cancel();
-        const opening = this.playerCard.open(playerCardTargetOf(this.session, peer));
+        const opening = this.playerCard.open(playerCardTargetOf(this.session, peer), openedBy);
         this.peerCard = { opening, peerId };
         this.publishPeerCardAnchor();
         const card = this.playerCard;

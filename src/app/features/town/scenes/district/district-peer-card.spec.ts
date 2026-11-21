@@ -136,6 +136,8 @@ describe('a click on a peer opens their card, and never walks', () => {
         expect(h.call('clickWalkTo', { x: 455, y: 430 })).toBe(true);
         expect((h.scene.clickWalk as ClickWalk).active).toBe(false);
         expect(h.sprite).toEqual(START);
+        // A click is a pointer opening: the card does not take focus.
+        expect(h.card.openedBy()).toBe('pointer');
         expect(h.card.target()).toEqual({
             peerId: 'friend',
             worldPeerId: 'w-friend',
@@ -220,6 +222,8 @@ describe('a peer as a walk-up: [E] and the pad open their card', () => {
         expect(h.scene.interactPrompt.text).toBe('[E] Team Ember');
         h.call('interactWithNearestStation');
         expect(h.card.target()?.peerId).toBe('friend');
+        // The walk-up press is a key opening: the card takes focus.
+        expect(h.card.openedBy()).toBe('key');
         expect(h.scene.openStation).not.toHaveBeenCalled();
     });
 

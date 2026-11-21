@@ -63,6 +63,13 @@
 @if (uiOverlayReady()) {
     <app-emote-wheel></app-emote-wheel>
 }
+<!-- The player card (#4541): another player's figure, names, rank, records
+     and Add friend, opened from their ghost on a town map. Screen space for
+     the wheels' reason: it stands at the ghost's client-px box, and on a
+     portrait phone it is a sheet in the band under the canvas strip. -->
+@if (uiOverlayReady()) {
+    <app-player-card></app-player-card>
+}
 <!-- Reload → rejoin (doc 10 §2). Screen space and outside the overlay: it
      reports on the SESSION, which outlives whichever scene is up, and it has
      to be readable while the hub is still fading in. -->
