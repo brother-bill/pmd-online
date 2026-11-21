@@ -688,8 +688,12 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'tutorial-party-deferral',
             title: 'The plea, with a party in town',
-            where: `The square, when the tutorial is owed but the player is in a party (tutorial-party-plea-cutscene.ts).`,
-            entries: [smeargle(partyDeferral.parent)],
+            where: `The square, once a visit, when the tutorial is owed but the player is in a party (tutorial-party-plea-cutscene.ts).`,
+            entries: [
+                stage('Smeargle walks in from the gate road and stops by the hero. The two turn to each other: "…" over Smeargle.'),
+                smeargle(partyDeferral.parent),
+                stage('Smeargle walks back out the way it came.'),
+            ],
         },
         {
             id: 'home-arrival',
@@ -819,9 +823,13 @@ const SQUARE: ScriptSection = {
         {
             id: 'square-chat',
             title: 'The Quick Chat badge',
-            where: 'The guild desk in the square, once, after the induction (chat-intro-cutscene.ts).',
+            where: 'The guild desk in the square, once, after the induction (chat-intro-cutscene.ts). Ampharos is the desk\'s own keeper: nobody is spawned.',
             beatId: 'square.chat-intro',
-            entries: [as('Ampharos')('story.square.chat.badge')],
+            entries: [
+                stage('The camera pans to Ampharos at the desk, and the hero turns to him. The badge sound, and "!" over him.'),
+                as('Ampharos')('story.square.chat.badge'),
+                stage('The camera pans back to the hero.'),
+            ],
         },
         {
             id: 'square-pond',
@@ -1381,14 +1389,25 @@ const ACT2: ScriptSection = {
         {
             id: 'act2-rascal-chase-offer',
             title: 'After Team Rascal',
-            where: 'The square, any entry after a "later", until the chase is won (act2-square-cutscenes.ts).',
+            where: 'The square, beside the walker, any entry after a "later", until the chase is won (playRascalChaseOffer, act2-square-cutscenes.ts).',
             beatId: 'act2.rascal-chase',
             entries: [
-                when('in a party', table(L_OFFER.company, ACT2_SQUARE_CAST)),
-                choice(RASCAL_CHASE_CHOICE.id, RASCAL_CHASE_CHOICE.offerPrompt, {
-                    go: [...table(L_OFFER.go, ACT2_SQUARE_CAST), stage('Into the back lanes (the story run).')],
-                    later: table(L_OFFER.later, ACT2_SQUARE_CAST),
-                }, 'partner'),
+                stage('The Partner steps up beside the hero, and the two turn to each other.'),
+                when(
+                    'in a party',
+                    [...table(L_OFFER.company, ACT2_SQUARE_CAST), stage('Nothing is asked: the chase is for two.')],
+                    [
+                        choice(RASCAL_CHASE_CHOICE.id, RASCAL_CHASE_CHOICE.offerPrompt, {
+                            go: [
+                                stage('Both turn to the gate. The Partner takes a step toward it: "!".'),
+                                ...table(L_OFFER.go, ACT2_SQUARE_CAST),
+                                stage('Into the back lanes (the story run).'),
+                            ],
+                            later: [stage('The Partner: "…".'), ...table(L_OFFER.later, ACT2_SQUARE_CAST)],
+                        }, 'partner'),
+                    ],
+                ),
+                stage('The Partner goes.'),
             ],
         },
         {
@@ -1727,17 +1746,24 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-long-walk',
             title: 'The Long Walk',
-            where: 'The square, the first entry at or after the next dusk (A3-2b, key scene; the real-time wait, doc 70 §15.3). Told in an evening grade.',
+            where: "The Skyreach waystation, on the Skyreach Steps map (A3-2b, key scene; skyreach-long-walk-cutscene.ts). The square hands it off at the first entry at or after the next dusk (the real-time wait, doc 70 §15.3): a fade, and the scene plays on arrival.",
             beatId: 'act3.long-walk',
             entries: [
-                stage('Dusk tint (night tint after 21:00).'),
-                ...t3(A3.longWalk.open),
-                ...t3(A3.longWalk.count),
+                stage('A dusk grade on the Steps (night after 21:00). Chime stands beside Bronzong at the bell at the top.'),
+                stage("The pair walk up the pilgrims' stair from its foot, the Partner a step ahead, the camera with them."),
+                stage('Halfway up, the evening bell rings and they stop. The Partner listens up the stair, not looking at the hero.'),
+                ...t3(A3.longWalk.count.slice(0, -1)),
+                stage('The Partner turns to the hero.'),
+                ...t3(A3.longWalk.count.slice(-1)),
+                stage('On up to the waystation. Chime tends the bell, gives a note, and turns to the pair.'),
                 ...t3(A3.longWalk.chime),
                 when('if the team took the cracked ember at Mt. Faraway (faraway-ember = take)', t3(A3.longWalk.ember)),
+                stage('The Partner turns to Chime.'),
                 ...t3(A3.longWalk.give),
+                stage('The Partner steps up and hands the bell over. Chime chimes twice, a ring and a note each time.'),
                 ...t3(A3.longWalk.hand),
-                when('at night only', t3(A3.longWalk.night)),
+                when('at night only', [stage('Noctowl, on the lookout, turns to Chime, and the camera takes in both.'), ...t3(A3.longWalk.night)]),
+                stage('A fade. The hero is left at the top, to walk home down the stair.'),
             ],
         },
         {
@@ -1788,14 +1814,25 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-chime-climb',
             title: 'Up to the waystation',
-            where: 'The square, every entry after the stash until the climb (the way into A3-3d). A party is told the climb is for two.',
+            where: 'The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts). A party is told the climb is for two.',
             beatId: 'act3.chime',
             entries: [
-                choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, {
-                    go: [...t3(A3.climb.go), stage('Into the Skyreach story run.')],
-                    later: t3(A3.climb.later),
-                }, 'partner'),
-                when('in a party', t3(A3.climb.company)),
+                stage('The Partner steps up beside the hero, and the two turn to each other.'),
+                when(
+                    'in a party',
+                    [...t3(A3.climb.company), stage('Nothing is asked: the climb is for two.')],
+                    [
+                        choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, {
+                            go: [
+                                stage('Both turn to the north road. The Partner takes a step toward it: "!".'),
+                                ...t3(A3.climb.go),
+                                stage('Into the Skyreach story run.'),
+                            ],
+                            later: [stage('The Partner: "…".'), ...t3(A3.climb.later)],
+                        }, 'partner'),
+                    ],
+                ),
+                stage('The Partner goes.'),
             ],
         },
         {
@@ -1940,11 +1977,13 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-epilogue-charizard-letter',
             title: "Epilogue: Charizard's letter",
-            where: 'The square, the entry after the card, at the board (doc 70 §10.1).',
+            where: 'The square, the entry after the card, at the job board (doc 70 §10.1; act3-north-cutscenes.ts).',
             beatId: 'act3.epilogue.charizard-letter',
             entries: [
+                stage('The hero and the Partner stand side by side in front of the board, turned to it. The camera pans to the board.'),
                 ...n3(N.letter.open),
                 ...n3(N.letter.text),
+                stage('The Partner looks back to the hero: "…".'),
                 when('north-dragon = reshiram', n3(N.letter.reshiram)),
                 when('north-dragon = zekrom', n3(N.letter.zekrom)),
             ],
@@ -1952,12 +1991,18 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-epilogue-charter',
             title: 'Epilogue: the OVERDUE charter',
-            where: "The square, the entry after the letter, at Persian's bank (doc 70 §10.1; alakazam-charter). Pay only with 1,000 Poké.",
+            where: "The square, the entry after the letter, at Persian's bank counter (doc 70 §10.1; alakazam-charter; act3-north-cutscenes.ts). Pay only with 1,000 Poké.",
             beatId: 'act3.epilogue.charter',
             entries: [
-                ...n3(N.charter.open),
-                when('fewer than 1,000 Poké', n3(N.charter.short)),
-                choice(ALAKAZAM_CHARTER_CHOICE.id, ALAKAZAM_CHARTER_CHOICE.prompt, { pay: n3(N.charter.pay), leave: n3(N.charter.leave) }, 'hero'),
+                stage("The hero and the Partner walk to the street in front of Persian's counter, the camera panning with them, and turn to her."),
+                ...n3(N.charter.open.slice(0, 1)),
+                stage('"!" over Persian as she names the fee.'),
+                ...n3(N.charter.open.slice(1)),
+                when('fewer than 1,000 Poké', [stage('The Partner: "…".'), ...n3(N.charter.short)]),
+                choice(ALAKAZAM_CHARTER_CHOICE.id, ALAKAZAM_CHARTER_CHOICE.prompt, {
+                    pay: [stage('The money sound, and a note over Persian.'), ...n3(N.charter.pay)],
+                    leave: n3(N.charter.leave),
+                }, 'hero'),
             ],
         },
         { id: 'revisit-giratina', title: 'Giratina, again', where: "World Abyss boss floor, every visit after Act 3's scene.", dungeonId: 'world-abyss', entries: keeperSceneEntries(GIRATINA_REVISIT, 'Giratina') },
@@ -2273,9 +2318,17 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-well',
             title: 'The well',
-            where: 'The square at dusk (A4-7d, trimmable). Played only when faraway-ember = take; recorded either way.',
+            where: 'The Old Well in the square, at dusk (A4-7d, trimmable; act4-square-cutscenes.ts). Played only when faraway-ember = take; recorded either way.',
             beatId: 'epilogue.well',
-            entries: [stage('Dusk tint.'), ...t4(A4.well.open), ...t4(A4.well.hooh), ...t4(A4.well.close)],
+            entries: [
+                stage('A dusk grade. The hero and the Partner stand before the Old Well, where the cracked bell hangs, and the camera pans to it.'),
+                stage('Ho-Oh flies down from above to hover over the bell, looking at it.'),
+                ...t4(A4.well.open),
+                stage('Ho-Oh turns to the pair.'),
+                ...t4(A4.well.hooh),
+                stage('The bell sparkles. Ho-Oh flies off over the top of the frame.'),
+                ...t4(A4.well.close),
+            ],
         },
         { id: 'revisit-calyrex', title: 'Calyrex, again', where: "Apple Woods boss floor, every visit after Act 4's scene.", dungeonId: 'apple-woods', entries: keeperSceneEntries(CALYREX_REVISIT, 'Calyrex') },
         { id: 'revisit-enamorus', title: 'Enamorus, again', where: "Tiny Meadow boss floor, every visit after Act 4's scene.", dungeonId: 'tiny-meadow', entries: keeperSceneEntries(ENAMORUS_REVISIT, 'Enamorus') },

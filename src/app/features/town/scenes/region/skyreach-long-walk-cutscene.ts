@@ -240,7 +240,7 @@ export async function playLongWalk(ctx: LongWalkContext, story: Pick<LongWalkHan
         partner?.face('up');
         await bounded(ctx.director.wait(900));
         await tell(L.open);
-        // "(not looking at you)": up the stair at the bell, until the last word.
+        // Not looking at the hero: up the stair at the bell, until the last word.
         await tell(L.count.slice(0, -1));
         if (partner && hero) partner.faceToward(hero.position);
         await tell(L.count.slice(-1));
