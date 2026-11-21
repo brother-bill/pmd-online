@@ -59,7 +59,7 @@ import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.s
 import { districtTextureLedger, textureBudgetReport } from '../../shared/lib/rendering/district-texture-budget';
 import { frontDoorResidentBytes } from '../../core/boot/front-door-textures';
 import { spriteLoadMeter } from '../../shared/lib/sprites/sprite-load-meter';
-import { ACCESSORIES } from '../../shared/config/accessories.config';
+import { ACCESSORIES, parseAccessoryIds } from '../../shared/config/accessories.config';
 import { BALANCE } from '../../shared/config/balance.config';
 import { AppearanceService } from '../../core/services/appearance/appearance.service';
 import type { IDungeonAnimationDriver } from '../../shared/lib/pokemon-sprite/pmd-animation-driver';
@@ -1313,6 +1313,21 @@ export class TestApiService implements TestApiHookSink {
                 return this.appearance.set(leader.id, ids);
             },
             accessoryCatalog: () => ACCESSORIES.map(({ id, slot, anchor }) => ({ id, slot, anchor })),
+            /**
+             * What the leader wears now, read back from both places a look
+             * lands (Edit look, #4561): the walker's own body in the current
+             * scene (`walker`, null off a map with one) and our presence row,
+             * which is what every other player dresses our ghost from.
+             */
+            wornAccessories: (): { walker: string[] | null; presence: string[] } => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    player?: { driver?: { getAccessories?: () => string[] } };
+                };
+                return {
+                    walker: scene?.player?.driver?.getAccessories?.() ?? null,
+                    presence: parseAccessoryIds(this.session.localPresence().accessories),
+                };
+            },
 
             /**
              * The game clock, as the simulation sees it (fleet/job-608).

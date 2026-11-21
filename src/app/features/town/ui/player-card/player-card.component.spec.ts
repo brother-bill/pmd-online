@@ -1,14 +1,15 @@
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { Subject } from 'rxjs';
-import { LibGamepadInputDevice, LibGamepadService, type LibGamepadButtonEvent } from '@singularity/ngx-ui';
+import { EMPTY } from 'rxjs';
+import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PlayerProfileStats, WorldPlayerRelation } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { AssetService } from '../../../../core/services/asset.service';
-import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService, type InputDevice } from '../../../../core/services/input/input-device.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { ACCESSORIES, isEarnedAccessory } from '../../../../shared/config/accessories.config';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { FriendsService, type FriendsActionResult } from '../../../multiplayer/services/friends.service';
 import {
@@ -16,10 +17,15 @@ import {
     type WorldPeerProfile,
     type WorldPeerProfileResult,
 } from '../../../multiplayer/services/player-profile.service';
-import { PlayerCardService, type PlayerCardOpenedBy } from '../../services/player-card/player-card.service';
+import { OwnLookService } from '../../services/player-card/own-look.service';
+import {
+    PlayerCardService,
+    type PlayerCardFigureSource,
+    type PlayerCardOpenedBy,
+} from '../../services/player-card/player-card.service';
 import type { PlayerCardTarget } from '../../services/player-card/player-card-target';
-import { PLAYER_CARD_PAD_CLOSE, PlayerCardComponent } from './player-card.component';
-import { playerCardLevel, playerCardStatRows, playerCardTeamLine } from './player-card.model';
+import { PlayerCardComponent } from './player-card.component';
+import { ownLookSlots, playerCardLevel, playerCardStatRows, playerCardTeamLine, wearInSlot } from './player-card.model';
 
 /**
  * The player card (parent #4541): what it shows for each kind of peer, what
@@ -56,14 +62,24 @@ interface Setup {
     profile?: WorldPeerProfileResult;
     portraitTouch?: boolean;
     portrait?: boolean;
+    /** The earned pieces the player owns (Edit look). */
+    owned?: readonly string[];
 }
 
 async function setup(options: Setup = {}) {
     const load = vi.fn(async (_id: string): Promise<WorldPeerProfileResult> => options.profile ?? { ok: false, reason: 'signed-out' });
     const forget = vi.fn();
-    const pad = new Subject<LibGamepadButtonEvent>();
-    const registerAction = vi.fn();
-    const unregisterAction = vi.fn();
+    const claims: DialogInputClaim[] = [];
+    const claimInput = vi.fn((claim: DialogInputClaim) => {
+        claims.push(claim);
+        return () => {
+            const index = claims.indexOf(claim);
+            if (index >= 0) claims.splice(index, 1);
+        };
+    });
+    const ownedRead = vi.fn(async (): Promise<ReadonlySet<string>> => new Set(options.owned ?? []));
+    const wearResults: boolean[] = [];
+    const wear = vi.fn(async (_rosterId: string, _ids: readonly string[]) => wearResults.shift() ?? true);
     const device = signal<InputDevice>('keyboard');
     const dialogsOpen = signal(false);
     const portraitTouch = signal(options.portraitTouch ?? false);
@@ -87,9 +103,10 @@ async function setup(options: Setup = {}) {
                     getCurrentLang: () => 'en',
                 },
             },
-            { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen } },
+            { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen, claimInput } },
             { provide: InputDeviceService, useValue: { device, padGlyph: () => 'Ⓑ' } },
-            { provide: LibGamepadService, useValue: { registerAction, unregisterAction, buttonEvents: () => pad.asObservable() } },
+            { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => EMPTY } },
+            { provide: OwnLookService, useValue: { owned: ownedRead, wear } },
             { provide: TouchDeviceService, useValue: { isPortraitTouch: portraitTouch } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(true), user: signal({ id: 1 }) } },
@@ -114,8 +131,12 @@ async function setup(options: Setup = {}) {
             await fixture.whenStable();
         }
     };
-    const open = async (subject: PlayerCardTarget = target(), openedBy: PlayerCardOpenedBy = 'pointer') => {
-        const opening = card.open(subject, openedBy);
+    const open = async (
+        subject: PlayerCardTarget = target(),
+        openedBy: PlayerCardOpenedBy = 'pointer',
+        figure?: PlayerCardFigureSource,
+    ) => {
+        const opening = card.open(subject, openedBy, figure);
         await settle();
         return opening;
     };
@@ -123,14 +144,21 @@ async function setup(options: Setup = {}) {
     const text = () => popover()?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
     const buttons = () => [...(popover()?.querySelectorAll('button') ?? [])].map(b => b.textContent!.replace(/\s+/g, ' ').trim());
     const closeButton = () => popover()?.querySelector<HTMLButtonElement>('button.close') ?? null;
-    const padAction = () => registerAction.mock.calls[0][0] as string;
-    const sendPad = async (type: 'down' | 'up', device = LibGamepadInputDevice.GAMEPAD) => {
-        pad.next({ type, action: padAction(), button: PLAYER_CARD_PAD_CLOSE, device, timestamp: 0 });
+    /** The pad's B, as `DialogService` delivers it to the card's claim. */
+    const padB = async () => {
+        const claim = claims.at(-1);
+        if (!claim) throw new Error('the card holds no pad claim');
+        claim.cancel();
         await settle();
     };
+    const editLook = () => popover()?.querySelector<HTMLButtonElement>('button.edit-look') ?? null;
+    const radios = () => [...(popover()?.querySelectorAll<HTMLInputElement>('.look input[type=radio]') ?? [])];
+    const radio = (id: string, slot: string) =>
+        radios().find(input => input.value === id && input.name.endsWith(`-${slot}`)) ?? null;
     return {
-        fixture, card, load, forget, open, settle, popover, text, buttons, closeButton, sendPad,
-        registerAction, unregisterAction, device, dialogsOpen, portraitTouch, sendToWorldPeer, portraits,
+        fixture, card, load, forget, open, settle, popover, text, buttons, closeButton, padB, claims, claimInput,
+        device, dialogsOpen, portraitTouch, sendToWorldPeer, portraits, ownedRead, wear, wearResults,
+        editLook, radios, radio,
     };
 }
 
@@ -319,36 +347,26 @@ describe('PlayerCardComponent', () => {
             expect(h.card.capturesInput()).toBe(false);
         });
 
-        it('pad B closes it, on the release, and gives focus back', async () => {
+        it('pad B (through its claim) closes it and gives focus back', async () => {
             const h = await setup();
             await h.open(target(), 'key');
-            await h.sendPad('down');
-            expect(h.card.isOpen()).toBe(true);
-            await h.sendPad('up');
+            expect(h.claims).toHaveLength(1);
+            expect(h.claims[0].element).toBe(h.popover());
+            await h.padB();
             expect(h.card.isOpen()).toBe(false);
             expect(document.activeElement).toBe(document.body);
+            expect(h.claims).toHaveLength(0);
         });
 
-        it('pad B leaves it up when it does not hold focus, or a dialog owns the pad', async () => {
+        it('claims the pad only while it holds focus, so a pointer opening leaves the pad with the game', async () => {
             const h = await setup();
             await h.open(target(), 'pointer');
-            await h.sendPad('down');
-            await h.sendPad('up');
-            expect(h.card.isOpen()).toBe(true);
-
+            expect(h.claimInput).not.toHaveBeenCalled();
             await h.open(target(), 'key');
-            h.dialogsOpen.set(true);
-            await h.sendPad('down');
-            await h.sendPad('up');
-            expect(h.card.isOpen()).toBe(true);
-        });
-
-        it('a B the keyboard sent is not the pad', async () => {
-            const h = await setup();
-            await h.open(target(), 'key');
-            await h.sendPad('down', LibGamepadInputDevice.KEYBOARD);
-            await h.sendPad('up', LibGamepadInputDevice.KEYBOARD);
-            expect(h.card.isOpen()).toBe(true);
+            expect(h.claims).toHaveLength(1);
+            h.closeButton()!.blur();
+            await h.settle();
+            expect(h.claims).toHaveLength(0);
         });
 
         it('the Close button closes it', async () => {
@@ -376,11 +394,179 @@ describe('PlayerCardComponent', () => {
             expect(h.closeButton()!.querySelector('.glyph[aria-hidden="true"]')!.textContent).toBe('Ⓑ');
         });
 
-        it('lets go of its pad action when it goes', async () => {
+        it('gives the pad back when it goes', async () => {
             const h = await setup();
-            const action = h.registerAction.mock.calls[0][0];
+            await h.open(target(), 'key');
+            expect(h.claims).toHaveLength(1);
             h.fixture.destroy();
-            expect(h.unregisterAction).toHaveBeenCalledWith(action);
+            expect(h.claims).toHaveLength(0);
+        });
+
+        it('gives the pad back when the map takes the card down under it', async () => {
+            const h = await setup();
+            const opening = await h.open(target(), 'key');
+            h.card.close(opening);
+            await h.settle();
+            expect(h.claims).toHaveLength(0);
+        });
+    });
+
+    describe('your own card, and Edit look (#4561)', () => {
+        const FREE_HAT = ACCESSORIES.find(def => def.slot === 'hat' && !isEarnedAccessory(def))!;
+        const EARNED = ACCESSORIES.filter(def => def.slot === 'hat' && isEarnedAccessory(def));
+        const OWNED_HAT = EARNED[0];
+        const UNOWNED_HAT = EARNED[1];
+        const own = (presence: Partial<PlayerCardTarget['presence']> = {}) =>
+            target({ peerId: 'self', worldPeerId: null, own: { rosterId: 'leader-1' } }, { name: 'Team Me', ...presence });
+        /** A figure source that answers each look with a picture naming it. */
+        const figures = () => vi.fn(async (ids: readonly string[]) => `data:image/png;base64,${ids.join('+') || 'bare'}`);
+        const figureSrc = (h: Awaited<ReturnType<typeof setup>>) =>
+            h.popover()?.querySelector<HTMLImageElement>('img.figure-art')?.getAttribute('src') ?? null;
+
+        it('is the same card, with Edit look and no friend action, and asks the server nothing', async () => {
+            const h = await setup({ profile: profile() });
+            await h.open(own());
+            expect(h.text()).toContain('Team Me');
+            expect(h.editLook()).not.toBeNull();
+            expect(h.editLook()!.getAttribute('aria-expanded')).toBe('false');
+            expect(h.popover()!.querySelector('app-friend-action')).toBeNull();
+            expect(h.load).not.toHaveBeenCalled();
+        });
+
+        it("a peer's card has no Edit look", async () => {
+            const h = await setup({ profile: profile() });
+            await h.open(target());
+            expect(h.editLook()).toBeNull();
+        });
+
+        it('lists, by slot, "none" and only the pieces the player may wear', async () => {
+            const h = await setup({ owned: [OWNED_HAT.id] });
+            await h.open(own({ accessories: [FREE_HAT.id] }));
+            h.editLook()!.click();
+            await h.settle();
+            expect(h.ownedRead).toHaveBeenCalledOnce();
+            expect(h.editLook()!.getAttribute('aria-expanded')).toBe('true');
+            expect(h.editLook()!.textContent).toContain('story.player-card.look.done');
+            const legends = [...h.popover()!.querySelectorAll('fieldset legend')].map(el => el.textContent!.trim());
+            expect(legends).toEqual(['story.wardrobe.hat', 'story.wardrobe.face', 'story.wardrobe.neck']);
+            expect(h.radio('', 'hat')).not.toBeNull();
+            expect(h.radio(FREE_HAT.id, 'hat')!.checked).toBe(true);
+            expect(h.radio(OWNED_HAT.id, 'hat')).not.toBeNull();
+            expect(h.radio(UNOWNED_HAT.id, 'hat')).toBeNull();
+            // Each piece is named in words, beside a swatch of its own pixels.
+            const row = h.radio(OWNED_HAT.id, 'hat')!.closest('label')!;
+            expect(row.textContent).toContain(`story.wardrobe.${OWNED_HAT.id}`);
+            expect(row.querySelector('svg.swatch rect')).not.toBeNull();
+            // The records give way to the pieces.
+            expect(h.popover()!.querySelector('dl.stats')).toBeNull();
+        });
+
+        it('putting a piece on redraws the figure at once and saves it for the leader', async () => {
+            const h = await setup({ owned: [OWNED_HAT.id] });
+            const draw = figures();
+            await h.open(own(), 'key', draw);
+            expect(figureSrc(h)).toBe('data:image/png;base64,bare');
+            h.editLook()!.click();
+            await h.settle();
+            h.radio(OWNED_HAT.id, 'hat')!.click();
+            await h.settle();
+            expect(draw).toHaveBeenLastCalledWith([OWNED_HAT.id]);
+            expect(figureSrc(h)).toBe(`data:image/png;base64,${OWNED_HAT.id}`);
+            expect(h.card.target()!.presence.accessories).toEqual([OWNED_HAT.id]);
+            expect(h.wear).toHaveBeenCalledWith('leader-1', [OWNED_HAT.id]);
+            // …and "none" takes it off again.
+            h.radio('', 'hat')!.click();
+            await h.settle();
+            expect(figureSrc(h)).toBe('data:image/png;base64,bare');
+            expect(h.wear).toHaveBeenLastCalledWith('leader-1', []);
+        });
+
+        it('a look that fails to save puts the last saved one back, and says so', async () => {
+            const h = await setup();
+            const draw = figures();
+            await h.open(own(), 'key', draw);
+            h.editLook()!.click();
+            await h.settle();
+            h.wearResults.push(false);
+            h.radio(FREE_HAT.id, 'hat')!.click();
+            await h.settle();
+            expect(h.card.target()!.presence.accessories).toEqual([]);
+            expect(figureSrc(h)).toBe('data:image/png;base64,bare');
+            expect(h.popover()!.querySelector('[role="status"]')!.textContent).toContain('story.player-card.look.save-error');
+        });
+
+        it('a wardrobe that cannot be read leaves Edit look shut, and says so', async () => {
+            const h = await setup();
+            h.ownedRead.mockRejectedValueOnce(new Error('closed'));
+            await h.open(own());
+            h.editLook()!.click();
+            await h.settle();
+            expect(h.editLook()!.getAttribute('aria-expanded')).toBe('false');
+            expect(h.popover()!.querySelector('[role="status"]')!.textContent).toContain('story.player-card.look.load-error');
+        });
+
+        it('moves focus to the piece worn in the first slot, when focus is in the card', async () => {
+            const h = await setup();
+            await h.open(own({ accessories: [FREE_HAT.id] }), 'key');
+            expect(document.activeElement).toBe(h.editLook());
+            h.editLook()!.click();
+            await h.settle();
+            expect(document.activeElement).toBe(h.radio(FREE_HAT.id, 'hat'));
+            expect(h.card.capturesInput()).toBe(true);
+        });
+
+        it('Escape and B leave Edit look first, with focus back on its toggle; then they close the card', async () => {
+            const h = await setup();
+            await h.open(own(), 'key');
+            h.editLook()!.click();
+            await h.settle();
+            const piece = h.radio(FREE_HAT.id, 'hat')!;
+            piece.focus();
+            piece.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            await h.settle();
+            expect(h.card.isOpen()).toBe(true);
+            expect(h.radios()).toEqual([]);
+            expect(document.activeElement).toBe(h.editLook());
+            expect(h.card.capturesInput()).toBe(true);
+
+            h.editLook()!.click();
+            await h.settle();
+            await h.padB();
+            expect(h.card.isOpen()).toBe(true);
+            expect(document.activeElement).toBe(h.editLook());
+            await h.padB();
+            expect(h.card.isOpen()).toBe(false);
+        });
+
+        it('names the pad button on Done while Edit look is open, on Close otherwise', async () => {
+            const h = await setup();
+            h.device.set('gamepad');
+            await h.open(own());
+            expect(h.closeButton()!.querySelector('.glyph')).not.toBeNull();
+            expect(h.editLook()!.querySelector('.glyph')).toBeNull();
+            h.editLook()!.click();
+            await h.settle();
+            expect(h.closeButton()!.querySelector('.glyph')).toBeNull();
+            expect(h.editLook()!.querySelector('.glyph')!.textContent).toBe('Ⓑ');
+        });
+
+        it('a new opening starts with Edit look shut', async () => {
+            const h = await setup();
+            await h.open(own());
+            h.editLook()!.click();
+            await h.settle();
+            await h.open(own());
+            expect(h.editLook()!.getAttribute('aria-expanded')).toBe('false');
+            expect(h.radios()).toEqual([]);
+        });
+
+        it('on a portrait phone, the pieces are in the band sheet', async () => {
+            const h = await setup({ portraitTouch: true });
+            await h.open(own(), 'key');
+            const sheet = () => document.querySelector<HTMLElement>('.pmd-band-sheet-pane lib-game-popover.player-card');
+            sheet()!.querySelector<HTMLButtonElement>('button.edit-look')!.click();
+            await h.settle();
+            expect(sheet()!.querySelectorAll('.look input[type=radio]').length).toBeGreaterThan(3);
         });
     });
 
@@ -449,5 +635,43 @@ describe('player-card.model', () => {
         expect(playerCardStatRows({ ...NO_STATS, dungeonsCleared: 0, joinedAt: 'not a date' }, 'en')).toEqual([
             { key: 'story.player-card.stat.dungeons-cleared', value: '0' },
         ]);
+    });
+
+    describe('Edit look (#4561)', () => {
+        const free = (slot: string) => ACCESSORIES.filter(def => def.slot === slot && !isEarnedAccessory(def));
+        const earned = ACCESSORIES.filter(isEarnedAccessory);
+
+        it('every slot, in order, "none" first, then only what may be worn', () => {
+            const owned = earned[0];
+            const slots = ownLookSlots(new Set([owned.id]), []);
+            expect(slots.map(slot => slot.slot)).toEqual(['hat', 'face', 'neck']);
+            for (const slot of slots) {
+                expect(slot.key).toBe(`story.wardrobe.${slot.slot}`);
+                expect(slot.options[0]).toEqual({ id: '', key: `story.wardrobe.none_${slot.slot}`, preview: null });
+                expect(slot.worn).toBe('');
+                const ids = slot.options.slice(1).map(option => option.id);
+                const expected = [...free(slot.slot).map(def => def.id), ...(owned.slot === slot.slot ? [owned.id] : [])];
+                expect(new Set(ids)).toEqual(new Set(expected));
+                for (const option of slot.options.slice(1)) expect(option.preview?.runs.length).toBeGreaterThan(0);
+            }
+            // An earned piece nobody granted is never listed.
+            const listed = slots.flatMap(slot => slot.options.map(option => option.id));
+            expect(listed).not.toContain(earned[1].id);
+        });
+
+        it('reads what is worn per slot, ignoring an unknown id and a second piece in a slot', () => {
+            const [hatA, hatB] = free('hat');
+            const neck = free('neck')[0];
+            const slots = ownLookSlots(new Set(), ['not-a-piece', hatA.id, hatB.id, neck.id]);
+            expect(slots.map(slot => slot.worn)).toEqual([hatA.id, '', neck.id]);
+        });
+
+        it('wearInSlot swaps one slot, and "" takes its piece off', () => {
+            const [hatA, hatB] = free('hat');
+            const neck = free('neck')[0];
+            expect(wearInSlot([hatA.id, neck.id], 'hat', hatB.id).sort()).toEqual([hatB.id, neck.id].sort());
+            expect(wearInSlot([hatA.id, neck.id], 'hat', '')).toEqual([neck.id]);
+            expect(wearInSlot([], 'neck', neck.id)).toEqual([neck.id]);
+        });
     });
 });

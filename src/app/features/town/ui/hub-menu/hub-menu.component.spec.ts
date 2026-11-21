@@ -97,7 +97,8 @@ function harness(options: {
         { provide: TutorialSkipState, useValue: options.tutorialSkip ?? { eligible: () => false, busy: () => false, request: vi.fn(async () => undefined) } },
         { provide: HANDBOOK, useValue: { openJournal: options.openJournal ?? vi.fn(async () => undefined) } },
         { provide: HubMenuService, useValue: {
-            setOpen: vi.fn(), sceneAllows: () => true, ...options.hubMenu,
+            setOpen: vi.fn(), sceneAllows: () => true, canOpenOwnCard: signal(false), openOwnCard: vi.fn(() => false),
+            ...options.hubMenu,
         } },
         { provide: SceneService, useValue: {
             getCurrentScene: () => options.scene(),
@@ -694,13 +695,13 @@ describe('hub menu — Team page', () => {
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(TeamNameDialogComponent, opened, { prompt: false });
             expect(root.querySelector('.ground-menu')).toBeNull();
-            // Pad: START, down two, A (the page), down past the party and
-            // the two logs, A.
+            // Pad: START, down two, A (the page), down past the party, Your
+            // card and the two logs, A.
             pad.next({ type: 'down', action: 'hubMenuToggle' });
             pad.next({ type: 'down', action: 'hubMenuDown' });
             pad.next({ type: 'down', action: 'hubMenuDown' });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
-            for (let i = 0; i < 4; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            for (let i = 0; i < 5; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
             fixture.detectChanges();
             expect(rename()?.classList).toContain('selected');
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
@@ -753,9 +754,10 @@ describe('hub menu — Team page records', () => {
         };
         try {
             fixture.detectChanges();
-            // Keyboard: Team, then down past the party, Enter.
+            // Keyboard: Team, then down past the party and Your card, Enter.
             await openTeam();
             expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
+            key('ArrowDown');
             key('ArrowDown');
             key('ArrowDown');
             expect(row('story.hub_menu.team_log')?.classList).toContain('selected');
@@ -769,7 +771,7 @@ describe('hub menu — Team page records', () => {
             expect(row('story.dungeon.lastLog.open')?.classList).toContain('selected');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(LastRunLogDialogComponent);
-            // Pad: START, down two, A, down three, A.
+            // Pad: START, down two, A, down four, A.
             pad.next({ type: 'down', action: 'hubMenuToggle' });
             pad.next({ type: 'down', action: 'hubMenuDown' });
             pad.next({ type: 'down', action: 'hubMenuDown' });
@@ -779,7 +781,7 @@ describe('hub menu — Team page records', () => {
             });
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
             fixture.detectChanges();
-            for (let i = 0; i < 3; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            for (let i = 0; i < 4; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
             fixture.detectChanges();
             expect(row('story.dungeon.lastLog.open')?.classList).toContain('selected');
             pad.next({ type: 'down', action: 'hubMenuConfirm' });
@@ -789,6 +791,108 @@ describe('hub menu — Team page records', () => {
             await openTeam();
             row('story.hub_menu.team_log')!.click();
             expect(openDialog).toHaveBeenLastCalledWith(TeamLogDialogComponent);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * Your card (#4561), on the Team page under the party: the player card other
+ * players see of you, with its Edit look, put up by the town map
+ * (`HubMenuService.openOwnCard`). Disabled where no map registered a way to
+ * open it, as Moves is off the square.
+ */
+describe('hub menu — Your card', () => {
+    async function openTeam(fixture: ReturnType<typeof harness>, key: (value: string) => void) {
+        const root = fixture.nativeElement as HTMLElement;
+        key('Tab');
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(root.textContent).not.toContain('Rescue Team');
+        });
+        key('ArrowDown');
+        key('ArrowDown');
+        key('Enter');
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(root.querySelectorAll('.item-entry')).toHaveLength(PARTY.length);
+        });
+    }
+
+    it('opens your card by keyboard, by pad and by pointer, the menu closing first', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const openOwnCard = vi.fn(() => true);
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld), pad,
+            hubMenu: { canOpenOwnCard: signal(true), openOwnCard },
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const card = () => root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-own-card"]');
+        try {
+            fixture.detectChanges();
+            // Keyboard: down past the party, Enter.
+            await openTeam(fixture, key);
+            expect(card()?.textContent?.trim()).toBe('story.hub_menu.card');
+            expect(card()?.disabled).toBe(false);
+            key('ArrowDown');
+            key('ArrowDown');
+            expect(card()?.classList).toContain('selected');
+            key('Enter');
+            expect(openOwnCard).toHaveBeenCalledOnce();
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            // Pad: START, down two, A (the page), down two, A.
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(root.textContent).not.toContain('Rescue Team');
+            });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(root.querySelectorAll('.item-entry')).toHaveLength(PARTY.length);
+            });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            expect(openOwnCard).toHaveBeenCalledTimes(2);
+            // Pointer / touch.
+            await openTeam(fixture, key);
+            card()!.click();
+            expect(openOwnCard).toHaveBeenCalledTimes(3);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('is disabled, and does nothing, where no map can open it', async () => {
+        const openOwnCard = vi.fn(() => false);
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), hubMenu: { canOpenOwnCard: signal(false), openOwnCard } });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        try {
+            fixture.detectChanges();
+            await openTeam(fixture, key);
+            expect(root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-own-card"]')?.disabled).toBe(true);
+            key('ArrowDown');
+            key('ArrowDown');
+            key('Enter');
+            expect(openOwnCard).not.toHaveBeenCalled();
+            // The menu stays up on a row that did nothing.
+            expect(root.querySelector('.ground-menu')).not.toBeNull();
             await fixture.whenStable();
         } finally {
             fixture.destroy();

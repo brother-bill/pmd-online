@@ -3,19 +3,19 @@ import {
     Component,
     DOCUMENT,
     DestroyRef,
+    Injector,
+    afterNextRender,
     computed,
     effect,
     inject,
     signal,
     untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
+    LIB_GAME_CHOICE,
     LibGameButtonDirective,
     LibGamePopoverComponent,
     LibGamepadButton,
-    LibGamepadInputDevice,
-    LibGamepadService,
     type LibGamePopoverRect,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -37,13 +37,23 @@ import {
     PlayerProfileService,
     type WorldPeerProfileResult,
 } from '../../../multiplayer/services/player-profile.service';
+import type { AccessorySlot } from '../../../../shared/lib/sprites/accessory-pose';
+import { OwnLookService } from '../../services/player-card/own-look.service';
 import { PlayerCardService } from '../../services/player-card/player-card.service';
-import { loadedCard, playerCardLevel, playerCardStatRows, playerCardTeamLine } from './player-card.model';
+import {
+    loadedCard,
+    ownLookSlots,
+    playerCardLevel,
+    playerCardStatRows,
+    playerCardTeamLine,
+    wearInSlot,
+} from './player-card.model';
 
-/** The card's pad action, namespaced. */
-const PAD_CLOSE = 'pmdPlayerCardClose';
-
-/** B closes the card, as it backs out of every other surface. */
+/**
+ * B backs out of the card, as it backs out of every other surface: out of
+ * Edit look first, then the card. The press reaches the card through its
+ * `DialogService.claimInput`, which also walks the d-pad and clicks A.
+ */
 export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
 
 /**
@@ -82,12 +92,31 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  *    us (a pure-P2P party-mate). Its outcome is spoken in one polite live
  *    region, which is there from the card's first frame.
  *
+ * ## The player's own card, and Edit look (#4561)
+ *
+ * A click or tap on your own walker, `[E]` with nothing in reach, or the
+ * Tab menu's Team → Your card opens this same card about yourself
+ * (`PlayerCardTarget.own`): no friend action and no server records, and an
+ * Edit look button. Edit look is a toggle (`aria-expanded`) that swaps the
+ * records for one radio group a slot (`libGameChoice` + `libGameRadio`):
+ * "none" and every piece the player may wear there (`ownLookSlots`; an
+ * unowned piece is not listed). Choosing one redraws the figure at once
+ * (`PlayerCardService.previewLook`, the map's `snapshotFigure`) and saves it
+ * (`OwnLookService`, through `AppearanceService`), which dresses the walker
+ * and tells the room. A save that fails puts the last saved look back on the
+ * figure and says so in the live region. The toggle stays in the DOM through
+ * both modes, so focus on it is never dropped; leaving Edit look from inside
+ * it (Done, Escape, B) puts focus back on it first.
+ *
  * ## Focus and closing
  *
  * Escape inside it (the popover's own), pad B while it holds focus, or its
- * Close. An opening by key or pad (`PlayerCardService.openedBy`) moves focus
- * to the card; a click or tap leaves it with the game, so a pointer player
- * keeps walking. While focus is inside, the card tells the seam
+ * Close; in Edit look, Escape and B leave Edit look first. While focus is
+ * inside, the card claims the pad (`DialogService.claimInput`): the d-pad
+ * walks its controls (Left/Right change a slot's piece, Up/Down move between
+ * slots), A presses, B backs out, as in a dialog. An opening by key or
+ * pad (`PlayerCardService.openedBy`) moves focus to the card; a click or
+ * tap leaves it with the game, so a pointer player keeps walking. While focus is inside, the card tells the seam
  * (`setCapturesInput`) and the map stops reading the walker's keys. On
  * close, focus inside the card is released to the page, which is where the
  * game reads its keys (Phaser listens on window, and the canvas itself is
@@ -104,6 +133,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
     imports: [
         LibGamePopoverComponent,
         LibGameButtonDirective,
+        ...LIB_GAME_CHOICE,
         PmdBandSheetDirective,
         RankBadgeComponent,
         SpeciesArtNoteComponent,
@@ -116,12 +146,13 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
         <lib-game-popover
             class="player-card lib-game-focus-strong"
             [class.sheet]="sheet()"
+            [class.editing]="editing()"
             [anchor]="sheet() ? null : placed()"
             [ariaLabelledby]="headingId"
             [focusOnOpen]="card.focus"
             [restoreFocus]="false"
-            (dismiss)="close()"
-            (focusin)="onFocusIn()"
+            (dismiss)="back()"
+            (focusin)="onFocusIn($event)"
             (focusout)="onFocusOut($event)">
             <div class="head">
                 <figure class="figure">
@@ -154,7 +185,39 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                     }
                 </div>
             </div>
-            @if (stats().length > 0) {
+            @if (editing()) {
+            <div class="look" [id]="lookId" role="group" [attr.aria-label]="t('story.player-card.look.title')">
+                @if (lookSlots(); as slots) {
+                @for (slot of slots; track slot.slot) {
+                <fieldset class="look-slot">
+                    <legend class="look-slot-name">{{ t(slot.key) }}</legend>
+                    <div class="look-options">
+                        @for (option of slot.options; track option.id) {
+                        <label libGameChoice class="look-option">
+                            <input type="radio" libGameRadio
+                                [name]="lookGroup(slot.slot)"
+                                [value]="option.id"
+                                [checked]="option.id === slot.worn"
+                                (change)="wear(slot.slot, option.id)" />
+                            @if (option.preview; as preview) {
+                            <svg class="swatch" aria-hidden="true" focusable="false"
+                                [attr.viewBox]="'0 0 ' + preview.w + ' ' + preview.h">
+                                @for (run of preview.runs; track $index) {
+                                <rect [attr.x]="run.x" [attr.y]="run.y" [attr.width]="run.w" height="1" [attr.fill]="run.fill" />
+                                }
+                            </svg>
+                            }
+                            <span class="look-name">{{ t(option.key) }}</span>
+                        </label>
+                        }
+                    </div>
+                </fieldset>
+                }
+                } @else {
+                <p class="look-loading">{{ t('story.player-card.look.loading') }}</p>
+                }
+            </div>
+            } @else if (stats().length > 0) {
             <dl class="stats" [attr.aria-label]="t('story.player-card.stats')">
                 @for (row of stats(); track row.key) {
                 <div class="stat">
@@ -168,8 +231,18 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 @if (friendTarget(); as world) {
                 <app-friend-action class="friend" [world]="world" (outcome)="announce($event)" />
                 }
+                @if (card.target.own) {
+                <button type="button" libGameBtn variant="secondary" class="edit-look"
+                    [id]="editLookId"
+                    [attr.aria-expanded]="editing()"
+                    [attr.aria-controls]="editing() ? lookId : null"
+                    (click)="toggleLook()">
+                    @if (padHints() && editing()) {<span class="glyph" aria-hidden="true">{{ closeGlyph() }}</span>}
+                    {{ editing() ? t('story.player-card.look.done') : t('story.player-card.look.edit') }}
+                </button>
+                }
                 <button type="button" libGameBtn variant="secondary" class="close" (click)="close()">
-                    @if (padHints()) {<span class="glyph" aria-hidden="true">{{ closeGlyph() }}</span>}
+                    @if (padHints() && !editing()) {<span class="glyph" aria-hidden="true">{{ closeGlyph() }}</span>}
                     {{ t('story.player-card.close') }}
                 </button>
             </div>
@@ -340,6 +413,77 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 color: var(--pmd-gold);
             }
 
+            /* Edit look widens the card for two columns of pieces. */
+            .player-card.editing {
+                --lib-game-popover-max-width: 30em;
+            }
+
+            /* The pieces scroll inside the card, under the figure, so the
+               preview stays in sight while a long slot is browsed. Focus
+               walking into a piece scrolls it into view. */
+            .look {
+                margin-top: 0.6em;
+                max-height: 16em;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+                /* Room for a row's focus ring at the scroller's edge. */
+                padding: 0.2em;
+            }
+
+            .player-card.sheet .look {
+                max-height: none;
+                overflow: visible;
+            }
+
+            .look-slot {
+                margin: 0 0 0.5em;
+                padding: 0;
+                border: 0;
+                min-width: 0;
+            }
+
+            .look-slot-name {
+                padding: 0;
+                margin-bottom: 0.25em;
+                color: var(--pmd-gold);
+            }
+
+            .look-options {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(12em, 1fr));
+                gap: 0.25em;
+            }
+
+            .look-option {
+                /* A tap target, not only a click one (WCAG 2.5.8); the band
+                   sheet raises it to 44px below. */
+                --lib-game-choice-min-height: 24px;
+                gap: 0.4em;
+                line-height: 1.2;
+            }
+
+            .player-card.sheet .look-option {
+                --lib-game-choice-min-height: 44px;
+            }
+
+            @media (pointer: coarse) {
+                .look-option {
+                    --lib-game-choice-min-height: 44px;
+                }
+            }
+
+            .swatch {
+                flex: none;
+                width: 2em;
+                height: 1.25em;
+                image-rendering: pixelated;
+                shape-rendering: crispEdges;
+            }
+
+            .look-loading {
+                margin: 0;
+            }
+
             .notice {
                 margin: 0.4em 0 0;
                 font-size: 0.9em;
@@ -357,13 +501,17 @@ export class PlayerCardComponent {
     private readonly cardService = inject(PlayerCardService);
     private readonly profiles = inject(PlayerProfileService);
     private readonly portraits = inject(PortraitLoaderService);
+    private readonly looks = inject(OwnLookService);
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
-    private readonly gamepad = inject(LibGamepadService);
     private readonly document = inject(DOCUMENT);
+    private readonly injector = inject(Injector);
 
-    protected readonly headingId = `pmd-player-card-name-${PlayerCardComponent.nextId++}`;
+    private readonly instance = PlayerCardComponent.nextId++;
+    protected readonly headingId = `pmd-player-card-name-${this.instance}`;
+    protected readonly lookId = `pmd-player-card-look-${this.instance}`;
+    protected readonly editLookId = `pmd-player-card-edit-look-${this.instance}`;
     protected readonly sheet = inject(TouchDeviceService).isPortraitTouch;
 
     /**
@@ -422,16 +570,37 @@ export class PlayerCardComponent {
         return { token: card.token, relation: card.relation, requestId: card.requestId, name: target.presence.name };
     });
 
-    /** The one polite live region's text: the last friend outcome, this opening. */
+    /** The one polite live region's text: the last friend outcome, or a look that would not save, this opening. */
     protected readonly notice = signal('');
 
     protected readonly closeGlyph = computed(() => this.inputDevice.padGlyph(PLAYER_CARD_PAD_CLOSE));
     protected readonly padHints = computed(() => this.inputDevice.device() === 'gamepad');
 
+    // ─── Edit look ───
+
+    /** The opening Edit look is open on; a new opening starts with it shut. */
+    private readonly lookOpening = signal<number | null>(null);
+    /** Edit look is open, on the player's own card. */
+    protected readonly editing = computed(() => {
+        const target = this.cardService.target();
+        return !!target?.own && this.lookOpening() === this.cardService.opening();
+    });
+    /** What the player owns, read when Edit look opened, for that opening. */
+    private readonly owned = signal<{ opening: number; set: ReadonlySet<string> } | null>(null);
+    /** Edit look's radio groups, once the owned set is in. */
+    protected readonly lookSlots = computed(() => {
+        const target = this.cardService.target();
+        const owned = this.owned();
+        if (!target?.own || !owned || owned.opening !== this.cardService.opening()) return null;
+        return ownLookSlots(owned.set, target.presence.accessories);
+    });
+    /** The last look that saved (or the one worn when Edit look opened), to put back if a save fails. */
+    private savedLook: { opening: number; ids: readonly string[] } | null = null;
+
     /** The opening whose loads were started, so a new figure on the same opening starts none. */
     private loadedOpening = -1;
-    /** B went down while the card could take it; it closes on the release. */
-    private padArmed = false;
+    /** Gives the pad back, while the card holds it (focus is inside). */
+    private releaseClaim: (() => void) | null = null;
 
     constructor() {
         effect(() => {
@@ -440,10 +609,13 @@ export class PlayerCardComponent {
             untracked(() => {
                 if (!target) {
                     this.loadedOpening = -1;
+                    this.releasePad();
                     return;
                 }
                 if (opening === this.loadedOpening) return;
                 this.loadedOpening = opening;
+                // A new opening is a new popover: the last one's claim went with it.
+                this.releasePad();
                 this.notice.set('');
                 this.art.set(null);
                 this.loadProfile(opening, target.worldPeerId);
@@ -455,35 +627,28 @@ export class PlayerCardComponent {
             const opening = this.cardService.opening();
             if (anchor) untracked(() => this.lastAnchor.set({ opening, box: anchor }));
         });
-
-        this.gamepad.registerAction(PAD_CLOSE, { gamepad: { buttons: [PLAYER_CARD_PAD_CLOSE] } });
-        const destroyRef = inject(DestroyRef);
-        this.gamepad
-            .buttonEvents()
-            .pipe(takeUntilDestroyed(destroyRef))
-            .subscribe(event => {
-                if (event.device === LibGamepadInputDevice.KEYBOARD || event.action !== PAD_CLOSE) return;
-                if (event.type === 'down') {
-                    // A held button repeats `down`; only the first arms it.
-                    if (!this.padArmed && this.padReaches()) this.padArmed = true;
-                    return;
-                }
-                const armed = this.padArmed;
-                this.padArmed = false;
-                if (armed && this.padReaches()) this.close();
-            });
-        destroyRef.onDestroy(() => this.gamepad.unregisterAction(PAD_CLOSE));
+        inject(DestroyRef).onDestroy(() => this.releasePad());
     }
 
     /** Take the card down; focus inside it goes back to the game. */
     protected close(): void {
         const active = this.document.activeElement;
         if (active instanceof HTMLElement && active.closest('.player-card')) active.blur();
+        this.releasePad();
         this.cardService.close();
     }
 
-    protected onFocusIn(): void {
+    /** Escape, and the pad's B: out of Edit look first, then the card. */
+    protected back(): void {
+        if (this.editing()) this.leaveLook();
+        else this.close();
+    }
+
+    protected onFocusIn(event: FocusEvent): void {
         this.cardService.setCapturesInput(true);
+        const card = event.currentTarget;
+        if (this.releaseClaim || !(card instanceof HTMLElement)) return;
+        this.releaseClaim = this.dialogs.claimInput({ element: card, cancel: () => this.back() });
     }
 
     protected onFocusOut(event: FocusEvent): void {
@@ -491,6 +656,7 @@ export class PlayerCardComponent {
         const card = event.currentTarget;
         if (next instanceof Node && card instanceof Node && card.contains(next)) return;
         this.cardService.setCapturesInput(false);
+        this.releasePad();
     }
 
     /** A friend outcome, in the player's language; a success also drops the cached card (its relation moved). */
@@ -500,18 +666,106 @@ export class PlayerCardComponent {
         if (outcome.code === 'success' && worldPeerId) this.profiles.forget(worldPeerId);
     }
 
+    /** Edit look's toggle: open it (reading what the player owns), or Done. */
+    protected toggleLook(): void {
+        if (this.editing()) {
+            this.leaveLook();
+            return;
+        }
+        const target = this.cardService.target();
+        if (!target?.own) return;
+        const opening = this.cardService.opening();
+        this.savedLook = { opening, ids: [...target.presence.accessories] };
+        this.notice.set('');
+        this.lookOpening.set(opening);
+        void this.looks.owned().then(
+            set => {
+                if (this.cardService.opening() !== opening) return;
+                this.owned.set({ opening, set });
+                this.focusWornPiece(opening);
+            },
+            () => {
+                if (this.cardService.opening() !== opening) return;
+                this.lookOpening.set(null);
+                this.notice.set(this.t('story.player-card.look.load-error'));
+            },
+        );
+    }
+
+    /** One radio group's name: one group a slot, unique to this card. */
+    protected lookGroup(slot: AccessorySlot): string {
+        return `${this.lookId}-${slot}`;
+    }
+
+    /**
+     * Put `id` on in `slot` ('' takes the slot's piece off): the figure is
+     * redrawn at once and the look saved. A failed save puts the last saved
+     * look back, unless the player has chosen again since.
+     */
+    protected wear(slot: AccessorySlot, id: string): void {
+        const target = this.cardService.target();
+        if (!target?.own || !this.editing()) return;
+        const worn = target.presence.accessories;
+        const next = wearInSlot(worn, slot, id);
+        if (sameLook(next, worn)) return;
+        const opening = this.cardService.opening();
+        this.notice.set('');
+        this.cardService.previewLook(opening, next);
+        void this.looks.wear(target.own.rosterId, next).then(saved => {
+            if (this.cardService.opening() !== opening) return;
+            if (saved) {
+                this.savedLook = { opening, ids: next };
+                return;
+            }
+            const now = this.cardService.target()?.presence.accessories ?? [];
+            if (!sameLook(now, next)) return;
+            this.notice.set(this.t('story.player-card.look.save-error'));
+            const last = this.savedLook;
+            if (last && last.opening === opening) this.cardService.previewLook(opening, last.ids);
+        });
+    }
+
     protected t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
 
-    private lang(): string {
-        return this.trans.getCurrentLang() || 'en';
+    /** Shut Edit look; focus inside it moves to the toggle first, so it is never dropped with the pieces. */
+    private leaveLook(): void {
+        const active = this.document.activeElement;
+        if (active instanceof HTMLElement && active.closest('.look')) {
+            this.document.getElementById(this.editLookId)?.focus();
+        }
+        this.lookOpening.set(null);
     }
 
-    /** The pad's B reaches the card: it is up, holds focus, and no dialog owns the pad. */
-    private padReaches(): boolean {
-        return this.cardService.capturesInput() && !this.dialogs.hasOpenDialogs();
+    /**
+     * Once the pieces are drawn, move focus to the one worn in the first
+     * slot (its "none" when bare), the way Tab lands in a radio group: but
+     * only when focus is in the card, so a pointer player's game keeps it.
+     */
+    private focusWornPiece(opening: number): void {
+        afterNextRender(
+            () => {
+                if (this.cardService.opening() !== opening || !this.editing()) return;
+                const active = this.document.activeElement;
+                if (!(active instanceof HTMLElement) || !active.closest('.player-card')) return;
+                const look = this.document.getElementById(this.lookId);
+                const first = look?.querySelector<HTMLInputElement>('input[type=radio]:checked')
+                    ?? look?.querySelector<HTMLInputElement>('input[type=radio]');
+                first?.focus();
+            },
+            { injector: this.injector },
+        );
+    }
+
+    private releasePad(): void {
+        this.releaseClaim?.();
+        this.releaseClaim = null;
+    }
+
+    private lang(): string {
+        return this.trans.getCurrentLang() || 'en';
     }
 
     /** A world peer's card from the server; nobody else has one to ask for. */
@@ -530,4 +784,8 @@ export class PlayerCardComponent {
             () => undefined,
         );
     }
+}
+
+function sameLook(a: readonly string[], b: readonly string[]): boolean {
+    return a.length === b.length && a.every((id, index) => id === b[index]);
 }

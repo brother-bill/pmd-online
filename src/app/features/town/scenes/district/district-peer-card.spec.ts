@@ -299,6 +299,132 @@ describe('the card closes', () => {
     });
 });
 
+describe('your own card (#4561): a click, a tap or [E] on your own walker', () => {
+    const LEADER = { id: 'leader-1', species: 'Eevee', dexNo: 133, shiny: true };
+    const SELF: PeerPresence = {
+        peerId: 'self', name: 'Team Me', species: 'Eevee', badge: '⭐', rankTier: 2, level: 7,
+        accessories: 'straw-hat', floor: 0, hp: 10, maxHp: 10, x: START.x, y: START.y, lastSeen: 0,
+    };
+
+    /** The stand-in, with the walker drawn 32×40 round its feet and a leader to dress. */
+    function withWalker(options: Parameters<typeof standIn>[0] = {}) {
+        const h = standIn({ peers: [], ...options });
+        Object.assign(h.sprite, {
+            visible: true,
+            active: true,
+            getBounds: () => ({ x: h.sprite.x - 16, y: h.sprite.y - 32, width: 32, height: 40 }),
+        });
+        Object.assign(h.scene, {
+            leader: { ...LEADER },
+            session: { ...h.scene.session, localPresence: () => ({ ...SELF }) },
+        });
+        return h;
+    }
+
+    it('a click on the walker opens your card, from your own presence, and never walks', async () => {
+        const h = withWalker();
+        expect(h.call('clickWalkTo', { x: START.x, y: START.y - 10 })).toBe(true);
+        expect((h.scene.clickWalk as ClickWalk).active).toBe(false);
+        expect(h.card.openedBy()).toBe('pointer');
+        expect(h.card.target()).toEqual({
+            peerId: 'self',
+            worldPeerId: null,
+            presence: { name: 'Team Me', species: 'Eevee', shiny: true, accessories: ['straw-hat'], badge: '⭐', rankTier: 2, level: 7 },
+            figure: null,
+            own: { rosterId: 'leader-1' },
+        });
+        // The figure is drawn on this scene, in the leader's coat; a headless sheet is no figure.
+        await settle();
+        expect(h.loadPokemon).toHaveBeenCalledOnce();
+        expect(h.card.target()?.figure).toBeNull();
+    });
+
+    it('Edit look redraws the figure on this scene, for each look', async () => {
+        const h = withWalker();
+        h.call('clickWalkTo', { x: START.x, y: START.y - 10 });
+        await settle();
+        h.card.previewLook(h.card.opening(), ['top-hat']);
+        await settle();
+        expect(h.loadPokemon).toHaveBeenCalledTimes(2);
+        expect(h.card.target()?.presence.accessories).toEqual(['top-hat']);
+    });
+
+    it('anchors on the walker, and follows it', () => {
+        const h = withWalker();
+        h.call('clickWalkTo', { x: START.x, y: START.y - 10 });
+        // Body 434..466 × 168..208 world px; the canvas is drawn at 2× from (100, 50).
+        expect(h.card.anchor()).toEqual({ left: 968, top: 386, right: 1032, bottom: 466 });
+        h.sprite.x += 10;
+        h.call('syncPeerCard');
+        expect(h.card.anchor()?.left).toBe(988);
+    });
+
+    it('closes when the leader it was opened for is no longer the one walking', () => {
+        const h = withWalker();
+        h.call('clickWalkTo', { x: START.x, y: START.y - 10 });
+        h.call('syncPeerCard');
+        expect(h.card.isOpen()).toBe(true);
+        h.scene.leader = { ...LEADER, id: 'leader-2' };
+        h.call('syncPeerCard');
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('a peer\'s ghost never closes your card, whoever comes and goes', () => {
+        const h = withWalker({ peers: [FRIEND] });
+        h.call('clickWalkTo', { x: START.x, y: START.y - 10 });
+        h.peers.length = 0;
+        h.company.on = false;
+        h.call('syncPeerCard');
+        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1' });
+    });
+
+    it('[E] with nothing in reach, standing still, opens it; walking, it does nothing', () => {
+        const h = withWalker();
+        h.call('updatePrompt');
+        expect(h.scene.nearestTarget).toBeNull();
+        // No prompt over your own head: the walk-up prompt stays for things in reach.
+        expect(h.scene.interactPrompt.visible).toBe(false);
+        Object.assign(h.scene.player, { isMoving: true });
+        h.call('interactWithNearestStation');
+        expect(h.card.isOpen()).toBe(false);
+        Object.assign(h.scene.player, { isMoving: false });
+        h.call('interactWithNearestStation');
+        expect(h.card.target()?.own).toEqual({ rosterId: 'leader-1' });
+        expect(h.card.openedBy()).toBe('key');
+    });
+
+    it('[E] in reach of something uses that, never your card', () => {
+        const h = withWalker({ stations: [{ key: 'npc:keeper', x: START.x, y: START.y + 10 }] });
+        h.call('updatePrompt');
+        h.call('interactWithNearestStation');
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('nothing opens it while the UI holds input, or with no leader yet', () => {
+        const h = withWalker();
+        h.scene.dialogBusy = true;
+        h.call('interactWithNearestStation');
+        expect(h.card.isOpen()).toBe(false);
+        h.scene.dialogBusy = false;
+        h.scene.leader = undefined;
+        expect(h.call('openOwnCard', 'key')).toBe(false);
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('is off wherever peers\' cards are off (the plot, the café)', () => {
+        const h = withWalker({ proto: PlotScene.prototype });
+        expect(h.call('ownCardAt', { x: START.x, y: START.y - 10 })).toBe(false);
+        expect(h.call('openOwnCard', 'key')).toBe(false);
+        const enabled = (proto: object) =>
+            Reflect.get(proto, 'ownCardEnabled').call(Object.create(proto)) as boolean;
+        expect(enabled(HubWorldScene.prototype)).toBe(true);
+        expect(enabled(GuildGroundsScene.prototype)).toBe(true);
+        expect(enabled(LandingScene.prototype)).toBe(true);
+        expect(enabled(PlotScene.prototype)).toBe(false);
+        expect(enabled(RestaurantScene.prototype)).toBe(false);
+    });
+});
+
 describe('which maps open cards', () => {
     it('the square and the town districts do; the plot and the café do not', () => {
         const enabled = (proto: object) => Reflect.get(proto, 'peerCardsEnabled').call({}) as boolean;

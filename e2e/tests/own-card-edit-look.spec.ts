@@ -1,0 +1,79 @@
+import { test, expect } from '../helpers/fixtures';
+import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
+
+/**
+ * Your own player card, and its Edit look (#4561), in the square.
+ *
+ * What only a browser shows is the seam between three renderers: the card
+ * is DOM, its figure is a PNG Phaser draws for it (`snapshotFigure`, on a
+ * real WebGL context), and the walker is Phaser's own sprite, dressed by
+ * the save write Edit look makes (`AppearanceService.set`, then the town
+ * map's appearance bind, then presence). The rules around it are unit
+ * specs: which pieces are listed and how a look is swapped
+ * (`player-card.component.spec.ts`, `player-card.model`), the save queue
+ * (`own-look.service.spec.ts`), the click, tap and `[E]` on the walker
+ * (`district-peer-card.spec.ts`), the Tab menu row
+ * (`hub-menu.component.spec.ts`).
+ *
+ * The journey is a player's: Tab, Team, Your card, Edit look, a hat. The
+ * Straw hat is free (in every wardrobe), the Top hat is earned at the café
+ * and a fresh save does not own it, so it must not be listed at all. The
+ * fixture's next reset wipes the look.
+ */
+
+// NOTE: page.evaluate callbacks serialize into the browser — reference the
+// hook via window inside each callback, never via a Node-scope helper.
+
+interface Worn {
+    walker: string[] | null;
+    presence: string[];
+}
+
+test('Edit look puts a hat on the card\'s figure and on the walker in the square', async ({ game }) => {
+    await game.skipWithoutAssets();
+    const { page } = game;
+    const worn = (): Promise<Worn> => page.evaluate(() => (window as any).__pmdTestApi.wornAccessories());
+
+    await expect.poll(async () => (await worn()).walker, { message: 'the reset leader should stand bare' }).toEqual([]);
+
+    // Tab → Team → Your card.
+    await openHubMenu(page);
+    await hubMenuRow(page, 'Team').click();
+    await hubMenuRow(page, 'Your card').click();
+
+    const card = page.locator('app-player-card lib-game-popover.player-card');
+    await expect(card).toBeVisible();
+    // Opened from the menu is a key opening: focus is in the card, on its first control.
+    const editLook = card.getByRole('button', { name: 'Edit look' });
+    await expect(editLook).toBeFocused();
+
+    // The figure Phaser drew for the card: the leader facing down, bare.
+    const figure = card.locator('img.figure-art');
+    await expect(figure).toHaveAttribute('src', /^data:image\/png/);
+    const bare = await figure.getAttribute('src');
+
+    await editLook.click();
+    await expect(card.getByRole('button', { name: 'Done' })).toHaveAttribute('aria-expanded', 'true');
+    const hats = card.getByRole('group', { name: 'Hat' });
+    await expect(hats.getByRole('radio', { name: 'No hat' })).toBeChecked();
+    // Only what the player may wear is listed: an unowned piece is not there at all.
+    await expect(hats.getByRole('radio', { name: 'Top hat' })).toHaveCount(0);
+
+    await hats.getByRole('radio', { name: 'Straw hat' }).check();
+
+    // The preview: a new figure, drawn in the hat.
+    await expect.poll(() => figure.getAttribute('src'), { message: 'the card\'s figure was not redrawn' }).not.toBe(bare);
+    await expect(figure).toHaveAttribute('src', /^data:image\/png/);
+
+    // …and the walker in the square, and what the room is told it wears.
+    await expect
+        .poll(worn, { message: 'the walker in the square did not put the hat on' })
+        .toEqual({ walker: ['straw-hat'], presence: ['straw-hat'] });
+
+    // Escape leaves Edit look first (focus back on its toggle), then closes the card.
+    await page.keyboard.press('Escape');
+    await expect(editLook).toBeFocused();
+    await expect(editLook).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+});

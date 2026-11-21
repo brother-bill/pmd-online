@@ -142,10 +142,10 @@ import { refreshWorldTextZoom, gameOf } from '../../../../shared/lib/canvas-text
 import { makeWorldTextReadable } from '../../../../shared/lib/canvas-text/screen-text-size';
 import { letterboxFitZoom, mountLetterboxBackdrop } from '../../../../core/scenes/district-kit/district-letterbox';
 import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
-import { PeerGhostLayer } from './peer-ghosts';
+import { PeerGhostLayer, drawnGhostBox } from './peer-ghosts';
 import type { GhostBox } from './peer-ghosts';
 import { PlayerCardService, type PlayerCardOpenedBy } from '../../services/player-card/player-card.service';
-import { playerCardTargetOf } from '../../services/player-card/player-card-target';
+import { ownCardTargetOf, playerCardTargetOf } from '../../services/player-card/player-card-target';
 import { snapshotFigure } from '../../../../shared/lib/pokemon-sprite/figure-snapshot';
 import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
@@ -292,8 +292,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private readonly chatCapture = inject(ChatService);
     /** The player card (parent #4541): a peer's ghost opens it, on maps that say so (`peerCardsEnabled`). */
     protected readonly playerCard = inject(PlayerCardService);
-    /** The card THIS map opened, by its opening number, and whose it is; null with none. */
-    private peerCard: { opening: number; peerId: string } | null = null;
+    /**
+     * The card THIS map opened, by its opening number, and whose it is: a
+     * peer's, or the player's own (`own`, with the leader it was opened
+     * for); null with none.
+     */
+    private peerCard: { opening: number; peerId: string; own?: { rosterId: string } } | null = null;
+    /** Takes this visit's own-card opener back off the Tab menu (`HubMenuService.setOwnCardOpener`). */
+    private releaseOwnCardOpener?: () => void;
     /** Emote particles over a speaker (doc 23 §11.3); the manifest is game-wide. */
     private readonly chatParticles = inject(ParticleLoaderService);
     protected readonly chatterService = inject(HubChatterService);
@@ -768,7 +774,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // The Tab / START menu (doc 08) opens on every town map, not just the
             // square — this is the map's own veto over it, and it is registered
             // FIRST because a cutscene can start before the walker exists.
-            this.releaseHubMenuGate = this.hubMenu.setSceneGate(() => this.hubMenuAllowed());
+            // A player card holding focus keeps Tab and Escape for itself:
+            // Tab walks its pieces, Escape backs out of it.
+            this.releaseHubMenuGate = this.hubMenu.setSceneGate(
+                () => this.hubMenuAllowed() && this.playerCard?.capturesInput() !== true,
+            );
 
             // Hold the scene invisible until staged (the hub's anti-pop-in).
             this.cameras.main.setAlpha(0);
@@ -866,6 +876,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // Any open dialog / the Tab menu owns input: the walker stops (Phaser
             // reads key STATE, so only a shared gate can stop it).
             this.player.isUiCaptured = () => this.isUiCaptured();
+            // Team → Your card in the Tab menu, on a map whose walker opens it.
+            this.releaseOwnCardOpener?.();
+            this.releaseOwnCardOpener = this.ownCardEnabled()
+                ? this.hubMenu.setOwnCardOpener(() => this.openOwnCard('key'))
+                : undefined;
 
             if (this.debugMarkers) this.setupClickLogger();
 
@@ -1723,8 +1738,20 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** What walking up and pressing E does here. */
     protected async openStation(_key: string): Promise<void> {}
 
+    /**
+     * `[E]`, Space or the pad's X: the walk-up in reach, else (nothing in
+     * reach, and the walker standing still) the player's own card. Standing
+     * still, so a press on the way up to a keeper, a moment before they are
+     * in reach, never pops the card up instead.
+     */
     protected interactWithNearestStation(): void {
-        if (this.nearestTarget) this.useWalkUp(this.nearestTarget);
+        if (this.nearestTarget) {
+            this.useWalkUp(this.nearestTarget);
+            return;
+        }
+        if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return;
+        if (this.player?.isMoving) return;
+        this.openOwnCard('key');
     }
 
     /**
@@ -2204,6 +2231,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     protected clickWalkTo(at: MapPoint): boolean {
         if (!this.clickWalkAllowed()) return false;
+        // A click on the walker itself opens the player's own card.
+        if (this.ownCardAt(at) && this.openOwnCard('pointer')) return true;
         // A peer's ghost is never walked to: the click opens their card
         // where they stand, and the walker stays put.
         const peerId = this.peerCardAt(at);
@@ -2289,7 +2318,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private updateClickCursor(pointer: Phaser.Input.Pointer): void {
         // Phaser hears the mouse move on the canvas only, so this is never over the HUD.
         const at = this.pointerWorld(pointer);
-        const over = this.clickWalkAllowed() && (this.peerCardAt(at) !== null || this.clickTargetAt(at) !== null);
+        const over = this.clickWalkAllowed() &&
+            (this.ownCardAt(at) || this.peerCardAt(at) !== null || this.clickTargetAt(at) !== null);
         if (over === this.clickCursorShown) return;
         this.clickCursorShown = over;
         this.input.setDefaultCursor(over ? 'pointer' : '');
@@ -2668,6 +2698,48 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         return this.ghostLayer?.labelTop(peerId) ?? null;
     }
 
+    /**
+     * Whether the player's own walker opens their own card here (#4561): a
+     * click or a tap on it, `[E]` with nothing in reach, and the Tab menu's
+     * Team → Your card. Wherever peers' cards open, by default.
+     */
+    protected ownCardEnabled(): boolean {
+        return this.peerCardsEnabled();
+    }
+
+    /** A click at `at` (world px) is on the walker's drawn body, where the own card opens. */
+    private ownCardAt(at: MapPoint): boolean {
+        const sprite = this.player?.sprite;
+        if (!this.ownCardEnabled() || !sprite) return false;
+        const box = drawnGhostBox(sprite);
+        return !!box && at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom;
+    }
+
+    /**
+     * Put up the player's own card: the card other players see of them, from
+     * their own presence row, over their walker, with Edit look. Its figure
+     * is drawn here, for whatever look Edit look asks for, in the leader's
+     * own coat. Stops a click walk under way. False with no leader or walker
+     * yet, or on a map whose walker opens nothing.
+     */
+    protected openOwnCard(openedBy: PlayerCardOpenedBy = 'key'): boolean {
+        const leader = this.leader;
+        if (!leader || !this.player?.sprite || !this.ownCardEnabled()) return false;
+        this.clickWalk.cancel();
+        const target = ownCardTargetOf(this.session.localPresence(), {
+            rosterId: leader.id,
+            species: leader.species,
+            shiny: leader.shiny === true,
+        });
+        const variant = spriteVariantFor(leader);
+        const opening = this.playerCard.open(target, openedBy, accessories =>
+            snapshotFigure(this, this.pokemonLoader, { species: leader.species, variant, accessories }),
+        );
+        this.peerCard = { opening, peerId: target.peerId, own: { rosterId: leader.id } };
+        this.publishPeerCardAnchor();
+        return true;
+    }
+
     /** The peer a click at `at` opens the card of, or null (cards off here, or no ghost there). */
     private peerCardAt(at: MapPoint): string | null {
         return this.peerCardsEnabled() ? this.peerGhostAt(at) : null;
@@ -2735,6 +2807,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.peerCard = null;
             return;
         }
+        // The player's own card: closed when the leader it was opened for
+        // is no longer the one walking (a swap at the desk, a rebuild).
+        if (card.own) {
+            if (this.leader?.id !== card.own.rosterId || !this.player?.sprite) this.closePeerCard();
+            else this.publishPeerCardAnchor();
+            return;
+        }
         // A muted stranger is hidden (`visibleTownPeers`), so they are gone
         // from here; a party-mate never is, but their card still goes.
         const peer = this.session.hasCompany() ? this.peersHere().find(candidate => candidate.peerId === card.peerId) : undefined;
@@ -2756,7 +2835,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private publishPeerCardAnchor(): void {
         const card = this.peerCard;
         if (!card) return;
-        const box = this.peerGhostBox(card.peerId);
+        const walker = this.player?.sprite;
+        const box = card.own ? (walker ? drawnGhostBox(walker) : null) : this.peerGhostBox(card.peerId);
         const camera = this.cameras?.main;
         const canvas = this.game?.canvas?.getBoundingClientRect();
         const anchor = box && camera && canvas
@@ -3241,6 +3321,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.leaderRefreshQueued = false;
         this.releaseHubMenuGate?.();
         this.releaseHubMenuGate = undefined;
+        this.releaseOwnCardOpener?.();
+        this.releaseOwnCardOpener = undefined;
         this.cutsceneActive = false;
         this.chatterLayer?.destroy();
         this.chatterLayer = undefined;

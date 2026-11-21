@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { PlayerCardService } from './player-card.service';
-import { playerCardTargetOf } from './player-card-target';
+import { ownCardTargetOf, playerCardTargetOf } from './player-card-target';
 import type { PlayerCardTarget } from './player-card-target';
 
 const TARGET: PlayerCardTarget = {
@@ -115,5 +115,95 @@ describe('playerCardTargetOf', () => {
         expect(playerCardTargetOf(session(true, true), { ...PEER, wid: '' }).worldPeerId).toBeNull();
         expect(playerCardTargetOf(session(false, true), PEER).worldPeerId).toBe('p1');
         expect(playerCardTargetOf(session(false, false), PEER).worldPeerId).toBeNull();
+    });
+});
+
+describe('the player\'s own card (#4561)', () => {
+    const OWN: PlayerCardTarget = { ...TARGET, peerId: 'self', worldPeerId: null, own: { rosterId: 'r1' }, presence: { ...TARGET.presence, accessories: [] } };
+    const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
+    /** A figure source whose draws the test settles by hand, in any order. */
+    function deferredSource() {
+        const draws: { ids: readonly string[]; resolve: (figure: string | null) => void }[] = [];
+        const source = vi.fn((ids: readonly string[]) => new Promise<string | null>(resolve => draws.push({ ids, resolve })));
+        return { source, draws };
+    }
+
+    it('reads the own presence row, with the leader\'s species and coat, and no world id', () => {
+        const target = ownCardTargetOf(
+            { ...PEER, peerId: 'self', accessories: 'straw-hat,nope', rankTier: 4, level: 20 },
+            { rosterId: 'r1', species: 'Eevee', shiny: true },
+        );
+        expect(target).toEqual({
+            peerId: 'self',
+            worldPeerId: null,
+            presence: { name: 'Team Ember', species: 'Eevee', shiny: true, accessories: ['straw-hat'], badge: '⭐', rankTier: 4, level: 20 },
+            figure: null,
+            own: { rosterId: 'r1' },
+        });
+    });
+
+    it('draws the first figure through the source it was opened with', async () => {
+        const card = new PlayerCardService();
+        const source = vi.fn(async (ids: readonly string[]) => `fig:${ids.join(',')}`);
+        card.open({ ...OWN, presence: { ...OWN.presence, accessories: ['straw-hat'] } }, 'key', source);
+        expect(source).toHaveBeenCalledWith(['straw-hat']);
+        await flush();
+        expect(card.target()?.figure).toBe('fig:straw-hat');
+    });
+
+    it('a preview says what is worn at once, keeps the last figure until the new one is drawn, and the newest draw wins', async () => {
+        const card = new PlayerCardService();
+        const { source, draws } = deferredSource();
+        const opening = card.open(OWN, 'key', source);
+        draws[0].resolve('fig:bare');
+        await flush();
+        card.previewLook(opening, ['straw-hat']);
+        card.previewLook(opening, ['top-hat']);
+        expect(card.target()?.presence.accessories).toEqual(['top-hat']);
+        expect(card.target()?.figure).toBe('fig:bare');
+        // The newer draw lands first; the older one, landing late, is dropped.
+        draws[2].resolve('fig:top-hat');
+        await flush();
+        draws[1].resolve('fig:straw-hat');
+        await flush();
+        expect(card.target()?.figure).toBe('fig:top-hat');
+    });
+
+    it('a draw that fails, or throws, is no figure (the card shows the portrait)', async () => {
+        const card = new PlayerCardService();
+        const opening = card.open(OWN, 'key', async () => 'fig:bare');
+        await flush();
+        expect(card.target()?.figure).toBe('fig:bare');
+        const failing = card.open(OWN, 'key', async () => {
+            throw new Error('no renderer');
+        });
+        await flush();
+        expect(card.target()?.figure).toBeNull();
+        card.previewLook(opening, ['straw-hat']);
+        expect(card.target()?.presence.accessories).toEqual([]);
+        card.close(failing);
+    });
+
+    it('a peer\'s card cannot be previewed, and a closed card drops a draw still in flight', async () => {
+        const card = new PlayerCardService();
+        const peer = card.open(TARGET, 'key');
+        card.previewLook(peer, []);
+        expect(card.target()?.presence.accessories).toEqual(['straw-hat']);
+
+        const { source, draws } = deferredSource();
+        const own = card.open(OWN, 'key', source);
+        card.close(own);
+        draws[0].resolve('fig:late');
+        await flush();
+        expect(card.target()).toBeNull();
+    });
+
+    it('copies the own field, so a caller\'s object never moves the card', () => {
+        const card = new PlayerCardService();
+        const mine = { ...OWN, own: { rosterId: 'r1' } };
+        card.open(mine);
+        mine.own.rosterId = 'r2';
+        expect(card.target()?.own).toEqual({ rosterId: 'r1' });
     });
 });
