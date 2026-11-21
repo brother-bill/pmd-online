@@ -28,6 +28,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { singlePlayerBeats } from './beats.mjs';
 import { multiplayerBeats } from './multiplayer.mjs';
+import { v6Beats } from './beats-v6.mjs';
 import { APP_DIR, HERE, TOP_APP_DIR, launchBrowser, loadChromium, openClient, serveStatic } from './lib.mjs';
 
 const argv = process.argv.slice(2);
@@ -73,6 +74,7 @@ const MAX_OFF_BEAT = 3;
 const BEATS = {
     ...singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat: MAX_OFF_BEAT }),
     ...multiplayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat: MAX_OFF_BEAT }),
+    ...v6Beats({ EDIT, FPS, log }),
 };
 
 // ─── driver ──────────────────────────────────────────────────────────────
