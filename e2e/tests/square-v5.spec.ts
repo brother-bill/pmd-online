@@ -165,12 +165,16 @@ test.describe('square v5, the default square', () => {
             expect(drawn.atlas).toBeNull();
         }
 
-        // Every keeper on the contract's point: the wareshop's is the moved one.
+        // Every keeper on the contract's point, but the two the layout moves
+        // on purpose: the wareshop, and both Kecleon counters one pixel right
+        // (owner playtest 2026-11-20, `SQUARE_V5_STATION_NUDGES`).
+        const moved: Record<string, { x: number; y: number }> = { wareshop: { x: 856, y: 454 }, shop: { x: 284, y: 237 }, tmshop: { x: 300, y: 237 } };
         const stations = (await hubStations(page))!;
         for (const station of stations.stations) {
-            if (live.stations[station.key]) expect({ x: station.x, y: station.y }, station.key).toEqual({ x: live.stations[station.key].x, y: live.stations[station.key].y });
+            if (moved[station.key] || !live.stations[station.key]) continue;
+            expect({ x: station.x, y: station.y }, station.key).toEqual({ x: live.stations[station.key].x, y: live.stations[station.key].y });
         }
-        expect(stations.stations.find(station => station.key === 'wareshop')).toMatchObject({ x: 856, y: 454 });
+        for (const [key, at] of Object.entries(moved)) expect(stations.stations.find(station => station.key === key), key).toMatchObject(at);
 
         // Depth: Sudowoodo draws over the stall's awning and posts, and the
         // counter (with its wares) over him.
