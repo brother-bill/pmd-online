@@ -22,16 +22,11 @@ import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pm
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { PmdHoverDetailDirective } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
-import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
-import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
-import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import type {
     PmdHoverDetail,
     PmdHoverDetailAction,
 } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
-import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
-import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import {
     SHOP_PRICING,
     TERRAIN_WARE_ID,
@@ -93,9 +88,10 @@ import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../../dungeon/lib/turn
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { mintId } from '../../../../../shared/lib/util/mint-id';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
+import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
+import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
 
 interface BagRow {
     itemId: string;
@@ -213,7 +209,10 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
  * A hovered ware used to be described four times at once: its tile's
  * description, a hover card, the footer's info line, and the action menu a
  * click opened over the grid. Now the panel beside the shelf (under it on a
- * tall, narrow screen) is the only one, and it shows the CURSOR's ware:
+ * tall, narrow screen) is the only one, and it shows the CURSOR's ware. The
+ * shelf and the panel are `PmdItemShelfComponent`, the layout Kangaskhan
+ * Storage shares since 2026-11-21 (owner: storage "should look like the
+ * Kecleon shop"), so the two lists measure the same box:
  *
  * - the arrows, the d-pad and Tab move the cursor through `(focus)`;
  * - a click, a tap, Enter or A selects the cell and moves focus onto the
@@ -267,12 +266,10 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
         PmdIconGridDirective,
         PmdCursorRailComponent,
         PmdHoverDetailDirective,
-        PmdScrollShellComponent,
-        PmdDialogScrollDirective,
-        AutoScrollOverflowDirective,
         ItemIconComponent,
         PmdItemTileComponent,
         PmdItemTileFitDirective,
+        PmdItemShelfComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
@@ -310,15 +307,22 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                  shelf's cell: the highlight would come home and the next Tab
                  into the shelf would not. -->
             @for (shelf of tabKeys; track shelf) { @if (tab() === shelf) {
-            <!-- The shelf and its Buy panel side by side; on a tall, narrow
-                 screen the panel goes under the shelf instead (stacked). -->
             <div
                 class="pane"
                 role="tabpanel"
-                [class.stacked]="nearDetail()"
                 [id]="strip.panelId(shelf)"
                 [attr.aria-labelledby]="strip.tabId(shelf)">
-                <div class="shelf">
+                <!-- The shelf and its Buy panel: the ONE item-shelf layout
+                     this counter shares with Kangaskhan Storage
+                     (app-pmd-item-shelf). The panel is beside the shelf, or
+                     under it on a tall, narrow screen, and it always shows
+                     the cursor's ware: the one place a ware's details are
+                     (owner playtest 2026-11-13). Pressing a cell moves focus
+                     onto its button; Escape or B comes back (back). -->
+                <app-pmd-item-shelf
+                    [detail]="panelDetail()"
+                    [shortcutAction]="shortcutAction()"
+                    (back)="returnToShelf()">
                 <!-- The F / Y shortcut is the hover-detail directive's, with
                      its card turned OFF (hoverDetailPreview): the Buy panel
                      beside the grid already shows the cursor's ware, and a
@@ -394,78 +398,44 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     }
                 </ul>
                 <app-pmd-cursor-rail [list]="grid" />
-                </div>
 
-                @if (selected(); as row) {
-                <!-- The Buy panel: the ONE place a ware's details are shown
-                     (owner playtest 2026-11-13). It always shows the cursor's
-                     ware, so arrows, the d-pad, a click and a tap all fill it,
-                     and pressing a cell moves focus onto its button. Not a
-                     live region: the focused cell's label already says the
-                     name, price and stock, and the panel is read by moving
-                     into it. A long description on a short screen (a phone
-                     held sideways) scrolls inside it: the one prose region a
-                     windowed dialog may keep beside its list (doc 29 §8,
-                     dialog-scroll-ownership.spec.ts), so it is the marked
-                     auto-overflow region in a scroll shell, and the pad and
-                     the keyboard reach its bar. -->
-                <app-pmd-scroll-shell
-                    class="panel"
-                    thin
-                    [class.compact]="shortScreen()"
-                    (keydown)="onPanelKeydown($event)">
-                    <!-- Named by reference: appPmdDialogScroll owns this
-                         host's role and label (a region only while it
-                         overflows) and reads its name from here. -->
-                    <div
-                        class="panel-body"
-                        [attr.aria-labelledby]="panelLabelId"
-                        appAutoScrollOverflow
-                        autoScrollAxis="y"
-                        appPmdDialogScroll>
-                    <span class="sr-only" [id]="panelLabelId">{{ panelLabel(row) }}</span>
-                    <div class="panel-head">
-                        <span class="thumb large" aria-hidden="true">
-                            @if (hasIcon(row.key)) {
-                            <app-item-icon
-                                class="art"
-                                [itemId]="row.key"
-                                (failed)="iconFailed(row.key)" />
-                            } @else if (previewFor(row.key); as preview) {
-                            <svg class="art accessory" aria-hidden="true" focusable="false"
-                                shape-rendering="crispEdges"
-                                [attr.viewBox]="'-2 -2 ' + (preview.w + 4) + ' ' + (preview.h + 4)">
-                                @for (run of preview.runs; track $index) {
-                                <rect [attr.x]="run.x" [attr.y]="run.y" [attr.width]="run.w" height="1"
-                                    [attr.fill]="run.fill" />
-                                }
-                            </svg>
-                            } @else {
-                            {{ glyphFor(row.key) }}
-                            }
-                        </span>
-                        <div class="panel-lines">
-                            <h3 class="panel-title">{{ row.name }}</h3>
-                            <p class="panel-sub">{{ cellDetail(row) }}</p>
-                        </div>
-                    </div>
-                    <p class="panel-desc">{{ describe(row.key) }}</p>
-                    <div class="panel-actions">
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="action"
-                            [disabled]="row.disabled"
-                            [attr.aria-label]="row.actionAria"
-                            (click)="act(row)">
-                            {{ row.action }}
-                        </button>
-                        @if (shortcutHint(row); as hint) {
-                        <span class="panel-hint" aria-hidden="true">{{ hint }}</span>
+                <!-- The panel's large icon and its button: projected, so
+                     the slot elements stay outside every @if (a node in a
+                     control-flow block cannot reach a named slot). -->
+                <ng-container ngProjectAs="[pmdShelfArt]">
+                    @if (selected(); as row) {
+                    @if (hasIcon(row.key)) {
+                    <app-item-icon
+                        class="art"
+                        [itemId]="row.key"
+                        (failed)="iconFailed(row.key)" />
+                    } @else if (previewFor(row.key); as preview) {
+                    <svg class="art accessory" aria-hidden="true" focusable="false"
+                        shape-rendering="crispEdges"
+                        [attr.viewBox]="'-2 -2 ' + (preview.w + 4) + ' ' + (preview.h + 4)">
+                        @for (run of preview.runs; track $index) {
+                        <rect [attr.x]="run.x" [attr.y]="run.y" [attr.width]="run.w" height="1"
+                            [attr.fill]="run.fill" />
                         }
-                    </div>
-                    </div>
-                </app-pmd-scroll-shell>
-                }
+                    </svg>
+                    } @else {
+                    {{ glyphFor(row.key) }}
+                    }
+                    }
+                </ng-container>
+                <ng-container ngProjectAs="[pmdShelfActions]">
+                    @if (selected(); as row) {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        [disabled]="row.disabled"
+                        [attr.aria-label]="row.actionAria"
+                        (click)="act(row)">
+                        {{ row.action }}
+                    </button>
+                    }
+                </ng-container>
+                </app-pmd-item-shelf>
             </div>
             } }
 
@@ -574,29 +544,13 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 --pmd-tab-font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
-            /* The shelf and the Buy panel, side by side. */
+            /* The tabpanel: the item shelf below the strip takes the rest
+               of the dialog (app-pmd-item-shelf lays out the shelf and the
+               Buy panel). */
             .pane {
                 display: flex;
-                flex-direction: row;
-                gap: var(--ui-space-4);
+                flex-direction: column;
                 flex: 1;
-                min-height: 0;
-            }
-
-            /* Tall and narrow: the panel goes under the shelf, a thumb's
-               reach from it, rather than squeezing it to one column. */
-            .pane.stacked {
-                flex-direction: column;
-            }
-
-            /* The grid's box: whatever the panel leaves. The grid inside
-               takes it all (PmdIconGridDirective host-binds flex: 1 1 0),
-               so the window is measured against this, never the cells. */
-            .shelf {
-                display: flex;
-                flex-direction: column;
-                flex: 1 1 0;
-                min-width: 0;
                 min-height: 0;
             }
 
@@ -665,134 +619,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 height: 100%;
             }
 
-            /* The Buy panel: a fixed share of the row beside the shelf, so
-               moving the cursor changes its words and never its width (a
-               panel sized to each description would re-measure the grid on
-               every arrow press, doc 29 §6.1). It scrolls when a long
-               description outgrows a short screen, through its scroll
-               shell's bar (see the template). */
-            .panel {
-                /* The frame hands its padding to a scroll shell as bleed so
-                   a body's bar sits on its border; this shell is inside the
-                   pane, and bleeding would push its border off the dialog. */
-                --pmd-scroll-shell-bleed: 0px;
-                flex: 0 0 clamp(180px, 36%, 280px);
-                min-height: 0;
-                box-sizing: border-box;
-                padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
-                background: rgba(12, 18, 38, 0.98);
-                border: 1px solid var(--pmd-gold, #d4af37);
-                border-radius: calc(6px * var(--ui-chrome, 1));
-            }
-
-            /* The scroll region (its overflow is appAutoScrollOverflow's). */
-            .panel-body {
-                display: flex;
-                flex-direction: column;
-                gap: var(--ui-space-4);
-                height: 100%;
-                min-height: 0;
-            }
-
-            /* Under the shelf: its own height, with a floor that holds the
-               usual description, so most cursor moves do not resize the
-               shelf above it; a cap keeps the shelf a shelf. */
-            .pane.stacked .panel {
-                flex: 0 0 auto;
-                min-height: 128px;
-                max-height: 50%;
-            }
-
-            /* Short: name and button on one row, the description under them,
-               and no thumbnail (the selected cell already shows the icon). */
-            .panel.compact .panel-body {
-                display: grid;
-                grid-template-columns: minmax(0, 1fr) auto;
-                grid-template-areas: 'head actions' 'desc desc';
-                align-content: start;
-                align-items: center;
-                gap: var(--ui-space-2) var(--ui-space-4);
-            }
-
-            .panel.compact .panel-head {
-                grid-area: head;
-            }
-
-            .panel.compact .panel-actions {
-                grid-area: actions;
-                margin-top: 0;
-            }
-
-            .panel.compact .panel-desc {
-                grid-area: desc;
-            }
-
-            .panel.compact .thumb {
-                display: none;
-            }
-
-            .panel-head {
-                display: flex;
-                align-items: center;
-                gap: var(--ui-space-4);
-            }
-
-            .thumb.large {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                box-sizing: border-box;
-                flex: 0 0 auto;
-                width: calc(40px * var(--ui-font-scale, 1));
-                height: calc(40px * var(--ui-font-scale, 1));
-                border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: var(--ui-radius-sm);
-                background: rgba(0, 0, 0, 0.25);
-                font-size: calc(20px * var(--ui-font-scale, 1));
-                line-height: 1;
-                image-rendering: pixelated;
-            }
-
-            .panel-lines {
-                min-width: 0;
-            }
-
-            .panel-title {
-                margin: 0;
-                font-size: calc(15px * var(--ui-font-scale, 1));
-                line-height: 1.1;
-                overflow-wrap: anywhere;
-            }
-
-            .panel-sub {
-                margin: var(--ui-space-1) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-                opacity: 0.85;
-            }
-
-            .panel-desc {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
-                opacity: 0.85;
-            }
-
-            /* At the panel's foot when there is room for it. */
-            .panel-actions {
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                gap: var(--ui-space-3);
-                margin-top: auto;
-            }
-
-            .panel-hint {
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
-                color: var(--pmd-info);
-            }
-
+            /* The Buy panel's button, projected into the shared shelf's
+               panel (so styled here, where it is written). */
             .action {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 /* Stated: screen space re-resolves AND re-rounds 'normal' at
@@ -862,20 +690,13 @@ export class KecleonShopDialogComponent {
     private readonly daily = inject(DailyCycleService);
 
     private readonly media = inject(PmdPointerMediaService);
-    private readonly inputDevice = inject(InputDeviceService);
     /**
-     * Tall and narrow: the Buy panel goes under the shelf rather than
-     * beside it (see the template).
+     * A phone either way up: the Wares shelves scroll in one row there.
+     * Where the Buy panel goes on a phone (under the shelf when it is held
+     * upright, compact when it is held sideways) is the shared item shelf's
+     * (`PmdItemShelfComponent`).
      */
-    protected readonly nearDetail = this.media.portraitDetail;
-    /** A phone either way up: the Wares shelves scroll in one row there. */
     protected readonly phone = this.media.phone;
-    /**
-     * A short screen (a phone held sideways): the Buy panel drops its
-     * thumbnail and puts the button beside the name, so the name, the price
-     * and the button are all in view without scrolling the panel.
-     */
-    protected readonly shortScreen = this.media.shortScreen;
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
     /**
@@ -970,8 +791,6 @@ export class KecleonShopDialogComponent {
     private readonly cursor = signal(0);
     /** An action is still landing: a second press waits for it. */
     private acting = false;
-    /** The Buy panel's name, for its scroll region to read by reference. */
-    protected readonly panelLabelId = `shop-panel-${mintId()}`;
 
     /** The one icon grid: what it points at is what the Buy panel shows. */
     private readonly grid = viewChild<PmdIconGridDirective<ShopRow>>('grid');
@@ -1230,15 +1049,30 @@ export class KecleonShopDialogComponent {
     });
 
     /**
-     * "F on the shelf: Buy", in the current device's words; nothing on
-     * touch, which has no shortcut to name. The hover card used to print
-     * this, and without it nothing would say the shortcut exists.
+     * The Buy panel's words for the selected ware, in the shared item
+     * shelf's shape: its name for a screen reader, the name, the facts and
+     * the description.
      */
-    protected shortcutHint(row: ShopRow): string {
-        if (row.disabled) return '';
-        const key = this.inputDevice.binding(INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY);
-        return key ? this.t('story.shop.grid.shortcut', { key, action: row.action }) : '';
-    }
+    protected readonly panelDetail = computed<ItemShelfDetail | null>(() => {
+        const row = this.selected();
+        if (!row) return null;
+        return {
+            label: this.panelLabel(row),
+            title: row.name,
+            sub: this.cellDetail(row),
+            description: this.describe(row.key),
+        };
+    });
+
+    /**
+     * What F / Y does to the selected ware, for the panel's "F on the shelf:
+     * Buy" hint; nothing when the action is refused. The hover card used to
+     * print this, and without it nothing would say the shortcut exists.
+     */
+    protected readonly shortcutAction = computed(() => {
+        const row = this.selected();
+        return row && !row.disabled ? row.action : '';
+    });
 
     constructor() {
         // Stock quality/size scales with team rank tier (doc 08 §3)
@@ -1476,18 +1310,6 @@ export class KecleonShopDialogComponent {
     private panelHoldsFocus(): boolean {
         const active = this.host.nativeElement.ownerDocument.activeElement;
         return !!active && !!this.host.nativeElement.querySelector('.panel')?.contains(active);
-    }
-
-    /**
-     * Escape (and the pad's B) in the panel goes back to the cell, not out of
-     * the counter. Stopped rather than only prevented: the CDK overlay listens
-     * for Escape on the document.
-     */
-    protected onPanelKeydown(event: KeyboardEvent): void {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.returnToShelf();
     }
 
     // ─── trading ───

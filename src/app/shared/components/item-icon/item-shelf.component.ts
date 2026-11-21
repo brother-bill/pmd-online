@@ -1,0 +1,339 @@
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
+import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { INPUT_ACTIONS } from '../../config/input-bindings.config';
+import { PmdScrollShellComponent } from '../scrollbar/pmd-scroll-shell.component';
+import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { AutoScrollOverflowDirective } from '../../directives/auto-scroll-overflow.directive';
+import { PmdPointerMediaService } from '../hover-detail/pmd-pointer-media.service';
+import { mintId } from '../../lib/util/mint-id';
+
+/** The words of the detail pane: the cursor's pile, as the shelf shows it. */
+export interface ItemShelfDetail {
+    /** The pane's name for a screen reader ("What to do with Oran Berry"). */
+    readonly label: string;
+    /** The item's name, the pane's heading. */
+    readonly title: string;
+    /** The facts under the name: the price or count, and any reason. */
+    readonly sub: string;
+    /** What the item does. Said here and nowhere else in the dialog. */
+    readonly description: string;
+}
+
+/**
+ * ONE layout for a shelf of item tiles and its detail pane: the Kecleon
+ * counters (and Sudowoodo's Wares) and Kangaskhan Storage's two item tabs.
+ *
+ * The shop's layout first (owner playtest 2026-11-13: "we should keep the
+ * details in the Buy panel"), then storage's (owner playtest 2026-11-20:
+ * "Kangaskhan storage should look like the Kecleon shop"). Sharing the TILE
+ * (`PmdItemTileComponent`, PR 1595) was not enough: on a 2560x1440 screen the
+ * shop showed three columns of tiles with this pane beside them, while
+ * storage stretched one tile across the whole dialog, put the description in
+ * a footer line and opened a separate menu for its moves (operator,
+ * 2026-11-21). So the layout is shared too, and the two cannot drift again:
+ *
+ * - the shelf (the consumer's `appPmdIconGrid` + `appPmdItemTileFit` grid and
+ *   its rail, projected as the default content) takes what the pane leaves,
+ *   so both lists measure the same box and `itemTileFit` gives them the same
+ *   columns and the same tile width;
+ * - the pane beside it (UNDER it on a tall, narrow screen,
+ *   `PmdPointerMediaService.portraitDetail`) shows the CURSOR's pile: a large
+ *   icon (`[pmdShelfArt]`), the name, the facts, the description, and the
+ *   consumer's buttons (`[pmdShelfActions]`) with the key hint after them;
+ * - on a short screen (a phone held sideways, `shortScreen`) the pane drops
+ *   its thumbnail and puts the buttons beside the name.
+ *
+ * ```html
+ * <app-pmd-item-shelf [detail]="detail()" [shortcutAction]="primaryLabel()" (back)="returnToShelf()">
+ *   <ul ngGrid … [appPmdIconGrid]="rows()" [appPmdItemTileFit]="rows().length">…</ul>
+ *   <app-pmd-cursor-rail [list]="grid" />
+ *   <app-item-icon pmdShelfArt class="art" [itemId]="…" />
+ *   <ng-container ngProjectAs="[pmdShelfActions]">
+ *     <button type="button" libGameBtn variant="secondary" class="action" …>Buy</button>
+ *   </ng-container>
+ * </app-pmd-item-shelf>
+ * ```
+ *
+ * Projected nodes are styled by the consumer (emulated encapsulation does not
+ * reach them), so the art's `.art` fill and the buttons' `.action` size stay
+ * in the consumer's styles. The slot elements must be at the top of the
+ * component's content, never inside an `@if`: a node inside a control-flow
+ * block cannot reach a named slot. Put the condition inside the slot element.
+ *
+ * The pane's one prose region (doc 29 §8) is a long description on a short
+ * screen: it scrolls inside the pane, through a scroll shell, as the marked
+ * auto-overflow region the pad and the keyboard reach.
+ *
+ * Escape (and the pad's B) inside the pane emits `back` rather than closing
+ * the dialog: the consumer puts focus back on the cursor's cell.
+ */
+@Component({
+    selector: 'app-pmd-item-shelf',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdScrollShellComponent, PmdDialogScrollDirective, AutoScrollOverflowDirective],
+    host: {
+        class: 'pmd-item-shelf',
+        '[class.stacked]': 'stacked()',
+    },
+    template: `
+        <div class="shelf">
+            <ng-content />
+        </div>
+
+        @if (detail(); as row) {
+        <!-- Not a live region: the focused cell's label already says the
+             name and the facts, and the pane is read by moving into it. -->
+        <app-pmd-scroll-shell
+            class="panel"
+            thin
+            [class.compact]="compact()"
+            (keydown)="onPanelKeydown($event)">
+            <!-- Named by reference: appPmdDialogScroll owns this host's role
+                 and label (a region only while it overflows) and reads its
+                 name from here. -->
+            <div
+                class="panel-body"
+                [attr.aria-labelledby]="panelLabelId"
+                appAutoScrollOverflow
+                autoScrollAxis="y"
+                appPmdDialogScroll>
+                <span class="sr-only" [id]="panelLabelId">{{ row.label }}</span>
+                <div class="panel-head">
+                    <span class="thumb large" aria-hidden="true">
+                        <ng-content select="[pmdShelfArt]" />
+                    </span>
+                    <div class="panel-lines">
+                        <h3 class="panel-title">{{ row.title }}</h3>
+                        <p class="panel-sub">{{ row.sub }}</p>
+                    </div>
+                </div>
+                <p class="panel-desc">{{ row.description }}</p>
+                <div class="panel-actions">
+                    <ng-content select="[pmdShelfActions]" />
+                    @if (hint(); as text) {
+                    <span class="panel-hint" aria-hidden="true">{{ text }}</span>
+                    }
+                </div>
+            </div>
+        </app-pmd-scroll-shell>
+        }
+    `,
+    styles: [
+        `
+            /* The shelf and the pane, side by side. */
+            :host {
+                display: flex;
+                flex-direction: row;
+                gap: var(--ui-space-4);
+                flex: 1;
+                min-width: 0;
+                min-height: 0;
+            }
+
+            /* Tall and narrow: the pane goes under the shelf, a thumb's
+               reach from it, rather than squeezing it to one column. */
+            :host(.stacked) {
+                flex-direction: column;
+            }
+
+            /* The grid's box: whatever the pane leaves. The grid inside
+               takes it all (PmdIconGridDirective host-binds flex: 1 1 0),
+               so the window is measured against this, never the cells. */
+            .shelf {
+                display: flex;
+                flex-direction: column;
+                flex: 1 1 0;
+                min-width: 0;
+                min-height: 0;
+            }
+
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                white-space: nowrap;
+            }
+
+            /* A fixed share of the row beside the shelf, so moving the
+               cursor changes its words and never its width (a pane sized to
+               each description would re-measure the grid on every arrow
+               press, doc 29 §6.1). It scrolls when a long description
+               outgrows a short screen, through its scroll shell's bar. */
+            .panel {
+                /* The frame hands its padding to a scroll shell as bleed so
+                   a body's bar sits on its border; this shell is inside the
+                   dialog's body, and bleeding would push its border off it. */
+                --pmd-scroll-shell-bleed: 0px;
+                flex: 0 0 clamp(180px, 36%, 280px);
+                min-height: 0;
+                box-sizing: border-box;
+                padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
+                background: rgba(12, 18, 38, 0.98);
+                border: 1px solid var(--pmd-gold, #d4af37);
+                border-radius: calc(6px * var(--ui-chrome, 1));
+            }
+
+            /* The scroll region (its overflow is appAutoScrollOverflow's). */
+            .panel-body {
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-4);
+                height: 100%;
+                min-height: 0;
+            }
+
+            /* Under the shelf: its own height, with a floor that holds the
+               usual description, so most cursor moves do not resize the
+               shelf above it; a cap keeps the shelf a shelf. */
+            :host(.stacked) .panel {
+                flex: 0 0 auto;
+                min-height: 128px;
+                max-height: 50%;
+            }
+
+            /* Short: name and buttons on one row, the description under
+               them, and no thumbnail (the cursor's tile already shows the
+               icon). */
+            .panel.compact .panel-body {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-areas: 'head actions' 'desc desc';
+                align-content: start;
+                align-items: center;
+                gap: var(--ui-space-2) var(--ui-space-4);
+            }
+
+            .panel.compact .panel-head {
+                grid-area: head;
+            }
+
+            .panel.compact .panel-actions {
+                grid-area: actions;
+                margin-top: 0;
+            }
+
+            .panel.compact .panel-desc {
+                grid-area: desc;
+            }
+
+            .panel.compact .thumb {
+                display: none;
+            }
+
+            .panel-head {
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-4);
+            }
+
+            .thumb.large {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                box-sizing: border-box;
+                flex: 0 0 auto;
+                width: calc(40px * var(--ui-font-scale, 1));
+                height: calc(40px * var(--ui-font-scale, 1));
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: var(--ui-radius-sm);
+                background: rgba(0, 0, 0, 0.25);
+                font-size: calc(20px * var(--ui-font-scale, 1));
+                line-height: 1;
+                image-rendering: pixelated;
+            }
+
+            .panel-lines {
+                min-width: 0;
+            }
+
+            .panel-title {
+                margin: 0;
+                font-size: calc(15px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+                overflow-wrap: anywhere;
+            }
+
+            .panel-sub {
+                margin: var(--ui-space-1) 0 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+                opacity: 0.85;
+            }
+
+            .panel-desc {
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+                opacity: 0.85;
+            }
+
+            /* At the pane's foot when there is room for it. */
+            .panel-actions {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ui-space-3);
+                margin-top: auto;
+            }
+
+            .panel-hint {
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+                color: var(--pmd-info);
+            }
+        `,
+    ],
+})
+export class PmdItemShelfComponent {
+    private readonly media = inject(PmdPointerMediaService);
+    private readonly inputDevice = inject(InputDeviceService);
+    private readonly trans = inject(TranslateService);
+
+    /** The cursor's pile, or null for an empty shelf (no pane at all). */
+    readonly detail = input<ItemShelfDetail | null>(null);
+    /**
+     * What the F / Y shortcut on a focused cell does to the cursor's pile
+     * ("Buy", "Deposit ×1"), for the hint after the buttons. Empty when the
+     * move is refused: there is no shortcut to name then.
+     */
+    readonly shortcutAction = input('');
+    /** Escape or B inside the pane: put focus back on the cursor's cell. */
+    readonly back = output<void>();
+
+    /** Tall and narrow: the pane goes under the shelf. */
+    protected readonly stacked = this.media.portraitDetail;
+    /** A phone held sideways: the pane's compact row. */
+    protected readonly compact = this.media.shortScreen;
+
+    /** The pane's name, for its scroll region to read by reference. */
+    protected readonly panelLabelId = `item-shelf-panel-${mintId()}`;
+
+    /**
+     * "F on the shelf: Buy", in the current device's words; nothing on
+     * touch, which has no shortcut to name. Without it nothing would say
+     * the shortcut exists. A method, not a computed: the words follow the
+     * active language pack, which no signal reports.
+     */
+    protected hint(): string {
+        const action = this.shortcutAction();
+        if (!action) return '';
+        const key = this.inputDevice.binding(INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY);
+        return key ? (this.trans.instant('story.shop.grid.shortcut', { key, action }) as string) : '';
+    }
+
+    /**
+     * Stopped rather than only prevented: the CDK overlay listens for
+     * Escape on the document, and a player leaving the pane does not expect
+     * the dialog to close too.
+     */
+    protected onPanelKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.back.emit();
+    }
+}
