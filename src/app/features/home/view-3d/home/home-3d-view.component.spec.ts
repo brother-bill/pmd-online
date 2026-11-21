@@ -364,6 +364,9 @@ describe('Home3dViewComponent mount notification', () => {
         pointer('pointerup', 5, 'touch', 100 + HOME_3D.input.tapSlopPx + 20);
         expect(sceneTap).toHaveBeenCalledTimes(2);
         fixture.destroy();
+        // The walk's stand-in picks go with it: the editor below picks as it always has.
+        pick.mockRestore();
+        pickPiece.mockRestore();
 
         // The editor's taps are the editor's.
         const editor = view(false);
