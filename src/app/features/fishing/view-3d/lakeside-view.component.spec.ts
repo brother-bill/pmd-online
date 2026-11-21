@@ -1109,7 +1109,6 @@ describe('LakesideScene — on a ThreeStage, under Settings → Video', () => {
 
     function build(options: Partial<ConstructorParameters<typeof LakesideScene>[1]> = {}) {
         const gpu = headless();
-        // The lake gates `render` behind its fps cap: keep the GPU's own.
         const render = gpu.render;
         const offline = (): Promise<never> => Promise.reject(new Error('no sprites in this spec'));
         const lake = new LakesideScene(document.createElement('canvas'), {

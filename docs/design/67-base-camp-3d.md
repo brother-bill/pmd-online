@@ -963,7 +963,11 @@ the row existed.
   verdict, so the next 3D camp measures again.
 - **The fps cap** is `GraphicsFrameCap` in the scene's RAF loop: a tick up to
   a quarter interval early still draws, so 60 on a jittery 60 Hz display
-  draws every frame and 30 draws every other.
+  draws every frame and 30 draws every other. A view on a `ThreeStage` hands
+  it to the stage as `frameDue` (the lake does, 2026-11-21): a frame not due
+  skips draw, render and the bench count, and the next draw's dt runs from
+  the last drawn frame. The camp's loop moves onto that when it adopts the
+  stage.
 - **The model tier swaps live.** A new `modelTier` sets the library's tier
   and re-asks for every model that stands (`Camp3dProps.reloadModels`); each
   old model stays until its new file lands, and then the old files are freed.
