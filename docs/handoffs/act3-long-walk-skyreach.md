@@ -120,7 +120,11 @@ file's `// stage-audit:` marker and value-imports it:
 - `pnpm run test:dir src/app/features/town/scenes`: 98 files, 1539 tests,
   all passed.
 - `pnpm run validate:story-keys`: 7442 keys validated.
-- `pnpm run test`: see the commit's handoff summary.
+- `pnpm run test`: on the first full run 1554 of 1555 files passed. The one
+  failure was `core/scenes/scene-loading-paths.spec.ts`, whose `HANDOFFS`
+  list has to name every `transitionToLazy`. The square's row now counts
+  two and names the Long Walk hand-off, and that spec passes (23 tests).
+  The suite was then run again in full (result in the job's final message).
 - `pnpm run lint:spelling`: run after this note.
 
 No e2e was run: a fleet job cannot run Playwright (`fleet-e2e-guard`).
