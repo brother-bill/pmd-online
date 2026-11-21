@@ -398,7 +398,7 @@ describe('friend-plot signs on the plot scene', () => {
                 expect(edit(scene)).toEqual({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: false });
                 scene.plotRead = held(5, true);
                 // Back out at the sign, as the next walk would be.
-                scene.departing = false;
+                Object.assign(scene, { departing: false });
                 await call(scene, 'enterLot', 1);
                 expect(edit(scene)).toEqual({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: true });
             });
