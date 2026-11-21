@@ -483,6 +483,55 @@ app loads only the mp4, so no WebM was made, and the poster was taken by hand.
 - The notices' gameplay was re-captured on 2026-10-24 (`stadium`, `post`,
   `multiplayer`, `numbers`) because the cached captures were not on this box.
 
+## Recapture for the current game (2026-11-21): `v-town-v6`, `v-town-v6-title`
+
+Review cuts, not live (fleet job 6605): `TITLE_FILM_CUT` and
+`TITLE_SCREEN_FILM_CUT` stay `v-town-v5*` until the owner approves, and
+nothing is uploaded. `variants/town-v6.js` is the v5 intro (same day, song,
+beats and inserts) with every gameplay capture re-shot on the current build
+and the Job Board re-cast:
+
+| notice | clip | was |
+|---|---|---|
+| BUILD | `camp3d`: a decorated yard on the Forest camp in 3D | `home`, the 2D garden room |
+| PARTY UP | drawn panel | the same |
+| FISH | `fishing`: the bite and the reel-in meter on Whiscash Pond | the same beat, before the meter |
+| COLOSSEUM | `colosseum`: the 30-a-side Final | SPAR, a drawn dojo panel |
+| COOK | `cafe`: Spinda's Café, a real service | drawn card art |
+| DANCE | `stadium` | the same |
+| TRADE | `post`: the Trade Post's whole market panel | the same beat, cropped tighter |
+| SPAR | drawn panel | RAID (`mp-boss`, four real P2P clients; not re-shot) |
+
+The title loop's code is unchanged: the square, keepers and light map are
+read from the CDN's square-v5 contract at render time, and
+`town-v5/check-crowd.mjs` passed against today's contract (17 standing,
+12 walkers clear).
+
+```bash
+pnpm run e2e:build                                   # after: pnpm run generate:contracts, turbo build of pmd-capture, if stale
+node scripts/title-capture/capture.mjs numbers fishing stadium post camp3d colosseum cafe
+BOSSES_ONLY=tiny-woods node scripts/title-capture/capture.mjs bosses
+node scripts/title-film/assets.mjs
+node scripts/title-film/render.mjs v-town-v6 --workers 3
+node scripts/title-film/render.mjs v-town-v6-title --workers 3
+```
+
+- **The 3D beats store the High video preset** (`pmd:graphics` =
+  `{ v: 1, mode: 'high' }`). On Auto, SwiftShader gets the `software` row
+  (no shadows, AO or bloom, thin grass). Capture steps frames, so the cost
+  only shows as wall time: the camp films at ~5.5 s a frame.
+- **The camp's yard is staged in 2D.** Decorate over the 3D camp (the editor
+  docked beside the camp view) crashed the page or failed the view under
+  SwiftShader ("3D view failed (timeout)"). `camp3d` stores both renderers
+  as 2D for the staging visit, places the pieces in the yard editor, lets
+  the save land, reloads with `pmd:camp-renderer-v2` = `3d`, and films the
+  3D walk. `openPlot` refuses from inside the room, and the walker did not
+  answer the arrow keys after the editor closed; that is why there is a reload.
+- **The Colosseum drew in 2D** under SwiftShader although the beat clears the
+  renderer choice (3D is the default). The 2D arena is a player's option too.
+- `capture.mjs home` (the 2026-10-03 garden room) hung in setup on the
+  current build; v6 does not use it.
+
 ## Shipped (2026-10-03)
 
 Uploaded to `pmd-online-images/video/` (versions in `title-registry.ts`,

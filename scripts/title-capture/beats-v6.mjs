@@ -1,0 +1,195 @@
+/**
+ * The beats the 2026-11-21 recapture added (fleet job 6605): what the game
+ * grew after the 2026-10-27 cut, filmed for the intro's Job Board notices.
+ *
+ *   camp3d     a decorated yard on a 3D base camp, the camera swinging round
+ *              it (BUILD: the headline change, bases stand on 3D camps)
+ *   colosseum  Marowak's Colosseum, an exhibition of the 30-a-side Final
+ *              (COLOSSEUM). The arena opens in 3D for a player who never
+ *              chose; under SwiftShader that view did not hold and the arena
+ *              drew in 2D, which is what the 2026-11-21 clip shows
+ *   cafe       Spinda's Café, a service cooked by the crew bot (COOK)
+ *
+ * The 3D views run under SwiftShader here. Each beat stores the High video
+ * preset (`pmd:graphics`), which a player with a GPU gets from Auto; the
+ * capture steps frames, so the software rasterizer's speed never shows on
+ * film. Decorate over the 3D camp (the editor docked beside the camp view)
+ * crashed the page or failed the view under SwiftShader, so `camp3d` stages
+ * its yard in the 2D editor, lets the save land, and reloads onto the camp
+ * in 3D.
+ */
+
+import { openClient, setHudHidden, sleep, startFilm, until, waitForSquare } from './lib.mjs';
+
+/** The video preset a player with a GPU gets from Auto. */
+const HIGH_GRAPHICS = `localStorage.setItem('pmd:graphics', JSON.stringify({ v: 1, mode: 'high' }));`;
+
+/** Clean plate for a 3D view: its own chrome (camera tools, chips, notices) hidden; the canvas stays. */
+/** Press a 3D view's own button by its accessible name (a DOM click: the chrome is hidden for the plate). */
+async function pressViewButton(page, name) {
+    const ok = await page.evaluate(n => {
+        const b = [...document.querySelectorAll('button')].find(e => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim() === n);
+        b?.click();
+        return !!b;
+    }, name);
+    if (!ok) throw new Error(`no button named "${name}"`);
+}
+
+async function hide3dChrome(page) {
+    await page.evaluate(() => {
+        document.getElementById('title-capture-hide-3d')?.remove();
+        const tag = document.createElement('style');
+        tag.id = 'title-capture-hide-3d';
+        tag.textContent = [
+            'app-camp-3d-walk-host > *:not(app-camp-3d-view)',
+            'app-camp-3d-view .stage-corner, app-camp-3d-view .sign-chip, app-camp-3d-view .name-chip',
+            'app-camp-3d-view .prompt-chip, app-camp-3d-view .graphics-notice, app-camp-3d-view .chat-chip',
+            'app-toast-host, app-hud-dock',
+        ].join(', ') + ' { visibility: hidden !important; }';
+        document.head.appendChild(tag);
+    });
+}
+
+export function v6Beats({ EDIT, FPS, log }) {
+    const shots = EDIT.shots;
+
+    /**
+     * BUILD: a yard staged with the 2D editor (pieces from `shots.camp3d`),
+     * then the camp in 3D, the camera turning one azimuth stop round it.
+     */
+    async function camp3d({ browser, url }) {
+        const shot = shots.camp3d;
+        // The 2D renderers for the staging visit only: sessionStorage marks
+        // the first load, so the reload below keeps the stored 3D.
+        const initScript = {
+            content: `try { ${HIGH_GRAPHICS} if (!sessionStorage.getItem('tc-staged')) { sessionStorage.setItem('tc-staged', '1'); localStorage.setItem('pmd:camp-renderer-v2', '2d'); } localStorage.setItem('pmd:home-renderer', '2d'); } catch {}`,
+        };
+        const { page } = await openClient(browser, url, { starter: shot.starter ?? 'Pikachu', name: 'Pikachu', log, initScript });
+        await page.evaluate(async ({ terrain, tier, pieces }) => {
+            const api = window.__pmdTestApi;
+            api.pickTerrain(terrain);
+            await api.setHomeTier(tier);
+            for (const id of pieces) await api.addToBag(id, 1);
+            await api.openPlot();
+        }, { terrain: shot.terrain, tier: shot.tier, pieces: shot.pieces.map(p => p.id) });
+        await until(page, () => window.__pmdTestApi.currentScene() === 'PlotScene' && !!window.__pmdTestApi.playerPos(), { label: 'the plot', timeout: 60_000 });
+        await sleep(2500);
+        // Decorate from the yard walks in and opens the editor on the Yard.
+        await page.keyboard.press('f');
+        await until(page, () => window.__pmdTestApi.homeEditor.state().open && window.__pmdTestApi.homeEditor.state().roomId === 'yard', { label: 'the yard editor', timeout: 60_000 });
+        for (const p of shot.pieces) {
+            const ok = await page.evaluate(async ([id, x, y]) => {
+                const e = window.__pmdTestApi.homeEditor;
+                e.select(id);
+                e.cursor(x, y);
+                return e.place();
+            }, [p.id, p.x, p.y]);
+            if (!ok) log(`   camp3d: could not place ${p.id} at ${p.x},${p.y}`);
+            await sleep(150);
+        }
+        await page.evaluate(() => window.__pmdTestApi.homeEditor.close());
+        await sleep(2500);
+        await page.evaluate(() => localStorage.setItem('pmd:camp-renderer-v2', '3d'));
+        await page.reload({ waitUntil: 'load' });
+        await until(page, () => !!window.__pmdTestApi, { label: 'test api', timeout: 90_000 });
+        await page.getByRole('option', { name: /^play$/i }).click();
+        await waitForSquare(page);
+        await page.evaluate(() => window.__pmdTestApi.openPlot());
+        await until(page, () => window.__pmdTestApi.currentScene() === 'PlotScene' && !!window.__pmdTestApi.playerPos(), { label: 'the plot in 3D', timeout: 60_000 });
+        await until(page, () => (window.__pmdTestApi.camp3d?.state()?.frames ?? 0) > 3, { label: 'the 3D camp', timeout: 120_000 });
+        if (shot.walker) await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), shot.walker);
+        await until(page, () => window.__pmdTestApi.camp3d.state().counts?.houseHeld === false, { label: 'the house model', timeout: 120_000 });
+        // Pictures and models stream in over the next seconds of real time.
+        await sleep(shot.settleMs ?? 15_000);
+        await setHudHidden(page, true);
+        await hide3dChrome(page);
+        for (const name of shot.preButtons ?? []) {
+            await pressViewButton(page, name);
+            await sleep(1500);
+        }
+        const st = await page.evaluate(() => {
+            const s = window.__pmdTestApi.camp3d.state();
+            return { counts: s.counts, camera: s.camera, stop: s.stop, dist: s.dist, timeOfDay: s.timeOfDay, base: window.__pmdTestApi.plotBase(), me: window.__pmdTestApi.playerPos() };
+        });
+        log(`   camp3d: ${JSON.stringify(st).slice(0, 900)}`);
+        const film = await startFilm(page, { fps: FPS });
+        await film.seconds(shot.leadSeconds ?? 0.5);
+        for (const name of shot.filmButtons ?? []) {
+            await pressViewButton(page, name);
+            await film.seconds(shot.betweenSeconds ?? 1.5);
+        }
+        await film.seconds(shot.tailSeconds ?? 1.5);
+        return { film, page, notes: { staged: st } };
+    }
+
+    /**
+     * COLOSSEUM: the arena (3D by default, 2D where the 3D view does not
+     * hold), an exhibition of one ladder row (`colosseumExhibition`: no
+     * Poké, no receipt) at 1x. Row 8 is the 30-a-side Final; its armies
+     * walk on for the first two seconds, so the notice starts later.
+     */
+    async function colosseum({ browser, url }) {
+        const shot = shots.colosseum;
+        const initScript = { content: `try { ${HIGH_GRAPHICS} localStorage.removeItem('pmd:colosseum-renderer'); } catch {}` };
+        const { page } = await openClient(browser, url, {
+            starter: 'Pikachu',
+            name: 'Pikachu',
+            log,
+            initScript,
+            beats: ['act1.lugia', 'square.dojo'],
+        });
+        await page.evaluate(async () => {
+            const api = window.__pmdTestApi;
+            await api.earnMoney(1000);
+            api.colosseumGate(true);
+        });
+        await page.evaluate(() => window.__pmdTestApi.openRoad('north'));
+        await until(page, () => window.__pmdTestApi.currentScene() === 'DistrictNorthScene' && !!window.__pmdTestApi.playerPos(), { label: 'the Guild Grounds', timeout: 60_000 });
+        await sleep(2500);
+        void page.evaluate(() => window.__pmdTestApi.openDistrictStation('colosseum')).catch(() => {});
+        await until(page, () => window.__pmdTestApi.currentScene() === 'ColosseumScene', { label: 'the Colosseum', timeout: 90_000 });
+        await page.getByTestId('colosseum-3d-canvas').waitFor({ state: 'visible', timeout: 60_000 });
+        await sleep(shot.settleMs ?? 8000);
+        await setHudHidden(page, true, { hud: shot.hideHud ?? false });
+        const film = await startFilm(page, { fps: FPS });
+        await film.frames(2);
+        // Resolves when the bout ends; the film steps until it does or the shot is long enough.
+        await film.during(() => page.evaluate(([b, s]) => window.__pmdTestApi.colosseumExhibition(b, s), [shot.bout, shot.seed]), {
+            maxSeconds: shot.seconds,
+            minSeconds: shot.seconds,
+        });
+        return { film, page };
+    }
+
+    /**
+     * COOK: Spinda's tutorial shift with the crew bot at the stove, filmed
+     * mid-service.
+     */
+    async function cafe({ browser, url }) {
+        const shot = shots.cafe;
+        const { page } = await openClient(browser, url, { starter: 'Pikachu', name: 'Pikachu', log, beats: ['square.restaurant'] });
+        await page.evaluate(() => window.__pmdTestApi.openRoad('north'));
+        await until(page, () => window.__pmdTestApi.currentScene() === 'DistrictNorthScene' && !!window.__pmdTestApi.playerPos(), { label: 'the Guild Grounds', timeout: 60_000 });
+        await sleep(2500);
+        void page.evaluate(() => window.__pmdTestApi.openDistrictStation('restaurant')).catch(() => {});
+        await until(page, () => window.__pmdTestApi.currentScene() === 'RestaurantScene' && !!window.__pmdTestApi.playerPos(), { label: 'the café', timeout: 60_000 });
+        await page.getByRole('button', { name: 'Look around', exact: true }).click({ timeout: 30_000 });
+        await sleep(1500);
+        void page.evaluate(() => window.__pmdTestApi.openDistrictStation('chef-table')).catch(() => {});
+        // Spinda's ask, then "Let's cook".
+        for (let i = 0; i < 20 && !(await page.getByRole('button', { name: "Let's cook" }).count()); i++) {
+            if (await page.locator('app-story-text-dialog').isVisible().catch(() => false)) await page.keyboard.press('Enter');
+            await sleep(600);
+        }
+        await page.getByRole('button', { name: "Let's cook" }).click({ timeout: 15_000 });
+        await until(page, () => window.__pmdTestApi.restaurantBot(true), { label: 'the crew bot', timeout: 30_000 });
+        await until(page, () => /^(service|lastOrders)$/.test(window.__pmdTestApi.restaurantState()?.phase ?? ''), { label: 'the service', timeout: 60_000 });
+        await sleep(shot.warmMs ?? 8000);
+        await setHudHidden(page, true, { hud: false });
+        const film = await startFilm(page, { fps: FPS });
+        await film.seconds(shot.seconds);
+        return { film, page };
+    }
+
+    return { camp3d, colosseum, cafe };
+}

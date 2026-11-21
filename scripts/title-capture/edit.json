@@ -470,6 +470,77 @@
                     "price": 80
                 }
             ]
+        },
+        "camp3d": {
+            "terrain": "forest",
+            "tier": 4,
+            "pieces": [
+                {
+                    "id": "campfire_set",
+                    "x": 0,
+                    "y": 8
+                },
+                {
+                    "id": "garden_lantern_post",
+                    "x": 3,
+                    "y": 8
+                },
+                {
+                    "id": "picnic_blanket",
+                    "x": 1,
+                    "y": 10
+                },
+                {
+                    "id": "market_stall",
+                    "x": 4,
+                    "y": 10
+                },
+                {
+                    "id": "fountain_stone",
+                    "x": 7,
+                    "y": 10
+                },
+                {
+                    "id": "flowerbed",
+                    "x": 9,
+                    "y": 6
+                },
+                {
+                    "id": "statue_pikachu",
+                    "x": 9,
+                    "y": 3
+                },
+                {
+                    "id": "bench",
+                    "x": 2,
+                    "y": 6
+                }
+            ],
+            "settleMs": 15000,
+            "preButtons": [
+                "Zoom out"
+            ],
+            "filmButtons": [
+                "Turn camera right"
+            ],
+            "leadSeconds": 0.5,
+            "betweenSeconds": 2.0,
+            "tailSeconds": 1.0,
+            "walker": [
+                236,
+                262
+            ]
+        },
+        "colosseum": {
+            "bout": 8,
+            "seed": 20261121,
+            "seconds": 5.0,
+            "settleMs": 8000,
+            "hideHud": false
+        },
+        "cafe": {
+            "seconds": 4.0,
+            "warmMs": 10000
         }
     }
 }
