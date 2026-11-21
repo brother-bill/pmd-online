@@ -15,6 +15,14 @@ export interface PlayerCardAnchor {
     bottom: number;
 }
 
+/**
+ * How the card was opened: a click or a tap on the ghost (`pointer`), or the
+ * walk-up press, a key or the pad (`key`). The card takes focus only for a
+ * `key` opening: a pointer player keeps walking with the card beside them,
+ * while a keyboard or pad player has no other way into it.
+ */
+export type PlayerCardOpenedBy = 'pointer' | 'key';
+
 function sameAnchor(a: PlayerCardAnchor | null, b: PlayerCardAnchor | null): boolean {
     if (a === b) return true;
     return !!a && !!b && a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
@@ -45,6 +53,10 @@ export class PlayerCardService {
     /** Bumped on every `open`: a card component takes focus on a change. */
     readonly opening = this._opening.asReadonly();
 
+    private readonly _openedBy = signal<PlayerCardOpenedBy>('key');
+    /** How the card up now was opened (`PlayerCardOpenedBy`). */
+    readonly openedBy = this._openedBy.asReadonly();
+
     private readonly _anchor = signal<PlayerCardAnchor | null>(null);
     /** Where the card stands, while one is up. */
     readonly anchor = computed(() => (this._target() ? this._anchor() : null));
@@ -61,10 +73,11 @@ export class PlayerCardService {
      * Put up the card for `target`, replacing any card already up. Returns
      * the opening's number, for `setFigure`, `setAnchor` and `close`.
      */
-    open(target: PlayerCardTarget): number {
+    open(target: PlayerCardTarget, openedBy: PlayerCardOpenedBy = 'key'): number {
         const opening = this._opening() + 1;
         this._anchor.set(null);
         this._focused.set(false);
+        this._openedBy.set(openedBy);
         this._target.set(copyTarget(target));
         this._opening.set(opening);
         return opening;
