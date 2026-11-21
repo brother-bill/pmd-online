@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { PlotFacts, PlotPoint } from '../../services/camp-3d-walk.service';
+import type { PlotFacts, PlotPoint, PlotTap } from '../../services/camp-3d-walk.service';
 import type { Home3dYardHouse } from '../../services/home-3d-overlay.service';
 import type { WalkPickupFrame } from '../../services/walk-frame';
 import { CAMP_3D } from '../../config/camp-3d.config';
@@ -31,6 +31,7 @@ import {
     type Home3dSheetLookup,
 } from '../home/home-3d-art';
 import { Home3dHouseFacade, type Home3dHouseLook } from '../home/home-3d-house';
+import { home3dOpaqueAt } from '../home/home-3d-pick';
 import { home3dHoldToTop, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
 import { furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
 import {
@@ -517,6 +518,14 @@ export class Camp3dProps {
     private readonly modelCopies = new Map<THREE.Object3D, THREE.Material[]>();
     /** The road sign as it stands: its card, or the crossroads model that took its place. */
     private signStanding: THREE.Object3D | null = null;
+    /**
+     * Where a click on each walk-up the props stand sends the walker, plot
+     * px (`walkHit`): the house's door, the road sign's foot and each slot
+     * sign's, as the facts place them (the plot's own anchors).
+     */
+    private readonly houseDoor: PlotPoint | null;
+    private readonly signPoint: PlotPoint | null;
+    private readonly lotSignPoints = new Map<number, PlotPoint>();
     /** The owner's yard, without the camp's dressing: the editor's room (`editorYard`). */
     private ownerYard: RoomLayout | null = null;
     /** The camp's own pieces (the campfire), stood on the yard's grid beside the owner's. */
@@ -577,6 +586,9 @@ export class Camp3dProps {
         this.terrainId = facts.terrainId;
         this.gardenDay = options.gardenDay;
         this.yardOrigin = facts.yardOrigin;
+        this.houseDoor = facts.house ? { x: facts.house.door.x, y: facts.house.door.y } : null;
+        this.signPoint = facts.sign ? { x: facts.sign.x, y: facts.sign.y } : null;
+        for (const fact of facts.lotSigns ?? []) this.lotSignPoints.set(fact.slot, { x: fact.x, y: fact.y });
         this.setYard(facts.yard);
         for (const plan of this.yardPlans()) this.buildStand(plan, false);
         this.lamps = this.standingLamps();
@@ -1373,6 +1385,57 @@ export class Camp3dProps {
      * material it made; the textures are the source's and the models the
      * library's, so a model is only taken out.
      */
+    /**
+     * What a ray from the lens hits first among the props, for the walk's
+     * click (owner 2026-11-21): the house (its door), the road sign or a
+     * slot's sign (its foot), a ground pickup (where it lies) or a yard
+     * piece (by instance id, with the point hit), each in plot px. Anything
+     * else standing (the camp's own campfire) is the point hit. A card is
+     * hit only where its picture is drawn (`home3dOpaqueAt`, for a cut
+     * material), so the gap round a sign's post is the ground behind. Null
+     * when the ray hits nothing here.
+     */
+    walkHit(raycaster: THREE.Raycaster): PlotTap | null {
+        if (this.disposed) return null;
+        this.group.updateWorldMatrix(true, true);
+        for (const hit of raycaster.intersectObject(this.group, true)) {
+            if (!this.drawnHit(hit)) continue;
+            return this.walkTapOf(hit);
+        }
+        return null;
+    }
+
+    /** A hit on something drawn: no blob, no outline, nothing hidden, and a cut card's picture where it landed. */
+    private drawnHit(hit: THREE.Intersection): boolean {
+        for (let node: THREE.Object3D | null = hit.object; node && node !== this.group; node = node.parent) {
+            if (!node.visible || node === this.shadows.group) return false;
+        }
+        if (isOutlineMesh(hit.object)) return false;
+        const material = (hit.object as THREE.Mesh).material;
+        const cut = !!material && !Array.isArray(material) && material.alphaTest > 0;
+        return !cut || home3dOpaqueAt(hit);
+    }
+
+    /** What a drawn hit means to the walk: the walk-up it belongs to, the yard piece, or the bare point. */
+    private walkTapOf(hit: THREE.Intersection): PlotTap {
+        const worldPerPx = this.field.worldPerPx;
+        const plot = (at: THREE.Vector3Like): PlotPoint => ({ x: at.x / worldPerPx, y: at.z / worldPerPx });
+        for (let node: THREE.Object3D | null = hit.object; node && node !== this.group; node = node.parent) {
+            if (node === this.house && this.houseDoor) return { point: this.houseDoor, piece: null };
+            if ((node === this.signStanding || node === this.signMesh) && this.signPoint) return { point: this.signPoint, piece: null };
+            for (const [slot, sign] of this.lotSigns) {
+                const point = this.lotSignPoints.get(slot);
+                if (node === sign.post && point) return { point, piece: null };
+            }
+            for (const pickup of this.pickups.values()) {
+                if (node === pickup.object) return { point: plot(pickup.feet), piece: null };
+            }
+            const id: unknown = node.userData['instanceId'];
+            if (typeof id === 'string' && !this.dressingIds.has(id) && this.stands.has(id)) return { point: plot(hit.point), piece: id };
+        }
+        return { point: plot(hit.point), piece: null };
+    }
+
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;

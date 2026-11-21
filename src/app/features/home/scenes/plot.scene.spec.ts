@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
+import { ROOM_ORIGIN } from './room-map';
 import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 import { GROUND_TIMBER } from '../../../core/scenes/district-kit/district-ground-surfaces';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
@@ -537,71 +538,214 @@ describe('the outdoor plot and the camp 3D view', () => {
         });
     });
 
-    describe('taps in 3D walk mode (doc 77 §6, W2)', () => {
-        interface TapSource { tap?(cell: { x: number; y: number } | null): void }
-        const room = { id: 'main', w: 8, h: 6, placed: [] };
-        /** A leader seated `ago` ms back (past the grace window by default), and the scene's own walkTap. */
-        function tapFixture(opts: { seatedAgo?: number | null; visitor?: boolean; houseOpen?: boolean; roomScene?: boolean } = {}) {
+    describe('taps in 3D walk mode (doc 77 §6, W2; click to walk, owner 2026-11-21)', () => {
+        interface CampSource { tap?(at: { point: { x: number; y: number }; piece: string | null } | null): void; face?(at: { x: number; y: number }): void }
+        interface RoomSource { tap?(at: { cell: { x: number; y: number }; point: { x: number; y: number }; piece: string | null } | null): void; face?(point: { x: number; y: number }): void }
+        const CELL = 16;
+        /** A room with a chair at (3, 2); the door is the bottom edge's middle, (3, 5). */
+        const room = { id: 'main', w: 8, h: 6, placed: [{ instanceId: 'chair-1', furnitureId: 'chair_wood', x: 3, y: 2, rot: 0 as const }] };
+        const yard = { id: 'exterior', w: 9, h: 9, placed: [{ instanceId: 'chair-9', furnitureId: 'chair_wood', x: 1, y: 1, rot: 0 as const }] };
+        const YARD_ORIGIN = { x: 200, y: 300 };
+        /**
+         * The plot's prototype over stand-ins: a walker standing at (100, 100),
+         * a ground that walks straight to wherever it is asked (`route`), and
+         * a leader seated `ago` ms back (null: standing), past the grace window by default.
+         */
+        function tapFixture(opts: { seatedAgo?: number | null; visitor?: boolean; houseOpen?: boolean; roomScene?: boolean; uiCaptured?: boolean } = {}) {
             const f = campFixture({ roomScene: opts.roomScene });
-            const standUp = vi.fn(function (this: { sitting?: unknown }) { this.sitting = undefined; });
-            const ago = opts.seatedAgo === undefined ? 10_000 : opts.seatedAgo;
+            const ago = opts.seatedAgo === undefined ? null : opts.seatedAgo;
+            const sprite = { x: 100, y: 100 };
+            const player = { sprite, inputLocked: ago !== null, face: vi.fn(), autoWalk: undefined as unknown };
+            const standUp = vi.fn(function (this: { sitting?: unknown }) {
+                this.sitting = undefined;
+                player.inputLocked = false;
+            });
+            const route = vi.fn((_from: { x: number; y: number }, to: { x: number; y: number }) => [to]);
+            const dispatch = vi.fn(() => true);
+            const interact = vi.fn();
+            const onClickWalkEnd = vi.fn();
+            const clickTargetAt = vi.fn((_at: { x: number; y: number }): { key: string; point: { x: number; y: number } } | null => null);
             Object.assign(f.scene, {
+                player,
                 standUp,
                 sitting: ago === null ? undefined : { x: 0, y: 0, depth: 0, shadowDepth: 0, visible: true, at: Date.now() - ago },
                 visits: { readOnly: () => opts.visitor ?? false, operation: () => 0 },
                 interiorOpen: opts.houseOpen ?? false,
                 houseSet: opts.houseOpen ? {} : undefined,
                 viewRoom: () => room,
+                lotView: () => null,
+                houseOrigin: { x: 0, y: 0 },
+                yardOrigin: YARD_ORIGIN,
+                yardSet: {},
+                yardRoom: () => yard,
                 visitCursor: { x: 1, y: 1 },
+                isUiCaptured: () => opts.uiCaptured ?? false,
+                editor: { open: () => false },
+                stageGround: () => ({ route }),
+                clickTargetAt,
+                onClickWalkEnd,
+                dispatch,
+                interact,
             });
-            const walkTap = (cell: { x: number; y: number } | null) => Reflect.get(PlotScene.prototype, 'walkTap').call(f.scene, cell);
+            const walk = () => Reflect.get(f.scene, 'clickWalk') as {
+                active: boolean;
+                destination: { x: number; y: number } | null;
+                targetKey: string | null;
+                steer(at: { x: number; y: number }, step: number, now: number): unknown;
+            };
+            /** The walker stands at `at`, and the walk takes one step there (`HubWorldPlayer.update`). */
+            const arriveAt = (at: { x: number; y: number }) => {
+                Object.assign(sprite, at);
+                walk().steer(at, 2, 0);
+            };
             const visitCursor = () => Reflect.get(f.scene, 'visitCursor') as { x: number; y: number };
-            return { ...f, standUp, walkTap, visitCursor };
+            return { ...f, player, sprite, standUp, route, dispatch, interact, onClickWalkEnd, clickTargetAt, walk, arriveAt, visitCursor };
+        }
+        function campSource(f: ReturnType<typeof tapFixture>): CampSource {
+            f.attach();
+            return (f.camp3dWalk.attachSource.mock.calls[0] as unknown as [CampSource])[0];
+        }
+        /** The room's source as `mountRoom` attaches it, read straight off the prototype's handlers. */
+        function roomSource(f: ReturnType<typeof tapFixture>): RoomSource {
+            return {
+                tap: at => Reflect.get(PlotScene.prototype, 'roomWalkTap').call(f.scene, at),
+                face: point => Reflect.get(PlotScene.prototype, 'walk3dFace').call(f.scene, { x: point.x * CELL, y: point.y * CELL }),
+            };
         }
 
-        it("the camp's source carries the tap, and a tap stands a seated leader up", () => {
-            const f = tapFixture();
-            f.attach();
-            const [source] = f.camp3dWalk.attachSource.mock.calls[0] as unknown as [TapSource];
-            source.tap?.(null);
+        it("a tap stands a seated leader up, and that press does nothing else; the next one walks", () => {
+            const f = tapFixture({ seatedAgo: 10_000 });
+            const source = campSource(f);
+            source.tap?.({ point: { x: 160, y: 120 }, piece: null });
             expect(f.standUp).toHaveBeenCalledOnce();
-            // Standing, the next tap does nothing at all: there is no tap to walk.
-            source.tap?.(null);
-            expect(f.standUp).toHaveBeenCalledOnce();
+            expect(f.walk().active).toBe(false);
+            source.tap?.({ point: { x: 160, y: 120 }, piece: null });
+            expect(f.walk().destination).toEqual({ x: 160, y: 120 });
+            expect(f.player.autoWalk).toBe(f.walk());
+            expect(f.route).toHaveBeenCalledWith({ x: 100, y: 100 }, { x: 160, y: 120 });
         });
 
-        it("a slot's lot camp carries the same tap (attachLotCamp3d)", () => {
+        it('the press that sat the leader down does not stand them up again (the 2D grace window), nor walk them', () => {
+            const f = tapFixture({ seatedAgo: 0 });
+            campSource(f).tap?.({ point: { x: 160, y: 120 }, piece: null });
+            expect(f.standUp).not.toHaveBeenCalled();
+            expect(f.walk().active).toBe(false);
+        });
+
+        it('a tap off the ground, or one while a dialog or the editor owns input, walks nowhere', () => {
+            const f = tapFixture();
+            campSource(f).tap?.(null);
+            expect(f.walk().active).toBe(false);
+            const busy = tapFixture({ uiCaptured: true });
+            campSource(busy).tap?.({ point: { x: 160, y: 120 }, piece: null });
+            expect(busy.walk().active).toBe(false);
+        });
+
+        it("a tap on a walk-up the camp offers there walks up to it and uses it, as the 2D map's click does", () => {
+            const f = tapFixture();
+            const door = { key: 'door', point: { x: 140, y: 90 } };
+            f.clickTargetAt.mockReturnValue(door);
+            campSource(f).tap?.({ point: { x: 141, y: 80 }, piece: null });
+            expect(f.clickTargetAt).toHaveBeenCalledWith({ x: 141, y: 80 });
+            expect(f.walk().targetKey).toBe('door');
+            f.arriveAt({ x: 138, y: 92 });
+            expect(f.onClickWalkEnd).toHaveBeenCalledExactlyOnceWith(door, 'reached');
+        });
+
+        it('a tap on a yard piece walks up beside it and uses it through the dispatcher, as [E] there would', () => {
+            const f = tapFixture();
+            campSource(f).tap?.({ point: { x: 0, y: 0 }, piece: 'chair-9' });
+            // Aimed at the chair's middle, on the yard's grid.
+            expect(f.walk().destination).toEqual({ x: YARD_ORIGIN.x + 1.5 * CELL, y: YARD_ORIGIN.y + 1.5 * CELL });
+            expect(f.walk().targetKey).toBe('piece:chair-9');
+            // The walk stops on the cell below the chair, in reach.
+            f.arriveAt({ x: YARD_ORIGIN.x + 1.5 * CELL, y: YARD_ORIGIN.y + 2.5 * CELL });
+            expect(f.player.face).toHaveBeenCalledWith('up');
+            expect(f.dispatch).toHaveBeenCalledOnce();
+            const [interaction, origin] = f.dispatch.mock.calls[0] as unknown as [{ kind: string; target: { item: { instanceId: string } } }, unknown];
+            expect(interaction).toMatchObject({ kind: 'verb', target: { item: { instanceId: 'chair-9' } } });
+            expect(origin).toBe(YARD_ORIGIN);
+        });
+
+        it("a walk to a piece that ends off the key's reach (on its corner) uses nothing", () => {
+            const f = tapFixture();
+            campSource(f).tap?.({ point: { x: 0, y: 0 }, piece: 'chair-9' });
+            // Close enough to end the walk, but a diagonal is not in the interact key's reach.
+            f.arriveAt({ x: YARD_ORIGIN.x + 2.5 * CELL, y: YARD_ORIGIN.y + 2.5 * CELL });
+            expect(f.walk().active).toBe(false);
+            expect(f.dispatch).not.toHaveBeenCalled();
+        });
+
+        it("a slot's lot camp walks the room's walker: the camp's point shifted back into the room's world (attachLotCamp3d)", () => {
             const f = tapFixture({ roomScene: true });
             const camp = { terrainId: 'forest', painting: { key: 'below-forest', image: null, w: 640, h: 480 }, door: { x: 312, y: 200 } };
+            const lotRoom = { id: 'exterior', w: 9, h: 9, placed: [] };
             Object.assign(f.scene, {
-                lotView: () => ({ slot: 1, room: { id: 'exterior', w: 9, h: 9, placed: [] }, sold: true, operation: 0, camp }),
+                lotView: () => ({ slot: 1, room: lotRoom, sold: true, operation: 0, camp }),
+                lotRoom: () => lotRoom,
                 sceneLoading: { holdReveal: vi.fn() },
             });
             expect(Reflect.get(PlotScene.prototype, 'attachLotCamp3d').call(f.scene)).toBe(true);
-            const [source] = f.camp3dWalk.attachSource.mock.calls[0] as unknown as [TapSource];
-            source.tap?.(null);
-            expect(f.standUp).toHaveBeenCalledOnce();
+            const [source] = f.camp3dWalk.attachSource.mock.calls[0] as unknown as [CampSource];
+            source.tap?.({ point: { x: 312, y: 200 }, piece: null });
+            // The base's door is the lot's centre cell: (4, 4) of a 9 x 9 lot, its centre in the room's world.
+            const destination = f.walk().destination!;
+            expect(Math.floor((destination.x - ROOM_ORIGIN.x) / CELL)).toBe(4);
+            expect(Math.floor((destination.y - ROOM_ORIGIN.y) / CELL)).toBe(4);
         });
 
-        it('the press that sat the leader down does not stand them up again (the 2D grace window)', () => {
-            const f = tapFixture({ seatedAgo: 0 });
-            f.walkTap(null);
-            expect(f.standUp).not.toHaveBeenCalled();
-        });
-
-        it("in a room, a tap stands a seated leader up, an owner's or a visitor's, and aims nothing", () => {
+        it("in a room, a tap on the floor walks to the point under it, an owner's or a visitor's, and aims no cursor", () => {
             for (const visitor of [false, true]) {
                 const f = tapFixture({ houseOpen: true, roomScene: true, visitor });
-                f.walkTap({ x: 3, y: 2 });
-                expect(f.standUp).toHaveBeenCalledOnce();
+                roomSource(f).tap?.({ cell: { x: 5, y: 4 }, point: { x: 5.25, y: 4.5 }, piece: null });
+                expect(f.walk().destination).toEqual({ x: 5.25 * CELL, y: 4.5 * CELL });
+                expect(f.walk().targetKey).toBeNull();
                 expect(f.visitCursor()).toEqual({ x: 1, y: 1 });
             }
         });
 
-        it("a standing visitor's tap on a room cell does nothing, as 2D's walk mode does: interact stays on the walker's cell", () => {
-            const f = tapFixture({ seatedAgo: null, houseOpen: true, roomScene: true, visitor: true });
-            f.walkTap({ x: 5, y: 4 });
-            expect(f.visitCursor()).toEqual({ x: 1, y: 1 });
+        it('in a room, a tap on the door walks to it and leaves by it, as [E] there does', () => {
+            const f = tapFixture({ houseOpen: true, roomScene: true });
+            Object.assign(f.scene, { atDoor: () => true });
+            roomSource(f).tap?.({ cell: { x: 3, y: 5 }, point: { x: 3.4, y: 5.6 }, piece: null });
+            expect(f.walk().destination).toEqual({ x: 3.5 * CELL, y: 5.5 * CELL });
+            f.arriveAt({ x: 3.5 * CELL, y: 5.5 * CELL });
+            expect(f.interact).toHaveBeenCalledOnce();
+        });
+
+        it("in a room, a tap on a piece walks up to it and uses it, an owner's or a visitor's (a visitor may sit)", () => {
+            for (const visitor of [false, true]) {
+                const f = tapFixture({ houseOpen: true, roomScene: true, visitor });
+                roomSource(f).tap?.({ cell: { x: 3, y: 2 }, point: { x: 3.5, y: 2.9 }, piece: 'chair-1' });
+                f.arriveAt({ x: 4.5 * CELL, y: 2.5 * CELL });
+                expect(f.player.face).toHaveBeenCalledWith('left');
+                const [interaction, origin] = f.dispatch.mock.calls[0] as unknown as [{ kind: string; target: { verb: { verb: string } } }, unknown];
+                expect(interaction).toMatchObject({ kind: 'verb', target: { verb: { verb: 'sit' } } });
+                expect(origin).toEqual({ x: 0, y: 0 });
+            }
+        });
+
+        it('the held right button turns the leader to the point without a step, and stops a walk under way', () => {
+            const f = tapFixture();
+            const source = campSource(f);
+            source.tap?.({ point: { x: 300, y: 100 }, piece: null });
+            expect(f.walk().active).toBe(true);
+            source.face?.({ x: 100, y: 160 });
+            expect(f.player.face).toHaveBeenLastCalledWith('down');
+            expect(f.walk().active).toBe(false);
+            // On the leader itself there is no direction to take: the facing stays.
+            source.face?.({ x: 103, y: 98 });
+            expect(f.player.face).toHaveBeenCalledOnce();
+            // The room's face reads room tiles.
+            const inRoom = tapFixture({ houseOpen: true, roomScene: true });
+            roomSource(inRoom).face?.({ x: 1, y: 11.25 });
+            expect(inRoom.player.face).toHaveBeenCalledWith('down-left');
+        });
+
+        it('a seated leader is not turned by the right button', () => {
+            const f = tapFixture({ seatedAgo: 10_000 });
+            campSource(f).face?.({ x: 300, y: 100 });
+            expect(f.player.face).not.toHaveBeenCalled();
             expect(f.standUp).not.toHaveBeenCalled();
         });
     });

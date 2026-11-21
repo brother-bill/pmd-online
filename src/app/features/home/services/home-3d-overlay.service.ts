@@ -9,7 +9,7 @@ import { FullViewHost } from '../../../core/services/full-view/full-view-host';
 import { HomeEditorStore } from './home-editor.store';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';
 import type { Home3dYardHouse } from './home-3d-yard-house';
-import type { PlotSceneSource } from './plot-scene-source';
+import type { PlotSceneSource, RoomTap } from './plot-scene-source';
 import type {
     WalkActorFrame,
     WalkChatLine,
@@ -184,11 +184,17 @@ export interface Home3dSceneSource {
     lot?(): Home3dLotSign | null;
     /**
      * A one-finger tap or a click on walk mode's canvas (doc 77 §6, W2),
-     * which hides the Phaser canvas and so its pointer: the scene's own
-     * pointerdown, run for it, with the room cell under the tap
-     * (`Home3dScene.pick`), or null off the room.
+     * which hides the Phaser canvas and so its pointer: a seated leader
+     * stands up, and otherwise the leader walks to what it landed on
+     * (`RoomTap`, `Home3dScene.pickPiece` and `pick`), or stays put for
+     * null (off the room).
      */
-    tap?(cell: Cell | null): void;
+    tap?(at: RoomTap | null): void;
+    /**
+     * The right button held over walk mode's canvas, at the floor point
+     * under it in room tiles: the leader turns to face it without a step.
+     */
+    face?(point: Cell): void;
 }
 
 /**
@@ -303,9 +309,14 @@ export class Home3dOverlayService extends FullViewHost {
     /** The friend-plot slot the scene is showing, or null in a house room (or with no room scene up). */
     readonly sceneLot = computed(() => this.source()?.lot?.() ?? null);
 
-    /** Walk mode's tap on `cell` (or off the room): the attached room scene's pointerdown. Nothing without one. */
-    sceneTap(cell: Cell | null): void {
-        untracked(this.source)?.tap?.(cell);
+    /** Walk mode's tap at `at` (or off the room): the attached room scene stands a sitter up or walks there. Nothing without one. */
+    sceneTap(at: RoomTap | null): void {
+        untracked(this.source)?.tap?.(at);
+    }
+
+    /** Walk mode's held right button over floor point `point` (room tiles): the attached room scene faces it. */
+    sceneFace(point: Cell): void {
+        untracked(this.source)?.face?.(point);
     }
 
     /** The scene's facts, or null with no room scene up (the view draws the style default, nobody home). */

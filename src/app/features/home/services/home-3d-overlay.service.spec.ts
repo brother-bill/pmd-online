@@ -33,22 +33,29 @@ describe('Home3dOverlayService visit-owned yard facts', () => {
         expect(overlay.sceneFacts()?.yard?.supports).toEqual([]);
     });
 
-    it("hands walk mode's tap and its cell to the attached room scene, and to nothing once it goes (doc 77 §6, W2)", () => {
+    it("hands walk mode's tap and its face to the attached room scene, and to nothing once it goes (doc 77 §6, W2; owner 2026-11-21)", () => {
         TestBed.configureTestingModule({ providers: [Home3dOverlayService,
             { provide: HomeRendererPreferenceService, useValue: { setRenderer: vi.fn() } },
             closedEditor(),
         ] });
         const overlay = TestBed.inject(Home3dOverlayService);
-        expect(() => overlay.sceneTap({ x: 1, y: 1 })).not.toThrow();
+        const at = { cell: { x: 2, y: 3 }, point: { x: 2.5, y: 3.25 }, piece: null };
+        expect(() => overlay.sceneTap(at)).not.toThrow();
+        expect(() => overlay.sceneFace({ x: 1, y: 1 })).not.toThrow();
         const tap = vi.fn();
+        const face = vi.fn();
         const facts: Home3dSceneFacts = { style: 'house', residents: [] };
-        const detach = overlay.attachScene({ room: () => undefined, facts: () => facts, frame: () => null, tap });
-        overlay.sceneTap({ x: 2, y: 3 });
+        const detach = overlay.attachScene({ room: () => undefined, facts: () => facts, frame: () => null, tap, face });
+        overlay.sceneTap(at);
         overlay.sceneTap(null);
-        expect(tap.mock.calls).toEqual([[{ x: 2, y: 3 }], [null]]);
+        overlay.sceneFace({ x: 4.5, y: 1 });
+        expect(tap.mock.calls).toEqual([[at], [null]]);
+        expect(face.mock.calls).toEqual([[{ x: 4.5, y: 1 }]]);
         detach();
-        overlay.sceneTap({ x: 2, y: 3 });
+        overlay.sceneTap(at);
+        overlay.sceneFace({ x: 4.5, y: 1 });
         expect(tap).toHaveBeenCalledTimes(2);
+        expect(face).toHaveBeenCalledOnce();
     });
 });
 

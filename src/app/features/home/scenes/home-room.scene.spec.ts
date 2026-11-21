@@ -199,11 +199,16 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         expect(source.lot?.()).toEqual({ slot: 1, sold: true, holder: null });
         expect(subject.home3dWalk.enterRoom).toHaveBeenCalledOnce();
         expect(subject.editor.setHouseDoor).toHaveBeenCalledExactlyOnceWith(null, subject);
-        // Walk mode's taps reach the scene's own handler (doc 77 §6, W2).
-        const walkTap = vi.fn();
-        Object.assign(subject, { walkTap });
-        (source as { tap?(cell: { x: number; y: number } | null): void }).tap?.({ x: 2, y: 3 });
-        expect(walkTap).toHaveBeenCalledOnce();
+        // Walk mode's taps and its held right button reach the scene's own handlers (doc 77 §6, W2; owner 2026-11-21).
+        const roomWalkTap = vi.fn();
+        const walk3dFace = vi.fn();
+        Object.assign(subject, { roomWalkTap, walk3dFace, houseOrigin: { x: 0, y: 32 } });
+        const at = { cell: { x: 2, y: 3 }, point: { x: 2.5, y: 3.5 }, piece: null };
+        const walkSource = source as { tap?(tapped: typeof at): void; face?(point: { x: number; y: number }): void };
+        walkSource.tap?.(at);
+        expect(roomWalkTap).toHaveBeenCalledExactlyOnceWith(at);
+        walkSource.face?.({ x: 2, y: 1 });
+        expect(walk3dFace).toHaveBeenCalledExactlyOnceWith({ x: 32, y: 48 });
     });
 
     it("a slot lent a camp is walked in that camp's own 3D view, not the room's plain one (owner 2026-11-05)", async () => {

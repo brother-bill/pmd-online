@@ -327,8 +327,9 @@ describe('Home3dViewComponent mount notification', () => {
         editor.fixture.destroy();
     });
 
-    it("walk mode hands a tap's room cell to the scene (doc 77 §6, W2); a pinch, a drag and the editor hand nothing", async () => {
-        const pick = vi.spyOn(Home3dScene.prototype, 'pick').mockReturnValue({ x: 4, y: 2 });
+    it("walk mode hands what a tap landed on to the scene (doc 77 §6, W2; owner 2026-11-21); a pinch, a drag and the editor hand nothing", async () => {
+        const pick = vi.spyOn(Home3dScene.prototype, 'pick').mockReturnValue({ x: 4.25, y: 2.5 });
+        const pickPiece = vi.spyOn(Home3dScene.prototype, 'pickPiece').mockReturnValue({ cell: { x: 4, y: 2 }, instanceId: null });
         const { fixture } = view(true);
         await render(fixture);
         const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
@@ -341,9 +342,11 @@ describe('Home3dViewComponent mount notification', () => {
         // A click, and a one-finger tap.
         pointer('pointerdown', 1, 'mouse', 10);
         pointer('pointerup', 1, 'mouse', 10);
-        expect(pick).toHaveBeenLastCalledWith(expect.anything(), 10, 10);
-        expect(sceneTap).toHaveBeenCalledExactlyOnceWith({ x: 4, y: 2 });
+        expect(pick).toHaveBeenLastCalledWith(expect.anything(), 10, 10, 'free');
+        expect(pickPiece).toHaveBeenLastCalledWith(expect.anything(), 10, 10);
+        expect(sceneTap).toHaveBeenCalledExactlyOnceWith({ cell: { x: 4, y: 2 }, point: { x: 4.25, y: 2.5 }, piece: null });
         pick.mockReturnValueOnce(null);
+        pickPiece.mockReturnValueOnce(null);
         pointer('pointerdown', 2, 'touch', 30);
         pointer('pointerup', 2, 'touch', 30);
         // Off the room: still a tap (it stands a sitter up), with no cell.
@@ -361,6 +364,9 @@ describe('Home3dViewComponent mount notification', () => {
         pointer('pointerup', 5, 'touch', 100 + HOME_3D.input.tapSlopPx + 20);
         expect(sceneTap).toHaveBeenCalledTimes(2);
         fixture.destroy();
+        // The walk's stand-in picks go with it: the editor below picks as it always has.
+        pick.mockRestore();
+        pickPiece.mockRestore();
 
         // The editor's taps are the editor's.
         const editor = view(false);

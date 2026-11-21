@@ -1320,3 +1320,173 @@ test('walks the Canyon in 3D: the bridge\'s rails hold the walker on its deck, a
     // ── J again: the painted camp, Phaser awake.
     await campTo2dByKey(page, canvas);
 });
+
+/*
+ * Click to walk in 3D (owner 2026-11-21: "Using left/right mouse click in 3D
+ * mode should also move my character in 3D space"): real mouse clicks on the
+ * room's and the camp's walk canvases, each turned into a point by the
+ * view's own raycast and walked by the plot's `ClickWalk`, and a held right
+ * button turning the leader without a step. What a click MEANS (the ground
+ * under a heightfield, a piece or the door walked up to and used, a drag
+ * that is no click, the gates) is unit specs': `camp-3d-walk-pick.spec.ts`,
+ * `camp-3d-props.spec.ts`, `walk-3d-click.spec.ts`, `plot.scene.spec.ts`
+ * ("taps in 3D walk mode"), `camp-3d-input.spec.ts` and
+ * `home-3d-input.matrix.spec.ts`. This is the seam: the browser's own
+ * pointer events on a real WebGL canvas, through a real camera.
+ */
+
+/** Phaser frames a click walk may take before the wait gives up and says where the walker got to. */
+const CLICK_WALK_MAX_FRAMES = 600;
+
+/**
+ * A real left click at `client`, then the walker at rest: one in-page wait,
+ * bounded by Phaser frames, never a clock. Rest is the whole-pixel position
+ * holding for `BLOCKED_STILL_FRAMES` frames once it has moved past
+ * `movedPx` from where it stood (a walk that has not set off is not one that
+ * arrived). Returns where it rested.
+ */
+async function clickAndRest(page: Page, client: { x: number; y: number }, movedPx: number, label: string): Promise<{ x: number; y: number }> {
+    const from = await page.evaluate(() => {
+        delete (window as any).__clickWalk;
+        return (window as any).__pmdTestApi.playerPos() as { x: number; y: number } | null;
+    }) ?? await requirePlayerPos(page, label);
+    await page.mouse.click(client.x, client.y);
+    const handle = await page.waitForFunction(({ from, movedPx, still, max }) => {
+        const api = (window as any).__pmdTestApi;
+        const loop = api.phaserLoop();
+        const at = api.playerPos();
+        if (!loop || !at) return false;
+        const w = window as any;
+        const s = w.__clickWalk ??= { frame: loop.frame, frames: 0, still: 0, x: at.x, y: at.y };
+        if (loop.frame === s.frame) return false;
+        s.frames += loop.frame - s.frame;
+        s.frame = loop.frame;
+        if (at.x === s.x && at.y === s.y) s.still++;
+        else Object.assign(s, { x: at.x, y: at.y, still: 0 });
+        const moved = Math.hypot(at.x - from.x, at.y - from.y) >= movedPx;
+        return (moved && s.still >= still) || s.frames >= max ? { x: at.x, y: at.y, moved, frames: s.frames } : false;
+    }, { from, movedPx, still: BLOCKED_STILL_FRAMES, max: CLICK_WALK_MAX_FRAMES }, { polling: 'raf' });
+    const rested = (await handle.jsonValue()) as { x: number; y: number; moved: boolean; frames: number };
+    if (!rested.moved) throw new Error(`${label}: the click at ${client.x},${client.y} walked the leader nowhere in ${rested.frames} frames (still at ${rested.x},${rested.y})`);
+    return { x: rested.x, y: rested.y };
+}
+
+/**
+ * Hold the right button at `client` until the leader faces `facing`, and let
+ * go: the dungeon's held right button, on a 3D canvas. The caller checks the
+ * leader took no step.
+ */
+async function holdRightToFace(page: Page, client: { x: number; y: number }, facing: string): Promise<void> {
+    await page.mouse.move(client.x, client.y);
+    await page.mouse.down({ button: 'right' });
+    try {
+        await page.waitForFunction(want => (window as any).__pmdTestApi.playerFacing() === want, facing, { polling: 'raf', timeout: 15_000 });
+    } finally {
+        await page.mouse.up({ button: 'right' });
+    }
+}
+
+/** The view's camera as it last drew, settled: equal over two drawn frames (the follow has caught the walker up). */
+async function cameraSettled(page: Page, probe: 'home3d' | 'camp3d'): Promise<void> {
+    await page.evaluate(() => { delete (window as any).__cameraSettle; });
+    await page.waitForFunction(probe => {
+        const state = (window as any).__pmdTestApi[probe]?.state();
+        const camera = state?.camera;
+        if (!camera) return false;
+        const w = window as any;
+        const s = w.__cameraSettle ??= { frames: state.frames, camera, still: 0 };
+        if (state.frames === s.frames) return false;
+        const same = Math.hypot(camera.x - s.camera.x, camera.y - s.camera.y, camera.z - s.camera.z) < 1e-3;
+        Object.assign(s, { frames: state.frames, camera, still: same ? s.still + 1 : 0 });
+        return s.still >= 2;
+    }, probe, { polling: 'raf', timeout: 30_000 });
+}
+
+test('walks the 3D room by real mouse clicks, faces a held right button, and still walks by the arrow keys', async ({ game }) => {
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await standInTheCabin(page);
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    const host = page.locator('app-home-3d-walk-host');
+    await expect(host.locator('canvas')).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);
+    const { size, placed, editing } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        return { size: api.home3d.state().size, placed: api.home3d.state().placed, editing: api.homeEditor.state().open };
+    });
+    expect(editing).toBe(false);
+    expect(placed, 'an empty room: nothing stands between the clicks').toBe(0);
+    // The door is the bottom edge's middle (`roomDoor`); the leader stands on it.
+    const door = { x: Math.floor((size.w - 1) / 2), y: size.h - 1 };
+    const up = { x: door.x, y: door.y - 2 };
+    const left = { x: door.x - 2, y: door.y - 2 };
+    const cellOnScreen = async (cell: { x: number; y: number }) => {
+        await cameraSettled(page, 'home3d');
+        const at = await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.home3d.cellToClient(x, y), cell);
+        expect(at, `cell ${cell.x},${cell.y} on screen`).not.toBeNull();
+        return at as { x: number; y: number };
+    };
+
+    // ── A click two cells up the room: the leader walks there.
+    const from = await requirePlayerPos(page, 'the room door');
+    const first = await clickAndRest(page, await cellOnScreen(up), 24, 'click two cells up');
+    expect(first.y).toBeLessThan(from.y - 24);
+    expect(Math.abs(first.x - from.x)).toBeLessThanOrEqual(3);
+    // ── Two cells left of that, exactly: the click's floor point is where the walk ends.
+    const second = await clickAndRest(page, await cellOnScreen(left), 24, 'click two cells left');
+    expect(Math.abs(second.x - (first.x - 32))).toBeLessThanOrEqual(3);
+    expect(Math.abs(second.y - first.y)).toBeLessThanOrEqual(3);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.playerFacing())).toBe('left');
+
+    // ── The right button held over the cell it came from: the leader turns
+    // right and takes no step, and the canvas shows no menu.
+    await holdRightToFace(page, await cellOnScreen(up), 'right');
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.playerPos())).toEqual(second);
+
+    // ── The arrow keys still walk the leader in 3D after the clicks.
+    const stopped = await leanInto(page, 'ArrowUp', 'walk up to the back wall after the clicks');
+    expect(stopped.y).toBeLessThan(second.y);
+    expect(stopped.x).toBe(second.x);
+});
+
+test('walks the 3D camp by real mouse clicks and faces a held right button', async ({ game }) => {
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await openCamp3d(page);
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Forest Clearing in three dimensions/ });
+    // The walk runs on a paced camp (`CAMP_PACE_FPS`, the Forest journey's reason).
+    const { paced, door } = await page.evaluate(fps => {
+        const api = (window as any).__pmdTestApi;
+        return { paced: api.camp3d.pace(fps) as boolean, door: api.plotBase().door as { x: number; y: number } };
+    }, CAMP_PACE_FPS);
+    expect(paced).toBe(true);
+    // On the path below the door, clear of the porch and the campfire (two cells right, three down),
+    // and far enough down it that neither click lands in reach of a walk-up (the door, the campfire):
+    // a click there walks to the walk-up, not to the spot (measured 2026-11-21 at 16/48 and 40/72).
+    const near = { x: door.x, y: door.y + 56 };
+    const far = { x: door.x, y: door.y + 88 };
+    expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y), near)).toBe(true);
+    const groundOnScreen = async (point: { x: number; y: number }) => {
+        await cameraSettled(page, 'camp3d');
+        const at = await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.camp3d.plotToClient(x, y), point);
+        expect(at, `plot ${point.x},${point.y} on screen`).not.toBeNull();
+        return at as { x: number; y: number };
+    };
+
+    // ── A click two cells down the path: the leader walks onto that spot.
+    const down = await clickAndRest(page, await groundOnScreen(far), 16, 'click two cells down the path');
+    expect(Math.abs(down.x - far.x)).toBeLessThanOrEqual(3);
+    expect(Math.abs(down.y - far.y)).toBeLessThanOrEqual(3);
+    // ── And back up it.
+    const back = await clickAndRest(page, await groundOnScreen(near), 16, 'click back up the path');
+    expect(Math.abs(back.x - near.x)).toBeLessThanOrEqual(3);
+    expect(Math.abs(back.y - near.y)).toBeLessThanOrEqual(3);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.playerFacing())).toBe('up');
+
+    // ── The right button held down the path: the leader turns to face it, no step.
+    await holdRightToFace(page, await groundOnScreen(far), 'down');
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.playerPos())).toEqual(back);
+
+    await campTo2dByKey(page, canvas);
+});

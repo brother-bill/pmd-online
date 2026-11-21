@@ -203,10 +203,17 @@ export interface Camp3dPointer {
  *   (WCAG 2.5.7): one per command on a desktop, the turns alone on a touch
  *   device, where the deck's L and R are the pad's zoom triggers.
  * - **A tap** (doc 77 §6, W2): one finger, or a mouse or pen's primary
- *   button, pressed and let go within `tapSlopPx`, tells `onTap` — the 2D
- *   plot's own pointerdown, which stands a seated leader up. It never moves
- *   the leader (2D has no tap to walk). A second finger, a moved press or a
- *   cancelled one is no tap, so a pinch never stands anybody up.
+ *   button, pressed and let go within `tapSlopPx`, tells `onTap` where it
+ *   landed. The view hands it to the plot, which stands a seated leader up
+ *   or walks the leader there (owner 2026-11-21: "Using left/right mouse
+ *   click in 3D mode should also move my character"). A second finger, a
+ *   moved press or a cancelled one is no tap, so a pinch or a drag never
+ *   sends anybody anywhere.
+ * - **The right button** (walking): a mouse or pen's secondary press, and
+ *   each move while it is held, tells `onFace`, and the plot turns the
+ *   leader to the pointer without a step (the dungeon's rule). It is never
+ *   a tap, and the canvas keeps the browser's menu shut
+ *   (`bindCamp3dInput`).
  * - **The editor over the yard** (doc 77 §2.3): given `intents`, the same
  *   pointer matrix as the room's (`Home3dPointerGestures`, shared with
  *   `Home3dControls`) carries the editor's pointer instead of the walk's
@@ -232,21 +239,25 @@ export class Camp3dControls {
     /**
      * @param onPinch told each time a two-finger pinch zooms the camera
      *   (the view's pinch hint fades on the first).
-     * @param onTap told when a one-finger tap or a primary click ends,
-     *   while no `intents` are given (the walk).
+     * @param onTap told where (client px) a one-finger tap or a primary
+     *   click ended, while no `intents` are given (the walk).
      * @param intents the editor's pointer over the yard; given, a pointer
-     *   means what it means in the room's editor, and `onTap` is never told.
+     *   means what it means in the room's editor, and neither `onTap` nor
+     *   `onFace` is ever told.
+     * @param onFace told where (client px) a mouse or pen's right button
+     *   went down, and each point it moves to while held, walking.
      */
     constructor(
         private readonly camera: Camp3dCameraTarget,
         private readonly routes: Camp3dCameraRoutes,
         private readonly onPinch: () => void = () => undefined,
-        onTap: () => void = () => undefined,
+        onTap: (clientX: number, clientY: number) => void = () => undefined,
         intents?: Home3dPointerIntents,
+        onFace: (clientX: number, clientY: number) => void = () => undefined,
     ) {
         this.editing = intents !== undefined;
         this.gestures = new Home3dPointerGestures(
-            intents ?? { hover: () => undefined, tap: () => onTap() },
+            intents ?? { hover: () => undefined, tap: (x, y) => onTap(x, y), face: (x, y) => onFace(x, y) },
             {
                 // No slide: the camp turns by stops, never by a drag.
                 slide: () => undefined,
@@ -423,7 +434,8 @@ export function camp3dEditorKeyGate(
 
 /**
  * Forward a canvas's pointers and the window's keys to `Camp3dControls`;
- * returns the unbind. Keys are heard on the window's capture phase, as the
+ * returns the unbind. The canvas's context menu stays shut: the right
+ * button faces the leader. Keys are heard on the window's capture phase, as the
  * room's are, so a camera key is stopped before Phaser's keyboard sees it —
  * and only after `gate` has said it is not the plot's (or, editing, the
  * editor's: `camp3dEditorKeyGate`). Carrying the editor's pointer, the
@@ -445,6 +457,8 @@ export function bindCamp3dInput(canvas: HTMLCanvasElement, controls: Camp3dContr
     const up = (event: PointerEvent): void => controls.pointerUp(event);
     const cancel = (event: PointerEvent): void => controls.pointerCancel(event);
     const leave = (event: PointerEvent): void => controls.pointerLeave(event);
+    // The held right button faces the leader; its menu would cover the camp mid-hold.
+    const menu = (event: Event): void => event.preventDefault();
     const wheel = (event: WheelEvent): void => {
         event.preventDefault();
         const scale = event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? canvas.clientHeight || 1 : 1;
@@ -465,6 +479,7 @@ export function bindCamp3dInput(canvas: HTMLCanvasElement, controls: Camp3dContr
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', cancel);
     canvas.addEventListener('pointerleave', leave);
+    canvas.addEventListener('contextmenu', menu);
     canvas.addEventListener('wheel', wheel, { passive: false });
     win.addEventListener('keydown', keydown, true);
     win.addEventListener('keyup', keyup, true);
@@ -475,6 +490,7 @@ export function bindCamp3dInput(canvas: HTMLCanvasElement, controls: Camp3dContr
         canvas.removeEventListener('pointerup', up);
         canvas.removeEventListener('pointercancel', cancel);
         canvas.removeEventListener('pointerleave', leave);
+        canvas.removeEventListener('contextmenu', menu);
         canvas.removeEventListener('wheel', wheel);
         win.removeEventListener('keydown', keydown, true);
         win.removeEventListener('keyup', keyup, true);

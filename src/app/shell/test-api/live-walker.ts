@@ -2,6 +2,8 @@
 export interface SceneWalker {
     inputLocked?: boolean;
     sprite?: { x: number; y: number; isDestroyed?: boolean };
+    /** The way the walker faces (`HubWorldPlayer.direction`). */
+    readonly direction?: string;
 }
 
 /**

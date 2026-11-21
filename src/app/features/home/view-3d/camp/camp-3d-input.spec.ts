@@ -275,9 +275,67 @@ describe('Camp3dControls (ticket #3303, B3D-10)', () => {
             function tapRig() {
                 const camera = new StageSetCamera({ reducedMotion: true });
                 const onTap = vi.fn();
-                const controls = new Camp3dControls(camera, camp3dCameraRoutes(bindingsOf()), () => undefined, onTap);
-                return { camera, controls, onTap };
+                const onFace = vi.fn();
+                const controls = new Camp3dControls(camera, camp3dCameraRoutes(bindingsOf()), () => undefined, onTap, undefined, onFace);
+                return { camera, controls, onTap, onFace };
             }
+
+            it('tells the walk where the tap landed, client px, so the plot can walk there (owner 2026-11-21)', () => {
+                const { controls, onTap } = tapRig();
+                controls.pointerDown({ pointerId: 1, pointerType: 'mouse', clientX: 40, clientY: 60, button: 0 });
+                controls.pointerUp({ pointerId: 1, clientX: 41, clientY: 59 });
+                controls.pointerDown({ pointerId: 2, pointerType: 'touch', clientX: 200, clientY: 120 });
+                controls.pointerUp({ pointerId: 2, clientX: 200, clientY: 120 });
+                expect(onTap.mock.calls).toEqual([[41, 59], [200, 120]]);
+            });
+
+            it('a left drag is the camera\'s, never a walk: a press that ends past the slop is no tap, nor one that strayed and came back', () => {
+                const { camera, controls, onTap } = tapRig();
+                const from = { ...camera.goal };
+                controls.pointerDown({ pointerId: 1, pointerType: 'mouse', clientX: 100, clientY: 100, button: 0, buttons: 1 });
+                controls.pointerMove({ pointerId: 1, pointerType: 'mouse', clientX: 130, clientY: 100, buttons: 1 });
+                controls.pointerUp({ pointerId: 1, clientX: 130, clientY: 100 });
+                controls.pointerDown({ pointerId: 2, pointerType: 'mouse', clientX: 100, clientY: 100, button: 0, buttons: 1 });
+                controls.pointerMove({ pointerId: 2, pointerType: 'mouse', clientX: 101 + SLOP, clientY: 100, buttons: 1 });
+                controls.pointerMove({ pointerId: 2, pointerType: 'mouse', clientX: 100, clientY: 100, buttons: 1 });
+                controls.pointerUp({ pointerId: 2, clientX: 100, clientY: 100 });
+                expect(onTap).not.toHaveBeenCalled();
+                // A drag inside the slop is still a click.
+                controls.pointerDown({ pointerId: 3, pointerType: 'mouse', clientX: 100, clientY: 100, button: 0, buttons: 1 });
+                controls.pointerMove({ pointerId: 3, pointerType: 'mouse', clientX: 100 + SLOP, clientY: 100, buttons: 1 });
+                controls.pointerUp({ pointerId: 3, clientX: 100 + SLOP, clientY: 100 });
+                expect(onTap).toHaveBeenCalledOnce();
+                expect(camera.goal).toEqual(from);
+            });
+
+            it('the held right button faces: its press and every move while held, never a tap, never the camera', () => {
+                const { camera, controls, onTap, onFace } = tapRig();
+                const from = { ...camera.goal };
+                controls.pointerDown({ pointerId: 1, pointerType: 'mouse', clientX: 50, clientY: 50, button: 2, buttons: 2 });
+                controls.pointerMove({ pointerId: 1, pointerType: 'mouse', clientX: 80, clientY: 40, buttons: 2 });
+                controls.pointerUp({ pointerId: 1, clientX: 80, clientY: 40 });
+                expect(onFace.mock.calls).toEqual([[50, 50], [80, 40]]);
+                expect(onTap).not.toHaveBeenCalled();
+                expect(camera.goal).toEqual(from);
+                // Once let go, the mouse moving faces nothing; a touch never faces.
+                controls.pointerMove({ pointerId: 1, pointerType: 'mouse', clientX: 90, clientY: 40, buttons: 0 });
+                controls.pointerDown({ pointerId: 2, pointerType: 'touch', clientX: 10, clientY: 10, button: 2 });
+                controls.pointerUp({ pointerId: 2, clientX: 10, clientY: 10 });
+                expect(onFace).toHaveBeenCalledTimes(2);
+            });
+
+            it('the canvas keeps the browser\'s menu shut, so the right button can be held', () => {
+                const { controls } = tapRig();
+                const canvas = document.createElement('canvas');
+                const unbind = bindCamp3dInput(canvas, controls, () => true);
+                const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+                canvas.dispatchEvent(menu);
+                expect(menu.defaultPrevented).toBe(true);
+                unbind();
+                const after = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+                canvas.dispatchEvent(after);
+                expect(after.defaultPrevented).toBe(false);
+            });
 
             it('one finger pressed and let go in one spot is a tap, and moves no camera', () => {
                 const { camera, controls, onTap } = tapRig();

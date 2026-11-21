@@ -65,6 +65,16 @@ export function lotCampFacts(camp: LotCamp, room: RoomLayout, house: Omit<Home3d
     };
 }
 
+/**
+ * A camp point back in the room scene's world: `lotCampFrame`'s shift
+ * undone, so a click on the lot's camp walks the room scene's walker
+ * (owner 2026-11-21).
+ */
+export function lotCampToRoom(point: PlotPoint, camp: Pick<LotCamp, 'door'>, room: Pick<RoomLayout, 'w' | 'h'>): PlotPoint {
+    const origin = lotCampOrigin(camp, room);
+    return { x: point.x - origin.x + ROOM_ORIGIN.x, y: point.y - origin.y + ROOM_ORIGIN.y };
+}
+
 /** A room-scene point on the camp. */
 function shift<T extends PlotPoint>(point: T, dx: number, dy: number): T {
     return { ...point, x: point.x + dx, y: point.y + dy };

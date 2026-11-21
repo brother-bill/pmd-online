@@ -15,6 +15,7 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import {
     DEFAULT_INPUT_BINDINGS,
     HOME_3D_CAMERA_ACTIONS,
@@ -1037,15 +1038,47 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             }).compileComponents();
             const bindings = TestBed.inject(InputBindingsService);
             const camera = new Home3dStageCamera({ reducedMotion: true });
+            const tap = vi.fn();
+            const face = vi.fn();
             const controls = new Home3dControls(
                 home3dCameraTarget(camera, () => WORLD_PER_PX),
-                { hover: () => undefined, tap: () => undefined },
+                { hover: () => undefined, tap, face },
                 home3dCameraRoutes(bindings),
                 { walk: true },
             );
             const pose = () => ({ ...camera.goal, x: camera.followX });
-            return { camera, controls, pose, start: pose() };
+            return { camera, controls, pose, start: pose(), tap, face };
         }
+
+        it('a click or a tap walks (owner 2026-11-21): it tells the view where it landed; a drag, even back into the slop, does not', async () => {
+            const ui = await walk();
+            const slop = HOME_3D.input.tapSlopPx;
+            const click = { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientX: 40, clientY: 50 };
+            ui.controls.pointerDown(click);
+            ui.controls.pointerUp(click);
+            const finger = { pointerId: 2, pointerType: 'touch', button: 0, buttons: 1, clientX: 70, clientY: 80 };
+            ui.controls.pointerDown(finger);
+            ui.controls.pointerUp(finger);
+            expect(ui.tap.mock.calls).toEqual([[40, 50], [70, 80]]);
+            // A press that strayed past the slop is a drag, wherever it is let go.
+            ui.controls.pointerDown(click);
+            ui.controls.pointerMove({ ...click, clientX: 41 + slop });
+            ui.controls.pointerMove(click);
+            ui.controls.pointerUp(click);
+            expect(ui.tap).toHaveBeenCalledTimes(2);
+            expect(ui.pose()).toEqual(ui.start);
+        });
+
+        it('the held right button faces the pointer, as in the dungeon: no tap, no camera move', async () => {
+            const ui = await walk();
+            const mouse = { pointerId: 1, pointerType: 'mouse', button: 2, buttons: 2, clientX: 20, clientY: 20 };
+            ui.controls.pointerDown(mouse);
+            ui.controls.pointerMove({ ...mouse, clientX: 90 });
+            ui.controls.pointerUp({ ...mouse, clientX: 90 });
+            expect(ui.face.mock.calls).toEqual([[20, 20], [90, 20]]);
+            expect(ui.tap).not.toHaveBeenCalled();
+            expect(ui.pose()).toEqual(ui.start);
+        });
 
         it('Z and X are not the camera\'s, and no stick or drag turns or slides it', async () => {
             const ui = await walk();
