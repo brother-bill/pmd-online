@@ -4,6 +4,8 @@ import { StoryDevStateService } from '../../core/services/dev-state/story-dev-st
 import { StoryDevService } from '../../features/dev-tools/services/story-dev/story-dev.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import { liveWalker, type SceneWalker } from './live-walker';
+import { readDungeonTileClientPoint, type DungeonPointerScene } from './dungeon-pointer-hooks';
+import type { Direction8 } from '../../shared/types/grid';
 import type { WaterProposalOptions } from '../../features/town/scenes/district/ambience/authoring/water-proposal';
 import type { BaseScene } from '../../core/scenes/base/base.scene';
 import { Injectable, Injector, inject, isDevMode } from '@angular/core';
@@ -735,6 +737,16 @@ export class TestApiService implements TestApiHookSink {
             }));
     }
 
+    /** The live dungeon scene's leader (`DungeonScene.player`), or null off a dungeon floor. */
+    private liveDungeonLeader(): { readonly direction: Direction8 } | null {
+        const scene = this.scenes.getCurrentScene() as unknown as
+            | { scene?: { key?: string }; player?: { direction: Direction8; sprite?: { isDestroyed?: boolean } } }
+            | undefined;
+        if (scene?.scene?.key !== Scenes.Dungeon) return null;
+        const player = scene.player;
+        return player && !player.sprite?.isDestroyed ? player : null;
+    }
+
     private cameraSample(): CameraSample | null {
         const scene = this.scenes.getCurrentScene() as unknown as {
             cameras?: {
@@ -931,6 +943,12 @@ export class TestApiService implements TestApiHookSink {
                     .slice(-10)
                     .map(m => translateLine(m, (k, p) => String(this.trans.instant(k, p)))),
                 player: this.store.playerEntity() ?? null,
+                // The way the leader's sprite faces RIGHT NOW. `player.direction`
+                // is the store's snapshot, synced at turn boundaries, so a
+                // face-in-place turn (Z / C / R, or the right mouse button
+                // held, #4540) spends no turn and leaves it behind; this reads
+                // `DungeonPlayer.direction`. Null off a dungeon floor.
+                leaderFacing: this.liveDungeonLeader()?.direction ?? null,
                 allies: this.store
                     .entities()
                     .filter(e => e.isAlly && !e.isPlayer)
@@ -1019,6 +1037,21 @@ export class TestApiService implements TestApiHookSink {
              */
             tileAt: (x: number, y: number) =>
                 this.turnEngine?.describeTile({ x, y }) ?? null,
+            /**
+             * Client px of tile (x, y)'s centre through the live dungeon
+             * camera and the canvas's box: where a real `page.mouse` press
+             * lands on that tile (#4540, `dungeon-click-walk.spec.ts`). Also
+             * says whether the tile is explored (a click walk crosses only
+             * those) and whether the canvas is topmost there (a HUD panel
+             * would take the press). Null off a dungeon floor, off the grid,
+             * or outside the camera's view. Maths: `dungeon-pointer-hooks.ts`.
+             */
+            dungeonTileClientPoint: (x: number, y: number) => {
+                const scene = this.scenes.getCurrentScene();
+                if (scene?.scene.key !== Scenes.Dungeon || !this.turnEngine?.describeTile({ x, y })) return null;
+                const explored = this.store.exploredTiles().includes(`${x},${y}`);
+                return readDungeonTileClientPoint(scene as unknown as DungeonPointerScene, { x, y }, explored);
+            },
             /** Same, for wherever the leader is standing right now. */
             tileUnderPlayer: () => {
                 const player = this.store.playerEntity();
