@@ -29,6 +29,7 @@ import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 import type { InputDevice } from '../../../core/services/input/input-device.service';
 import { Scenes } from '../../../shared/enums/scenes';
+import { TutorialSkipTerminal } from '../../story/services/tutorial-skip-controls.service';
 
 // Exercise scene branches with real generation/state/coach; Phaser rendering
 // and CDN sprite loading are the seams replaced by these stand-ins.
@@ -1010,5 +1011,179 @@ describe('tutorial memory room framing and formation', () => {
         Object.assign(scene, { secretRoom: undefined });
         call(scene, 'frameDetourRoom');
         expect(camera.useBounds).toBe(false);
+    });
+});
+
+describe('tutorial coach tips, staged before the box (act1.tutorial)', () => {
+    /**
+     * A fake floor stage (`FloorStage`) that writes what it is asked to do
+     * into one ordered log, beside the dialog's own "box" and "closed".
+     */
+    async function staged(opts: { partner?: boolean; reducedMotion?: boolean; stuck?: boolean } = {}) {
+        const h = fixture();
+        await call(h.scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        const events: string[] = [];
+        const body = (name: string, at: { x: number; y: number }) => ({
+            target: () => at, facing: () => 'down' as const,
+            face: (direction: string) => events.push(`face:${name}:${direction}`),
+            walkTo: vi.fn(async () => undefined), playOnce: vi.fn(async () => undefined),
+            preloadAnimations: vi.fn(async () => undefined),
+        });
+        const leaderAt = { x: 400, y: 300 };
+        const camera = {
+            followOffset: { x: 0, y: 40 },
+            stopFollow: () => events.push('stopFollow'),
+            centerOn: (x: number, y: number) => events.push(`centerOn:${x},${y}`),
+            shake: vi.fn(),
+        };
+        const never = () => new Promise<void>(() => undefined);
+        const stage = {
+            hero: () => body('hero', leaderAt),
+            partner: () => (opts.partner === false ? null : body('partner', { x: 376, y: 300 })),
+            enemy: () => null,
+            director: {
+                wait: vi.fn(async () => undefined), flashWhite: vi.fn(async () => undefined),
+                emote: vi.fn((_at: unknown, glyph: string) => { events.push(`emote:${glyph}`); return opts.stuck ? never() : Promise.resolve(); }),
+                panTo: vi.fn((point: { x: number; y: number }) => { events.push(`pan:${point.x},${point.y}`); return opts.stuck ? never() : Promise.resolve(); }),
+            },
+            camera: () => camera,
+            reducedMotion: () => !!opts.reducedMotion,
+            reframe: () => events.push('reframe'),
+            sfx: vi.fn(),
+        };
+        const closed = new Subject<undefined>();
+        const dialog = (h.scene as unknown as { dialogService: { open: ReturnType<typeof vi.fn> } }).dialogService;
+        dialog.open.mockImplementation(() => {
+            events.push('box');
+            return { closed, close: vi.fn(() => { closed.next(undefined); closed.complete(); }) };
+        });
+        Object.assign(h.scene, {
+            floorEncounterStage: () => stage,
+            player: { sprite: { active: true, ...leaderAt } },
+            cameras: { main: camera },
+            trans: { instant: (key: string) => key },
+            journal: { openJournal: vi.fn(async () => undefined) },
+        });
+        // The first tip is the leader's (turns); spend it with an instant box, then the journal's is next.
+        dialog.open.mockImplementationOnce(() => {
+            events.push('box');
+            return { closed: of(undefined), close: vi.fn() };
+        });
+        await call(h.scene, 'pollTutorialCoach');
+        const stairs = h.state.getStairLocations()[0];
+        const stairsAt = { x: tileToWorld(stairs.x), y: tileToWorld(stairs.y) };
+        return { ...h, events, closed, dialog, stage, stairsAt, leaderAt, firstEvents: events.splice(0) };
+    }
+
+    const closeBox = (closed: Subject<undefined>) => { closed.next(undefined); closed.complete(); };
+
+    it('turns the Partner to the leader before a leader tip, with no pan and no glyph for turns', async () => {
+        const { firstEvents, scene } = await staged();
+        expect(scene.tutorialState().firedTips).toEqual(['turns']);
+        // The Partner stands left of the leader, so it turns right; the camera is on the leader already.
+        expect(firstEvents).toEqual(['face:partner:right', 'box']);
+    });
+
+    it('faces, gives its glyph and pans to the subject before the box, and brings the camera back after it', async () => {
+        const { scene, events, closed, nextTurn, stairsAt, leaderAt } = await staged();
+        nextTurn();
+        const speaking = call(scene, 'pollTutorialCoach');
+        await vi.waitFor(() => expect(events).toContain('box'));
+        const facedPartner = events[0];
+        expect(facedPartner).toMatch(/^face:partner:/);
+        // Glyph and pan play together, both before the box; nothing comes back while it is up.
+        expect(events.slice(1)).toEqual(['emote:?', `pan:${stairsAt.x},${stairsAt.y}`, 'box']);
+        expect(call(scene, 'isDungeonInputCaptured')).toBe(true);
+        closeBox(closed);
+        await speaking;
+        // Back onto the leader as the follow frames it (less the follow offset), then the follow itself.
+        expect(events.slice(4)).toEqual([`pan:${leaderAt.x},${leaderAt.y - 40}`, 'reframe']);
+        expect(call(scene, 'isDungeonInputCaptured')).toBe(false);
+        expect(scene.tutorialState().firedTips).toEqual(['turns', 'journal']);
+    });
+
+    it('points a pickup tip at the tile the item was picked up on', async () => {
+        const { scene, events, closed, nextTurn, handlers } = await staged();
+        call(scene, 'setupEventHandlers');
+        handlers.get(AppEvents.ITEM_PICKED_UP)![0]({ x: 3, y: 4, itemKey: 'apple_red', count: 1 });
+        // The belly tip outranks the journal's, which waits behind it.
+        nextTurn();
+        const speaking = call(scene, 'pollTutorialCoach');
+        await vi.waitFor(() => expect(events).toContain('box'));
+        expect(scene.tutorialState().firedTips).toEqual(['turns', 'belly']);
+        expect(events.slice(1, 3)).toEqual(['emote:…', `pan:${tileToWorld(3)},${tileToWorld(4)}`]);
+        closeBox(closed);
+        await speaking;
+    });
+
+    it('cuts instead of panning under Reduce motion, both ways', async () => {
+        const { scene, events, closed, nextTurn, stage, stairsAt } = await staged({ reducedMotion: true });
+        nextTurn();
+        const speaking = call(scene, 'pollTutorialCoach');
+        await vi.waitFor(() => expect(events).toContain('box'));
+        expect(events.slice(1)).toEqual(['emote:?', 'stopFollow', `centerOn:${stairsAt.x},${stairsAt.y}`, 'box']);
+        closeBox(closed);
+        await speaking;
+        expect(events.at(-1)).toBe('reframe');
+        expect(stage.director.panTo).not.toHaveBeenCalled();
+    });
+
+    it('stages nothing without a Partner ally (a party run): the tip is the bare box it always was', async () => {
+        const { scene, events, closed, nextTurn, firstEvents, dialog } = await staged({ partner: false });
+        expect(firstEvents).toEqual(['box']);
+        nextTurn();
+        const speaking = call(scene, 'pollTutorialCoach');
+        await vi.waitFor(() => expect(events).toContain('box'));
+        closeBox(closed);
+        await speaking;
+        expect(events).toEqual(['box']);
+        expect(dialog.open.mock.calls.at(-1)![1].data.lines[0].key).toBe(TUTORIAL_TIPS.journal);
+        expect(scene.tutorialState().firedTips).toEqual(['turns', 'journal']);
+    });
+
+    it('stages nothing while a skip is pending or taken', async () => {
+        const { scene, events, closed, nextTurn } = await staged();
+        const terminal = new TutorialSkipTerminal();
+        expect(terminal.claimSkip()).toBe(true);
+        Object.assign(scene, { tutorialTerminal: terminal });
+        nextTurn();
+        const speaking = call(scene, 'pollTutorialCoach');
+        await vi.waitFor(() => expect(events).toContain('box'));
+        expect(events).toEqual(['box']);
+        closeBox(closed);
+        await speaking;
+        expect(events).toEqual(['box']);
+    });
+
+    it('a skip taken during the box brings nothing back: the retired visit leaves the camera to the next one', async () => {
+        const { scene, events, nextTurn } = await staged();
+        nextTurn();
+        const speaking = call(scene, 'pollTutorialCoach');
+        await vi.waitFor(() => expect(events).toContain('box'));
+        const before = events.length;
+        // The skip's retire: the coach is cleared, which aborts the visit and closes its box.
+        call(scene, 'clearTutorialCoach');
+        await speaking;
+        expect(events.slice(before)).toEqual([]);
+    });
+
+    it('a starved loop never holds the input: each beat gives up at cutsceneBeatDeadlineMs', async () => {
+        vi.useFakeTimers();
+        try {
+            const { scene, events, closed, nextTurn } = await staged({ stuck: true });
+            nextTurn();
+            const speaking = call(scene, 'pollTutorialCoach');
+            await vi.advanceTimersByTimeAsync(BALANCE.cutsceneBeatDeadlineMs - 1);
+            expect(events).not.toContain('box');
+            await vi.advanceTimersByTimeAsync(1);
+            expect(events.at(-1)).toBe('box');
+            closeBox(closed);
+            await vi.advanceTimersByTimeAsync(BALANCE.cutsceneBeatDeadlineMs);
+            await speaking;
+            expect(events.at(-1)).toBe('reframe');
+            expect(call(scene, 'isDungeonInputCaptured')).toBe(false);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

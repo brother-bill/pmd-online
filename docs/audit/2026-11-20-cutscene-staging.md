@@ -64,7 +64,8 @@ with `src/`.
 
 ## The count
 
-Today, at `5ce282ae9` (reconciled 2026-11-21):
+Today, at `5ce282ae9` (reconciled 2026-11-21), with the tutorial coach's
+tips staged after it (row 7, the same day):
 
 | area | scenes | `dialogue-only` | `tint-only` | `backdrop` | `light` | `staged` |
 |---|---|---|---|---|---|---|
@@ -72,9 +73,9 @@ Today, at `5ce282ae9` (reconciled 2026-11-21):
 | the districts | 10 | 0 | 0 | 2 | 3 | 5 |
 | home | 2 | 0 | 0 | 0 | 0 | 2 |
 | the beach | 3 | 0 | 0 | 0 | 1 | 2 |
-| dungeons, bespoke | 13 | 4 | 0 | 0 | 6 | 3 |
+| dungeons, bespoke | 13 | 3 | 0 | 0 | 7 | 3 |
 | Keeper scenes on a story beat | 44 | 5 | 0 | 0 | 34 | 5 |
-| **total** | **120** | **15** | **2** | **17** | **49** | **37** |
+| **total** | **120** | **14** | **2** | **17** | **50** | **37** |
 
 What moved: the square's three `dialogue-only` scenes (the walk to the gate,
 Two seats, the worst oath) and four `tint-only` ones (Charizard goes, the old
@@ -105,8 +106,8 @@ The 120 are every catalog scene a player meets on a story beat:
 - **Inside Pecharunt's row.** `act4.unbinding` and `act4.farewell` are catalog
   entries played inside Pecharunt's scene, so they are counted in its 81 lines.
 
-Seventeen scenes are `dialogue-only` or `tint-only` today (twenty-seven at the
-audit). Twelve of them are the town and dungeon scenes still unstaged in the
+Sixteen scenes are `dialogue-only` or `tint-only` today (twenty-seven at the
+audit). Eleven of them are the town and dungeon scenes still unstaged in the
 ranked list below. The other five are Keeper specs that `floor-encounter.ts`
 plays (the three mochi-bound, the mouth, the Lost and Found), and they are
 covered with the Keeper family.
@@ -119,9 +120,11 @@ most.
 
 The list is the audit's, kept as it was ranked. Since then rows 1 to 6 and 8 to
 12 have been staged (CS-1 to CS-10, reconciled 2026-11-21). Their verdict
-column shows the old verdict struck through and today's after it. Of the
-original top twelve, only `act3.long-walk` (row 4) and the tutorial coach (row
-7) are still unstaged.
+column shows the old verdict struck through and today's after it. The tutorial
+coach (row 7) was staged after that reconciliation, on the same day: before
+each tip the Partner turns to what the tip is about, gives a glyph and the
+camera looks there and back (`light`). Of the original top twelve, only
+`act3.long-walk` (row 4) is still unstaged.
 
 - **The top three are town-wide crowd scenes** where almost nobody who speaks
   is on the map:
@@ -143,7 +146,7 @@ original top twelve, only `act3.long-walk` (row 4) and the tutorial coach (row
 | 4 | `act3.long-walk` | The Long Walk | square | main (key) | 15 | 5 | `tint-only` | next |
 | 5 | `act3.charizard-goes` | Charizard goes | square | main (key) | 15 | 3 | ~~`tint-only`~~ `staged` | CS-2, done (#1612, #1622) |
 | 6 | `act4.two-seats` | Two seats | square | main (key) | 13 | 4 | ~~`dialogue-only`~~ `staged` | CS-3, done (#1616) |
-| 7 | `act1.tutorial` | Tiny Woods: the Partner coaches | dungeon | main | 11 | 1 | `dialogue-only` | — |
+| 7 | `act1.tutorial` | Tiny Woods: the Partner coaches | dungeon | main | 11 | 1 | ~~`dialogue-only`~~ `light` | staged 2026-11-21 (`tutorial-tip-staging.ts`) |
 | 8 | `act2.old-well` | The old well | square | main (key) | 11 | 1 | ~~`tint-only`~~ `staged` | CS-4, done (#1614) |
 | 9 | `act3.worst-oath` | The worst oath | square | main (trimmable) | 11 | 5 | ~~`dialogue-only`~~ `staged` | CS-5, done (#1627) |
 | 10 | `act3.grief-talk` | The grief talk | square | main (key) | 11 | 2 | ~~`tint-only`~~ `staged` | CS-6, done (#1612) |
@@ -267,7 +270,7 @@ These are not in the count, but they play close to it:
 
 | beat id | `file:function` | what it is for | where, when | story | lines | speakers | staging used | talks off stage | verdict | filed |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `act1.tutorial` | `dungeon/lib/tutorial/tutorial-coach.ts (shown by dungeon.scene.ts)` | One Partner tip the first time each tutorial moment comes up. | Tiny Woods tutorial run, at most one tip a turn | main | 11 | 1 | none; the journal tip can open the journal | none (the Partner is the tutorial ally) | `dialogue-only` | — |
+| `act1.tutorial` | `dungeon/lib/tutorial/tutorial-coach.ts (shown by dungeon.scene.ts)` | One Partner tip the first time each tutorial moment comes up. | Tiny Woods tutorial run, at most one tip a turn | main | 11 | 1 | before each box the Partner turns to the tip's subject and gives its glyph while the camera pans there; it pans back after (`tutorial-tip-staging.ts`, 2026-11-21); the journal tip can open the journal | none (the Partner is the tutorial ally) | ~~`dialogue-only`~~ `light` | — |
 | `act1.tutorial` | `dungeon/scenes/tutorial-memory-room.ts:TutorialMemoryRoom.update` | The child found in a gray circle on the last tutorial floor. | Tutorial last floor, the leader steps on the approach tile | main | 7 | 3 | spawns the child (Smeargle) walking a one-tile loop; it stops and faces the team; gray wash 0.55 while inside, healed over 2s on the last line | none (the parent is not there and does not speak) | `staged` | — |
 | `act1.bidoof` | `dungeon/scenes/boss-cutscene.ts:playBossIntro / playBossOutro (BIDOOF_FIRST)` | The first guardian; the bidoof-savings choice. | Tiny Woods boss floor, first win | main | 20 | 2 | the guardian template (walk-in, flash, Bidoof placed, roar, stripes; outro chest and the hero's walk to it) plus a "…" and a flash on "refuse" | none | `light` | — |
 | (frosty-forest boss) | `dungeon/scenes/articuno-encounter.ts:playArticunoIntro` | Articuno leads the team on, no fight; the route line. | Frosty Forest boss floor, first visit | main | 9 | 3 | walk-in; Articuno placed; "!"; Articuno walks to the top edge with the camera and the party following; "♪"; flash; stripes; floor passed | none | `staged` | — |
@@ -762,8 +765,9 @@ this tree: 62 tests, all green.
 - **The text was not cut** in any of the brief's five scenes; each PR says
   "no text changes". A2-4b is the one whose boxes changed (#1605).
 - **Still unstaged from the old top twelve:** `act3.long-walk` (`tint-only`,
-  on the Next list: it wants a Skyreach-stair painting) and the tutorial coach
-  (`dialogue-only`, the Partner is on stage as an ally).
+  on the Next list: it wants a Skyreach-stair painting). The tutorial coach,
+  `dialogue-only` here, was staged right after this reconciliation (`light`,
+  `tutorial-tip-staging.ts`).
 
 ## Figures re-verified against the planning run
 

@@ -11,7 +11,9 @@ import {
     tutorialFloorProperties,
     type TutorialFloorPlan,
 } from '../lib/tutorial/tutorial-floor';
-import { TutorialCoach, tutorialTipLine } from '../lib/tutorial/tutorial-coach';
+import { TutorialCoach, tipFocus, tutorialTipLine } from '../lib/tutorial/tutorial-coach';
+import type { TipFocus, TutorialSnapshot } from '../lib/tutorial/tutorial-coach';
+import { spotBody, TutorialTipStaging } from './tutorial-tip-staging';
 import { DANGER_RANGE_TILES } from '../../multiplayer/lib/floor-state';
 import { partyStrikeSeed } from '../lib/turn-system/party-strike-resolver';
 import { combatSheetOf } from '../lib/turn-system/combat-sheet';
@@ -4758,7 +4760,10 @@ export class DungeonScene extends BaseScene {
         // Dungeon mechanic events
         this.onBus(AppEvents.ITEM_PICKED_UP, data => {
             this.itemManager?.removeItem(data.x, data.y);
-            this.tutorialCoach?.pickedUp(data.itemKey);
+            if (this.tutorialCoach) {
+                this.tutorialPickupAt[data.itemKey] = { x: data.x, y: data.y };
+                this.tutorialCoach.pickedUp(data.itemKey);
+            }
             // At the step, not at the host's verdict: a pickup that waited a
             // round trip would not feel like one. A lost race is rare and
             // its rollback says so in the log.
@@ -6109,6 +6114,8 @@ export class DungeonScene extends BaseScene {
     private tutorialCoach: TutorialCoach | null = null;
     private tutorialObservedTurn: number | null = null;
     private tutorialSpeaking = false;
+    /** Where each item key was last picked up on this tutorial floor: a pickup tip's subject. */
+    private tutorialPickupAt: Record<string, GridPosition> = {};
     private tutorialCoachAbort?: AbortController;
     private tutorialMemoryRoom?: TutorialMemoryRoom;
     private tutorialMemoryLayout?: MemoryRoom;
@@ -6173,6 +6180,7 @@ export class DungeonScene extends BaseScene {
         this.tutorialPlan = null;
         this.tutorialSpeaking = false;
         this.tutorialObservedTurn = null;
+        this.tutorialPickupAt = {};
     }
 
     tutorialState() {
@@ -6343,16 +6351,27 @@ export class DungeonScene extends BaseScene {
         const stairs = this.dungeonState.getStairLocations()[0];
         const living = this.enemies.filter(enemy => enemy.stats.hp > 0);
         const facing = DIRECTION_OFFSETS[player.direction];
-        coach.observe({
+        const faced = (pos: GridPosition) =>
+            pos.x === player.position.x + facing.x && pos.y === player.position.y + facing.y;
+        // The nearest living enemy, and between equals one the leader does not face.
+        const nearestEnemy = living.reduce<EnemyEntity | null>((best, enemy) => {
+            if (!best) return enemy;
+            const d = chebyshev(enemy.position, player.position) - chebyshev(best.position, player.position);
+            return d < 0 || (d === 0 && faced(best.position) && !faced(enemy.position)) ? enemy : best;
+        }, null);
+        const snapshot: TutorialSnapshot = {
             turn, leaderLevel: player.stats.level,
             enemiesNear: living.filter(enemy => chebyshev(enemy.position, player.position) <= DANGER_RANGE_TILES).length,
-            unfacedEnemyBeside: living.some(enemy => isAdjacent(enemy.position, player.position) &&
-                (enemy.position.x !== player.position.x + facing.x || enemy.position.y !== player.position.y + facing.y)),
+            unfacedEnemyBeside: living.some(enemy => isAdjacent(enemy.position, player.position) && !faced(enemy.position)),
             belly: this.dungeonTurnStore.belly(), bellyMax: this.dungeonTurnStore.maxBelly(),
             hpRatio: player.stats.hp / player.stats.maxHp,
             floor: this.dungeonTurnStore.floorNumber(),
             onStairsRoom: !!stairs && this.roomIndexAt(player.position) === this.roomIndexAt(stairs),
-        });
+            nearestEnemy: nearestEnemy ? { ...nearestEnemy.position } : null,
+            stairs: stairs ? { x: stairs.x, y: stairs.y } : null,
+            lastPickupAt: { ...this.tutorialPickupAt },
+        };
+        coach.observe(snapshot);
         const tip = coach.next();
         if (!tip) return;
         const controller = this.tutorialCoachAbort;
@@ -6364,9 +6383,16 @@ export class DungeonScene extends BaseScene {
         const live = () => ownsTip() && this.run.isActive() && this.run.isTutorial() && (!visitActive || visitActive());
         this.tutorialSpeaking = true;
         let close: (() => void) | undefined;
+        let staging: TutorialTipStaging | null = null;
         try {
             const script = await this.buildDungeonStoryScript();
             if (!live()) return;
+            const focus = tipFocus(tip, snapshot);
+            staging = this.tutorialTipStaging(focus);
+            if (staging) {
+                await staging.before(focus, live);
+                if (!live()) return;
+            }
             // The device is read as the line opens, so it names what is in the player's hands now.
             const { key, params } = tutorialTipLine(tip, this.inputDevice.device(), this.inputDevice.padFamily());
             const line = script.partner(key, 'Normal', params);
@@ -6386,14 +6412,44 @@ export class DungeonScene extends BaseScene {
             controller.signal.addEventListener('abort', close, { once: true });
             const result = await firstValueFrom(ref.closed, { defaultValue: undefined });
             if (!live()) return;
+            if (staging) {
+                await staging.after(live);
+                if (!live()) return;
+            }
             if (tip === 'journal' && result?.['tutorial-journal'] === 'read') {
                 await this.journal.openJournal('recruitment');
                 if (!live()) return;
             }
         } finally {
             if (close) controller.signal.removeEventListener('abort', close);
+            // A tip that ended early (the run left it, the journal threw)
+            // still gives its own visit the camera back; a retired one's
+            // camera is the next visit's.
+            if (staging && ownsTip()) staging.release();
             if (ownsTip()) this.tutorialSpeaking = false;
         }
+    }
+
+    /**
+     * A tip's staging (`tutorial-tip-staging.ts`), or null when it plays as a
+     * bare box: no local Partner on the floor (a party run fields none), or
+     * a skip that is pending or taken, since nothing is staged under it.
+     */
+    private tutorialTipStaging(focus: TipFocus): TutorialTipStaging | null {
+        const terminal = this.tutorialTerminal;
+        if (terminal && !terminal.available) return null;
+        const stage = this.floorEncounterStage();
+        if (!stage?.partner()) return null;
+        const tile = focus.tile;
+        return new TutorialTipStaging(
+            stage,
+            () => (tile ? spotBody(tile) : stage.hero()),
+            () => {
+                const sprite = this.player?.sprite;
+                const offset = this.cameras.main.followOffset;
+                return sprite?.active ? { x: sprite.x - offset.x, y: sprite.y - offset.y } : null;
+            },
+        );
     }
 
     /** Build or rebuild a dungeon using a given tileset. */
