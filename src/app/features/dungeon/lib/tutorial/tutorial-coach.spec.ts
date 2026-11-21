@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
 import type { TutorialTipId } from '../../../story/config/tutorial-lines';
-import { TutorialCoach, tutorialTipLine } from './tutorial-coach';
-import type { TutorialSnapshot } from './tutorial-coach';
+import { TutorialCoach, tipFocus, tutorialTipLine } from './tutorial-coach';
+import type { TipFocus, TutorialSnapshot } from './tutorial-coach';
 
 function snapshot(overrides: Partial<TutorialSnapshot> = {}): TutorialSnapshot {
     return {
         turn: 0, leaderLevel: 5, enemiesNear: 0, unfacedEnemyBeside: false, belly: 100, bellyMax: 100,
-        hpRatio: 1, floor: 1, onStairsRoom: false, ...overrides,
+        hpRatio: 1, floor: 1, onStairsRoom: false, nearestEnemy: null, stairs: null, lastPickupAt: {}, ...overrides,
     };
 }
 
@@ -179,5 +179,50 @@ describe('TutorialCoach', () => {
         const other = new TutorialCoach();
         other.observe(snapshot());
         expect(other.next()).toBe('turns');
+    });
+});
+
+describe('tipFocus', () => {
+    const seen = snapshot({
+        nearestEnemy: { x: 7, y: 4 },
+        stairs: { x: 12, y: 9 },
+        lastPickupAt: { apple_red: { x: 2, y: 3 }, oran_berry: { x: 5, y: 6 }, reviver_seed: { x: 8, y: 1 } },
+    });
+
+    // Every tip id, by the record's own keys: a new tip fails the type until it is given a row here.
+    const expected: Record<TutorialTipId, TipFocus> = {
+        turns: { subject: 'leader', tile: null, glyph: null },
+        'enemy-near': { subject: 'enemy', tile: { x: 7, y: 4 }, glyph: '!' },
+        facing: { subject: 'enemy', tile: { x: 7, y: 4 }, glyph: '!' },
+        levels: { subject: 'leader', tile: null, glyph: '♪' },
+        belly: { subject: 'pickup', tile: { x: 2, y: 3 }, glyph: '…' },
+        oran: { subject: 'pickup', tile: { x: 5, y: 6 }, glyph: null },
+        reviver: { subject: 'pickup', tile: { x: 8, y: 1 }, glyph: null },
+        coop: { subject: 'leader', tile: null, glyph: '♪' },
+        journal: { subject: 'stairs', tile: { x: 12, y: 9 }, glyph: '?' },
+    };
+
+    it.each(Object.entries(expected) as [TutorialTipId, TipFocus][])('points %s at its subject with its glyph', (tip, focus) => {
+        expect(tipFocus(tip, seen)).toEqual(focus);
+    });
+
+    it('covers every tip the coach can fire', () => {
+        expect(Object.keys(expected).sort()).toEqual(Object.keys(TUTORIAL_TIPS).sort());
+    });
+
+    it.each(Object.keys(expected) as TutorialTipId[])('falls back to the leader, keeping the glyph, when %s has no subject left', tip => {
+        expect(tipFocus(tip, snapshot())).toEqual({ subject: 'leader', tile: null, glyph: expected[tip].glyph });
+    });
+
+    it('points a pickup tip at its own item, not at whichever item came last', () => {
+        const onlyOran = snapshot({ lastPickupAt: { oran_berry: { x: 5, y: 6 } } });
+        expect(tipFocus('oran', onlyOran).tile).toEqual({ x: 5, y: 6 });
+        expect(tipFocus('belly', onlyOran)).toEqual({ subject: 'leader', tile: null, glyph: '…' });
+    });
+
+    it('returns a detached tile', () => {
+        const tile = tipFocus('journal', seen).tile!;
+        tile.x = 99;
+        expect(seen.stairs).toEqual({ x: 12, y: 9 });
     });
 });
