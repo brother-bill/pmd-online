@@ -148,9 +148,7 @@ import { CHIME_VERDICT_CHOICE_ID, CHIME_VERDICT_OPTIONS, NORTH_DRAGON_CHOICE_ID,
 import { storyCampaign } from '../../../story/lib/campaign-registry';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
 import {
-    ACT3_SQUARE_CAST,
     ACT3_SQUARE_DEX_NOS,
-    ACT3_SQUARE_LINES,
     NIB_NICKNAME_CHOICE,
     REFUSAL_CHOICE,
     REFUSAL_WELL_LINES,
@@ -3154,11 +3152,8 @@ export class HubWorldScene extends DistrictScene {
                 case 'act3.chime': {
                     // A3-3d is the Skyreach story run (`story-runs.config.ts`);
                     // its beat is played by Chime's fall, not here.
-                    if (company) {
-                        await this.sayStory(castLines(script, ACT3_SQUARE_CAST, s => this.storyState.speciesName(s))(ACT3_SQUARE_LINES.climb.company));
-                        return null;
-                    }
-                    const answer = await this.playAct2Square(null, ctx => playChimeClimbOffer(ctx), script, ACT3_SQUARE_DEX_NOS);
+                    // In a party the Partner says it is solo, and nothing is asked.
+                    const answer = await this.playAct2Square(null, ctx => playChimeClimbOffer(ctx, { company }), script, ACT3_SQUARE_DEX_NOS);
                     if (answer === 'go' && alive()) await this.launchStoryRun(SKYREACH_BELL_ID);
                     return null;
                 }
@@ -3342,11 +3337,8 @@ export class HubWorldScene extends DistrictScene {
                 case 'act2.rascal-chase': {
                     // The chase is a solo story run (`story-runs.config.ts`);
                     // its beat is played by the gang's fall, not here.
-                    if (company) {
-                        await this.sayStory(castLines(script, ACT2_SQUARE_CAST, s => this.storyState.speciesName(s))(ACT2_SQUARE_LINES.offer.company));
-                        return null;
-                    }
-                    const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx), script);
+                    // In a party the Partner says it is solo, and nothing is asked.
+                    const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx, { company }), script);
                     if (answer === 'go' && alive()) await this.launchRascalChase(script);
                     return null;
                 }
@@ -3414,6 +3406,8 @@ export class HubWorldScene extends DistrictScene {
                     npcAt: key => this.stationNpcAt(key),
                     stationAt: key => this.stationAt(key),
                     playerSprite: this.player.sprite,
+                    facePlayer: direction => this.player.face(direction),
+                    roadAt: name => this.roadLanding(name),
                     reducedMotion: () => this.effectiveReducedMotion(),
                     setPlayerVisible: v => this.setPlayerVisible(v),
                     playSfx: key => void this.battleSfx.play(key),
@@ -3532,9 +3526,13 @@ export class HubWorldScene extends DistrictScene {
 
     /** Where coming up the south road lands, on the live layout: the Week's day 5 starts Whiscash there. */
     private southRoadLanding(): StagePoint {
-        const road = this.layout.roads.find(candidate => candidate.name === 'south');
-        const point = road?.returnSpawn ?? this.descriptor.spawnDefault;
-        return { x: point.x, y: point.y };
+        return this.roadLanding('south') ?? { x: this.descriptor.spawnDefault.x, y: this.descriptor.spawnDefault.y };
+    }
+
+    /** Where coming in by a road lands, on the live layout; null when the square has no such road. */
+    private roadLanding(name: string): StagePoint | null {
+        const point = this.layout.roads.find(candidate => candidate.name === name)?.returnSpawn;
+        return point ? { x: point.x, y: point.y } : null;
     }
 
     /**

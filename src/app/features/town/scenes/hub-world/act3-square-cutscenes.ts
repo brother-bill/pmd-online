@@ -1,3 +1,4 @@
+// stage-audit: features/town/scenes/hub-world/square-reask-cutscene.spec.ts
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { stageDirection, type CutsceneAnimationDecl, type StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -6,7 +7,7 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, sceneLine, type BackdropPoint, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
-import { CHIME_POST_STATION, type Act2SquareContext } from './act2-square-cutscenes';
+import { CHIME_POST_STATION, playSquareReask, type Act2SquareContext } from './act2-square-cutscenes';
 import { stageInPainting } from './act2-shore-cutscenes';
 import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
 
@@ -27,7 +28,9 @@ import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
  *   with the gang, the pair and the Partner's bell on it (`STASH_STAGING`).
  * - The climb offer: the square asks whether to go up to Chime tonight; the
  *   climb is the Skyreach story run (`story-runs.config.ts`), and Chime's
- *   fall at its end plays `act3.chime` (`keeper-scenes.act3.ts`).
+ *   fall at its end plays `act3.chime` (`keeper-scenes.act3.ts`). The
+ *   Partner asks it beside the walker, as Act 2's chase offer
+ *   (`playSquareReask`).
  * - A3-4a "Nib": the morning after, over the hideout painting; `nib-nickname`.
  *
  * Every line is a key in `ACT3_SQUARE_LINES` (the story browser's Script tab
@@ -706,17 +709,30 @@ export async function playStash(ctx: Act2SquareContext, opts: { rascalReport: 'r
     }
 }
 
-/** The climb offer: go up to Chime tonight, or later (asked again on the next square entry). */
-export async function playChimeClimbOffer(ctx: Act2SquareContext): Promise<ChimeClimbAnswer> {
+/**
+ * The climb offer: go up to Chime tonight, or later (asked again on the next
+ * square entry). The Partner asks it beside the walker (`playSquareReask`),
+ * and the way out is the north road. In a party the climb is solo, so the
+ * Partner says that instead and nothing is asked.
+ */
+export async function playChimeClimbOffer(ctx: Act2SquareContext, opts: { company?: boolean } = {}): Promise<ChimeClimbAnswer> {
     const say = linesFor(ctx);
     const { script } = ctx;
-    const result = await ctx.say([
-        script.choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, [...CHIME_CLIMB_CHOICE.options], script.cast.partner, 'Determined'),
-    ]);
-    // Closed without an answer is a "later": the climb never starts on nobody's say-so.
-    const answer: ChimeClimbAnswer = result[CHIME_CLIMB_CHOICE.id] === 'go' ? 'go' : 'later';
-    await ctx.say(say(answer === 'go' ? ACT3_SQUARE_LINES.climb.go : ACT3_SQUARE_LINES.climb.later));
-    return answer;
+    const L = ACT3_SQUARE_LINES.climb;
+    const ask = async (): Promise<ChimeClimbAnswer> => {
+        const result = await ctx.say([
+            script.choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, [...CHIME_CLIMB_CHOICE.options], script.cast.partner, 'Determined'),
+        ]);
+        // Closed without an answer is a "later": the climb never starts on nobody's say-so.
+        return result[CHIME_CLIMB_CHOICE.id] === 'go' ? 'go' : 'later';
+    };
+    return playSquareReask(ctx, {
+        ask,
+        lines: { go: say(L.go), later: say(L.later), company: say(L.company) },
+        // Up the north road; straight up from the walker on a map without one.
+        leaveToward: ctx.roadAt?.('north') ?? { x: ctx.playerSprite.x, y: ctx.playerSprite.y - 200 },
+        company: opts.company ?? false,
+    });
 }
 
 /**
