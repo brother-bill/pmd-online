@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { EMPTY } from 'rxjs';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LIB_ICON_NAMES, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PlayerProfileStats, WorldPlayerRelation } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
@@ -25,7 +25,17 @@ import {
 } from '../../services/player-card/player-card.service';
 import type { PlayerCardTarget } from '../../services/player-card/player-card-target';
 import { PlayerCardComponent } from './player-card.component';
-import { ownLookSlots, playerCardLevel, playerCardStatRows, playerCardTeamLine, wearInSlot } from './player-card.model';
+import {
+    PLAYER_CARD_FIGURE_MAX_SCALE,
+    PLAYER_CARD_FIGURE_MIN_SCALE,
+    PLAYER_CARD_STAT_ICONS,
+    ownLookSlots,
+    playerCardFigureScale,
+    playerCardLevel,
+    playerCardStatRows,
+    playerCardTeamLine,
+    wearInSlot,
+} from './player-card.model';
 
 /**
  * The player card (parent #4541): what it shows for each kind of peer, what
@@ -225,6 +235,21 @@ describe('PlayerCardComponent', () => {
             ]);
             expect(root.querySelector('app-friend-action')).not.toBeNull();
             expect(h.buttons()).toEqual(['story.friends.action.add', 'story.player-card.close']);
+            // Each record is a tile with its icon, decorative beside the words.
+            expect([...root.querySelectorAll('.stat dt lib-icon')].map(icon => icon.getAttribute('aria-hidden'))).toEqual([
+                'true', 'true', 'true',
+            ]);
+            // Add friend is the card's main action: the filled primary button.
+            const add = root.querySelector<HTMLButtonElement>('app-friend-action button.action')!;
+            expect(add.getAttribute('data-variant')).toBe('primary');
+            expect(h.closeButton()!.getAttribute('data-variant')).toBe('secondary');
+        });
+
+        it('Accept is primary too, and Decline stays secondary', async () => {
+            const h = await setup({ profile: profile({ relation: 'incoming', requestId: 9 }) });
+            await h.open();
+            const variants = [...h.popover()!.querySelectorAll('app-friend-action button.action')].map(b => b.getAttribute('data-variant'));
+            expect(variants).toEqual(['primary', 'secondary']);
         });
 
         it.each<[WorldPlayerRelation, number | null, string[], string | null]>([
@@ -298,6 +323,47 @@ describe('PlayerCardComponent', () => {
             const img = h.popover()!.querySelector<HTMLImageElement>('.figure img')!;
             expect(img.getAttribute('src')).toBe('data:image/png;base64,AAAA');
             expect(img.classList).toContain('figure-art');
+        });
+
+        /** jsdom decodes no image: give it a natural size and fire its load, as a browser would. */
+        const loadImage = async (h: Awaited<ReturnType<typeof setup>>, width: number, height: number) => {
+            const img = h.popover()!.querySelector<HTMLImageElement>('.figure img')!;
+            Object.defineProperty(img, 'naturalWidth', { configurable: true, value: width });
+            Object.defineProperty(img, 'naturalHeight', { configurable: true, value: height });
+            img.dispatchEvent(new Event('load'));
+            await h.settle();
+            return img;
+        };
+
+        it('is hidden until measured, then drawn at a whole-number scale of at least 3x', async () => {
+            const h = await setup({ portrait: true });
+            await h.open(target({ figure: 'data:image/png;base64,AAAA' }));
+            const img = h.popover()!.querySelector<HTMLImageElement>('.figure img')!;
+            expect(img.classList).not.toContain('sized');
+            // A 24x32 sprite: the scale fits the stage (7em at jsdom's 16px font
+            // is 112px: 3x), whole pixels each way.
+            await loadImage(h, 24, 32);
+            expect(img.classList).toContain('sized');
+            const scale = playerCardFigureScale(24, 32, 16 * 7);
+            expect(scale).toBe(3);
+            expect(img.style.width).toBe(`${24 * scale}px`);
+            expect(img.style.height).toBe(`${32 * scale}px`);
+            // The idle bob travels one sprite pixel.
+            expect(h.popover()!.querySelector<HTMLElement>('.stage')!.style.getPropertyValue('--figure-px')).toBe(`${scale}px`);
+        });
+
+        it('a redraw keeps the last size until it loads, so the figure never blinks out; a new opening starts unmeasured', async () => {
+            const h = await setup({ portrait: true });
+            await h.open(target({ figure: 'data:image/png;base64,AAAA' }));
+            const img = await loadImage(h, 24, 32);
+            h.card.setFigure(h.card.opening(), 'data:image/png;base64,BBBB');
+            await h.settle();
+            expect(img.classList).toContain('sized');
+            expect(img.style.width).toBe('72px');
+            await loadImage(h, 30, 36);
+            expect(img.style.width).toBe('90px');
+            await h.open(target({ figure: 'data:image/png;base64,CCCC' }));
+            expect(h.popover()!.querySelector('.figure img')!.classList).not.toContain('sized');
         });
 
         it('is the species portrait while there is no snapshot', async () => {
@@ -633,8 +699,23 @@ describe('player-card.model', () => {
         expect(playerCardStatRows(null, 'en')).toEqual([]);
         expect(playerCardStatRows(NO_STATS, 'en')).toEqual([]);
         expect(playerCardStatRows({ ...NO_STATS, dungeonsCleared: 0, joinedAt: 'not a date' }, 'en')).toEqual([
-            { key: 'story.player-card.stat.dungeons-cleared', value: '0' },
+            { key: 'story.player-card.stat.dungeons-cleared', value: '0', icon: 'flag' },
         ]);
+    });
+
+    it('every record has an icon lib-icon draws', () => {
+        for (const icon of Object.values(PLAYER_CARD_STAT_ICONS)) expect(LIB_ICON_NAMES).toContain(icon);
+    });
+
+    it('the figure scale: the largest whole one that fits the stage, between the floor and the cap', () => {
+        expect(playerCardFigureScale(24, 32, 112)).toBe(3);
+        expect(playerCardFigureScale(20, 20, 112)).toBe(5);
+        // A large species never drops below 3x: the stage grows instead.
+        expect(playerCardFigureScale(80, 96, 112)).toBe(PLAYER_CARD_FIGURE_MIN_SCALE);
+        expect(playerCardFigureScale(4, 4, 400)).toBe(PLAYER_CARD_FIGURE_MAX_SCALE);
+        // Nothing to measure: the floor.
+        expect(playerCardFigureScale(0, 0, 112)).toBe(PLAYER_CARD_FIGURE_MIN_SCALE);
+        expect(playerCardFigureScale(24, 32, Number.NaN)).toBe(PLAYER_CARD_FIGURE_MIN_SCALE);
     });
 
     describe('Edit look (#4561)', () => {

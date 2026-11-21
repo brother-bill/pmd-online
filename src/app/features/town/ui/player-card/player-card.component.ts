@@ -16,6 +16,7 @@ import {
     LibGameButtonDirective,
     LibGamePopoverComponent,
     LibGamepadButton,
+    LibIconComponent,
     type LibGamePopoverRect,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -43,6 +44,8 @@ import { PlayerCardService } from '../../services/player-card/player-card.servic
 import {
     loadedCard,
     ownLookSlots,
+    PLAYER_CARD_FIGURE_STAGE_EM,
+    playerCardFigureScale,
     playerCardLevel,
     playerCardStatRows,
     playerCardTeamLine,
@@ -122,6 +125,16 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  * game reads its keys (Phaser listens on window, and the canvas itself is
  * never focusable: `scope-phaser-keyboard.ts`).
  *
+ * ## How it looks (owner 2026-11-20)
+ *
+ * The navy HUD panel (`--dhud-panel-*`, `--dhud-frame-soft`), opaque, so
+ * nothing on the map reads through it; the map also hides its walk-up
+ * prompt while a card is up. The figure is the hero: drawn nearest-neighbor
+ * at a whole-number scale, at least 3x (`playerCardFigureScale`), on a stage
+ * with a pedestal, bobbing one sprite pixel times `--ui-motion-shift` (still
+ * under Reduce motion). The records are icon tiles, and Add friend is the
+ * primary button (`FriendActionComponent`'s `emphasis`).
+ *
  * Screen space: one font size off `--ui-magnification` on the host (and on
  * the sheet, which leaves the host's DOM for the overlay container), `em`
  * for every other length, real px only for the 44px and 24px tap floors and
@@ -133,6 +146,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
     imports: [
         LibGamePopoverComponent,
         LibGameButtonDirective,
+        LibIconComponent,
         ...LIB_GAME_CHOICE,
         PmdBandSheetDirective,
         RankBadgeComponent,
@@ -155,14 +169,23 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
             (focusin)="onFocusIn($event)"
             (focusout)="onFocusOut($event)">
             <div class="head">
+                <!-- The hero: the figure on a little stage, every sprite
+                     pixel a whole square of screen pixels (figureScale). -->
                 <figure class="figure">
-                    @if (card.target.figure; as figure) {
-                    <img class="art figure-art" [src]="figure" alt="" />
-                    } @else if (art()?.url; as url) {
-                    <img class="art portrait" [src]="url" alt="" />
-                    } @else if (art()?.status; as status) {
-                    <app-species-art-note class="art-note" [status]="status" />
-                    }
+                    <div class="stage" [style.--figure-px]="figurePx()">
+                        <span class="pedestal" aria-hidden="true"></span>
+                        @if (card.target.figure; as figure) {
+                        <img class="art figure-art" [class.sized]="figureSize() !== null" [src]="figure" alt=""
+                            [style.width.px]="figureSize()?.width" [style.height.px]="figureSize()?.height"
+                            (load)="sizeFigure($event)" />
+                        } @else if (art()?.url; as url) {
+                        <img class="art portrait" [class.sized]="figureSize() !== null" [src]="url" alt=""
+                            [style.width.px]="figureSize()?.width" [style.height.px]="figureSize()?.height"
+                            (load)="sizeFigure($event)" />
+                        } @else if (art()?.status; as status) {
+                        <app-species-art-note class="art-note" [status]="status" />
+                        }
+                    </div>
                     <figcaption class="species">{{ card.target.presence.species }}</figcaption>
                 </figure>
                 <div class="names">
@@ -221,7 +244,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
             <dl class="stats" [attr.aria-label]="t('story.player-card.stats')">
                 @for (row of stats(); track row.key) {
                 <div class="stat">
-                    <dt>{{ t(row.key) }}</dt>
+                    <dt><lib-icon class="stat-icon" [name]="row.icon" /><span class="stat-name">{{ t(row.key) }}</span></dt>
                     <dd>{{ row.value }}</dd>
                 </div>
                 }
@@ -229,10 +252,10 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
             }
             <div class="actions">
                 @if (friendTarget(); as world) {
-                <app-friend-action class="friend" [world]="world" (outcome)="announce($event)" />
+                <app-friend-action class="friend" emphasis [world]="world" (outcome)="announce($event)" />
                 }
                 @if (card.target.own) {
-                <button type="button" libGameBtn variant="secondary" class="edit-look"
+                <button type="button" libGameBtn variant="secondary" class="edit-look pmd-hud-btn"
                     [id]="editLookId"
                     [attr.aria-expanded]="editing()"
                     [attr.aria-controls]="editing() ? lookId : null"
@@ -241,7 +264,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                     {{ editing() ? t('story.player-card.look.done') : t('story.player-card.look.edit') }}
                 </button>
                 }
-                <button type="button" libGameBtn variant="secondary" class="close" (click)="close()">
+                <button type="button" libGameBtn variant="secondary" class="close pmd-hud-btn" (click)="close()">
                     @if (padHints() && !editing()) {<span class="glyph" aria-hidden="true">{{ closeGlyph() }}</span>}
                     {{ t('story.player-card.close') }}
                 </button>
@@ -266,12 +289,19 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
             }
 
+            /* The game's navy HUD panel (the dungeon HUD's family and
+               lib-game-action-bar's in the home editor): opaque, so a walk-up
+               prompt or a name tag behind the card never reads through its
+               text (owner 2026-11-20). */
             .player-card {
-                --lib-game-popover-bg: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
-                --lib-game-popover-color: #fff;
-                --lib-game-popover-border-color: rgba(255, 255, 255, 0.5);
+                --lib-game-popover-bg: linear-gradient(175deg, var(--dhud-panel-top, #18306b) 0%, var(--dhud-panel-bg, #0b1633) 70%);
+                --lib-game-popover-color: var(--dhud-text, #fff);
+                --lib-game-popover-border-color: var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
+                --lib-game-popover-border-width: 1px;
+                --lib-game-popover-radius: 0.45em;
+                --lib-game-popover-shadow: 0 0.2em 0.6em rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
                 --lib-game-popover-font-family: var(--ui-font-family, inherit);
-                --lib-game-popover-max-width: 22em;
+                --lib-game-popover-max-width: 24em;
                 /* The friend action sizes its text off this design-space
                    hook, which is an inert 1 out here: restated as this
                    surface's magnification, the band sheet's rule. */
@@ -309,7 +339,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
 
             .head {
                 display: flex;
-                align-items: flex-start;
+                align-items: center;
                 gap: 0.75em;
             }
 
@@ -318,28 +348,81 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                gap: 0.25em;
+                gap: 0.3em;
                 margin: 0;
-                width: 5em;
+            }
+
+            /* A little spotlit stage with a pedestal. It is at least the
+               figure's box (PLAYER_CARD_FIGURE_STAGE_EM) and grows for a
+               species drawn larger than it at the minimum scale. */
+            .stage {
+                position: relative;
+                display: flex;
+                align-items: flex-end;
+                justify-content: center;
+                box-sizing: border-box;
+                min-width: 8em;
+                min-height: 8em;
+                padding: 0.5em 0.5em 0.85em;
+                border-radius: 0.45em;
+                background: radial-gradient(ellipse at 50% 38%, rgba(140, 176, 255, 0.28) 0%, rgba(140, 176, 255, 0) 70%),
+                    var(--dhud-header-bg, rgba(255, 255, 255, 0.08));
+                box-shadow: inset 0 0 0 1px var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
+            }
+
+            .pedestal {
+                position: absolute;
+                left: 50%;
+                bottom: 0.45em;
+                width: 5.5em;
+                height: 1.3em;
+                transform: translateX(-50%);
+                border-radius: 50%;
+                background: radial-gradient(ellipse at 50% 40%, #2c4f9e 0%, #142a5c 65%, rgba(11, 22, 51, 0) 100%);
+                box-shadow: 0 0.1em 0 rgba(0, 0, 0, 0.35);
             }
 
             .art {
+                position: relative;
                 display: block;
-                width: 4em;
-                height: 4em;
+                max-width: none;
                 object-fit: contain;
                 image-rendering: pixelated;
+                /* A gentle idle bob of one sprite pixel, snapped, as a
+                   standing Pokemon breathes in the dungeon. Its travel is
+                   multiplied by the reduced-motion token, so Reduce motion
+                   (the OS's or Settings') keeps it still. */
+                animation: player-card-bob 1.4s steps(1, end) infinite;
+            }
+
+            /* Unsized it would show at 1x for a frame: hidden until measured. */
+            .art:not(.sized) {
+                visibility: hidden;
+            }
+
+            @keyframes player-card-bob {
+                0%,
+                100% {
+                    transform: translateY(0);
+                }
+                50% {
+                    transform: translateY(calc(var(--figure-px, 3px) * -1 * var(--ui-motion-shift, 1)));
+                }
             }
 
             .art-note {
+                position: relative;
+                align-self: center;
+                max-width: 7em;
                 font-size: 0.85em;
                 text-align: center;
             }
 
             .species {
                 font-size: 0.85em;
+                line-height: 1.2;
                 text-align: center;
-                opacity: 0.85;
+                color: var(--dhud-text-dim, #c6d0e8);
             }
 
             .names {
@@ -347,8 +430,8 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
             }
 
             .name {
-                margin: 0 0 0.25em;
-                font-size: 1.25em;
+                margin: 0 0 0.3em;
+                font-size: 1.35em;
                 font-weight: normal;
                 line-height: 1.2;
                 color: var(--pmd-gold);
@@ -368,27 +451,53 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
             }
 
             .level {
-                color: #fff;
+                color: var(--dhud-level-text, var(--pmd-gold));
             }
 
+            /* The records as tiles: icon and label over the value. */
             .stats {
-                margin: 0.6em 0 0;
+                margin: 0.75em 0 0;
                 display: grid;
-                gap: 0.2em;
+                /* The three records in one row on the anchored card (6.5em
+                   wrapped the third under the others at 1280x720); a narrow
+                   card wraps them. */
+                grid-template-columns: repeat(auto-fit, minmax(5em, 1fr));
+                gap: 0.4em;
             }
 
             .stat {
                 display: flex;
+                flex-direction: column;
+                align-items: center;
                 justify-content: space-between;
-                gap: 1em;
+                gap: 0.25em;
+                padding: 0.45em 0.35em;
+                border-radius: 0.35em;
+                background: var(--dhud-header-bg, rgba(255, 255, 255, 0.08));
+                box-shadow: inset 0 0 0 1px var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
+                text-align: center;
             }
 
             .stat dt {
-                opacity: 0.85;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 0.2em;
+                font-size: 0.85em;
+                line-height: 1.2;
+                color: var(--dhud-text-dim, #c6d0e8);
+            }
+
+            .stat-icon {
+                font-size: 1.4em;
+                color: var(--pmd-gold);
             }
 
             .stat dd {
                 margin: 0;
+                font-size: 1.1em;
+                line-height: 1.2;
+                color: var(--dhud-text, #fff);
             }
 
             .actions {
@@ -544,6 +653,17 @@ export class PlayerCardComponent {
     /** The species portrait, for while there is no figure. */
     protected readonly art = signal<SpeciesArt | null>(null);
 
+    /**
+     * The picture on the stage (the figure, else the portrait) drawn at a
+     * whole-number scale (`playerCardFigureScale`), measured when it loads.
+     * Hidden until the opening's first measure, so it never shows a frame
+     * at 1x. A redraw (Edit look) keeps the last size until its own load,
+     * fitted without distortion, so the figure never blinks out.
+     */
+    protected readonly figureSize = signal<{ width: number; height: number; scale: number } | null>(null);
+    /** One sprite pixel on screen, for the idle bob's travel. */
+    protected readonly figurePx = computed(() => `${this.figureSize()?.scale ?? 3}px`);
+
     protected readonly teamLine = computed(() => {
         const target = this.cardService.target();
         return target ? playerCardTeamLine(target, this.card()?.card.teamName ?? null) : null;
@@ -618,6 +738,7 @@ export class PlayerCardComponent {
                 this.releasePad();
                 this.notice.set('');
                 this.art.set(null);
+                this.figureSize.set(null);
                 this.loadProfile(opening, target.worldPeerId);
                 this.loadArt(opening, target.presence.species, target.presence.shiny);
             });
@@ -722,6 +843,21 @@ export class PlayerCardComponent {
             this.notice.set(this.t('story.player-card.look.save-error'));
             const last = this.savedLook;
             if (last && last.opening === opening) this.cardService.previewLook(opening, last.ids);
+        });
+    }
+
+    /** The stage's picture loaded: size it to the largest whole scale its stage fits. */
+    protected sizeFigure(event: Event): void {
+        const image = event.target;
+        if (!(image instanceof HTMLImageElement) || !image.naturalWidth || !image.naturalHeight) return;
+        const view = this.document.defaultView;
+        const em = view ? Number.parseFloat(view.getComputedStyle(image).fontSize) : Number.NaN;
+        const stagePx = (Number.isFinite(em) && em > 0 ? em : 16) * PLAYER_CARD_FIGURE_STAGE_EM;
+        const scale = playerCardFigureScale(image.naturalWidth, image.naturalHeight, stagePx);
+        this.figureSize.set({
+            width: image.naturalWidth * scale,
+            height: image.naturalHeight * scale,
+            scale,
         });
     }
 
