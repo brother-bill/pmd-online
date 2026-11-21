@@ -73,15 +73,18 @@ Today, at `5ce282ae9` (reconciled 2026-11-21):
 | home | 2 | 0 | 0 | 0 | 0 | 2 |
 | the beach | 3 | 0 | 0 | 0 | 1 | 2 |
 | dungeons, bespoke | 13 | 4 | 0 | 0 | 6 | 3 |
-| Keeper scenes on a story beat | 44 | 5 | 0 | 0 | 34 | 5 |
-| **total** | **120** | **15** | **2** | **17** | **49** | **37** |
+| Keeper scenes on a story beat | 44 | 3 | 0 | 0 | 36 | 5 |
+| **total** | **120** | **13** | **2** | **17** | **51** | **37** |
 
 What moved: the square's three `dialogue-only` scenes (the walk to the gate,
 Two seats, the worst oath) and four `tint-only` ones (Charizard goes, the old
 well, the grief talk, Hold it) are `staged`. In the districts both Lantern
 Festivals went from `tint-only` to `staged`, and the Trade Post intro went from
 `dialogue-only` to `light` (a pan, an sfx and an emote over Pelipper, who
-already stood at the counter, which is what CS-10 asked for).
+already stood at the counter, which is what CS-10 asked for). Among the
+Keeper scenes, the mouth and the Lost and Found went from `dialogue-only` to
+`light` (2026-11-21, after this table's reconciliation): turns, emotes, a
+pose and a shake on the floor, and nobody walks.
 
 At the audit, `226a82e40` (2026-11-20):
 
@@ -105,11 +108,12 @@ The 120 are every catalog scene a player meets on a story beat:
 - **Inside Pecharunt's row.** `act4.unbinding` and `act4.farewell` are catalog
   entries played inside Pecharunt's scene, so they are counted in its 81 lines.
 
-Seventeen scenes are `dialogue-only` or `tint-only` today (twenty-seven at the
+Fifteen scenes are `dialogue-only` or `tint-only` today (twenty-seven at the
 audit). Twelve of them are the town and dungeon scenes still unstaged in the
-ranked list below. The other five are Keeper specs that `floor-encounter.ts`
-plays (the three mochi-bound, the mouth, the Lost and Found), and they are
-covered with the Keeper family.
+ranked list below. The other three are Keeper specs that `floor-encounter.ts`
+plays (the three mochi-bound), and they are covered with the Keeper family.
+The mouth and the Lost and Found were two more until they were staged on
+2026-11-21.
 
 ## Dialogue-only and tint-only scenes, ranked
 
@@ -400,8 +404,16 @@ These are the `KeeperDirection` union and the spec fields, in
     display-only actor (the sleeper, the scene's body, a freed mini-boss's
     stand-in). It still drops black, backdrop, prop, cameo, music, white,
     prompt, pause, enter and leave, and it still voices a cast member as the
-    Keeper. None of the five specs carries a direction yet: this only makes
+    Keeper. None of the five specs carried a direction then: it only made
     staging them possible.
+  - **The mouth and the Lost and Found are staged** (2026-11-21,
+    `keeper-scenes.act4.spec.ts`). At the mouth the hero and the Partner face
+    Darkrai and it turns to the hero; `concede` adds a Pose (Idle where the
+    sprite lacks one) and a '…', `condemn` a light shake and a '…' over the
+    Partner. In the Lost and Found Chime counts with its back turned (a '…'
+    per count and a Nod), the Partner turns to it with a '!', and Chime turns
+    to the Partner for its last line. The three mochi-bound are still words
+    only.
 
 ### Outliers
 
@@ -481,8 +493,8 @@ These are the 20 story-beat specs that use something beyond the flat runner:
 | `act4.fezandipiti` | `keeper-scenes.act4.ts:FEZANDIPITI_FIRST` | Fezandipiti | Forest Path boss floor (A4-2d, key scene) | main (key) | 14 | 2 | playful; prop | none | `light` | — |
 | `act4.ogerpon` | `keeper-scenes.act4.ts:OGERPON_FIRST` | Ogerpon | Uproar Forest boss floor (A4-3a, key scene) | main (key) | 18 | 3 | unseen; prop | none | `light` | — |
 | `act4.terapagos` | `keeper-scenes.act4.ts:TERAPAGOS_FIRST` | Terapagos | Crystal Cave Depths boss floor (A4-3b, optional) | optional | 8 | 1 | calm; prop | none | `light` | — |
-| `act4.mouth` | `keeper-scenes.act4.ts:DARKRAI_MOUTH` | The mouth | Silent Chasm B1F, a story floor encounter (A4-5a, key scene) | main (key) | 4 | 1 | calm; played by floor-encounter.ts (directions dropped) | none | `dialogue-only` | — |
-| `act4.lost-and-found` | `keeper-scenes.act4.ts:CHIME_LOST_AND_FOUND` | The Lost and Found | Silent Chasm B20F, the descent's halfway floor, a story floor encounter (A4-5b, trimmable) | main (trimmable) | 6 | 2 | calm; played by floor-encounter.ts (directions dropped) | none | `dialogue-only` | — |
+| `act4.mouth` | `keeper-scenes.act4.ts:DARKRAI_MOUTH` | The mouth | Silent Chasm B1F, a story floor encounter (A4-5a, key scene) | main (key) | 4 | 1 | calm; played by floor-encounter.ts. Since 2026-11-21: the leads face Darkrai, it turns to the hero, a Pose and a '…' (concede) or a light shake and the Partner's '…' (condemn) | none | ~~`dialogue-only`~~ `light` | — |
+| `act4.lost-and-found` | `keeper-scenes.act4.ts:CHIME_LOST_AND_FOUND` | The Lost and Found | Silent Chasm B20F, the descent's halfway floor, a story floor encounter (A4-5b, trimmable) | main (trimmable) | 6 | 2 | calm; played by floor-encounter.ts. Since 2026-11-21: Chime counts facing away (two '…' and a Nod), the Partner turns to it with '!', Chime turns to the Partner for its last line | none | ~~`dialogue-only`~~ `light` | — |
 | `act4.pecharunt` | `keeper-scenes.act4.ts:PECHARUNT_FIRST` | Pecharunt: the hoard, the unbinding, the farewell, the credits | Silent Chasm B40F, the descent's Keeper (A4-5c to A4-6a, key scenes) | main (key) | 81 | 9 | playful; cast Okidogi, Munkidori, Fezandipiti, Uxie, Mesprit, Azelf; enter×9, music×5, black×2, prompt, white, sfx, pause, backdrop | none | `staged` | — |
 
 ## Doc comments that promise staging the code doesn't do
@@ -562,7 +574,10 @@ Others found on the way:
   says "a faint chain, a fight, a heal, home". There is no chain and no heal
   effect.
 - **The mouth and the Lost and Found** (`keeper-scenes.act4.ts:586`, `:606`):
-  see above. `floor-encounter.ts` cannot stage either.
+  see above. `floor-encounter.ts` could not stage either. Corrected
+  2026-11-21: both are staged, and their doc comments now say what plays
+  (the dark, the lamps and the shelves are still told, since a floor shows
+  no tint or prop).
 
 ## Filed: the child tickets
 
