@@ -4,7 +4,10 @@
  *
  *   camp3d     a decorated yard on a 3D base camp, the camera swinging round
  *              it (BUILD: the headline change, bases stand on 3D camps)
- *   colosseum  Marowak's Colosseum in 3D, an exhibition bout (COLOSSEUM)
+ *   colosseum  Marowak's Colosseum, an exhibition of the 30-a-side Final
+ *              (COLOSSEUM). The arena opens in 3D for a player who never
+ *              chose; under SwiftShader that view did not hold and the arena
+ *              drew in 2D, which is what the 2026-11-21 clip shows
  *   cafe       Spinda's Café, a service cooked by the crew bot (COOK)
  *
  * The 3D views run under SwiftShader here. Each beat stores the High video
@@ -120,8 +123,10 @@ export function v6Beats({ EDIT, FPS, log }) {
     }
 
     /**
-     * COLOSSEUM: the arena in 3D (the default view), an exhibition of one
-     * ladder row (`colosseumExhibition`: no Poké, no receipt) at 1x.
+     * COLOSSEUM: the arena (3D by default, 2D where the 3D view does not
+     * hold), an exhibition of one ladder row (`colosseumExhibition`: no
+     * Poké, no receipt) at 1x. Row 8 is the 30-a-side Final; its armies
+     * walk on for the first two seconds, so the notice starts later.
      */
     async function colosseum({ browser, url }) {
         const shot = shots.colosseum;
