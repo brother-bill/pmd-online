@@ -220,5 +220,14 @@ describe('the item lists that share the tile', () => {
             expect(text).not.toMatch(/--pmd-icon-fill/);
             expect(text).not.toMatch(/\.icon:hover/);
         });
+
+        // Operator, 2026-11-21: the same tile was not the same layout. Both
+        // lists sit in the ONE shelf + detail pane, and keep no pane styles
+        // of their own (a second copy is how the two drifted).
+        it(`${file.split('/').pop()} lays its list out in the shared item shelf`, () => {
+            expect(text).toContain('<app-pmd-item-shelf');
+            expect(text).not.toMatch(/^\s*\.panel(-body|-head|-desc|-hint)?\s*\{/m);
+            expect(text).not.toMatch(/^\s*\.thumb\.large\s*\{/m);
+        });
     }
 });

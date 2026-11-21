@@ -31,7 +31,6 @@ import type {
     PmdHoverDetail,
     PmdHoverDetailAction,
 } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
-import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { describeItem } from '../../../../../shared/config/item-registry';
 import { rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
@@ -39,6 +38,8 @@ import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
+import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
+import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
 import {
     bagRoomFor,
     clampQty,
@@ -153,6 +154,11 @@ interface StorageCell {
     locked: boolean;
 }
 
+/** One pile's identity: the vault holds an item twice when some is locked. */
+function cellKey(cell: StorageCell): string {
+    return `${cell.itemId}:${cell.locked ? 'locked' : 'free'}`;
+}
+
 /**
  * Kangaskhan Storage (doc 08 §4): move items bag ⇄ storage. Storage has two
  * limits over the same rows (doc 57): Kangaskhan's, from the team rank tier
@@ -199,28 +205,14 @@ interface StorageCell {
  * scrolls (`scroll="none"`), it is simply two-dimensional now.
  *
  * The name and the description follow the CURSOR, not the pointer: every
- * cell's `aria-label` carries them for AT, and the info pane in the footer
- * is written by `(focus)` as well as by a mouse hover. Hover is the one of
- * the three a keyboard cannot reach, so it is the one that is not
- * load-bearing.
+ * cell's `aria-label` carries the name and the facts for AT, and the detail
+ * pane beside the grid shows the cursor's pile (see below).
  *
- * Pressing a cell opens its actions as a sub-panel over the grid — the
- * register's Info/Give lesson (doc 29 §6b): an expander inside a cell makes
- * the cell's height depend on its state, and a measured window over cells
- * that change height clips cells with nothing to scroll to.
- *
- * ## …and the hover card carries them too (owner, 2026-09-29)
- *
- * > "can we add the withdraw and deposit buttons in the panel that appears
- * > when hovering too? On PC with mouse, its annoying to hover each then
- * > click the item then move the cursor down to deposit/withdraw."
- *
- * The card under a hovered or focused cell offers the move (one copy — the
- * PRIMARY, which Y / F make straight from the cell) and, for a pile, all of
- * it. Both call `act`, the method the sub-panel's buttons call, so there is
- * one code path per move; the sub-panel stays, with the quantity picker a
- * card has no room for, and is still what a TAP opens
- * (`PmdHoverDetailDirective`, "Its actions").
+ * The moves (one or a picked amount, and all of a pile) are in that pane,
+ * never in a menu over the grid, and Y / F moves one copy straight from a
+ * focused cell (owner, 2026-09-29: "its annoying to hover each then click
+ * the item then move the cursor down to deposit/withdraw"), which the pane's
+ * hint names.
  *
  * ## …of item tiles, the Kecleon counter's (owner, 2026-11-20)
  *
@@ -237,8 +229,23 @@ interface StorageCell {
  * stuck, on loan). `PmdItemTileFitDirective` sizes the tiles off the grid's
  * box, and the grid still pages them. Fewer piles fit on a page than bare
  * icons did; reading them without pressing each one is what the owner
- * traded that for. The info line, the hover card and the action panel are
- * unchanged, and so are the moves.
+ * traded that for.
+ *
+ * ## …in the Kecleon counter's layout (operator, 2026-11-21)
+ *
+ * The shared tile was not enough: at 2560x1440 the shop laid its tiles out
+ * in three columns with its Buy panel on the right, while storage stretched
+ * one tile across the whole dialog (a lone pile was one wide tile), put the
+ * description in a footer line and opened a separate menu for Deposit and
+ * Withdraw. Both item tabs are now `PmdItemShelfComponent`, the shop's own
+ * shelf and detail pane: the same box, so the same columns and tile width
+ * (`itemTileFit` no longer caps the columns at the item count), and the
+ * pane on the right (under the shelf on a phone held upright) shows the
+ * cursor's pile: the large icon, the name, the facts, the description, the
+ * quantity picker and the moves with their key hint. A press on a cell puts
+ * focus on the pane's first move; Escape or B comes back to the cell. The
+ * footer's info line, the hover card and the menu over the grid are gone:
+ * one place for an item's details, as at the counter (owner, 2026-11-13).
  *
  * ## The home chest (doc 58 §3.2)
  *
@@ -253,6 +260,10 @@ interface StorageCell {
     selector: 'app-storage-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    // PageUp/PageDown on the pane's moves (onMovesKeydown). On the host
+    // rather than the moves' wrapper, which is no control of its own; the
+    // handler checks where the key was pressed.
+    host: { '(keydown)': 'onMovesKeydown($event)' },
     imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
@@ -268,6 +279,7 @@ interface StorageCell {
         ItemIconComponent,
         PmdItemTileComponent,
         PmdItemTileFitDirective,
+        PmdItemShelfComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
@@ -353,16 +365,22 @@ interface StorageCell {
                     }
                 </h3>
                 }
-                <!-- Portrait, narrow: the same pane, ABOVE the grid (owner,
-                     2026-09-22 — "it is very odd on low-width, tall screens
-                     because the dialog footer is far away"). One instance at
-                     a time, never two: it carries role="note" and the words
-                     the cursor is on, and a second copy would be a second
-                     thing to read. A tap still selects; nothing about the
-                     interaction changes, only where the answer appears. -->
-                @if (nearDetail()) {
-                <div class="info info-top" role="note">{{ infoText() }}</div>
-                }
+                <!-- The shelf and its detail pane: the ONE item-shelf layout
+                     this counter shares with the Kecleon shop
+                     (app-pmd-item-shelf; owner playtest 2026-11-20: storage
+                     "should look like the Kecleon shop"). The pane is beside
+                     the shelf, or under it on a tall, narrow screen, and it
+                     always shows the cursor's pile: its name, its facts, its
+                     description and its moves. Pressing a cell moves focus
+                     onto the pane's first move; Escape or B comes back. -->
+                <app-pmd-item-shelf
+                    [detail]="panelDetail()"
+                    [shortcutAction]="shortcutAction()"
+                    (back)="returnToShelf()">
+                <!-- The F / Y shortcut is the hover-detail directive's, with
+                     its card turned OFF (hoverDetailPreview): the pane beside
+                     the grid already shows the cursor's pile, and a card
+                     over the grid would say it all a second time. -->
                 <ul
                     class="grid"
                     [class.bag]="tab === 'bag'"
@@ -375,7 +393,7 @@ interface StorageCell {
                     [appPmdIconGrid]="cells()"
                     [appPmdItemTileFit]="cells().length"
                     [appPmdHoverDetail]="hoverDetail()"
-                    [hoverDetailDisabled]="panelCell() !== null"
+                    [hoverDetailPreview]="false"
                     [ariaLabel]="t(tab === 'bag' ? 'story.storage.bag' : 'story.storage.vault')">
                     @for (row of grid.rows(); track row.index) {
                     <li class="grid-row" ngGridRow [rowIndex]="row.index">
@@ -390,7 +408,11 @@ interface StorageCell {
                                  the count does not say (slots, locked,
                                  stuck, on loan). The lock marker and the
                                  word, in the label; never colour alone
-                                 (WCAG 1.4.1). -->
+                                 (WCAG 1.4.1). No hover handler: the pane
+                                 follows the cursor, which focus and a press
+                                 move and a pointer passing over does not,
+                                 so a mouse reaches the pane's buttons
+                                 without the pane changing on the way. -->
                             <button
                                 type="button"
                                 class="icon"
@@ -406,9 +428,8 @@ interface StorageCell {
                                 ngGridCellWidget
                                 [attr.aria-label]="cellLabel(item)"
                                 (iconFailed)="iconFailed($event)"
-                                (pointerenter)="hoverCell($event, grid, slot.index)"
                                 (focus)="point(slot.index)"
-                                (click)="openPanel(item, slot.index)"></button>
+                                (click)="openPanel(slot.index)"></button>
                         </span>
                         }
                     </li>
@@ -420,47 +441,29 @@ interface StorageCell {
                 </ul>
                 <app-pmd-cursor-rail [list]="grid" />
 
-                @if (panelCell(); as cell) {
-                <!-- The action menu, OVER the grid rather than instead of it
-                     (owner, 2026-09-20: "it should open a panel instead of
-                     showing a new page we back from … the menu panel can be
-                     closed"). The grid stays mounted, so closing is a focus
-                     move rather than a re-measure, and the card is absolutely
-                     positioned so opening it does not shrink the box the
-                     window was measured against. It cannot live inside a CELL
-                     either: that would make the cell's height depend on its
-                     state, and one taller cell desynchronises the measured
-                     window (doc 29 §6.1). -->
+                <!-- The pane's large icon and its moves: projected, so the
+                     slot elements stay outside every @if (a node in a
+                     control-flow block cannot reach a named slot). -->
+                <ng-container ngProjectAs="[pmdShelfArt]">
+                    @if (selected(); as cell) {
+                    @if (hasIcon(cell.itemId)) {
+                    <app-item-icon
+                        class="art"
+                        [itemId]="cell.itemId"
+                        (failed)="iconFailed(cell.itemId)" />
+                    } @else { ? }
+                    }
+                </ng-container>
+                <!-- The moves, and the quantity picker before them. A page
+                     owner (appPmdPager): while focus is in here, the
+                     triggers and PageUp/PageDown step the picker by ten and
+                     never turn the grid behind it. -->
                 <div
-                    class="panel"
-                    role="group"
+                    class="moves"
+                    pmdShelfActions
                     appPmdPager
-                    (pmdPageTurn)="nudge($event * bigStep)"
-                    [attr.aria-label]="panelLabel(cell)"
-                    (keydown)="onPanelKeydown($event)">
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary" class="panel-close"
-                        [attr.aria-label]="t('story.storage.back')"
-                        (click)="closePanel()">
-                        <span aria-hidden="true">×</span>
-                    </button>
-
-                    <div class="panel-head">
-                        <span class="thumb large" aria-hidden="true">
-                            @if (hasIcon(cell.itemId)) {
-                            <app-item-icon
-                                class="art"
-                                [itemId]="cell.itemId"
-                                (failed)="iconFailed(cell.itemId)" />
-                            } @else { ? }
-                        </span>
-                        <div class="panel-lines">
-                            <h3 class="panel-title">{{ cell.name }}</h3>
-                            <p class="panel-sub">{{ cellDetail(cell) }}</p>
-                        </div>
-                    </div>
-                    <p class="panel-desc">{{ describe(cell.itemId) }}</p>
+                    (pmdPageTurn)="nudge($event * bigStep)">
+                    @if (selected(); as cell) {
                     <!-- How many (owner playtest 2026-09-27: "a lot of
                          button presses … especially multiples"). Only for a
                          pile with a choice in it. The number is a real
@@ -505,39 +508,33 @@ interface StorageCell {
                         </button>
                     </div>
                     }
-                    <div class="panel-actions">
-                        @for (move of actionsFor(cell); track move.kind) {
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="action"
-                            [disabled]="move.blocked"
-                            [attr.aria-label]="move.aria"
-                            (click)="act(cell, move.qty)">
-                            {{ move.label }}
-                        </button>
-                        }
-                    </div>
+                    @for (move of actionsFor(cell); track move.kind) {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        [disabled]="move.blocked"
+                        [attr.aria-label]="move.aria"
+                        (click)="act(cell, move.qty)">
+                        {{ move.label }}
+                    </button>
+                    }
+                    }
                 </div>
-                }
+                </app-pmd-item-shelf>
                 }
             </div>
             } }
 
             <div class="footer" pmdDialogFooter>
-                <!-- One ROW, not two stacked blocks. Every authored pixel of
-                     chrome is a pixel of grid, and at the desktop pane zoom
-                     of 3 the dialog only has ~331 of them to spend. Close is
-                     the frame's X (#3392), so a row with neither the info
-                     pane nor the bag button is no row at all. -->
-                @if ((!nearDetail() && !pokemonSide()) || side() === 'bag') {
+                <!-- One ROW. Every authored pixel of chrome is a pixel of
+                     grid. Close is the frame's X (#3392), and an item's
+                     details are the pane's beside the shelf, so only the
+                     bag's tab has a row here: its unpack button. -->
+                @if (side() === 'bag') {
                 <div class="foot-row">
-                    @if (!nearDetail() && !pokemonSide()) {
-                    <div class="info" role="note">{{ infoText() }}</div>
-                    }
                     <!-- Unpack the bag in one go (owner playtest 2026-09-27).
                          In the footer, because every row of chrome above the
-                         grid is a row of icons fewer. -->
-                    @if (side() === 'bag') {
+                         grid is a row of tiles fewer. -->
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="deposit-bag"
@@ -545,7 +542,6 @@ interface StorageCell {
                         (click)="depositWholeBag()">
                         {{ t(voice.bulkButton) }}
                     </button>
-                    }
                 </div>
                 }
                 @if (notice()) {
@@ -573,8 +569,10 @@ interface StorageCell {
                and the same body holds three rows of twelve.
 
                Unconditional, and NOT bound per state the way table-dialog
-               binds it, because the action menu is a card over the grid
-               rather than a second state of the dialog (see .panel below).
+               binds it, because the detail pane is a fixed share beside
+               the grid (app-pmd-item-shelf) rather than a second state of
+               the dialog: the Kecleon counters are full for the same reason,
+               and the two measure the same box.
                Nothing here sizes the frame itself, so there is no
                :not(.size-full) rule to keep in step with the modifier. */
             .title {
@@ -595,14 +593,14 @@ interface StorageCell {
                 min-width: 0;
             }
 
+            /* The tabpanel: the counters' line, then the item shelf, which
+               takes the rest (app-pmd-item-shelf lays out the shelf and the
+               detail pane). */
             .pane {
                 display: flex;
                 flex-direction: column;
                 flex: 1;
                 min-height: 0;
-                /* The positioning context for the action menu below, so
-                   opening it does not take height from the grid. */
-                position: relative;
             }
 
             .filter {
@@ -687,7 +685,8 @@ interface StorageCell {
                 line-height: 1.2;
             }
 
-            /* The action panel's thumbnail. */
+            /* The pane's large icon, projected into the shared shelf's
+               thumbnail box: it fills that box. */
             .art {
                 width: 100%;
                 height: 100%;
@@ -733,89 +732,12 @@ interface StorageCell {
                 color: var(--pmd-info);
             }
 
-            /* A card over the grid's lower edge, not a page that replaces
-               it. Absolute, because a flow sibling would shrink the box the
-               window was measured against and re-page the grid underneath
-               every time the menu opened. */
-            .panel {
-                position: absolute;
-                left: 0;
-                right: 0;
-                bottom: 0;
-                z-index: 2;
-                display: flex;
-                flex-direction: column;
-                gap: var(--ui-space-4);
-                box-sizing: border-box;
-                padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
-                background: rgba(12, 18, 38, 0.98);
-                border: 1px solid var(--pmd-gold, #d4af37);
-                border-radius: calc(6px * var(--ui-chrome, 1));
-            }
-
-            /* Top-right, out of the content's way, and a real named button:
-               the glyph is aria-hidden and the name is the i18n one. */
-            .panel-close {
-                position: absolute;
-                top: 4px;
-                right: 4px;
-                min-width: var(--ui-target-min, 24px);
-                min-height: var(--ui-target-min, 24px);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1;
-            }
-
-            .panel-head {
-                display: flex;
-                align-items: center;
-                gap: var(--ui-space-4);
-            }
-
-            .thumb.large {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                box-sizing: border-box;
-                flex: 0 0 auto;
-                width: calc(56px * var(--ui-font-scale, 1));
-                height: calc(56px * var(--ui-font-scale, 1));
-                border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: var(--ui-radius-sm);
-                background: rgba(0, 0, 0, 0.25);
-                image-rendering: pixelated;
-            }
-
-            .panel-lines {
-                min-width: 0;
-            }
-
-            .panel-title {
-                margin: 0;
-                font-size: calc(15px * var(--ui-font-scale, 1));
-                line-height: 1.1;
-            }
-
-            .panel-sub {
-                margin: var(--ui-space-1) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-                opacity: 0.85;
-            }
-
-            .panel-desc {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
-                opacity: 0.85;
-            }
-
-            .panel-actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: var(--ui-space-3);
+            /* The pane's moves are projected through this wrapper (the page
+               owner the picker needs); it draws no box of its own, so the
+               picker and the buttons sit in the pane's action row, the hint
+               after them. */
+            .moves {
+                display: contents;
             }
 
             .notice {
@@ -825,16 +747,18 @@ interface StorageCell {
                 color: var(--pmd-info);
             }
 
+            /* The pane's buttons, projected into the shared shelf's pane
+               (so styled here, where they are written). */
             .action {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 /* Stated, because this is screen space: 'normal' is
                    re-resolved AND re-rounded to whole device pixels at every
                    used font size (ui-scale.config.ts). */
                 line-height: 1;
-                padding: var(--ui-space-3) calc(10px * var(--ui-chrome, 1));
-                /* A tap's way to the moves (the hover card is off on touch):
-                   stated against WCAG 2.2 AA's 24px target (2.5.8) rather
-                   than left to the padding to add up to it. */
+                padding: var(--ui-space-3) var(--ui-space-5);
+                /* A tap's way to the moves, stated against WCAG 2.2 AA's
+                   24px target (2.5.8) rather than left to the padding to
+                   add up to it. */
                 min-height: var(--ui-target-min, 24px);
             }
 
@@ -846,42 +770,11 @@ interface StorageCell {
             .foot-row {
                 display: flex;
                 align-items: center;
-                /* Portrait moves the "info" pane out of this row, leaving the
-                   bag button — which belongs at the end, under the X. With
-                   the pane present its "flex: 1 1 auto" fills the row and
-                   this has nothing to do. */
+                /* The bag button belongs at the end, under the X. */
                 justify-content: flex-end;
                 gap: var(--ui-space-4);
                 /* No rule of its own above it: the frame's foot band draws
                    the divider and the padding (a second hr here doubled it). */
-            }
-
-            /* Two lines reserved, because an item's preview is its whole
-               description — and reserved rather than content-sized, since the
-               text swaps as the cursor moves and a pane that sized to each
-               description would resize the grid above it on every arrow
-               press. A longer description clips; the same words are on the
-               focused cell's own label and in the action panel. */
-            .info {
-                flex: 1 1 auto;
-                min-width: 0;
-                height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
-                overflow: hidden;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
-                opacity: 0.85;
-            }
-
-            /* Same pane, same two reserved lines, one row higher up: it sits
-               between the tabs and the grid, so the words are beside the
-               icons rather than a phone's-length away. "flex: 0 0 auto" is
-               what keeps it out of the measurement — the grid takes the rest
-               of the pane and measures THAT (doc 29 §6.1). */
-            .info.info-top {
-                flex: 0 0 auto;
-                margin-bottom: var(--ui-space-2);
-                padding-bottom: var(--ui-space-2);
-                border-bottom: 1px solid rgba(255, 255, 255, 0.25);
             }
 
             .deposit-bag {
@@ -944,22 +837,14 @@ export class StorageDialogComponent {
     private readonly minecraft = inject(MinecraftTransferService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-    private readonly pointerMedia = inject(PmdPointerMediaService);
     private readonly loans = inject(PlotLoansService);
     /**
-     * The card's big step. The triggers step by it too: the card is a page
-     * owner (`appPmdPager`), and while focus is in it, it is the ACTIVE one,
-     * so a trigger on the card does not also turn the grid behind it.
+     * The picker's big step. The triggers step by it too: the pane's moves
+     * are a page owner (`appPmdPager`), and while focus is in them they are
+     * the ACTIVE one, so a trigger there does not also turn the grid.
      */
     protected readonly bigStep = BALANCE.storageQtyBigStep;
     private readonly destroyRef = inject(DestroyRef);
-
-    /**
-     * Tall and narrow: the info pane moves out of the footer and sits above
-     * the grid instead. Not a second pane — the footer's is removed in the
-     * same breath (see the template).
-     */
-    protected readonly nearDetail = this.pointerMedia.portraitDetail;
 
     /** Which door this is; no data is Kangaskhan's counter (doc 58 §3.2). */
     protected readonly scope: StorageScope = this.data?.scope ?? 'kangaskhan';
@@ -1042,8 +927,7 @@ export class StorageDialogComponent {
         // leave it pointing at something that is no longer there.
         this.cursor.set(0);
         this.grid()?.pointTo(0);
-        this.panelCell.set(null);
-        this.pickQty.set(1);
+        this.pick.set(null);
         this.notice.set('');
     }
 
@@ -1057,30 +941,25 @@ export class StorageDialogComponent {
 
     protected selectSide(value: StorageSide): void {
         this.side.set(value);
-        this.panelCell.set(null);
+        this.pick.set(null);
         this.cursor.set(0);
     }
 
     /**
-     * Escape closes the MENU, not the dialog. Stopped rather than only
-     * prevented: the CDK overlay listens for Escape on the document, and a
-     * player closing a menu does not expect the counter to close too.
+     * PageUp/PageDown step the picker by ten from anywhere among the pane's
+     * moves, so a keyboard player can sit on the move button and dial the
+     * amount without leaving it. Up is MORE, the spinbutton's own
+     * convention (APG), not the list's "previous page". Escape is the shared
+     * shelf's (`back`): it puts focus back on the cursor's cell.
      */
-    protected onPanelKeydown(event: KeyboardEvent): void {
-        // PageUp/PageDown step the picker by ten from anywhere in the panel,
-        // so a keyboard player can sit on the move button and dial the
-        // amount without leaving it. Up is MORE, the spinbutton's own
-        // convention (APG) — not the list's "previous page".
-        if ((event.key === 'PageUp' || event.key === 'PageDown') && this.pickMax() > 1) {
+    protected onMovesKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'PageUp' && event.key !== 'PageDown') return;
+        if (!(event.target instanceof Element) || !event.target.closest('.moves')) return;
+        if (this.pickMax() > 1) {
             event.preventDefault();
             event.stopPropagation();
             this.nudge(event.key === 'PageUp' ? BALANCE.storageQtyBigStep : -BALANCE.storageQtyBigStep);
-            return;
         }
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.closePanel();
     }
 
     /**
@@ -1088,7 +967,7 @@ export class StorageDialogComponent {
      * the stacking rules (doc 30 §1.4) — 120 Oran Berries are two, three
      * Power Bands are three. Kept because the bag's cap is counted in slots,
      * so a "×120" alone no longer says what it is costing; it lives in the
-     * cell's label and in the action panel rather than on the icon.
+     * cell's label, under the tile's name and in the detail pane.
      */
     protected readonly bag = signal<
         { itemId: string; name: string; qty: number; stacks: number; stickyQty: number }[]
@@ -1111,35 +990,53 @@ export class StorageDialogComponent {
     /** The bag's slot cap, which bounds how many a withdrawal can pick. */
     private readonly bagCap = signal(0);
 
-    /** How many the open panel will move; reset to one per panel. */
-    protected readonly pickQty = signal(1);
+    /**
+     * The picker's amount and the pile it was picked for. A picked amount
+     * belongs to ONE pile: moving the cursor to another starts it at one
+     * again, the way opening a cell's menu used to.
+     */
+    private readonly pick = signal<{ key: string; qty: number } | null>(null);
     /** True while a move is in flight, so a repeated press cannot double it. */
     private moving = false;
-
-    /** The cell whose actions are open; null while the grid is showing. */
-    protected readonly panelCell = signal<StorageCell | null>(null);
-    /** Where the cursor was when the panel opened, so closing returns to it. */
-    private panelIndex = 0;
-    /** The cursor, mirrored out of the grid so it survives the sub-panel. */
+    /** The cursor, mirrored out of the grid so the detail pane can read it. */
     private readonly cursor = signal(0);
 
     private readonly grid = viewChild<PmdIconGridDirective<StorageCell>>('grid');
 
     /**
-     * The picker's ceiling for the open panel: the copies that can move,
+     * The pile the detail pane shows: the CURSOR's, so the arrows, the
+     * d-pad, Tab, a click and a tap all fill the same pane, as at the
+     * Kecleon counter (owner playtest 2026-11-20: storage "should look like
+     * the Kecleon shop"). Null for an empty list, which draws no pane.
+     */
+    protected readonly selected = computed<StorageCell | null>(() => {
+        const cells = this.cells();
+        return cells[Math.min(this.cursor(), cells.length - 1)] ?? null;
+    });
+
+    /**
+     * The picker's ceiling for the selected pile: the copies that can move,
      * clamped to the room where they are going — the room left under the
      * item's own storage limit for a deposit (`storageRoomFor`: 22
-     * Gravelerocks are one), the bag's free slots for a withdrawal. Zero with no
-     * panel; see `pickerMax` for why no room still reads one.
+     * Gravelerocks are one), the bag's free slots for a withdrawal. Zero with
+     * nothing selected; see `pickerMax` for why no room still reads one.
      */
     protected readonly pickMax = computed(() => {
-        const cell = this.panelCell();
+        const cell = this.selected();
         if (!cell) return 0;
         const room =
             this.side() === 'bag'
                 ? storageRoomFor(this.storage(), cell.itemId, this.caps())
                 : bagRoomFor(this.bag(), cell.itemId, this.bagCap());
         return pickerMax(this.movableOf(cell), room);
+    });
+
+    /** How many the picked move will move: one until the picker says otherwise. */
+    protected readonly pickQty = computed(() => {
+        const cell = this.selected();
+        const pick = this.pick();
+        if (!cell || !pick || pick.key !== cellKey(cell)) return 1;
+        return Math.max(1, clampQty(pick.qty, this.pickMax()));
     });
 
     /** Whether this door takes an item: the chest only the home pool's. */
@@ -1216,52 +1113,57 @@ export class StorageDialogComponent {
     });
 
     /**
-     * The cursor's name and description. Written by `(focus)` as well as by
-     * a mouse hover, so a keyboard and a controller see what a pointer sees.
+     * The selected pile in the shared shelf's words: its name for a screen
+     * reader, the name, the facts (count, slots, lock, stuck, loans) and
+     * the description, said here and nowhere else in the dialog.
      */
-    protected readonly infoText = computed(() => {
-        const cell = this.cells()[this.cursor()];
-        if (!cell) return 'Move the cursor over an item for details.';
-        return `${cell.name} — ${describeItem(cell.itemId)}`;
-    });
-
-    /**
-     * The same item, for the hover popout — derived from the SAME cursor as
-     * `infoText` and the action panel, which is what makes "the popout says
-     * what the pane says" true by construction rather than by review.
-     *
-     * The popout's words are `aria-hidden` and carry no new facts, and its
-     * moves are the sub-panel's, so a coarse pointer losing it loses nothing
-     * (`PmdHoverDetailDirective`).
-     */
-    protected readonly hoverDetail = computed<PmdHoverDetail | null>(() => {
-        const cell = this.cells()[this.cursor()];
+    protected readonly panelDetail = computed<ItemShelfDetail | null>(() => {
+        const cell = this.selected();
         if (!cell) return null;
         return {
+            label: this.panelLabel(cell),
             title: cell.name,
-            subtitle: this.cellDetail(cell),
-            body: describeItem(cell.itemId),
-            iconItemId: this.hasIcon(cell.itemId) ? cell.itemId : undefined,
-            actions: this.cardActions(cell),
+            sub: this.cellDetail(cell),
+            description: describeItem(cell.itemId),
         };
     });
 
     /**
-     * The hover card's moves: one copy (the primary — Y / F from the cell),
-     * then all of a pile. The same `act` the sub-panel's buttons call, and
-     * the same words; only the picked amount is missing, because the picker
-     * lives in the sub-panel.
+     * The selected pile's one move for the F / Y shortcut, which the
+     * hover-detail directive runs from a focused cell. Its card is off here
+     * (`hoverDetailPreview`), so these words are never drawn: the detail
+     * pane is the card.
+     */
+    protected readonly hoverDetail = computed<PmdHoverDetail | null>(() => {
+        const cell = this.selected();
+        if (!cell) return null;
+        return { title: cell.name, actions: this.cardActions(cell) };
+    });
+
+    /** What F / Y does to the selected pile, for the pane's hint; nothing when refused. */
+    protected readonly shortcutAction = computed(() => {
+        const cell = this.selected();
+        if (!cell) return '';
+        const primary = this.cardActions(cell)[0];
+        return primary.disabled ? '' : primary.label;
+    });
+
+    /**
+     * The shortcut's moves: one copy (the primary, Y / F from the cell),
+     * then all of a pile. The same `act` the pane's buttons call, and the
+     * same words; only the picked amount is missing, because the picker is
+     * the pane's.
      */
     private cardActions(cell: StorageCell): PmdHoverDetailAction[] {
         const movable = this.movableOf(cell);
         const keys = this.moveKeys();
         const one: PmdHoverDetailAction = {
             // "×1" beside "all ×40", so the two cannot be misread; a lone
-            // copy is plain "Withdraw", as in the sub-panel.
+            // copy is plain "Withdraw", as in the pane.
             label: movable > 1 ? this.t(keys.some, { count: 1 }) : this.t(keys.one),
             ariaLabel: this.t(keys.oneAria, { item: cell.name }),
-            // A pile that is all stuck: shown, refused, and the card's
-            // subtitle already says why (the sticky marker).
+            // A pile that is all stuck: shown, refused, and the pane's
+            // facts already say why (the sticky marker).
             disabled: movable <= 0,
             primary: true,
             run: () => this.act(cell, 1),
@@ -1363,70 +1265,47 @@ export class StorageDialogComponent {
     }
 
     /**
-     * Mouse hover points the cursor; a TAP does not (doc 29 §3.4).
-     * `pointerenter` fires for touch too, and a phantom preview before the
-     * tap's own activation is the double-fire that gate exists to stop.
+     * A cell was pressed (a click, a tap, Enter, Space or the pad's A):
+     * select it, and put focus on the pane's first move so the next press
+     * moves. A pile whose move is refused (every copy stuck) keeps focus on
+     * its cell, because a disabled control cannot hold it; the pane says
+     * why. The same as the Kecleon counter's Buy panel.
      */
-    protected hoverCell(
-        event: PointerEvent,
-        grid: { hover(event: PointerEvent, index: number): void },
-        index: number,
-    ): void {
-        if (event.pointerType !== 'mouse') return;
-        grid.hover(event, index);
-        this.cursor.set(index);
+    protected openPanel(index: number): void {
+        this.point(index);
+        // The READ phase, the last of a render: ngGrid puts focus back on its
+        // active cell in an afterRenderEffect of the same render a press
+        // causes, and a hook that ran before it lost the focus to it (a mouse
+        // click left focus on the cell, measured in Chromium 2026-11-13).
+        afterNextRender({ read: () => this.focusMoves() }, { injector: this.injector });
     }
 
-    protected openPanel(cell: StorageCell, index: number): void {
-        this.panelIndex = index;
-        this.cursor.set(index);
-        this.panelCell.set(cell);
-        this.pickQty.set(1);
-        this.focusPanel();
-    }
-
-    /**
-     * The menu takes focus when it opens, on its first ENABLED action —
-     * because a control that is not there cannot hold it. Before this,
-     * pressing a cell with the keyboard left focus nowhere and the next Tab
-     * restarted at the top of the dialog.
-     *
-     * The `.panel-close` fallback is not belt-and-braces, it is the case the
-     * first selector misses: a menu whose only action is refused (a pile that
-     * is entirely sticky, and in the shop a sold-out or fully-stuck row) has
-     * NO enabled action, so `:not([disabled])` matches nothing and focus
-     * falls to `<body>` — the exact defect this method exists to prevent,
-     * surviving in the one state where the player most needs a way out.
-     * Caught by the shop's adopter, 2026-09-20, and ported back here.
-     */
-    private focusPanel(): void {
-        afterNextRender(
-            () => {
-                const panel = this.host.nativeElement;
-                const target =
-                    panel.querySelector<HTMLElement>('.panel-actions button:not([disabled])') ??
-                    panel.querySelector<HTMLElement>('.panel-close');
-                target?.focus();
-            },
-            { injector: this.injector },
-        );
+    /** Focus on the pane's first enabled move, if it has one. */
+    private focusMoves(): void {
+        this.host.nativeElement
+            .querySelector<HTMLElement>('.panel-actions button.action:not([disabled])')
+            ?.focus();
     }
 
     /**
-     * Back to the grid, with focus on the cell the panel was opened from —
-     * not the first cell of the page (doc 29 §6b).
+     * Focus back on the cursor's cell — not the first cell of the page
+     * (doc 29 §6b): Escape or B from the pane, or a move that emptied it.
      */
-    protected closePanel(): void {
-        const index = this.panelIndex;
-        this.panelCell.set(null);
+    protected returnToShelf(): void {
+        const index = this.cursor();
         afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
     }
 
+    private paneHoldsFocus(): boolean {
+        const active = this.host.nativeElement.ownerDocument.activeElement;
+        return !!active && !!this.host.nativeElement.querySelector('.panel')?.contains(active);
+    }
+
     /**
-     * The menu a cell opens: the PICKED quantity and all-of-it. "All" is the
+     * The pane's moves: the PICKED quantity and all-of-it. "All" is the
      * shortcut that stays one press however deep the pile; the picked move
-     * is one copy until the picker says otherwise, so opening a cell and
-     * pressing A still moves exactly one, as it always did.
+     * is one copy until the picker says otherwise, so pressing a cell and
+     * then A still moves exactly one, as it always did.
      * `depositToStorage`/`withdrawFromStorage` are all-or-nothing on a
      * quantity, so a refusal refuses the whole move and says why rather than
      * half-succeeding.
@@ -1452,8 +1331,8 @@ export class StorageDialogComponent {
                     label: this.t(keys.one),
                     aria: this.t(keys.oneAria, { item: cell.name }),
                     // Stuck copies can't be handed over (doc 30 §1.4). Disabled
-                    // here rather than aria-disabled: the panel states the
-                    // reason on the line above, so the control is not the only
+                    // here rather than aria-disabled: the pane states the
+                    // reason in its facts, so the control is not the only
                     // place to learn it.
                     blocked: movable <= 0,
                 },
@@ -1510,14 +1389,20 @@ export class StorageDialogComponent {
     /** Step the picker; the −/+ buttons, the triggers and PageUp/PageDown. */
     protected nudge(delta: number): void {
         if (this.pickMax() <= 1) return;
-        this.pickQty.set(stepQty(this.pickQty(), delta, this.pickMax()));
+        this.setPick(stepQty(this.pickQty(), delta, this.pickMax()));
+    }
+
+    /** Pick an amount for the selected pile. */
+    private setPick(qty: number): void {
+        const cell = this.selected();
+        if (cell) this.pick.set({ key: cellKey(cell), qty });
     }
 
     /**
      * The spinbutton's own keys (APG): Up/Down by one, Home/End to the ends,
      * Enter moves the picked amount. PageUp/PageDown (and the pad's
-     * triggers, RT for more) are the PANEL's — they bubble to
-     * `onPanelKeydown`, so they work from the action buttons too.
+     * triggers, RT for more) are the MOVES' — they bubble to
+     * `onMovesKeydown`, so they work from the move buttons too.
      *
      * Left/Right are handed back to the dialog's roving walk: this is an
      * arrow owner (so the d-pad's Up/Down arrive here as keydowns rather
@@ -1533,10 +1418,10 @@ export class StorageDialogComponent {
                 this.nudge(-1);
                 break;
             case 'Home':
-                this.pickQty.set(clampQty(1, this.pickMax()));
+                this.setPick(clampQty(1, this.pickMax()));
                 break;
             case 'End':
-                this.pickQty.set(this.pickMax());
+                this.setPick(this.pickMax());
                 break;
             case 'ArrowLeft':
             case 'ArrowRight':
@@ -1558,12 +1443,14 @@ export class StorageDialogComponent {
         // would move the same copies twice from a stale cell.
         if (this.moving) return;
         this.moving = true;
+        const fromPane = this.paneHoldsFocus();
         try {
             if (this.side() === 'bag') await this.deposit(cell, qty);
             else if (cell.locked) await this.withdrawLocked(cell, qty);
             else await this.withdraw(cell, qty);
         } finally {
             this.moving = false;
+            if (fromPane && !this.destroyRef.destroyed) this.settlePane(cell);
         }
     }
 
@@ -1590,7 +1477,6 @@ export class StorageDialogComponent {
         );
         if (moved) await this.moved();
         await this.refresh();
-        this.settlePanel(cell);
     }
 
     protected async withdraw(cell: StorageCell, qty = 1): Promise<void> {
@@ -1632,7 +1518,6 @@ export class StorageDialogComponent {
         this.notice.set(moved ? success : this.t(this.voice.bagFull));
         if (moved) await this.moved();
         await this.refresh();
-        this.settlePanel(cell);
     }
 
     /**
@@ -1684,8 +1569,8 @@ export class StorageDialogComponent {
             }
             this.notice.set(parts.join(' '));
             if (stored > 0) await this.moved();
-            this.panelCell.set(null);
             this.cursor.set(0);
+            this.pick.set(null);
             await this.refresh();
         } finally {
             this.moving = false;
@@ -1693,37 +1578,28 @@ export class StorageDialogComponent {
     }
 
     /**
-     * After a move: the panel STAYS open while its pile still has copies to
-     * move (the owner's "a lot of button presses" — moving six of twelve
-     * used to cost reopening the cell six times), rebound to the refreshed
-     * cell with the picked quantity held to the new bound. It closes, back
-     * onto its cell, once nothing is left to move.
+     * After a move pressed in the pane: focus STAYS on the button that was
+     * pressed while the same pile still has copies to move (the owner's "a
+     * lot of button presses": moving six of twelve used to cost reopening
+     * the cell six times), and the picked amount is held to the new bound
+     * by `pickQty`. It goes back to the cell when the pile left the list
+     * (the pane would now show the NEXT pile, and a second Enter must not
+     * move that) or has nothing left to move.
      *
-     * Focus stays on the button that was pressed. The one case that loses
-     * it is a pile falling to a single movable copy, which takes the picker
-     * (and the −/+ that may have held focus) away — so focus is put back on
-     * the panel's move whenever it has left the panel.
+     * The one case that loses focus while the pile stays is a pile falling
+     * to a single movable copy, which takes the picker (and the −/+ that may
+     * have held focus) away, so focus is put back on the pane's move
+     * whenever it has left the pane.
      */
-    private settlePanel(before: StorageCell): void {
-        if (!this.panelCell()) return;
-        const cells = this.cells();
-        const index = cells.findIndex(
-            cell => cell.itemId === before.itemId && cell.locked === before.locked,
-        );
-        const next = index >= 0 ? cells[index] : undefined;
-        if (!next || this.movableOf(next) <= 0) {
-            this.closePanel();
+    private settlePane(before: StorageCell): void {
+        const now = this.selected();
+        if (!now || cellKey(now) !== cellKey(before) || this.movableOf(now) <= 0) {
+            this.returnToShelf();
             return;
         }
-        this.panelIndex = index;
-        this.cursor.set(index);
-        this.panelCell.set(next);
-        this.pickQty.set(clampQty(this.pickQty(), this.pickMax()));
         afterNextRender(
             () => {
-                const panel = this.host.nativeElement.querySelector('.panel');
-                if (panel?.contains(this.host.nativeElement.ownerDocument.activeElement)) return;
-                this.focusPanel();
+                if (!this.paneHoldsFocus()) this.focusMoves();
             },
             { injector: this.injector },
         );

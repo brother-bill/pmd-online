@@ -1934,6 +1934,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'surface',
         rotations: 1,
+        // On a yard table too (owner playtest 2026-11-20: the driftwood table and its candle, out in the yard).
+        outdoors: true,
         emissive: { color: 0xffcf7a, radius: 10, lift: 0.85, flicker: true },
         category: 'tables',
         size: 'small',
@@ -2084,6 +2086,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         layer: 'object',
         rotations: 4,
         surfaceSlots: 2,
+        // A beach piece: it stands in the yard as well as a room (owner playtest 2026-11-20).
+        outdoors: true,
         category: 'tables',
         size: 'medium',
         source: 'fishing',

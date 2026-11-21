@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { closeDialog } from '../helpers/close-dialog';
 
@@ -126,21 +127,65 @@ test.describe('hub stations (doc 08)', () => {
         const { page } = game;
         await page.evaluate(() => (window as any).__pmdTestApi.addToBag('oran_berry', 1));
 
-        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('storage'));
+        // Storage lays its tiles out like the Kecleon shop (owner playtest
+        // 2026-11-20; operator 2026-11-21: storage stretched ONE tile across
+        // the whole dialog beside the shop's three columns). Both are the
+        // shared item shelf now, so a bag of ONE pile gets the shop's column
+        // count and the shop's tile width, with the detail pane beside the
+        // shelf (under it on the phone). Measured against the live shop at
+        // the shared page's 1280x720 and at a phone's 390x844 set live; the
+        // fixture puts the viewport back.
+        const shop = page.getByRole('dialog', { name: 'Kecleon Shop' });
         const storage = page.getByRole('dialog', { name: 'Kangaskhan Storage' });
-        await expect(storage).toBeVisible();
+        /**
+         * The grid's settled layout: the icon grid's measured columns once
+         * they agree with the tile fit's (both re-measure after the tiles
+         * draw), and the drawn width of a tile.
+         */
+        const layoutOf = async (dialog: Locator) => {
+            const grid = dialog.locator('[data-pmd-icon-window]:visible');
+            const tile = grid.locator('.pmd-item-tile').first();
+            await expect(tile).toBeVisible();
+            let layout = { columns: 0, tileWidth: 0 };
+            await expect
+                .poll(async () => {
+                    const [measured, fitted, box] = await Promise.all([
+                        grid.getAttribute('data-pmd-icon-window'),
+                        grid.getAttribute('data-pmd-tile-cols'),
+                        tile.boundingBox(),
+                    ]);
+                    layout = { columns: Number(measured?.split('x')[0]), tileWidth: box?.width ?? 0 };
+                    return fitted !== null && Number(fitted) === layout.columns;
+                })
+                .toBe(true);
+            return layout;
+        };
+        for (const viewport of [
+            { width: 1280, height: 720 },
+            { width: 390, height: 844 },
+        ]) {
+            await page.setViewportSize(viewport);
+            await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('shop'));
+            await expect(shop).toBeVisible();
+            const counter = await layoutOf(shop);
+            await closeDialog(shop);
+            await expect(shop).toHaveCount(0);
 
-        // One item a row since 2026-11-20 (owner: storage reads like the
-        // Kecleon shop's list, PR 1595), at the shared page's 1280x720 and at
-        // a phone's 390x844 set live; the fixture puts the viewport back.
-        const iconWindow = storage.locator('[data-pmd-icon-window]:visible');
-        const columns = async () =>
-            Number((await iconWindow.getAttribute('data-pmd-icon-window'))?.split('x')[0]);
-        await expect.poll(columns).toBe(1);
-        await page.setViewportSize({ width: 390, height: 844 });
-        await expect.poll(columns).toBe(1);
+            await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('storage'));
+            await expect(storage).toBeVisible();
+            const label = `${viewport.width}x${viewport.height}`;
+            const own = await layoutOf(storage);
+            expect(own.columns, `columns at ${label}`).toBe(counter.columns);
+            expect(Math.abs(own.tileWidth - counter.tileWidth), `tile width at ${label}`).toBeLessThanOrEqual(1);
+            // The pile's details are in the pane, as at the counter: its name
+            // and its moves, never a footer line or a menu over the grid.
+            await expect(storage.locator('.panel .panel-title')).toHaveText('Oran Berry');
+            await expect(storage.getByRole('button', { name: 'Deposit one Oran Berry' })).toBeVisible();
+            if (viewport.width === 390) break;
+            await closeDialog(storage);
+            await expect(storage).toHaveCount(0);
+        }
         await page.setViewportSize({ width: 1280, height: 720 });
-        await expect.poll(columns).toBe(1);
         // Items-only since 2026-07-21 — the roster list lives in the Chansey
         // team dialog. The two item lists became TABS on 2026-09-17 (pmd-online
         // 7ed7f85), so each side of the transfer is only reachable from its own
@@ -150,8 +195,9 @@ test.describe('hub stations (doc 08)', () => {
         await expect(bagTab).toHaveAttribute('aria-selected', 'true');
 
         // …and each side became an ICON GRID on 2026-09-20 (doc 29 §6c), so a
-        // transfer is TWO presses rather than one: the cell opens its action
-        // menu over the grid, and the menu carries Deposit / Withdraw. The
+        // transfer is TWO presses rather than one: the cell selects its pile
+        // into the detail pane beside the grid (since 2026-11-21, the Kecleon
+        // counter's layout), and the pane carries Deposit / Withdraw. The
         // cell is named for what it holds ("Oran Berry, ×1"), which is what
         // makes an icon addressable by role and name at all — if this locator
         // ever has to become a CSS selector, the label regressed.
