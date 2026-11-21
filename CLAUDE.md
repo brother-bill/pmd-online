@@ -220,6 +220,10 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     with no session, answered by a `page.route` stub the relay's own mint
     script signs. It closes every other WebSocket, so the P2P party link
     never forms there — the world is what it tests.
+    Its first player is signed in from boot (the last-user hint and a
+    `current-user` stub, every other `/api` a 503, as `dojo-seal`), because
+    the player card's test clicks the other player's ghost and needs the
+    card's server half and Add friend (#4541); the second stays a guest.
   - **A real P2P party has one e2e, `dojo-seal.spec.ts`** (doc 62 §9
     lane 7). Its signaling is `e2e/helpers/nostr-relay.ts`, which answers
     the six relays pinned in `PARTY_SIGNALING_RELAYS` inside the spec's own

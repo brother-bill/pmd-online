@@ -5,6 +5,8 @@ import { StoryDevService } from '../../features/dev-tools/services/story-dev/sto
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import { liveWalker, type SceneWalker } from './live-walker';
 import { readDungeonTileClientPoint, type DungeonPointerScene } from './dungeon-pointer-hooks';
+import { isPeerCardScene, readPeerScreenPoint, readPlayerCard } from './player-card-hooks';
+import { PlayerCardService } from '../../features/town/services/player-card/player-card.service';
 import type { Direction8 } from '../../shared/types/grid';
 import type { WaterProposalOptions } from '../../features/town/scenes/district/ambience/authoring/water-proposal';
 import type { BaseScene } from '../../core/scenes/base/base.scene';
@@ -387,6 +389,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly colosseumView = inject(Colosseum3dViewService);
     private readonly registry = inject(RegistryService);
     private readonly dojo = inject(DojoSessionService);
+    private readonly playerCard = inject(PlayerCardService);
     /**
      * Resolves the trade services at the first trade hook, never at install:
      * `PhaserGameComponent` builds `TradePromptService`, and its constructor
@@ -3874,6 +3877,35 @@ export class TestApiService implements TestApiHookSink {
                 };
                 return scene?.debugGhosts?.() ?? [];
             },
+
+            /**
+             * Client px of the middle of `peerId`'s ghost as drawn on this
+             * town map, through its main camera and the canvas's box: where a
+             * real `page.mouse` click opens their player card (parent #4541,
+             * `zosma-party.spec.ts`). Also says whether the canvas is topmost
+             * there (a HUD panel would take the press) and whether the map's
+             * own hit test names that peer at the point. Null off a town map,
+             * with no such ghost drawn, or outside the camera's view. Maths:
+             * `player-card-hooks.ts`.
+             *
+             *   __pmdTestApi.peerScreenPoint(peerId)
+             *   // { x, y, onCanvas, onGhost }
+             */
+            peerScreenPoint: (peerId: string) => {
+                const scene = this.scenes.getCurrentScene();
+                return isPeerCardScene(scene) ? readPeerScreenPoint(scene, peerId) : null;
+            },
+
+            /**
+             * The player card (parent #4541) as it stands: whose it is, how it
+             * was opened, whether focus is inside it, and its visible lines
+             * (heading, team, rank and level, records as "label: value", the
+             * friend action, Close). `open: false` with no card up.
+             *
+             *   __pmdTestApi.playerCard()
+             *   // { open, target: { peerId, worldPeerId, name }, openedBy, focused, visible, rows }
+             */
+            playerCard: () => readPlayerCard(this.playerCard, document),
 
             /** Elected floor host? (MP asserts must pick host vs puppet by this.) */
             isFloorHost: () => this.floorSync.isHosting(),
