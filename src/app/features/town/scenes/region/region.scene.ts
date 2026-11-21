@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { inject } from '@angular/core';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictPoi } from '../district/district-poi';
 import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
@@ -19,6 +20,10 @@ import {
     regionZoneId,
     type RegionMapDef,
 } from './region-maps';
+import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
+import type { StoryScript } from '../../../story/lib/story-script';
+import { readLongWalkHandOff, type LongWalkHandOff } from './long-walk-handoff';
+import { LONG_WALK_DEX_NOS, playLongWalk, type LongWalkContext } from './skyreach-long-walk-cutscene';
 
 /**
  * A region's own map (doc 68 §5, doc 69 R2): a district scene whose
@@ -111,10 +116,93 @@ export class SaltlightScene extends RegionScene {
     }
 }
 
-/** Skyreach Steps (doc 68 §2.1): the pilgrims' waystation, halfway up. */
+/**
+ * Skyreach Steps (doc 68 §2.1): the pilgrims' waystation, halfway up.
+ *
+ * A3-2b, the Long Walk, is told here (`skyreach-long-walk-cutscene.ts`). The
+ * square hands it over with the beat, `night` and `tookEmber` in the
+ * transition data (`long-walk-handoff.ts`), and the waystation plays it on
+ * that arrival, then records the beat once the scene has ended. A scene
+ * that throws, or a visit that ends first, records nothing, so the next
+ * square entry hands it off again. Afterwards the player stays here and
+ * walks home down the stair.
+ */
 export class SkyreachStepsScene extends RegionScene {
+    private readonly battleSfx = inject(BattleSfxService);
+    /** The Long Walk this arrival carries, taken by `onRegionCreate`. */
+    private arrivalStory: LongWalkHandOff | null = null;
+    /** Bumped at every telling and every shutdown: a telling records only while it is still the current one. */
+    private storyVisit = 0;
+
     constructor() {
         super(SKYREACH_MAP);
+    }
+
+    protected override onInit(data?: object): void {
+        super.onInit(data);
+        this.arrivalStory = readLongWalkHandOff(data);
+    }
+
+    protected override async onRegionCreate(): Promise<void> {
+        const story = this.arrivalStory;
+        this.arrivalStory = null;
+        if (story) void this.tellLongWalk(story);
+    }
+
+    protected override onShutdown(): void {
+        this.storyVisit++;
+        super.onShutdown();
+    }
+
+    /**
+     * Play the Long Walk on this visit and record its beat: true once both
+     * are done. False with no cast to tell it with, when the visit ended
+     * first, or when it failed (reported).
+     */
+    protected async tellLongWalk(story: LongWalkHandOff): Promise<boolean> {
+        const visit = ++this.storyVisit;
+        const alive = () => visit === this.storyVisit && this.scene.isActive();
+        try {
+            const script = await this.buildStoryScript();
+            if (!script || !alive()) return false;
+            const told = await this.runStoryScene(
+                script,
+                [...LONG_WALK_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                () => playLongWalk(this.longWalkContext(script), story),
+            );
+            if (told !== true || !alive()) return false;
+            await this.storyDirector.playedBeat(story.beat, alive);
+            return alive();
+        } catch (error) {
+            this.crashReports.reportRejection('skyreach/long-walk')(error);
+            return false;
+        }
+    }
+
+    /** What the Long Walk needs from this map, inside `runStoryScene`. */
+    private longWalkContext(script: StoryScript): LongWalkContext {
+        return {
+            scene: this,
+            stage: this.sceneStage!,
+            director: this.sceneDirector!,
+            script,
+            speciesName: species => this.storyState.speciesName(species),
+            say: lines => this.sayStory(lines),
+            anchor: name => {
+                const at = this.map?.anchors.get(name);
+                return at ? { x: at.x, y: at.y } : null;
+            },
+            reducedMotion: () => this.effectiveReducedMotion(),
+            playSfx: key => void this.battleSfx.play(key),
+            setPlayerVisible: visible => this.setPlayerVisible(visible),
+            standPlayer: (at, facing) => {
+                const body = this.player?.sprite?.body as Phaser.Physics.Arcade.Body | null | undefined;
+                if (!body?.reset || !this.scene.isActive()) return;
+                body.reset(at.x, at.y);
+                this.player.face(facing);
+            },
+            restoreCamera: () => this.restoreCameraFollow(),
+        };
     }
 }
 
