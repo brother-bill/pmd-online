@@ -29,7 +29,8 @@ async function arriveOnSnow(page: Page): Promise<void> {
         await api.openPlot();
     });
     await page.waitForFunction(
-        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && (window as any).__pmdTestApi.plotBase()?.terrain === 'snow',
+        // The walker too: the scene is current and the base picked while the road's loading cover is still up.
+        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && (window as any).__pmdTestApi.plotBase()?.terrain === 'snow' && !!(window as any).__pmdTestApi.playerPos(),
         undefined,
         { timeout: 60_000 },
     );
@@ -148,9 +149,10 @@ test('the road sign is lit by the camp: it darkens at night like the snow round 
     await game.skipWithoutAssets();
     await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.clear());
     await arriveOnSnow(page);
-    // Stand by the sign, so the camera that follows the walker frames it.
+    // Stand near the sign, so the camera that follows the walker frames it, but out of
+    // reach: within reach the sign wears the interact outline, which no light dims.
     const sign = await page.evaluate(() => (window as any).__pmdTestApi.plotBase().anchors.sign as { x: number; y: number });
-    expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y - 32), sign)).toBe(true);
+    expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y - 88), sign)).toBe(true);
     const canvas = await campDrawing(page);
     expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().counts.signLit)).toBe(true);
     // And every yard piece standing as its placeholder takes the light too (owner 2026-11-10, the wood stack).
