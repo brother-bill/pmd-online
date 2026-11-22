@@ -496,6 +496,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     ),
     // Room ids are positional (`index === 0 ? 'main' : 'ext'`) plus the yard.
     'story.home.room.*': one(['main', 'ext', EXTERIOR_ID]),
+    // An inner door's prompt names the room it leads to (`innerDoorOf`): the main room or the back room.
+    'story.home.room.go.*': one(['main', 'ext']),
     // house-registry's starter tents, one per starter line.
     'story.home.house.tent_*.name': one(STARTER_HOME_THEMES),
     // ...and its hero houses (#2474), one per starter line too.

@@ -1,6 +1,6 @@
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { EXTERIOR_ID, validatePlacement } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, cellKey, footprintCells, reservedDoorCells, validatePlacement } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { headingPose } from '../../../shared/lib/home-snapshot/placement-pose';
 
@@ -8,11 +8,19 @@ export interface ReconciledRooms {
     rooms: RoomLayout[];
     /** Original placements, in save order; instance ids identify storage transfers. */
     evicted: PlacedItem[];
+    /**
+     * The evicted pieces that stood on the back room's door (`backRoomDoor`,
+     * owner playtest 2026-11-21): a layout saved before the door existed can
+     * have a painting on its wall cell or a chair on its step. Their ids, so
+     * the notice can say why they went back to storage.
+     */
+    doorway: Set<string>;
 }
 
 /** Rebuild a saved layout against today's registry (doc 58 §2.6), without terrain data. */
 export function reconcileRooms(rooms: RoomLayout[], tier: number): ReconciledRooms {
     const evicted: PlacedItem[] = [];
+    const doorway = new Set<string>();
     let interiorCount = 0;
     let yardCount = 0;
     let changed = false;
@@ -35,13 +43,20 @@ export function reconcileRooms(rooms: RoomLayout[], tier: number): ReconciledRoo
                 if (candidate !== original) roomChanged = true;
             } else {
                 evicted.push(original);
+                if (def && onDoorway(room, tier, def, candidate)) doorway.add(original.instanceId);
                 roomChanged = true;
             }
         }
         if (roomChanged) changed = true;
         return roomChanged ? acceptedRoom : room;
     });
-    return { rooms: changed ? reconciled : rooms, evicted };
+    return { rooms: changed ? reconciled : rooms, evicted, doorway };
+}
+
+/** Does this piece cover a cell of the room's back-room door? */
+function onDoorway(room: RoomLayout, tier: number, def: FurnitureDef, item: PlacedItem): boolean {
+    const reserved = reservedDoorCells(room, tier);
+    return reserved.size > 0 && footprintCells(def, item).some(cell => reserved.has(cellKey(cell.x, cell.y)));
 }
 
 /**

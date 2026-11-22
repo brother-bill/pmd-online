@@ -3807,6 +3807,15 @@ export const BALANCE = {
         sidePx: 3,
         lipPx: 3,
         door: { colour: 0xffe6b0, alpha: 0.28, sillAlpha: 0.55 },
+        /**
+         * The door to the back room (owner playtest 2026-11-21), drawn on
+         * its wall cell's column of the face (`backRoomDoor`): a frame in
+         * the style's trim `frame` px wide and `h` tall from the wall line,
+         * a lintel `lintel` px over it, a wooden leaf inset `inset` px
+         * inside it in the 3D room's lip wood with two darker `panel`s, a
+         * `knob`, and the front door's warm wash over its step at `stepAlpha`.
+         */
+        backDoor: { frame: 14, h: 26, lintel: 2, inset: 2, leaf: 0x9a6a40, panel: 0x7a4a2a, knob: 0xffd27a, stepAlpha: 0.18 },
         styles: {
             tent: { ambient: { colour: 0xffd9a0, alpha: 0.1 }, trim: 0x8a6a3e },
             house: { ambient: { colour: 0xffc98a, alpha: 0.08 }, trim: 0x5b3b21 },
