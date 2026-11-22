@@ -240,3 +240,33 @@ export function presentLights(lights: readonly LightSource[], duskMix: number): 
     const presence = nightLightPresence(duskMix);
     return lights.map(light => ({ ...light, level: light.level * presence }));
 }
+
+/**
+ * A region the map holds at full bright (white, so the multiply leaves the
+ * art as painted): something that GIVES light and so is never in the dark,
+ * a zone's lava. Painting px; an open ring, holes inside it.
+ */
+export interface LightMapRegion {
+    readonly outline: readonly { readonly x: number; readonly y: number }[];
+    readonly holes?: readonly (readonly { readonly x: number; readonly y: number }[])[];
+}
+
+/** Even-odd: is `x, y` inside the ring? */
+function inRing(x: number, y: number, ring: readonly { readonly x: number; readonly y: number }[]): boolean {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const a = ring[i], b = ring[j];
+        if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+}
+
+/**
+ * Does a full-bright region cover world `x, y`? Taken at the texel's centre,
+ * as the map is drawn: inside an outline and outside all of its holes.
+ */
+export function lightMapRegionCovers(x: number, y: number, regions: readonly LightMapRegion[]): boolean {
+    const cx = Math.floor(x) + 0.5;
+    const cy = Math.floor(y) + 0.5;
+    return regions.some(region => inRing(cx, cy, region.outline) && !(region.holes ?? []).some(hole => inRing(cx, cy, hole)));
+}
