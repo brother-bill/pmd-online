@@ -54,7 +54,8 @@ export interface Home3dBodyReach {
  * `HOME_3D.wallClearance` inside the side walls' faces, the full-height
  * left wall and the low right one. The walker's 2D body is 16 px whatever
  * the species, so a wide sprite on the edge column would otherwise stand
- * half inside a wall. A body wider than the room stands in its middle.
+ * half inside a wall. A body wider than the room stands in its middle;
+ * the view draws none that wide (`home3dRoomBodyWidth`) above 1 px a texel.
  * The yard has no walls, and its actors stand where they are.
  */
 export function home3dActorInsideWalls(
@@ -68,6 +69,22 @@ export function home3dActorInsideWalls(
     const high = shell.floor.x + shell.floor.w / 2 - clearance - reach.right;
     if (low > high) return (low + high) / 2;
     return Math.min(high, Math.max(low, x));
+}
+
+/**
+ * The widest a drawn body may be in a walled room, world units across (its
+ * left reach plus its right, `PmdBillboard`'s `maxWidth`): the floor between
+ * the side walls' faces, `clearance` inside each. A body that fits this is
+ * one `home3dActorInsideWalls` can stand wholly inside the walls; a wider
+ * one (a Guzzlord-sized frame in the 8-wide cabin, drawn a whole step bigger
+ * than its nominal texel when the integer scale rounds up) is drawn a whole
+ * step smaller instead of reaching into both. Null outdoors: no walls.
+ */
+export function home3dRoomBodyWidth(
+    shell: Pick<Home3dShell, 'floor' | 'outdoors'>,
+    clearance = HOME_3D.wallClearance,
+): number | null {
+    return shell.outdoors ? null : Math.max(0, shell.floor.w - 2 * clearance);
 }
 
 /** One drawn actor for a probe: its id, where its feet are drawn, and its body's reach (`PmdBillboard.reach`). */

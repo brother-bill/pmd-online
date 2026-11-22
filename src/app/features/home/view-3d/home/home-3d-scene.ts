@@ -21,7 +21,7 @@ import {
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { resolveRoomEffects } from '../../lib/room-effects';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
-import { home3dActorInsideWalls, home3dActors, type Home3dActor, type Home3dActorReach } from './home-3d-actors';
+import { home3dActorInsideWalls, home3dActors, home3dRoomBodyWidth, type Home3dActor, type Home3dActorReach } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import type { Cell, PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
@@ -290,6 +290,10 @@ export class Home3dScene {
     });
     /** Each actor's feet as drawn this frame, kept inside the side walls (`home3dActorInsideWalls`): its shadow stands there too. */
     private readonly drawnX = new Map<string, number>();
+    /** The widest a drawn body may be in this room (`home3dRoomBodyWidth`); null in the yard. */
+    private get bodyWidth(): number | null {
+        return home3dRoomBodyWidth(this.room.shell);
+    }
     /** The lights this draw lights the residents with (`collectLights`), as it lights the cards and the models. */
     private readonly lights: THREE.Light[] = [];
     /** Scratch for an actor's feet: `setAnchor` copies it. */
@@ -1140,6 +1144,8 @@ export class Home3dScene {
             lights: this.lights,
             // Sorted upright, so the back wall never cuts a tall Pokémon's head (owner 2026-11-21).
             upright: PMD_BILLBOARD_SET_FRONT,
+            // …and never wider than the floor between the side walls, so the clamp below can always hold it.
+            ...(this.bodyWidth === null ? {} : { maxWidth: this.bodyWidth }),
         });
         // …and its drawn body kept inside the side walls, whatever its size; a sitter stays on its seat.
         const x = actor.seated ? actor.anchor.x : home3dActorInsideWalls(actor.anchor.x, billboard.drawnHalfWidths(this.camera), this.room.shell);

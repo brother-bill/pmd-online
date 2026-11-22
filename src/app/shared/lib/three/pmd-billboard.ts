@@ -148,6 +148,29 @@ export interface BillboardView {
      * wall behind the feet never cuts its head off. Absent, the flat card.
      */
     readonly upright?: THREE.Vector3;
+    /**
+     * The widest the drawn body may be, world units across, left reach plus
+     * right (`drawnHalfWidths`): a walled room's floor inside its clearance
+     * (`home3dRoomBodyWidth`, owner playtest 2026-11-21: "regardless of
+     * pokemon size, always keep them within the walls"). A body that would
+     * be wider at its integer scale is drawn one whole step smaller at a
+     * time until it fits, never below 1 px a texel (`billboardScaleWithin`).
+     * Absent, no cap.
+     */
+    readonly maxWidth?: number;
+}
+
+/**
+ * The integer scale (`billboardTexelScale`'s `scale`) a body `texelsAcross`
+ * opaque texels wide may be drawn at to stay within `maxWidth` world units,
+ * one screen pixel `worldPerPx` world units at its feet: `scale` itself when
+ * it fits, else the largest whole scale that does, never below 1. Whole
+ * steps only, so the art stays square texels (D7).
+ */
+export function billboardScaleWithin(scale: number, texelsAcross: number, worldPerPx: number, maxWidth: number): number {
+    const perScale = texelsAcross * worldPerPx;
+    if (!(perScale > 0) || !Number.isFinite(maxWidth) || scale * perScale <= maxWidth) return scale;
+    return Math.max(1, Math.min(scale, Math.floor(maxWidth / perScale)));
 }
 
 /** The set's front, which a stage set's camera always looks from (+Z, doc 73): the room's and the camp's upright depth. */
@@ -294,8 +317,7 @@ export class PmdBillboard {
      * sprite is drawn now. Valid after `update` for the same frame.
      */
     drawnHalfWidths(camera: THREE.PerspectiveCamera): { readonly left: number; readonly right: number } {
-        const half = this.anim.frameSize.w / 2;
-        const texels = this.anim.opaqueHalfTexels ?? { left: half, right: half };
+        const texels = this.opaqueHalfTexels();
         const perTexel = this.uniforms.uPxPerTexel.value * this.worldPerPx(camera);
         return { left: texels.left * perTexel, right: texels.right * perTexel };
     }
@@ -315,6 +337,12 @@ export class PmdBillboard {
             depthZ: anchor.z + (toCamera.z * this.uniforms.uDepthNudge.value) / length,
             upright: this.uniforms.uUpright.value.w > 0,
         };
+    }
+
+    /** The playing animation's widest opaque texels either side of the feet; half its frame without them. */
+    private opaqueHalfTexels(): { readonly left: number; readonly right: number } {
+        const half = this.anim.frameSize.w / 2;
+        return this.anim.opaqueHalfTexels ?? { left: half, right: half };
     }
 
     /** One screen pixel at the feet's depth, world units. */
@@ -441,13 +469,19 @@ export class PmdBillboard {
             // three uploads with flipY, so image row 0 is v = 1.
             this.uniforms.uUvRect.value.set(rect.x / w, 1 - (rect.y + rect.h) / h, (rect.x + rect.w) / w, 1 - rect.y / h);
         }
-        this.uniforms.uPxPerTexel.value = billboardTexelScale(
+        const scale = billboardTexelScale(
             cam,
             this.uniforms.uAnchor.value,
             view.viewportPx.y,
             view.worldPerTexel,
         );
         this.uniforms.uViewport.value.copy(view.viewportPx);
+        if (view.maxWidth === undefined) {
+            this.uniforms.uPxPerTexel.value = scale;
+        } else {
+            const reach = this.opaqueHalfTexels();
+            this.uniforms.uPxPerTexel.value = billboardScaleWithin(scale, reach.left + reach.right, this.worldPerPx(cam), view.maxWidth);
+        }
         if (view.upright) this.uniforms.uUpright.value.set(view.upright.x, view.upright.y, view.upright.z, 1);
         else this.uniforms.uUpright.value.w = 0;
         this.uniforms.uTint.value.copy(view.tint);
