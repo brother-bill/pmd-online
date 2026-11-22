@@ -8,6 +8,20 @@ import type { Signal, TemplateRef } from '@angular/core';
  */
 export type HudDockSide = 'end' | 'start';
 
+/**
+ * How far, in screen px, what the dock draws reaches into the canvas box from
+ * its bottom edge and from its top edge. A part of the dock counts toward the
+ * edge it is nearer: the desktop's two bottom corners toward `bottom`, the
+ * touch landscape row toward `top`.
+ */
+export interface HudDockClearance {
+    readonly bottom: number;
+    readonly top: number;
+}
+
+/** Nothing docked in the box. */
+export const NO_DOCK_CLEARANCE: HudDockClearance = { bottom: 0, top: 0 };
+
 /** One registered dock item: a template rendered by `app-hud-dock`. */
 export interface HudDockEntry {
     /** Registration order, the tie-break between two equal `order`s. */
@@ -122,6 +136,15 @@ export class HudDockService {
      * placed under it (`touch-deck-band.ts`).
      */
     readonly bounds = signal<{ left: number; top: number; right: number; bottom: number } | null>(null);
+
+    /**
+     * How far the dock's items reach in from the canvas box's bottom and top
+     * edges, either corner (`hudDockClearance`). What a panel that is not in
+     * the dock stands clear of: the 3D views' one-time hint sits above it on
+     * a desktop and under it in touch landscape. Both 0 while nothing docked
+     * is in the box (a portrait phone docks under the canvas strip).
+     */
+    readonly clearance = signal<HudDockClearance>(NO_DOCK_CLEARANCE);
 
     /** Adds `template` to the dock; the returned function takes it out again. */
     register(
