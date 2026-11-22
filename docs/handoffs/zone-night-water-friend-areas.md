@@ -107,13 +107,36 @@ placeholder. These would fit better than today's stand-ins, if wanted later:
 - A coral or anemone glow for Mystic Lake (underwater, pale cyan).
 - A log-post or cattail lantern for Peanut Swamp's meadow.
 
+## Rebase on main (PR 1751)
+
+Rebased on `origin/main` after the other Friend Area family PRs (#1741-#1748)
+merged. Three files conflicted:
+
+- `water-proposal.ts`: main split the ring tracing out into `traceMaskRings`
+  and `ringArea`, shared with the new lava proposal. Main's version is kept
+  whole, and `fitPx` (its option, `fitChain`/`fitRing`/`coversOnly`, the
+  un-eroded selection and the fitted branch) is added on top of it. `inside`
+  now takes a readonly ring.
+- `zone-ambience-contract.spec.ts`: main replaced the sidecar count with a
+  contained list. That list is kept, with `tadpole-pond`, `mystic-lake` and
+  `poison-swamp` added.
+- `docs/design/61-zone-ambience.md`: both sides only added sections. Main's
+  come first, then this one.
+
 ## Verification
 
-- `pnpm run test:dir` over the new spec, the contract spec and the
-  water-proposal spec: 67, 170 and 13 tests passed.
-- `pnpm run test` (full suite): exit 0, 1607 files passed. The first run failed at the AOT compile on two readonly-ring type errors in `water-proposal.ts` and its spec (`test:dir` does not type-check), now fixed.
-- `pnpm run lint`: exit 0. The spelling guard passes after the handoff was written.
-- `tsc --noEmit -p tsconfig.spec.json`: exit 0. The whole `pnpm run typecheck` was not re-run after that fix.
+All on the rebased branch:
+
+- `pnpm run typecheck`: exit 0, all five projects. The cold run died at the
+  script's 4 GiB heap (exit 134), so it ran with
+  `NODE_OPTIONS=--max-old-space-size=6144`, which the script's own flag
+  yields to.
+- `pnpm run lint`: exit 0 (143 warnings, all the existing `no-fixed-type`
+  ones). That includes the spelling guard and the import-cycle check.
+- `pnpm run test:dir` over `features/town/scenes`, `shared/lib/zone-ambience`
+  and `core/scenes/district-kit`: 144 files and 3092 tests passed, main's new
+  family specs among them.
+- `pnpm run test` (full suite): exit 0, 1616 files passed, on one worker (the memory cap).
 - No e2e: a fleet job cannot run Playwright. Everything here is a data and
   geometry fact the unit spec proves on the real painting and map.
 
