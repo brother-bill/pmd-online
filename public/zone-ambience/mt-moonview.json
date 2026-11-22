@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "slug": "mt-moonview",
+  "painting": { "width": 480, "height": 336 },
+  "water": [],
+  "lights": [
+    { "id": "moon", "x": 222, "y": 31, "radius": 56, "color": "#f8f0c0", "strength": 0.5, "flicker": "steady" },
+    { "id": "west-pines", "x": 40, "y": 176, "radius": 44, "color": "#f8d870", "strength": 0.45, "flicker": "pulse" },
+    { "id": "south-pines", "x": 100, "y": 268, "radius": 44, "color": "#f8d870", "strength": 0.45, "flicker": "pulse" },
+    { "id": "east-pines", "x": 400, "y": 296, "radius": 44, "color": "#f8d870", "strength": 0.45, "flicker": "pulse" }
+  ],
+  "lamps": [
+    { "id": "table-lantern", "sheet": "Lantern_Stone.None", "x": 178, "y": 118, "lightOffset": { "x": 0, "y": -16 }, "radius": 52, "color": "#ffd98a" },
+    { "id": "slope-lantern", "sheet": "Lantern_Stone.None", "x": 226, "y": 206, "lightOffset": { "x": 0, "y": -16 }, "radius": 52, "color": "#ffd98a" }
+  ],
+  "mood": "alpine"
+}

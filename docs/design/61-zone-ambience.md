@@ -235,6 +235,28 @@ them from then on.
 - **Release:** the night destroys the lamps with itself (re-init, shutdown). The
   lamps also let go on the scene's own `shutdown` and `destroy`.
 
+### Shipped: the mountains and sky (2026-11-22)
+
+Mt. Deepgreen, Mt. Cleft, Mt. Moonview, Mt. Discipline, Darkness Ridge,
+Rainbow Peak and Stratos Lookout carry sidecars with a `mood` (alpine, and
+eerie for Darkness Ridge), two to four placed lamps each, the glows painted
+into the art as `lights` (Mt. Moonview's moon and pine lights, Darkness
+Ridge's hollows, clearing and crystals, Rainbow Peak's rainbows) and Rainbow
+Peak's sea as two still regions. The other six paint no open water.
+`zone-ambience-mountains-sky.spec.ts` holds them:
+
+- each sidecar against its tracked painting (SHA-256 and native size), parsed
+  strictly to exactly what the file says;
+- each lamp's sheet in the objects manifest fixture, its `lightOffset` on the
+  flame measured off the CDN art (the spec's `FLAME` table), its frame on the
+  painting, its foot on or at the edge of walkable ground, and clear of the
+  spawn, the exits, the stations and the other lamps;
+- `ZoneLamps` mounting them with no issue and standing exactly the footprints
+  the spec floods;
+- every roster body's reach with those footprints as `extra`: no cell sealed
+  off, every exit and station still reached;
+- Rainbow Peak's sea: painted sea only, over 90% of it, all behind colliders.
+
 ## Parsing and coordinates
 
 Use `parseZoneAmbienceSpec(unknown, expectedSlug, actualImageDimensions)` before
