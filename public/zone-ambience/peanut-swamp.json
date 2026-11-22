@@ -1146,5 +1146,19 @@
             "shoreFoam": false,
             "opacity": 0.14
         }
-    ]
+    ],
+    "lights": [
+      { "id": "cattail-north-west", "x": 133, "y": 72, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
+      { "id": "cattail-north-east", "x": 314, "y": 80, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
+      { "id": "cattail-north-center", "x": 166, "y": 104, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
+      { "id": "cattail-east", "x": 379, "y": 206, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
+      { "id": "cattail-west", "x": 25, "y": 242, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
+      { "id": "cattail-south-east", "x": 385, "y": 305, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
+      { "id": "cattail-west-edge", "x": 3, "y": 79, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" }
+    ],
+    "lamps": [
+      { "id": "meadow-north", "sheet": "Lantern_Stone.None", "x": 200, "y": 175, "lightOffset": { "x": 0, "y": -19 }, "radius": 52, "color": "#ffd27a" },
+      { "id": "meadow-south", "sheet": "Lantern_Stone.None", "x": 190, "y": 248, "lightOffset": { "x": 0, "y": -19 }, "radius": 52, "color": "#ffd27a" }
+    ],
+    "mood": "temperate"
 }

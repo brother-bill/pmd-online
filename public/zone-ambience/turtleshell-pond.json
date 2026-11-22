@@ -582,5 +582,11 @@
             "shoreFoam": false,
             "opacity": 0.22
         }
-    ]
+    ],
+    "lamps": [
+      { "id": "lawn-west", "sheet": "Garden_Lantern_Post.None", "x": 230, "y": 318, "lightOffset": { "x": 0, "y": -31 }, "radius": 56, "color": "#ffd88a" },
+      { "id": "lawn-east", "sheet": "Garden_Lantern_Post.None", "x": 320, "y": 322, "lightOffset": { "x": 0, "y": -31 }, "radius": 56, "color": "#ffd88a" },
+      { "id": "bridge-head", "sheet": "Garden_Lantern_Post.None", "x": 40, "y": 190, "lightOffset": { "x": 0, "y": -31 }, "radius": 56, "color": "#ffd88a" }
+    ],
+    "mood": "temperate"
 }
