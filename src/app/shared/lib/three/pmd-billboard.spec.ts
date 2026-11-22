@@ -518,17 +518,17 @@ describe('PmdBillboard upright depth (owner playtest 2026-11-21: the wall cut th
         billboard.setAnchor(feet);
         const view = { camera, viewportPx: new THREE.Vector2(1920, 1080), tint: new THREE.Color(1, 1, 1), worldPerTexel: 0.5 / 16 };
         billboard.update(0, view);
-        expect(billboard.uprightDepth).toBe(false);
+        expect(billboard.reach(camera).upright).toBe(false);
         billboard.update(0, { ...view, upright: PMD_BILLBOARD_SET_FRONT });
-        expect(billboard.uprightDepth).toBe(true);
+        expect(billboard.reach(camera).upright).toBe(true);
         const material = billboard.mesh.material as THREE.ShaderMaterial;
         expect((material.uniforms['uUpright'].value as THREE.Vector4).toArray()).toEqual([0, 0, 1, 1]);
         // Its depth stands on the feet nudged towards the camera: in front of a wall on the feet's line.
-        const point = billboard.depthPoint(camera, new THREE.Vector3());
-        expect(point.z).toBeGreaterThan(wallZ);
-        expect(point.distanceTo(feet)).toBeCloseTo(PMD_BILLBOARD_DEPTH_NUDGE, 9);
+        const toCamera = camera.position.clone().sub(feet).normalize();
+        expect(billboard.reach(camera).depthZ).toBeCloseTo(feet.z + toCamera.z * PMD_BILLBOARD_DEPTH_NUDGE, 9);
+        expect(billboard.reach(camera).depthZ).toBeGreaterThan(wallZ);
         billboard.update(0, view);
-        expect(billboard.uprightDepth).toBe(false);
+        expect(billboard.reach(camera).upright).toBe(false);
         billboard.dispose();
     });
 
