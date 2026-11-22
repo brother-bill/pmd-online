@@ -2,17 +2,27 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { pressActivationKey } from '@singularity/ngx-ui';
 import type { Listing, MarketPage, Parcel, VaultResponse, Withdrawal } from '@singularity/pmd-contracts';
 import type { WithdrawalDelivery } from '../../../services/vault-withdrawal.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import type { DialogInputClaim } from '../../../../../core/services/dialog/dialog.service';
+import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { enText } from '../../../../../../testing/en-pack';
 import {
     emptyMarketPage,
+    emptyVault,
     flush,
     marketStub,
     render,
     tab,
     withdrawalsStub,
 } from '../../../../../../testing/trade-post-harness';
+import { TradePostStore } from './trade-post-store';
+import { POST_TABS } from './trade-post-dialog.component';
+import type { TradePostDialogComponent } from './trade-post-dialog.component';
 
 /**
  * The Post's shell (doc 24 §8): the frame, the tab strip, the guest and
@@ -66,10 +76,58 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         expect(panel.getAttribute('aria-labelledby')).toBe(selected.id);
     });
 
-    it('shows guests the read-only face and the sign-in affordance', () => {
-        expect(host.textContent).toContain(enText('story.market.guest.signin'));
-        // No buy affordance without an account
-        expect(host.querySelector('tbody button')).toBeNull();
+    describe('a guest', () => {
+        it('browses the Market with no write controls, and no note on top', () => {
+            expect(host.querySelector('app-trade-post-market-counter')).not.toBeNull();
+            // No buy affordance without an account
+            expect(host.querySelector('tbody button')).toBeNull();
+            expect(host.querySelector('.guest')).toBeNull();
+            expect(wallet(host)).toBe(enText('story.market.wallet.guest'));
+        });
+
+        it('browses the Kecleon Imports stock, with no Buy and no sell-back', async () => {
+            const fixture = await render(
+                marketStub({
+                    imports: async () => ({
+                        data: { dayKey: '2026-09-11', serverTime: '', rows: [{ itemId: 'oran_berry', price: 40, buyback: 10, qtyLeft: 3 }] },
+                        source: 'server' as const,
+                    }),
+                }),
+            );
+            const element = fixture.nativeElement as HTMLElement;
+            tab(element, 'imports').click();
+            await flush(fixture);
+            expect(element.textContent).toContain('Oran Berry');
+            expect(element.querySelector('.tab-panel .row button')).toBeNull();
+            expect(element.textContent).not.toContain(enText('story.market.imports.sell.heading'));
+            expect(element.querySelector('.guest')).toBeNull();
+        });
+
+        it.each(['stall', 'vault', 'parcels'])(
+            'gets one authored sign-in state on %s, in place of the counter',
+            async key => {
+                const fixture = await render(marketStub());
+                const element = fixture.nativeElement as HTMLElement;
+                const open = vi.spyOn(TestBed.inject(DialogService), 'open');
+                tab(element, key).click();
+                await flush(fixture);
+                const guest = element.querySelector<HTMLElement>('.tab-panel .guest')!;
+                expect(guest.querySelector('h3')!.textContent!.trim()).toBe(enText('story.market.guest.heading'));
+                expect(guest.getAttribute('aria-labelledby')).toBe(guest.querySelector('h3')!.id);
+                expect(element.querySelector('[class*="-counter"]')).toBeNull();
+                // The only control in the panel is the one door.
+                const buttons = element.querySelectorAll<HTMLButtonElement>('.tab-panel button');
+                expect([...buttons].map(button => button.textContent!.trim())).toEqual([
+                    enText('story.market.guest.action'),
+                ]);
+                buttons[0].click();
+                expect(open).toHaveBeenCalledWith(SignInDialogComponent);
+                // Plain text in the body: the frame keeps its body scroll.
+                expect(element.querySelector('app-pmd-dialog-frame')!.classList.contains('scroll-none')).toBe(false);
+                // The tabs stay browsable.
+                expect(element.querySelectorAll('[role="tab"]')).toHaveLength(5);
+            },
+        );
     });
 
     it('wears the offline face — an authored line, never an error or a spinner', () => {
@@ -137,20 +195,27 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         // The Post used to snapshot `market.signedIn` into a `signal()` at
         // construction, so a dialog opened while the restored session was
         // still being validated kept the guest note for its whole life
-        // (playtest 2026-09-12). The note has to follow the account, not the
-        // frame the dialog happened to open in.
+        // (playtest 2026-09-12). The guest state has to follow the account,
+        // not the frame the dialog happened to open in.
         const session = signal(false);
-        const market = Object.defineProperty(marketStub(), 'signedIn', {
+        const vault = async () => ({ data: { ...emptyVault, wallet: 40 }, source: 'server' as const });
+        const market = Object.defineProperty(marketStub({ vault }), 'signedIn', {
             get: () => session(),
         }) as ReturnType<typeof marketStub>;
 
         const fixture = await render(market);
         const element = fixture.nativeElement as HTMLElement;
-        expect(element.textContent).toContain(enText('story.market.guest.signin'));
+        tab(element, 'vault').click();
+        await flush(fixture);
+        expect(element.querySelector('.guest')).not.toBeNull();
+        expect(wallet(element)).toBe(enText('story.market.wallet.guest'));
 
         session.set(true);
-        fixture.detectChanges();
-        expect(element.textContent).not.toContain(enText('story.market.guest.signin'));
+        await flush(fixture);
+        expect(element.querySelector('.guest')).toBeNull();
+        expect(element.querySelector('app-trade-post-vault-counter')).not.toBeNull();
+        // …and the wallet is read for the account that turned up.
+        expect(wallet(element)).toContain(walletLine(40));
     });
 
     it('keeps each counter where the player left it across a tab switch', async () => {
@@ -185,7 +250,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
     });
 
     it('tells the frame what each counter scrolls: none for the three that window', async () => {
-        const fixture = await render(marketStub());
+        const fixture = await render(marketStub({ signedIn: true }));
         const element = fixture.nativeElement as HTMLElement;
         const frame = element.querySelector('app-pmd-dialog-frame')!;
         const modes: Record<string, boolean> = {};
@@ -196,12 +261,207 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         }
         expect(modes).toEqual({ stall: true, vault: true, imports: true, parcels: false, market: false });
     });
+
+    describe('the header', () => {
+        it('shows the Post wallet on every counter, in words that it is Post money', async () => {
+            const fixture = await render(
+                marketStub({
+                    signedIn: true,
+                    vault: async () => ({ data: { ...emptyVault, wallet: 250 }, source: 'server' as const }),
+                }),
+            );
+            const element = fixture.nativeElement as HTMLElement;
+            for (const key of POST_TABS) {
+                tab(element, key).click();
+                await flush(fixture);
+                const line = element.querySelector('.head .wallet')!;
+                expect(line.getAttribute('role'), key).toBe('status');
+                expect(wallet(element), key).toContain(walletLine(250));
+                expect(wallet(element), key).toContain(enText('story.market.wallet.apart'));
+            }
+        });
+
+        it('says the balance is not known rather than 0 when the Post cannot be reached', async () => {
+            const fixture = await render(marketStub({ signedIn: true }));
+            expect(wallet(fixture.nativeElement as HTMLElement)).toBe(enText('story.market.wallet.unknown'));
+        });
+
+        it('reads the wallet again after a Market buy spends it', async () => {
+            let balance = 900;
+            const listing = {
+                id: 5, sellerId: 9, sellerTeamName: 'Team Brine', kind: 'item', itemId: 'reviver_seed', qty: 1,
+                pokemon: null, priceEach: 300, total: 300, status: 'active',
+                expiresAt: '2026-09-20T12:00:00.000Z', createdAt: '2026-09-10T12:00:00.000Z', soldAt: null,
+            } as Listing;
+            const fixture = await render(
+                marketStub({
+                    signedIn: true,
+                    browse: async () => ({ data: { items: [listing], nextCursor: null, hasMore: false }, source: 'server' as const }),
+                    vault: async () => ({ data: { ...emptyVault, wallet: balance }, source: 'server' as const }),
+                    buy: async () => {
+                        balance -= 300;
+                        return { ...listing, status: 'sold' };
+                    },
+                }),
+                true,
+            );
+            const element = fixture.nativeElement as HTMLElement;
+            expect(wallet(element)).toContain(walletLine(900));
+            element.querySelector<HTMLButtonElement>('tbody button')!.click();
+            await flush(fixture);
+            expect(wallet(element)).toContain(walletLine(600));
+        });
+
+        it('says Pelipper’s frozen line once, in the header', async () => {
+            const fixture = await render(
+                marketStub({
+                    signedIn: true,
+                    vault: async () => ({ data: { ...emptyVault, frozen: true }, source: 'server' as const }),
+                }),
+            );
+            const element = fixture.nativeElement as HTMLElement;
+            for (const key of ['market', 'vault']) {
+                tab(element, key).click();
+                await flush(fixture);
+                const lines = [...element.querySelectorAll('[role="note"]')].filter(
+                    note => note.textContent!.trim() === enText('story.market.vault.frozen'),
+                );
+                expect(lines, key).toHaveLength(1);
+                expect(lines[0].closest('.head'), key).not.toBeNull();
+            }
+        });
+    });
+
+    describe('How the Post works', () => {
+        let fixture: ComponentFixture<TradePostDialogComponent>;
+        let element: HTMLElement;
+        let claims: DialogInputClaim[];
+        let released: number;
+
+        beforeEach(async () => {
+            fixture = await render(marketStub({ signedIn: true }));
+            element = fixture.nativeElement as HTMLElement;
+            claims = [];
+            released = 0;
+            vi.spyOn(TestBed.inject(DialogService), 'claimInput').mockImplementation(claim => {
+                claims.push(claim);
+                return () => released++;
+            });
+        });
+
+        const button = () => element.querySelector<HTMLButtonElement>('.head .how')!;
+        const card = () => element.querySelector<HTMLElement>('lib-game-popover');
+
+        async function openWith(key: 'Enter' | ' '): Promise<void> {
+            button().focus();
+            expect(pressActivationKey(button(), key)).toBe(true);
+            await flush(fixture);
+            await fixture.whenStable();
+            await flush(fixture);
+        }
+
+        it.each([
+            ['Enter', 'Enter' as const],
+            ['Space', ' ' as const],
+        ])('opens on %s, explains the Post in three lines, and takes focus', async (_name, key) => {
+            expect(button().textContent!.trim()).toBe(enText('story.market.how.button'));
+            expect(card()).toBeNull();
+            await openWith(key);
+            const opened = card()!;
+            expect(opened.getAttribute('role')).toBe('dialog');
+            expect(opened.id).toBe(button().getAttribute('aria-controls'));
+            expect(button().getAttribute('aria-expanded')).toBe('true');
+            expect(element.querySelector('#' + opened.getAttribute('aria-labelledby'))!.textContent!.trim()).toBe(
+                enText('story.market.how.title'),
+            );
+            expect([...opened.querySelectorAll('li')].map(li => li.textContent!.trim())).toEqual([
+                enText('story.market.how.1'),
+                enText('story.market.how.2'),
+                enText('story.market.how.3'),
+            ]);
+            expect(opened.contains(document.activeElement)).toBe(true);
+        });
+
+        it('closes on Escape, with focus back on its button and the Post still open', async () => {
+            await openWith('Enter');
+            const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+            (document.activeElement as HTMLElement).dispatchEvent(escape);
+            await flush(fixture);
+            expect(card()).toBeNull();
+            expect(escape.defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(button());
+            expect(button().getAttribute('aria-expanded')).toBe('false');
+        });
+
+        it('answers the pad’s B while focus is inside it, and gives the pad back', async () => {
+            await openWith('Enter');
+            expect(claims).toHaveLength(1);
+            expect(claims[0].element).toBe(card());
+            claims[0].cancel();
+            await flush(fixture);
+            expect(card()).toBeNull();
+            expect(released).toBe(1);
+            expect(document.activeElement).toBe(button());
+        });
+    });
+
+    describe('under the tabs', () => {
+        it('says what each counter is for, and describes the panel with it', async () => {
+            const fixture = await render(marketStub({ signedIn: true }));
+            const element = fixture.nativeElement as HTMLElement;
+            for (const key of POST_TABS) {
+                tab(element, key).click();
+                await flush(fixture);
+                const panel = element.querySelector('[role="tabpanel"]')!;
+                const subtitle = element.querySelector('#' + panel.getAttribute('aria-describedby'))!;
+                expect(subtitle.textContent!.trim(), key).toBe(enText(`story.market.subtitle.${key}`));
+            }
+        });
+
+        it('draws a counter’s step header from the store, and nothing when it has none', async () => {
+            const fixture = await render(marketStub({ signedIn: true }));
+            const element = fixture.nativeElement as HTMLElement;
+            expect(element.querySelector('app-pmd-trade-summary')).toBeNull();
+
+            const store = fixture.debugElement.injector.get(TradePostStore);
+            store.summary.set({
+                give: [{ kind: 'poke', amount: 300 }],
+                get: [{ kind: 'item', itemId: 'reviver_seed', qty: 1 }],
+                with: 'Team Brine',
+                status: { text: 'Ready to buy', tone: 'ready' },
+                step: { index: 2, total: 3, name: 'Confirm' },
+            });
+            fixture.detectChanges();
+            const summary = element.querySelector('.tab-panel app-pmd-trade-summary')!;
+            expect(summary.querySelector('[data-field="with"]')!.textContent).toContain('Team Brine');
+            expect(summary.querySelector('[data-field="status"]')!.textContent).toContain('Ready to buy');
+            expect(summary.querySelector('[data-field="step"]')).not.toBeNull();
+
+            // A step header belongs to the counter that set it.
+            tab(element, 'vault').click();
+            await flush(fixture);
+            expect(store.summary()).toBeNull();
+            expect(element.querySelector('app-pmd-trade-summary')).toBeNull();
+        });
+    });
 });
 
+/** The header's wallet line, as read. */
+function wallet(element: HTMLElement): string {
+    return element.querySelector('.head .wallet')!.textContent!.replace(/\s+/g, ' ').trim();
+}
+
+function walletLine(amount: number): string {
+    return enText('story.market.wallet.line').replace('{{amount}}', String(amount));
+}
+
 /**
- * No visible change across the split into a shell, a store and five
- * counters: every tab's rendered DOM, recorded from the one-component
- * dialog before the move and compared against the split one after it.
+ * Every tab's rendered DOM, pinned. Recorded first from the one-component
+ * dialog before it was split into a shell, a store and five counters (no
+ * visible change across the split), then regenerated once for the shell
+ * redesign (the full frame, the wallet header, the subtitle and the guest
+ * state), whose diff left every counter's own DOM as it was, but for the
+ * Imports list's name, which is the renamed tab's ("Kecleon Imports").
  *
  * Normalized for what is not the player's: Angular's encapsulation
  * attributes, its comment anchors, the counters' own host elements (each is
@@ -372,9 +632,10 @@ describe('Trade Post DOM, tab by tab (golden)', () => {
 
     afterEach(() => vi.restoreAllMocks());
 
-    it('renders every tab exactly as the one-component dialog did', async () => {
+    it('renders every tab as the golden recorded it', async () => {
         const faces: Record<string, string> = {
             'market (guest, offline)': await face(marketStub(), 'market'),
+            'vault (guest, offline)': await face(marketStub(), 'vault'),
             market: await face(richMarket(), 'market'),
             stall: await face(richMarket(), 'stall'),
             'stall (a pick chosen)': await face(richMarket(), 'stall', pickFirst),

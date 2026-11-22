@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { MarketPage, VaultItem, VaultResponse, Withdrawal } from '@singularity/pmd-contracts';
 import { TradePostDialogComponent } from '../app/features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component';
@@ -10,7 +11,7 @@ import { VaultWithdrawalService } from '../app/features/town/services/vault-with
 import type { WithdrawalDelivery } from '../app/features/town/services/vault-withdrawal.service';
 import { DialogService } from '../app/core/services/dialog/dialog.service';
 import { StoryStateService } from '../app/features/story/services/story-state.service';
-import { enText } from './en-pack';
+import { EN_PACK, enText } from './en-pack';
 
 /**
  * The Trade Post rendered whole, for the shell's spec and each counter's.
@@ -118,7 +119,9 @@ export async function render(
 ): Promise<ComponentFixture<TradePostDialogComponent>> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-        imports: [TradePostDialogComponent],
+        // TranslateModule for the shared pieces that translate through the
+        // pipe (the step header, app-pmd-trade-summary), on the real pack.
+        imports: [TradePostDialogComponent, TranslateModule.forRoot()],
         providers: [
             { provide: DialogRef, useValue: { close: () => undefined } },
             { provide: MarketService, useValue: market },
@@ -133,6 +136,8 @@ export async function render(
                 // catches. The dialog is the surface being driven.
                 useValue: {
                     confirm: async () => confirm,
+                    open: () => ({ closed: { subscribe: () => undefined } }),
+                    claimInput: () => () => undefined,
                     drivesInput: () => true,
                     inputPane: () => document.body,
                 },
@@ -141,6 +146,9 @@ export async function render(
             { provide: TranslationService, useValue: transStub },
         ],
     });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', EN_PACK as Record<string, string>);
+    translate.use('en');
     const fixture = TestBed.createComponent(TradePostDialogComponent);
     fixture.detectChanges();
     await flush(fixture);

@@ -23,7 +23,7 @@ describe('Trade Post: the Sell counter', () => {
         const element = fixture.nativeElement as HTMLElement;
         tab(element, 'stall').click();
         await flush(fixture);
-        expect(tab(element, 'stall').textContent!.trim()).toBe('Sell');
+        expect(tab(element, 'stall').textContent!.trim()).toBe('Your stall');
         expect(element.textContent).toContain(enText('story.market.list.heading'));
         expect(element.textContent).toContain(enText('story.market.empty.listable'));
     });
@@ -101,7 +101,8 @@ describe('Trade Post: the Sell counter', () => {
 
     describe('cursor windowing', () => {
         async function openTab(label: string) {
-            const fixture = await render(marketStub());
+            // A signed-in player: a guest gets the sign-in state on this tab.
+            const fixture = await render(marketStub({ signedIn: true }));
             const element = fixture.nativeElement as HTMLElement;
             [...element.querySelectorAll<HTMLButtonElement>('.tab')]
                 .find(tab => tab.textContent!.trim() === enText(label))!

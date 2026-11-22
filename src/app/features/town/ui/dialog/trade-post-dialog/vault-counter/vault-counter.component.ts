@@ -141,14 +141,14 @@ export class VaultCounterComponent {
     private async applyWithdrawal(withdrawal: Withdrawal | null, good: string): Promise<void> {
         if (!withdrawal) {
             this.store.notice.set(this.store.failLine('story.market.withdraw.fail'));
-            await this.store.reload(true);
+            await this.store.afterWrite();
             return;
         }
         const delivery = await this.withdrawals.deliver(withdrawal);
         this.store.notice.set(
             this.store.withAckRefusal(this.deliveryLine(delivery, good), [delivery]),
         );
-        await this.store.reload(true);
+        await this.store.afterWrite();
     }
 
     private deliveryLine({ outcome }: WithdrawalDelivery, good: string): string {
