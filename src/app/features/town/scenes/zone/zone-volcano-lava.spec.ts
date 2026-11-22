@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import type Phaser from 'phaser';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { lightLuma, lightMapAt, type LightSource } from '../../../../shared/lib/lighting/light-map';
@@ -19,9 +19,7 @@ import { proposeLava, type LavaRgb } from '../district/ambience/authoring/lava-p
 import {
     CRATER_CORE, CRATER_LAVA_PALETTE, SCORCHED_CAP_HEART, SCORCHED_CAP_RIM, VOLCANIC_PIT_LAVA_PALETTE, VOLCANO_LAVA_TRACES,
 } from '../district/ambience/authoring/volcano-lava-traces';
-import { zoneLavaLights, zoneSidecarLights, type ZoneNightLight } from './zone-night';
-
-vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
+import { zoneLavaLights, zoneSidecarLights, type ZoneNightLight } from './zone-night-lights';
 
 /*
  * The three Volcanoes friend areas' sidecars (parent #4613), held against the
