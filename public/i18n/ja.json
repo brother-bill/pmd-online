@@ -4966,6 +4966,37 @@
                     "bought": "{{name}}を おぼえた！ その さぎょうばの クラフト リストに あるよ。"
                 }
             },
+            "wares": {
+                "weekday": {
+                    "monday": "月曜日の しなもの",
+                    "tuesday": "火曜日の しなもの",
+                    "wednesday": "水曜日の しなもの",
+                    "thursday": "木曜日の しなもの",
+                    "friday": "金曜日の しなもの",
+                    "saturday": "土曜日の しなもの",
+                    "sunday": "日曜日の しなもの"
+                },
+                "season": {
+                    "new-year": "お正月の しなものが あるよ（{{until}}まで）",
+                    "valentines": "バレンタインの しなものが あるよ（{{until}}まで）",
+                    "spring": "春の しなものが あるよ（{{until}}まで）",
+                    "summer": "夏の しなものが あるよ（{{until}}まで）",
+                    "halloween": "ハロウィンの しなものが あるよ（{{until}}まで）",
+                    "harvest": "収穫祭の しなものが あるよ（{{until}}まで）",
+                    "winter-holidays": "冬の ホリデーの しなものが あるよ（{{until}}まで）"
+                },
+                "season_name": {
+                    "new-year": "お正月",
+                    "valentines": "バレンタインデー",
+                    "spring": "春",
+                    "summer": "夏",
+                    "halloween": "ハロウィン",
+                    "harvest": "収穫祭",
+                    "winter-holidays": "冬の ホリデー"
+                },
+                "next_stock": "つぎの しいれ: {{time}}",
+                "seasonal_row": "きせつの しなもの: {{season}}"
+            },
             "bagFull": "{{keeper}}「どうぐばこが いっぱいだよ！ さきに あきを つくってね。」",
             "keeper": {
                 "kecleon": "カクレオン",
