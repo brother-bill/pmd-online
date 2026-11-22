@@ -1,5 +1,5 @@
-export { WATER_GLINT_TEXTURE, WaterRenderer, ZoneAmbienceBudget } from './water-renderer';
-export type { WaterRendererOptions } from './water-renderer';
+export { WATER_GLINT_TEXTURE, WaterRenderer, ZoneAmbienceBudget, waterAtlasClaim } from './water-renderer';
+export type { WaterRendererOptions, ZoneAmbienceUse } from './water-renderer';
 export { rasterWaterRegions, iterateWaterRegions, pointInWaterPolygon } from './water-regions';
 export type { RasterWaterRegion } from './water-regions';
 export { bakeWaterFrame, flowWaterPhase, normalizedWaterDirection, waterFrameIndex, waterCycleSeconds, wrapWater } from './water-frame';

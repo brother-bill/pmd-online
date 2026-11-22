@@ -306,13 +306,13 @@ describe('LavaRenderer on Volcanic Pit', () => {
         expect(h.renderer.diagnostics()).toMatchObject({ state: 'destroyed', regionCount: 0, textureCount: 0, retainedBytes: 0 });
         // The whole budget is free again.
         const limits = BALANCE.zoneAmbience.limits;
-        expect(budget.reserve(limits.resourceBudgetBytes, limits.maxTextures)).not.toBeNull();
+        expect(budget.reserve(limits.resourceBudgetBytes, limits.maxTextures, 0, 'authored')).not.toBeNull();
     });
 
     it('leaves a region as painted when the visit budget refuses it, and never throws', async () => {
         const budget = new ZoneAmbienceBudget();
         const limits = BALANCE.zoneAmbience.limits;
-        budget.reserve(limits.resourceBudgetBytes - 1000, limits.maxTextures - 1);
+        budget.reserve(limits.resourceBudgetBytes - 1000, limits.maxTextures - 1, 0, 'authored');
         const h = harness({ budget });
         expect(await h.renderer.ready).toBe(false);
         const diagnostics = h.renderer.diagnostics();

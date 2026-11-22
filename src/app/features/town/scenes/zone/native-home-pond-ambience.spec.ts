@@ -221,7 +221,7 @@ for (const zone of ZONES) describe(`${zone.slug} genuine native pond masks`, () 
         expect([...f.textures.keys()]).toEqual(['painting']);
         expect(f.events.listenerCount('update')).toBe(0);
         biome();
-        expect(budget.reserve(BALANCE.zoneAmbience.limits.resourceBudgetBytes, BALANCE.zoneAmbience.limits.maxTextures)).not.toBeNull();
+        expect(budget.reserve(BALANCE.zoneAmbience.limits.resourceBudgetBytes, BALANCE.zoneAmbience.limits.maxTextures, 0, 'authored')).not.toBeNull();
     });
 
     it('cannot allocate an old visit atlas after a held native readback finishes', async () => {

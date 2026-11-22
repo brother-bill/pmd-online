@@ -20,23 +20,83 @@ const glintTuning = BALANCE.zoneAmbience.water.glint;
 /** Phaser's built-in solid white texture, 4x4 (`images.white`, which the game config leaves at its default). */
 export const WATER_GLINT_TEXTURE = '__WHITE';
 const WHITE_TEXTURE_PX = 4;
-/** Supply the SAME instance to every adapter in one visit, including future biome layers. */
+/**
+ * What a reservation is for. `authored` is a sidecar's own atlas (a water
+ * region, the lava strip); `decoration` is everything drawn over them (biome
+ * motes, caustics and sheets, the lava glow, spray and glint particles).
+ */
+export type ZoneAmbienceUse = 'authored' | 'decoration';
+/**
+ * One visit's resources. Supply the SAME instance to every adapter in one
+ * visit.
+ *
+ * Authored atlases come first whatever order the adapters mount in: they have
+ * their own texture pool (`maxTextures`), and the bytes the visit owner says
+ * they will hold (`authoredBytes`, from `waterAtlasClaim` and `lavaAtlasClaim`)
+ * are set aside, so decoration only ever gets what is left of the shared
+ * byte budget. A biome mote reserved before the water's painting read finished
+ * once took Rub-a-Dub River's east waterfall's texture (2026-11-22).
+ */
 export class ZoneAmbienceBudget {
-    private bytes = 0;
-    private textures = 0;
+    private readonly bytes: Record<ZoneAmbienceUse, number> = { authored: 0, decoration: 0 };
+    private readonly textures: Record<ZoneAmbienceUse, number> = { authored: 0, decoration: 0 };
     private particles = 0;
-    reserve(bytes: number, textures = 0, particles = 0): (() => void) | null {
+    private readonly authoredBytes: number;
+    constructor(authoredBytes = 0) {
+        this.authoredBytes = Number.isFinite(authoredBytes) && authoredBytes > 0 ? authoredBytes : 0;
+    }
+    reserve(bytes: number, textures = 0, particles = 0, use: ZoneAmbienceUse = 'decoration'): (() => void) | null {
         if (!Number.isFinite(bytes) || bytes < 0 || !Number.isInteger(textures) || textures < 0 ||
-            !Number.isInteger(particles) || particles < 0 || this.bytes + bytes > limits.resourceBudgetBytes ||
-            this.textures + textures > limits.maxTextures || this.particles + particles > limits.maxParticles) return null;
-        this.bytes += bytes; this.textures += textures; this.particles += particles;
+            !Number.isInteger(particles) || particles < 0) return null;
+        // Decoration may not spend the authored atlases' unspent claim.
+        const authored = use === 'authored' ? this.bytes.authored : Math.max(this.bytes.authored, this.authoredBytes);
+        const textureCap = use === 'authored' ? limits.maxTextures : limits.maxDecorationTextures;
+        if (authored + this.bytes.decoration + bytes > limits.resourceBudgetBytes ||
+            this.textures[use] + textures > textureCap || this.particles + particles > limits.maxParticles) return null;
+        this.bytes[use] += bytes; this.textures[use] += textures; this.particles += particles;
         let released = false;
         return () => {
             if (released) return;
             released = true;
-            this.bytes -= bytes; this.textures -= textures; this.particles -= particles;
+            this.bytes[use] -= bytes; this.textures[use] -= textures; this.particles -= particles;
         };
     }
+}
+
+/**
+ * Columns (or rows) whose pixel centers can fall inside `[min, max]`: the
+ * raster's own rule, so a region's mask bounds never exceed this.
+ */
+function centerSpan(min: number, max: number, size: number): number {
+    const first = Math.max(0, Math.ceil(min - 0.5)), last = Math.min(size - 1, Math.floor(max - 0.5));
+    return Math.max(0, last - first + 1);
+}
+/** An outline's box as the raster can fill it, never smaller than its mask bounds. */
+export function outlineAtlasBounds(outline: readonly { x: number; y: number }[], painting: { width: number; height: number }): { w: number; h: number } {
+    const xs = outline.map(point => point.x), ys = outline.map(point => point.y);
+    return { w: centerSpan(Math.min(...xs), Math.max(...xs), painting.width), h: centerSpan(Math.min(...ys), Math.max(...ys), painting.height) };
+}
+/** One water region's atlas: its frames side by side over the mask bounds, plus the spray row a spraying fall carries. */
+export function waterAtlasSize(bounds: { w: number; h: number }, region: ZoneWaterRegion): { width: number; height: number; bytes: number } {
+    const width = BALANCE.zoneAmbience.water.frameCount * (bounds.w + WATER_STRIP_GUTTER_PX) - WATER_STRIP_GUTTER_PX;
+    const height = bounds.h + (region.kind === 'falling' && region.spray ? BALANCE.zoneAmbience.water.spray.sizePx : 0);
+    return { width, height, bytes: width * height * limits.retainedBytesPerPixel };
+}
+function atlasFits(width: number, height: number): boolean {
+    return width <= limits.maxAtlasDimension && height <= limits.maxAtlasDimension && width * height <= limits.maxAtlasPixels;
+}
+/**
+ * The bytes a sidecar's water atlases will hold, read from the outlines alone
+ * (no raster, no pixels): an upper bound, since a mask never leaves its
+ * outline's box. A region the atlas limits refuse claims nothing; it never mounts.
+ */
+export function waterAtlasClaim(spec: Pick<ZoneAmbienceSpec, 'water' | 'painting'>): number {
+    let bytes = 0;
+    for (const region of spec.water) {
+        const size = waterAtlasSize(outlineAtlasBounds(region.outline, spec.painting), region);
+        if (size.bytes > 0 && atlasFits(size.width, size.height)) bytes += size.bytes;
+    }
+    return bytes;
 }
 
 export interface WaterRendererOptions {
@@ -136,13 +196,11 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
             if (!bounds) continue;
             // The mask is dropped after this pass; the glints keep only their spots.
             spots.push(...placeRegionGlints(pixels, raster, this.spec.slug));
-            const width = BALANCE.zoneAmbience.water.frameCount * (bounds.w + WATER_STRIP_GUTTER_PX) - WATER_STRIP_GUTTER_PX;
-            const height = bounds.h + (raster.region.kind === 'falling' && raster.region.spray ? BALANCE.zoneAmbience.water.spray.sizePx : 0);
-            const bytes = width * height * limits.retainedBytesPerPixel;
-            if (width > limits.maxAtlasDimension || height > limits.maxAtlasDimension || width * height > limits.maxAtlasPixels) {
+            const { width, height, bytes } = waterAtlasSize(bounds, raster.region);
+            if (!atlasFits(width, height)) {
                 this.issues.push(`Atlas limit: ${raster.region.id}`); continue;
             }
-            const releaseBudget = this.options.budget.reserve(bytes, 1);
+            const releaseBudget = this.options.budget.reserve(bytes, 1, 0, 'authored');
             if (!releaseBudget) { this.issues.push(`Visit resource budget: ${raster.region.id}`); continue; }
             const id = `${fingerprint}:${raster.region.id}`;
             let atlas = cache.get(id);

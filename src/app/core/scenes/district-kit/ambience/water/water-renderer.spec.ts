@@ -4,7 +4,8 @@ import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { ZoneAmbienceDependencies, ZoneAmbienceSpec } from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
-import { WaterRenderer, ZoneAmbienceBudget } from './water-renderer';
+import { WaterRenderer, ZoneAmbienceBudget, waterAtlasClaim, waterAtlasSize } from './water-renderer';
+import { rasterWaterRegions } from './water-regions';
 import { waterCycleSeconds } from './water-frame';
 
 const rectangle = (x: number, y: number, w: number, h: number) => [
@@ -232,7 +233,7 @@ describe('service-free water renderer', () => {
         expect(await renderer.ready).toBe(false); expect(fake.textures.createCanvas).not.toHaveBeenCalled();
         expect(renderer.diagnostics().issues).toContain('Atlas limit: wide'); renderer.destroy();
         const normal = mount(fake, deps(), budget); await normal.renderer.ready; normal.renderer.destroy();
-        const release = budget.reserve(BALANCE.zoneAmbience.limits.resourceBudgetBytes, BALANCE.zoneAmbience.limits.maxTextures, BALANCE.zoneAmbience.limits.maxParticles);
+        const release = budget.reserve(BALANCE.zoneAmbience.limits.resourceBudgetBytes, BALANCE.zoneAmbience.limits.maxTextures, BALANCE.zoneAmbience.limits.maxParticles, 'authored');
         expect(release).not.toBeNull(); release?.();
     });
     it('cannot resurrect after a late read, destruction, or restarted visit', async () => {
@@ -252,5 +253,60 @@ describe('service-free water renderer', () => {
         expect(fake.sprites[0].setTint).toHaveBeenLastCalledWith(0x123456);
         expect(renderer.diagnostics().issues).not.toBe(renderer.diagnostics().issues);
         renderer.destroy();
+    });
+});
+
+describe('the visit budget: authored atlases first', () => {
+    const limits = BALANCE.zoneAmbience.limits;
+    it('keeps the authored and decoration textures in separate pools', () => {
+        const budget = new ZoneAmbienceBudget();
+        const authored = budget.reserve(0, limits.maxTextures, 0, 'authored');
+        expect(authored).not.toBeNull();
+        expect(budget.reserve(0, 1, 0, 'authored')).toBeNull();
+        // Decoration still has its own, and never more than its own.
+        expect(budget.reserve(0, limits.maxDecorationTextures + 1)).toBeNull();
+        const decoration = budget.reserve(0, limits.maxDecorationTextures);
+        expect(decoration).not.toBeNull();
+        authored!(); authored!();
+        // Releasing decoration never frees an authored slot twice, and the reverse.
+        expect(budget.reserve(0, 1)).toBeNull();
+        expect(budget.reserve(0, limits.maxTextures, 0, 'authored')).not.toBeNull();
+        decoration!();
+        expect(budget.reserve(0, 1)).not.toBeNull();
+    });
+    it('withholds the authored claim from decoration, whichever reserves first', () => {
+        const claim = 20 * 1024 * 1024;
+        const budget = new ZoneAmbienceBudget(claim);
+        // A mote before the water's pixels arrive: it cannot eat into the claim.
+        expect(budget.reserve(limits.resourceBudgetBytes - claim + 1)).toBeNull();
+        const decoration = budget.reserve(limits.resourceBudgetBytes - claim);
+        expect(decoration).not.toBeNull();
+        expect(budget.reserve(1)).toBeNull();
+        // The atlases then take exactly their claim.
+        const atlases = budget.reserve(claim, limits.maxTextures, 0, 'authored');
+        expect(atlases).not.toBeNull();
+        expect(budget.reserve(1, 0, 0, 'authored')).toBeNull();
+        // The claim stays set aside after an atlas is released (a lava rebuild re-reserves).
+        atlases!(); decoration!();
+        expect(budget.reserve(limits.resourceBudgetBytes - claim + 1)).toBeNull();
+        expect(budget.reserve(limits.resourceBudgetBytes, 0, 0, 'authored')).not.toBeNull();
+    });
+    it('treats a nonsense claim as none', () => {
+        for (const claim of [Number.NaN, -1, Number.POSITIVE_INFINITY]) {
+            expect(new ZoneAmbienceBudget(claim).reserve(limits.resourceBudgetBytes), String(claim)).not.toBeNull();
+        }
+    });
+    it('claims at least what each region\'s atlas takes, from the outline alone', () => {
+        const odd: ZoneAmbienceSpec = { version: 1, slug: 'odd', painting: { width: 40, height: 30 }, water: [
+            { id: 'pond', kind: 'still', outline: [{ x: 2.4, y: 3.6 }, { x: 19.5, y: 2.5 }, { x: 17.2, y: 20.7 }, { x: 0, y: 18 }] },
+            { id: 'fall', kind: 'falling', outline: rectangle(24, 0, 9.5, 30), height: 30, footBand: rectangle(24, 26, 9.5, 4), spray: true },
+            // Past the painting's edge: clipped to it, as the raster is.
+            { id: 'edge', kind: 'flowing', direction: { x: 1, y: 0 }, speed: 4, outline: rectangle(30, 10, 20, 8) },
+        ] };
+        const taken = rasterWaterRegions(odd).reduce((bytes, raster) => bytes + waterAtlasSize(raster.mask.bounds!, raster.region).bytes, 0);
+        expect(waterAtlasClaim(odd)).toBeGreaterThanOrEqual(taken);
+        // Close, not a blanket: a pixel of slack a side at most.
+        expect(waterAtlasClaim(odd)).toBeLessThan(taken * 1.25);
+        expect(waterAtlasClaim({ ...odd, water: [] })).toBe(0);
     });
 });
