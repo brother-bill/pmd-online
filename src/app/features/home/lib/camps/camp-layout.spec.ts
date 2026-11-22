@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { letterboxFitZoom } from '../../../../core/scenes/district-kit/district-letterbox';
+import { devicePixelFitZoom } from '../../../../core/scenes/district-kit/district-letterbox';
+import { FRIEND_AREA_SCREENS, screenGame } from '../../../../../testing/friend-area-screens';
 import { PROMPT_LIFT_PX, readDistrictMap, type TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import { safeGroundSurfaces, supportedGroundColliders } from '../../../../core/scenes/district-kit/district-ground-surfaces';
 import BODIES from '../../../../../testing/fixtures/sprite-bodies.json';
@@ -41,7 +42,7 @@ import {
     type CampRect,
 } from './camp-layout';
 
-function ground(slug: string): CampGround {
+function ground(slug: string, view?: { width: number; height: number }): CampGround {
     const json = JSON.parse(readFileSync(`public/maps/zone-${slug}.json`, 'utf8')) as TiledMapJson;
     const map = readDistrictMap(json);
     const spawn = map.anchors.get('spawn');
@@ -50,7 +51,25 @@ function ground(slug: string): CampGround {
     // render (the scene reads the same `map.colliders` after mounting them).
     const surfaces = safeGroundSurfaces(map.rawColliders, map.groundSurfaces, map.supportableWater);
     const colliders = supportedGroundColliders(map.rawColliders, surfaces, map.supportableWater);
-    return campGroundOf({ ...map, colliders }, spawn!);
+    return campGroundOf({ ...map, colliders }, spawn!, view);
+}
+
+/**
+ * The camera's window on a camp at a visit, world px, on each screen the
+ * Friend Area zoom is chosen for (#4613 item 1): the camera size over the
+ * zoom `ZoneScene`'s viewport fit gives that painting there
+ * (`devicePixelFitZoom`), which is what `mountResidents` hands
+ * `campGroundOf`. A wider camera than before on a 2560×1440 screen (zoom 3)
+ * and an upright phone (zoom 4, was 5).
+ */
+function visitViews(slug: string): { screen: string; zoom: number; width: number; height: number }[] {
+    const json = JSON.parse(readFileSync(`public/maps/zone-${slug}.json`, 'utf8')) as TiledMapJson;
+    const painting = { width: json.width * json.tilewidth, height: json.height * json.tileheight };
+    return FRIEND_AREA_SCREENS.map(screen => {
+        const { view, renderScale } = screenGame(screen);
+        const zoom = devicePixelFitZoom(BALANCE.zoneZoom, view, painting, BALANCE.outdoorFitMaxZoomBoost, renderScale);
+        return { screen: screen.name, zoom, width: view.width / zoom, height: view.height / zoom };
+    });
 }
 
 const VISITABLE = CAMP_SLUGS;
@@ -197,6 +216,36 @@ describe('every camp with its biggest resident (doc 65 §5: nothing past the pai
         }
     });
 
+    it.each(CAMP_SLUGS)('%s: on every screen\'s camera, its largest residents stand inside the painting and swimmers in view', slug => {
+        const { species, extent } = LARGEST.get(slug) ?? { species: 'an ordinary resident', extent: ORDINARY };
+        // What it really draws, as the scene measures it (`residentBody`); a
+        // species the fixture lacks falls back to its frames.
+        const body = (BODIES.sprites as Record<string, CampExtent | undefined>)[getPMDSpriteInfo(species).spriteId] ?? extent;
+        const n = BALANCE.camps.residentsShown;
+        const swims = Array.from({ length: n }, () => campSwims(species, slug));
+        for (const camera of visitViews(slug)) {
+            const g = ground(slug, camera);
+            const reach = campReach(g);
+            const view = campShoreView(g, reach);
+            const placed = campCast(g, Array.from({ length: n }, () => extent), 7, swims, Array.from({ length: n }, () => body))
+                .filter((p): p is NonNullable<typeof p> => p !== null);
+            const at = `${slug} ${species}, ${camera.screen} at zoom ${camera.zoom}`;
+            expect(placed.length, at).toBeGreaterThanOrEqual(1);
+            for (const p of placed) {
+                const where = `${at}: ${p.x},${p.y}`;
+                // Every frame it can show, inside the painting's rect.
+                expect(insideRect(campDrawnBox(p, extent), g), where).toBe(true);
+                expect(campSpotAllowed(p, g, p.talk ? campOpenWater(g, reach, body) : reach), where).toBe(true);
+                if (p.talk) {
+                    // A swimmer is seen whole from the shore through this camera.
+                    const box = campDrawnBox(p, body);
+                    expect(box.x >= view.x && box.x + box.w <= view.x + view.w, where).toBe(true);
+                    expect(box.y >= view.y && box.y + box.h <= view.y + view.h, where).toBe(true);
+                }
+            }
+        }
+    });
+
     it('lets at least one of the largest residents speak in nearly every camp', () => {
         const speaking = CAMP_SLUGS.filter(slug => {
             const g = ground(slug);
@@ -222,13 +271,10 @@ describe('Waterfall Lake: its swimmers are out on the lake, on a camp visit only
         (BODIES.sprites as Record<string, CampExtent>)[getPMDSpriteInfo(species).spriteId];
     /**
      * The camera's window at the game sizes players get (`phaser-game`: 1080
-     * tall, as wide as the screen's aspect): a desktop 16:9, a tablet 4:3
-     * and a 19.5:9 phone, at the zoom `letterboxFitZoom` gives each.
+     * tall, as wide as the screen's aspect), at the zoom a Friend Area visit
+     * gives each screen (`visitViews`, #4613): one per distinct window.
      */
-    const VIEWS = [1920, 1440, 2340].map(width => {
-        const zoom = letterboxFitZoom(BALANCE.zoneZoom, { width, height: 1080 }, { width: 456, height: 312 }, BALANCE.outdoorFitMaxZoomBoost);
-        return { width: width / zoom, height: 1080 / zoom };
-    });
+    const VIEWS = [...new Map(visitViews(slug).map(v => [`${v.width}x${v.height}`, { width: v.width, height: v.height }])).values()];
     const overlap = (a: CampRect, b: CampRect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     /** Every 4px cell of `box` is camp water. */
     const wholeInWater = (box: CampRect, water: readonly CampRect[]) => {
