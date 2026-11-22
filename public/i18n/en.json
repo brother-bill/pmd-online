@@ -9721,6 +9721,25 @@
                 }
             }
         },
+        "tradeSummary": {
+            "heading": "Trade summary",
+            "step": "Step {{index}} of {{total}}: {{name}}",
+            "give": "You give",
+            "get": "You get",
+            "with": "With",
+            "status": "Status",
+            "withNobody": "No one yet",
+            "empty": {
+                "give": "Nothing yet. Pick something from the list",
+                "get": "Nothing yet. What you get shows here"
+            },
+            "line": {
+                "item": "{{name}} ×{{qty}}",
+                "pokemon": "{{species}}",
+                "pokemonLevel": "{{species}}, Lv. {{level}}",
+                "poke": "{{amount}} Poké"
+            }
+        },
         "results": {
             "lootStored": "📦 Bag was full. Sent to storage:",
             "lootOwed": "🧺 No room left. Waiting for you in the square:"
