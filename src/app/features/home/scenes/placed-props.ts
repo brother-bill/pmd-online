@@ -1,6 +1,6 @@
 import { boxViewKey, floorTopExtension } from '../../../shared/lib/home-draw/box-views';
 import { ensureBoxViewTextures, ensureFloorTopTexture } from './box-view-textures';
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
