@@ -397,6 +397,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
                 player: { inputLocked: false },
                 suspendOutdoorLighting: vi.fn(), resumeOutdoorLighting: vi.fn(),
                 camp3dWalk: { pilots: () => false, isOpen: () => false, leavePlot: vi.fn(async () => undefined) },
+                home3d: { isOpen: () => false },
                 home3dWalk: {
                     isOpen: () => false,
                     leaveRoom: vi.fn(() => { order.push('leave'); return Promise.resolve(); }),

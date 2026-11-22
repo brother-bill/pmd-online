@@ -385,7 +385,7 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         await expect(async () => {
             const home = await plotBase(page);
             expect(home?.terrain).toBe('forest');
-            expect([home.yard.w, home.yard.h]).toEqual([5, 5]);
+            expect([home.yard.w, home.yard.h]).toEqual([7, 7]);
         }).toPass({ timeout: 60_000 });
     });
 });
