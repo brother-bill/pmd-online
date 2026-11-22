@@ -19,6 +19,7 @@ import type { BossEncounterState } from '../../features/dungeon/scenes/boss-cuts
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import { StadiumSpriteDiagnostics, evictStadiumTestSprites, stadiumSpeciesLoads } from './stadium-sprite-diagnostics';
 import { liveZoneWaterTextures, observeZoneWater } from './zone-water-observation';
+import { observeTimeOfDay } from './time-of-day-observation';
 import { PokemonLoaderService } from '../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../shared/lib/rendering/phaser-park';
@@ -82,7 +83,7 @@ import { HomeVisitDialogComponent } from '../../features/home/ui/dialog/home-vis
 import { FriendAreasDialogComponent } from '../../features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import type { FriendAreasMode } from '../../core/dialogs/friend-areas.dialog';
 import { CampsService } from '../../features/home/services/camps.service';
-import { isCampSlug } from '../../shared/lib/camp-housing/camps.config';
+import { isFriendAreaSlug } from '../../shared/lib/camp-housing/camps.config';
 import type { RosterOrigin } from '../../core/services/database/database.service';
 import { StoryTextDialogComponent } from '../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -125,6 +126,8 @@ import { Colosseum3dViewService } from '../../features/colosseum/services/coloss
 import { isConsumableId } from '../../features/colosseum/lib/colosseum-consumables';
 import type { SquareTestChoice } from '../../features/town/services/square-painting.service';
 import { RegistryService } from '../../core/services/registry/registry.service';
+import { PmdReadService } from '../../core/services/pmd-read/pmd-read.service';
+import { WARES_STOCK_PATH } from '../../features/town/services/wares-stock.service';
 import { SavePushedEvents } from '../../core/services/sync/save-pushed';
 import { SyncService } from '../../core/services/sync/sync.service';
 import { DojoSessionService } from '../../features/multiplayer/services/dojo-session.service';
@@ -390,6 +393,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly colosseumRun = inject(ColosseumRunService);
     private readonly colosseumView = inject(Colosseum3dViewService);
     private readonly registry = inject(RegistryService);
+    private readonly reads = inject(PmdReadService);
     private readonly dojo = inject(DojoSessionService);
     private readonly playerCard = inject(PlayerCardService);
     /**
@@ -1898,6 +1902,13 @@ export class TestApiService implements TestApiHookSink {
                 return true;
             },
             earnMoney: (amount: number) => this.save.earnMoney(amount),
+            /**
+             * Move carried Poké into Persian's vault, the bank's own Deposit
+             * (`SaveService.depositMoney`): false and no change when short.
+             * With `earnMoney`, how a spec arranges BANKED money for a vault
+             * spend (a deed, a yard upgrade) without the counter's clicks.
+             */
+            depositMoney: (amount: number) => this.save.depositMoney(amount),
             /** Whiscash Pond probes: drive and read the lake's bite and reel. */
             fishingState: () => ({
                 active: this.fishing.active(),
@@ -2189,6 +2200,15 @@ export class TestApiService implements TestApiHookSink {
             /** Copied water/painting/lighting facts for the live zone; null anywhere else. */
             zoneAmbience: () => (isDevMode() || environment.debugHooks)
                 ? observeZoneWater(this.scenes.getCurrentScene()) : null,
+            /**
+             * The live outdoor scene's time-of-day layer: the camera's view and
+             * bounds, and each lit surface's day draw and night twin with the
+             * world rect it draws in. `coversView` is the assertion (the night
+             * is one even layer over the whole view) and `viewInsideBounds`
+             * that no frame shows past the map. Null off a district.
+             */
+            timeOfDayLayer: () => (isDevMode() || environment.debugHooks)
+                ? observeTimeOfDay(this.scenes.getCurrentScene()) : null,
             /** Whether earlier water atlases are still registered — the leave/re-entry release proof. */
             zoneWaterTexturesLive: (keys: readonly string[]) => (isDevMode() || environment.debugHooks)
                 ? liveZoneWaterTextures(this.scenes.getCurrentScene()?.game, keys) : null,
@@ -2400,6 +2420,10 @@ export class TestApiService implements TestApiHookSink {
                     // handed the next one a square whose hub menu could not
                     // open (story-dev-panel, build-sites 41622249864).
                     if (this.worldMap.isOpen()) this.worldMap.close();
+                    // The reset's close is not the player's: the yard's
+                    // Decorate walk back out (`whenClosed`) would start a
+                    // scene change under the reset's own walk home.
+                    this.homeEditor.forgetWhenClosed();
                     this.homeEditor.close();
                     // The pond and the home view are AWAITED: each 3D view wakes
                     // Phaser's loop as it is destroyed, a change detection after
@@ -2458,6 +2482,12 @@ export class TestApiService implements TestApiHookSink {
                     // square with nothing to `leaveDebugRun`, and the next one to
                     // enter a dungeon would inherit its mode.
                     this.run.endRun();
+                    // Sudowoodo's day stock is a shared read with a 15s
+                    // memory, of an answer and of a failure alike: a test
+                    // that stubbed a closed counter (wares-shelves) must not
+                    // hand the next one a closed counter, nor a cached open
+                    // one to a test about to stub it shut.
+                    this.reads.invalidate([WARES_STOCK_PATH]);
 
                     /*
                      * Park the render loop for the duration.
@@ -2646,7 +2676,7 @@ export class TestApiService implements TestApiHookSink {
                 };
             },
             /** Buy a camp without the counter (arrangement only; the journey e2e buys at the counter). */
-            buyCamp: (slug: string) => (isCampSlug(slug) ? this.camps.buy(slug) : Promise.resolve(null)),
+            buyCamp: (slug: string) => (isFriendAreaSlug(slug) ? this.camps.buy(slug) : Promise.resolve(null)),
             /** The Friend Areas list, as the Wares row ('shop') or the plot's sign ('visit') opens it. */
             openFriendAreas: (mode: FriendAreasMode = 'shop') => {
                 this.dialogs.open(FriendAreasDialogComponent, {
@@ -2663,7 +2693,7 @@ export class TestApiService implements TestApiHookSink {
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     visitCamp?: (slug: string) => Promise<boolean>;
                 };
-                if (!scene?.visitCamp || !isCampSlug(slug)) return false;
+                if (!scene?.visitCamp || !isFriendAreaSlug(slug)) return false;
                 return scene.visitCamp(slug);
             },
             /** The live Friend Area's residents and where they stand; null off a camp. */
@@ -3226,6 +3256,24 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
+             * Which yard cells (grid coordinates, off the grid allowed) the
+             * plot's walker can stand on, feet on the cell's centre, on
+             * ground joined to where it stands, against the colliders the
+             * live scene built: the map's, the house's and every standing
+             * yard piece's (`PlotScene.debugYardWalkable`). One boolean a
+             * cell; null off the plot or before its walker stands.
+             *
+             *   __pmdTestApi.plotYardWalkable([{ x: -1, y: 4 }, { x: 0, y: 5 }])
+             *   // [true, false]: the ring is open, the well's own cell is not
+             */
+            plotYardWalkable: (cells: readonly { x: number; y: number }[]) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugYardWalkable?: (cells: readonly { x: number; y: number }[]) => boolean[] | null;
+                };
+                return scene?.debugYardWalkable?.(cells) ?? null;
+            },
+
+            /**
              * Pick the ground without the deed and without the counter — the
              * picker's own write, which is what a spec about ARRIVING on a
              * camp should be skipping. Takes effect on the next entry to the
@@ -3374,6 +3422,23 @@ export class TestApiService implements TestApiHookSink {
                     debugPlantGarden?: () => Promise<unknown>;
                 };
                 return (await scene?.debugPlantGarden?.()) ?? null;
+            },
+
+            /**
+             * Settle the garden now (#4607): the same roll and server-time
+             * settle every garden entry point runs, then the plot redraws.
+             * Resolves to `gardenState()`'s shape (off the plot: the day,
+             * the flowers and the roll), so a spec that moved the pinned
+             * clock (`serverClock({ offsetMs, trusted: true })`) reads the
+             * stages it grew to.
+             */
+            settleGarden: async () => {
+                const report = await this.garden.rollToToday();
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugShowGarden?: (report: unknown) => Promise<unknown>;
+                };
+                return (await scene?.debugShowGarden?.(report))
+                    ?? { dayKey: report.dayKey, flowers: this.garden.gardenState(), lastRoll: report };
             },
 
             /** The Garden Ledger as stored (first blooms, unlocked Wilds). */

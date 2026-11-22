@@ -22,10 +22,14 @@ import type { MountedAnimLayer } from '../../../../core/scenes/district-kit/dist
 import { mountPaintedWater } from '../../../../core/scenes/district-kit/district-painted-water';
 import { DARK_BOARD_FACE, HUB_DESCRIPTOR, SQUARE_ROADS } from './square-stations';
 import { SQUARE_LAYOUT, gateTriggerHolds, pickSquareLayout } from './square-layout';
+import { SQUARE_GATE_ANNOUNCE_KEY, SQUARE_GATE_PROMPT_KEY, SQUARE_GATE_SIGN, squareGateSign } from './square-gate-sign';
+import { EXIT_ARROWS, exitDirectionKey, exitNameOfPromptKey } from '../../../../core/scenes/district-kit/district-exit-signs';
+import type { ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
 import { IDENTITY_PRESENCE } from './square-presence';
 import type { SquareLayout } from './square-layout';
 import {
     SQUARE_MAILBOX_KEY,
+    SQUARE_STUDIO_KEY,
     SQUARE_TOWNSFOLK,
     poiInteractable,
     sameTownsfolkLook,
@@ -205,6 +209,11 @@ import { ambientPropDepth } from '../../../../core/scenes/hub-props/hub-ambient-
 import { SquarePaintingService } from '../../services/square-painting.service';
 import { SQUARE_V4_CACHE_KEY, v4TiledMap } from './square-v4-layout';
 import { SQUARE_V5_CACHE_KEY, v5ObjectDepth, v5PlantDepth } from './square-v5-layout';
+import {
+    SQUARE_V5_LANTERN_CUTS, SQUARE_V5_LANTERN_SHEET, lanternLampDefs, v5LanternDepth, v5Lanterns, v5Spills,
+} from './square-v5-station-lights';
+import type { SquareV5Lantern } from './square-v5-station-lights';
+import { nightGlowPresence } from '../../../../shared/lib/lighting/light-map';
 import { squareV5AtlasKey } from './square-v5-atlas';
 import { SquareV5Night } from './square-v5-night';
 import { interactableKey } from '../../../../core/scenes/district-kit/district-interactables';
@@ -244,6 +253,10 @@ import { AmbientAnimLayer } from '../../lib/ambient/ambient-anim-layer';
 import type { AmbientAnimReport } from '../../lib/ambient/ambient-anim-layer';
 import type { RustleBody } from '../../lib/ambient/ambient-anims';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
+import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
+import { overheadStackFor } from '../../../multiplayer/lib/chat/overhead-stack';
+import { castWithinEarshot } from '../district/district-chatter';
+import type { ChatterHost } from '../district/district-chatter';
 import { WORLD_TEXT_RESIZED } from '../../../../shared/lib/canvas-text/canvas-text';
 import {
     makeWorldTextReadable,
@@ -254,7 +267,7 @@ import type { SceneChatBody } from '../../../multiplayer/lib/chat/scene-chat-lay
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { TeamNameService } from '../../services/team/team-name.service';
 import { CampsService } from '../../../home/services/camps.service';
-import { campNameKey, campPrice } from '../../../../shared/lib/camp-housing/camps.config';
+import { friendAreaNameKey, friendAreaPrice } from '../../../../shared/lib/camp-housing/camps.config';
 import { habitatOf } from '../../../../shared/lib/camp-housing/camp-housing';
 import { WorldMapArtService } from '../../services/world-map-art.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
@@ -502,6 +515,8 @@ export class HubWorldScene extends DistrictScene {
 
     /** v5's objects, plants, windows and light map (owner 2026-10-23), this visit's. */
     private v5Objects: Phaser.GameObjects.Image[] = [];
+    /** The station lanterns lit this visit (`hangSquareV5Lanterns`), and the sprite each hung one draws. */
+    private v5Lanterns: { lantern: SquareV5Lantern; image?: Phaser.GameObjects.Image }[] = [];
     private plants?: PlantSwayLayer;
     private v5Night?: SquareV5Night;
     /** This visit's `stageSquareNight`, which the reveal waits for. */
@@ -750,6 +765,8 @@ export class HubWorldScene extends DistrictScene {
         // `?? []`: a spec stands this scene up from its prototype, field initialisers unrun.
         for (const object of this.v5Objects ?? []) object.destroy();
         this.v5Objects = [];
+        for (const { image } of this.v5Lanterns ?? []) image?.destroy();
+        this.v5Lanterns = [];
         this.plants?.destroy();
         this.plants = undefined;
         this.v5Night?.destroy();
@@ -873,7 +890,7 @@ export class HubWorldScene extends DistrictScene {
         this.installStationInput();
         this.installColumnChannel();
         this.installVfxChannels();
-        this.mountChatter(this.stationChatterHost(), text =>
+        this.mountChatter(this.squareChatterHost(), text =>
             createSpeechBubble(this, text, {
                 zoom: this.cameras.main?.zoom ?? HUB_DESCRIPTOR.zoom,
                 textSizeWorldPx: 8,
@@ -1297,10 +1314,71 @@ export class HubWorldScene extends DistrictScene {
             this.jirachiSleeper.answer();
             return Promise.resolve(true);
         }
+        if (key === SQUARE_STUDIO_KEY) return this.visitStudio(key);
         if (key !== SQUARE_MAILBOX_KEY || !this.gifts.signedIn()) return super.interactWith(key);
         if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
         void this.openGifts({ mode: 'mailbox' });
         return Promise.resolve(true);
+    }
+
+    /**
+     * Smeargle's look studio (owner playtest 2026-11-21): his greeting,
+     * played as any townsfolk's talk is (gated, the walker held, Smeargle
+     * turned to the leader and back), and then the player's own card over
+     * their walker, open in Edit look. A `key` opening whatever pressed it,
+     * so focus moves into the card: the player came here to choose a look.
+     * A greeting that did not play (a dialog up, a cutscene) opens nothing,
+     * and nor does one the visit ended under or one another surface took
+     * input after (the Tab menu, chat).
+     */
+    private async visitStudio(key: string): Promise<boolean> {
+        const visit = this.hubVisitId;
+        const played = await super.interactWith(key);
+        if (!played || !this.scene.isActive() || visit !== this.hubVisitId) return played;
+        // The story box only SCHEDULES its close when a line ends (a
+        // macrotask, so a scene's next line can reuse it), and while it is
+        // open the card is refused. The greeting is the whole talk: shut it.
+        if (!this.dialogBusy && !this.cutsceneActive) this.storySay.close();
+        if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return played;
+        this.openOwnCard('key', { editLook: true });
+        return played;
+    }
+
+    /**
+     * The square's ambient chatter (doc 20 §5): the keepers'
+     * (`stationChatterHost`), plus every townsfolk row that has a cast id
+     * (`SquareTownsfolk.cast`: Smeargle at his studio), whose lines hang
+     * over their own head. Quiet while a player card is up, too: Smeargle
+     * does not talk over the look he is helping choose.
+     */
+    private squareChatterHost(): ChatterHost {
+        const stations = this.stationChatterHost();
+        const townsfolkSprite = (castId: string) => {
+            const row = this.townsfolkRows.find(r => r.cast === castId);
+            const body = row ? this.interactables.bodyOf(interactableKey('npc', HUB_DESCRIPTOR.key, row.id)) : undefined;
+            return body?.sprite.active && body.sprite.visible ? body.sprite : null;
+        };
+        return {
+            ...stations,
+            speakerAt: castId => {
+                const sprite = townsfolkSprite(castId);
+                return sprite ? chatBubbleAnchor(sprite) : stations.speakerAt(castId);
+            },
+            stackFor: castId => {
+                const sprite = townsfolkSprite(castId);
+                return sprite ? overheadStackFor(sprite) : (stations.stackFor?.(castId) ?? null);
+            },
+            castInEarshot: () => {
+                const present = stations.castInEarshot();
+                const townsfolk = this.townsfolkRows.flatMap((row): [string, { sprite: Phaser.GameObjects.Sprite }][] => {
+                    const sprite = row.cast ? townsfolkSprite(row.cast) : null;
+                    return row.cast && sprite ? [[row.cast, { sprite }]] : [];
+                });
+                for (const cast of castWithinEarshot(this.player?.sprite, townsfolk)) present.add(cast);
+                return present;
+            },
+            busy: () => stations.busy() || this.playerCard.isOpen(),
+        };
     }
 
     /** The gifts dialog, holding the square's input until it closes. */
@@ -1379,6 +1457,8 @@ export class HubWorldScene extends DistrictScene {
             // therefore ground on which they were walked THROUGH. Pushing
             // into them trades places instead (see `DistrictStationDef`).
             swappable: true,
+            // Ampharos is 77 px south on v5: neither zone reaches the other.
+            promptReachPx: BALANCE.squarePromptReachPx.visitor,
         };
         this.stations.push(station);
         await this.createStation(station);
@@ -1660,8 +1740,11 @@ export class HubWorldScene extends DistrictScene {
         const current = () => this.scene.isActive() && visitId === this.hubVisitId;
         const reducedMotion = () => this.effectiveReducedMotion();
         const v5 = this.layout.v5;
+        const lanterns = this.v5Lanterns.map(hung => hung.lantern);
         this.lampLights = new LampLightLayer(this, {
-            lamps: v4.contract.lamps,
+            // The contract's lamps, then the station lanterns (`SquareV5Night`
+            // reads their levels in that order).
+            lamps: [...v4.contract.lamps, ...lanternLampDefs(lanterns)],
             // A lantern's glow: under the above band (v4's crowns), over every walker.
             depths: { pool: DISTRICT_LIGHTING_DEPTHS.groundLight, head: DISTRICT_DEPTHS.above - 0.25 },
             duskMix: () => this.outdoorLightingFrame().duskMix,
@@ -1671,6 +1754,8 @@ export class HubWorldScene extends DistrictScene {
             // as the map's pools (no rings round the lamps, owner 2026-10-24).
             pool: !v5,
             smooth: Boolean(v5),
+            // A flame shows in any twilight, at full by night (`nightGlowPresence`).
+            ...(v5 ? { presence: () => nightGlowPresence(this.outdoorLightingFrame().duskMix) } : {}),
         });
         if (v5) await this.createSquareV5Extras(current, reducedMotion);
     }
@@ -1755,6 +1840,45 @@ export class HubWorldScene extends DistrictScene {
             this.registerLightingArt({ sprite: image, kind: 'surface' });
             this.v5Objects.push(image);
         }
+        this.hangSquareV5Lanterns();
+    }
+
+    /**
+     * The station lanterns (`square-v5-station-lights.ts`, owner playtest
+     * 2026-11-22): the square's own lantern, cut from the lamp sheet that
+     * came in with the objects, hung on the Kecleon stall, the counter
+     * houses' doors, Sudowoodo's awning and the bulletin board. Each cut is
+     * a frame added to whatever texture holds the sheet (the atlas, or the
+     * sheet on its own), so a lantern is one more batched sprite. No sheet,
+     * no hung lanterns: their light goes with them. A painted lantern (the
+     * dome's) is the art's own and is only lit.
+     */
+    private hangSquareV5Lanterns(): void {
+        const v5 = this.layout.v5;
+        if (!v5) return;
+        const lamp = v5.contract.objects.find(object => object.sheet === SQUARE_V5_LANTERN_SHEET);
+        const own = lamp ? `${SQUARE_V5_CACHE_KEY}:object:${lamp.id}` : '';
+        const from = this.v5Sheet(SQUARE_V5_LANTERN_SHEET) ?? (lamp && this.textures.exists(own) ? { key: own } : null);
+        const texture = from ? this.textures.get(from.key) : undefined;
+        const sheet = from ? texture?.get(from.frame) : undefined;
+        for (const lantern of v5Lanterns(v5.contract)) {
+            if (lantern.cut === 'painted') {
+                this.v5Lanterns.push({ lantern });
+                continue;
+            }
+            if (!from || !texture || !sheet) continue;
+            const cut = SQUARE_V5_LANTERN_CUTS[lantern.cut];
+            const name = `${String(sheet.name)}#lantern-${lantern.cut}`;
+            if (!texture.has(name)) texture.add(name, sheet.sourceIndex, sheet.cutX + cut.x, sheet.cutY + cut.y, cut.w, cut.h);
+            const image = this.add
+                .image(Math.round(lantern.x), Math.round(lantern.y), from.key, name)
+                .setOrigin(0, 0)
+                .setFlipX(lantern.flip)
+                .setDepth(v5LanternDepth(lantern))
+                .setName(`lantern:${lantern.id}`);
+            this.registerLightingArt({ sprite: image, kind: 'surface' });
+            this.v5Lanterns.push({ lantern, image });
+        }
     }
 
     /** The plants that sway one by one, and the night: windows and the light map. */
@@ -1772,6 +1896,9 @@ export class HubWorldScene extends DistrictScene {
             objectSizes: sizes,
             lampLevels: () => this.lampLights?.levels() ?? [],
             lampReaches: () => this.lampLights?.reaches() ?? [],
+            lanterns: this.v5Lanterns.map(hung => hung.lantern),
+            spills: v5Spills(v5.contract, this.v5Lanterns.map(hung => hung.lantern)),
+            guildGlow: () => this.guildLight?.light() ?? null,
             frame: () => this.outdoorLightingFrame(),
             reducedMotion,
             current,
@@ -2025,10 +2152,45 @@ export class HubWorldScene extends DistrictScene {
         return this.layout.gateTrigger ? this.gateArmed : null;
     }
 
-    /** The gate opens on touch where it has a trigger, so it offers no prompt. */
+    /**
+     * The gate opens on touch where it has a trigger, so its station offers
+     * no prompt there: its touch strip is a way out instead
+     * (`moreExitSigns`), named "Set Out Exploring →".
+     */
     protected override promptTargets(): DistrictPromptTarget[] {
         const targets = super.promptTargets();
         return this.layout.gateTrigger ? targets.filter(target => target.key !== 'gate') : targets;
+    }
+
+    /**
+     * The gate's touch strip, drawn and prompted like the square's roads
+     * (owner playtest 2026-11-22, `square-gate-sign.ts`), on a square that
+     * has one.
+     */
+    protected override moreExitSigns(): ExitSign[] {
+        const sign = squareGateSign(this.layout.gateTrigger, { width: this.map.widthPx, height: this.map.heightPx });
+        return sign ? [sign] : [];
+    }
+
+    /** "Set Out Exploring →" for the gate; a road's own words for a road. */
+    protected override exitPromptLabel(sign: ExitSign): string {
+        if (sign.name !== SQUARE_GATE_SIGN) return super.exitPromptLabel(sign);
+        return this.storyText(SQUARE_GATE_PROMPT_KEY, { arrow: EXIT_ARROWS[sign.dir] });
+    }
+
+    protected override exitAnnouncement(sign: ExitSign): string {
+        if (sign.name !== SQUARE_GATE_SIGN) return super.exitAnnouncement(sign);
+        return this.storyText(SQUARE_GATE_ANNOUNCE_KEY, { direction: this.storyText(exitDirectionKey(sign.dir)) });
+    }
+
+    /** `[E]` / pad X (or a click walk's arrival) at the gate's strip opens the gate, as stepping in does. */
+    protected override useWalkUp(key: string): void {
+        if (exitNameOfPromptKey(key) === SQUARE_GATE_SIGN && this.layout.gateTrigger) {
+            if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return;
+            void this.openStation('gate');
+            return;
+        }
+        super.useWalkUp(key);
     }
 
     /**
@@ -2867,7 +3029,7 @@ export class HubWorldScene extends DistrictScene {
             // Marked first: once means once, even if the tab closes mid-line.
             await this.camps.markAsked(recruit.id);
             const habitat = habitatOf(recruit.species);
-            const camp = String(this.trans.instant(campNameKey(habitat)));
+            const camp = String(this.trans.instant(friendAreaNameKey(habitat)));
             const leader = await this.save.getLeader();
             const speaker = {
                 dexNo: recruit.dexNo,
@@ -2879,7 +3041,7 @@ export class HubWorldScene extends DistrictScene {
                 name: recruit.species,
                 leader: leader ? this.storyState.speciesName(leader.species) : '',
                 camp,
-                price: String(campPrice(habitat)),
+                price: String(friendAreaPrice(habitat)),
             };
             this.dialogBusy = true;
             try {

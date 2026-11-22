@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TranslationService } from '@singularity/ngx-utils';
+import { gameDayStart } from '@singularity/pmd-contracts';
 
 import { GardenService } from '../../../home/services/garden.service';
 import type { GardenRollReport } from '../../../home/services/garden.service';
@@ -8,6 +10,10 @@ import { HomeEditorStore } from '../../../home/services/home-editor.store';
 import { HomeVisitStore } from '../../../home/services/home-visit.store';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { ServerClock } from '../../../../core/services/clock/server-clock.service';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { HOUR_MS } from '../../../../shared/lib/garden/garden-growth';
+import { enInstant } from '../../../../../testing/en-pack';
 import type { FlowerState } from '../../../../shared/lib/garden/garden';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { DebugGardenPanelComponent } from './debug-garden-panel.component';
@@ -19,6 +25,8 @@ import { DebugGardenPanelComponent } from './debug-garden-panel.component';
  */
 
 const DAY = '2026-11-04';
+/** Noon on DAY in New York: the server clock the panel reads. */
+const NOW = gameDayStart(DAY)!.getTime() + 10 * HOUR_MS;
 
 function bed(id: string, x: number, state: FlowerState): PlacedItem {
     return { instanceId: id, furnitureId: 'flowers_town_3', x, y: 0, rot: 0, layer: 'floor', state };
@@ -34,7 +42,8 @@ afterEach(() => {
 });
 
 function mount(options: { onPlot?: boolean } = {}) {
-    const rooms = signal<RoomLayout[]>([{ id: 'yard', w: 6, h: 6, placed: [bed('a', 0, { genes: '111', stage: 'seed', birthDay: DAY })] }]);
+    // A mound planted an hour ago (#4607): a sprout in 7 h, in bloom in 23.
+    const rooms = signal<RoomLayout[]>([{ id: 'yard', w: 6, h: 6, placed: [bed('a', 0, { genes: '111', stage: 'seed', birthDay: DAY, plantedAt: NOW - HOUR_MS })] }]);
     let day = DAY;
     const setStage = (stage: FlowerState['stage'], wateredDay?: string) =>
         rooms.set([{ ...rooms()[0], placed: [bed('a', 0, { genes: '111', stage, birthDay: DAY, wateredDay })] }]);
@@ -59,6 +68,20 @@ function mount(options: { onPlot?: boolean } = {}) {
             });
         }),
         debugResetGarden: vi.fn(async () => 1),
+        // #4607: the beds planted `hours` earlier, then settled.
+        debugGrowHours: vi.fn(async (hours: number) => {
+            const state = rooms()[0].placed[0].state as FlowerState;
+            const grown = NOW - (state.plantedAt! - hours * HOUR_MS);
+            const stage: FlowerState['stage'] = grown >= 24 * HOUR_MS ? 'bloom' : grown >= 16 * HOUR_MS ? 'bud' : grown >= 8 * HOUR_MS ? 'sprout' : 'seed';
+            rooms.set([{ ...rooms()[0], placed: [bed('a', 0, { ...state, stage, plantedAt: state.plantedAt! - hours * HOUR_MS })] }]);
+            return {
+                shifted: 1,
+                report: report(day, {
+                    events: stage !== state.stage ? [{ kind: stage === 'bloom' ? 'bloomed' : 'grew', instanceId: 'a', species: 'tulip', colour: 'yellow', stage }] : [],
+                    firstBlooms: stage === 'bloom' ? [{ species: 'tulip', colour: 'yellow' }] : [],
+                }),
+            };
+        }),
     };
     const plot = {
         debugGarden: () => ({ dayKey: day }),
@@ -77,6 +100,8 @@ function mount(options: { onPlot?: boolean } = {}) {
             { provide: HomeVisitStore, useValue: { snapshot: signal(null) } },
             { provide: SaveService, useValue: save },
             { provide: SceneService, useValue: { getCurrentScene: () => (options.onPlot === false ? undefined : plot) } },
+            { provide: ServerClock, useValue: { now: () => new Date(NOW) } },
+            { provide: TranslationService, useValue: { instant: enInstant } },
         ],
     });
     const fixture = TestBed.createComponent(DebugGardenPanelComponent);
@@ -107,10 +132,13 @@ describe('DebugGardenPanelComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
         expect(text()).toContain(`Day ${DAY} · 1 plant(s)`);
-        expect(text()).toContain('yellow tulip @0,0 · seed · dry 0d · next stage in 1 watered day · bloom in 3');
-        rooms.set([{ ...rooms()[0], placed: [bed('a', 0, { genes: '111', stage: 'bud', birthDay: DAY, wateredDay: DAY })] }]);
+        expect(text()).toContain('yellow tulip @0,0 · seed · dry 0d · next stage in 7 h · bloom in 23 h');
+        rooms.set([{ ...rooms()[0], placed: [bed('a', 0, { genes: '111', stage: 'bud', birthDay: DAY, wateredDay: DAY, plantedAt: NOW - 20 * HOUR_MS })] }]);
         fixture.detectChanges();
-        expect(text()).toContain('yellow tulip @0,0 · bud · watered today · next stage in 1 watered day · bloom in 1');
+        expect(text()).toContain('yellow tulip @0,0 · bud · watered today · next stage in 4 h · bloom in 4 h');
+        rooms.set([{ ...rooms()[0], placed: [bed('a', 0, { genes: '111', stage: 'seed', birthDay: DAY })] }]);
+        fixture.detectChanges();
+        expect(text()).toContain('yellow tulip @0,0 · seed · dry 0d · not planted yet (untrusted clock)');
     });
 
     it('waters through the service and redraws the plot', async () => {
@@ -121,16 +149,34 @@ describe('DebugGardenPanelComponent', () => {
         expect(text()).toContain('✔ Watered 1');
     });
 
-    it('grows to bloom on watered days, hands the plot the merged roll and lists what happened', async () => {
+    it('grows to bloom on server hours, hands the plot the roll and lists what happened (#4607)', async () => {
         const { press, garden, plot, text } = mount();
         await press('Grow to bloom');
+        expect(garden.debugGrowHours).toHaveBeenCalledTimes(1);
+        expect(garden.debugGrowHours.mock.calls[0][0]).toBeCloseTo(23, 1);
+        expect(garden.debugAdvanceDay).not.toHaveBeenCalled();
+        const shown = plot.debugShowGarden.mock.calls.at(-1)![0]!;
+        expect(shown.events.map(event => event.stage)).toEqual(['bloom']);
+        expect(text()).toContain(`${DAY}: yellow tulip bloomed (NEW color for the Ledger)`);
+        expect(text()).toContain('yellow tulip @0,0 · bloom');
+    });
+
+    it('grows every growing bed by "Grow +6 h", and to the next stage on its hours', async () => {
+        const { press, garden, text } = mount();
+        await press(`Grow +${BALANCE.gardenGrowth.debugGrowHours} h`);
+        expect(garden.debugGrowHours).toHaveBeenLastCalledWith(BALANCE.gardenGrowth.debugGrowHours);
+        expect(text()).toContain(`Grew 1 growing bed(s) by ${BALANCE.gardenGrowth.debugGrowHours} h of server time`);
+        // 7 h grown now: one more hour is the sprout.
+        await press('Grow to next stage');
+        expect(garden.debugGrowHours.mock.calls.at(-1)![0]).toBeCloseTo(1, 1);
+        expect(text()).toContain('yellow tulip @0,0 · sprout');
+    });
+
+    it('grows the watered days by the day roll, as before', async () => {
+        const { press, garden } = mount();
+        await press('3 days');
         expect(garden.debugAdvanceDay).toHaveBeenCalledTimes(3);
         expect(garden.debugWaterAll).toHaveBeenCalledTimes(3);
-        const merged = plot.debugShowGarden.mock.calls.at(-1)![0]!;
-        expect(merged.events.map(event => event.stage)).toEqual(['sprout', 'bud', 'bloom']);
-        expect(merged.dayKey).toBe('2026-11-07');
-        expect(text()).toContain('2026-11-07: yellow tulip bloomed (NEW color for the Ledger)');
-        expect(text()).toContain('yellow tulip @0,0 · bloom');
     });
 
     it('lets a dry day go by unwatered', async () => {

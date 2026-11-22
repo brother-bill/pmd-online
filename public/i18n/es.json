@@ -1289,11 +1289,6 @@
                     "2": "Una vez intenté hacer largos en el foso del norte. Resulta que al pueblo le gusta el foso en calma.",
                     "3": "Chansey dice que un buen equipo pasa por el Registro antes de salir. Siempre quiero hacerlo y siempre se me pasa."
                 },
-                "smeargle": {
-                    "1": "Cada piedra y cada hoja de esta plaza es una pincelada, si miras con la atención suficiente.",
-                    "2": "Estoy pintando la casa de Xatu. No deja de devolverme la mirada. Distrae muchísimo.",
-                    "3": "Al atardecer toda la plaza se vuelve dorada. Vivo para esa hora."
-                },
                 "shroomish": {
                     "1": "Bajo estos setos se está fresquito y húmedo. Perfecto, la verdad. ¡Pero no me pises!",
                     "2": "El bosque al sur de aquí no se acaba nunca. Allí crecen cosas que no crecen en ningún otro sitio.",
@@ -1354,6 +1349,11 @@
                         "no": "Buena suerte."
                     },
                     "legacy": "Dijiste a alguien que te llamabas Anthony. Me enteré. No lo repetiremos."
+                },
+                "smeargle": {
+                    "1": "¡Acércate! Elige un estilo y yo te lo pinto. Firmado, Smeargle.",
+                    "2": "¿Un estilo nuevo? No te muevas. Tú eliges y yo hago el resto. Firmado, Smeargle.",
+                    "3": "La misma cara, colores nuevos. Elige lo que te quede bien. Firmado, Smeargle."
                 }
             },
             "poi": {
@@ -1396,6 +1396,14 @@
             "sleeper": {
                 "label": "{{name}} (dormido)",
                 "zzz": "zzZ…"
+            },
+            "studio": {
+                "prompt": "Estudio de imagen de {{name}}"
+            },
+            "gate": {
+                "place": "Salir a explorar",
+                "prompt": "Salir a explorar {{arrow}}",
+                "announce": "Por aquí se sale a explorar. Sigue caminando hacia el {{direction}} para elegir un lugar."
             }
         },
         "daily": {
@@ -1558,17 +1566,15 @@
         "market": {
             "rateLimited": "El puesto está recibiendo demasiadas solicitudes. Esperaremos antes de volver a intentarlo; los productos mostrados pueden estar desactualizados.",
             "title": "Oficina de trueque",
-            "table": {
-                "caption": "Anuncios abiertos en la Oficina de trueque, ordenables por mercancía, precio y fecha de publicación."
-            },
             "search": {
                 "label": "Buscar",
                 "hint": "Busca el nombre completo de un objeto o especie, no una parte."
             },
-            "reference": "Importaciones Kecleon pide {{price}}P.",
             "guest": {
-                "signin": "Inicia sesión desde el menú principal para comerciar en la Oficina.",
-                "hint": "Aquí solo se comercia con mercancía registrada: iniciar sesión es lo que permite a Pelipper registrar algo a tu nombre."
+                "hint": "Aquí solo se comercia con mercancía registrada: iniciar sesión es lo que permite a Pelipper registrar algo a tu nombre.",
+                "heading": "Este mostrador requiere una cuenta",
+                "body": "Tu cámara, tu puesto y tus paquetes se guardan en tu cuenta.",
+                "action": "Iniciar sesión"
             },
             "action": {
                 "buy": "Comprar",
@@ -1576,36 +1582,21 @@
                 "cancel": "Retirar",
                 "dismiss": "Ahora no",
                 "withdraw": "Sacar",
-                "import": "Importar",
                 "sell": "Vender",
                 "close": "Cerrar"
             },
             "tabs": {
                 "market": "Mercado",
-                "stall": "Vender",
+                "stall": "Tu puesto",
                 "vault": "Cámara",
-                "imports": "Importaciones",
+                "imports": "Importaciones Kecleon",
                 "parcels": "Paquetes"
-            },
-            "column": {
-                "good": "Mercancía",
-                "seller": "Vendedor",
-                "price": "Precio",
-                "status": "Estado",
-                "listed": "Publicado",
-                "action": "Acción"
             },
             "status": {
                 "active": "En venta",
                 "sold": "Vendido",
                 "cancelled": "Retirado",
                 "expired": "Caducado"
-            },
-            "sort": {
-                "action": "Ordenar por {{column}}: ahora {{order}}",
-                "ascending": "de menor a mayor",
-                "descending": "de mayor a menor",
-                "unsorted": "sin ordenar"
             },
             "filter": {
                 "label": "Mostrar",
@@ -1626,11 +1617,6 @@
                 "parcels": "No hay paquetes esperando.",
                 "listable": "Todavía no hay nada en tu cámara que puedas poner a la venta. Aquí solo se comercia con lo que guarda la Oficina, no con tu bolsa. La mercancía llega a la cámara cuando compras en Importaciones Kecleon o en el Mercado, aceptas un paquete o ganas crédito de la Oficina con misiones del tablón, rescates e incursiones."
             },
-            "page": {
-                "prev": "Anterior",
-                "next": "Siguiente",
-                "current": "Página {{page}}"
-            },
             "buy": {
                 "action": "Comprar {{good}} por {{price}} Pokés",
                 "confirm": {
@@ -1641,7 +1627,6 @@
                 "fail": "Ese anuncio ya no está: alguien se te adelantó o el mensajero no llegó."
             },
             "list": {
-                "heading": "Poner a la venta desde tu cámara",
                 "pick": "Elegir",
                 "slots": "{{open}} de {{slots}} huecos del puesto en uso.",
                 "price": {
@@ -1669,10 +1654,8 @@
                 "fail": "No se pudo retirar ese anuncio."
             },
             "withdraw": {
-                "action": "Sacar {{good}} de la cámara",
                 "confirm": {
-                    "title": "¿Sacar de la cámara?",
-                    "body": "{{good}} sale de la Oficina para siempre: una vez que es tuyo, no puede volver a entrar."
+                    "title": "¿Sacar de la cámara?"
                 },
                 "ok": {
                     "item": "{{good}} está en tu bolsa.",
@@ -1688,31 +1671,25 @@
             },
             "vault": {
                 "locked": "Comprometido: a la venta o en un paquete",
-                "ready": "Listo para sacar",
                 "frozen": "Pelipper aparta el libro de comercio de tu alcance. «La cuenta está en revisión. Puedes mirar y sacar lo que es tuyo, pero no comerciar hasta que se resuelva»."
             },
             "imports": {
-                "price": "Piden {{price}}P",
-                "sellback": "pagan {{price}}P",
                 "fail": "Los hermanos te despachan con un gesto. No ha cambiado nada de manos.",
+                "mode": {
+                    "sell": "Vender a los hermanos"
+                },
                 "buy": {
-                    "action": "Importar {{good}} por {{price}} Pokés",
                     "confirm": {
-                        "title": "¿Comprar en Importaciones Kecleon?",
-                        "body": "Los hermanos piden {{price}}P por {{good}}. Irá a tu cámara."
+                        "title": "¿Comprar en Importaciones Kecleon?"
                     },
                     "ok": "{{good}} está en tu cámara."
                 },
                 "sell": {
-                    "action": "Vender {{good}} a Importaciones Kecleon",
-                    "heading": "Vender a los hermanos",
                     "confirm": {
-                        "title": "¿Vender a Importaciones Kecleon?",
-                        "body": "¿Entregar {{good}} en el mostrador?"
+                        "title": "¿Vender a Importaciones Kecleon?"
                     },
                     "ok": "Vendido. Ya te has deshecho de {{good}}."
                 },
-                "stock": "Quedan {{qty}}",
                 "soldout": "Agotado por hoy"
             },
             "parcels": {
@@ -1773,6 +1750,27 @@
                 "rate-limited": "La Oficina está recibiendo demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
                 "unknown": "La Oficina lo ha rechazado. No ha cambiado nada de manos.",
                 "unknownDev": "La Oficina lo ha rechazado ({{code}}). No ha cambiado nada de manos."
+            },
+            "wallet": {
+                "line": "Monedero de la Oficina: {{amount}} Pokés",
+                "apart": "ni encima ni en el banco",
+                "unknown": "Monedero de la Oficina: aún sin datos",
+                "guest": "Monedero de la Oficina: ninguno hasta que inicies sesión"
+            },
+            "how": {
+                "1": "Solo se comercia con lo que guarda la Oficina. Tu bolsa no.",
+                "2": "La mercancía llega de Importaciones Kecleon, el Mercado, los paquetes y los créditos del tablón, los rescates y las incursiones.",
+                "3": "Sacar es solo de ida: lo que sale de la Oficina no vuelve a entrar.",
+                "button": "Cómo funciona la Oficina",
+                "title": "Cómo funciona la Oficina",
+                "close": "Entendido"
+            },
+            "subtitle": {
+                "market": "Compra lo que otros equipos han puesto a la venta. Se paga con tu monedero de la Oficina.",
+                "stall": "Pon a la venta mercancía de tu cámara para otros equipos y retira lo que no se ha vendido.",
+                "vault": "Todo lo que la Oficina te guarda. Sácalo a tu bolsa o a tus Pokés.",
+                "imports": "Compra el género del día para tu cámara o vende a los hermanos objetos de tu cámara.",
+                "parcels": "Envía mercancía a otro equipo y responde a los paquetes que te lleguen."
             }
         },
         "dojo": {
@@ -2558,10 +2556,13 @@
                 "surface": "Sobremesa"
             },
             "room": {
-                "travel": "Habitaciones y salida",
                 "main": "Sala principal",
                 "ext": "Cuarto del fondo",
-                "yard": "Patio"
+                "yard": "Patio",
+                "go": {
+                    "main": "A la sala principal",
+                    "ext": "Al cuarto del fondo"
+                }
             },
             "furniture": {
                 "chest": "Cofre",
@@ -2881,6 +2882,7 @@
                 "none-left": "No te quedan más {{item}} para colocar.",
                 "reconcile-refused": "No se pudo identificar con seguridad parte de los muebles guardados. Se han conservado en tu casa; no se devolvió nada al almacén.",
                 "reconciled": "{{count}} muebles ya no cabían y volvieron al almacén.",
+                "reconciled-doorway": "Tu cuarto del fondo ya tiene su propia puerta. {{count}} muebles estaban en medio y volvieron al almacén.",
                 "no-storage-room": "No hay dónde guardar {{item}}: tu almacén y tu bolsa están llenos. Haz sitio y vuelve a guardarlo.",
                 "stuck-in-storage": "{{item}} espera en el depósito bloqueado de entregas que superan el límite, y tu bolsa está llena, así que no puede salir. Haz sitio en tu bolsa o en tu almacén e inténtalo de nuevo.",
                 "nothing-to-undo": "No queda nada que deshacer.",
@@ -2968,7 +2970,7 @@
             "deed": {
                 "benefit1": "Cabaña: {{w}} por {{h}} casillas, incluida la pared del fondo.",
                 "benefit2": "Amplía la sala principal a {{w}} por {{h}} casillas. Conserva tus muebles.",
-                "benefit3": "Añade una habitación de {{w}} por {{h}} casillas. Elige una habitación en la puerta.",
+                "benefit3": "Añade un cuarto del fondo de {{w}} por {{h}} casillas, con una puerta en la pared del fondo de la sala principal.",
                 "benefit4": "Amplía el patio a {{w}} por {{h}} casillas alrededor de la puerta.",
                 "save-failed": "No se pudo guardar la escritura. Inténtalo de nuevo.",
                 "title": "Escrituras del camino del oeste",
@@ -3318,7 +3320,6 @@
                 "pond-elsewhere": "Aquí no hay agua: Whiscash conserva su muelle en el Embarcadero.",
                 "too-poor": "Sudowoodo: «¡Te faltan unos cuantos Pokés, amigo!»",
                 "failed": "Algo salió mal: tu base sigue exactamente donde estaba.",
-                "unavailable": "No se ha podido cargar este terreno con seguridad. Volverás a la plaza; tu terreno elegido no cambia.",
                 "ware": {
                     "name": "Cambio de terreno",
                     "info": "Muda la base entera a otro de los siete campamentos. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
@@ -3326,8 +3327,7 @@
                     "moved": "Sudowoodo: «¡Mudado! Cuidado con el escalón: ahora es {{ground}}»."
                 },
                 "safari": {
-                    "name": "Safari",
-                    "blurb": "Hierba abierta bajo grandes acacias, con rocas claras y un cielo amplio."
+                    "name": "Safari"
                 },
                 "forest": {
                     "name": "Claro del bosque",
@@ -3358,232 +3358,172 @@
                     "blurb": "Un sendero bordeado de flores hasta un altar de tocón. Precioso y estrecho: sitio para una casa y poco más."
                 },
                 "beau-plains": {
-                    "name": "Llanura Bella",
-                    "blurb": "Una pradera abierta con espacio de sobra para tu base."
+                    "name": "Llanura Bella"
                 },
                 "darkness-ridge": {
-                    "name": "Cresta Oscura",
-                    "blurb": "Un claro rocoso escondido entre oscuras crestas."
+                    "name": "Cresta Oscura"
                 },
                 "dragon-cave": {
-                    "name": "Cueva Dragón",
-                    "blurb": "Un claro rocoso y resguardado dentro de la cueva."
+                    "name": "Cueva Dragón"
                 },
                 "energetic-forest": {
-                    "name": "Bosque Enérgico",
-                    "blurb": "Un claro del bosque rodeado de vegetación llena de vida."
+                    "name": "Bosque Enérgico"
                 },
                 "mt-cleft": {
-                    "name": "Monte Fisura",
-                    "blurb": "Un hogar de montaña entre rocas, junto a un sendero sinuoso."
+                    "name": "Monte Fisura"
                 },
                 "mt-deepgreen": {
-                    "name": "Monte Verde",
-                    "blurb": "Un claro verde de montaña junto al camino de abajo."
+                    "name": "Monte Verde"
                 },
                 "mt-discipline": {
-                    "name": "Monte Disciplina",
-                    "blurb": "Una ladera abierta con espacio para entrenar y construir."
+                    "name": "Monte Disciplina"
                 },
                 "overgrown-forest": {
-                    "name": "Bosque Frondoso",
-                    "blurb": "Un claro resguardado en un bosque espeso."
+                    "name": "Bosque Frondoso"
                 },
                 "peanut-swamp": {
-                    "name": "Pantano Cacahuete",
-                    "blurb": "Construye en la orilla seca junto al agua del pantano."
+                    "name": "Pantano Cacahuete"
                 },
                 "rub-a-dub-river": {
-                    "name": "Río Chapoteo",
-                    "blurb": "Una plataforma de madera cruza el río, y se puede pescar desde la orilla oeste."
+                    "name": "Río Chapoteo"
                 },
                 "scorched-plains": {
-                    "name": "Llanura Quemada",
-                    "blurb": "Una llanura seca bordeada de terreno volcánico y abrupto."
+                    "name": "Llanura Quemada"
                 },
                 "transform-forest": {
-                    "name": "Bosque Cambiante",
-                    "blurb": "Un claro del bosque al pie de una gran roca antigua."
+                    "name": "Bosque Cambiante"
                 },
                 "turtleshell-pond": {
-                    "name": "Estanque Caparazón",
-                    "blurb": "Un hogar junto al agua, en la orilla sur del estanque."
+                    "name": "Estanque Caparazón"
                 },
                 "frigid-cavern": {
-                    "name": "Caverna Gélida",
-                    "blurb": "Una cuenca nevada bajo riscos y salientes de hielo."
+                    "name": "Caverna Gélida"
                 },
                 "poison-swamp": {
-                    "name": "Pantano Venenoso",
-                    "blurb": "El suelo violeta serpentea entre columnas de piedra brillante y huecos oscuros."
+                    "name": "Pantano Venenoso"
                 },
                 "flyaway-forest": {
-                    "name": "Bosque Volador",
-                    "blurb": "Un claro sobre un gran tocón, rodeado de cielo abierto."
+                    "name": "Bosque Volador"
                 },
                 "sky-blue-plains": {
-                    "name": "Llanura Celeste",
-                    "blurb": "Un claro de hierba bajo un árbol solitario y montañas lejanas."
+                    "name": "Llanura Celeste"
                 },
                 "boulder-cave": {
-                    "name": "Cueva Pedregosa",
-                    "blurb": "Un claro rocoso con escalones de piedra y una terraza elevada."
+                    "name": "Cueva Pedregosa"
                 },
                 "magnetic-quarry": {
-                    "name": "Cantera Magnética",
-                    "blurb": "Un claro protegido entre rocas, bajo una antigua cueva de cantera."
+                    "name": "Cantera Magnética"
                 },
                 "healing-forest": {
-                    "name": "Bosque Sanador",
-                    "blurb": "Un césped soleado bajo las raíces de un gran árbol, con pozas oscuras a cada lado."
+                    "name": "Bosque Sanador"
                 },
                 "mushroom-forest": {
-                    "name": "Bosque de Setas",
-                    "blurb": "Setas gigantes rojas y violetas rodean un claro mullido con un tronco caído en medio."
+                    "name": "Bosque de Setas"
                 },
                 "secretive-forest": {
-                    "name": "Bosque Secreto",
-                    "blurb": "Telarañas cuelgan de los árboles azul oscuro en torno a unos tocones bañados de luz pálida."
+                    "name": "Bosque Secreto"
                 },
                 "jungle": {
-                    "name": "Selva",
-                    "blurb": "Un árbol enorme hunde sus raíces en una poza azul, rodeado de palmeras, helechos y flores rojas."
+                    "name": "Selva"
                 },
                 "mist-rise-forest": {
-                    "name": "Bosque Brumoso",
-                    "blurb": "Un enorme tocón cubierto de musgo se alza sobre suelo verde y mullido, con pequeñas pozas abajo."
+                    "name": "Bosque Brumoso"
                 },
                 "ancient-ruins": {
-                    "name": "Vieja Reliquia",
-                    "blurb": "Losas de piedra agrietadas llevan a dos escalinatas y a una fachada de templo cubierta de enredaderas."
+                    "name": "Vieja Reliquia"
                 },
                 "aged-chamber-an": {
-                    "name": "Vieja Cámara AN",
-                    "blurb": "Una cámara de piedra azul tallada, con un anillo verde que brilla en el estrado central."
+                    "name": "Vieja Cámara AN"
                 },
                 "aged-chamber-o": {
-                    "name": "Vieja Cámara O?",
-                    "blurb": "Una cámara de piedra azul tallada, con un anillo violeta que brilla en el estrado central."
+                    "name": "Vieja Cámara O?"
                 },
                 "decrepit-lab": {
-                    "name": "Vieja Central",
-                    "blurb": "Baldosas verdes agrietadas rodean una gran cúpula roja, con viejas consolas y tanques junto a las paredes."
+                    "name": "Vieja Central"
                 },
                 "power-plant": {
-                    "name": "Central Energía",
-                    "blurb": "Cuatro grandes generadores flanquean una turbina, con cables y bidones amarillos sobre baldosas manchadas."
+                    "name": "Central Energía"
                 },
                 "sacred-field": {
-                    "name": "Campo Sagrado",
-                    "blurb": "Una colina de hierba bajo el cielo abierto, con piedras grises en círculo alrededor de una roca alta."
+                    "name": "Campo Sagrado"
                 },
                 "wild-plains": {
-                    "name": "Pradera Salvaje",
-                    "blurb": "La hierba soleada se extiende hasta verdes colinas, con un montoncito de rocas en el centro."
+                    "name": "Pradera Salvaje"
                 },
                 "ravaged-field": {
-                    "name": "Campo Terroso",
-                    "blurb": "Un camino polvoriento serpentea entre manchas de hierba, rocas agrietadas y árboles secos."
+                    "name": "Campo Terroso"
                 },
                 "thunder-meadow": {
-                    "name": "Prado del Trueno",
-                    "blurb": "Una meseta de hierba amarilla bajo densos nubarrones, con un árbol pelado solitario en medio."
+                    "name": "Prado del Trueno"
                 },
                 "furnace-desert": {
-                    "name": "Desierto Horno",
-                    "blurb": "Arena ardiente y ondulada alrededor de un hoyo resplandeciente, con cascadas de arena entre las rocas."
+                    "name": "Desierto Horno"
                 },
                 "crater": {
-                    "name": "Cráter",
-                    "blurb": "Anillos de roca al rojo vivo se enroscan hacia una boca encendida, cercados por rocas oscuras."
+                    "name": "Cráter"
                 },
                 "volcanic-pit": {
-                    "name": "Caldera",
-                    "blurb": "Cascadas de lava caen alrededor de una plataforma de piedra con púas al final de un estrecho paso."
+                    "name": "Caldera"
                 },
                 "mt-moonview": {
-                    "name": "Monte Selene",
-                    "blurb": "Una cima bajo la luna con viejas piedras en pie y pinos que centellean en las laderas."
+                    "name": "Monte Selene"
                 },
                 "rainbow-peak": {
-                    "name": "Pico Arco Iris",
-                    "blurb": "Unos escalones de piedra suben por un pico rocoso sobre las nubes, entre arcoíris por todas partes."
+                    "name": "Pico Arco Iris"
                 },
                 "stratos-lookout": {
-                    "name": "Mirador Estratos",
-                    "blurb": "Un camino de nubes pálidas asciende entre nubarrones arremolinados y altos pilares celestes."
+                    "name": "Mirador Estratos"
                 },
                 "echo-cave": {
-                    "name": "Cueva del Eco",
-                    "blurb": "Un suelo redondo y musgoso bajo estalactitas que gotean, con un anillo pálido en el centro."
+                    "name": "Cueva del Eco"
                 },
                 "cryptic-cave": {
-                    "name": "Cueva Enigmática",
-                    "blurb": "Un sendero de piedra sube entre oscuros pilares de cristal hasta un estrado pálido, con chispas en el aire."
+                    "name": "Cueva Enigmática"
                 },
                 "legendary-island": {
-                    "name": "Isla Legendaria",
-                    "blurb": "Tres picos rocosos (uno ardiente, otro helado y otro verde) unidos por un camino de losas."
+                    "name": "Isla Legendaria"
                 },
                 "southern-island": {
-                    "name": "Isla Sureña",
-                    "blurb": "Un islote de hierba en un mar turquesa, con palmeras y viejos pilares de piedra blanca."
+                    "name": "Isla Sureña"
                 },
                 "final-island": {
-                    "name": "Isla Final",
-                    "blurb": "Una isla de hierba flotante bordeada de roca, con islotes que flotan a su alrededor."
+                    "name": "Isla Final"
                 },
                 "enclosed-island": {
-                    "name": "Isla Recluida",
-                    "blurb": "Una cima de columnas de piedra pálida en un hondo anillo de mar, a la que lleva un estrecho camino."
+                    "name": "Isla Recluida"
                 },
                 "waterfall-lake": {
-                    "name": "Lago Cascada",
-                    "blurb": "Una cascada cae en un amplio lago azul, con un diminuto islote de hierba en su parte más honda."
+                    "name": "Lago Cascada"
                 },
                 "mystic-lake": {
-                    "name": "Lago Místico",
-                    "blurb": "Un lago oscuro y quieto donde plantas pálidas y luminosas brotan de islotes violetas."
+                    "name": "Lago Místico"
                 },
                 "tadpole-pond": {
-                    "name": "Charca Renacuajo",
-                    "blurb": "Nenúfares gigantes y troncos para saltar salpican una charca poco honda llena de lotos rosas."
+                    "name": "Charca Renacuajo"
                 },
                 "shallow-beach": {
-                    "name": "Cala Chica",
-                    "blurb": "Arena blanca, palmeras y cabañas de piña junto a un oleaje cálido y poco profundo."
+                    "name": "Cala Chica"
                 },
                 "ice-floe-beach": {
-                    "name": "Playa Cubito",
-                    "blurb": "Grandes témpanos flotan sobre el agua azul oscuro, entre muchos trozos de hielo más pequeños."
+                    "name": "Playa Cubito"
                 },
                 "treasure-sea": {
-                    "name": "Mar del Tesoro",
-                    "blurb": "Un barco hundido reposa en un fondo marino soleado, con tablas y barriles entre el coral."
+                    "name": "Mar del Tesoro"
                 },
                 "deep-sea-floor": {
-                    "name": "Fosa Abisal",
-                    "blurb": "Una flor blanca y luminosa ilumina anillos de agua azul profundo en el oscuro fondo del mar."
+                    "name": "Fosa Abisal"
                 },
                 "bountiful-sea": {
-                    "name": "Mar Rico",
-                    "blurb": "Una espiral de arena verde mar entre rocas pálidas y redondas guaridas de concha doradas."
+                    "name": "Mar Rico"
                 },
                 "serene-sea": {
-                    "name": "Mar Sereno",
-                    "blurb": "Un tranquilo fondo marino azul con montículos de coral y pilares caídos bajo una escalera hundida."
+                    "name": "Mar Sereno"
                 },
                 "deep-sea-current": {
-                    "name": "Corriente Marina",
-                    "blurb": "Corrientes tenues se arremolinan en torno a un montículo liso y redondo en la penumbra azul."
+                    "name": "Corriente Marina"
                 },
                 "seafloor-cave": {
-                    "name": "Cueva Submarina",
-                    "blurb": "Un suelo de ladrillo carmesí avanza entre cristales relucientes hasta un sello azul redondo."
-                },
-                "seafloor-cave-glowing": {
-                    "name": "Cueva Submarina (luminosa)",
-                    "blurb": "Líneas rosas y brillantes recorren el suelo carmesí y arden alrededor del sello redondo."
+                    "name": "Cueva Submarina"
                 }
             },
             "house": {
@@ -3729,6 +3669,30 @@
                     "turn-right": "Girar la cámara a la derecha",
                     "controls": "Camina con las flechas o con W, A, S, D. Usa {{interact}} para interactuar, {{turnLeft}} y {{turnRight}} para girar la cámara, y {{view}} para volver a 2D.",
                     "editor-controls": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{turnLeft}} y {{turnRight}} giran la cámara. {{controls}} muestra todos los controles."
+                }
+            },
+            "yard": {
+                "title": "Ampliar el patio",
+                "plot": {
+                    "ring": "Patio anillo",
+                    "farm-strip": "Franja de huerto",
+                    "wide": "Patio amplio",
+                    "full": "Patio completo"
+                },
+                "buy-label": "Comprar la ampliación {{item}}, {{w}} por {{h}} casillas ({{cells}} casillas), por {{price}} Poké",
+                "preview-label": "Tu patio ahora: {{w}} por {{h}} casillas ({{cells}} casillas). Tras la ampliación: {{nw}} por {{nh}} casillas ({{ncells}} casillas), alrededor de tu casa.",
+                "legend": {
+                    "current": "Ahora: {{w}} por {{h}} ({{cells}} casillas)",
+                    "next": "Después: {{w}} por {{h}} ({{cells}} casillas)",
+                    "house": "Tu casa"
+                },
+                "maxed": "Tu patio mide {{w}} por {{h}} casillas ({{cells}} casillas), lo más grande que vende Persian.",
+                "bought": "Persian: «Hecho, querido. Tu patio ya mide {{w}} por {{h}} casillas. Fíjate bien dónde va la valla».",
+                "save-failed": "No se pudo guardar la ampliación del patio. Tus Poké han vuelto a la cámara. Inténtalo de nuevo.",
+                "refused": {
+                    "no-next-plot": "Persian: «Ese terreno ya es tuyo, querido. Mira lo que me queda».",
+                    "needs-cabin": "Persian: «Una tienda de campaña no tiene patio que ampliar, querido. Vuelve cuando tengas la escritura de la cabaña».",
+                    "not-enough-banked": "Persian: «La cámara, querido, no tus bolsillos. El terreno se compra con dinero que no se puede perder en una cueva»."
                 }
             }
         },
@@ -4541,6 +4505,9 @@
             },
             "pond": {
                 "name": "Whiscash"
+            },
+            "studio": {
+                "name": "Smeargle"
             }
         },
         "chatter": {
@@ -4699,6 +4666,18 @@
             "sudowoodo-tree": {
                 "1": "…Frus, frus. Ha sido el viento. Aquí no hay más que un árbol normal que vende sillas.",
                 "2": "Todas las sillas de mi estante son de madera de verdad. Yo también. Pregunta a quien quieras, pero sin regadera."
+            },
+            "smeargle-brushstrokes": {
+                "1": "Cada piedra y cada hoja de esta plaza es una pincelada, si miras con la atención suficiente."
+            },
+            "smeargle-xatu": {
+                "1": "Estoy pintando la casa de Xatu. No deja de devolverme la mirada. Distrae muchísimo."
+            },
+            "smeargle-dusk": {
+                "1": "Al atardecer toda la plaza se vuelve dorada. Vivo para esa hora."
+            },
+            "smeargle-studio": {
+                "1": "¿Un estilo nuevo? Pasa por el mostrador. Pinto gratis. Firmado, Smeargle."
             }
         },
         "grant": {
@@ -5423,11 +5402,6 @@
                 "arrangePick": "Elige una ranura",
                 "hintPicker": "Flechas para elegir · Intro para asignar · Esc para volver",
                 "hintPickerPad": "Cruceta para elegir · Ⓐ para asignar · Ⓑ para volver"
-            },
-            "kind": {
-                "anim": "Tu Pokémon lo representa.",
-                "portrait": "Tu retrato aparece como reacción.",
-                "emoji": "Un pequeño símbolo sobre tu cabeza."
             }
         },
         "rhythm": {
@@ -7079,8 +7053,16 @@
             "menu": "Zosma",
             "row": {
                 "aria": "Zosma, el mundo público",
-                "count": "{{world}} {{population}}/{{capacity}}",
-                "in": "Estás en {{world}} ({{population}}/{{capacity}})",
+                "gloss": "(pueblo en línea compartido)",
+                "you-are-in": "Estás dentro",
+                "online": "en línea",
+                "capacity": "de {{capacity}}",
+                "full-tag": "Lleno",
+                "online-aria": {
+                    "one": "{{count}} jugador en línea, {{capacity}} como máximo",
+                    "other": "{{count}} jugadores en línea, {{capacity}} como máximo"
+                },
+                "online-aria-full": "{{count}} jugadores en línea, el pueblo está lleno",
                 "connecting": "Entrando en {{world}}…",
                 "signed-out": "Inicia sesión para entrar en {{world}}",
                 "full": "{{world}} está lleno",
@@ -7094,14 +7076,7 @@
                 "retry": "Reintentar",
                 "roster": "Quién está",
                 "sign-in": "Iniciar sesión",
-                "stats": "Quién está jugando",
-                "about": {
-                    "summary": "¿Qué es Zosma?",
-                    "town": "Zosma es el pueblo en línea compartido. Entra para ver a los Pokémon de otros jugadores por el pueblo, y ellos verán los tuyos.",
-                    "names": "Quien no te conoce ve un nombre al azar, como Brave Charizard #4821, nunca el nombre de tu equipo. Saluda con gestos y el chat, y silencia y oculta a quien prefieras no ver.",
-                    "safe": "Entrar es seguro y nunca cambia tu partida. Tus Pokémon, tus objetos, tu dinero y tu progreso quedan tal cual, y el chat nunca se guarda.",
-                    "leave": "Puedes salir cuando quieras con Salir. Te quedas donde estás, y tu grupo sigue unido."
-                }
+                "stats": "Quién está jugando"
             },
             "roster": {
                 "title": "Quién está aquí",
@@ -7321,9 +7296,6 @@
                 "heading": "Tu lado",
                 "bag": "Tu bolsa",
                 "bagEmpty": "Tu bolsa está vacía.",
-                "hint": "Elige un objeto de tu bolsa para ponerlo en la mesa.",
-                "offer": "Tu oferta, {{count}} de {{max}} filas",
-                "offerEmpty": "Aún no hay nada en tu lado.",
                 "remove": "Quitar",
                 "removeAria": "Quitar {{count}} {{item}} de tu oferta",
                 "onTable": "{{count}} en la mesa",
@@ -7339,8 +7311,6 @@
                 "sticky": "Todas las copias están pegadas a ti, así que no puedes darlas."
             },
             "pick": {
-                "label": "Cuántos {{item}} ofrecer",
-                "back": "Volver a tu bolsa",
                 "put": "Poner en la mesa",
                 "update": "Cambiar la cantidad",
                 "putAria": "Ofrecer {{count}} {{item}}"

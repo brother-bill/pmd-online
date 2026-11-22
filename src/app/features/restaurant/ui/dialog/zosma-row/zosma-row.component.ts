@@ -19,12 +19,23 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { PopulationService } from '../../../../multiplayer/services/population.service';
 import { populationStats } from '../../../../../shared/lib/population/population';
-import { zosmaRowView, type ZosmaRowView } from './zosma-row-view';
-import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
+import { NgTemplateOutlet } from '@angular/common';
+import { worldCountTone, zosmaRowView, type WorldCountTone, type ZosmaRowView } from './zosma-row-view';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
+
+/** One world's head count as the row draws it: "23 online · of 50", or "50 online · Full". */
+interface WorldCount {
+    number: string;
+    tone: WorldCountTone;
+    /** "of 50", or "Full" at the cap. */
+    cap: string;
+    /** "23 players online, 50 at most": what a screen reader hears in place of the visible parts. */
+    label: string;
+}
 
 /**
- * The Zosma row (doc 50 §7.3, §12): "Zosma 23/50" with Join or Leave, and a
- * face for every refusal — sign in, full (plus the next world's row), update,
+ * The Zosma row (doc 50 §7.3, §12): "Zosma (shared online town)", then
+ * "23 online · of 50" with Join or Leave, and a face for every refusal — sign in, full (plus the next world's row), update,
  * unavailable — or nothing at all when no world is configured or the beta
  * gate is shut.
  *
@@ -41,13 +52,13 @@ import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx
  * used to stand in the square's corner, where players could not tell what
  * they counted; here they sit beside the world they invite you into.
  *
- * Under the buttons, "What is Zosma?": players were afraid to press Join, so
- * the row says what the world is, who sees what, that joining touches
- * nothing on the save, and that Leave is always there. It is ngx-ui's
- * disclosure on a native details element, not a hover tooltip, so a pointer,
- * a tap, Enter or Space, and the pad (the summary carries a tabindex so the
- * dialog's pad walk stops on it, as the Daily Dig's rules do) all open it,
- * and it stays open while it is read.
+ * The head count is never a bare fraction (owner playtest 2026-11-22: "0/50"
+ * read as nothing a player could name). It says "online" after the number,
+ * the number in the info accent (muted at 0, the warn color and "Full" at
+ * the cap), the cap in a quieter "of 50", and a screen reader hears one
+ * phrase for it instead ("23 players online, 50 at most"). The head line's
+ * short gloss, "(shared online town)", replaced the "What is Zosma?"
+ * disclosure the same day, at the owner's call.
  *
  * Every control is a native button inside the dialog frame, so keyboard,
  * pad (the dialog service drives focus) and touch all reach it. The status
@@ -55,7 +66,7 @@ import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx
  * announced without moving focus.
  */
 @Component({
-    imports: [LibGameButtonDirective, LibDisclosureDirective],
+    imports: [LibGameButtonDirective, NgTemplateOutlet],
     selector: 'app-zosma-row',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,7 +74,24 @@ import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx
         @if (view(); as v) {
         @if (v.kind !== 'hidden') {
         <section class="zosma" [attr.aria-label]="t('story.zosma.row.aria')">
-            <p class="status" role="status">{{ statusText(v) }}</p>
+            <p class="head">
+                <span class="name">{{ v.name }}</span>&ngsp;<span class="gloss">{{ t('story.zosma.row.gloss') }}</span>
+            </p>
+            <p class="status" role="status">
+                @switch (v.kind) {
+                @case ('join') {
+                @if (v.population !== null) {
+                <ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(v.population, v.capacity) }" />
+                }
+                }
+                @case ('in') {
+                <span class="you-are-in">{{ t('story.zosma.row.you-are-in') }}</span>&ngsp;<span class="sep" aria-hidden="true">·</span>&ngsp;<ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(v.population, v.capacity) }" />
+                }
+                @default {
+                {{ statusText(v) }}
+                }
+                }
+            </p>
             @if (stats().length) {
             <ul class="stats" [attr.aria-label]="t('story.zosma.row.stats')">
                 @for (stat of stats(); track $index) {
@@ -109,23 +137,26 @@ import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx
             <!-- The next world's own row: the overflow a full Zosma opens (§4). -->
             <div class="next">
                 <p class="status">
-                    {{ t('story.zosma.row.count', { world: next.name, population: next.population, capacity: next.capacity }) }}
+                    <span class="name">{{ next.name }}</span>&ngsp;<ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(next.population, next.capacity) }" />
                 </p>
                 <button type="button" libGameBtn variant="secondary" class="join" (click)="join(next.id)">
                     {{ t('story.zosma.row.join-world', { world: next.name }) }}
                 </button>
             </div>
             }
-            <details libDisclosure class="about">
-                <summary tabindex="0">{{ t('story.zosma.row.about.summary') }}</summary>
-                <p>{{ t('story.zosma.row.about.town') }}</p>
-                <p>{{ t('story.zosma.row.about.names') }}</p>
-                <p>{{ t('story.zosma.row.about.safe') }}</p>
-                <p>{{ t('story.zosma.row.about.leave') }}</p>
-            </details>
         </section>
         }
         }
+        <ng-template #countTpl let-c>
+            <span class="count" [class.empty]="c.tone === 'empty'" [class.full]="c.tone === 'full'">
+                <span class="shown" aria-hidden="true">
+                    <span class="number">{{ c.number }}</span>
+                    {{ t('story.zosma.row.online') }}
+                    <span class="sep">·</span>&ngsp;<span class="cap">{{ c.cap }}</span>
+                </span>
+                <span class="sr-only">{{ c.label }}</span>
+            </span>
+        </ng-template>
     `,
     styles: [
         `
@@ -142,9 +173,51 @@ import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx
                 line-height: 1.35;
             }
 
+            .head,
             .status {
                 margin: 0;
                 font-size: 12px;
+            }
+
+            /* "Zosma (shared online town)": the name, then the gloss a step quieter. */
+            .head {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 0 6px;
+            }
+
+            .head .name {
+                font-size: 14px;
+                color: var(--pmd-gold, #ffd76a);
+            }
+
+            .gloss,
+            .sep,
+            .cap {
+                color: rgba(255, 255, 255, 0.72);
+            }
+
+
+            /* Spaces between the parts are written as an explicit space entity,
+               since the template drops whitespace-only text between elements. */
+
+            /* The number in the info accent, muted at 0, warn at the cap. */
+            .count {
+                font-variant-numeric: tabular-nums;
+            }
+
+            .number {
+                color: var(--pmd-info);
+            }
+
+            .count.empty .number {
+                color: rgba(255, 255, 255, 0.72);
+            }
+
+            .count.full .number,
+            .count.full .cap {
+                color: var(--pmd-warn);
             }
 
             .actions,
@@ -177,20 +250,6 @@ import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx
                 color: var(--pmd-gold, #ffd76a);
             }
 
-            .about {
-                color: inherit;
-                font-size: 12px;
-            }
-
-            .about > summary {
-                min-height: 24px;
-                padding: 2px 4px;
-            }
-
-            .about p {
-                margin: 0;
-                padding: 2px 4px 4px 22px;
-            }
         `,
     ],
 })
@@ -252,22 +311,32 @@ export class ZosmaRowComponent {
         return String(this.trans.instant(key, params));
     }
 
+    /** "23 online · of 50" and its spoken phrase, in the page's language. */
+    protected count(population: number, capacity: number): WorldCount {
+        const lang = document.documentElement.lang || 'en-US';
+        const tone = worldCountTone(population, capacity);
+        const params = { count: formatNumber(population, lang), capacity: formatNumber(capacity, lang) };
+        const label =
+            tone === 'full'
+                ? this.t('story.zosma.row.online-aria-full', params)
+                : this.t(
+                      isOne(population, lang) ? 'story.zosma.row.online-aria.one' : 'story.zosma.row.online-aria.other',
+                      params,
+                  );
+        return {
+            number: params.count,
+            tone,
+            cap: tone === 'full' ? this.t('story.zosma.row.full-tag') : this.t('story.zosma.row.capacity', params),
+            label,
+        };
+    }
+
+    /** The live line's words for every face but join and in, which draw a count instead. */
     protected statusText(view: ZosmaRowView): string {
         switch (view.kind) {
             case 'join':
-                return view.population === null
-                    ? view.name
-                    : this.t('story.zosma.row.count', {
-                          world: view.name,
-                          population: view.population,
-                          capacity: view.capacity,
-                      });
             case 'in':
-                return this.t('story.zosma.row.in', {
-                    world: view.name,
-                    population: view.population,
-                    capacity: view.capacity,
-                });
+                return '';
             case 'connecting':
                 return this.t('story.zosma.row.connecting', { world: view.name });
             case 'sign-in':
@@ -300,5 +369,21 @@ export class ZosmaRowComponent {
 
     private refresh(): void {
         void this.directory.load().then(worlds => this.worlds.set(worlds));
+    }
+}
+
+function formatNumber(n: number, lang: string): string {
+    try {
+        return new Intl.NumberFormat(lang).format(n);
+    } catch {
+        return new Intl.NumberFormat('en-US').format(n);
+    }
+}
+
+function isOne(n: number, lang: string): boolean {
+    try {
+        return new Intl.PluralRules(lang).select(n) === 'one';
+    } catch {
+        return n === 1;
     }
 }

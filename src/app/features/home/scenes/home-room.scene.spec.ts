@@ -257,17 +257,17 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         expect(subject.player.inputLocked).toBe(true);
     });
 
-    it('does not queue the glint or day roll after a cancelled shadow stage', async () => {
+    it('does not queue the sparkle or day roll after a cancelled shadow stage', async () => {
         const wait = deferred();
         const subject = staged({
             loadShadowArt: () => wait.promise,
-            loadGlintArt: vi.fn(), rollGardenDay: vi.fn(),
+            loadSparkleArt: vi.fn(), rollGardenDay: vi.fn(),
         });
         const pending = staging.onDistrictReady.call(subject);
         nextVisit(subject);
         wait.resolve();
         await pending;
-        expect(subject.loadGlintArt).not.toHaveBeenCalled();
+        expect(subject.loadSparkleArt).not.toHaveBeenCalled();
         expect(subject.rollGardenDay).not.toHaveBeenCalled();
     });
 
@@ -397,6 +397,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
                 player: { inputLocked: false },
                 suspendOutdoorLighting: vi.fn(), resumeOutdoorLighting: vi.fn(),
                 camp3dWalk: { pilots: () => false, isOpen: () => false, leavePlot: vi.fn(async () => undefined) },
+                home3d: { isOpen: () => false },
                 home3dWalk: {
                     isOpen: () => false,
                     leaveRoom: vi.fn(() => { order.push('leave'); return Promise.resolve(); }),
@@ -474,5 +475,152 @@ describe('the dedicated room scene never touches the camp view', () => {
         expect(camp3dWalk.attachSource).not.toHaveBeenCalled();
         expect(camp3dWalk.toggle).not.toHaveBeenCalled();
         expect(home3dWalk.toggle).toHaveBeenCalledOnce();
+    });
+});
+
+describe('the door to the back room (owner playtest 2026-11-21)', () => {
+    const main: RoomLayout = { id: 'main', w: 12, h: 8, placed: [] };
+    const back: RoomLayout = { id: 'ext', w: 8, h: 6, placed: [] };
+    const yard: RoomLayout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [] };
+    const METHODS = ['innerDoor', 'atInnerDoor', 'maybeWalkIntoInnerDoor', 'walkThroughInnerDoor', 'interiorRooms', 'plotRooms', 'interact'];
+
+    /** The room scene's prototype over stand-ins: the house's three rooms, the walker on `cell`, the editor on `shown`. */
+    function subject(opts: { shown?: string; cell?: { x: number; y: number }; moving?: boolean; direction?: string; enteredAgo?: number } = {}) {
+        const rooms = [main, back, yard];
+        let active = rooms.findIndex(room => room.id === (opts.shown ?? 'main'));
+        let staged = rooms[active].id;
+        const order: string[] = [];
+        const s: Record<string, unknown> = {
+            ...Object.fromEntries(METHODS.map(name => [name, Reflect.get(PlotScene.prototype, name) as unknown])),
+            roomScene: true,
+            interiorOpen: true,
+            houseSet: {},
+            departing: false,
+            dialogBusy: false,
+            visitBusy: false,
+            sitting: undefined,
+            digging: undefined,
+            interiorEnteredAt: Date.now() - (opts.enteredAgo ?? 10_000),
+            standingRoomId: rooms[active].id,
+            lotView: () => null,
+            viewRoom: () => rooms[active],
+            visits: { readOnly: () => false, snapshot: () => null },
+            editor: {
+                open: () => false,
+                rooms: () => rooms,
+                selectRoom: vi.fn((index: number) => { order.push(`select:${rooms[index].id}`); active = index; }),
+            },
+            player: { sprite: { x: 0, y: 0 }, inputLocked: false, isMoving: opts.moving ?? false, direction: opts.direction ?? 'down', face: vi.fn() },
+            clickWalk: { cancel: vi.fn(), active: false, targetKey: null },
+            sceneLoading: {
+                begin: vi.fn(() => { order.push('cover'); return 1; }),
+                whenCoverPainted: vi.fn(async () => { order.push('covered'); }),
+                arrive: vi.fn(async () => { order.push('reveal'); return true; }),
+            },
+            scene: { isActive: () => true, key: 'HomeRoomScene' },
+            home3dWalk: { leaveRoom: vi.fn(async () => { order.push('3d-down'); }) },
+            sameShape: (room: RoomLayout) => room.id === staged,
+            stageRoom: vi.fn(function (this: Record<string, unknown>, room: RoomLayout) {
+                staged = room.id;
+                order.push(`stage:${room.id}`);
+                // `refreshRoomPhysics` spends the spawn as it stands the walker.
+                order.push(`spawn:${JSON.stringify(this['pendingRoomSpawn'] ?? null)}`);
+                this['pendingRoomSpawn'] = undefined;
+            }),
+            respawnResidents: vi.fn(async () => undefined),
+            applyRoomEffects: vi.fn(),
+            roomAnnouncer: { announce: vi.fn(async () => undefined) },
+            storyText: (key: string) => key,
+            cursorCell: () => opts.cell ?? { x: 0, y: 4 },
+            isUiCaptured: () => false,
+            crashReports: { reportRejection: () => () => undefined },
+            enterWalk: vi.fn(() => { order.push('3d-up'); }),
+            atDoor: () => false,
+            leaveInterior: vi.fn(async () => undefined),
+            dialogService: { open: vi.fn() },
+            talkToResidentUnderCursor: () => false,
+            dispatch: vi.fn(),
+            interiorInteraction: () => undefined,
+        };
+        const call = <T>(name: string, ...args: unknown[]): T => (s[name] as (...a: unknown[]) => T).apply(s, args);
+        return { s, order, call, shown: () => rooms[active].id };
+    }
+
+    it('walks from the main room into the back room behind the curtain, coming in at the back room\'s door facing in', async () => {
+        const f = subject({ shown: 'main', cell: { x: 9, y: 1 } });
+        await f.call('walkThroughInnerDoor');
+        expect(f.shown()).toBe('ext');
+        expect(f.order).toEqual([
+            'cover', 'covered', '3d-down', 'select:ext', 'stage:ext',
+            `spawn:${JSON.stringify({ cell: { x: 3, y: 5 }, face: 'up' })}`, '3d-up', 'reveal',
+        ]);
+        expect(f.s['standingRoomId']).toBe('ext');
+        expect(f.s['departing']).toBe(false);
+        expect((f.s['player'] as { inputLocked: boolean }).inputLocked).toBe(false);
+        expect((f.s['roomAnnouncer'] as { announce: ReturnType<typeof vi.fn> }).announce).toHaveBeenCalledWith('story.home.room.ext', 'polite');
+        expect((f.s['dialogService'] as { open: ReturnType<typeof vi.fn> }).open).not.toHaveBeenCalled();
+    });
+
+    it('walks back out of the back room onto the main room\'s step, facing away from the door', async () => {
+        const f = subject({ shown: 'ext', cell: { x: 3, y: 5 } });
+        await f.call('walkThroughInnerDoor');
+        expect(f.shown()).toBe('main');
+        expect(f.order).toContain(`spawn:${JSON.stringify({ cell: { x: 9, y: 1 }, face: 'down' })}`);
+        expect(f.s['standingRoomId']).toBe('main');
+    });
+
+    it('goes through when the walker walks INTO the door on its step, and not otherwise', async () => {
+        const into = subject({ shown: 'main', cell: { x: 9, y: 1 }, moving: true, direction: 'up' });
+        into.call('maybeWalkIntoInnerDoor');
+        await vi.waitFor(() => expect(into.shown()).toBe('ext'));
+
+        const cases = [
+            { why: 'standing still on the step', opts: { cell: { x: 9, y: 1 }, moving: false, direction: 'up' } },
+            { why: 'walking along the wall past it', opts: { cell: { x: 9, y: 1 }, moving: true, direction: 'left' } },
+            { why: 'walking up beside it', opts: { cell: { x: 8, y: 1 }, moving: true, direction: 'up' } },
+            { why: 'in the door\'s grace after coming through', opts: { cell: { x: 9, y: 1 }, moving: true, direction: 'up', enteredAgo: 0 } },
+        ];
+        for (const { why, opts } of cases) {
+            const f = subject({ shown: 'main', ...opts });
+            f.call('maybeWalkIntoInnerDoor');
+            await Promise.resolve();
+            expect(f.shown(), why).toBe('main');
+        }
+
+        // A click walk sent somewhere else does not go through on its way past.
+        const passing = subject({ shown: 'main', cell: { x: 9, y: 1 }, moving: true, direction: 'up' });
+        Object.assign(passing.s['clickWalk'] as object, { active: true, targetKey: 'piece:bed-1' });
+        passing.call('maybeWalkIntoInnerDoor');
+        await Promise.resolve();
+        expect(passing.shown()).toBe('main');
+    });
+
+    it('[E] on the step goes through; [E] at the front door leaves for outside at once, with no rooms dialog', async () => {
+        const step = subject({ shown: 'main', cell: { x: 9, y: 1 } });
+        step.call('interact');
+        await vi.waitFor(() => expect(step.shown()).toBe('ext'));
+        expect(step.s['leaveInterior']).not.toHaveBeenCalled();
+
+        const front = subject({ shown: 'main', cell: { x: 5, y: 7 } });
+        front.s['atDoor'] = () => true;
+        front.call('interact');
+        expect(front.s['leaveInterior']).toHaveBeenCalledOnce();
+        expect((front.s['dialogService'] as { open: ReturnType<typeof vi.fn> }).open).not.toHaveBeenCalled();
+        expect(front.shown()).toBe('main');
+    });
+
+    it('in the back room, [E] at its door goes back to the main room, never outside', async () => {
+        const f = subject({ shown: 'ext', cell: { x: 3, y: 5 } });
+        f.s['atDoor'] = () => true;
+        f.call('interact');
+        await vi.waitFor(() => expect(f.shown()).toBe('main'));
+        expect(f.s['leaveInterior']).not.toHaveBeenCalled();
+    });
+
+    it('a house with no back room has no inner door: the front door is the only way, and leads out', () => {
+        const f = subject({ shown: 'main', cell: { x: 9, y: 1 } });
+        (f.s['editor'] as { rooms: () => RoomLayout[] }).rooms = () => [main, yard];
+        expect(f.call('innerDoor')).toBeNull();
+        expect(f.call('atInnerDoor')).toBeNull();
     });
 });

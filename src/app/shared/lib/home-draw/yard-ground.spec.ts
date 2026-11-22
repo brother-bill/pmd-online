@@ -39,7 +39,7 @@ describe('the yard never resolves an interior surface', () => {
 
 describe('the cut of the camp painting under the yard', () => {
     it('is the grid grown by the margin, landing round cell (0,0)', () => {
-        // The forest's door (228, 204) at tier 1: a 5×5 yard from (180, 156).
+        // A 5×5 yard from (180, 156): the forest's door (228, 204) before the 7×7 default (#4606).
         const cut = yardGroundCut({ x: 180, y: 156 }, { w: 5, h: 5 }, { w: 504, h: 552 });
         expect(cut).toEqual({
             region: { x: 180 - MARGIN, y: 156 - MARGIN, w: 5 * CELL_PX + 2 * MARGIN, h: 5 * CELL_PX + 2 * MARGIN },
@@ -70,6 +70,23 @@ describe('the cut of the camp painting under the yard', () => {
             expect(insideGrid, JSON.stringify(band)).toBe(false);
         }
         expect(yardMarginBands(size, 0)).toEqual([]);
+    });
+
+    it('cuts, frames and dims a 13×9 yard by its own width and depth (#4606)', () => {
+        const size = { w: 13, h: 9 };
+        const [w, h] = [13 * CELL_PX, 9 * CELL_PX];
+        expect(yardGroundCut({ x: 100, y: 120 }, size, { w: 504, h: 552 })).toEqual({
+            region: { x: 100 - MARGIN, y: 120 - MARGIN, w: w + 2 * MARGIN, h: h + 2 * MARGIN },
+            at: { x: -MARGIN, y: -MARGIN },
+        });
+        const pane = yardPaneRect(size);
+        expect(pane).toEqual({ x: -MARGIN, y: -MARGIN, w: w + 2 * MARGIN, h: h + 2 * MARGIN });
+        const bands = yardMarginBands(size);
+        expect(bands.reduce((sum, band) => sum + band.w * band.h, 0)).toBe(pane.w * pane.h - w * h);
+        for (const band of bands) {
+            const insideGrid = band.x < w && band.x + band.w > 0 && band.y < h && band.y + band.h > 0;
+            expect(insideGrid, JSON.stringify(band)).toBe(false);
+        }
     });
 });
 

@@ -1,0 +1,171 @@
+// The row chrome the Trade Post's five counters share. Each counter takes it
+// through `styleUrl`, beside its own `styles`, which hold only the rules that
+// counter alone uses. Moved out of the one-component dialog unchanged, in its
+// order, when it was split into a shell and counters.
+
+/* A counter is a stretch of the shell's tab panel, not a box inside it: its
+   panes stay flex children of the panel, so they keep splitting the panel's
+   height between them (doc 29 §3.6). */
+:host {
+    display: contents;
+}
+
+/* A windowed list's container. The share lives HERE, not on the
+   list: the directive host-binds flex: 1 1 0 on the <ul> itself
+   (an inline style, which beats this sheet) so that the measured
+   box is "what the container had left" rather than "what the rows
+   add up to". Two panes on a tab therefore split what the price
+   form left them, and the floor keeps either from vanishing. */
+.pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    /* One row (39) + the rail's 44px target box + its 4px margin,
+       rounded up: a pane that cannot hold one row and its rail is
+       a pane whose contents are unreachable. */
+    min-height: calc(92px * var(--ui-font-scale, 1));
+}
+
+.control {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+}
+
+.control select,
+.control input,
+.price-form input {
+    font: inherit;
+    font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+    background: rgba(255, 255, 255, 0.1);
+    color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 3px;
+    padding: 6px;
+}
+
+.rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+    padding: 6px 8px;
+    margin-bottom: 4px;
+    font-size: calc(12px * var(--ui-font-scale, 1));
+}
+
+/* Uniform by arithmetic, never by a clip (doc 29 §6.1):
+
+     button  11 x 1 + 12 padding + 2 border = 25
+     row     25 + 12 padding + 2 border     = 39
+     stride  39 + 4 margin                  = 43
+
+   NOWRAP is the load-bearing half: these rows wrap by default,
+   and a wrapped row is a taller row — one of those and the
+   measured stride stops describing the list it measured. */
+.pane .row {
+    flex-wrap: nowrap;
+    box-sizing: border-box;
+    min-height: calc(39px * var(--ui-font-scale, 1));
+}
+
+/* The empty placeholder is not a windowed row — it carries no
+   cursor and nothing measures it — so it wraps its sentence and
+   is as tall as it needs to be, rather than being squeezed into a
+   row box built for one line. */
+.pane .row.empty-row {
+    flex-wrap: wrap;
+    min-height: 0;
+    justify-content: flex-start;
+    opacity: 0.75;
+}
+
+.pane .row.pmd-cursor-active {
+    background: rgba(128, 216, 255, 0.18);
+    border-color: rgba(128, 216, 255, 0.5);
+}
+
+/* One line each, and each states its box: a listing label can
+   carry any species glyph, and 'normal' is re-resolved and
+   re-rounded at every used size in a zoomed pane.
+   NOT ellipsed — the single line stays (a wrapped line is a
+   taller row, and one taller row desynchronises the measured
+   window from the rows it measured) but the tail of a long
+   listing pans into view instead of being promised and withheld.
+   appAutoScrollLine on each span owns the overflow. */
+.pane .good,
+.pane .detail {
+    min-width: 0;
+    white-space: nowrap;
+    line-height: 1;
+}
+
+.pane .good {
+    flex: 1;
+}
+
+/* aria-disabled, never [disabled]: a row whose action is not
+   available right now stays focusable, so the cursor's "index n
+   is row n" holds and the handler guards the press (§3.2). The
+   dimming is the third signal, not the only one (1.4.1). */
+.pane .action.inert {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.pane .action {
+    font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+    line-height: 1;
+    padding: 6px 10px;
+    white-space: nowrap;
+}
+
+.detail,
+.hint {
+    font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+    color: var(--pmd-info);
+}
+
+.section {
+    margin: 10px 0 4px;
+    font-size: calc(12px * var(--ui-font-scale, 1));
+    font-weight: normal;
+}
+
+.note {
+    margin: 0 0 6px;
+    font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+    opacity: 0.85;
+    line-height: 1.4;
+}
+
+.price-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-top: 6px;
+}
+
+.empty-row {
+    margin: 0 0 6px;
+    font-size: calc(12px * var(--ui-font-scale, 1));
+    opacity: 0.8;
+    line-height: 1.5;
+}
+
+.action {
+    font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+    padding: 6px 10px;
+}

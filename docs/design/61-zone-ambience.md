@@ -83,6 +83,181 @@ desert, beach, cave, plains; no match means no particles. Defaults map those to 
 fireflies, leaves, dust, none, none, none respectively. Neither rates nor particle
 counts are authored in JSON.
 
+## Lava, lights, lamps and mood (version 1, optional)
+
+Four optional root fields were added on 2026-11-22 (parent #4613). The version
+stays **1**: each field is optional and absent means "none", so every sidecar
+shipped before them (four friend areas, eight boss arenas) parses to exactly
+what it says, which `zone-ambience-contract.spec.ts` asserts file by file. A
+version 2 would buy nothing: a client older than these fields refuses an unknown
+field and an unknown version alike. The parser stays strict, so a field it does
+not name still rejects the whole file. Absent fields stay absent in the parse,
+and a field authored as `[]` comes back as `[]`.
+
+```json
+{
+  "version": 1,
+  "slug": "example-crater",
+  "painting": { "width": 320, "height": 240 },
+  "water": [],
+  "lava": [
+    { "id": "caldera", "kind": "pool", "outline": [{"x":40,"y":120},{"x":160,"y":120},{"x":160,"y":200},{"x":40,"y":200}],
+      "pulse": 2.5, "glow": 0.8 },
+    { "id": "runnel", "kind": "flowing", "outline": [{"x":160,"y":150},{"x":300,"y":150},{"x":300,"y":170},{"x":160,"y":170}],
+      "direction": {"x":1,"y":0}, "speed": 6 },
+    { "id": "cascade", "kind": "falling", "outline": [{"x":200,"y":20},{"x":230,"y":20},{"x":230,"y":110},{"x":200,"y":110}],
+      "height": 80, "footBand": [{"x":200,"y":100},{"x":230,"y":100},{"x":230,"y":110},{"x":200,"y":110}] }
+  ],
+  "lights": [
+    { "id": "brazier", "x": 60, "y": 90, "radius": 40, "color": "#ff9a3c", "strength": 0.9, "flicker": "flame" }
+  ],
+  "lamps": [
+    { "id": "gate-post", "sheet": "Garden_Lantern_Post.None", "x": 120, "y": 230,
+      "lightOffset": {"x":0,"y":-28}, "radius": 48, "color": "#ffe0a0" }
+  ],
+  "mood": "volcanic"
+}
+```
+
+- **`lava`** regions are validated exactly like water: the same `id` rule, simple
+  open rings, holes strictly inside and disjoint, and the same foot-band rules
+  for a fall. Water and lava share one id space, `maxRegions` counts both lists
+  together, and `maxTotalVertices` counts every ring of both. Kinds:
+  - `pool`: an optional `pulse`, the seconds one glow pulse takes (> 0).
+  - `flowing`: `direction` and `speed`, as water's.
+  - `falling`: `height` and `footBand`, as water's, with no `spray`.
+
+  Every kind takes an optional `glow` in [0, 1]. `shoreFoam` and `opacity` are
+  water's and reject on lava. When `pulse` or `glow` is absent the renderer
+  picks a default; that default belongs to the lava ticket, not this contract.
+- **`lights`** are glows painted into the art (a torch, a crystal, a lit window):
+  `id`, `x`, `y` in painting px (inside `[0,width] × [0,height]`), `radius`
+  (> 0, at most `maxPaintingDimension`), `color` as `#rrggbb`, `strength` in
+  (0, 1] and `flicker`, one of `flame`, `steady` or `pulse`. Every field is
+  required. At most `maxLights`.
+- **`lamps`** are lamp PROPS the night stands on the painting: `id`, `sheet` (an
+  objects-manifest key such as `Garden_Lantern_Post.None`, format-checked here
+  as `Name_Parts` plus an optional `.Suffix`; whether the sheet exists is the
+  renderer's question), the foot `x`/`y`, `lightOffset` from the foot to the
+  light (up is negative y; the lit point must also be on the painting),
+  `radius` and `color`. At most `maxLamps`. Lights and lamps share one id space.
+  A light and a region may share an id.
+- **`mood`** names the night's grade family: `temperate`, `forest`, `volcanic`,
+  `arid`, `coastal`, `underwater`, `alpine`, `underground` or `eerie`. When it is
+  absent, `zoneMoodFor(row, spec)` (`zone-mood.ts`) picks one: the sidecar's
+  `biome` override if any (the boss arenas carry only the `arena` tag), then the
+  row's habitat tags by priority (sea, volcano, cave, ice, mountain, sky,
+  desert, badlands, swamp, ruins, beach, island, forest, then plains, pond,
+  lake, river and camp as temperate), then `temperate`. The grades themselves
+  belong to the night ticket.
+
+Colors stay strings in the parse, so a file round-trips unchanged. The limits
+are `BALANCE.zoneAmbience.limits.maxLights` (24) and `.maxLamps` (16); the
+config is the source of truth, not these recorded values.
+
+### Runtime pieces beside the sidecar
+
+- `ZoneAmbienceDependencies.quality?: () => 'full' | 'light'`. Read it with
+  `zoneAmbienceQuality(dependencies)`, which gives `full` when it is absent, so
+  the boss-arena callers are unchanged. `DistrictScene.mountDistrictAmbience`
+  supplies it live from `GraphicsSettingsService.preset()` through
+  `ambienceQualityOfPreset`. Low and the software row are `light`. Medium, High,
+  Ultra and Custom are `full`: Custom's rows are 3D levers, and tuning them
+  does not ask the painting to thin out.
+- `DistrictAmbience.spec()` returns the sidecar as parsed for this visit. It is
+  null before the parse, when the parse failed, and after `destroy`. A map with
+  no sidecar URL gets the empty spec its painting implies. The night and the
+  lamps read this, never a second fetch.
+- `DISTRICT_LIGHTING_DEPTHS.lightMap` (`stationLabel - 0.5`, the band
+  `SQUARE_V5_LIGHT_MAP_DEPTH` already used, which is now defined as it) is over
+  everything the world draws. `DISTRICT_LIGHTING_DEPTHS.emissive`
+  (`stationLabel - 0.25`) is above the light map for what gives light (lava's
+  glow, a lamp's flame), and still under the world's UI: signposts, prompts,
+  names and bubbles.
+
+### The zone night (`ZoneNight`, 2026-11-22)
+
+A Friend Area visit (`ZoneScene.resolveDescriptor`) has `lighting: { lightMap:
+true }`, so `TownLighting` darkens nothing there, and `ZoneNight`
+(`features/town/scenes/zone/zone-night.ts`) draws the night as square v5 does:
+one `LightMapLayer` the size of the painting at `DISTRICT_LIGHTING_DEPTHS.lightMap`.
+Plot home grounds and story descriptors keep `zoneDescriptor`'s `lighting: {}`.
+
+- **Ambient:** the mood's grade (`BALANCE.zoneNight.moods`: dawn, day, dusk and
+  night per mood), eased on the town's own span by `zoneMoodAmbientAt`
+  (`zone-mood.ts`), so a zone never runs ahead of the sky. `day` is white for
+  every mood. `ZoneScene.outdoorLightingFrame()` returns the town frame with
+  this ambient as its `tint`, so the ambience renderers see the mood frame.
+- **Lights:** the sidecar's `lights`, plus one light per `lava` region
+  (`zoneLavaLights`: centered on the outline's bounding box, its radius the box's
+  half diagonal plus a reach beyond it). They are let in by the evening
+  (`presentLights`).
+- **Lava** outlines (minus their holes) are drawn full-bright after every light
+  (`LightMapLayerOptions.fullBright`), so lava keeps its own color at night.
+  Accepted: an actor standing in front of lava is full-bright with it, because
+  the map has no depth per pixel.
+- "Always daytime" gives the day ambient and no lights. Under reduced motion every
+  light is steady. The redraw throttle is `BALANCE.lightMap.flickerRedrawMs`.
+- `underground` and `underwater` follow the sky, muted: lighter, grayer nights.
+- `ZoneScene.nightReport()` gives the mood, the ambient, each light's level,
+  each lamp and the map's report.
+
+### The placed lamps (`ZoneLamps`, 2026-11-22)
+
+When the sidecar arrives with `lamps`, `ZoneNight` stands them up through
+`ZoneScene.mountZoneLamps` (`features/town/scenes/zone/zone-lamps.ts`) and owns
+them from then on.
+
+- **Art:** each `sheet` resolves in the objects manifest through
+  `objectSheetFor`, so `Campfire` finds `Campfire.Flip`. One load per sheet.
+  The sprite's bottom edge sits on the foot (origin 0.5, 1), and it is y-sorted
+  by the foot (`districtPropDepth`). Every lamp sheet the manifest carries is a
+  single frame. The flicker is in the light.
+- **A sheet the manifest lacks mounts nothing:** no sprite, no collider and no
+  light. It is reported as an issue, which `ZoneScene.ambienceDiagnostics()`
+  appends to the ambience's own. An atlas that will not load is the same once
+  the load gives up, and its collider comes down. Never placeholder art.
+- **Collider:** a foot inside none of the map's colliders is on walkable ground,
+  and gets a footprint (`BALANCE.zoneNight.lamps.footprint`: a share of the
+  frame's width, clamped, by 8 px, centered on the foot). It goes through
+  `DistrictScene.addSolidRect`, before the art loads, as a point of interest's
+  does. A foot already on a collider adds nothing. Decided in the renderer, not
+  required of the author: a lamp put on open grass must still be solid.
+  `district-physics.ts` only steps the world and has no colliders to add.
+- **Light:** one `LampSchedule` on `BALANCE.lampLights`, the square's: staggered
+  at dusk, a soft rise, a slow flame drift, out by day, steady under reduced
+  motion, out under "Always daytime". Each drawn lamp adds two lights to the
+  map at the schedule's level and reach: a head at `foot + lightOffset` (the
+  sidecar's radius and color, `headStrength`) and a pool round the foot
+  (`pool.radiusScale` of the radius, `pool.strength`). The evening lets them in
+  (`presentLights`), as every other light. A lamp whose art has not arrived
+  lights nothing yet.
+- **Release:** the night destroys the lamps with itself (re-init, shutdown). The
+  lamps also let go on the scene's own `shutdown` and `destroy`.
+
+### Lava surfaces (`LavaRenderer`, 2026-11-22)
+
+`DistrictAmbience` registers a `LavaRenderer` when the sidecar has `lava`, on the
+visit's shared budget and the mount's one read of the painting (README:
+`features/town/scenes/district/ambience/lava/README.md`).
+
+- **Surfaces** are strips baked from the painting's own pixels inside each mask,
+  as water's are: a `pool` pulses toward its own hottest painted color, a
+  `flowing` region's crust slides along `direction` (two cross-faded copies, no
+  seam), and a `falling` one slides down while its foot band churns. Frame 0 is
+  the painting exactly. They sit in the painting's band (`DISTRICT_DEPTHS.below +
+  1`), take no town tint, and the night's light map keeps them full-bright.
+- **Halos** are one soft disc texture stretched over each region, ADD at
+  `DISTRICT_LIGHTING_DEPTHS.emissive`. Their alpha follows the frame's
+  `emissiveStrength` (0 by day) and a pulse or a flame flicker.
+- **Defaults** for an absent `pulse` or `glow` are the night's:
+  `BALANCE.zoneNight.lava.pulseSeconds` and `.glow`.
+- **Reduced motion** holds frame 0 and a steady halo. **Light** quality bakes
+  half the frames (6, not 12) and a quarter-size halo texture, and holds the
+  halo steady. A live switch rebuilds the textures from a fresh read.
+- **Budget:** two textures whatever the region count (one atlas row per region,
+  plus the halo). Retained bytes are the two textures' area × 8.
+
 ## Parsing and coordinates
 
 Use `parseZoneAmbienceSpec(unknown, expectedSlug, actualImageDimensions)` before
@@ -122,11 +297,13 @@ move it to the intersection origin. With identity there is no clipping, includin
 for sprites extending beyond the painting.
 
 The v1 unknown-fields policy is strict rejection at every object level, including
-points and discriminated region fields. Unknown kinds, versions, non-finite
-numbers, invalid geometry and duplicate ids also reject the entire file. The
+points and discriminated region fields, lights and lamps. Unknown kinds,
+versions, moods, flickers, non-finite numbers, invalid geometry and duplicate ids
+also reject the entire file. The
 parser returns a fresh copy or `null`; it never returns partial success. The
-current bounds are 32 regions, 64 vertices per polygon, eight holes per region,
-and 512 total vertices including holes and foot bands. Painting dimensions are
+current bounds are 32 regions (water and lava together), 64 vertices per polygon,
+eight holes per region, 512 total vertices including holes and foot bands of both,
+24 lights and 16 lamps. Painting dimensions are
 capped at 4096 per axis and 4,194,304 pixels. The source of truth for limits is
 `BALANCE.zoneAmbience.limits`, not these recorded values.
 

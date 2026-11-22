@@ -3,7 +3,8 @@ import LIVE from '../../../../../testing/fixtures/square-v5.json';
 import { DEFAULT_BODY, OCTANTS, STATION_RADIUS, mapReach, reachGrid } from '../../../../../testing/station-reach';
 import type { ObstacleFixture, PromptTarget } from '../../../../../testing/station-reach';
 import { arrivalPoint } from '../../../../core/scenes/district-kit/district-descriptor';
-import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
+import { readDistrictMap, walkUpReach } from '../../../../core/scenes/district-kit/district-map';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { squareV5Layout } from './square-layout';
 import { v4TiledMap } from './square-v4-layout';
 import { parseSquareV5Contract } from './square-v5-contract';
@@ -64,9 +65,15 @@ const DECK_ROWS = Array.from({ length: DECK.y1 - 15 - DECK.y0 + 1 }, (_, i) => D
 const EW_ROWS = DECK_ROWS;
 const NS_COLS = Array.from({ length: 522 - 8 - (485 + 8) + 1 }, (_, i) => 485 + 8 + i);
 
+/** Each at its own walk-up reach (`promptReachPx`, `BALANCE.squarePromptReachPx`), as the scene offers it. */
 const ALL_STATIONS: PromptTarget[] = [
-    ...LAYOUT.stations.map(station => ({ key: station.key, x: station.x, y: station.y })),
-    { key: 'visitor', ...LAYOUT.visitorPoint },
+    ...LAYOUT.stations.map(station => ({
+        key: station.key,
+        x: station.x,
+        y: station.y,
+        ...(station.promptReachPx !== undefined ? { reachPx: station.promptReachPx } : {}),
+    })),
+    { key: 'visitor', ...LAYOUT.visitorPoint, reachPx: BALANCE.squarePromptReachPx.visitor },
 ];
 
 describe('square v5 (the live contract) walks', () => {
@@ -100,7 +107,7 @@ describe('square v5 (the live contract) walks', () => {
                 `station '${station.key}' at (${station.x},${station.y}) is walled off: ` +
                     `the nearest a player can stand is ${closest.toFixed(0)}px, and the prompt needs ${STATION_RADIUS}px`,
             ).toBeGreaterThan(0);
-            expect(closest, station.key).toBeLessThan(STATION_RADIUS);
+            expect(closest, station.key).toBeLessThan(walkUpReach(station, STATION_RADIUS));
         },
     );
 

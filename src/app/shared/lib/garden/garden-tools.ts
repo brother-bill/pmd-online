@@ -1,7 +1,6 @@
 import { BALANCE } from '../../config/balance.config';
 import {
     FLOWER_SPECIES_DEFS,
-    FLOWER_STAGE_LADDER,
     LUCKY_CLOVER_ITEM_ID,
     WEEDS_CLOVER_FURNITURE_ID,
     WEED_FIBER_ITEM_ID,
@@ -18,6 +17,7 @@ import type { Cell, PlacedItem, PlacementReason, RoomLayout } from '../home-layo
 import type { GardenSeedBag } from '../../types/records/garden';
 import { asCrop, asFlower } from './garden';
 import type { FlowerState } from './garden';
+import { anchoredPlantedAt, compostBoostMs, growMsFor, isGrowingStage, settleGrowthFields, withBoost } from './garden-growth';
 
 /**
  * Garden v2: the things a player DOES to a flower besides watering it (doc
@@ -37,9 +37,9 @@ import type { FlowerState } from './garden';
  * later or for gifting.
  *
  * **Without a Shovel, the only thing to do with a flower is pick it**: a
- * bloom becomes a `bloom_<colour>` item and the plant drops back to a bud
- * (`BALANCE.gardenV2.pickRegrowStage`), a stem that opens again after one
- * watered day. Picking never removes the plant, so a decoration is never
+ * bloom becomes a `bloom_<colour>` item and the plant drops back to the start
+ * of a bud (`BALANCE.gardenV2.pickRegrowStage`), a stem that opens again
+ * after the last third of its growing time (#4607). Picking never removes the plant, so a decoration is never
  * destroyed by a key press. Removing a plant entirely is still the editor's
  * Store, which returns the bed as a fresh shop bed (its genes are lost — the
  * Shovel is how you keep them).
@@ -141,17 +141,23 @@ export type PickResult =
 
 /**
  * Pick a bloom: the bloom becomes `bloom_<colour>`, and the plant stays as a
- * stem at `pickRegrowStage`. Only an open, healthy bloom can be picked; a
+ * stem at the START of `pickRegrowStage` (#4607): `plantedAt` re-anchored at
+ * `nowMs` so growth stands on that rung's threshold, and the boost spent, so
+ * it opens again after the last third of its growing time. With no trusted
+ * instant (`nowMs` null) the anchor is dropped and the first trusted settle
+ * sets it, on the same rung. Only an open, healthy bloom can be picked; a
  * wilted one has nothing left worth a vase. The water stamp is kept (it drank
- * today, and that is still true), so a picked bloom watered today is a bloom
- * again tomorrow morning.
+ * today, and that is still true).
  */
-export function pickBloom(room: RoomLayout, instanceId: string): PickResult {
+export function pickBloom(room: RoomLayout, instanceId: string, nowMs: number | null = null): PickResult {
     const index = room.placed.findIndex(item => item.instanceId === instanceId);
     const flower = index >= 0 ? asFlower(room.placed[index]) : undefined;
     if (!flower) return { ok: false, reason: 'not-a-flower' };
     if (flower.state.stage !== 'bloom') return { ok: false, reason: 'not-in-bloom' };
-    const state: FlowerState = { ...flower.state, stage: BALANCE.gardenV2.pickRegrowStage };
+    const stage = BALANCE.gardenV2.pickRegrowStage;
+    const { plantedAt: _was, boostMs: _spent, ...kept } = flower.state;
+    const state: FlowerState = { ...kept, stage };
+    if (nowMs !== null) state.plantedAt = anchoredPlantedAt(stage, nowMs, growMsFor(flower.item.furnitureId));
     const placed = room.placed.map((item, at) => (at === index ? { ...item, state } : item));
     return { ok: true, room: { ...room, placed }, itemId: bloomItemId(flower.colour) };
 }
@@ -163,21 +169,25 @@ export type CompostResult =
     | { ok: false; reason: 'not-a-flower' | 'nothing-to-speed' };
 
 /**
- * Compost a seed, sprout or bud: it climbs `compostStages` rungs now, never
- * past bloom. A bloom has nowhere to climb and a wilt needs WATER, not food,
- * so both refuse. One a flower a day is the service's rule (the tend mark).
- * Compost does not water: a composted seed still wants its drink tonight.
+ * Compost a seed, sprout or bud (#4607): `compostBoostHours` of growth taken
+ * off at `nowMs`, within the boost's bound, and the bed settled there, so a
+ * bud that close to opening opens now. A bloom has nowhere to grow and a wilt
+ * needs WATER, not food, so both refuse; so does a bed that cannot take the
+ * boost (no trusted instant, `nowMs` null, or no `plantedAt` yet, which only
+ * an untrusted clock leaves). One a flower a day is the service's rule (the
+ * tend mark). Compost does not water: the bed still drinks on its own day.
  */
-export function compostFlower(room: RoomLayout, instanceId: string): CompostResult {
+export function compostFlower(room: RoomLayout, instanceId: string, nowMs: number | null = null): CompostResult {
     const index = room.placed.findIndex(item => item.instanceId === instanceId);
     const flower = index >= 0 ? asFlower(room.placed[index]) : undefined;
     if (!flower) return { ok: false, reason: 'not-a-flower' };
-    const rung = FLOWER_STAGE_LADDER.indexOf(flower.state.stage);
-    const top = FLOWER_STAGE_LADDER.length - 1;
-    if (rung < 0 || rung >= top) return { ok: false, reason: 'nothing-to-speed' };
-    const stage = FLOWER_STAGE_LADDER[Math.min(top, rung + BALANCE.gardenV2.compostStages)];
-    const placed = room.placed.map((item, at) => (at === index ? { ...item, state: { ...flower.state, stage } } : item));
-    return { ok: true, room: { ...room, placed }, stage };
+    if (!isGrowingStage(flower.state.stage) || nowMs === null) return { ok: false, reason: 'nothing-to-speed' };
+    const growMs = growMsFor(flower.item.furnitureId);
+    const boosted = withBoost(flower.state, compostBoostMs(), nowMs, growMs);
+    if (boosted === flower.state) return { ok: false, reason: 'nothing-to-speed' };
+    const state = settleGrowthFields(boosted, nowMs, growMs);
+    const placed = room.placed.map((item, at) => (at === index ? { ...item, state } : item));
+    return { ok: true, room: { ...room, placed }, stage: state.stage };
 }
 
 // ─── weeds ───
@@ -232,10 +242,20 @@ export function bagSeedling(room: RoomLayout, instanceId: string): BagSeedlingRe
 
 /**
  * A seed bag planted: a placement of the species' seed row at `cell`, an
- * unwatered seed born on `dayKey`. The caller validates the cell (the
- * editor's rule) and mints the instance id.
+ * unwatered seed (a mound) born on `dayKey` and planted at `plantedAtMs`
+ * (#4607; undefined on an untrusted clock, and then its first trusted settle
+ * plants it). The caller validates the cell (the editor's rule) and mints
+ * the instance id.
  */
-export function seedBagPlacement(bag: GardenSeedBag, cell: Cell, dayKey: string, instanceId: string): PlacedItem {
+export function seedBagPlacement(
+    bag: GardenSeedBag,
+    cell: Cell,
+    dayKey: string,
+    instanceId: string,
+    plantedAtMs?: number,
+): PlacedItem {
+    const state: FlowerState = { genes: bag.genes, stage: 'seed', birthDay: dayKey };
+    if (plantedAtMs !== undefined && Number.isFinite(plantedAtMs)) state.plantedAt = Math.max(0, Math.round(plantedAtMs));
     return {
         instanceId,
         furnitureId: FLOWER_SPECIES_DEFS[bag.species].seedRow,
@@ -243,7 +263,7 @@ export function seedBagPlacement(bag: GardenSeedBag, cell: Cell, dayKey: string,
         y: cell.y,
         rot: 0,
         layer: 'floor',
-        state: { genes: bag.genes, stage: 'seed', birthDay: dayKey },
+        state,
     };
 }
 

@@ -10,9 +10,8 @@ import type { TiledMapJson } from '../../../../core/scenes/district-kit/district
 import { arrivalPoint } from '../../../../core/scenes/district-kit/district-descriptor';
 import { mapReach } from '../../../../../testing/station-reach';
 import { friendAreaDescriptor, zoneDescriptor, zoneMusic, ZONE_ZOOM } from '../../../../core/scenes/district-kit/zone-descriptor';
-import { outdoorFitZoom } from '../../../../core/scenes/district-kit/district-letterbox';
+import { mapCoversView, outdoorFitZoom } from '../../../../core/scenes/district-kit/district-letterbox';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { HOME_ZONES } from '../../../../shared/config/terrain-registry';
 import { FRIEND_AREA_SCREENS, screenGame } from '../../../../../testing/friend-area-screens';
 import { zoneContent } from './zone-content';
 
@@ -49,7 +48,7 @@ describe('zone scene descriptor', () => {
         });
     });
 
-    it('a Friend Area visit puts painting px on whole device px; the plot\'s home grounds do not ask', () => {
+    it('a Friend Area visit puts painting px on whole device px; a bare zone descriptor does not ask', () => {
         const visit = friendAreaDescriptor(row, false);
         expect(visit).toMatchObject({ key: Scenes.Zone, zoom: 4, wholeDevicePixelZoom: true });
         expect(visit.exits['square'].to).toBe(Scenes.HubWorld);
@@ -58,20 +57,21 @@ describe('zone scene descriptor', () => {
         expect(camp.wholeDevicePixelZoom).toBe(true);
         expect(camp.exits['square']).toEqual({ to: Scenes.Plot, spawnOnArrival: 'camp' });
         expect(zoneDescriptor(row).wholeDevicePixelZoom).toBeUndefined();
-        for (const home of HOME_ZONES) expect(home.descriptor.wholeDevicePixelZoom, home.id).toBeUndefined();
     });
 
     /**
-     * The rule (#4613 item 1), per screen, for the commonest 480×312 painting:
-     * the largest whole zoom in [3, 4] whose device px per painting px is
-     * whole, else the letterbox fit — while the same painting as a home
-     * ground on the plot keeps the letterbox fit everywhere.
+     * The rule, per screen, for the commonest 480×312 painting: never short of
+     * the view (operator 2026-11-22), then the largest whole device-px zoom
+     * in [3, 4] among the covering ones (#4613 item 1), else 4 or the covering
+     * zoom — while the same painting as a home ground on the plot keeps the
+     * letterbox fit (capped at +25%, centred over the backdrop) everywhere.
      */
     it.each([
         { screen: '1920×1080 DPR 1', zone: 4, plot: 4 },
-        { screen: '2560×1440 DPR 1', zone: 3, plot: 4 },
+        { screen: '2560×1440 DPR 1', zone: 4, plot: 4 },
         { screen: '1366×768 DPR 1', zone: 4, plot: 4 },
-        { screen: '390×844 DPR 3 portrait', zone: 4, plot: 5 },
+        { screen: '1280×720 DPR 1', zone: 4, plot: 4 },
+        { screen: '390×844 DPR 3 portrait', zone: 5, plot: 5 },
         { screen: '844×390 DPR 3 landscape', zone: 5, plot: 5 },
     ])('$screen: a Friend Area at zoom $zone, the plot at $plot', ({ screen, zone, plot }) => {
         const { view, renderScale } = screenGame(FRIEND_AREA_SCREENS.find(s => s.name === screen)!);
@@ -79,6 +79,7 @@ describe('zone scene descriptor', () => {
         expect(outdoorFitZoom(friendAreaDescriptor(row, true), view, painting, renderScale)).toBe(zone);
         expect(outdoorFitZoom(zoneDescriptor(row, { key: Scenes.Plot }), view, painting, renderScale)).toBe(plot);
         expect(zone).toBeGreaterThanOrEqual(BALANCE.zoneZoomFloor);
+        expect(mapCoversView(view, painting, zone)).toBe(true);
     });
 
     it('selects a Friend Area theme by landscape tag', () => {

@@ -22,193 +22,7 @@ describe('PlotScene consumes only this visit mounted supports', () => {
     });
 });
 
-// ─── native home admission (Safari today) ───
-import { Subject } from 'rxjs';
-import SAFARI from '../../../../../public/maps/zone-safari.json';
-import { mountDistrictMap, type MountedDistrictMap } from '../../../core/scenes/district-kit/district-descriptor';
-import type { TiledMapJson } from '../../../core/scenes/district-kit/district-map';
 import { terrainFor, type TerrainId } from '../../../shared/config/terrain-registry';
-import { Scenes } from '../../../shared/enums/scenes';
-
-/** Just enough of a scene for `mountDistrictMap` to draw and collide a painting. */
-function mountScene(painting?: { w: number; h: number }) {
-    const shape = () => {
-        const object = { setOrigin: () => object, setDepth: () => object, body: { setCircle: () => {} } };
-        return object;
-    };
-    return {
-        add: { image: shape, rectangle: shape, circle: shape },
-        physics: {
-            add: { staticGroup: () => ({ add: () => {} }), existing: () => {} },
-            world: { setBounds: () => {} },
-        },
-        textures: {
-            exists: () => painting !== undefined,
-            get: () => ({ get: () => ({ realWidth: painting?.w ?? 32, realHeight: painting?.h ?? 32 }) }),
-        },
-    };
-}
-
-function admission(opts: { terrain?: TerrainId; from?: string; painting?: { w: number; h: number } | null } = {}) {
-    const terrain = terrainFor(opts.terrain ?? 'safari');
-    const painting = opts.painting === null ? undefined : (opts.painting ?? { w: 480, h: 336 });
-    const fixture = mountScene(painting);
-    const mounted = mountDistrictMap(fixture as never, terrain.descriptor, SAFARI as unknown as TiledMapJson, { from: opts.from ?? 'hub' });
-    const scene = Object.create(PlotScene.prototype) as PlotScene;
-    Object.assign(scene, { terrain, descriptor: terrain.descriptor, roomScene: false, arrivedFrom: opts.from ?? 'hub', textures: fixture.textures });
-    const allowed = (map: MountedDistrictMap = mounted): boolean =>
-        Reflect.get(PlotScene.prototype, 'districtMapReady').call(scene, map);
-    return { scene, mounted, data: mounted.data, allowed };
-}
-
-describe('a native home is admitted only when it can be stood on as painted', () => {
-    it('admits Safari’s real map, from the square and back from the room', () => {
-        const f = admission();
-        expect(f.mounted.spawn).toEqual({ x: 440, y: 260 });
-        expect(f.allowed()).toBe(true);
-        expect(admission({ from: 'room' }).allowed()).toBe(true);
-    });
-
-    it('refuses a missing painting', () => {
-        expect(admission({ painting: null }).allowed()).toBe(false);
-    });
-
-    it('refuses a painting that is not the map’s exact size', () => {
-        expect(admission({ painting: { w: 479, h: 336 } }).allowed()).toBe(false);
-        expect(admission({ painting: { w: 480, h: 337 } }).allowed()).toBe(false);
-        expect(admission({ painting: { w: 960, h: 672 } }).allowed()).toBe(false);
-    });
-
-    it('refuses partially mounted supports, and admits every one of them mounted', () => {
-        const f = admission();
-        const surfaces = [
-            { x: 24, y: 24, w: 24, h: 24, style: 'wood-deck' as const, sheet: GROUND_TIMBER.sheet },
-            { x: 48, y: 24, w: 24, h: 24, style: 'wood-deck' as const, sheet: GROUND_TIMBER.sheet },
-        ];
-        f.data.groundSurfaces = surfaces;
-        f.data.activeGroundSurfaces = surfaces.slice(0, 1);
-        expect(f.allowed()).toBe(false);
-        f.data.activeGroundSurfaces = [surfaces[0], { ...surfaces[1], x: 72 }];
-        expect(f.allowed()).toBe(false);
-        f.data.activeGroundSurfaces = [];
-        expect(f.allowed()).toBe(false);
-        f.data.activeGroundSurfaces = [...surfaces].reverse();
-        expect(f.allowed()).toBe(true);
-    });
-
-    it('refuses a spawn whose real feet box a collider overlaps', () => {
-        const f = admission();
-        const clear = f.data.colliders;
-        // The 16px feet box hangs BELOW the sprite's point: (432..448, 260..276).
-        f.data.colliders = [...clear, { kind: 'circle', cx: 440, cy: 274, r: 1 }];
-        expect(f.allowed()).toBe(false);
-        f.data.colliders = [...clear, { kind: 'rect', x: 446, y: 250, w: 8, h: 12 }];
-        expect(f.allowed()).toBe(false);
-        // Above the feet is the sprite's head, which nothing collides with.
-        f.data.colliders = [...clear, { kind: 'circle', cx: 440, cy: 257, r: 2 }];
-        expect(f.allowed()).toBe(true);
-    });
-
-    it('refuses an arrival whose feet leave the map', () => {
-        const f = admission();
-        expect(f.allowed({ ...f.mounted, spawn: { x: 4, y: 100 } })).toBe(false);
-        expect(f.allowed({ ...f.mounted, spawn: { x: 100, y: 330 } })).toBe(false);
-    });
-
-    it('checks the porch below the door on a return from the room, not the spawn', () => {
-        const f = admission({ from: 'room' });
-        const door = f.data.anchors.get('house')!;
-        f.data.colliders = [{ kind: 'rect', x: door.x - 2, y: door.y + 16 + 4, w: 4, h: 4 }];
-        expect(f.allowed()).toBe(false);
-        Object.assign(f.scene, { arrivedFrom: 'hub' });
-        expect(f.allowed()).toBe(true);
-    });
-
-    it('keeps camps and the room on the base policy, however broken the mount', () => {
-        const camp = admission({ terrain: 'forest', painting: null });
-        camp.data.colliders = [{ kind: 'rect', x: 0, y: 0, w: 480, h: 336 }];
-        expect(camp.allowed()).toBe(true);
-        const room = admission({ painting: null });
-        Object.assign(room.scene, { roomScene: true });
-        expect(room.allowed()).toBe(true);
-    });
-});
-
-describe('the unavailable notice belongs to the visit that opened it', () => {
-    function notice(opts: { terrain?: TerrainId; roomScene?: boolean; stale?: boolean } = {}) {
-        const closed = new Subject<undefined>();
-        const ref = { closed, close: vi.fn(() => { closed.next(undefined); closed.complete(); }) };
-        const open = vi.fn(() => ref);
-        const transitionToKey = vi.fn();
-        const scene = Object.create(PlotScene.prototype) as PlotScene;
-        Object.assign(scene, {
-            terrain: terrainFor(opts.terrain ?? 'safari'),
-            roomScene: opts.roomScene ?? false,
-            dialogService: { open },
-            trans: { instant: (key: string) => key },
-            transitionToKey,
-            stagingGeneration: 0,
-            visits: { operation: () => 0 },
-            sheetLoader: { initFromCache: vi.fn() },
-            cache: { json: { get: () => undefined } },
-        });
-        let current = !opts.stale;
-        const pending: Promise<void> = Reflect.get(PlotScene.prototype, 'onDistrictUnavailable').call(scene, () => current);
-        return { scene, ref, open, transitionToKey, pending, retire: () => { current = false; } };
-    }
-
-    it('says so, and sends a still-current visit back to the square', async () => {
-        const f = notice();
-        expect(f.open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-            data: { lines: ['story.home.terrain.unavailable'] },
-            disableClose: true,
-        }));
-        expect(f.transitionToKey).not.toHaveBeenCalled();
-        f.ref.close();
-        await f.pending;
-        expect(f.transitionToKey).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, { from: 'plot' });
-    });
-
-    it('is closed by the next visit’s reset, which it cannot then move', async () => {
-        const f = notice();
-        f.retire();
-        Reflect.get(PlotScene.prototype, 'resetVisitState').call(f.scene);
-        await f.pending;
-        expect(f.ref.close).toHaveBeenCalledOnce();
-        expect(f.transitionToKey).not.toHaveBeenCalled();
-        expect(Reflect.get(f.scene, 'unavailableNotice')).toBeUndefined();
-    });
-
-    it('is closed by shutdown, which cannot then send anything to the square', async () => {
-        const f = notice();
-        f.retire();
-        // Only the notice matters here; the rest of the plot's teardown has
-        // nothing to tear down on this bare scene and is allowed to throw.
-        try {
-            Reflect.get(PlotScene.prototype, 'onShutdown').call(f.scene);
-        } catch { /* see above */ }
-        await f.pending;
-        expect(f.ref.close).toHaveBeenCalledOnce();
-        expect(f.transitionToKey).not.toHaveBeenCalled();
-    });
-
-    it('a late close from a retired visit moves nobody', async () => {
-        const f = notice();
-        f.retire();
-        f.ref.close();
-        await f.pending;
-        expect(f.transitionToKey).not.toHaveBeenCalled();
-    });
-
-    it('opens nothing for a camp, the room, or a visit already gone', async () => {
-        for (const opts of [{ terrain: 'forest' as const }, { roomScene: true }, { stale: true }]) {
-            const f = notice(opts);
-            await f.pending;
-            expect(f.open).not.toHaveBeenCalled();
-            expect(f.transitionToKey).not.toHaveBeenCalled();
-        }
-    });
-});
 
 
 import { signal } from '@angular/core';
@@ -347,8 +161,10 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
             stagingOwner: 1,
             cameras: { main: { once: cameraOnce } },
             crashReports: { reportRejection },
+            // The arrival's last step (#4607); its own spec is plot-garden-verbs'.
+            plantingGuide: { maybeShow: vi.fn(async () => false) },
             loadShadowArt: vi.fn(async () => undefined),
-            loadGlintArt: vi.fn(async () => undefined),
+            loadSparkleArt: vi.fn(async () => undefined),
             rollGardenDay: vi.fn(async () => undefined),
             seedCampFlowers: vi.fn(async () => undefined),
             refreshYard: vi.fn(async () => undefined),
@@ -462,10 +278,10 @@ describe('the outdoor plot and the camp 3D view', () => {
         expect(typeof source.facts).toBe('function');
         expect(typeof source.frame).toBe('function');
 
-        const sacredField = campFixture({ terrain: 'sacred-field' });
-        sacredField.attach();
-        expect(sacredField.camp3dWalk.pilots).toHaveBeenCalledWith('sacred-field');
-        expect(sacredField.camp3dWalk.attachSource).not.toHaveBeenCalled();
+        const offPilot = campFixture({ terrain: 'canyon', pilot: ['forest'] });
+        offPilot.attach();
+        expect(offPilot.camp3dWalk.pilots).toHaveBeenCalledWith('canyon');
+        expect(offPilot.camp3dWalk.attachSource).not.toHaveBeenCalled();
 
         const room = campFixture({ roomScene: true });
         room.attach();
@@ -551,7 +367,7 @@ describe('the outdoor plot and the camp 3D view', () => {
          * a ground that walks straight to wherever it is asked (`route`), and
          * a leader seated `ago` ms back (null: standing), past the grace window by default.
          */
-        function tapFixture(opts: { seatedAgo?: number | null; visitor?: boolean; houseOpen?: boolean; roomScene?: boolean; uiCaptured?: boolean } = {}) {
+        function tapFixture(opts: { seatedAgo?: number | null; visitor?: boolean; houseOpen?: boolean; roomScene?: boolean; uiCaptured?: boolean; rooms?: readonly { id: string; w: number; h: number; placed: unknown[] }[]; shown?: { id: string; w: number; h: number; placed: unknown[] } } = {}) {
             const f = campFixture({ roomScene: opts.roomScene });
             const ago = opts.seatedAgo === undefined ? null : opts.seatedAgo;
             const sprite = { x: 100, y: 100 };
@@ -569,10 +385,10 @@ describe('the outdoor plot and the camp 3D view', () => {
                 player,
                 standUp,
                 sitting: ago === null ? undefined : { x: 0, y: 0, depth: 0, shadowDepth: 0, visible: true, at: Date.now() - ago },
-                visits: { readOnly: () => opts.visitor ?? false, operation: () => 0 },
+                visits: { readOnly: () => opts.visitor ?? false, operation: () => 0, snapshot: () => null },
                 interiorOpen: opts.houseOpen ?? false,
                 houseSet: opts.houseOpen ? {} : undefined,
-                viewRoom: () => room,
+                viewRoom: () => opts.shown ?? room,
                 lotView: () => null,
                 houseOrigin: { x: 0, y: 0 },
                 yardOrigin: YARD_ORIGIN,
@@ -580,7 +396,7 @@ describe('the outdoor plot and the camp 3D view', () => {
                 yardRoom: () => yard,
                 visitCursor: { x: 1, y: 1 },
                 isUiCaptured: () => opts.uiCaptured ?? false,
-                editor: { open: () => false },
+                editor: { open: () => false, rooms: () => opts.rooms ?? [room] },
                 stageGround: () => ({ route }),
                 clickTargetAt,
                 onClickWalkEnd,
@@ -711,6 +527,36 @@ describe('the outdoor plot and the camp 3D view', () => {
             expect(f.walk().destination).toEqual({ x: 3.5 * CELL, y: 5.5 * CELL });
             f.arriveAt({ x: 3.5 * CELL, y: 5.5 * CELL });
             expect(f.interact).toHaveBeenCalledOnce();
+        });
+
+        it('in the main room of a house with a back room, a tap on the back-wall door walks to its step and goes through it (owner playtest 2026-11-21)', () => {
+            const main = { id: 'main', w: 12, h: 8, placed: [] };
+            const back = { id: 'ext', w: 8, h: 6, placed: [] };
+            for (const cell of [{ x: 9, y: 0 }, { x: 9, y: 1 }]) {
+                const f = tapFixture({ houseOpen: true, roomScene: true, rooms: [main, back], shown: main });
+                const through = vi.fn(async () => undefined);
+                Object.assign(f.scene, { walkThroughInnerDoor: through, cursorCell: () => ({ x: 9, y: 1 }) });
+                roomSource(f).tap?.({ cell, point: { x: cell.x + 0.5, y: cell.y + 0.5 }, piece: null });
+                // To the step's middle, never into the wall.
+                expect(f.walk().destination).toEqual({ x: 9.5 * CELL, y: 1.5 * CELL });
+                expect(f.walk().targetKey).toBe('room-inner-door');
+                f.arriveAt({ x: 9.5 * CELL, y: 1.5 * CELL });
+                expect(through).toHaveBeenCalledOnce();
+                expect(f.interact).not.toHaveBeenCalled();
+            }
+        });
+
+        it('in the back room, a tap on its own door walks there and goes back through to the main room, never outside', () => {
+            const main = { id: 'main', w: 12, h: 8, placed: [] };
+            const back = { id: 'ext', w: 8, h: 6, placed: [] };
+            const f = tapFixture({ houseOpen: true, roomScene: true, rooms: [main, back], shown: back });
+            const through = vi.fn(async () => undefined);
+            Object.assign(f.scene, { walkThroughInnerDoor: through, cursorCell: () => ({ x: 3, y: 5 }) });
+            roomSource(f).tap?.({ cell: { x: 3, y: 5 }, point: { x: 3.5, y: 5.5 }, piece: null });
+            expect(f.walk().targetKey).toBe('room-inner-door');
+            f.arriveAt({ x: 3.5 * CELL, y: 5.5 * CELL });
+            expect(through).toHaveBeenCalledOnce();
+            expect(f.interact).not.toHaveBeenCalled();
         });
 
         it("in a room, a tap on a piece walks up to it and uses it, an owner's or a visitor's (a visitor may sit)", () => {
@@ -853,13 +699,13 @@ describe('the outdoor plot and the camp 3D view', () => {
         function yardCampFixture(opts: { pilot?: readonly TerrainId[]; facts?: unknown } = {}) {
             const f = campFixture({ roomScene: true, pilot: opts.pilot });
             const detachYard = vi.fn();
-            const home3d = { attachYardCamp: vi.fn((_source: unknown) => detachYard) };
+            const home3d = { attachYardCamp: vi.fn((_source: unknown) => detachYard), isOpen: () => false };
             const yard = { id: 'yard', w: 5, h: 5, placed: [] };
             const state = { open: true, room: yard as { id: string; w: number; h: number; placed: unknown[] } | undefined, plotMode: false };
             const facts = 'facts' in opts ? opts.facts : { terrainId: 'forest', yard };
             Object.assign(f.scene, {
                 home3d,
-                editor: { open: () => state.open, room: () => state.room, plotMode: () => state.plotMode, tier: () => 1 },
+                editor: { open: () => state.open, room: () => state.room, plotMode: () => state.plotMode, tier: () => 1, forgetWhenClosed: vi.fn() },
                 visits: { readOnly: () => false },
                 viewTerrain: () => terrainFor('forest'),
                 lotView: () => null,
@@ -1122,7 +968,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             cameras: { main: { once: vi.fn() } },
             crashReports: { reportRejection: vi.fn(() => vi.fn()) },
             loadShadowArt: vi.fn(async () => undefined),
-            loadGlintArt: vi.fn(async () => undefined),
+            loadSparkleArt: vi.fn(async () => undefined),
             rollGardenDay: vi.fn(async () => undefined),
             seedCampFlowers: vi.fn(async () => undefined),
             refreshYard: vi.fn(async () => undefined),
@@ -1427,6 +1273,7 @@ import { getHouse } from '../../../shared/config/home/house-registry';
 import { yardOrigin } from './base-ground';
 import { houseColliderBoxes, plotPropColliders, yardPieceBox, type PlotHouse } from './plot-prop-colliders';
 import { houseModelSetbackWorld } from '../lib/house-model-footprint';
+import { exteriorSize } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 describe('the outdoor plot stands its props up as solid on a pilot camp', () => {
@@ -1460,7 +1307,8 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
                 }),
             },
         };
-        const room: RoomLayout = { id: 'exterior', w: 5, h: 5, placed: opts.placed ?? [] };
+        // The tier-1 default, the size `yardOrigin(door, 1)` below centres on the door.
+        const room: RoomLayout = { id: 'exterior', ...exteriorSize(1), placed: opts.placed ?? [] };
         const house = getHouse('house')!;
         const scene = Object.create(PlotScene.prototype) as PlotScene;
         Object.assign(scene, {
@@ -1514,7 +1362,8 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
     });
 
     it('is exactly what the pure module answers for the same camp', () => {
-        const f = propFixture({ placed: [crate(0, 4), crate(2, 2), crate(2, 3)] });
+        // The 7×7 yard's door cell is (3,3) and its porch (3,4).
+        const f = propFixture({ placed: [crate(0, 4), crate(3, 3), crate(3, 4)] });
         f.refresh();
         const map = Reflect.get(f.scene, 'map') as { colliders: never; widthPx: number; heightPx: number; anchors: Map<string, { x: number; y: number }> };
         const expected = plotPropColliders({
@@ -1528,7 +1377,7 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
             exit: (Reflect.get(f.scene, 'exitRects') as Map<string, never>).get('hub'),
         });
         // The doorway and porch crates yield; the corner one stands.
-        expect(expected.skipped).toEqual(['crate-2-2', 'crate-2-3']);
+        expect(expected.skipped).toEqual(['crate-3-3', 'crate-3-4']);
         expect(near(f.groups[0].boxes)).toEqual(near(expected.colliders.map(({ x, y, w, h }) => ({ x, y, w, h }))));
     });
 
@@ -1571,8 +1420,8 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
         expect(f.groups[0].boxes).toHaveLength(1);
     });
 
-    it('nothing on a camp off the pilot, nor in the room', () => {
-        for (const f of [propFixture({ terrain: 'sacred-field', placed: [crate(0, 4)] }), propFixture({ roomScene: true, placed: [crate(0, 4)] })]) {
+    it('nothing in the room', () => {
+        for (const f of [propFixture({ roomScene: true, placed: [crate(0, 4)] })]) {
             f.refresh();
             expect(f.groups).toEqual([]);
             expect(f.physics.add.collider).not.toHaveBeenCalled();

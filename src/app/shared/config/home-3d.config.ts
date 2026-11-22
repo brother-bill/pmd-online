@@ -53,7 +53,8 @@ export const HOME_3D = {
      * The cursor (WCAG 2.4.11, 1.4.11): a floor outline 2 CSS px wide in
      * white, inside a 2 px black band, so it holds against a light floor
      * and a dark one alike — and a refused cell crosses it out, so the
-     * verdict is never colour alone. `ghostOpacity` is the held piece's card.
+     * verdict is never colour alone. `ghostOpacity` is the held piece's
+     * see-through (its model, or its card where the view has no model).
      *
      * With a piece in hand the outline is FILLED, as the 2D editor's is
      * (`plot.scene.ts`, the same two colours): solid green where it fits, red
@@ -351,6 +352,29 @@ export const HOME_3D = {
             lantern: { size: 0.06, h: 0.07, glass: 0x5a4a32, glow: 0xffc070 },
             spill: { w: 2, d: 1.6, dayColour: 0xfff0c8, dayAlpha: 0.2, nightColour: 0xffb860, nightAlpha: 0.34 },
         },
+        /**
+         * The door to the back room (owner playtest 2026-11-21), in the back
+         * wall over its wall cell (`backRoomDoor`): the front doorway's
+         * family, its `jamb`s and `lintel` in the beam's wood standing
+         * `depth` proud of the wall, a closed leaf `w` × `h` in the lip's
+         * wood with two darker `panel`s inset `panelInset`, a brass `knob`,
+         * and a `sill` in the threshold's wood on the floor in front. It
+         * stands on the wall, never in the floor: the step in front of it is
+         * a floor cell the walker keeps.
+         */
+        backDoor: {
+            w: 0.38,
+            h: 0.74,
+            jamb: 0.05,
+            lintel: 0.06,
+            depth: 0.05,
+            leafDepth: 0.03,
+            leafColour: 0x9a6a40,
+            panelColour: 0x7a4a2a,
+            panelInset: 0.05,
+            knob: { size: 0.035, colour: 0xd8a848 },
+            sill: { h: 0.015, d: 0.07, colour: 0xb07a48 },
+        },
     },
     /**
      * The chunk's budget: three, the shared lib and this view. 157 KB since
@@ -366,7 +390,11 @@ export const HOME_3D = {
      * left 47 B under 159. 164 KB since the hover outline (2026-11-20,
      * `ObjectOutline`: a hull and a cut-out ring shader, ~2.9 KB gzip of
      * its own): 166,512 B after, the walk-up target and the in-place model
-     * fade with it.
+     * fade with it. 165 KB since the piece in hand stands as its model
+     * (owner playtest 2026-11-21, `Home3dGhostModel`): 167,925 B before,
+     * 11 B under 164, and 168,656 B after. 166 KB since the back room's
+     * door in the main room's back wall (owner playtest 2026-11-21,
+     * `addBackDoor`): 169,047 B after, 87 B over 165.
      */
-    maxGzipBytes: 164 * 1024,
+    maxGzipBytes: 166 * 1024,
 } as const;

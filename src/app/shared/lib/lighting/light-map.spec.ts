@@ -10,6 +10,9 @@ import {
     lightMapKey,
     lightMapRedrawDue,
     lightMapStructure,
+    nightGlowPresence,
+    nightLightPresence,
+    presentLights,
     quantiseLevel,
     rgbOf,
 } from './light-map';
@@ -152,6 +155,12 @@ describe('redraws', () => {
         expect(lightMapKey(night.tint, [{ level: 1, radius: 54.5 }])).not.toBe(a);
     });
 
+    it('a light carried somewhere new redraws; one that stays on its pixel does not', () => {
+        const a = lightMapKey(night.tint, [{ level: 1, radius: 76, x: 476, y: 340 }]);
+        expect(lightMapKey(night.tint, [{ level: 1, radius: 76, x: 476.2, y: 340 }])).toBe(a);
+        expect(lightMapKey(night.tint, [{ level: 1, radius: 76, x: 480, y: 340 }])).not.toBe(a);
+    });
+
     it('the level grid is fine enough for a ±4% flame to move smoothly (dozens of steps, not four)', () => {
         const amount = BALANCE.lampLights.flickerAmount;
         expect((2 * amount) / BALANCE.lightMap.levelStep).toBeGreaterThan(16);
@@ -179,5 +188,50 @@ describe('redraws', () => {
         // the second lamp lights, or dusk moves the ambient: at once
         expect(lightMapRedrawDue(last, state([1, 0.1]), 1001)).toBe(true);
         expect(lightMapRedrawDue(last, state([1, 0], 0x808080), 1001)).toBe(true);
+    });
+});
+
+describe('presence: the lights come in with the dark and go with it (owner playtest 2026-11-22)', () => {
+    const { fromDusk, toDusk, glowFloor } = BALANCE.lightMap.presence;
+
+    it('lets nothing through by day, everything by night, and rises without a step between', () => {
+        expect(nightLightPresence(0)).toBe(0);
+        expect(nightLightPresence(fromDusk)).toBe(0);
+        expect(nightLightPresence(toDusk)).toBe(1);
+        expect(nightLightPresence(1)).toBe(1);
+        expect(nightLightPresence(Number.NaN)).toBe(0);
+        let last = 0;
+        for (let i = 0; i <= 200; i++) {
+            const next = nightLightPresence(i / 200);
+            expect(next).toBeGreaterThanOrEqual(last);
+            // A smooth rise: no hundredth of the dusk moves it by a tenth.
+            expect(next - last).toBeLessThan(0.1);
+            last = next;
+        }
+    });
+
+    it('holds a lamp that catches early to a faint pool: the first lamps light at under a third of their pool', () => {
+        expect(nightLightPresence(BALANCE.lampLights.onDusk.from)).toBeLessThan(1 / 3);
+        // ...and every lamp is lit before the pools are whole.
+        expect(BALANCE.lampLights.onDusk.to).toBeLessThan(toDusk);
+    });
+
+    it('shows a flame at its floor or more in any twilight', () => {
+        expect(nightGlowPresence(0)).toBe(glowFloor);
+        expect(nightGlowPresence(1)).toBe(1);
+        expect(nightGlowPresence(0.6)).toBeGreaterThan(glowFloor);
+    });
+
+    it('scales each light\'s level and nothing else', () => {
+        const [half] = presentLights([lamp], (fromDusk + toDusk) / 2);
+        expect(half).toEqual({ ...lamp, level: lamp.level * nightLightPresence((fromDusk + toDusk) / 2) });
+        expect(presentLights([lamp], 1)[0]).toEqual(lamp);
+    });
+
+    it('at night the map is what it was: a lamp\'s texel under full presence is the shipped one', () => {
+        const at = night.duskMix;
+        expect(at).toBe(1);
+        expect(lightMapAt(lamp.x, lamp.y, lightMapAmbient(night), presentLights([lamp], at)))
+            .toEqual(lightMapAt(lamp.x, lamp.y, lightMapAmbient(night), [lamp]));
     });
 });

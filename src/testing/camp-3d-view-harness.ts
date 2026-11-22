@@ -104,7 +104,7 @@ export class FakeCamp3dScene {
     readonly pieceScreenBox: Mock<(instanceId: string, width: number, height: number) => { left: number; top: number; right: number; bottom: number } | null> =
         vi.fn(() => null);
     readonly editorDrawn: Mock<() => Camp3dEditorDrawn | null> = vi.fn(() => ({
-        cursor: true, cursorCrossed: false, ghost: false, highlighted: null, seeThrough: [], scenerySeeThrough: [], houseSeeThrough: false,
+        cursor: true, cursorCrossed: false, ghost: false, ghostKind: null, highlighted: null, seeThrough: [], scenerySeeThrough: [], houseSeeThrough: false,
     }));
 
     constructor(readonly canvas: HTMLCanvasElement, readonly options: Camp3dSceneOptions, private readonly gpu = 'ANGLE (Test GPU)') {
@@ -243,8 +243,8 @@ export interface Camp3dViewRig {
     readonly reported: ReturnType<typeof vi.fn>;
     /** `Camp3dWalkService.holdFirstFrame`: what the view's first frame was held on. */
     readonly holdFirstFrame: ReturnType<typeof vi.fn>;
-    /** `Camp3dWalkService.reportCameraYaw`: the camera azimuth the view hands the walker. */
-    readonly reportCameraYaw: ReturnType<typeof vi.fn>;
+    /** `Camp3dWalkService.reportCamera`: the camera the view hands the walker after each frame, null on its way out. */
+    readonly reportCamera: ReturnType<typeof vi.fn>;
     /** `Camp3dWalkService.tap`: a tap or click on the canvas, handed to the plot (doc 77 §6, W2). */
     readonly tap: ReturnType<typeof vi.fn>;
     /** `Camp3dWalkService.face`: the held right button's ground point, handed to the plot. */
@@ -302,9 +302,9 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     const attach = vi.fn(() => detach);
     const reported = vi.fn();
     const holdFirstFrame = vi.fn();
-    // The service echoes the last reported azimuth as its `inputYaw` while the view is open.
+    // The service echoes the last reported camera's azimuth as its `inputYaw` while the view is open.
     let cameraYaw = 0;
-    const reportCameraYaw = vi.fn((az: number) => { cameraYaw = az; });
+    const reportCamera = vi.fn((camera: { azimuth: number } | null) => { cameraYaw = camera?.azimuth ?? 0; });
     const inputYaw = () => cameraYaw;
     const tap = vi.fn();
     const face = vi.fn();
@@ -348,7 +348,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: HomeEditorStore, useValue: editor },
             { provide: HomePieceToolbarService, useValue: toolbar },
             { provide: Home3dOverlayService, useValue: { sceneLot } },
-            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame, reportCameraYaw, inputYaw, tap, face } },
+            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame, reportCamera, inputYaw, tap, face } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
@@ -382,7 +382,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         lost,
         detach,
         holdFirstFrame,
-        reportCameraYaw,
+        reportCamera,
         tap,
         face,
         attach,

@@ -3083,11 +3083,6 @@
                     "2": "I tried swimming laps in the moat up north once. Turns out the town likes its moat calm.",
                     "3": "Chansey says a good team checks in at the Register before heading out. I keep meaning to."
                 },
-                "smeargle": {
-                    "1": "Every stone and every leaf in this square is a brushstroke, if you look closely enough.",
-                    "2": "I'm painting Xatu's house. It keeps staring back at me. Very distracting.",
-                    "3": "At dusk the whole square turns gold. That's the hour I live for."
-                },
                 "shroomish": {
                     "1": "It's cool and damp under these hedges. Perfect, really. Just don't step on me!",
                     "2": "The forest south of here goes on and on. Things grow in there that don't grow anywhere else.",
@@ -3148,6 +3143,11 @@
                         "no": "Best of luck."
                     },
                     "legacy": "You told somebody your name was Anthony. I heard. We're not doing that again."
+                },
+                "smeargle": {
+                    "1": "Step up! Pick a look, and I'll paint it on. Signed, Smeargle.",
+                    "2": "A new look? Hold still. You choose, I do the rest. Signed, Smeargle.",
+                    "3": "Same face, new colors. Choose what suits you. Signed, Smeargle."
                 }
             },
             "poi": {
@@ -3196,6 +3196,14 @@
                 "hint": "A well? In my square? There is no well. There is a gray patch of cobbles past the crossroads stone, down in the corner, that I have been meaning to have looked at. …I should have it looked at.",
                 "open": "The Old Well, in the corner past the crossroads stone. Water rights filed under W. The water is very cold and very deep, and it is mine. Well. The town's. Mostly mine.",
                 "notice": "NOTICE: The Old Well past the crossroads stone has been entered in the Charter. Water rights are filed with the bank, under W. Please do not wish into it. (Signed, Persian.)"
+            },
+            "studio": {
+                "prompt": "{{name}}'s Look Studio"
+            },
+            "gate": {
+                "place": "Set Out Exploring",
+                "prompt": "Set Out Exploring {{arrow}}",
+                "announce": "Set Out Exploring is here. Keep walking {{direction}} to choose a place."
             }
         },
         "daily": {
@@ -3358,17 +3366,15 @@
         "market": {
             "rateLimited": "The Post is receiving too many requests. We’re waiting before trying again; any goods shown may be out of date.",
             "title": "Trade Post",
-            "table": {
-                "caption": "Open listings at the Trade Post, sortable by goods, price and listing date."
-            },
             "search": {
                 "label": "Search",
-                "hint": "Matches a whole item or species name, not a part of one."
+                "hint": "Press Enter to search. It matches a whole item or species name, not part of one."
             },
-            "reference": "Kecleon Imports asks {{price}}P.",
             "guest": {
-                "signin": "Sign in from the main menu to trade at the Post.",
-                "hint": "Only registered goods trade here. Signing in is what lets Pelipper register anything to you."
+                "hint": "Only registered goods trade here. Signing in is what lets Pelipper register anything to you.",
+                "heading": "This counter needs an account",
+                "body": "Your vault, your stall and your parcels are kept under your account.",
+                "action": "Sign in"
             },
             "action": {
                 "buy": "Buy",
@@ -3376,36 +3382,21 @@
                 "cancel": "Take down",
                 "dismiss": "Not now",
                 "withdraw": "Withdraw",
-                "import": "Import",
                 "sell": "Sell",
                 "close": "Close"
             },
             "tabs": {
                 "market": "Market",
-                "stall": "Sell",
+                "stall": "Your stall",
                 "vault": "Vault",
-                "imports": "Imports",
+                "imports": "Kecleon Imports",
                 "parcels": "Parcels"
-            },
-            "column": {
-                "good": "Goods",
-                "seller": "Seller",
-                "price": "Price",
-                "status": "Status",
-                "listed": "Listed",
-                "action": "Action"
             },
             "status": {
                 "active": "For sale",
                 "sold": "Sold",
                 "cancelled": "Taken down",
                 "expired": "Expired"
-            },
-            "sort": {
-                "action": "Sort by {{column}}, currently {{order}}",
-                "ascending": "sorted low to high",
-                "descending": "sorted high to low",
-                "unsorted": "not sorted"
             },
             "filter": {
                 "label": "Show",
@@ -3420,59 +3411,73 @@
                 "species": "{{name}}"
             },
             "empty": {
-                "market": "No listings at the Post right now.",
-                "stall": "Your stall is empty.",
+                "market": "Nothing is listed right now. Check Kecleon Imports, or list something from Your stall.",
+                "stall": "Your stall is empty. Choose List something new to put a good from your Vault on the Market.",
                 "vault": "Your vault is empty. Nothing here to trade.",
                 "parcels": "No parcels waiting.",
-                "listable": "Nothing in your vault can be listed yet. Only goods held at the Post trade here, not your bag. Goods land in the vault when you buy from Kecleon Imports or the Market, accept a parcel, or earn Post credit from board missions, rescues and raids."
-            },
-            "page": {
-                "prev": "Previous",
-                "next": "Next",
-                "current": "Page {{page}}"
+                "listable": "Nothing in your Vault can be listed yet: only goods held at the Post trade here, not your bag. To get some, buy from Kecleon Imports or the Market, accept a parcel, or earn Post credit from board missions, rescues and raids.",
+                "filtered": "Nothing listed matches that right now. Show Everything, or clear the search.",
+                "toImports": "Go to Kecleon Imports",
+                "toStall": "Go to Your stall"
             },
             "buy": {
-                "action": "Buy {{good}} for {{price}} Poké",
+                "action": "Buy for {{price}} Poké: {{good}}",
                 "confirm": {
                     "title": "Buy from the Post?",
-                    "body": "{{good}}: {{total}}P, paid out of your vault wallet. It goes straight into your vault."
+                    "body": "Buy {{good}} from {{seller}} for {{total}} Poké from your Post wallet? That leaves {{after}} Poké in the wallet, and {{good}} lands in your Vault.",
+                    "bodyShort": "Buy {{good}} from {{seller}} for {{total}} Poké? Your Post wallet holds {{wallet}} Poké, so Pelipper will turn it down and nothing lands in your Vault.",
+                    "bodyUnknown": "Buy {{good}} from {{seller}} for {{total}} Poké from your Post wallet? The Post has not said what the wallet holds yet. If it goes through, {{good}} lands in your Vault."
                 },
                 "ok": "{{good}} is in your vault. Withdraw it whenever you like.",
-                "fail": "That listing is gone. Someone beat you to it, or the courier didn't get through."
+                "fail": "That listing is gone. Someone beat you to it, or the courier didn't get through.",
+                "button": "Buy for {{price}} Poké"
             },
             "list": {
-                "heading": "List from your vault",
                 "pick": "Choose",
                 "slots": "{{open}} of {{slots}} stall slots in use.",
                 "price": {
-                    "label": "Asking price",
-                    "hint": "A sensible ask is between {{min}}P and {{max}}P."
+                    "label": "Asking price each",
+                    "hint": "The Post accepts {{min}}P to {{max}}P each.",
+                    "less": "Lower the price",
+                    "more": "Raise the price",
+                    "valuetext": "{{value}} Poké each, from {{min}} to {{max}}",
+                    "kecleon": "Use Kecleon's price ({{price}} P)",
+                    "correct": {
+                        "invalid": "Not a whole number. The price stays {{value}}P.",
+                        "below": "The lowest ask the Post accepts is {{min}}P. Set to {{value}}P.",
+                        "above": "The highest ask the Post accepts is {{max}}P. Set to {{value}}P."
+                    }
                 },
                 "confirm": {
                     "title": "List at the Post?",
-                    "body": "Put {{good}} on the market for {{price}}P? Pelipper takes a {{fee}}P listing fee up front, sale or no sale."
+                    "body": "List {{good}} for anyone at the Market, at {{price}}P each ({{total}}P in all)? Pelipper takes a {{fee}}P listing fee from your Post wallet now, sale or no sale. If it sells you receive {{net}}P, after a {{tax}}P sale tax. The listing expires on {{expires}}; if it has not sold by then, it goes back to your Vault."
                 },
                 "ok": "{{good}} is on the market for {{price}}P.",
                 "fail": "Pelipper stamps the form REJECTED. Nothing was listed.",
                 "qty": {
-                    "label": "How many"
+                    "label": "How many",
+                    "less": "One fewer",
+                    "more": "One more",
+                    "valuetext": "{{count}} of {{max}}"
                 },
-                "listings": "Your listings"
+                "listings": "Your listings",
+                "fee": "Listing fee: {{fee}}P now, from your Post wallet. It is not refunded.",
+                "proceeds": "If it sells: {{total}}P, less a {{tax}}P sale tax. You receive {{net}}P.",
+                "feeShort": "Your Post wallet holds {{wallet}} Poké, less than the {{fee}}P fee.",
+                "button": "List for {{total}}P"
             },
             "cancel": {
                 "action": "Take down the listing for {{good}}",
                 "confirm": {
                     "title": "Take it down?",
-                    "body": "Pull {{good}} back off the market and into your vault?"
+                    "body": "Take down the listing for {{good}}? {{good}} goes back to your Vault. The {{fee}}P listing fee is not refunded."
                 },
-                "ok": "Listing taken down.",
+                "ok": "{{good}} is back in your Vault.",
                 "fail": "That listing could not be taken down."
             },
             "withdraw": {
-                "action": "Withdraw {{good}} from the vault",
                 "confirm": {
-                    "title": "Withdraw from the vault?",
-                    "body": "{{good}} comes out of the Post for good. Once it is yours, it cannot go back in."
+                    "title": "Withdraw from the vault?"
                 },
                 "ok": {
                     "item": "{{good}} is in your bag.",
@@ -3488,31 +3493,122 @@
             },
             "vault": {
                 "locked": "Committed: listed or parceled",
-                "ready": "Ready to withdraw",
-                "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours. No trading until it is settled.\""
+                "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours. No trading until it is settled.\"",
+                "empty": "Your vault is empty. Goods reach it when you buy from Kecleon Imports or the Market, accept a parcel, or take down a listing (one that expires comes back too). Board missions, rescues and raids pay Post credit into the wallet. Your bag never goes in.",
+                "wallet": {
+                    "tile": "{{amount}} P",
+                    "detail": "Post wallet",
+                    "cell": "{{amount}} Poké in your Post wallet"
+                },
+                "detail": {
+                    "wallet": "Held in your Post wallet.",
+                    "item": "{{count}} in your vault.",
+                    "pokemon": "Held in your vault.",
+                    "cap": "Up to {{max}} in one withdrawal."
+                },
+                "about": {
+                    "poke": "Poké held at the Post: what your sales paid in and what a Market buy spends. It is not carried and not banked until you withdraw it.",
+                    "pokemon": "A Pokémon held at the Post, from the Guild Register."
+                },
+                "lands": {
+                    "item": "It goes into your bag. What does not fit, Kangaskhan stores for you.",
+                    "pokemon": "It joins your team and waits in storage.",
+                    "poke": "It goes into your bank account."
+                },
+                "withdraw": {
+                    "aria": "Withdraw {{good}}",
+                    "item": {
+                        "one": "Withdraw one",
+                        "oneAria": "Withdraw one {{name}}",
+                        "some": "Withdraw ×{{count}}",
+                        "someAria": "Withdraw {{count}} {{name}}",
+                        "all": "Withdraw all ×{{count}}",
+                        "allAria": "Withdraw all {{count}} {{name}}"
+                    },
+                    "poke": {
+                        "one": "Withdraw 1 P",
+                        "oneAria": "Withdraw 1 Poké",
+                        "some": "Withdraw {{count}} P",
+                        "someAria": "Withdraw {{count}} Poké",
+                        "all": "Withdraw all {{count}} P",
+                        "allAria": "Withdraw all {{count}} Poké"
+                    }
+                },
+                "poke": {
+                    "label": "How many Poké",
+                    "less": "One Poké fewer",
+                    "more": "One Poké more",
+                    "valuetext": "{{value}} Poké of {{max}}",
+                    "correct": {
+                        "invalid": "Not a whole number. It stays {{value}} Poké.",
+                        "below": "The least you can withdraw is {{min}} Poké. Set to {{value}}.",
+                        "above": "The most you can withdraw at once is {{max}} Poké. Set to {{value}}."
+                    }
+                },
+                "confirm": {
+                    "body": "{{good}} comes out of your Post vault. {{lands}} Once withdrawn, it cannot go back in."
+                }
             },
             "imports": {
-                "price": "They ask {{price}}P",
-                "sellback": "they pay {{price}}P",
                 "fail": "The brothers wave you off. Nothing changed hands.",
+                "toolbar": {
+                    "label": "Buy or sell at Kecleon Imports"
+                },
+                "mode": {
+                    "buy": "Buy from the brothers",
+                    "sell": "Sell to the brothers"
+                },
+                "grid": {
+                    "buy": "Today's stock",
+                    "sell": "Items in your Vault the brothers buy"
+                },
+                "tile": {
+                    "ask": "{{price}} P",
+                    "bid": "Pays {{price}} P"
+                },
+                "cell": {
+                    "buy": "{{good}}, {{price}} Poké each, {{count}} left today",
+                    "soldout": "{{good}}, {{price}} Poké each. Sold out today",
+                    "sell": "{{good}} ×{{count}} in your Vault. The brothers pay {{price}} Poké each",
+                    "unpriced": "{{good}} ×{{count}} in your Vault. The brothers do not buy it"
+                },
+                "prices": {
+                    "ask": "They ask",
+                    "bid": "They pay",
+                    "each": "{{price}} P each"
+                },
+                "detail": {
+                    "stock": "{{count}} left today.",
+                    "held": "{{count}} in your Vault.",
+                    "affords": "Your Post wallet covers {{count}} at this price.",
+                    "cap": "Up to {{max}} in one trade."
+                },
+                "short": "Your Post wallet holds {{wallet}} Poké, not enough for one at {{price}} P.",
+                "total": {
+                    "buy": "Total: {{total}} P from your Post wallet",
+                    "sell": "You receive {{total}} P into your Post wallet"
+                },
                 "buy": {
-                    "action": "Import {{good}} for {{price}} Poké",
+                    "button": "Buy ×{{count}} for {{total}} P",
+                    "aria": "Buy {{good}} for {{total}} Poké",
                     "confirm": {
                         "title": "Buy from Kecleon Imports?",
-                        "body": "The brothers want {{price}}P for {{good}}. It lands in your vault."
+                        "total": "Buy {{good}} from the Kecleon brothers at {{price}} P each, {{total}} Poké in all, from your Post wallet? That leaves {{after}} Poké in the wallet, and {{good}} lands in your Vault.",
+                        "unknown": "Buy {{good}} from the Kecleon brothers at {{price}} P each, {{total}} Poké in all, from your Post wallet? The Post has not said what the wallet holds yet. If it goes through, {{good}} lands in your Vault."
                     },
                     "ok": "{{good}} is in your vault."
                 },
                 "sell": {
-                    "action": "Sell {{good}} to Kecleon Imports",
-                    "heading": "Sell to the brothers",
+                    "button": "Sell ×{{count}} for {{total}} P",
+                    "aria": "Sell {{good}} to Kecleon Imports for {{total}} Poké",
+                    "empty": "Nothing in your Vault the brothers can buy. They take items held at the Post, never Pokémon and never your bag. Buy some here or at the Market, or accept a parcel.",
+                    "unpriced": "The brothers do not buy this item.",
                     "confirm": {
                         "title": "Sell to Kecleon Imports?",
-                        "body": "Hand {{good}} over the counter?"
+                        "total": "Sell {{good}} to the Kecleon brothers at {{price}} P each? You receive {{total}} Poké into your Post wallet, and {{good}} leaves your Vault for good."
                     },
-                    "ok": "Sold. {{good}} is off your hands."
+                    "ok": "Sold. {{good}} is off your hands, and {{total}} P is in your Post wallet."
                 },
-                "stock": "{{qty}} left",
                 "soldout": "Sold out today"
             },
             "parcels": {
@@ -3573,6 +3669,105 @@
                 "rate-limited": "The Post is receiving too many requests. Wait a moment and try again.",
                 "unknown": "The Post refused that. Nothing changed hands.",
                 "unknownDev": "The Post refused that ({{code}}). Nothing changed hands."
+            },
+            "wallet": {
+                "line": "Post wallet: {{amount}} Poké",
+                "apart": "not carried, not banked",
+                "unknown": "Post wallet: not known yet",
+                "guest": "Post wallet: none until you sign in"
+            },
+            "how": {
+                "1": "Only goods the Post holds can trade. Your bag can't.",
+                "2": "Goods arrive from Kecleon Imports, the Market, parcels, and board, rescue and raid credit.",
+                "3": "Withdraw is one way: what leaves the Post never goes back in.",
+                "button": "How the Post works",
+                "title": "How the Post works",
+                "close": "Got it"
+            },
+            "subtitle": {
+                "market": "Buy what other teams have listed. It's paid from your Post wallet.",
+                "stall": "List goods from your vault for other teams, and take down what hasn't sold.",
+                "vault": "Everything the Post holds for you. Withdraw it to your bag or your Poké.",
+                "imports": "Buy today's stock into your vault, or sell vault items back to the brothers.",
+                "parcels": "Send goods to another team, and answer the parcels sent to you."
+            },
+            "toolbar": {
+                "label": "Show and sort the Market"
+            },
+            "sort": {
+                "label": "Sort",
+                "newest": "Newest",
+                "priceAsc": "Price low to high",
+                "priceDesc": "Price high to low",
+                "expiring": "Expiring soon",
+                "announce": "Sorted: {{order}}."
+            },
+            "summary": {
+                "give": "{{total}} P from your Post wallet",
+                "review": "Review",
+                "bought": "Bought. It is in your Vault",
+                "refused": "Not bought",
+                "listFee": "{{fee}} P listing fee from your Post wallet",
+                "whenSold": "{{net}} P when it sells",
+                "anyone": "Anyone at the Market",
+                "notListed": "Not listed",
+                "fromVault": "From your Post vault",
+                "intoBag": "Into your bag, or Kangaskhan storage",
+                "intoStorage": "Into your team’s storage",
+                "intoBank": "Into your bank account",
+                "pelipper": "Pelipper",
+                "withdrawn": "Withdrawn",
+                "notWithdrawn": "Not withdrawn",
+                "intoVault": "Into your Vault",
+                "intoWallet": "{{total}} P into your Post wallet",
+                "kecleon": "Kecleon Imports",
+                "sold": "Sold. The Poké is in your Post wallet",
+                "notSold": "Not sold"
+            },
+            "detail": {
+                "label": "About {{good}}",
+                "sub": "{{price}} Poké from {{seller}}. Listed {{listed}}, expires {{expires}}.",
+                "blocked": "{{status}}: it can no longer be bought.",
+                "frozen": "This account can browse the Post but not trade.",
+                "short": "Your Post wallet holds {{wallet}} Poké.",
+                "pokemon": "A Pokémon from the Guild Register. Bought, it waits in your Vault until you withdraw it to your team."
+            },
+            "cell": {
+                "label": "{{good}}, {{price}} Poké, from {{seller}}",
+                "blocked": "{{label}}. {{status}}"
+            },
+            "grid": {
+                "label": "Open listings"
+            },
+            "stall": {
+                "toolbar": {
+                    "label": "Show in your stall"
+                },
+                "mode": {
+                    "new": "List something new"
+                },
+                "slots": {
+                    "label": "Stall slots"
+                },
+                "full": "Your stall is full. Take down a listing, or wait for one to sell or expire, to free a slot.",
+                "grid": {
+                    "picks": "Goods in your Vault you can list"
+                },
+                "tile": {
+                    "open": "{{status}} · ends {{expires}}",
+                    "ended": "{{status}} {{expires}}"
+                },
+                "cell": "{{good}}, {{price}} Poké. {{state}}",
+                "detail": {
+                    "sub": "{{status}}. Asking {{price}} Poké in all. Listed {{listed}}, expires {{expires}}.",
+                    "pokemon": "A Pokémon from your Vault, on the Market for any team to buy."
+                },
+                "pick": {
+                    "sub": "The Post accepts {{min}}P to {{max}}P each.",
+                    "pokemon": "A Pokémon from your Vault. Listed, it stays at the Post until it sells, expires or you take it down.",
+                    "tile": "Kecleon {{price}} P",
+                    "cell": "{{good}}. The Post accepts {{min}} to {{max}} Poké each."
+                }
             }
         },
         "dojo": {
@@ -4381,11 +4576,14 @@
                 "surface": "Tabletop"
             },
             "room": {
-                "travel": "Rooms and outside",
                 "main": "Main Room",
                 "ext": "Back Room",
                 "yard": "Yard",
-                "tent": "Tent"
+                "tent": "Tent",
+                "go": {
+                    "main": "To the Main Room",
+                    "ext": "To the Back Room"
+                }
             },
             "furniture": {
                 "chest": "Chest",
@@ -4801,6 +4999,7 @@
                 "none-left": "You have no {{item}} left to place.",
                 "reconcile-refused": "Some saved furniture could not be identified safely. It has been kept in your home; nothing was returned to storage.",
                 "reconciled": "{{count}} pieces no longer fit and went back to storage.",
+                "reconciled-doorway": "Your back room has its own door now. {{count}} pieces were in its way and went back to storage.",
                 "no-storage-room": "There is nowhere to put {{item}}: your storeroom and your bag are both full. Make room, then put it away again.",
                 "stuck-in-storage": "{{item}} is waiting in the locked over-cap delivery bin, and your bag is full, so it cannot come out. Make room in your bag or your storeroom, then try again.",
                 "nothing-to-undo": "Nothing left to undo.",
@@ -4884,7 +5083,7 @@
             "deed": {
                 "benefit1": "Cabin: {{w}} by {{h}} cells, including the back wall.",
                 "benefit2": "Expand the main room to {{w}} by {{h}} cells. Keep your furnishings.",
-                "benefit3": "Add a separate {{w}} by {{h}} back room. Choose a room at the doorway.",
+                "benefit3": "Add a separate {{w}} by {{h}} back room, through a door in the main room's back wall.",
                 "benefit4": "Expand the yard to {{w}} by {{h}} cells around your door.",
                 "save-failed": "The deed could not be saved. Please try again.",
                 "title": "West-road deeds",
@@ -5156,7 +5355,7 @@
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet. Flowers, and a can to water them with, are still to come.",
                 "sleep": {
                     "title": "Turn in for the night?",
-                    "confirm": "The bedding is turned down and the lamp is low. Rest here a while. Flowers wait for the daily reset at 2 AM US Eastern (ET).",
+                    "confirm": "The bedding is turned down and the lamp is low. Rest here a while. Flowers grow by the hour; wilting and new seeds wait for the daily reset at 2 AM US Eastern (ET).",
                     "yes": "Sleep",
                     "no": "Not yet"
                 },
@@ -5241,14 +5440,14 @@
                 },
                 "roll": {
                     "rain": "Rain came through in the night. Every bed on the plot drank without you.",
-                    "grew": "The watered beds have come on a little overnight.",
-                    "bloomed": "Something opened overnight. There is a new color in the garden.",
+                    "grew": "The beds have come on a little since you last looked.",
+                    "bloomed": "Something has opened. There is a new color in the garden.",
                     "seeded": "A new seed appeared overnight beside a watered bloom. Neighbors of the same species can share their colors.",
                     "wilted": "A bloom has gone gray at the edges. Three days without water will do that. One more and it is gone.",
                     "died": "Where a flower stood there is a patch of weeds. It went too long dry.",
                     "hybrid": "A rare bloom, and the first of its kind here. Word travels: there are tickets waiting for you at the Play Yard.",
                     "set-complete": "That is every color of one flower, all of them grown here. Sudowoodo will have the wild strain on the shelf now.",
-                    "quiet": "The garden is exactly as you left it. Nothing drank last night, so nothing has moved.",
+                    "quiet": "The garden is just as you left it. Nothing has opened, wilted or spread since you last looked.",
                     "helped": "{{name}} watered a thirsty bed for you in the night.",
                     "weeds": "Weeds came up beside a dry flower. Pull them, and water what is left.",
                     "honey": "Combee left a little honey beside the flower bed.",
@@ -5261,7 +5460,6 @@
                     "pull": "Pull weeds",
                     "bag": "Put in a seed bag",
                     "plant": "Plant a seed bag",
-                    "prompt": "What will you do with this flower?",
                     "leave": "Leave it",
                     "set-down": "Plant it here",
                     "set-down-prompt": "Plant the flower in the marked spot?",
@@ -5270,8 +5468,8 @@
                 },
                 "done": {
                     "dig": "You dig it up, roots and all, and set it down again.",
-                    "pick": "You pick the bloom. The stem will flower again after a day with water.",
-                    "compost": "You work Compost into the soil. It will grow faster.",
+                    "pick": "You pick the bloom. The stem stays, and it will flower again in about eight hours.",
+                    "compost": "You work Compost into the soil. It will be about eight hours further along.",
                     "pull": "You pull the weeds and keep the fiber.",
                     "clover": "A four-leaf clover was hiding in the weeds!",
                     "bag": "You tuck the seed into a seed bag. It keeps the genes it was bred with.",
@@ -5290,13 +5488,76 @@
                     "unavailable": "You cannot do that here yet.",
                     "not-a-flower": "There is no flower here.",
                     "not-in-bloom": "There is no open bloom to pick.",
-                    "nothing-to-speed": "Compost will not help this one. A bloom is done growing, and a wilted flower needs water.",
+                    "nothing-to-speed": "Compost will not help this one right now. A bloom is done growing, and a wilted flower needs water.",
                     "already-composted": "This one has had its Compost today.",
                     "not-weeds": "There are no weeds here.",
                     "not-a-seed": "Only a seed fits in a seed bag. Dig up a grown flower to move it.",
                     "bag-full": "Your seed bags are full. Plant one first.",
                     "no-seed-bag": "There is no seed bag to plant.",
                     "no-visitor": "Nobody is here to water it."
+                },
+                "guide": {
+                    "title": "Growing flowers",
+                    "intro": "You have a watering can! Here is how a flower bed grows.",
+                    "rule": {
+                        "plant": "Plant a seed and it starts as a little dirt mound.",
+                        "grow": "It blooms in about {{hours}} hours of real time, even while you are away.",
+                        "water": "Water it once a game day and it blooms {{hours}} hours sooner.",
+                        "watered": "Dark soil and a sparkle mean it has had its drink today.",
+                        "wilt": "A bloom left dry for {{days}} days wilts. Water it to bring it back."
+                    },
+                    "timelapse": {
+                        "label": "Time-lapse of a flower bed growing from a dirt mound to a watered bloom",
+                        "pause": "Pause"
+                    },
+                    "frame": {
+                        "seed": {
+                            "caption": "Dirt mound, hour {{hours}}",
+                            "description": "A little mound of dirt where the seed went in, {{hours}} hours after planting."
+                        },
+                        "sprout": {
+                            "caption": "Sprout, hour {{hours}}",
+                            "description": "A green sprout has come up out of the mound, {{hours}} hours after planting."
+                        },
+                        "bud": {
+                            "caption": "Bud, hour {{hours}}",
+                            "description": "The stem carries a closed bud, {{hours}} hours after planting."
+                        },
+                        "bloom": {
+                            "caption": "In bloom, hour {{hours}}",
+                            "description": "The flower is open and in full color, {{hours}} hours after planting."
+                        },
+                        "watered": {
+                            "caption": "Watered: {{hours}} hours sooner",
+                            "description": "The same flower watered: the soil under it is dark and a sparkle shows it drank today. Each day's watering takes {{hours}} hours off its growing."
+                        }
+                    },
+                    "more": "Read more in the Wiki"
+                },
+                "status": {
+                    "named": "{{name}}.",
+                    "flower-name": "{{colour}} {{species}}",
+                    "growing": "{{stage}}: {{next}} {{eta}}.",
+                    "no-clock": "{{stage}}: waiting for the server's clock to tell how long it has left.",
+                    "stage-only": "{{stage}}.",
+                    "stage-ripe": "Ripe",
+                    "next": {
+                        "sprout": "sprouting",
+                        "bud": "a bud",
+                        "bloom": "in bloom",
+                        "ripe": "ripe"
+                    },
+                    "eta": {
+                        "now": "any moment now",
+                        "under-hour": "in under an hour",
+                        "hour": "in about an hour",
+                        "hours": "in about {{hours}} hours"
+                    },
+                    "watered": "Watered today.",
+                    "not-watered": "Not watered today.",
+                    "wilted": "Wilting: water it today or it is lost.",
+                    "wilted-watered": "Wilting, but watered today: it will be back in bloom tomorrow.",
+                    "prompt": "{{verb}} · {{stage}}"
                 }
             },
             "terrain": {
@@ -5312,7 +5573,6 @@
                 "pond-elsewhere": "No water here. Whiscash keeps his pier down on the Landing.",
                 "too-poor": "Sudowoodo: “You’re a little short on Poké, friend!”",
                 "failed": "Something went wrong. Your base is exactly where it was.",
-                "unavailable": "This home’s ground could not be loaded safely. We’ll take you back to the square. Your chosen terrain is unchanged.",
                 "ware": {
                     "name": "Change of Ground",
                     "info": "Move the whole base to another of the seven camps. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
@@ -5320,8 +5580,7 @@
                     "moved": "Sudowoodo: “Moved! Mind the step: it is {{ground}} now.”"
                 },
                 "safari": {
-                    "name": "Safari",
-                    "blurb": "Open grass beneath spreading acacias, with pale rocks and a wide sky."
+                    "name": "Safari"
                 },
                 "forest": {
                     "name": "Forest Clearing",
@@ -5352,232 +5611,172 @@
                     "blurb": "A flower-lined path up to a stump altar. Lovely, and narrow: room for a house and very little else."
                 },
                 "beau-plains": {
-                    "name": "Beau Plains",
-                    "blurb": "An open meadow with room to spread out."
+                    "name": "Beau Plains"
                 },
                 "darkness-ridge": {
-                    "name": "Darkness Ridge",
-                    "blurb": "A rocky clearing tucked among dark ridges."
+                    "name": "Darkness Ridge"
                 },
                 "dragon-cave": {
-                    "name": "Dragon Cave",
-                    "blurb": "A sheltered rocky clearing inside the cave."
+                    "name": "Dragon Cave"
                 },
                 "energetic-forest": {
-                    "name": "Energetic Forest",
-                    "blurb": "A forest clearing surrounded by lively greenery."
+                    "name": "Energetic Forest"
                 },
                 "mt-cleft": {
-                    "name": "Mt. Cleft",
-                    "blurb": "A rocky mountain home beside the winding trail."
+                    "name": "Mt. Cleft"
                 },
                 "mt-deepgreen": {
-                    "name": "Mt. Deepgreen",
-                    "blurb": "A green mountain clearing along the lower path."
+                    "name": "Mt. Deepgreen"
                 },
                 "mt-discipline": {
-                    "name": "Mt. Discipline",
-                    "blurb": "An open mountainside with space to train and build."
+                    "name": "Mt. Discipline"
                 },
                 "overgrown-forest": {
-                    "name": "Overgrown Forest",
-                    "blurb": "A sheltered clearing in a dense forest."
+                    "name": "Overgrown Forest"
                 },
                 "peanut-swamp": {
-                    "name": "Peanut Swamp",
-                    "blurb": "Build on the dry bank beside the swamp water."
+                    "name": "Peanut Swamp"
                 },
                 "rub-a-dub-river": {
-                    "name": "Rub-a-Dub River",
-                    "blurb": "A wooden deck bridges the river, with fishing from its western bank."
+                    "name": "Rub-a-Dub River"
                 },
                 "scorched-plains": {
-                    "name": "Scorched Plains",
-                    "blurb": "A dry plain bordered by rugged volcanic ground."
+                    "name": "Scorched Plains"
                 },
                 "transform-forest": {
-                    "name": "Transform Forest",
-                    "blurb": "A forest clearing below a large old boulder."
+                    "name": "Transform Forest"
                 },
                 "turtleshell-pond": {
-                    "name": "Turtleshell Pond",
-                    "blurb": "A waterside home on the pond’s southern shore."
+                    "name": "Turtleshell Pond"
                 },
                 "frigid-cavern": {
-                    "name": "Frigid Cavern",
-                    "blurb": "A snow-covered basin beneath ice cliffs and shelves."
+                    "name": "Frigid Cavern"
                 },
                 "poison-swamp": {
-                    "name": "Poison Swamp",
-                    "blurb": "Violet ground winds around bright stone columns and dark hollows."
+                    "name": "Poison Swamp"
                 },
                 "flyaway-forest": {
-                    "name": "Flyaway Forest",
-                    "blurb": "A clearing on a broad tree stump, surrounded by open sky."
+                    "name": "Flyaway Forest"
                 },
                 "sky-blue-plains": {
-                    "name": "Sky Blue Plains",
-                    "blurb": "A grassy clearing beneath a lone tree and distant mountains."
+                    "name": "Sky Blue Plains"
                 },
                 "boulder-cave": {
-                    "name": "Boulder Cave",
-                    "blurb": "A rocky clearing with stone steps and a raised ledge."
+                    "name": "Boulder Cave"
                 },
                 "magnetic-quarry": {
-                    "name": "Magnetic Quarry",
-                    "blurb": "A sheltered clearing among boulders below an old quarry cave."
+                    "name": "Magnetic Quarry"
                 },
                 "healing-forest": {
-                    "name": "Healing Forest",
-                    "blurb": "A sunlit lawn beneath a great tree’s roots, with dark forest pools on either side."
+                    "name": "Healing Forest"
                 },
                 "mushroom-forest": {
-                    "name": "Mushroom Forest",
-                    "blurb": "Giant red and violet mushrooms ring a soft clearing, a fallen log in the middle."
+                    "name": "Mushroom Forest"
                 },
                 "secretive-forest": {
-                    "name": "Secretive Forest",
-                    "blurb": "Cobwebs hang in dark blue trees around a cluster of stumps in a pale glow."
+                    "name": "Secretive Forest"
                 },
                 "jungle": {
-                    "name": "Jungle",
-                    "blurb": "A vast tree stands rooted in a blue pool, ringed by palms, ferns and red blooms."
+                    "name": "Jungle"
                 },
                 "mist-rise-forest": {
-                    "name": "Mist-Rise Forest",
-                    "blurb": "A huge mossy stump rises from soft green ground, with little pools of water below."
+                    "name": "Mist-Rise Forest"
                 },
                 "ancient-ruins": {
-                    "name": "Ancient Ruins",
-                    "blurb": "Cracked stone tiles lead up to twin stairways and a vine-hung temple front."
+                    "name": "Ancient Ruins"
                 },
                 "aged-chamber-an": {
-                    "name": "Aged Chamber AN",
-                    "blurb": "A carved blue stone chamber, a green ring glowing on the dais at its heart."
+                    "name": "Aged Chamber AN"
                 },
                 "aged-chamber-o": {
-                    "name": "Aged Chamber O?",
-                    "blurb": "A carved blue stone chamber, a violet ring glowing on the dais at its heart."
+                    "name": "Aged Chamber O?"
                 },
                 "decrepit-lab": {
-                    "name": "Decrepit Lab",
-                    "blurb": "Cracked green tiles circle a big red dome, with old consoles and tanks along the walls."
+                    "name": "Decrepit Lab"
                 },
                 "power-plant": {
-                    "name": "Power Plant",
-                    "blurb": "Four big generators flank a turbine, with cables and yellow drums on stained tiles."
+                    "name": "Power Plant"
                 },
                 "sacred-field": {
-                    "name": "Sacred Field",
-                    "blurb": "A grassy hilltop under open sky, gray stones set in a ring around a tall rock."
+                    "name": "Sacred Field"
                 },
                 "wild-plains": {
-                    "name": "Wild Plains",
-                    "blurb": "Sunny grass rolls out to green hills, with a little heap of rocks in the middle."
+                    "name": "Wild Plains"
                 },
                 "ravaged-field": {
-                    "name": "Ravaged Field",
-                    "blurb": "A dusty track winds between grass patches, cracked rock shelves and bare dead trees."
+                    "name": "Ravaged Field"
                 },
                 "thunder-meadow": {
-                    "name": "Thunder Meadow",
-                    "blurb": "A yellow-grass plateau under heavy storm clouds, a lone bare tree in the middle."
+                    "name": "Thunder Meadow"
                 },
                 "furnace-desert": {
-                    "name": "Furnace Desert",
-                    "blurb": "Rippling hot sand around a glowing sinkhole, with sandfalls pouring down the rocks."
+                    "name": "Furnace Desert"
                 },
                 "crater": {
-                    "name": "Crater",
-                    "blurb": "Rings of red-hot rock spiral into a glowing vent, walled in by dark boulders."
+                    "name": "Crater"
                 },
                 "volcanic-pit": {
-                    "name": "Volcanic Pit",
-                    "blurb": "Lava falls pour all around a spiked stone platform at the end of a narrow causeway."
+                    "name": "Volcanic Pit"
                 },
                 "mt-moonview": {
-                    "name": "Mt. Moonview",
-                    "blurb": "A moonlit hilltop with old standing stones, pines twinkling on the slopes below."
+                    "name": "Mt. Moonview"
                 },
                 "rainbow-peak": {
-                    "name": "Rainbow Peak",
-                    "blurb": "Stone steps climb a rock spire above the clouds, rainbows arching on every side."
+                    "name": "Rainbow Peak"
                 },
                 "stratos-lookout": {
-                    "name": "Stratos Lookout",
-                    "blurb": "A pale cloud road runs up between dark swirling clouds and tall sky pillars."
+                    "name": "Stratos Lookout"
                 },
                 "echo-cave": {
-                    "name": "Echo Cave",
-                    "blurb": "A round mossy floor under dripping stalactites, with a pale ring at its heart."
+                    "name": "Echo Cave"
                 },
                 "cryptic-cave": {
-                    "name": "Cryptic Cave",
-                    "blurb": "A stone path climbs through dark crystal pillars to a pale dais, sparks in the air."
+                    "name": "Cryptic Cave"
                 },
                 "legendary-island": {
-                    "name": "Legendary Island",
-                    "blurb": "Three rocky peaks (one fiery, one frozen, one green) joined by a tiled path."
+                    "name": "Legendary Island"
                 },
                 "southern-island": {
-                    "name": "Southern Island",
-                    "blurb": "A small grassy isle in a turquoise sea, with palm trees and old white stone pillars."
+                    "name": "Southern Island"
                 },
                 "final-island": {
-                    "name": "Final Island",
-                    "blurb": "A floating grass island rimmed with rock, small islets drifting all around it."
+                    "name": "Final Island"
                 },
                 "enclosed-island": {
-                    "name": "Enclosed Island",
-                    "blurb": "A pale stone pillar-top in a deep ring of sea, reached by one narrow stone path."
+                    "name": "Enclosed Island"
                 },
                 "waterfall-lake": {
-                    "name": "Waterfall Lake",
-                    "blurb": "A waterfall spills into a wide blue lake, a tiny grassy islet in its deep heart."
+                    "name": "Waterfall Lake"
                 },
                 "mystic-lake": {
-                    "name": "Mystic Lake",
-                    "blurb": "A dark, still lake where pale glowing plants rise from little violet islets."
+                    "name": "Mystic Lake"
                 },
                 "tadpole-pond": {
-                    "name": "Tadpole Pond",
-                    "blurb": "Giant lily pads and log stepping posts dot a shallow pond full of pink lotuses."
+                    "name": "Tadpole Pond"
                 },
                 "shallow-beach": {
-                    "name": "Shallow Beach",
-                    "blurb": "White sand, palm trees and pineapple huts beside a warm, shallow surf."
+                    "name": "Shallow Beach"
                 },
                 "ice-floe-beach": {
-                    "name": "Ice Floe Beach",
-                    "blurb": "Broad ice floes drift on deep blue water, crowded with smaller chunks of ice."
+                    "name": "Ice Floe Beach"
                 },
                 "treasure-sea": {
-                    "name": "Treasure Sea",
-                    "blurb": "A shipwreck rests on a sunny seabed, planks and barrels scattered among the coral."
+                    "name": "Treasure Sea"
                 },
                 "deep-sea-floor": {
-                    "name": "Deep-Sea Floor",
-                    "blurb": "A glowing white bloom lights rings of deep blue water on the dark sea floor."
+                    "name": "Deep-Sea Floor"
                 },
                 "bountiful-sea": {
-                    "name": "Bountiful Sea",
-                    "blurb": "A spiral of sea-green sand between pale rocks and round golden shell dens."
+                    "name": "Bountiful Sea"
                 },
                 "serene-sea": {
-                    "name": "Serene Sea",
-                    "blurb": "A calm blue seabed of coral mounds and fallen pillars below a sunken stair."
+                    "name": "Serene Sea"
                 },
                 "deep-sea-current": {
-                    "name": "Deep-Sea Current",
-                    "blurb": "Faint currents swirl around a smooth round rise in the deep blue dark."
+                    "name": "Deep-Sea Current"
                 },
                 "seafloor-cave": {
-                    "name": "Seafloor Cave",
-                    "blurb": "A crimson brick floor runs between glittering crystals to a round blue seal."
-                },
-                "seafloor-cave-glowing": {
-                    "name": "Seafloor Cave (glowing)",
-                    "blurb": "Bright pink lines glow along the crimson floor and blaze around the round seal."
+                    "name": "Seafloor Cave"
                 }
             },
             "house": {
@@ -5725,6 +5924,30 @@
                     "turn-right": "Turn camera right",
                     "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, {{turnLeft}} and {{turnRight}} to turn the camera, and {{view}} to return to 2D.",
                     "editor-controls": "Aim with {{aim}} or W A S D; {{place}} places. {{turnLeft}} and {{turnRight}} turn the camera. {{controls}} lists every control."
+                }
+            },
+            "yard": {
+                "title": "Yard upgrades",
+                "plot": {
+                    "ring": "Ring yard",
+                    "farm-strip": "Farm strip",
+                    "wide": "Wide yard",
+                    "full": "Full yard"
+                },
+                "buy-label": "Buy the {{item}} upgrade, {{w}} by {{h}} cells ({{cells}} cells), for {{price}} Poké",
+                "preview-label": "Your yard now: {{w}} by {{h}} cells ({{cells}} cells). After this upgrade: {{nw}} by {{nh}} cells ({{ncells}} cells), around your house.",
+                "legend": {
+                    "current": "Now: {{w}} by {{h}} ({{cells}} cells)",
+                    "next": "After: {{w}} by {{h}} ({{cells}} cells)",
+                    "house": "Your house"
+                },
+                "maxed": "Your yard is {{w}} by {{h}} cells ({{cells}} cells), as large as Persian sells.",
+                "bought": "Persian: “Done, dear. Your yard is {{w}} by {{h}} cells now. Do mind where the fence goes.”",
+                "save-failed": "The yard upgrade could not be saved. Your Poké are back in the vault. Please try again.",
+                "refused": {
+                    "no-next-plot": "Persian: “That ground is already yours, dear. Have a look at what I have left.”",
+                    "needs-cabin": "Persian: “A tent has no yard to grow, dear. Come back once you hold the cabin deed.”",
+                    "not-enough-banked": "Persian: “The vault, dear, not your pockets. Ground is bought with money that cannot be dropped in a cave.”"
                 }
             }
         },
@@ -6705,6 +6928,9 @@
             },
             "pond": {
                 "name": "Whiscash"
+            },
+            "studio": {
+                "name": "Smeargle"
             }
         },
         "chatter": {
@@ -6901,6 +7127,18 @@
             },
             "act4-persian-stone": {
                 "1": "That bird has sat on Tyranitar for three days. I am considering charging it rent."
+            },
+            "smeargle-brushstrokes": {
+                "1": "Every stone and every leaf in this square is a brushstroke, if you look closely enough."
+            },
+            "smeargle-xatu": {
+                "1": "I'm painting Xatu's house. It keeps staring back at me. Very distracting."
+            },
+            "smeargle-dusk": {
+                "1": "At dusk the whole square turns gold. That's the hour I live for."
+            },
+            "smeargle-studio": {
+                "1": "New look? Come to the counter. I paint for free. Signed, Smeargle."
             }
         },
         "grant": {
@@ -7197,10 +7435,86 @@
                     "bought": "Learned the {{name}}! It is in the crafting list at its station."
                 }
             },
+            "wares": {
+                "closed": "Sudowoodo’s stall is closed: the stock list can’t be reached. Try again later.",
+                "closed_state": {
+                    "tab": "Shelves",
+                    "message": "Sudowoodo’s stall is closed: the stock list can’t be reached right now. Selling still works.",
+                    "retry": "Try again",
+                    "retrying": "Sudowoodo is asking after the stock list…"
+                },
+                "changed": "Sudowoodo: “Today’s stock just changed! Have another look before you buy.”",
+                "refused": "Sudowoodo: “I can’t sell you that one ({{code}}). Have another look at the shelf.”",
+                "weekday": {
+                    "monday": "Monday Items",
+                    "tuesday": "Tuesday Items",
+                    "wednesday": "Wednesday Items",
+                    "thursday": "Thursday Items",
+                    "friday": "Friday Items",
+                    "saturday": "Saturday Items",
+                    "sunday": "Sunday Items"
+                },
+                "season": {
+                    "new-year": "New Year wares are in, until {{until}}",
+                    "valentines": "Valentine’s wares are in, until {{until}}",
+                    "spring": "Spring wares are in, until {{until}}",
+                    "summer": "Summer wares are in, until {{until}}",
+                    "halloween": "Halloween wares are in, until {{until}}",
+                    "harvest": "Harvest wares are in, until {{until}}",
+                    "winter-holidays": "Winter holiday wares are in, until {{until}}"
+                },
+                "season_name": {
+                    "new-year": "New Year",
+                    "valentines": "Valentine’s Day",
+                    "spring": "Spring",
+                    "summer": "Summer",
+                    "halloween": "Halloween",
+                    "harvest": "Harvest",
+                    "winter-holidays": "Winter Holidays"
+                },
+                "next_stock": "New stock at {{time}}",
+                "seasonal_row": "Seasonal: {{season}}"
+            },
             "bagFull": "{{keeper}}: “Your bag is stuffed full! Make some room first.”",
             "keeper": {
                 "kecleon": "Kecleon",
                 "sudowoodo": "Sudowoodo"
+            },
+            "kind": {
+                "emote": "Emote",
+                "cosmetic": "Cosmetic",
+                "wallpaper": "Wallpaper",
+                "flooring": "Flooring",
+                "land": "Land",
+                "camp": "Friend Areas",
+                "recipe": "Recipe",
+                "station": "Crafting station",
+                "gardenTool": "Garden tool",
+                "flower": "Flower",
+                "furniture": "Furniture",
+                "tool": "Tool",
+                "material": "Material",
+                "food": "Food",
+                "berry": "Berry",
+                "seed": "Seed",
+                "orb": "Orb",
+                "drink": "Drink",
+                "held": "Held item",
+                "megaStone": "Mega Stone",
+                "tm": "TM",
+                "throwable": "Throwing item",
+                "key": "Key item",
+                "box": "Box",
+                "item": "Item"
+            },
+            "emote": {
+                "who": "your {{species}}",
+                "whoAny": "your Pokémon",
+                "portrait": "An emote: {{who}}’s own portrait pops up in a speech bubble over its head, making a {{emote}}. It is the face of whoever leads your team.",
+                "anim": "An emote: {{who}} performs “{{emote}}” right where it stands. Nothing pops up over its head: the move itself is the emote. A Pokémon without that exact move does the nearest one it has, as the preview shows.",
+                "emoji": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head.",
+                "emojiMark": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head, with the animated “{{emote}}” mark beside it.",
+                "use": "Yours for good once bought: it goes on a free slot of your emote wheel. Open the wheel with {{key}} and pick it to use it, in town, in Zosma or in a dungeon."
             }
         },
         "dungeon": {
@@ -7635,11 +7949,6 @@
                 "arrangePick": "Pick a slot",
                 "hintPicker": "Arrows to choose · Enter to set · Esc to go back",
                 "hintPickerPad": "D-pad to choose · Ⓐ to set · Ⓑ to go back"
-            },
-            "kind": {
-                "anim": "Your Pokémon acts it out.",
-                "portrait": "Your portrait pops up as a reaction.",
-                "emoji": "A little symbol pops over your head."
             }
         },
         "rhythm": {
@@ -9395,8 +9704,16 @@
             "menu": "Zosma",
             "row": {
                 "aria": "Zosma, the public world",
-                "count": "{{world}} {{population}}/{{capacity}}",
-                "in": "You are in {{world}} ({{population}}/{{capacity}})",
+                "gloss": "(shared online town)",
+                "you-are-in": "You're in",
+                "online": "online",
+                "capacity": "of {{capacity}}",
+                "full-tag": "Full",
+                "online-aria": {
+                    "one": "{{count}} player online, {{capacity}} at most",
+                    "other": "{{count}} players online, {{capacity}} at most"
+                },
+                "online-aria-full": "{{count}} players online, the town is full",
                 "connecting": "Joining {{world}}…",
                 "signed-out": "Sign in to join {{world}}",
                 "full": "{{world}} is full",
@@ -9410,14 +9727,7 @@
                 "retry": "Try again",
                 "roster": "Who's here",
                 "sign-in": "Sign in",
-                "stats": "Who's playing",
-                "about": {
-                    "summary": "What is Zosma?",
-                    "town": "Zosma is the shared online town. Join it to see other players' Pokémon around town, and they'll see yours.",
-                    "names": "Players you don't know see a random name like Brave Charizard #4821, never your team name. Say hi with emotes and chat, and mute & hide anyone you'd rather not see.",
-                    "safe": "Joining is safe and never changes your save. Your Pokémon, items, money and progress stay exactly as they are, and chat is never stored.",
-                    "leave": "You can leave anytime with Leave. You stay right where you are, and your party stays together."
-                }
+                "stats": "Who's playing"
             },
             "roster": {
                 "title": "Who's here",
@@ -9637,13 +9947,14 @@
                 "heading": "Your side",
                 "bag": "Your bag",
                 "bagEmpty": "Your bag is empty.",
-                "hint": "Pick an item from your bag to put it on the table.",
-                "offer": "Your offer, {{count}} of {{max}} rows",
-                "offerEmpty": "Nothing on your side yet.",
                 "remove": "Remove",
                 "removeAria": "Remove {{count}} {{item}} from your offer",
                 "onTable": "{{count}} on the table",
-                "looseOnly": "{{count}} can be offered"
+                "looseOnly": "{{count}} can be offered",
+                "tile": {
+                    "untradeable": "Can't trade",
+                    "sticky": "All stuck"
+                }
             },
             "theirs": {
                 "heading": "{{name}}'s side",
@@ -9655,8 +9966,6 @@
                 "sticky": "Every copy is stuck to you, so none can be given away."
             },
             "pick": {
-                "label": "How many {{item}} to offer",
-                "back": "Back to your bag",
                 "put": "Put on the table",
                 "update": "Change the amount",
                 "putAria": "Offer {{count}} {{item}}"
@@ -9705,9 +10014,10 @@
             "request": {
                 "title": "Trade request",
                 "body": "{{name}} would like to trade with you.",
-                "timeout": "Nothing moves until you both press Ready. This closes by itself after {{seconds}} seconds.",
+                "timeout": "If you don't answer within {{seconds}} seconds, it counts as No thanks.",
                 "look": "Look",
-                "decline": "No thanks"
+                "decline": "No thanks",
+                "next": "Look opens a trade table with {{name}}. You each choose what to put on it, and nothing moves until you both press Ready."
             },
             "pending": {
                 "heading": "Unfinished trades",
@@ -9721,6 +10031,23 @@
                     "yes": "Take them back",
                     "no": "Keep waiting"
                 }
+            },
+            "pane": {
+                "label": "{{item}}: what to put on the table",
+                "inBag": "{{count}} in your bag",
+                "locked": "Your side can't change right now."
+            },
+            "summary": {
+                "notReady": "Not ready",
+                "theirReady": "{{name}} is ready. Press Ready when you are",
+                "waiting": "You're ready, waiting for {{name}}",
+                "handingOver": "Both ready, handing over",
+                "done": "Done"
+            },
+            "readyLine": {
+                "sentence": "Pressing Ready agrees to give {{give}} and get {{get}} from {{name}}.",
+                "item": "{{count}} {{item}}",
+                "nothing": "nothing"
             }
         },
         "tradeSummary": {
@@ -14792,7 +15119,11 @@
     "list_nav": {
         "page": "Page {{page}} / {{pages}}",
         "page_announce": "Page {{page}} of {{pages}}",
+        "page_open": "Page {{page}}",
+        "page_announce_open": "Page {{page}}, more pages after it",
         "description": "Page {{page}} of {{pages}}, {{total}} entries",
+        "description_open": "Page {{page}}, more pages after it",
+        "description_open_hint": "Page {{page}}, more pages after it. {{hint}}",
         "prev_page": "Previous page",
         "next_page": "Next page",
         "hint": "Press {{prev}} for the previous page and {{next}} for the next page.",
@@ -16540,6 +16871,8 @@
             "advanceDay": "Advance the garden one day",
             "sleep": "Sleep a night (once per real day)",
             "gardenLive": "Garden (live)",
+            "gardenGrowHours": "Grow +{{hours}} h",
+            "gardenGrewHours": "Grew {{beds}} growing bed(s) by {{hours}} h of server time",
             "furniture3d": "Furniture in 3D",
             "modelViewer": "Model viewer (any 3D model by name)",
             "modelViewerHint": "Every model in the registry by name and kind. Nothing loads until you choose one, and then only that one."
@@ -16792,6 +17125,16 @@
             "kinds": "Map kinds",
             "all": "All",
             "groupCount": "{{label}} ({{count}})",
+            "group": {
+                "town": "Town",
+                "camps": "Base camps",
+                "friend": "Friend areas",
+                "interiors": "Interiors",
+                "cutscene": "Cutscene",
+                "boss": "Boss arenas",
+                "quest": "Quest",
+                "other": "Other"
+            },
             "empty": "No map matches.",
             "return": "Return to where you were",
             "current": "(on screen)",

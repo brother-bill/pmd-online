@@ -15,7 +15,8 @@ import {
 import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTerrainFor } from './starter-home.config';
 import { PARTNER_CANDIDATES } from '../../../features/story/config/partner-registry';
 import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../zones/friend-areas.config';
-import { CAMP_IDS, HOME_ZONE_IDS, nearestCamp } from '../terrain-registry';
+import { CAMP_IDS, nearestCamp } from '../terrain-registry';
+import { FRIEND_AREA_SLUGS } from '../../lib/camp-housing/camps.config';
 import { friendAreaFor } from '../zones/friend-area';
 import { getPMDSpecies } from '../../lib/pokemon-data/pmd-species-adapter';
 
@@ -111,7 +112,7 @@ describe('starterTerrainFor — the ground follows the partner, onto a camp (own
         for (const species of PARTNER_CANDIDATES) {
             const ground = starterTerrainFor(species);
             expect(CAMP_IDS, species).toContain(ground);
-            expect(HOME_ZONE_IDS as readonly string[], species).not.toContain(ground);
+            expect(FRIEND_AREA_SLUGS as readonly string[], species).not.toContain(ground);
             expect(ground, species).toBe(nearestCamp(partnerZone(species)!));
         }
     });

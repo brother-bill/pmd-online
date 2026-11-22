@@ -2,14 +2,14 @@ import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { HomeResidentsService } from './home-residents.service';
-import { CAMP_SLUGS, campPrice, type CampSlug } from '../../../shared/lib/camp-housing/camps.config';
+import { FRIEND_AREA_SLUGS, friendAreaPrice, type FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.config';
 import { housingContext, housingFor, unaskedHomeless } from '../../../shared/lib/camp-housing/camp-housing';
 import { newestRecruitFirst } from '../../../shared/lib/roster/recruit-order';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 
 /** One camp as the Friend Areas list shows it. */
 export interface CampView {
-    readonly slug: CampSlug;
+    readonly slug: FriendAreaSlug;
     readonly price: number;
     readonly owned: boolean;
     /** Who lives there now: resting, housed, not living in the house. */
@@ -38,17 +38,17 @@ export class CampsService {
         const roster = await this.save.getRoster();
         const context = await this.save.campHousing(roster);
         const inHouse = new Set(await this.house.residentIds());
-        const residents = new Map<CampSlug, PmdRosterEntry[]>();
-        const waiting = new Map<CampSlug, PmdRosterEntry[]>();
+        const residents = new Map<FriendAreaSlug, PmdRosterEntry[]>();
+        const waiting = new Map<FriendAreaSlug, PmdRosterEntry[]>();
         for (const entry of newestFirst(roster)) {
             if (entry.partySlot >= 0) continue;
             const home = housingFor(entry, context);
             if (!home.housed) push(waiting, home.habitat, entry);
             else if (context.owned.has(home.habitat) && !inHouse.has(entry.id)) push(residents, home.habitat, entry);
         }
-        return CAMP_SLUGS.map(slug => ({
+        return FRIEND_AREA_SLUGS.map(slug => ({
             slug,
-            price: campPrice(slug),
+            price: friendAreaPrice(slug),
             owned: context.owned.has(slug),
             residents: residents.get(slug) ?? [],
             waiting: waiting.get(slug) ?? [],
@@ -56,13 +56,13 @@ export class CampsService {
     }
 
     /** The camp's residents, newest first. Empty for a camp not owned. */
-    async residentsOf(slug: CampSlug): Promise<PmdRosterEntry[]> {
+    async residentsOf(slug: FriendAreaSlug): Promise<PmdRosterEntry[]> {
         return [...((await this.views()).find(view => view.slug === slug)?.residents ?? [])];
     }
 
     /** Debit and deed in one write; a sync checkpoint when it landed. */
-    async buy(slug: CampSlug): Promise<CampPurchase> {
-        const result = await this.save.buyCamp(slug, campPrice(slug));
+    async buy(slug: FriendAreaSlug): Promise<CampPurchase> {
+        const result = await this.save.buyCamp(slug, friendAreaPrice(slug));
         if (result === 'bought') this.sync.markDirty();
         return result;
     }

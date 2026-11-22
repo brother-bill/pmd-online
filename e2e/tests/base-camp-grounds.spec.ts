@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import EN from '../../public/i18n/en.json';
 import { closeDialog } from '../helpers/close-dialog';
+import { routeWaresStock } from '../helpers/wares-stock';
 
 /**
  * The seven camps (doc 33 §3) as a player picks one, and as the plot draws
@@ -57,9 +58,11 @@ test(`${JOURNEY}: the Ground picker offers the seven camps and saves one, which 
             await api.markStoryBeat('home.arrival');
         });
     });
-    // Sudowoodo's counter, its dialog alone: his stall is on the base since
-    // 2026-11-21 (`wares-shelves.spec.ts` walks up to it), and this journey
-    // stands in the square.
+    // The Ground shelf is on sale only while Sudowoodo's counter is open,
+    // and it is open only with api-time's day stock (#4598). His dialog
+    // alone: his stall is on the base since 2026-11-21 (`wares-shelves.spec.ts`
+    // walks up to it), and this journey stands in the square.
+    await routeWaresStock(page);
     expect(await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('wareshop'))).toBe(true);
     const wares = page.locator('app-kecleon-shop-dialog');
     await wares.getByRole('tab', { name: 'Ground', exact: true }).click();

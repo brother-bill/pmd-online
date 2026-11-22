@@ -16,7 +16,7 @@ import {
 } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import { getTownFeature } from '../../../shared/config/town/town-features';
-import { CAMPS, HOME_ZONES, TERRAINS } from '../../../shared/config/terrain-registry';
+import { CAMPS, TERRAINS } from '../../../shared/config/terrain-registry';
 import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 import { terrainMapJson } from '../../../../testing/home-zone-maps';
 
@@ -152,19 +152,15 @@ describe('the west-road plot explains itself (playtest 2026-09-12)', () => {
             }
             expect(lookup('story.home.terrain.pond-elsewhere', locale).length).toBeGreaterThan(10);
         }
-        // Five dry camps and two with water, and a home zone is wet exactly
-        // where its map authors a `pond` point: the pond note is not
-        // decoration, it is the only place a player is told the station moved.
+        // Five dry camps and two with water: the pond note is not decoration,
+        // it is the only place a player is told the station moved.
         expect(CAMPS.filter(terrain => terrain.water).map(terrain => terrain.id)).toEqual([
             'canyon',
             'spring',
         ]);
-        expect(HOME_ZONES.filter(terrain => terrain.water).map(terrain => terrain.id)).toEqual(
-            HOME_ZONES.filter(terrain => readDistrictMap(terrainMapJson(terrain.id)).anchors.has('pond'))
-                .map(terrain => terrain.id),
-        );
-        expect(HOME_ZONES.some(terrain => terrain.water)).toBe(true);
-        expect(HOME_ZONES.some(terrain => !terrain.water)).toBe(true);
+        for (const terrain of CAMPS) {
+            expect(readDistrictMap(terrainMapJson(terrain.id)).anchors.has('pond'), terrain.id).toBe(terrain.water);
+        }
         expect(lookup('story.home.terrain.pond-elsewhere').toLowerCase()).toContain('landing');
     });
 

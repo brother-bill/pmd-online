@@ -106,6 +106,55 @@ describe('the yard is the ground around the door (doc 33 §3)', () => {
     });
 });
 
+describe('a yard that is not square (#4606: the 13×9 farm strip)', () => {
+    const STRIP = { w: 13, h: 9 };
+
+    it('is 7×7 by default from tier 0 to 2, 9×9 at tier 3 and 13×13 at tier 4', () => {
+        expect([0, 1, 2, 3, 4].map(tier => exteriorSize(tier))).toEqual([
+            { w: 7, h: 7 }, { w: 7, h: 7 }, { w: 7, h: 7 }, { w: 9, h: 9 }, { w: 13, h: 13 },
+        ]);
+    });
+
+    it('centres each axis on the door on its own', () => {
+        expect(yardDoorCell(STRIP)).toEqual({ x: 6, y: 4 });
+        const origin = yardOrigin(DOOR, 1, STRIP);
+        expect(origin).toEqual({ x: DOOR.x - 6 * CELL_PX - CELL_PX / 2, y: DOOR.y - 4 * CELL_PX - CELL_PX / 2 });
+    });
+
+    it('refuses the ground under the house and off the map on both axes, and nothing past its own w×h', () => {
+        const origin = yardOrigin(DOOR, 1, STRIP);
+        // A map that ends one cell inside the strip's right edge, and one row above its bottom.
+        const blocked = blockedYardCells({
+            size: STRIP, origin, door: DOOR, house: HOUSE, colliders: [],
+            mapWidthPx: origin.x + 12 * CELL_PX, mapHeightPx: origin.y + 8 * CELL_PX,
+        });
+        for (let y = 0; y < STRIP.h; y++) expect(blocked.has(cellKey(12, y)), `column 12 row ${y}`).toBe(true);
+        for (let x = 0; x < STRIP.w; x++) expect(blocked.has(cellKey(x, 8)), `row 8 column ${x}`).toBe(true);
+        expect(blocked.has(cellKey(0, 0))).toBe(false);
+        expect(blocked.has(cellKey(11, 7))).toBe(false);
+        // The door cell is the doorway row: walkable, so not refused.
+        expect(blocked.has(cellKey(6, 4))).toBe(false);
+        // Only cells of the strip are ever named.
+        for (const key of blocked) {
+            const [x, y] = key.split(',').map(Number);
+            expect(x >= 0 && x < STRIP.w && y >= 0 && y < STRIP.h, key).toBe(true);
+        }
+    });
+
+    it('seeds a camp\'s 2×2 beds onto the far columns of the strip and keeps a bed hanging off it out', () => {
+        const origin = yardOrigin(DOOR, 1, STRIP);
+        const bed = (x: number, y: number): DistrictObject => ({
+            name: 'Flowers_Town_1', x: origin.x + x * CELL_PX + 1, y: origin.y + y * CELL_PX + 1, props: {},
+        });
+        const seeds = seedYardPlacements({
+            decorations: [bed(11, 0), bed(0, 8), bed(12, 3), bed(11, 7)],
+            size: STRIP, origin, blocked: new Set(), taken: new Set(), freeSlots: 8, cap: 8,
+        });
+        // A 2×2 bed at (0,8) would hang off the strip's ninth row, one at (12,3) off its thirteenth column.
+        expect(seeds.map(seed => [seed.x, seed.y])).toEqual([[11, 0], [11, 7]]);
+    });
+});
+
 describe('the structure stands on the yard without sealing it (doc 33 §3)', () => {
     it('draws feet-anchored on the door, art overhanging upward only', () => {
         const box = houseArtBox(DOOR, HOUSE);

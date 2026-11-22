@@ -60,9 +60,12 @@ const MAPS: MapCase[] = [
     { name: 'the square', descriptor: HUB_DESCRIPTOR, map: size(SQUARE_MAP) },
     { name: 'the Guild Grounds (north)', descriptor: NORTH_DESCRIPTOR, map: size(NORTH_MAP) },
     { name: 'the Landing (south)', descriptor: SOUTH_DESCRIPTOR, map: size(SOUTH_MAP) },
-    // A Friend Area picks its zoom for whole device px (#4613): zoom 3 on a
-    // 2560×1440 screen, the most zoomed-out any of them is drawn.
+    // A Friend Area fills the view, then picks whole device px (#4613): a
+    // 480×312 painting covers a 1080-tall game only at 4, and a painting
+    // that covers at 3 is drawn at 3 on a 2560×1440 screen, the most
+    // zoomed-out any of them is drawn.
     { name: 'a 480×312 Friend Area', descriptor: friendAreaDescriptor(ZONE_REGISTRY[0], false), map: { width: 480, height: 312 } },
+    { name: 'a 720×400 Friend Area', descriptor: friendAreaDescriptor(ZONE_REGISTRY[0], false), map: { width: 720, height: 400 } },
 ];
 
 /** `DistrictScene.onCreate`'s choice: the width fit, else the letterbox (or device-px) fit. */
@@ -103,12 +106,15 @@ describe('the walk-up prompt reads on both sides of town, on every screen', () =
         expect(south.plain).toBeGreaterThan(MIN);
     });
 
-    it('a Friend Area steps out to zoom 3 on a 2560×1440 screen, and its prompt still reads', () => {
-        const wide = promptOn(SCREENS.find(s => s.name === 'desktop 2560x1440')!, MAPS[3]);
+    it('a Friend Area that covers at 3 steps out to zoom 3 on a 2560×1440 screen, and its prompt still reads', () => {
+        const desktop = SCREENS.find(s => s.name === 'desktop 2560x1440')!;
+        const wide = promptOn(desktop, MAPS[4]);
         expect(wide.zoom).toBe(BALANCE.zoneZoomFloor);
         expect(wide.drawn).toBeGreaterThanOrEqual(MIN - 1e-6);
-        // The upright phone: zoom 4 now (it was 5).
-        expect(promptOn(SCREENS[1], MAPS[3]).zoom).toBe(4);
+        // A 480×312 painting would leave a margin at 3, so it stays at 4 there,
+        // and fills the upright phone's wider game at 5.
+        expect(promptOn(desktop, MAPS[3]).zoom).toBe(4);
+        expect(promptOn(SCREENS[1], MAPS[3]).zoom).toBe(5);
     });
 
     for (const screen of SCREENS) {

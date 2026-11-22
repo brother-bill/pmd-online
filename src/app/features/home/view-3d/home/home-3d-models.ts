@@ -77,40 +77,55 @@ export interface Home3dFlowerSpot {
  * `flowerLook`; it only decides the damp mark, never the model).
  */
 export function home3dModelSpots(room: RoomLayout, defs: Home3dDefLookup = getFurnitureDef, gardenDay?: string): Home3dModelSpot[] {
-    const grid = homeGrid(room);
-    const spots: Home3dModelSpot[] = [];
-    for (const item of room.placed) {
-        const def = defs(item.furnitureId);
-        if (!def) continue;
-        const flower = home3dFlowerSpot(item, gardenDay, defs);
-        const surface = def.layer === 'surface';
-        const modelId = flower ? camp3dPieceModelId(item, flower.look, defs) : def.layer === 'object' || surface ? roomModelId(def.id) : null;
-        if (!modelId) continue;
-        const piece = home3dPiece(room, item, defs);
-        if (!piece) continue;
-        // The plan both views fit by (`furniture3dSpotPlan`): a surface piece small on its own cell
-        // of its host's top, any other on its footprint's middle, its top held by the height table.
-        const plan = furniture3dSpotPlan(room, item, def, flower !== null);
-        const at = gridToWorld(grid, plan.col, plan.row);
-        spots.push({
-            instanceId: item.instanceId,
-            modelId,
-            x: at.x,
-            z: at.z,
-            w: plan.w,
-            d: plan.d,
-            rot: item.rot,
-            heading: poseHeading(item),
-            // The picture's height on every kind. A box's own `height` is only its front strip
-            // (the picture less its top face), which stood a low, deep piece (a pool table, a
-            // chest) at a fraction of its footprint.
-            maxH: piece.h,
-            ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
-            ...(plan.on !== undefined ? { on: plan.on } : {}),
-            ...(flower ? { flower } : {}),
-        });
-    }
-    return spots;
+    return room.placed.flatMap(item => home3dModelSpot(room, item, defs, gardenDay) ?? []);
+}
+
+/**
+ * One placement's model spot in `room` (`home3dModelSpots`' rule), or null
+ * for a piece with no model slot. The placement need not stand in the room:
+ * the editor's ghost asks for the piece in hand at the cursor
+ * (`home3dGhostModelSpot`), so it stands exactly as the placed piece will.
+ */
+export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3dDefLookup = getFurnitureDef, gardenDay?: string): Home3dModelSpot | null {
+    const def = defs(item.furnitureId);
+    if (!def) return null;
+    const flower = home3dFlowerSpot(item, gardenDay, defs);
+    const surface = def.layer === 'surface';
+    const modelId = flower ? camp3dPieceModelId(item, flower.look, defs) : def.layer === 'object' || surface ? roomModelId(def.id) : null;
+    if (!modelId) return null;
+    const piece = home3dPiece(room, item, defs);
+    if (!piece) return null;
+    // The plan both views fit by (`furniture3dSpotPlan`): a surface piece small on its own cell
+    // of its host's top, any other on its footprint's middle, its top held by the height table.
+    const plan = furniture3dSpotPlan(room, item, def, flower !== null);
+    const at = gridToWorld(homeGrid(room), plan.col, plan.row);
+    return {
+        instanceId: item.instanceId,
+        modelId,
+        x: at.x,
+        z: at.z,
+        w: plan.w,
+        d: plan.d,
+        rot: item.rot,
+        heading: poseHeading(item),
+        // The picture's height on every kind. A box's own `height` is only its front strip
+        // (the picture less its top face), which stood a low, deep piece (a pool table, a
+        // chest) at a fraction of its footprint.
+        maxH: piece.h,
+        ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
+        ...(plan.on !== undefined ? { on: plan.on } : {}),
+        ...(flower ? { flower } : {}),
+    };
+}
+
+/**
+ * What a spot stands as, its position left out: the editor's ghost moved
+ * keeps its model (`Home3dGhostModel.key`), and anything that changes its
+ * fit asks again: its slot (a bed's stage with it), its heading (its size
+ * and top follow from the slot and the heading), a host under it, a bed's tint.
+ */
+export function home3dModelShapeKey(spot: Home3dModelSpot): string {
+    return `${spot.modelId}:${spot.heading}:${spot.on !== undefined}:${spot.flower?.look.tint}`;
 }
 
 /** A flower bed's dressing (`Home3dModelSpot.flower`), or null for any other placement. */

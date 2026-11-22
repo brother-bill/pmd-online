@@ -1,12 +1,12 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
 
 import type { WalkEffectFrame } from '../../services/walk-frame';
 import {
-    PARTICLE_FLIPBOOK_FPS,
-    ParticleFlipbook,
+    particleFlipbookMs,
     type ParticleFlipbookSheet,
     type ParticleFlipbookSpot,
 } from '../../../../shared/lib/three/particle-flipbook';
+import { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
 import { HOME_3D_WORLD_PER_PX } from './home-3d-layout';
 
 /**
@@ -30,9 +30,7 @@ export interface EmoteParticleSpot extends ParticleFlipbookSpot {
 }
 
 /** How long a one-shot sheet plays, ms: its row at the 2D loader's rate. */
-export function emoteParticleMs(sheet: Pick<ParticleFlipbookSheet, 'frames_per_row'>): number {
-    return (Math.max(1, Math.floor(sheet.frames_per_row)) * 1000) / PARTICLE_FLIPBOOK_FPS;
-}
+export { particleFlipbookMs as emoteParticleMs } from '../../../../shared/lib/three/particle-flipbook';
 
 /**
  * Where an emote's particle plays (THREE-free, for a spec): over the
@@ -51,7 +49,7 @@ export function emoteParticleSpot(
         y: feet.y + (effect.lift ?? 0) * HOME_3D_WORLD_PER_PX,
         z: feet.z,
         startedMs: effect.startedMs,
-        endMs: effect.startedMs + emoteParticleMs(sheet),
+        endMs: effect.startedMs + particleFlipbookMs(sheet),
     };
 }
 
@@ -66,11 +64,6 @@ export interface EmoteParticlesOptions {
     readonly place: (effect: WalkEffectFrame) => { readonly x: number; readonly y: number; readonly z: number } | null;
 }
 
-interface EmoteBook {
-    readonly sheet: ParticleFlipbookSheet;
-    flipbook: ParticleFlipbook | null;
-}
-
 /**
  * The emote particles one view plays. An emote starts on the first frame
  * that lists its id (ids rise across the page) and plays its sheet once
@@ -79,100 +72,54 @@ interface EmoteBook {
  * fetched the first time an emote needs it; a missing sheet plays nothing.
  */
 export class EmoteParticles {
-    readonly group = new THREE.Group();
+    private readonly player: ParticleSheetPlayer;
+    readonly group: THREE.Group;
     private lastId = 0;
-    private spots: EmoteParticleSpot[] = [];
-    private readonly books = new Map<string, EmoteBook>();
-    private disposed = false;
 
     constructor(private readonly options: EmoteParticlesOptions) {
-        this.group.name = `${options.name}-particles`;
+        this.player = new ParticleSheetPlayer({
+            name: `${options.name}-particles`,
+            sheet: options.sheet,
+            texture: options.texture,
+            meshName: (_id, sheet) => `${options.name}-${sheet.key}`,
+            worldPerPx: HOME_3D_WORLD_PER_PX,
+        });
+        this.group = this.player.group;
     }
 
     /** Start every emote particle this frame lists for the first time. */
     sync(effects: readonly WalkEffectFrame[] | undefined): void {
-        if (this.disposed || !effects) return;
-        let started = false;
+        if (!effects) return;
+        const started: EmoteParticleSpot[] = [];
         for (const effect of effects) {
             if (effect.id <= this.lastId) continue;
             this.lastId = Math.max(this.lastId, effect.id);
             if (effect.kind !== 'emote' || !effect.sheet) continue;
-            const book = this.book(effect.sheet);
-            const feet = book ? this.options.place(effect) : null;
-            if (!book || !feet) continue;
-            this.spots.push(emoteParticleSpot(effect, feet, book.sheet));
-            started = true;
+            const sheet = this.player.sheet(effect.sheet);
+            const feet = sheet ? this.options.place(effect) : null;
+            if (!sheet || !feet) continue;
+            // Handed out under the key it was asked by.
+            started.push({ ...emoteParticleSpot(effect, feet, sheet), sheet: effect.sheet });
         }
-        if (started) this.handOut();
+        this.player.add(started);
     }
 
     /** Lay this draw's frames at `nowMs`, tinted by the view's light (white without), a played-out sheet dropped. */
     step(nowMs: number, tint?: THREE.Color): void {
-        if (this.disposed) return;
-        if (this.spots.length) {
-            const left = this.spots.filter(spot => spot.endMs > nowMs);
-            if (left.length !== this.spots.length) {
-                this.spots = left;
-                this.handOut();
-            }
-        }
-        for (const book of this.books.values()) {
-            const flipbook = book.flipbook;
-            if (!flipbook) continue;
-            if (tint) flipbook.setTint(tint);
-            flipbook.step(nowMs);
-        }
+        this.player.step(nowMs, tint);
     }
 
     /** How many particles drew on the last `step`, every sheet: for a spec and the probe. */
     playing(): number {
-        let count = 0;
-        for (const book of this.books.values()) count += book.flipbook?.playing ?? 0;
-        return count;
+        return this.player.playing();
     }
 
     /** The flipbooks' meshes: not surfaces, so an AO pass must not see them. */
     meshes(): THREE.Object3D[] {
-        return [...this.books.values()].flatMap(book => (book.flipbook ? [book.flipbook.mesh] : []));
+        return this.player.meshes();
     }
 
     dispose(): void {
-        if (this.disposed) return;
-        this.disposed = true;
-        for (const book of this.books.values()) book.flipbook?.dispose();
-        this.books.clear();
-        this.spots = [];
-        this.group.removeFromParent();
-    }
-
-    /** A sheet's book, made and fetched the first time an emote plays it; null while the manifest lacks it. */
-    private book(key: string): EmoteBook | null {
-        const known = this.books.get(key);
-        if (known) return known;
-        const sheet = this.options.sheet(key);
-        if (!sheet) return null;
-        const book: EmoteBook = { sheet, flipbook: null };
-        this.books.set(key, book);
-        void this.options.texture(sheet).then(
-            texture => {
-                if (this.disposed) return;
-                book.flipbook = new ParticleFlipbook(sheet, texture, {
-                    name: `${this.options.name}-${sheet.key}`,
-                    worldPerPx: HOME_3D_WORLD_PER_PX,
-                    loop: false,
-                });
-                this.group.add(book.flipbook.mesh);
-                this.handOut();
-            },
-            () => undefined,
-        );
-        return book;
-    }
-
-    /** Hand each flipbook its sheet's spots. */
-    private handOut(): void {
-        for (const book of this.books.values()) {
-            book.flipbook?.setSpots(this.spots.filter(spot => spot.sheet === book.sheet.key));
-        }
+        this.player.dispose();
     }
 }

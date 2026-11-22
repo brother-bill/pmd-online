@@ -3,19 +3,23 @@ import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { TERRAINS } from '../../../shared/config/terrain-registry';
 import { RENDER_SCALE_CHANGED } from '../../../shared/lib/canvas-text/device-pixel-canvas';
-import { terrainMapJson } from '../../../../testing/home-zone-maps';
+import { committedZoneMaps, terrainMapJson, zoneMapJson } from '../../../../testing/home-zone-maps';
+import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry';
+import { zoneDescriptor } from './zone-descriptor';
 import { FRIEND_AREA_SCREENS, screenGame } from '../../../../testing/friend-area-screens';
 import {
     DEVICE_PX_DRIFT,
     LETTERBOX,
     centreShortBounds,
     centredClamp,
+    coverZoom,
     devicePixelFitZoom,
     devicePixelZoom,
     devicePxPerTexel,
     hasCentredBounds,
     letterboxBands,
     letterboxFitZoom,
+    mapCoversView,
     mountLetterboxBackdrop,
     outdoorFitZoom,
 } from './district-letterbox';
@@ -116,14 +120,20 @@ describe('centredClamp — a short span is centred, a long one clamps like Phase
     });
 });
 
-describe('every home terrain, at both camera sizes: a margin is split evenly', () => {
-    const rows = TERRAINS.map(t => {
-        const json = terrainMapJson(t.id);
-        return { id: t.id, zoom: t.descriptor.zoom, map: { width: json.width * json.tilewidth, height: json.height * json.tileheight } };
-    });
+describe('every base camp and Friend Area map, at both camera sizes: a margin is split evenly', () => {
+    const size = (json: { width: number; height: number; tilewidth: number; tileheight: number }) =>
+        ({ width: json.width * json.tilewidth, height: json.height * json.tileheight });
+    const rows = [
+        ...TERRAINS.map(t => ({ id: t.id as string, zoom: t.descriptor.zoom, map: size(terrainMapJson(t.id)) })),
+        ...committedZoneMaps().map(slug => ({
+            id: slug,
+            zoom: zoneDescriptor(ZONE_REGISTRY.find(row => row.slug === slug)!).zoom,
+            map: size(zoneMapJson(slug)),
+        })),
+    ];
 
-    it('reads every terrain (7 camps and the home zones)', () => {
-        expect(rows.length).toBe(TERRAINS.length);
+    it('reads every map (7 base camps and the Friend Areas)', () => {
+        expect(rows.length).toBe(TERRAINS.length + committedZoneMaps().length);
         expect(rows.length).toBeGreaterThan(50);
     });
 
@@ -206,19 +216,66 @@ describe('installDistrictViewportFit with a letterbox fit', () => {
 });
 
 describe('letterbox backdrop', () => {
-    it('mirrors a band of each edge just outside the map', () => {
+    it('mirrors a band of each edge and each corner just outside the map', () => {
         const bands = letterboxBands({ width: 456, height: 312 });
-        expect(bands.map(b => b.side)).toEqual(['left', 'right', 'top', 'bottom']);
-        const [left, right, top, bottom] = bands;
+        expect(bands.map(b => b.side)).toEqual(
+            ['left', 'right', 'top', 'bottom', 'top-left', 'top-right', 'bottom-left', 'bottom-right']);
+        const [left, right, top, bottom, topLeft, topRight, bottomLeft, bottomRight] = bands;
         expect(left.frame).toEqual({ x: 0, y: 0, w: LETTERBOX.bandPx, h: 312 });
         expect(left.at).toEqual({ x: -LETTERBOX.bandPx, y: 0 });
         expect(right.frame.x + right.frame.w).toBe(456);
         expect(right.at).toEqual({ x: 456, y: 0 });
         expect(top.at.y + top.frame.h).toBe(0);
         expect(bottom.at.y).toBe(312);
+        // The corners sit diagonally off the map's corners, flipped both ways.
+        expect(topLeft.at).toEqual({ x: -LETTERBOX.bandPx, y: -LETTERBOX.bandPx });
+        expect(topRight.at).toEqual({ x: 456, y: -LETTERBOX.bandPx });
+        expect(bottomLeft.at).toEqual({ x: -LETTERBOX.bandPx, y: 312 });
+        expect(bottomRight.at).toEqual({ x: 456, y: 312 });
+        for (const corner of [topLeft, topRight, bottomLeft, bottomRight]) {
+            expect([corner.flipX, corner.flipY], corner.side).toEqual([true, true]);
+        }
         // Never wider than the painting it slices.
         expect(letterboxBands({ width: 100, height: 80 })[0].frame.w).toBe(100);
         expect(letterboxBands({ width: 0, height: 80 })).toEqual([]);
+    });
+
+    it('the eight bands tile the ring around the map with no gap and no overlap', () => {
+        const map = { width: 456, height: 312 };
+        const b = LETTERBOX.bandPx;
+        const bands = letterboxBands(map);
+        const area = bands.reduce((sum, band) => sum + band.frame.w * band.frame.h, 0);
+        expect(area).toBe((map.width + 2 * b) * (map.height + 2 * b) - map.width * map.height);
+        for (const band of bands) {
+            // Each copy is the slice it mirrors, placed outside the map.
+            expect(band.fade).toEqual({ x: band.at.x, y: band.at.y, w: band.frame.w, h: band.frame.h });
+            const inside = band.at.x >= 0 && band.at.x + band.frame.w <= map.width
+                && band.at.y >= 0 && band.at.y + band.frame.h <= map.height;
+            expect(inside, band.side).toBe(false);
+        }
+    });
+
+    it('a shared edge fades the same on both sides, so a corner never stands as a hard-edged block', () => {
+        const bands = new Map(letterboxBands({ width: 456, height: 312 }).map(band => [band.side, band]));
+        const a = (side: string) => bands.get(side as never)!.alphas;
+        // [top-left, top-right, bottom-left, bottom-right]; 0 against the map, 1 at the outer edge.
+        expect(a('left')).toEqual([1, 0, 1, 0]);
+        expect(a('top')).toEqual([1, 1, 0, 0]);
+        // Top-left corner: its bottom edge is the left band's top edge, its right edge the top band's left edge.
+        expect([a('top-left')[2], a('top-left')[3]]).toEqual([a('left')[0], a('left')[1]]);
+        expect([a('top-left')[1], a('top-left')[3]]).toEqual([a('top')[0], a('top')[2]]);
+        // Top-right corner against the right band and the top band.
+        expect([a('top-right')[2], a('top-right')[3]]).toEqual([a('right')[0], a('right')[1]]);
+        expect([a('top-right')[0], a('top-right')[2]]).toEqual([a('top')[1], a('top')[3]]);
+        // Bottom-left corner against the left band and the bottom band.
+        expect([a('bottom-left')[0], a('bottom-left')[1]]).toEqual([a('left')[2], a('left')[3]]);
+        expect([a('bottom-left')[1], a('bottom-left')[3]]).toEqual([a('bottom')[0], a('bottom')[2]]);
+        // Bottom-right corner against the right band and the bottom band.
+        expect([a('bottom-right')[0], a('bottom-right')[1]]).toEqual([a('right')[2], a('right')[3]]);
+        expect([a('bottom-right')[0], a('bottom-right')[2]]).toEqual([a('bottom')[1], a('bottom')[3]]);
+        // Only the corner touching the map is clear.
+        expect(a('top-left')).toEqual([1, 1, 1, 0]);
+        expect(a('bottom-right')).toEqual([0, 1, 1, 1]);
     });
 
     function fakeScene() {
@@ -238,81 +295,118 @@ describe('letterbox backdrop', () => {
         };
     }
 
-    it('dresses a 1:1 painting: four dimmed mirrors and a fade, under the map', () => {
+    it('dresses a 1:1 painting: eight mirrors at its own brightness and a fade, under the map, the mirrors handed back for the lighting', () => {
         const { scene, made, setBackgroundColor } = fakeScene();
         const texture = { key: 'plot-x-below', has: vi.fn(() => false), add: vi.fn(), firstFrame: '__BASE' };
         const painting = { texture, scaleX: 1, scaleY: 1, x: 0, y: 0, frame: { realWidth: 456, realHeight: 312 } };
-        const objects = mountLetterboxBackdrop(scene as never, painting as never, { width: 456, height: 312 });
+        const backdrop = mountLetterboxBackdrop(scene as never, painting as never, { width: 456, height: 312 });
         expect(setBackgroundColor).toHaveBeenCalledWith(LETTERBOX.matte);
-        expect(objects).toHaveLength(5);
-        expect(texture.add).toHaveBeenCalledTimes(4);
-        expect(scene.add.image).toHaveBeenCalledTimes(4);
+        expect(backdrop.objects).toHaveLength(9);
+        expect(backdrop.mirrors).toHaveLength(8);
+        expect(backdrop.mirrors).toEqual(made.slice(1));
+        expect(texture.add).toHaveBeenCalledTimes(8);
+        expect(scene.add.image).toHaveBeenCalledTimes(8);
         for (const image of made.slice(1)) {
-            expect(image['setTint']).toHaveBeenCalledWith(LETTERBOX.tint);
+            // No fixed dimming: the fade darkens it from nothing at the map's
+            // edge, and the lighting gives it the painting's night.
+            expect(image['setTint']).not.toHaveBeenCalled();
             expect(image['setDepth']).toHaveBeenCalledWith(LETTERBOX.depth);
         }
+        expect(made[0]['fillRect']).toHaveBeenCalledTimes(8);
     });
 
     it('only sets the matte when the painting is not drawn 1:1 over the map', () => {
         const { scene } = fakeScene();
         const texture = { key: 'square', has: vi.fn(), add: vi.fn() };
         const painting = { texture, scaleX: 0.5, scaleY: 0.5, x: 0, y: 0, frame: { realWidth: 1888, realHeight: 1408 } };
-        expect(mountLetterboxBackdrop(scene as never, painting as never, { width: 944, height: 704 })).toEqual([]);
-        expect(mountLetterboxBackdrop(scene as never, undefined, { width: 944, height: 704 })).toEqual([]);
+        expect(mountLetterboxBackdrop(scene as never, painting as never, { width: 944, height: 704 })).toEqual({ objects: [], mirrors: [] });
+        expect(mountLetterboxBackdrop(scene as never, undefined, { width: 944, height: 704 })).toEqual({ objects: [], mirrors: [] });
         expect(texture.add).not.toHaveBeenCalled();
     });
 });
 
 /**
- * Friend Areas (owner, #4613 item 1: "zooming out the camera a little more
- * in these areas because the image quality is poor"). The zoom is the
- * largest whole one from 4 down to `BALANCE.zoneZoomFloor` at which a
- * painting px covers a whole number of DEVICE px; where none does, today's
- * letterbox fit.
+ * Friend Areas. The view never shows past the painting (operator,
+ * 2026-11-22: Volcanic Pit at 2560×1440 showed its night as rectangles, the
+ * unlit mirror and matte corners round a zoom-3 painting): the zoom is never
+ * below the smallest whole one that covers the camera (`coverZoom`). Among
+ * the covering zooms from 4 down to `BALANCE.zoneZoomFloor`, the largest
+ * whose painting px covers a whole number of DEVICE px (owner, #4613 item 1);
+ * else 4, or the covering zoom when that is larger.
  */
-describe('devicePixelFitZoom — painting px on whole device px', () => {
+describe('devicePixelFitZoom — the view filled, then painting px on whole device px', () => {
     /** The commonest painting: 60×39 tiles of 8 px. */
     const PAINTING = { width: 480, height: 312 };
 
     /**
      * The acceptance table: the zoom each screen gets, and the device px a
-     * painting px covers there (`zoom × renderScale.x`). `whole` is false
-     * where no zoom in [3, 4] is whole and the letterbox fit stands.
+     * painting px covers there (`zoom × renderScale.x`). `whole` says whether
+     * that is a whole number; `was` is #1681's zoom, which left a margin
+     * wherever it is smaller than `zoom`.
      */
     const TABLE = [
-        { screen: '1920×1080 DPR 1', game: 1920, zoom: 4, devicePx: 4, whole: true, before: 4 },
-        { screen: '2560×1440 DPR 1', game: 1920, zoom: 3, devicePx: 4, whole: true, before: 4 },
-        { screen: '1366×768 DPR 1', game: 1920, zoom: 4, devicePx: 2.844, whole: false, before: 4 },
-        { screen: '390×844 DPR 3 portrait', game: 2338, zoom: 4, devicePx: 2.002, whole: true, before: 5 },
-        { screen: '844×390 DPR 3 landscape', game: 2338, zoom: 5, devicePx: 5.415, whole: false, before: 5 },
+        { screen: '1920×1080 DPR 1', game: 1920, zoom: 4, devicePx: 4, whole: true, was: 4 },
+        { screen: '2560×1440 DPR 1', game: 1920, zoom: 4, devicePx: 5.333, whole: false, was: 3 },
+        { screen: '1366×768 DPR 1', game: 1920, zoom: 4, devicePx: 2.846, whole: false, was: 4 },
+        { screen: '1280×720 DPR 1', game: 1920, zoom: 4, devicePx: 2.667, whole: false, was: 3 },
+        { screen: '390×844 DPR 3 portrait', game: 2338, zoom: 5, devicePx: 2.502, whole: false, was: 4 },
+        { screen: '844×390 DPR 3 landscape', game: 2338, zoom: 5, devicePx: 5.415, whole: false, was: 5 },
     ];
 
     it('covers every screen the table names', () => {
         expect(TABLE.map(row => row.screen)).toEqual(FRIEND_AREA_SCREENS.map(screen => screen.name));
     });
 
-    it.each(TABLE)('$screen: zoom $zoom, $devicePx device px a painting px (was zoom $before)', row => {
+    it.each(TABLE)('$screen: zoom $zoom, $devicePx device px a painting px (#1681: zoom $was)', row => {
         const screen = FRIEND_AREA_SCREENS.find(s => s.name === row.screen)!;
         const { view, renderScale } = screenGame(screen);
         expect(view.width).toBe(row.game);
-        const zoom = devicePixelFitZoom(BALANCE.zoneZoom, view, PAINTING, BOOST, renderScale);
+        const zoom = devicePixelFitZoom(BALANCE.zoneZoom, view, PAINTING, renderScale);
         expect(zoom).toBe(row.zoom);
-        expect(zoom * renderScale.x).toBeCloseTo(row.devicePx, 3);
-        expect(devicePixelZoom(view, renderScale, BALANCE.zoneZoom, BALANCE.zoneZoomFloor) !== null).toBe(row.whole);
-        if (row.whole) {
-            // Whole on both axes, to within one device px across the camera.
-            expect(devicePxPerTexel(view.width, renderScale.x, zoom)).toBe(Math.round(row.devicePx));
-            expect(devicePxPerTexel(view.height, renderScale.y, zoom)).toBe(Math.round(row.devicePx));
-        } else {
-            // The fallback is exactly today's rule.
-            expect(zoom).toBe(letterboxFitZoom(BALANCE.zoneZoom, view, PAINTING, BOOST));
-        }
-        expect(letterboxFitZoom(BALANCE.zoneZoom, view, PAINTING, BOOST)).toBe(row.before);
-        // Never past today's zoom on any screen: the camera only ever widens.
-        expect(zoom).toBeLessThanOrEqual(row.before);
+        expect(zoom * renderScale.x).toBeCloseTo(row.devicePx, 2);
+        expect(devicePxPerTexel(view.width, renderScale.x, zoom) !== null).toBe(row.whole);
+        expect(mapCoversView(view, PAINTING, zoom)).toBe(true);
+        // One whole step less would leave a margin (it is the SMALLEST covering zoom here).
+        expect(mapCoversView(view, PAINTING, zoom - 1)).toBe(false);
     });
 
-    it('takes the LARGEST whole zoom, never above the authored one or below the floor', () => {
+    it('coverZoom: the smallest whole zoom that covers both axes', () => {
+        expect(coverZoom(DESKTOP, PAINTING)).toBe(4);
+        expect(coverZoom(DESKTOP, { width: 456, height: 312 })).toBe(5);
+        expect(coverZoom(DESKTOP, { width: 480, height: 240 })).toBe(5);
+        expect(coverZoom(DESKTOP, { width: 360, height: 312 })).toBe(6);
+        expect(coverZoom(PHONE, PAINTING)).toBe(5);
+        // Exactly 1920 / 480: float error does not push it to 5.
+        expect(coverZoom({ width: 1920, height: 1080 }, { width: 480, height: 1080 / 4 })).toBe(4);
+        // A map larger than the view covers at 1.
+        expect(coverZoom(DESKTOP, { width: 4000, height: 3000 })).toBe(1);
+        expect(coverZoom(DESKTOP, { width: 0, height: 312 })).toBeNull();
+        expect(coverZoom({ width: Number.NaN, height: 1080 }, PAINTING)).toBeNull();
+    });
+
+    it('a map that covers below 4 still steps out to the largest whole device-px zoom, never past cover', () => {
+        const big = { width: 720, height: 400 }; // covers 1920×1080 at 3
+        expect(coverZoom(DESKTOP, big)).toBe(3);
+        // ×4/3 (2560×1440): 3 is exactly 4 device px, 4 would be 5.33.
+        expect(devicePixelFitZoom(4, DESKTOP, big, { x: 4 / 3, y: 4 / 3 })).toBe(3);
+        // DPR 1: 4 is whole and largest.
+        expect(devicePixelFitZoom(4, DESKTOP, big, { x: 1, y: 1 })).toBe(4);
+        // ×0.8: nothing in [3, 4] is whole: the authored 4.
+        expect(devicePixelFitZoom(4, DESKTOP, big, { x: 0.8, y: 0.8 })).toBe(4);
+        // A 480×312 painting covers only at 4: at ×4/3 it stays at 4 rather than show a margin at 3.
+        expect(devicePixelFitZoom(4, DESKTOP, PAINTING, { x: 4 / 3, y: 4 / 3 })).toBe(4);
+        // Too small for 4: raised to the covering zoom, up to the ceiling.
+        expect(BALANCE.zoneZoomCeiling).toBe(5);
+        expect(devicePixelFitZoom(4, DESKTOP, { width: 456, height: 312 }, { x: 1, y: 1 })).toBe(5);
+        expect(devicePixelFitZoom(4, DESKTOP, { width: 360, height: 312 }, { x: 1, y: 1 })).toBe(5);
+        expect(devicePixelFitZoom(4, DESKTOP, { width: 360, height: 312 }, { x: 1, y: 1 }, 6)).toBe(6);
+        // A ceiling below the authored zoom never lowers it.
+        expect(devicePixelFitZoom(4, DESKTOP, { width: 360, height: 312 }, { x: 1, y: 1 }, 3)).toBe(4);
+        // Degenerate input: the authored zoom.
+        expect(devicePixelFitZoom(4, { width: 0, height: 0 }, PAINTING, { x: 1, y: 1 })).toBe(4);
+    });
+
+    it('devicePixelZoom: the LARGEST whole zoom, never above the max or below the floor', () => {
         const view = { width: 1920, height: 1080 };
         expect(BALANCE.zoneZoomFloor).toBe(3);
         // DPR 1: every zoom is whole, so the authored 4 stands.
@@ -347,12 +441,16 @@ describe('devicePixelFitZoom — painting px on whole device px', () => {
         expect(devicePxPerTexel(1920, 0.1, 4)).toBeNull();
     });
 
-    it('outdoorFitZoom: only a descriptor that asks for whole device px gets it', () => {
+    it('outdoorFitZoom: only a descriptor that asks for it gets the Friend Area rule', () => {
         const view = { width: 1920, height: 1080 };
         const scale = { x: 4 / 3, y: 4 / 3 };
-        expect(outdoorFitZoom({ zoom: 4, wholeDevicePixelZoom: true }, view, PAINTING, scale)).toBe(3);
+        expect(outdoorFitZoom({ zoom: 4, wholeDevicePixelZoom: true }, view, PAINTING, scale)).toBe(4);
+        expect(outdoorFitZoom({ zoom: 4, wholeDevicePixelZoom: true }, view, { width: 720, height: 400 }, scale)).toBe(3);
+        expect(outdoorFitZoom({ zoom: 4, wholeDevicePixelZoom: true }, view, { width: 456, height: 312 }, scale)).toBe(5);
         expect(outdoorFitZoom({ zoom: 4 }, view, PAINTING, scale)).toBe(4);
         expect(outdoorFitZoom({ zoom: 4 }, view, { width: 456, height: 312 }, scale)).toBe(5);
+        // A home ground keeps its 25% cap and centres what is left.
+        expect(outdoorFitZoom({ zoom: 4 }, view, { width: 360, height: 312 }, scale)).toBe(5);
     });
 
     /** Every Friend Area painting that ships a map. */
@@ -361,19 +459,61 @@ describe('devicePixelFitZoom — painting px on whole device px', () => {
         return { file, map: { width: json.width * json.tilewidth, height: json.height * json.tileheight } };
     });
 
-    it.each(FRIEND_AREA_SCREENS.map(s => s.name))('%s: every Friend Area is centred, its margin inside the mirrored band', name => {
+    /** The screens the operator named (2026-11-22), plus the widest game a desktop window gets (22:9). */
+    const SWEEP = [
+        ...FRIEND_AREA_SCREENS.map(screen => ({ name: screen.name, ...screenGame(screen) })),
+        { name: 'the widest desktop game, 2640×1080 at ×4/3', view: { width: 2640, height: 1080 }, renderScale: { x: 4 / 3, y: 4 / 3 } },
+    ];
+
+    /**
+     * The zoom/bounds rule on every shipped painting. At or under the ceiling
+     * the view never leaves the painting: the clamped camera's world rect is
+     * inside the map whatever the walker asks for, and there is no margin.
+     * Past it (a painting narrower than the game's width over 5) the height
+     * is still filled, and the side margin is centred and inside the mirror's
+     * band, so the screen edge is the painting continued, never the matte.
+     */
+    it.each(SWEEP.map(s => s.name))('%s: no Friend Area shows past its painting, or past its mirror at the ceiling', name => {
         expect(ZONES.length).toBeGreaterThan(50);
-        const { view, renderScale } = screenGame(FRIEND_AREA_SCREENS.find(s => s.name === name)!);
+        const { view, renderScale } = SWEEP.find(s => s.name === name)!;
         for (const { file, map } of ZONES) {
-            const zoom = devicePixelFitZoom(BALANCE.zoneZoom, view, map, BOOST, renderScale);
+            const zoom = devicePixelFitZoom(BALANCE.zoneZoom, view, map, renderScale);
             expect(Number.isInteger(zoom), file).toBe(true);
             expect(zoom, file).toBeGreaterThanOrEqual(BALANCE.zoneZoomFloor);
+            expect(zoom, file).toBeLessThanOrEqual(BALANCE.zoneZoomCeiling);
             const x = margins(map.width, view.width, zoom);
             const y = margins(map.height, view.height, zoom);
-            expect(Math.abs(x.before - x.after), file).toBeLessThanOrEqual(1);
-            expect(Math.abs(y.before - y.after), file).toBeLessThanOrEqual(1);
-            // The dimmed mirror reaches the screen's edge on every side.
-            expect(Math.max(x.before, x.after, y.before, y.after) / zoom, file).toBeLessThanOrEqual(LETTERBOX.bandPx);
+            // The height is filled everywhere: no top or bottom band, no seam across the screen.
+            expect(y.before + y.after, `${file} at zoom ${zoom}`).toBeCloseTo(0, 6);
+            if (coverZoom(view, map)! <= BALANCE.zoneZoomCeiling) {
+                expect(mapCoversView(view, map, zoom), `${file} at zoom ${zoom}`).toBe(true);
+                for (const ask of [-10_000, 0, map.width / 2, 10_000]) {
+                    const sx = centredClamp(ask, 0, map.width, view.width, zoom);
+                    const sy = centredClamp(ask, 0, map.height, view.height, zoom);
+                    // Phaser's worldView: the view's start sits half the zoom-out off the scroll.
+                    const left = sx + (view.width - view.width / zoom) / 2;
+                    const top = sy + (view.height - view.height / zoom) / 2;
+                    expect(left, file).toBeGreaterThanOrEqual(-1e-6);
+                    expect(top, file).toBeGreaterThanOrEqual(-1e-6);
+                    expect(left + view.width / zoom, file).toBeLessThanOrEqual(map.width + 1e-6);
+                    expect(top + view.height / zoom, file).toBeLessThanOrEqual(map.height + 1e-6);
+                }
+                expect(x.before + x.after, file).toBeCloseTo(0, 6);
+            } else {
+                expect(zoom, file).toBe(BALANCE.zoneZoomCeiling);
+                expect(Math.abs(x.before - x.after), file).toBeLessThanOrEqual(1);
+                expect(Math.max(x.before, x.after) / zoom, file).toBeLessThanOrEqual(LETTERBOX.bandPx);
+            }
+        }
+    });
+
+    it('on a 16:9 desktop (2560×1440, 1920×1080, 1280×720) only the paintings under 384 px wide keep a side margin', () => {
+        for (const name of ['2560×1440 DPR 1', '1920×1080 DPR 1', '1280×720 DPR 1']) {
+            const { view, renderScale } = screenGame(FRIEND_AREA_SCREENS.find(s => s.name === name)!);
+            for (const { file, map } of ZONES) {
+                const zoom = devicePixelFitZoom(BALANCE.zoneZoom, view, map, renderScale);
+                expect(mapCoversView(view, map, zoom), `${name} ${file} ${map.width}×${map.height}`).toBe(map.width >= 384);
+            }
         }
     });
 
@@ -394,6 +534,7 @@ describe('devicePixelFitZoom — painting px on whole device px', () => {
         const scaleListeners = new Set<() => void>();
         const resizeListeners = new Set<() => void>();
         const camera = { width: 1920, height: 1080, zoom: 4, setZoom: vi.fn((z: number) => { camera.zoom = z; }) };
+        const big = { width: 720, height: 400 };
         let renderScale = { x: 1, y: 1 };
         const scene = {
             cameras: { main: camera },
@@ -407,8 +548,8 @@ describe('devicePixelFitZoom — painting px on whole device px', () => {
             } },
         };
         const changed = vi.fn();
-        const release = installDistrictViewportFit(scene as never, 4, PAINTING.width, changed,
-            view => devicePixelFitZoom(4, view, PAINTING, BOOST, renderScale));
+        const release = installDistrictViewportFit(scene as never, 4, big.width, changed,
+            view => devicePixelFitZoom(4, view, big, renderScale));
         expect(camera.zoom).toBe(4);
         expect(changed).not.toHaveBeenCalled();
         // The window moves to a 2560×1440 screen: same game, new device box.

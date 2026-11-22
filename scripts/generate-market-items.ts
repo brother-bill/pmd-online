@@ -27,6 +27,30 @@
  * is how this generator came to emit a table no consumer wanted. Deriving from
  * the doc's rule keeps the output tied to the vocabulary that shipped.
  *
+ * WARES_CATALOG (#4598, the server owns Sudowoodo's day stock). api-time rolls
+ * the Wares counter's day stock itself, and it has no item, accessory or
+ * recipe registry, so the candidates it rolls from are emitted here, appended
+ * after the trade rules. One row per thing the counter can roll:
+ *
+ *     furniture  every id `isWaresRollCandidate` accepts (an ITEM_REGISTRY
+ *                furniture row with shopWeight > 0, not a mega stone, not
+ *                `isCraftGated('furniture', id)`)
+ *                id = item id, shelf = the furniture def's category,
+ *                buyPrice / sellPrice / shopWeight = the ItemDef's
+ *     wardrobe   `waresAccessories()` minus `isCraftGated('accessory', id)`
+ *                id = wardrobeWareId(def.id), shelf 'wardrobe', slot = def.slot,
+ *                buyPrice = wardrobePrice(def), sellPrice 0, shopWeight 1
+ *     scroll     CRAFT_RECIPES with learn 'scroll'
+ *                id = scrollWareId(recipe.id), shelf 'workshop',
+ *                buyPrice = BALANCE.crafting.scrollPrice, sellPrice 0,
+ *                shopWeight 1
+ *
+ * Sorted by id in UTF-16 code-unit order (`<`, never `localeCompare`, which
+ * is locale-dependent and treats ':' and '_' as ignorable), frozen, and only
+ * wardrobe rows carry a `slot`. Every helper above is imported from the app,
+ * never restated, so a recipe or accessory added there changes this table
+ * with no edit here.
+ *
  * Run:   pnpm run generate:market-items
  * Check: pnpm run validate:market-items   (drift guard; exits 1 on mismatch)
  */
@@ -36,6 +60,16 @@ import { fileURLToPath } from 'node:url';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../src/app/shared/config/item-registry.ts';
 import type { ItemDef } from '../src/app/shared/config/item-registry.ts';
 import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
+import { waresAccessories } from '../src/app/shared/config/accessories.config.ts';
+import { BALANCE } from '../src/app/shared/config/balance.config.ts';
+import { CRAFT_RECIPES } from '../src/app/shared/config/craft-recipes.config.ts';
+import {
+    isCraftGated,
+    isWaresRollCandidate,
+    scrollWareId,
+    wardrobePrice,
+    wardrobeWareId,
+} from '../src/app/shared/config/shops/shop.config.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TARGET = join(
@@ -111,6 +145,102 @@ if (furnitureRows < MIN_FURNITURE_ROWS) {
     );
     process.exit(1);
 }
+
+/** One row the Wares counter can roll; the emitted shape, field for field. */
+interface WaresRow {
+    id: string;
+    kind: 'furniture' | 'wardrobe' | 'scroll';
+    shelf: string;
+    slot?: 'hat' | 'face' | 'neck';
+    buyPrice: number;
+    sellPrice: number;
+    shopWeight: number;
+}
+
+/**
+ * The Wares floors, for the furniture floor's reason: each kind arrives from a
+ * runtime fold (the furniture registry into ITEM_REGISTRY, the accessory and
+ * recipe catalogues through their builders). A fold that comes back empty must
+ * fail here, not ship a counter api-time can roll nothing from.
+ */
+const MIN_WARES_FURNITURE_ROWS = 140;
+const MIN_WARES_WARDROBE_ROWS = 30;
+const MIN_WARES_SCROLL_ROWS = 150;
+
+const waresFurniture: WaresRow[] = Object.values(ITEM_REGISTRY)
+    .filter(item => isWaresRollCandidate(item.id))
+    .map(item => {
+        const def = getFurnitureDef(item.id);
+        if (!def) {
+            console.error(
+                `✖ Wares candidate "${item.id}" has no FURNITURE_REGISTRY row, so it has no shelf — ` +
+                    'refusing to write a Wares catalog with a row api-time cannot place.',
+            );
+            process.exit(1);
+        }
+        return {
+            id: item.id,
+            kind: 'furniture',
+            shelf: def.category,
+            buyPrice: item.buyPrice,
+            sellPrice: item.sellPrice,
+            shopWeight: item.shopWeight,
+        };
+    });
+const waresWardrobe: WaresRow[] = waresAccessories()
+    .filter(def => !isCraftGated('accessory', def.id))
+    .map(def => ({
+        id: wardrobeWareId(def.id),
+        kind: 'wardrobe',
+        shelf: 'wardrobe',
+        slot: def.slot,
+        buyPrice: wardrobePrice(def),
+        sellPrice: 0,
+        shopWeight: 1,
+    }));
+const waresScrolls: WaresRow[] = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').map(recipe => ({
+    id: scrollWareId(recipe.id),
+    kind: 'scroll',
+    shelf: 'workshop',
+    buyPrice: BALANCE.crafting.scrollPrice,
+    sellPrice: 0,
+    shopWeight: 1,
+}));
+
+for (const [kind, count, floor] of [
+    ['furniture', waresFurniture.length, MIN_WARES_FURNITURE_ROWS],
+    ['wardrobe', waresWardrobe.length, MIN_WARES_WARDROBE_ROWS],
+    ['scroll', waresScrolls.length, MIN_WARES_SCROLL_ROWS],
+] as const) {
+    if (count < floor) {
+        console.error(
+            `✖ only ${count} Wares ${kind} rows (expected ≥ ${floor}) — ` +
+                'a registry fold broke; refusing to write a truncated Wares catalog.',
+        );
+        process.exit(1);
+    }
+}
+
+const waresRows = [...waresFurniture, ...waresWardrobe, ...waresScrolls].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+);
+for (let i = 1; i < waresRows.length; i++) {
+    if (waresRows[i - 1].id === waresRows[i].id) {
+        console.error(`✖ Wares id "${waresRows[i].id}" appears twice — the shelf prefixes no longer keep the kinds apart.`);
+        process.exit(1);
+    }
+}
+
+const waresBody = waresRows
+    .map(row => {
+        const slot = row.slot === undefined ? '' : `slot: ${JSON.stringify(row.slot)}, `;
+        return (
+            `    { id: ${JSON.stringify(row.id)}, kind: ${JSON.stringify(row.kind)}, ` +
+            `shelf: ${JSON.stringify(row.shelf)}, ${slot}` +
+            `buyPrice: ${row.buyPrice}, sellPrice: ${row.sellPrice}, shopWeight: ${row.shopWeight} },`
+        );
+    })
+    .join('\n');
 
 const body = rows
     .map(item => {
@@ -193,6 +323,47 @@ export function tradeRuleFor(itemId: string): TradeRule | undefined {
 export function isVaultEligible(itemId: string): boolean {
     return tradeRuleFor(itemId)?.vaultEligible === true;
 }
+
+// ─── Sudowoodo Wares (#4598) ───
+//
+// What the Wares counter can roll, so api-time rolls the day stock itself.
+// Source: apps/pmd-online's item, furniture, accessory and recipe registries,
+// through the shop's own helpers (shared/config/shops/shop.config.ts).
+//
+// The derivation rule, stated once so a reader can check the output:
+//   furniture  isWaresRollCandidate(id): ITEM_REGISTRY category 'furniture',
+//              shopWeight > 0, not a mega stone, not crafted-only
+//              (isCraftGated('furniture', id)). shelf = the furniture def's
+//              category; buyPrice, sellPrice, shopWeight = the ItemDef's.
+//   wardrobe   waresAccessories() minus isCraftGated('accessory', id).
+//              id = 'wardrobe:' + accessory id, shelf 'wardrobe',
+//              slot = the accessory's slot, buyPrice = its tier's
+//              BALANCE.wardrobePrice, sellPrice 0, shopWeight 1.
+//   scroll     CRAFT_RECIPES with learn 'scroll'. id = 'scroll:' + recipe id,
+//              shelf 'workshop', buyPrice = BALANCE.crafting.scrollPrice,
+//              sellPrice 0, shopWeight 1.
+//
+// Sorted by id in UTF-16 code-unit order. Only wardrobe rows carry a slot.
+
+/** One row the Wares counter can roll (#4598). */
+export interface WaresCatalogRow {
+    id: string;
+    kind: 'furniture' | 'wardrobe' | 'scroll';
+    shelf: string;
+    slot?: 'hat' | 'face' | 'neck';
+    buyPrice: number;
+    sellPrice: number;
+    shopWeight: number;
+}
+
+const WARES_ROWS: WaresCatalogRow[] = [
+${waresBody}
+];
+
+/** Every Wares candidate, sorted by id and frozen — api-time rolls the day's counter from this. */
+export const WARES_CATALOG: readonly WaresCatalogRow[] = Object.freeze(
+    WARES_ROWS.map(row => Object.freeze(row)),
+);
 `;
 
 const eligibleCount = rows.filter(isVaultEligible).length;
@@ -215,11 +386,13 @@ if (process.argv.includes('--check')) {
         process.exit(1);
     }
     console.log(
-        `✔ trade-rule table in sync (${rows.length} rules, ${eligibleCount} vault-eligible).`,
+        `✔ trade-rule table in sync (${rows.length} rules, ${eligibleCount} vault-eligible, ` +
+            `${waresRows.length} Wares rows).`,
     );
 } else {
     writeFileSync(TARGET, content);
     console.log(
-        `Generated ${rows.length} trade rules (${eligibleCount} vault-eligible) into ${TARGET}`,
+        `Generated ${rows.length} trade rules (${eligibleCount} vault-eligible) and ` +
+            `${waresRows.length} Wares rows into ${TARGET}`,
     );
 }

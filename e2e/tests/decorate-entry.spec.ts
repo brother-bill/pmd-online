@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
-import { waitForPlayerControl } from '../helpers/walk';
+import { waitForPlayerControl, walkerRested } from '../helpers/walk';
 
 /**
  * The Decorate entry survives every way through the base (owner playtest
@@ -9,7 +9,9 @@ import { waitForPlayerControl } from '../helpers/walk';
  * the yard, through the house's door by the walk-up and E, J into walk mode
  * and the editor's 3D with F, Escape down to the 2D editor, F to finish,
  * J back to 2D, out of the door with E, back in, and the yard's own
- * Decorate walking in and opening the editor on the Yard. After each step
+ * Decorate walking in and opening the editor on the Yard, where Done puts
+ * the player back on the camp spot they pressed it on, facing as they were
+ * (owner playtest 2026-11-21), even after a switch to the room's tab. After each step
  * Decorate is in the dock, enabled, and its rule (`homeEditor.state().entry`)
  * says what it does there.
  *
@@ -17,8 +19,10 @@ import { waitForPlayerControl } from '../helpers/walk';
  * listed (`decorate-entry.spec.ts`), the dock, F and Y, and the Plot / room
  * copy swap keeping the pad's Y (`home-editor.component.spec.ts`), the
  * store's door, the F-then-walk-out race and `openOnYard`
- * (`home-editor.store.spec.ts`), and each scene's door and the walk-in
- * (`decorate-door.scene.spec.ts`).
+ * (`home-editor.store.spec.ts`), each scene's door, the walk-in and the
+ * walk back out (`decorate-door.scene.spec.ts`), the spot's parser
+ * (`decorate-return.spec.ts`), and the 3D camera's framing kept and given
+ * back (`camp-3d-walk.service.spec.ts`).
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -89,7 +93,7 @@ async function walkInByTheDoor(page: Page, interactKey: string): Promise<void> {
     await waitInRoom(page);
 }
 
-test('Decorate is reachable after every way through the base: yard, door, J, F, Escape, out and back, and the yard\'s walk-in', async ({ game }) => {
+test('Decorate is reachable after every way through the base: yard, door, J, F, Escape, out and back, and the yard\'s walk-in and back out', async ({ game }) => {
     // Two scene handoffs each way and one 3D mount, as `home-3d`'s journeys.
     test.slow();
     const { page } = game;
@@ -151,16 +155,40 @@ test('Decorate is reachable after every way through the base: yard, door, J, F, 
     await walkInByTheDoor(page, interactKey);
     await expectDecorate(page, 'open', 'in the room, re-entered');
 
-    // ── Out, and the yard's Decorate by its key: through the door, and the
-    // editor opens on the Yard.
+    // ── Out, and the yard's Decorate by its key from a spot off the door:
+    // through the door, and the editor opens on the Yard.
     await interactLive(page);
     await page.keyboard.press(interactKey);
     await waitInYard(page);
     await expectDecorate(page, 'walk-in', 'in the yard, out again');
+    const door = await page.evaluate(() => (window as any).__pmdTestApi.plotBase().door as { x: number; y: number });
+    expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y + 40), door)).toBe(true);
+    await walkerRested(page);
+    const stood = await standing(page);
     await page.keyboard.press(editorKey);
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'HomeRoomScene', undefined, { timeout: 60_000 });
     await expect.poll(() => editorState(page), { timeout: 30_000 }).toMatchObject({ open: true, roomId: 'yard' });
-    await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.close());
-    await waitForPlayerControl(page);
-    await expectDecorate(page, 'open', 'in the room the yard\'s Decorate walked into');
+    // To the house's own room in the editor and back to the Yard: a tab is
+    // not a way out, and the close still knows where the player came from.
+    await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.room(0));
+    await expect.poll(async () => (await editorState(page)).roomId).toBe('main');
+
+    // ── Done (owner playtest 2026-11-21: "when i leave the 3d editor when
+    // outside, it puts me back in my house even though i was never in
+    // there decorating"): back on the camp, on the spot, facing as before.
+    // In 3D, Done is the surface bar's large button, not the docked editor's
+    // (owner playtest 2026-11-21); in 2D it is the editor's own.
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await waitInYard(page);
+    expect(await standing(page), 'Done puts the player back where they pressed Decorate').toEqual(stood);
+    expect((await editorState(page)).open).toBe(false);
+    await expectDecorate(page, 'walk-in', 'in the yard, after the yard\'s Decorate and Done');
 });
+
+/** Where the walker stands and the way it faces: what the yard's Decorate gives back. */
+function standing(page: Page): Promise<{ at: { x: number; y: number } | null; facing: string | null; scene: string }> {
+    return page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        return { at: api.playerPos(), facing: api.playerFacing(), scene: api.currentScene() };
+    });
+}

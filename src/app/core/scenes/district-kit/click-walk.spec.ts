@@ -6,7 +6,8 @@ import { onGround } from '../../../../testing/stage-walk-audit';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { stageGround } from '../../../shared/lib/cutscene-stage/stage-ground';
 import type { GroundCollider, GroundPoint, StageGround } from '../../../shared/lib/cutscene-stage/stage-ground';
-import { ClickWalk, isWalkPress, pickClickTarget } from './click-walk';
+import { ClickWalk, interactStop, isWalkPress, pickClickTarget } from './click-walk';
+import { nearestWithin, walkUpReach } from './district-map';
 import type { ClickWalkEnd } from './click-walk';
 
 /**
@@ -248,5 +249,31 @@ describe('pickClickTarget', () => {
     it('takes the one whose point is nearest when two are hit', () => {
         const near = { key: 'near', point: { x: 104, y: 100 } };
         expect(pickClickTarget({ x: 106, y: 100 }, [keeper, near])?.key).toBe('near');
+    });
+});
+
+describe('a walk-up with its own reach (owner playtest 2026-11-22, the square\'s bulletin board)', () => {
+    const R = BALANCE.walkUpPromptRadiusPx;
+
+    it('is offered only inside its reach, and nearest still wins inside it', () => {
+        const board = { key: 'board', x: 0, y: 0, reachPx: 24 };
+        const gate = { key: 'gate', x: 60, y: 0 };
+        expect(nearestWithin(23, 0, R, [board])?.key).toBe('board');
+        expect(nearestWithin(24, 0, R, [board])).toBeNull();
+        expect(nearestWithin(40, 0, R, [board, gate])?.key).toBe('gate');
+        expect(nearestWithin(10, 0, R, [board, gate])?.key).toBe('board');
+    });
+
+    it('never reaches further than the map radius, and a bad reach is the radius', () => {
+        expect(walkUpReach({ reachPx: 99 }, R)).toBe(R);
+        expect(walkUpReach({}, R)).toBe(R);
+        expect(walkUpReach({ reachPx: 0 }, R)).toBe(R);
+        expect(walkUpReach({ reachPx: Number.NaN }, R)).toBe(R);
+    });
+
+    it('a click walk stops inside it, so the arrival opens it', () => {
+        expect(interactStop({})).toBe(BALANCE.clickWalk.interactStopPx);
+        expect(interactStop({ reachPx: 24 })).toBe(24 - BALANCE.clickWalk.reachMarginPx);
+        expect(interactStop({ reachPx: 24 })).toBeLessThan(24);
     });
 });

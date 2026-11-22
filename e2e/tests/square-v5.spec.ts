@@ -191,6 +191,22 @@ test.describe('square v5, the default square', () => {
             }).toBeNull();
         }
         expect(stations.stations.map(station => station.key)).not.toContain('wareshop');
+
+        // The east road (owner playtest 2026-11-22): in front of the board
+        // the prompt names the board; a step short of the gate's posts it
+        // names nothing; at the gate's mouth it names Set Out Exploring (the
+        // gate's touch strip as a way out, `square-gate-sign.ts`), never the
+        // board. Each spot is west of the strip, so none opens the gate.
+        // `square-prompt-zones.spec.ts` holds every row of the road.
+        // Polled on the prompt itself: it is resolved on the frame after the warp.
+        const promptAt = async (x: number, y: number, expected: string | null): Promise<void> => {
+            await place(page, x, y);
+            await expect.poll(async () => (await hubStations(page))?.prompt ?? null, `prompt at (${x},${y})`).toBe(expected);
+        };
+        const board = live.stations['board'];
+        await promptAt(board.x, board.y, 'board');
+        await promptAt(896, board.y, null);
+        await promptAt(906, board.y, 'exit:gate');
     });
 });
 

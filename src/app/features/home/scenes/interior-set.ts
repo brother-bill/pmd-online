@@ -29,7 +29,7 @@ import {
     type RoomOrigin,
 } from '../../../shared/lib/home-draw/furniture-draw';
 import { roomDoor, surfaceHostAt } from '../../../shared/lib/home-layout/placement';
-import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import type { Cell, PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { resolveRoomEffects } from '../lib/room-effects';
 import {
     isOutdoorRoom,
@@ -40,7 +40,7 @@ import {
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import { registerDistrictArt } from '../../../core/scenes/district-kit/district-lighting';
 import type { HouseVisualMounts } from './house-visual-controller';
-import { drawPlacedItem, type ShadowArt } from './placed-props';
+import { drawPlacedItem, type ShadowArt, type SparkleArt } from './placed-props';
 import type { FlowerStripSway } from './flower-strip-sway';
 import { plotStructureTarget } from './plot-lighting';
 
@@ -216,13 +216,13 @@ export interface InteriorSetOptions {
     /** Drop-shadow art if the operator has uploaded it (doc 31 §2.3, D2). */
     shadow?: ShadowArt | null;
     /**
-     * The garden's day key and the glint art (doc 31 §2.1, D4). Read through
+     * The garden's day key and the watered bed's sparkle art (doc 31 §2.1, D4; owner #4607). Read through
      * a callback at every draw — the day pointer moves under a room that is
-     * already on screen, and a captured value would leave yesterday's glints
-     * lit. A bed on a windowsill is a flower like any other.
+     * already on screen, and a captured value would leave yesterday's beds
+     * watered. A bed on a windowsill is a flower like any other.
      */
     gardenDay?: () => string | undefined;
-    glintArt?: () => { texture: string; frame: string } | null;
+    sparkleArt?: () => SparkleArt | null;
     /** The scene's flower sway driver (`flower-strip-sway.ts`); absent, beds stand still. */
     flowerSway?: FlowerStripSway;
     /**
@@ -238,6 +238,12 @@ export interface InteriorSetOptions {
      * Without it the facade holds its first cell.
      */
     houseVisuals?: HouseVisualMounts;
+    /**
+     * The wall cell the back room's door stands on (`backRoomDoor`, owner
+     * playtest 2026-11-21), or absent for a room without one. A door in the
+     * back wall, in the style's trim like the front doorway's lip.
+     */
+    backDoor?: Cell | null;
 }
 
 /**
@@ -646,8 +652,42 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
         }
 
         drawTrimAndLight();
+        drawBackDoor();
 
         for (const item of room.placed) drawPiece(item);
+    };
+
+    /**
+     * The back room's door, on its column of the wall face (owner playtest
+     * 2026-11-21): the frame and lintel in the style's trim, the leaf and
+     * its two panels inside, a knob on the leaf's right, and the front
+     * door's warm wash over the step in front of it, where walking up goes
+     * through. All of it hangs on the wall band, under the furniture.
+     */
+    const drawBackDoor = (): void => {
+        const cell = options.backDoor;
+        if (!cell || cell.x < 0 || cell.x >= room.w) return;
+        const tuning = BALANCE.homeInterior;
+        const door = tuning.backDoor;
+        const trim = homeStyleTrim(options.style.id);
+        const wallLine = cellToWorld(origin, cell.x, 1);
+        const left = wallLine.x + (CELL_PX - door.frame) / 2;
+        const top = wallLine.y - door.h;
+        const rect = (x: number, y: number, w: number, h: number, colour: number, alpha = 1, depth: number = DEPTH.wall) =>
+            objects.push(scene.add.rectangle(x, y, w, h, colour, alpha).setOrigin(0).setDepth(depth));
+        rect(left - 1, top - door.lintel, door.frame + 2, door.lintel, trim);
+        rect(left, top, door.frame, door.h, trim);
+        const leafX = left + door.inset;
+        const leafW = door.frame - door.inset * 2;
+        const leafH = door.h - door.inset;
+        rect(leafX, top + door.inset, leafW, leafH, door.leaf, 1, DEPTH.wall + 0.01);
+        const panelW = leafW - 4;
+        const panelH = Math.floor((leafH - 6) / 2);
+        for (const y of [top + door.inset + 2, top + door.inset + 4 + panelH]) {
+            rect(leafX + 2, y, panelW, panelH, door.panel, 1, DEPTH.wall + 0.02);
+        }
+        rect(leafX + leafW - 3, top + door.inset + Math.floor(leafH / 2), 2, 2, door.knob, 1, DEPTH.wall + 0.03);
+        rect(wallLine.x, wallLine.y, CELL_PX, CELL_PX, tuning.door.colour, door.stepAlpha, DEPTH.threshold);
     };
 
     /**
@@ -688,7 +728,7 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
                 propKey,
                 labelDepth: DEPTH.label,
                 gardenDay: options.gardenDay?.(),
-                glintArt: options.glintArt?.(),
+                sparkleArt: options.sparkleArt?.(),
                 flowerSway: options.flowerSway,
             }),
         );

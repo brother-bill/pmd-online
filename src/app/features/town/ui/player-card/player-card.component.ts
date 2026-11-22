@@ -109,7 +109,10 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  * and tells the room. A save that fails puts the last saved look back on the
  * figure and says so in the live region. The toggle stays in the DOM through
  * both modes, so focus on it is never dropped; leaving Edit look from inside
- * it (Done, Escape, B) puts focus back on it first.
+ * it (Done, Escape, B) puts focus back on it first. An opening asked for
+ * in Edit look (`PlayerCardService.opensInLook`: Smeargle's look studio in
+ * the square) starts with it open, exactly as if the toggle had been
+ * pressed, and leaves it the same way.
  *
  * ## Focus and closing
  *
@@ -741,6 +744,8 @@ export class PlayerCardComponent {
                 this.figureSize.set(null);
                 this.loadProfile(opening, target.worldPeerId);
                 this.loadArt(opening, target.presence.species, target.presence.shiny);
+                // Smeargle's studio opens the own card straight into Edit look.
+                if (target.own && this.cardService.opensInLook()) this.toggleLook();
             });
         });
         effect(() => {

@@ -8,7 +8,7 @@ import type { MapPreviewRefusal } from '../../../services/map-preview.service';
 import {
     MAP_PREVIEW_ENTRIES,
     MAP_PREVIEW_GROUPS,
-    MAP_PREVIEW_GROUP_LABELS,
+    MAP_PREVIEW_GROUP_LABEL_KEYS,
     filterMapPreviewEntries,
 } from '../../../../../shared/config/maps/map-preview-registry';
 import type { MapPreviewEntry, MapPreviewGroup } from '../../../../../shared/config/maps/map-preview-registry';
@@ -184,7 +184,7 @@ export class MapBrowserDialogComponent {
 
     protected readonly groupOptions = (['all', ...MAP_PREVIEW_GROUPS] as const).map(group => ({
         group,
-        label: group === 'all' ? this.t('devTools.mapBrowser.all') : MAP_PREVIEW_GROUP_LABELS[group],
+        label: this.t(group === 'all' ? 'devTools.mapBrowser.all' : MAP_PREVIEW_GROUP_LABEL_KEYS[group]),
         count: filterMapPreviewEntries(MAP_PREVIEW_ENTRIES, group, '').length,
     }));
 
@@ -192,7 +192,7 @@ export class MapBrowserDialogComponent {
         const rows = filterMapPreviewEntries(MAP_PREVIEW_ENTRIES, this.group(), this.text());
         return MAP_PREVIEW_GROUPS.map(group => ({
             group,
-            label: MAP_PREVIEW_GROUP_LABELS[group],
+            label: this.t(MAP_PREVIEW_GROUP_LABEL_KEYS[group]),
             rows: rows.filter(row => row.group === group),
         })).filter(section => section.rows.length > 0);
     });

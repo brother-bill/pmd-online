@@ -1,5 +1,5 @@
-import { isCampSlug } from './camps.config';
-import type { CampSlug } from './camps.config';
+import { isFriendAreaSlug } from './camps.config';
+import type { FriendAreaSlug } from './camps.config';
 import { friendAreaFor } from '../../config/zones/friend-area';
 import { pmdGenerations } from '../pokemon-data/pmd-generations';
 import { newestRecruitFirst } from '../roster/recruit-order';
@@ -48,7 +48,7 @@ export const CAMP_ASKED_PREFIX = 'camp.asked.';
  */
 export const CAMP_LEDGER_FLAG = 'camp.ledger';
 
-export function campOwnedFlag(slug: CampSlug): string {
+export function campOwnedFlag(slug: FriendAreaSlug): string {
     return `${CAMP_OWNED_PREFIX}${slug}`;
 }
 
@@ -58,23 +58,23 @@ export function campAskedFlag(rosterId: string): string {
 }
 
 /** Every owned camp in a story-flag map, unknown slugs dropped. */
-export function ownedCamps(flags: Readonly<Record<string, boolean>> | undefined): Set<CampSlug> {
-    const owned = new Set<CampSlug>();
+export function ownedCamps(flags: Readonly<Record<string, boolean>> | undefined): Set<FriendAreaSlug> {
+    const owned = new Set<FriendAreaSlug>();
     for (const [key, value] of Object.entries(flags ?? {})) {
         if (!value || !key.startsWith(CAMP_OWNED_PREFIX)) continue;
         const slug = key.slice(CAMP_OWNED_PREFIX.length);
-        if (isCampSlug(slug)) owned.add(slug);
+        if (isFriendAreaSlug(slug)) owned.add(slug);
     }
     return owned;
 }
 
 /** The camp a species lives in. Every species has one (`friendAreaFor` falls back by type). */
-export function habitatOf(species: string): CampSlug {
+export function habitatOf(species: string): FriendAreaSlug {
     const slug = friendAreaFor(species);
     // `friendAreaFor` only ever answers with a Rescue Team friend area, and
     // camps.config prices every one of them; `camps.config.spec.ts` holds the
     // two tables together. The fallback is for a corrupted species string.
-    return isCampSlug(slug) ? slug : 'energetic-forest';
+    return isFriendAreaSlug(slug) ? slug : 'energetic-forest';
 }
 
 /**
@@ -83,7 +83,7 @@ export function habitatOf(species: string): CampSlug {
  * Feebas and Milotic), wherever its typing puts it. Only a camp whose map
  * marks "Camp water" offers it any.
  */
-export function campSwims(species: string, camp: CampSlug): boolean {
+export function campSwims(species: string, camp: FriendAreaSlug): boolean {
     const types: readonly string[] = pmdGenerations.get(9).species.get(species)?.types ?? [];
     return types.includes('Water') || habitatOf(species) === camp;
 }
@@ -105,7 +105,7 @@ export interface HousingProfile {
 }
 
 export interface HousingContext {
-    readonly owned: ReadonlySet<CampSlug>;
+    readonly owned: ReadonlySet<FriendAreaSlug>;
     /** The hero and the Partner (doc 13 §13). */
     readonly anchors: ReadonlySet<string>;
 }
@@ -118,7 +118,7 @@ export function housingContext(profile: HousingProfile): HousingContext {
 }
 
 export interface Housing {
-    readonly habitat: CampSlug;
+    readonly habitat: FriendAreaSlug;
     readonly housed: boolean;
     /** Housed because it is a starter (the hero, a quiz retake, the Partner), whatever is owned. */
     readonly anchor: boolean;
@@ -152,7 +152,7 @@ export function arrivesHoused(origin: string | undefined): boolean {
 /** The writes one ledger pass makes; empty when there is nothing to do. */
 export interface CampLedgerPlan {
     /** Camps to mark owned. */
-    readonly grant: readonly CampSlug[];
+    readonly grant: readonly FriendAreaSlug[];
     /** Recruits to mark as having asked (so they never ask). */
     readonly quiet: readonly string[];
     /** Stamp `CAMP_LEDGER_FLAG` (the first pass on this save). */
@@ -183,7 +183,7 @@ export function planCampLedger(roster: readonly HousingEntry[], profile: Housing
     if (roster.length === 0) return { grant: [], quiet: [], stamp: false };
     const first = !flags[CAMP_LEDGER_FLAG];
     const anchors = new Set([profile.heroRosterId, profile.partnerRosterId].filter((id): id is string => !!id));
-    const grant = new Set<CampSlug>();
+    const grant = new Set<FriendAreaSlug>();
     for (const entry of roster) {
         const starter = anchors.has(entry.id) || arrivesHoused(entry.origin);
         if (starter || (first && entry.partySlot >= 0)) grant.add(habitatOf(entry.species));

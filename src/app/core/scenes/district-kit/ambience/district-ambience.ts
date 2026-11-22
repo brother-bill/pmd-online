@@ -1,12 +1,13 @@
 import type Phaser from 'phaser';
 import type { SheetLoaderService } from '../../../services/sheet-loader/sheet-loader.service';
 import type { ZoneRegistryEntry } from '../../../../shared/config/zones/zone-contract';
-import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceRenderer, ZonePaintingDimensions } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceRenderer, ZoneAmbienceSpec, ZonePaintingDimensions } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import type { ZoneAmbiencePresentation } from '../../../../shared/lib/zone-ambience/zone-ambience-presentation';
 import type { PixelBuffer } from '../district-water-mask';
 import { WaterRenderer, ZoneAmbienceBudget } from './water';
 import { BiomeRenderer } from './biome';
+import { LavaRenderer } from './lava';
 
 export interface DistrictAmbienceOptions {
     slug: string;
@@ -28,6 +29,7 @@ export class DistrictAmbience {
     private dead = false;
     private loaded = false;
     private failed = false;
+    private parsed: ZoneAmbienceSpec | null = null;
     private readonly abort = new AbortController();
     private readonly renderers: ZoneAmbienceRenderer[] = [];
     private readonly issues: string[] = [];
@@ -70,20 +72,40 @@ export class DistrictAmbience {
         if (!spec) {
             this.failed = true; this.issues.push('Invalid ambience sidecar'); return false;
         }
+        this.parsed = spec;
         const budget = new ZoneAmbienceBudget();
+        // Water and lava share the mount's one read of the painting. After
+        // the mount, a lava rebuild (a video-setting change) reads afresh, so
+        // the visit never holds the pixels.
+        let mounting = true, shared: Promise<PixelBuffer | null> | undefined;
+        const read = () => this.art.pixels(this.abort.signal);
+        const pixels = () => mounting ? (shared ??= read()) : read();
         if (spec.water.length) this.renderers.push(new WaterRenderer(this.scene, spec, this.dependencies, {
-            paintingKey: this.art.paintingKey, pixels: () => this.art.pixels(this.abort.signal), budget,
+            paintingKey: this.art.paintingKey, pixels, budget,
             presentation: this.options.presentation, depth: this.options.presentation?.depth,
+        }));
+        if (spec.lava?.length) this.renderers.push(new LavaRenderer(this.scene, spec, this.dependencies, {
+            pixels, budget, presentation: this.options.presentation,
         }));
         if (this.options.biome) this.renderers.push(new BiomeRenderer(this.scene, spec, this.dependencies, {
             row: this.options.biome, sheets: this.art.sheets, budget, alwaysDaytime: this.art.alwaysDaytime,
             presentation: this.options.presentation, depth: this.options.presentation?.depth,
         }));
         const results = await Promise.all(this.renderers.map(renderer => renderer.ready));
+        mounting = false; shared = undefined;
         if (!this.valid()) return false;
         this.loaded = true;
         this.failed = results.some(result => !result);
         return !this.failed;
+    }
+    /**
+     * The sidecar as parsed for this visit, or null before it has been, when
+     * it was invalid, or after `destroy`. The night and the lamps read THIS,
+     * never a second fetch of the same file. A map with no sidecar URL gets
+     * the empty spec its painting implies.
+     */
+    spec(): ZoneAmbienceSpec | null {
+        return this.dead ? null : this.parsed;
     }
     destroy(): void {
         if (this.dead) return;

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../../config/balance.config';
-import { lightFalloff, lightMapAt, lightMapIdle, lightMapKey, lightMapRedrawDue, lightMapStructure, quantiseLevel } from './light-map';
-import type { LightSource, Rgb } from './light-map';
+import { lightFalloff, lightMapAt, lightMapIdle, lightMapKey, lightMapRedrawDue, lightMapRegionCovers, lightMapStructure, quantiseLevel } from './light-map';
+import type { LightMapRegion, LightSource, Rgb } from './light-map';
 
 /** How the map is drawn on this renderer (`LightMapLayer.mode`). */
 export type LightMapMode = 'map' | 'flat' | 'off';
@@ -12,6 +12,13 @@ export interface LightMapLayerOptions {
     readonly height: number;
     /** Over everything lit, under the world's UI (signposts, prompts, names). */
     readonly depth: number;
+    /**
+     * Regions held at full bright on every redraw, after the lights (a
+     * zone's lava, `ZoneNight`): white in the map, so the art there keeps
+     * its own colour at night. They are static for the layer's life. Not
+     * drawn by the `flat` fallback, which has no shape to cut.
+     */
+    readonly fullBright?: readonly LightMapRegion[];
 }
 
 /** What a probe reads back (`__pmdTestApi.squareV5`). */
@@ -23,6 +30,43 @@ export interface LightMapReport {
     readonly redraws: number;
     readonly width: number;
     readonly height: number;
+    /** How many full-bright regions the map holds (`LightMapLayerOptions.fullBright`). */
+    readonly fullBright: number;
+}
+
+/**
+ * The full-bright regions as one white Graphics, built off the display list
+ * for the render texture to draw: each outline cut into triangles around its
+ * holes by Phaser's earcut. Null where the scene cannot make one (a spec's
+ * fake scene), and the map is then drawn without them.
+ */
+function fullBrightGraphics(scene: Phaser.Scene, regions: readonly LightMapRegion[]): Phaser.GameObjects.Graphics | null {
+    if (regions.length === 0) return null;
+    const graphics = scene.make?.graphics?.({}, false);
+    if (!graphics) return null;
+    graphics.fillStyle(0xffffff, 1);
+    const earcut = (Phaser as unknown as { Geom?: { Polygon?: { Earcut?: (data: number[], holes?: number[], dim?: number) => number[] } } })
+        .Geom?.Polygon?.Earcut;
+    for (const region of regions) {
+        const rings = [region.outline, ...(region.holes ?? [])];
+        if (!earcut) {
+            // No triangulator: the outline whole, holes lit over (never in this build's Phaser).
+            graphics.fillPoints(region.outline.map(p => ({ x: p.x, y: p.y })) as Phaser.Math.Vector2[], true);
+            continue;
+        }
+        const data: number[] = [];
+        const holes: number[] = [];
+        for (const [index, ring] of rings.entries()) {
+            if (index > 0) holes.push(data.length / 2);
+            for (const p of ring) data.push(p.x, p.y);
+        }
+        const indices = earcut(data, holes, 2);
+        for (let i = 0; i + 2 < indices.length; i += 3) {
+            const [a, b, c] = [indices[i] * 2, indices[i + 1] * 2, indices[i + 2] * 2];
+            graphics.fillTriangle(data[a], data[a + 1], data[b], data[b + 1], data[c], data[c + 1]);
+        }
+    }
+    return graphics;
 }
 
 /**
@@ -117,6 +161,7 @@ export function worldLightOn(scene: object, sprite: LitWorldSprite, at: { x: num
 export class LightMapLayer {
     private rt?: Phaser.GameObjects.RenderTexture;
     private flat?: Phaser.GameObjects.Rectangle;
+    private bright?: Phaser.GameObjects.Graphics;
     private drawn: { key: string; structure: string; at: number } | null = null;
     private ambient = 0xffffff;
     private lights: readonly LightSource[] = [];
@@ -143,6 +188,7 @@ export class LightMapLayer {
                 // software GL (2026-10-24) for no visible gain.
                 rt.texture?.setFilter?.(Phaser.Textures.FilterMode.NEAREST);
                 this.rt = rt;
+                this.bright = fullBrightGraphics(this.scene, this.opts.fullBright ?? []) ?? undefined;
                 return 'map';
             }
         } catch {
@@ -200,12 +246,16 @@ export class LightMapLayer {
                 ...(Math.abs(scale - 1) > 1e-6 ? { scale } : {}),
             });
         }
+        // Last, so no light's colour is laid over it: what gives light is
+        // never in the dark, and never tinted by its own pool either.
+        if (this.bright) rt.draw(this.bright);
         rt.render();
     }
 
     /** What the map holds at world `x, y` now (the maths, not a GPU read). */
     sample(x: number, y: number): Rgb {
         if (this.mode === 'off' || lightMapIdle(this.ambient, this.lights)) return { r: 1, g: 1, b: 1 };
+        if (this.bright && lightMapRegionCovers(x, y, this.opts.fullBright ?? [])) return { r: 1, g: 1, b: 1 };
         return this.mode === 'flat' ? lightMapAt(x, y, this.ambient, []) : lightMapAt(x, y, this.ambient, this.lights);
     }
 
@@ -228,6 +278,7 @@ export class LightMapLayer {
             redraws: this.redraws,
             width: this.opts.width,
             height: this.opts.height,
+            fullBright: this.bright ? (this.opts.fullBright ?? []).length : 0,
         };
     }
 
@@ -248,7 +299,9 @@ export class LightMapLayer {
         this.scene.events.off(Phaser.Scenes.Events.DESTROY, this.destroy);
         this.rt?.destroy();
         this.flat?.destroy();
+        this.bright?.destroy();
         this.rt = undefined;
         this.flat = undefined;
+        this.bright = undefined;
     };
 }

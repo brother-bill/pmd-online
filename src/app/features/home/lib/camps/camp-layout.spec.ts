@@ -8,7 +8,7 @@ import BODIES from '../../../../../testing/fixtures/sprite-bodies.json';
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
 import type { SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { CAMP_SLUGS, type CampSlug } from '../../../../shared/lib/camp-housing/camps.config';
+import { FRIEND_AREA_SLUGS, type FriendAreaSlug } from '../../../../shared/lib/camp-housing/camps.config';
 import { allPokemonList } from '../../../../shared/config/pokemon.config';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { campSwims, habitatOf } from '../../../../shared/lib/camp-housing/camp-housing';
@@ -59,30 +59,30 @@ function ground(slug: string, view?: { width: number; height: number }): CampGro
  * Friend Area zoom is chosen for (#4613 item 1): the camera size over the
  * zoom `ZoneScene`'s viewport fit gives that painting there
  * (`devicePixelFitZoom`), which is what `mountResidents` hands
- * `campGroundOf`. A wider camera than before on a 2560×1440 screen (zoom 3)
- * and an upright phone (zoom 4, was 5).
+ * `campGroundOf`. The zoom always fills the view with the painting
+ * (operator 2026-11-22), so this window lies inside the painting.
  */
 function visitViews(slug: string): { screen: string; zoom: number; width: number; height: number }[] {
     const json = JSON.parse(readFileSync(`public/maps/zone-${slug}.json`, 'utf8')) as TiledMapJson;
     const painting = { width: json.width * json.tilewidth, height: json.height * json.tileheight };
     return FRIEND_AREA_SCREENS.map(screen => {
         const { view, renderScale } = screenGame(screen);
-        const zoom = devicePixelFitZoom(BALANCE.zoneZoom, view, painting, BALANCE.outdoorFitMaxZoomBoost, renderScale);
+        const zoom = devicePixelFitZoom(BALANCE.zoneZoom, view, painting, renderScale);
         return { screen: screen.name, zoom, width: view.width / zoom, height: view.height / zoom };
     });
 }
 
-const VISITABLE = CAMP_SLUGS;
+const VISITABLE = FRIEND_AREA_SLUGS;
 
 /**
  * Each camp's biggest possible resident: of every species that lives there
  * (`habitatOf`), the one whose Idle, Walk and sleep frames (the real sizes,
  * frozen off the CDN in `sprite-frame-sizes.json`) cover the most.
  */
-function largestResidents(): Map<CampSlug, { species: string; extent: CampExtent }> {
+function largestResidents(): Map<FriendAreaSlug, { species: string; extent: CampExtent }> {
     const sprites = (FRAMES as SpriteFrameSizes).sprites;
     const area = (e: CampExtent) => e.halfWidth * (e.up + e.down);
-    const largest = new Map<CampSlug, { species: string; extent: CampExtent }>();
+    const largest = new Map<FriendAreaSlug, { species: string; extent: CampExtent }>();
     for (const { name } of allPokemonList) {
         const frames = sprites[getPMDSpriteInfo(name).spriteId] ?? sprites['0000'];
         const extent = campExtentOf([frames.idle, frames.walk, frames.sleep]);
@@ -102,7 +102,7 @@ function insideRect(box: CampRect, g: CampGround): boolean {
 
 describe('camp layout over every shipped camp map (doc 65 §5, the owner\'s art bar)', () => {
     it('has a walkable map for every camp', () => {
-        for (const slug of CAMP_SLUGS) expect(existsSync(`public/maps/zone-${slug}.json`), slug).toBe(true);
+        for (const slug of FRIEND_AREA_SLUGS) expect(existsSync(`public/maps/zone-${slug}.json`), slug).toBe(true);
     });
 
     it.each(VISITABLE)('%s: the arrival stands clear and the way back out is walkable', slug => {
@@ -186,7 +186,7 @@ describe('camp layout over every shipped camp map (doc 65 §5, the owner\'s art 
 });
 
 describe('every camp with its biggest resident (doc 65 §5: nothing past the painting)', () => {
-    it.each(CAMP_SLUGS)('%s: its largest resident stands, strolls, sleeps and speaks inside the painting', slug => {
+    it.each(FRIEND_AREA_SLUGS)('%s: its largest resident stands, strolls, sleeps and speaks inside the painting', slug => {
         const g = ground(slug);
         const reach = campReach(g);
         const { species, extent } = LARGEST.get(slug) ?? { species: 'an ordinary resident', extent: ORDINARY };
@@ -216,7 +216,7 @@ describe('every camp with its biggest resident (doc 65 §5: nothing past the pai
         }
     });
 
-    it.each(CAMP_SLUGS)('%s: on every screen\'s camera, its largest residents stand inside the painting and swimmers in view', slug => {
+    it.each(FRIEND_AREA_SLUGS)('%s: on every screen\'s camera, its largest residents stand inside the painting and swimmers in view', slug => {
         const { species, extent } = LARGEST.get(slug) ?? { species: 'an ordinary resident', extent: ORDINARY };
         // What it really draws, as the scene measures it (`residentBody`); a
         // species the fixture lacks falls back to its frames.
@@ -247,14 +247,14 @@ describe('every camp with its biggest resident (doc 65 §5: nothing past the pai
     });
 
     it('lets at least one of the largest residents speak in nearly every camp', () => {
-        const speaking = CAMP_SLUGS.filter(slug => {
+        const speaking = FRIEND_AREA_SLUGS.filter(slug => {
             const g = ground(slug);
             const { species, extent } = LARGEST.get(slug) ?? { species: '', extent: ORDINARY };
             const swims = Array.from({ length: BALANCE.camps.residentsShown }, () => campSwims(species, slug));
             return campCast(g, Array.from({ length: BALANCE.camps.residentsShown }, () => extent), 7, swims)
                 .some(p => p !== null && campBubbleFits(p, extent, g));
         });
-        expect(speaking.length / CAMP_SLUGS.length).toBeGreaterThanOrEqual(0.9);
+        expect(speaking.length / FRIEND_AREA_SLUGS.length).toBeGreaterThanOrEqual(0.9);
     });
 });
 
@@ -398,7 +398,7 @@ describe('Waterfall Lake: its swimmers are out on the lake, on a camp visit only
     });
 
     it('gives no other camp water to swim in: their maps carry no camp-only layer', () => {
-        for (const other of CAMP_SLUGS.filter(s => s !== slug)) {
+        for (const other of FRIEND_AREA_SLUGS.filter(s => s !== slug)) {
             expect(readDistrictMap(JSON.parse(readFileSync(`public/maps/zone-${other}.json`, 'utf8')) as TiledMapJson).campWater, other).toEqual([]);
         }
     });

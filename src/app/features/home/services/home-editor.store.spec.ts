@@ -11,6 +11,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { EXTERIOR_ID, exteriorSize, roomDoor } from '../../../shared/lib/home-layout/placement';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
 import { SHOVEL_ITEM_ID } from '../../../shared/config/flower-genetics';
+import { ServerClock } from '../../../core/services/clock/server-clock.service';
 
 /**
  * An in-memory stand-in for the save layer with the SAME cap semantics the
@@ -457,6 +458,57 @@ describe('HomeEditorStore — the Decorate entry (decorate-entry.ts)', () => {
         expect(store.open()).toBe(true);
         expect(store.room()?.id).toBe(EXTERIOR_ID);
         expect(store.announcement()).toMatchObject({ key: 'story.home.editor.room-shown', itemKey: `story.home.room.${EXTERIOR_ID}` });
+    });
+
+    it('the player\'s close runs what the yard\'s Decorate armed, once, after the editor is put away (owner 2026-11-21)', async () => {
+        const { store } = setup();
+        const room = {};
+        store.setHouseDoor(ROOM, room);
+        expect(await store.openOnYard()).toBe(true);
+        const back = vi.fn(() => expect(store.open()).toBe(false));
+        store.whenClosed(back, room);
+        // Switching tabs, Yard to the house and back, is not a close.
+        store.selectRoom(0);
+        store.nextRoom();
+        expect(back).not.toHaveBeenCalled();
+        store.close();
+        expect(back).toHaveBeenCalledOnce();
+        // Opened again from inside the house: its close stays inside.
+        expect(await store.openEditor()).toBe(true);
+        store.close();
+        expect(back).toHaveBeenCalledOnce();
+    });
+
+    it('a door shut under the editor, a forget by its own scene, or a reset drops the walk back; another scene\'s forget does not', async () => {
+        const { store } = setup();
+        const room = {};
+        store.setHouseDoor(ROOM, room);
+        await store.openEditor();
+        const shut = vi.fn();
+        store.whenClosed(shut, room);
+        store.setHouseDoor(null, room);
+        expect(store.open()).toBe(false);
+        expect(shut).not.toHaveBeenCalled();
+
+        store.setHouseDoor(ROOM, room);
+        await store.openEditor();
+        const kept = vi.fn();
+        store.whenClosed(kept, room);
+        store.forgetWhenClosed({});
+        store.close();
+        expect(kept).toHaveBeenCalledOnce();
+
+        await store.openEditor();
+        const forgotten = vi.fn();
+        store.whenClosed(forgotten, room);
+        store.forgetWhenClosed(room);
+        store.close();
+        await store.openEditor();
+        store.whenClosed(forgotten, room);
+        // The test API's reset: no owner, everything goes.
+        store.forgetWhenClosed();
+        store.close();
+        expect(forgotten).not.toHaveBeenCalled();
     });
 
     it('openOnYard opens nothing at tier 0: a tent has no yard either', async () => {
@@ -1620,6 +1672,22 @@ describe('owner load reconciliation', () => {
         expect(store.reconciliationNotice()?.params).toEqual({ count: '2' });
     });
 
+    it('says the back room\'s new door is why a piece on its step went to storage (owner playtest 2026-11-21)', async () => {
+        const { save, store } = setup(save => {
+            save.home = { id: 'main', tier: 3, rooms: [
+                { id: 'main', w: 12, h: 8, placed: [{ instanceId: 'step', furnitureId: 'lamp', x: 9, y: 1, rot: 0, layer: 'object' }] },
+                { id: 'ext', w: 8, h: 6, placed: [] },
+            ] };
+        });
+        await store.loadForView();
+        expect(store.rooms()[0].placed).toEqual([]);
+        expect(save.storage).toEqual([{ itemId: 'lamp', qty: 1, lockedQty: 0 }]);
+        expect(store.reconciliationNotice()).toMatchObject({
+            key: 'story.home.editor.reconciled-doorway',
+            params: { count: '1' },
+        });
+    });
+
     it.each([0, 1])('stops when both destinations fill after %s returns, and retries later', async cap => {
         const { save, store } = setup(seed);
         save.storageCap = cap; save.bagCap = 0;
@@ -2020,6 +2088,34 @@ describe('Free placement (doc 73 §6, H2)', () => {
             .find(room => room.id === EXTERIOR_ID)!;
         expect(yard.placed[0]).toMatchObject({ x: 1, y: 1, rot: 0 });
         expect(yard.placed[0]).not.toHaveProperty('heading');
+    });
+
+    it('plants a bought bed as a mound, unwatered, at the server clock\'s now (#4607)', async () => {
+        const { save, store } = setup(s => { stock(s, 'flowers_lavender_2'); stock(s, 'flowers_town_3'); });
+        const clock = TestBed.inject(ServerClock);
+        const now = Date.UTC(2026, 10, 22, 20);
+        clock.pin({ offsetMs: now - Date.now(), trusted: true });
+        await store.openEditor();
+        store.selectRoom(store.rooms().findIndex(room => room.id === EXTERIOR_ID));
+        store.setCursor({ x: 1, y: 1 });
+        store.select('flowers_lavender_2');
+        expect(await store.place()).toBe(true);
+        const yard = () => (save.home['rooms'] as { id: string; placed: Record<string, unknown>[] }[])
+            .find(room => room.id === EXTERIOR_ID)!;
+        const state = yard().placed[0]['state'] as Record<string, unknown>;
+        // Pink lavender's stock, a seed (the dirt mound), never a bloom.
+        expect(state).toMatchObject({ genes: '101', stage: 'seed' });
+        expect(state['wateredDay']).toBeUndefined();
+        expect(Math.abs((state['plantedAt'] as number) - now)).toBeLessThan(60_000);
+        // On an untrusted clock it is still a mound, planted at the first trusted settle.
+        clock.pin({ trusted: false });
+        store.setCursor({ x: 3, y: 1 });
+        store.select('flowers_town_3');
+        expect(await store.place()).toBe(true);
+        const offline = yard().placed[1]['state'] as Record<string, unknown>;
+        expect(offline).toMatchObject({ stage: 'seed' });
+        expect(offline['plantedAt']).toBeUndefined();
+        clock.unpin();
     });
 
     it('refuses to lift a flower without a Shovel, and lifts it whole with one (v2)', async () => {

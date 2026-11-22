@@ -88,6 +88,16 @@ export function qualityOfPreset(preset: GraphicsPreset | null): GraphicsQuality 
 }
 
 /**
+ * A preset as the 2D zone ambience reads it (`ZoneAmbienceDependencies.quality`):
+ * Low and the software row are Light, every other preset Full. Custom (null)
+ * is Full: its rows are 3D levers, and a player who tuned them did not ask
+ * the painting's lava, lights and lamps to thin out.
+ */
+export function ambienceQualityOfPreset(preset: GraphicsPreset | null): GraphicsQuality {
+    return preset === 'low' || preset === SOFTWARE_PRESET ? 'light' : 'full';
+}
+
+/**
  * The renderer's pixel ratio: the device's, clamped to the player's cap
  * (absent, `GRAPHICS.maxDevicePixelRatio`), times the render scale.
  */

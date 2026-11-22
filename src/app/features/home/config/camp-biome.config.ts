@@ -440,7 +440,7 @@ const SNOW: CampBiome = {
         rockSlope: 0.3,
         brightness: 0.04,
         // The carved dais under its snowflake, in the painting's lilac stone.
-        marks: [{ x: 300, y: 226, r: 74, colour: 0xc6cce6, rim: 0x9aa4c8 }],
+        marks: [{ x: 300, y: 218, r: 74, colour: 0xc6cce6, rim: 0x9aa4c8 }],
     },
     forest: {
         ...CAMP_3D.forest,

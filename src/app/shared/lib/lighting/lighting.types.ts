@@ -112,6 +112,16 @@ export interface LightingLifecycle {
     resume(): void;
     destroy(): void;
 }
+/**
+ * A registered surface as it is drawn now: its day draw and the night twin
+ * laid over it at the same transform (the dusk bake or an authored night),
+ * when there is one. A probe reads both (`__pmdTestApi.timeOfDayLayer`):
+ * the time of day on a surface is the pair, so the pair must share bounds.
+ */
+export interface LightingSurfaceDraw {
+    readonly day: LightingSprite;
+    readonly night?: Phaser.GameObjects.Image;
+}
 export interface LightingRenderer extends LightingLifecycle {
     register(target: LightingTarget): LightingRegistration;
 }

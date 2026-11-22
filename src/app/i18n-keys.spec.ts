@@ -7,6 +7,8 @@ import {
     FRIEND_ERROR_CODES,
     FRIEND_PLOT_ERROR_CODES,
     MARKET_ERROR_CODES,
+    WARES_SEASON_IDS,
+    WARES_WEEKDAYS,
     parseTranslationState,
     reconcileState,
     serializePack,
@@ -25,6 +27,7 @@ import type { FriendPlotsOutcomeCode } from './features/home/services/friend-plo
 import type { DeedRefusal } from './features/home/services/home-deeds.service';
 import type { GardenToolRefusal } from './features/home/services/garden.service';
 import { GARDEN_REFUSALS } from './features/home/lib/garden-verbs';
+import { PLANTING_TIMELAPSE_FRAME_IDS } from './features/home/lib/planting-timelapse';
 import {
     RESIDENT_LINES,
     RESIDENT_MOODS,
@@ -51,7 +54,7 @@ import type { ColosseumSide, KitRarity } from './features/colosseum/lib/colosseu
 import { KIT_EVENT_EFFECTS, KIT_TEMPLATES, KIT_TYPE_ITEMS } from './features/colosseum/lib/colosseum-kit';
 import { CONSUMABLE_IDS } from './features/colosseum/lib/colosseum-consumables';
 import { DUNGEON_REGISTRY } from './shared/config/dungeon-registry';
-import { EMOTE_REGISTRY, type EmoteKind } from './shared/config/emotes/emote-registry';
+import { EMOTE_REGISTRY } from './shared/config/emotes/emote-registry';
 import { FLOWER_COLOURS, FLOWER_SPECIES } from './shared/config/flower-genetics';
 import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './shared/config/furniture-registry';
 import { HOME_TIERS } from './shared/config/home.config';
@@ -72,7 +75,7 @@ import { STORY_QUESTS } from './features/story/config/story-quests';
 import { STARTER_HOME_THEMES } from './shared/config/home/starter-home.config';
 import type { BazaarServiceKind } from './features/dungeon/config/secret-bazaar.config';
 import type { SwatchSection } from './shared/config/swatch-registry';
-import { HOME_ZONE_IDS } from './shared/config/terrain-registry';
+import { FRIEND_AREA_SLUGS } from './shared/lib/camp-housing/camps.config';
 import { TOWN_FEATURES } from './shared/config/town/town-features';
 import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './shared/config/yard-personas';
 import { ALLY_TACTICS } from './features/dungeon/lib/turn-system/ally-tactics';
@@ -386,8 +389,13 @@ const FAMILIES: Readonly<Record<string, Family>> = {
         QUICK_CHAT_GROUPS.flatMap(group => group.phrases.map(phrase => `${group.id}.${phrase.id}`)),
     ),
     'story.emote.*': one(EMOTE_REGISTRY.map(emote => emote.id)),
-    'story.emote.kind.*': one(members<EmoteKind>()(['anim', 'portrait', 'emoji'])),
     'story.market.refusal.*': one(MARKET_ERROR_CODES),
+    // Sudowoodo Wares' day (wares-day.ts, #4598): the server's weekday set,
+    // and every season the contract knows, listed or not in WARES_SEASONS
+    // yet, so a season added there already has its line and its name.
+    'story.shop.wares.weekday.*': one(WARES_WEEKDAYS),
+    'story.shop.wares.season.*': one(WARES_SEASON_IDS),
+    'story.shop.wares.season_name.*': one(WARES_SEASON_IDS),
     'story.friends.outcome.*': one(FRIENDS_OUTCOMES),
     'story.home.plots.outcome.*': one(FRIEND_PLOTS_OUTCOMES),
     'story.rhythm.grade.*': one(members<RhythmGrade>()(['s', 'a', 'b', 'c', 'd'])),
@@ -489,16 +497,21 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     ),
     // Room ids are positional (`index === 0 ? 'main' : 'ext'`) plus the yard.
     'story.home.room.*': one(['main', 'ext', EXTERIOR_ID]),
+    // An inner door's prompt names the room it leads to (`innerDoorOf`): the main room or the back room.
+    'story.home.room.go.*': one(['main', 'ext']),
     // house-registry's starter tents, one per starter line.
     'story.home.house.tent_*.name': one(STARTER_HOME_THEMES),
     // ...and its hero houses (#2474), one per starter line too.
     'story.home.house.hero_*.name': one(STARTER_HOME_THEMES),
-    // terrain-registry's HOME_ZONES build their keys from the zone slug; the
-    // Friend Areas (doc 65) and the developer map preview name them.
-    'story.home.terrain.*.name': one(HOME_ZONE_IDS),
-    'story.home.terrain.*.blurb': one(HOME_ZONE_IDS),
+    // `friendAreaNameKey` builds a Friend Area's name key from its slug (doc
+    // 65). The key sits under `home.terrain` because these were base grounds
+    // from 2026-10-15 to 2026-11-05; the seven base camps' keys are literal.
+    'story.home.terrain.*.name': one(FRIEND_AREA_SLUGS),
     'story.home.garden.species.*': one(FLOWER_SPECIES),
     'story.home.garden.colour.*': one(FLOWER_COLOURS),
+    // The planting guide's time-lapse (`PlantingTimelapseComponent`): one caption and one description a frame.
+    'story.home.garden.guide.frame.*.caption': one(PLANTING_TIMELAPSE_FRAME_IDS),
+    'story.home.garden.guide.frame.*.description': one(PLANTING_TIMELAPSE_FRAME_IDS),
     'story.home.visit.visibility.*': one(HOME_VISIBILITIES),
     'story.home.visit.visibility.set.*': one(HOME_VISIBILITIES),
     'story.home.residents.refused.*': one(

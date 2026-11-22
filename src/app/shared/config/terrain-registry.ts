@@ -1,6 +1,4 @@
-import { zoneDescriptor } from '../../core/scenes/district-kit/zone-descriptor';
-import { ZONE_REGISTRY, type ZoneSlug, type ZoneTag } from './zones/zone-registry';
-import { HOME_ZONE_ROWS } from './home-zone-rows';
+import { ZONE_REGISTRY, type ZoneTag } from './zones/zone-registry';
 import type { DistrictDescriptor } from '../../core/scenes/district-kit/district-descriptor';
 import type { MapPoint } from '../../core/scenes/district-kit/district-map';
 import { Scenes } from '../enums/scenes';
@@ -15,11 +13,15 @@ import {
 } from './music-registry';
 
 /**
- * The ground a base stands on (design doc 33 §3, W5a).
+ * The ground a base stands on (design doc 33 §3, W5a): the seven BASE CAMPS.
  *
  * A base is a terrain, a house, a yard and an interior. This file is the
- * first of those: PMD's **friend-area camps**, converted 1:1 out of the PMDO
- * dump (doc 33 §2) and offered to the player at the cabin deed. Each one is a
+ * first of those: seven camp maps converted 1:1 out of the PMDO dump (doc 33
+ * §2) and offered to the player at the cabin deed. They are the only maps a
+ * player lives on, and so the only maps a house is drawn on (owner
+ * 2026-11-05; `shared/config/maps/map-kinds.ts` names the kind of every map).
+ * A FRIEND AREA (doc 65) is not one of these: it is where a recruit lives,
+ * walked by `ZoneScene` from the plot's road sign, with no house. Each camp is a
  * `DistrictScene` descriptor and nothing more — the plumbing is doc 32's, and
  * what a camp states for itself is its painting, its music, the road back to
  * the square and where the three things a base needs stand on it.
@@ -35,8 +37,7 @@ import {
  * - `house`  — the structure's DOOR, i.e. the sprite's bottom-centre cell;
  * - `sign`   — the visiting signpost, at the exit;
  * - `pond`   — only on ground that HAS water: the canyon's river and the
- *              spring's pool among the camps, and each home zone whose row
- *              says `water`. The rest simply do not have any, and the
+ *              spring's pool. The rest simply do not have any, and the
  *              honest thing is to say so in the PICKER
  *              (`story.home.terrain.pond-elsewhere`) rather than paint a
  *              puddle in — Whiscash keeps his pier on the Landing, and a
@@ -76,19 +77,15 @@ export type CampId =
     | 'cavestop';
 
 /**
- * Only zone slugs with an authored, playable home map, in deed order: core
- * first, then each map batch's offered rows (`home-zones/index.ts`). The
- * rows are the source; this is their ids, still a literal union.
+ * A ground the plot scene can draw: a base camp, and nothing else. Until
+ * 2026-11-05 this also took fifty-one friend-area zones (the "home zones",
+ * #945/#2613), and the developer map preview kept standing a house on them
+ * after the base stopped doing so; that is what the owner's playtest of
+ * 2026-11-21 saw ("a lot of options are native home, and it has a home
+ * appearing on these many maps"). See
+ * `docs/audit/2026-11-21-base-camps-vs-friend-areas.md`.
  */
-export const HOME_ZONE_IDS = Object.freeze(
-    HOME_ZONE_ROWS.map(row => row.id),
-) satisfies readonly ZoneSlug[];
-export type HomeZoneId = (typeof HOME_ZONE_IDS)[number];
-export type TerrainId = CampId | HomeZoneId;
-
-export function isHomeZone(id: TerrainId): id is HomeZoneId {
-    return HOME_ZONE_IDS.some(zone => zone === id);
-}
+export type TerrainId = CampId;
 
 export interface TerrainDef {
     id: TerrainId;
@@ -100,8 +97,7 @@ export interface TerrainDef {
      * Does this camp have water the pond station can stand on?
      *
      * Two of the seven camps do: the canyon's river and the spring's pool.
-     * A home zone does where its map authors a `pond` point (its row's
-     * `water`). Everywhere else the pond is NOT mounted and the picker says
+     * Everywhere else the pond is NOT mounted and the picker says
      * where it went, because a station that silently disappears with a
      * terrain choice is a feature the player loses without being told
      * (doc 19 §7).
@@ -163,9 +159,10 @@ function camp(
  *
  * Music is PMDO's own `music` map property mapped onto the soundtrack
  * library's **Friend Area** themes — which is not a liberty, it is the
- * literal translation: these maps ARE the friend areas, and `Base Town.ogg`
- * over a forest camp is Friend Area - Forest. Each track was checked live on
- * the CDN (2026-09-15).
+ * literal translation: in PMDO these seven maps are friend-area grounds, and
+ * `Base Town.ogg` over a forest camp is Friend Area - Forest. In THIS game
+ * they are base camps, not Friend Areas (doc 65's Friend Areas are the zone
+ * paintings). Each track was checked live on the CDN (2026-09-15).
  */
 export const CAMPS: readonly TerrainDef[] = [
     {
@@ -220,30 +217,11 @@ export const CAMPS: readonly TerrainDef[] = [
     },
 ] as const;
 
-/** Safari ties for the most Rescue Team assignments (15); first in table order. */
-export const HOME_ZONES: readonly TerrainDef[] = HOME_ZONE_ROWS.map(({ id, water, spawn }) => ({
-    id,
-    nameKey: `story.home.terrain.${id}.name`,
-    blurbKey: `story.home.terrain.${id}.blurb`,
-    water,
-    descriptor: zoneDescriptor(ZONE_REGISTRY.find(zone => zone.slug === id)!, {
-        key: Scenes.Plot,
-        cacheKey: terrainCacheKey(id),
-        presence: 'plot',
-        spawnDefault: spawn,
-        spawns: { hub: 'spawn' },
-        spawnFacings: { hub: 'left' },
-        exits: { hub: { to: Scenes.HubWorld, spawnOnArrival: 'plot', intent: 'right' } },
-    }),
-}));
-
 /**
- * Camps first, then the authored home zones: every ground the PLOT SCENE can
- * draw. Not the base picker's list — that is `CAMPS` alone
- * (`HomeTerrainService.options`); the home zones here are for the
- * developer map preview.
+ * Every ground the PLOT SCENE can draw: the seven base camps. The base
+ * picker's list is the same table (`HomeTerrainService.options`).
  */
-export const TERRAINS: readonly TerrainDef[] = [...CAMPS, ...HOME_ZONES];
+export const TERRAINS: readonly TerrainDef[] = CAMPS;
 
 /**
  * The habitat tags a zone is filed under, in the friend-area order of the
@@ -265,9 +243,8 @@ function isHabitatTag(tag: ZoneTag): tag is HabitatTag {
  * 2026-11-05: "don't let us change our camps to something that doesn't
  * support 3d"). The camps are the ground the 3D camp view is built for —
  * flowers, crafting and the rest of the base's mechanics start there — so
- * the base is typed to them. The home-zone maps stay in this registry for
- * the developer map preview; as Friend Areas (doc 65) and story backgrounds
- * they are drawn by the zone scene, not as a base.
+ * the base is typed to them. Friend-area maps (doc 65) are drawn by the
+ * zone scene, never as a base.
  */
 export type BaseTerrainId = CampId;
 
@@ -321,8 +298,9 @@ export const DEFAULT_TERRAIN: BaseTerrainId = 'forest';
  * Anything at all → the camp a base actually stands on.
  *
  * The clamp the save, `HomeSnapshot` and a peer's payload all go through. A
- * camp is itself. A zone slug — a home zone a save picked before 2026-11-05,
- * or the partner's friend area the plot grant used to write — is the camp
+ * camp is itself. A zone slug — a friend area a save picked as its ground
+ * between 2026-10-15 and 2026-11-05, or the partner's friend area the plot
+ * grant used to write — is the camp
  * nearest it (`nearestCamp`), so an old base and a visit to it land on
  * ground of the same kind. Anything else, `../../etc/passwd` included, is the
  * forest: the id picks a descriptor out of this table and never builds a path.
@@ -334,7 +312,7 @@ export function sanitizeBaseTerrain(value: unknown): BaseTerrainId {
 
 /**
  * Does the stored ground need moving onto a camp? True for any non-empty
- * stored value that is not a camp: a home zone from before 2026-11-05, or a
+ * stored value that is not a camp: a friend area picked before 2026-11-05, or a
  * value no build can draw. That save is offered one free Change of Ground
  * (`HomeTerrainService.stale`). Absent is not stale: it is a save that has
  * never been asked.
@@ -347,10 +325,7 @@ export function getTerrain(id: string | undefined): TerrainDef | undefined {
     return TERRAINS.find(terrain => terrain.id === id);
 }
 
-/**
- * The descriptor-carrying row for any terrain, resolved with the default.
- * Takes a home zone too: the developer map preview stands the plot on one.
- */
+/** The descriptor-carrying row for a base camp, resolved with the default for anything else. */
 export function terrainFor(id: string | undefined): TerrainDef {
     return getTerrain(id) ?? getTerrain(DEFAULT_TERRAIN)!;
 }

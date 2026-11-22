@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Component, signal } from '@angular/core';
+import { beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
@@ -153,5 +154,98 @@ describe('the cursor rail’s page arrows', () => {
                 expect(svg.querySelector('path')!.getAttribute('fill')).toBe('currentColor');
             }
         });
+    });
+});
+
+/**
+ * Trade Post polish (2026-11-22): a rail that says "Page 1 / 1" over two
+ * hidden chevrons is a control with nothing to turn, and a keyset list (the
+ * Market) cannot say "of N" at all.
+ */
+describe('the cursor rail’s page count', () => {
+    const pageIndex = signal(0);
+    const pageCount = signal(1);
+    const openEnded = signal(false);
+    const hideSingle = signal(true);
+
+    @Component({
+        standalone: true,
+        imports: [PmdCursorRailComponent],
+        template: `<app-pmd-cursor-rail [list]="list" [hideSingle]="hideSingle()" />`,
+    })
+    class CountHostComponent {
+        readonly hideSingle = hideSingle;
+        readonly list: PmdCursorRailHost = {
+            total: signal(12),
+            pageIndex,
+            pageCount,
+            atStart: signal(true),
+            atEnd: signal(false),
+            openEnded,
+            describedBy: signal(''),
+            pageBy: () => undefined,
+        };
+    }
+
+    const say = (key: string, params?: Record<string, unknown>) =>
+        `${key}${params ? ' ' + JSON.stringify(params) : ''}`;
+
+    async function render() {
+        TestBed.configureTestingModule({
+            imports: [CountHostComponent],
+            providers: [{ provide: TranslationService, useValue: { instant: say } }],
+        });
+        const fixture = TestBed.createComponent(CountHostComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const host = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-pmd-cursor-rail')!;
+        const settle = async () => {
+            fixture.detectChanges();
+            await fixture.whenStable();
+        };
+        return {
+            host,
+            settle,
+            counter: () => host.querySelector('.counter')!.textContent!.trim(),
+            description: () => host.querySelector('.sr-only')!.textContent!.trim(),
+        };
+    }
+
+    beforeEach(() => {
+        pageIndex.set(0);
+        pageCount.set(1);
+        openEnded.set(false);
+        hideSingle.set(true);
+    });
+
+    it('with hideSingle, draws nothing for one page, and comes back for a second', async () => {
+        const rail = await render();
+        expect(rail.host.style.display).toBe('none');
+        pageCount.set(2);
+        await rail.settle();
+        expect(rail.host.style.display).toBe('');
+        pageCount.set(0);
+        await rail.settle();
+        expect(rail.host.style.display).toBe('none');
+    });
+
+    it('without it, keeps the row for one page, as every other list does', async () => {
+        hideSingle.set(false);
+        const rail = await render();
+        expect(rail.host.style.display).toBe('');
+        expect(rail.counter()).toBe(say('list_nav.page', { page: 1, pages: 1 }));
+    });
+
+    it('says the page and never a total while the list is open-ended', async () => {
+        pageCount.set(2);
+        openEnded.set(true);
+        const rail = await render();
+        expect(rail.counter()).toBe(say('list_nav.page_open', { page: 1, pages: 2 }));
+        expect(rail.description().startsWith('list_nav.description_open')).toBe(true);
+        openEnded.set(false);
+        await rail.settle();
+        expect(rail.counter()).toBe(say('list_nav.page', { page: 1, pages: 2 }));
+        expect(rail.description().startsWith('list_nav.description')).toBe(true);
+        expect(rail.description().startsWith('list_nav.description_open')).toBe(false);
     });
 });

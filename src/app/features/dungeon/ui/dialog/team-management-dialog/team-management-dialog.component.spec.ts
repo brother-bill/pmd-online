@@ -1,4 +1,4 @@
-import { CAMP_SLUGS, campNameKey } from '../../../../../shared/lib/camp-housing/camps.config';
+import { FRIEND_AREA_SLUGS, friendAreaNameKey } from '../../../../../shared/lib/camp-housing/camps.config';
 import { habitatOf } from '../../../../../shared/lib/camp-housing/camp-housing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -224,7 +224,7 @@ describe('team & guild register — the party as the first cells of one box of i
                 }),
             getRosterCount: () => Promise.resolve(entries.length),
             // Every camp owned: these specs are about the box, not doc 65.
-            campHousing: () => Promise.resolve({ owned: new Set(CAMP_SLUGS), anchors: new Set<string>() }),
+            campHousing: () => Promise.resolve({ owned: new Set(FRIEND_AREA_SLUGS), anchors: new Set<string>() }),
             queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
                 Promise.resolve(applyRosterQuery(entries, query)),
             getBag: () => Promise.resolve([]),
@@ -968,7 +968,7 @@ describe('team & guild register — the party as the first cells of one box of i
             Promise.resolve({ owned: new Set([habitatOf('Bulbasaur')]), anchors: new Set<string>() });
         await (dialog as unknown as { refresh(): Promise<void> }).refresh();
         await settle();
-        const camp = enText(campNameKey(habitatOf('Poliwag')));
+        const camp = enText(friendAreaNameKey(habitatOf('Poliwag')));
         const resting = cell('mon-0012');
         expect(resting.closest('.cell')!.classList).toContain('homeless');
         expect(resting.getAttribute('aria-label')).toContain(`needs a home in ${camp}`);

@@ -18,9 +18,11 @@ import { assetsReachable } from '../helpers/boot';
  *     seen before.
  *
  * So this drives the real plot scene: two flowers are planted through the
- * editor's own store, watered through the real service (same can check, same
- * day stamp), the day is advanced through the real sleep path, and the result
- * is read back off `__pmdTestApi.gardenState()` and `gardenLedger()`.
+ * editor's own store, as dirt mounds that grow on the SERVER clock (#4607),
+ * watered through the real service (same can check, same day stamp), grown by
+ * pinning the server clock a day ahead and settling, the day is advanced
+ * through the real sleep path, and the result is read back off
+ * `__pmdTestApi.gardenState()` and `gardenLedger()`.
  *
  * Breeding is a `BALANCE.flowerBreedChance` roll seeded on the plot and the
  * day, so ONE night is not guaranteed to produce a seed — the spec sleeps
@@ -36,6 +38,9 @@ import { assetsReachable } from '../helpers/boot';
 
 /** Nights the spec will sleep through waiting for one pair to breed. */
 const MAX_NIGHTS = 40;
+
+/** One hour, in ms: the server-clock offsets below are counted in it. */
+const HOUR_MS = 3_600_000;
 
 
 
@@ -93,11 +98,12 @@ async function plantAPair(page: Page): Promise<{ placed: number; roomId: string 
             if (editor.state().roomId === 'yard') break;
         }
         let placed = 0;
-        // The bottom row of a tier-1 yard. Since W5a (doc 33 §3) the yard is
-        // the ground AROUND the door — a 5×5 grid with the house standing in
-        // the middle of it — so the rows above the door cell are wall, and a
-        // pair planted there is refused with `not-your-ground`.
-        for (const [x, y] of [[1, 4], [2, 4]]) {
+        // Two rows below the door of a tier-1 yard. Since W5a (doc 33 §3) the
+        // yard is the ground AROUND the door — a 7×7 grid since #4606, with
+        // the house standing in the middle of it — so the rows above the door
+        // cell are wall, and a pair planted there is refused with
+        // `not-your-ground`. The ground the 5×5 yard's bottom row was.
+        for (const [x, y] of [[2, 5], [3, 5]]) {
             editor.select('flowers_town_3');
             editor.cursor(x, y);
             if (await editor.place()) placed++;
@@ -139,8 +145,9 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         expect(planted.roomId, 'the yard room was not found').toBe('yard');
         expect(planted.placed, 'the yard refused the flowers').toBe(2);
 
-        // (1) The state seam. A bought bed is planted in bloom carrying the
-        //     row's seed stock — if `state` never reached `pmdHome` this is
+        // (1) The state seam. A bought bed goes in as a dirt mound (#4607): a
+        //     seed carrying the row's seed stock, unwatered, planted at the
+        //     server instant — if `state` never reached `pmdHome` this is
         //     where it shows, and nowhere else.
         const initial = await page.evaluate(() =>
             (window as any).__pmdTestApi.gardenState(),
@@ -150,26 +157,35 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         for (const flower of initial.flowers) {
             expect(flower.species).toBe('tulip');
             expect(flower.genes).toBe('111');
-            expect(flower.stage).toBe('bloom');
+            expect(flower.stage).toBe('seed');
             expect(flower.roomId).toBe('yard');
+            expect(flower.wateredDay).toBeNull();
+            expect(typeof flower.plantedAt, 'planted on the trusted clock').toBe('number');
+            expect(flower.nextStageAt).toBeGreaterThan(flower.plantedAt);
         }
         expect(initial.dayKey, 'the day roll never ran').toBeTruthy();
 
-        // (2) A bought bed arrives healthy: stamped with the day it was
-        //     planted, on the GARDEN's pointer and not on some other clock.
-        for (const flower of initial.flowers) {
-            expect(flower.wateredDay).toBe(initial.dayKey);
-        }
-        // …so watering it the same afternoon is refused out loud rather than
-        // silently repeated. That refusal IS the rule a player has to be able
-        // to see, and it is the same one the walk-up verb says.
-        const twice = await page.evaluate(async () => {
+        // (2) The can: the first watering of the day is taken, on the
+        //     GARDEN's pointer and not on some other clock, and a second the
+        //     same afternoon is refused out loud rather than silently
+        //     repeated. That refusal IS the rule a player has to be able to
+        //     see, and it is the same one the walk-up verb says.
+        const watering = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
+            const results = [];
+            for (const flower of api.gardenState().flowers) {
+                results.push(await api.waterFlower(flower.roomId, flower.instanceId));
+            }
             const first = api.gardenState().flowers[0];
-            return api.waterFlower(first.roomId, first.instanceId);
+            return { results, twice: await api.waterFlower(first.roomId, first.instanceId), after: api.gardenState() };
         });
-        expect(twice.ok).toBe(false);
-        expect(twice.reason).toBe('already-watered');
+        expect(watering.results.map((r: any) => r.ok)).toEqual([true, true]);
+        for (const flower of watering.after.flowers) {
+            expect(flower.wateredDay).toBe(initial.dayKey);
+            expect(flower.boostMs, 'the watered boost').toBeGreaterThan(0);
+        }
+        expect(watering.twice.ok).toBe(false);
+        expect(watering.twice.reason).toBe('already-watered');
 
         // Rest must not bypass the daily cycle's watering limit.
         const slept = await page.evaluate(() =>
@@ -177,8 +193,21 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         );
         expect(slept.lastRoll?.rolled).toBe(false);
         expect(slept.dayKey).toBe(initial.dayKey);
-        // Move the test clock explicitly before testing another day's water.
-        await page.evaluate(() => (window as any).__pmdTestApi.advanceGardenDay());
+        for (const flower of slept.flowers) expect(flower.stage).toBe('seed');
+
+        // (3) Growth on the server clock: a day later the mounds are blooms.
+        //     The clock is moved with the same pin, a day ahead and still
+        //     trusted, and the garden settled the way every entry point does.
+        const grown = await page.evaluate(async (offsetMs: number) => {
+            const api = (window as any).__pmdTestApi;
+            api.serverClock({ offsetMs, trusted: true });
+            return api.settleGarden();
+        }, 24 * HOUR_MS);
+        for (const flower of grown.flowers) {
+            expect(flower.stage, 'a mound a day old is in bloom').toBe('bloom');
+            expect(flower.nextStageAt).toBeNull();
+        }
+        expect(grown.lastRoll.events.map((e: any) => e.kind)).toContain('bloomed');
 
         // (4) Breeding is a seeded chance per morning, so turn the day over
         //     until a seed appears — watering the pair first each time,
@@ -237,19 +266,20 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         expect(seeded.lastRoll.rolled).toBe(true);
         expect(seeded.lastRoll.events.map((e: any) => e.kind)).toContain('seeded');
 
-        // (5) The ladder: one stage per WATERED day, so three more mornings
-        //     take that seed to a bloom. Walked rather than jumped, because
-        //     the intermediate stages are the thing being asserted.
+        // (5) The ladder, on the server clock (#4607): a bred seed is planted
+        //     the instant its birth day began, and grows a rung every eight
+        //     hours of a 24-hour tulip. The clock is pinned to each threshold
+        //     in turn and the garden settled, walked rather than jumped,
+        //     because the intermediate stages are the thing being asserted.
+        expect(typeof seed.plantedAt, 'a bred seed carries its planting instant').toBe('number');
         const climbed: string[] = [];
-        for (let morning = 0; morning < 4 && climbed[climbed.length - 1] !== 'bloom'; morning++) {
-            const stage = await page.evaluate(async (id: string) => {
+        for (const hours of [8, 16, 24]) {
+            const stage = await page.evaluate(async ({ id, offsetMs }: { id: string; offsetMs: number }) => {
                 const api = (window as any).__pmdTestApi;
-                for (const flower of api.gardenState().flowers) {
-                    await api.waterFlower(flower.roomId, flower.instanceId);
-                }
-                const after = await api.advanceGardenDay();
+                api.serverClock({ offsetMs: offsetMs - Date.now(), trusted: true });
+                const after = await api.settleGarden();
                 return after.flowers.find((f: any) => f.instanceId === id)?.stage ?? null;
-            }, seed.instanceId);
+            }, { id: seed.instanceId, offsetMs: seed.plantedAt + hours * HOUR_MS + 60_000 });
             if (stage === null) break; // it was weeded, or the pair overran the cap
             climbed.push(stage);
         }
@@ -259,11 +289,11 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
             'bloom',
         ]);
 
-        // (6) The Ledger. It records what OPENS, so the two bought beds —
-        //     already in bloom when they were planted — write nothing; the
-        //     line is the seedling that just opened. Which colour that is
-        //     depends on the seeded cross, so what is asserted is that a
-        //     tulip was written down at all, with a real day against it.
+        // (6) The Ledger. It records what OPENS: the two bought beds, which
+        //     opened from mounds, and the seedling that just did. Which
+        //     colour the seedling is depends on the seeded cross, so what is
+        //     asserted is that a tulip was written down at all, with a real
+        //     day against it.
         const ledger = await page.evaluate(() =>
             (window as any).__pmdTestApi.gardenLedger(),
         );
@@ -304,9 +334,9 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
                 if (editor.state().roomId === 'yard') break;
             }
             editor.select('flowers_town_3');
-            // Bottom row again — the house stands in the middle of the yard
-            // since W5a (doc 33 §3), so row 1 is wall.
-            editor.cursor(2, 4);
+            // Below the door again — the house stands in the middle of the
+            // yard since W5a (doc 33 §3), so row 1 is wall.
+            editor.cursor(3, 5);
             const placed = await editor.place();
             editor.close();
             if (!placed) return { opened: true, placed: false };

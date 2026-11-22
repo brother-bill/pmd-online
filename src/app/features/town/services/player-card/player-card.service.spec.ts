@@ -199,6 +199,19 @@ describe('the player\'s own card (#4561)', () => {
         expect(card.target()).toBeNull();
     });
 
+    it('an opening may ask for Edit look (Smeargle\'s studio): own cards only, that opening only', () => {
+        const card = new PlayerCardService();
+        card.open(OWN, 'key', undefined, { editLook: true });
+        expect(card.opensInLook()).toBe(true);
+        card.open(OWN, 'key');
+        expect(card.opensInLook()).toBe(false);
+        card.open(TARGET, 'key', undefined, { editLook: true });
+        expect(card.opensInLook()).toBe(false);
+        card.open(OWN, 'key', undefined, { editLook: true });
+        card.close();
+        expect(card.opensInLook()).toBe(false);
+    });
+
     it('copies the own field, so a caller\'s object never moves the card', () => {
         const card = new PlayerCardService();
         const mine = { ...OWN, own: { rosterId: 'r1' } };

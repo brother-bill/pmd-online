@@ -21,9 +21,9 @@ import {
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { resolveRoomEffects } from '../../lib/room-effects';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
-import { home3dActorInsideWalls, home3dActors, type Home3dActor, type Home3dActorReach } from './home-3d-actors';
+import { home3dActorInsideWalls, home3dActors, home3dRoomBodyWidth, home3dUpdateWithin, type Home3dActor, type Home3dActorReach } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
-import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import type { Cell, PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
@@ -35,13 +35,13 @@ import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-texture
 import { PMD_BILLBOARD_SET_FRONT, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { seatItemAt } from '../../lib/home-interact';
-import { PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/lib/three/pmd-model-library';
+import { MODEL_FILE, PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/lib/three/pmd-model-library';
 import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
 import type { Home3dArt } from './home-3d-art';
-import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
+import { Home3dCursor, type Home3dCursorState, type Home3dGhostKind, type Home3dGhostModel } from './home-3d-cursor';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
 import { home3dOutlineTarget } from './home-3d-editor-surface';
 import { EmoteParticles } from './home-3d-emote-particles';
@@ -49,7 +49,7 @@ import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampSta
 import { HOME_3D_WORLD_PER_PX, home3dFreePoint, home3dPieces, home3dPiecesOn, home3dShell, type Home3dShell } from './home-3d-layout';
 import type { Home3dHouseLook } from './home-3d-house';
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from './home-3d-pick';
-import { home3dModelSpots } from './home-3d-models';
+import { home3dModelShapeKey, home3dModelSpot, home3dModelSpots } from './home-3d-models';
 import { Home3dRoom, type Home3dModelSource, type Home3dRoomArt, type Home3dRoomCounts } from './home-3d-room';
 import { Home3dOccluders } from './home-3d-see-through';
 
@@ -113,8 +113,9 @@ export interface Home3dSceneOptions {
     /**
      * The 2D particle manifest's row for a short key, resolved as the 2D
      * room resolves it (`ParticleLoaderService.sheet`), or null: the room's
-     * ambience plays that sheet. Absent, or null for the key (a sheet the
-     * manifest lacks, `snow` today), the room has no ambience and no error.
+     * ambience, and a watered bed's sparkle, play those sheets. Absent, or
+     * null for the key (a sheet the manifest lacks, `snow` today), that one
+     * plays nothing and raises no error.
      */
     readonly particleSheet?: (shortKey: string) => ParticleFlipbookSheet | null;
     /**
@@ -289,6 +290,10 @@ export class Home3dScene {
     });
     /** Each actor's feet as drawn this frame, kept inside the side walls (`home3dActorInsideWalls`): its shadow stands there too. */
     private readonly drawnX = new Map<string, number>();
+    /** The widest a drawn body may be in this room (`home3dRoomBodyWidth`); null in the yard. */
+    private get bodyWidth(): number | null {
+        return home3dRoomBodyWidth(this.room.shell);
+    }
     /** The lights this draw lights the residents with (`collectLights`), as it lights the cards and the models. */
     private readonly lights: THREE.Light[] = [];
     /** Scratch for an actor's feet: `setAnchor` copies it. */
@@ -672,13 +677,16 @@ export class Home3dScene {
         readonly instanceIds: readonly string[];
         readonly cursorCrossed: boolean;
         readonly ghost: boolean;
+        /** What the piece in hand is drawn as: its model wherever the room stands one, else its picture. */
+        readonly ghostKind: Home3dGhostKind;
         readonly highlighted: string | null;
         readonly seeThrough: readonly string[];
     } {
         return {
             instanceIds: this.room.instanceIds(),
             cursorCrossed: this.cursor.crossed,
-            ghost: this.cursor.ghostMesh !== null,
+            ghost: this.cursor.ghostObject !== null,
+            ghostKind: this.cursor.ghostKind,
             highlighted: this.room.highlightedPiece(),
             seeThrough: this.room.seenThrough(),
         };
@@ -763,7 +771,12 @@ export class Home3dScene {
             void room.reloadModels(this.modelSource).then(() => {
                 // Only the room still standing says what is in use: a room
                 // rebuilt meanwhile asked at the new tier already.
-                if (!this.disposed && this.room === room) models.releaseUnused(room.modelObjects());
+                // The piece in hand's model is in use too: the library clones in it, by their file.
+                const held: THREE.Object3D[] = [];
+                if (this.cursor.ghostKind === 'model') this.cursor.ghostObject?.traverse(node => {
+                    if (node.userData[MODEL_FILE] !== undefined) held.push(node);
+                });
+                if (!this.disposed && this.room === room) models.releaseUnused([...room.modelObjects(), ...held]);
             });
         }
     }
@@ -856,6 +869,8 @@ export class Home3dScene {
         this.reducedMotion = on;
         // Reduce Motion turns the ambience off, as 2D does, rather than freezing it.
         this.syncAmbience();
+        // And a watered bed's sparkle; its wet soil stays.
+        this.room.garden.setReducedMotion(on);
     }
 
     /** The ring's rock, the dig outline and the ambience, as drawn now. */
@@ -924,7 +939,11 @@ export class Home3dScene {
         this.pivot.set(shell.centre.x, shell.centre.y, shell.centre.z);
         this.aimKey(shell);
         const pieces = home3dPieces(layout);
-        const room = new Home3dRoom(shell, pieces, art, { load: next => this.track(this.loadArt(next)) });
+        const room = new Home3dRoom(shell, pieces, art, { load: next => this.track(this.loadArt(next)) }, {
+            sheet: key => this.options.particleSheet?.(key) ?? null,
+            texture: sheet => this.textures.image(particleSheetPath(sheet)),
+        });
+        room.garden.setReducedMotion(this.reducedMotion);
         room.setSurfaceAnisotropy(this.surfaceAnisotropy());
         room.setShadowMapped(this.key.castShadow);
         this.standModels(room, layout);
@@ -1004,6 +1023,26 @@ export class Home3dScene {
         this.ambience = null;
     }
 
+    /**
+     * The piece in hand's model (owner playtest 2026-11-21: it must never
+     * switch to its 2D picture as it is lifted, moved or turned): the spot
+     * the room would stand it on at the cursor (`home3dModelSpot`, the
+     * garden's day and all), stood and seated by the room's own rules. Null
+     * where the room draws the piece as its picture: no slot, no library,
+     * or a yard piece other than a flower bed (`Home3dRoom.syncModels`).
+     */
+    private ghostModel(item: PlacedItem): Home3dGhostModel | null {
+        if (!this.models) return null;
+        const room = this.room;
+        const spot = home3dModelSpot(this.layout, item, undefined, this.gardenDay);
+        if (!spot || (room.shell.outdoors && !spot.flower)) return null;
+        return {
+            key: home3dModelShapeKey(spot),
+            stand: () => this.modelSource.load(spot.modelId).then(model => (model ? room.standGhostModel(model, spot) : null)),
+            place: holder => room.placeGhostModel(holder, spot),
+        };
+    }
+
     /** The pieces standing on the cursor's cells, and the one it snapped to. */
     private subjectsOf(state: Home3dCursorState | null): ReadonlySet<string> {
         if (!state?.cells) return state?.target ? new Set([state.target]) : NONE;
@@ -1018,14 +1057,14 @@ export class Home3dScene {
         if (!state) return;
         const standing = this.room.standingPieces();
         const target = state.target ? standing.get(state.target) : undefined;
-        this.occluders.find(this.camera, state.rect, this.room.shell.wallZ, standing, this.subjects, [this.cursor.ghostMesh, target], this.occluding);
+        this.occluders.find(this.camera, state.rect, this.room.shell.wallZ, standing, this.subjects, [this.cursor.ghostObject, target], this.occluding);
         this.room.setSeeThrough(this.occluding);
         // The yard's house, model or facade, goes see-through by the same sight lines.
         this.room.setHouseSeeThrough(house => this.occluders.hides(house));
     }
 
     private buildCursor(layout: RoomLayout): Home3dCursor {
-        const cursor = new Home3dCursor(layout, { load: art => this.loadArt(art) });
+        const cursor = new Home3dCursor(layout, { load: art => this.loadArt(art) }, item => this.ghostModel(item));
         this.stage.scene.add(cursor.group);
         return cursor;
     }
@@ -1097,7 +1136,8 @@ export class Home3dScene {
         billboard.clearDepthOf(this.seatOf(actor), this.camera);
         // Lit as a standing card is, by the room's own lights (its mood, the
         // key, a lamp's point light): the tint is theirs, never a second grade.
-        billboard.update(clock, {
+        // …and never wider than the floor between the side walls, so the clamp below can always hold it.
+        home3dUpdateWithin(billboard, clock, {
             camera: this.camera,
             viewportPx: this.stage.viewport,
             tint: WHITE,
@@ -1105,7 +1145,7 @@ export class Home3dScene {
             lights: this.lights,
             // Sorted upright, so the back wall never cuts a tall Pokémon's head (owner 2026-11-21).
             upright: PMD_BILLBOARD_SET_FRONT,
-        });
+        }, this.bodyWidth, this.anchor);
         // …and its drawn body kept inside the side walls, whatever its size; a sitter stays on its seat.
         const x = actor.seated ? actor.anchor.x : home3dActorInsideWalls(actor.anchor.x, billboard.drawnHalfWidths(this.camera), this.room.shell);
         this.drawnX.set(actor.id, x);
@@ -1146,6 +1186,8 @@ export class Home3dScene {
         // An emote's particle over its speaker, tinted by the room's light as the ambience is.
         this.emoteParticles.sync(roomFrame?.effects);
         this.emoteParticles.step(nowMs, this.tint);
+        // The watered beds' sparkles, tinted by the room's light as the ambience is.
+        this.room.garden.step(nowMs, this.tint);
         // The ambience's frames, tinted by the room's light as 2D's overlay tints them.
         const flipbook = this.ambience?.flipbook;
         if (flipbook) {

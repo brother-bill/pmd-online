@@ -599,6 +599,17 @@ export class PmdTabStripComponent<K extends string = string> {
         return `pmd-tabs-${this.seq}-panel-${key}`;
     }
 
+    /**
+     * Select a tab from INSIDE the current panel — a button there that names
+     * another tab ("Go to Your stall"). The same switch as a shoulder pressed
+     * in the panel: the host hears `selectedChange`, and focus lands in the
+     * new panel rather than falling to the body with the button that was
+     * pressed.
+     */
+    select(key: K): void {
+        this.choose(key, false);
+    }
+
     // ─── input ───
 
     /**

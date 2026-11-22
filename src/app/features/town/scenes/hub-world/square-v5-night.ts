@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { SceneLoadCancelled, SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 import { LampSchedule } from '../../../../shared/lib/lighting/lamp-lights';
-import { lightMapAmbient } from '../../../../shared/lib/lighting/light-map';
+import { lightMapAmbient, nightGlowPresence, nightLightPresence, presentLights } from '../../../../shared/lib/lighting/light-map';
 import type { Rgb } from '../../../../shared/lib/lighting/light-map';
 import type { SheetSource } from '../../lib/ambient/plant-sway-layer';
 import { LightMapLayer } from '../../../../shared/lib/lighting/light-map-layer';
@@ -10,6 +10,8 @@ import type { LightMapReport } from '../../../../shared/lib/lighting/light-map-l
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
 import type { SquareV5Contract, SquareV5Window } from './square-v5-contract';
 import { SQUARE_V5_LIGHT_MAP_DEPTH, v5LampLights, v5WindowDepth, v5WindowLights, v5WindowOwner } from './square-v5-layout';
+import { v5GuildGlowLight, v5LampRadius, v5LanternLights, v5SpillLights } from './square-v5-station-lights';
+import type { SquareV5GuildGlow, SquareV5Lantern, SquareV5Spill } from './square-v5-station-lights';
 
 export interface SquareV5NightOptions {
     readonly contract: SquareV5Contract;
@@ -19,10 +21,19 @@ export interface SquareV5NightOptions {
     readonly keyPrefix: string;
     /** The objects' sheet sizes, to find the building a window is cut from. */
     readonly objectSizes: ReadonlyMap<string, { width: number; height: number }>;
-    /** The lamps' levels this frame (`LampLightLayer.levels`), in contract order. */
+    /**
+     * The lamps' levels this frame (`LampLightLayer.levels`): the contract's
+     * lamps in contract order, then `lanterns` in theirs.
+     */
     lampLevels(): readonly number[];
-    /** The lamps' reach this frame (`LampLightLayer.reaches`), in contract order: their pools breathe with them. */
+    /** The lamps' reach this frame (`LampLightLayer.reaches`), in `lampLevels`' order: their pools breathe with them. */
     lampReaches?(): readonly number[];
+    /** The station lanterns hung this visit (`v5Lanterns`), scheduled after the contract's lamps. */
+    readonly lanterns?: readonly SquareV5Lantern[];
+    /** Their spills (`v5Spills`). */
+    readonly spills?: readonly SquareV5Spill[];
+    /** Ampharos's tail now (`SquareGuildLight.light`), or null while nobody carries it. */
+    guildGlow?(): SquareV5GuildGlow | null;
     /** The town's light now (`outdoorLightingFrame`): its dusk and its tint. */
     frame(): LightingFrame;
     reducedMotion(): boolean;
@@ -34,6 +45,12 @@ export interface SquareV5NightReport {
     readonly lightMap: LightMapReport;
     readonly windows: readonly { id: string; building: string; lit: boolean; level: number; alpha: number; depth: number }[];
     readonly lamps: readonly { id: string; level: number; reach: number }[];
+    /** The station lanterns (`square-v5-station-lights.ts`), at their schedule's level. */
+    readonly lanterns: readonly { id: string; station: string; level: number }[];
+    /** How much of each light the hour lets into the map (`nightLightPresence`). */
+    readonly presence: number;
+    /** Whether Ampharos's tail is in the map this frame. */
+    readonly guildGlow: boolean;
 }
 
 interface MountedWindow {
@@ -67,6 +84,10 @@ export class SquareV5Night {
     private readonly lightMap: LightMapLayer;
     private lampLevels: readonly number[] = [];
     private lampReaches: readonly number[] = [];
+    /** The contract with `SQUARE_V5_LAMP_REACH` applied: the lamps as the map lights them. */
+    private readonly lampContract: SquareV5Contract;
+    private presence = 0;
+    private guildLit = false;
     private dead = false;
     private readonly tick = (time: number): void => this.update(time);
 
@@ -91,6 +112,7 @@ export class SquareV5Night {
 
     private constructor(private readonly scene: Phaser.Scene, private readonly opts: SquareV5NightOptions) {
         const { contract } = opts;
+        this.lampContract = { ...contract, lamps: contract.lamps.map(lamp => ({ ...lamp, radius: v5LampRadius(lamp) })) };
         for (const [index, def] of contract.windows.entries()) {
             const own = windowKey(opts.keyPrefix, def);
             const from = opts.source?.(def.sheet) ?? (scene.textures.exists(own) ? { key: own } : null);
@@ -124,18 +146,31 @@ export class SquareV5Night {
         const frame = this.opts.frame();
         const states = this.schedule.update(frame.duskMix, time, this.opts.reducedMotion());
         const levels = states.map(state => state.level);
+        // A lit pane shows at least `glowFloor` of itself in any twilight and
+        // all of it by night; its pool in the map waits for the dark.
+        const glow = nightGlowPresence(frame.duskMix);
         for (const mounted of this.windows) {
             const level = levels[mounted.index] ?? 0;
             mounted.level = level;
             mounted.lit = states[mounted.index]?.lit ?? false;
-            mounted.sprite.setAlpha(Math.min(1, level)).setVisible(level > 0);
+            mounted.sprite.setAlpha(Math.min(1, level * glow)).setVisible(level > 0);
         }
         this.lampLevels = this.opts.lampLevels();
         this.lampReaches = this.opts.lampReaches?.() ?? [];
-        this.lightMap.update(lightMapAmbient(frame), [
-            ...v5LampLights(this.opts.contract, this.lampLevels, this.lampReaches),
+        const lamps = this.opts.contract.lamps.length;
+        const lanterns = this.opts.lanterns ?? [];
+        const lanternLevels = this.lampLevels.slice(lamps);
+        const guild = v5GuildGlowLight(this.opts.guildGlow?.() ?? null);
+        this.guildLit = guild.length > 0;
+        const lights = presentLights([
+            ...v5LampLights(this.lampContract, this.lampLevels, this.lampReaches),
             ...v5WindowLights(this.opts.contract, levels),
-        ], time);
+            ...v5LanternLights(lanterns, lanternLevels, this.lampReaches.slice(lamps)),
+            ...v5SpillLights(this.opts.spills ?? [], lanterns, lanternLevels),
+            ...guild,
+        ], frame.duskMix);
+        this.presence = nightLightPresence(frame.duskMix);
+        this.lightMap.update(lightMapAmbient(frame), lights, time);
     }
 
     /** What the light map holds at world `x, y` now. */
@@ -164,6 +199,13 @@ export class SquareV5Night {
                 level: this.lampLevels[index] ?? 0,
                 reach: this.lampReaches[index] ?? 1,
             })),
+            lanterns: (this.opts.lanterns ?? []).map((lantern, index) => ({
+                id: lantern.id,
+                station: lantern.station,
+                level: this.lampLevels[this.opts.contract.lamps.length + index] ?? 0,
+            })),
+            presence: this.presence,
+            guildGlow: this.guildLit,
         };
     }
 

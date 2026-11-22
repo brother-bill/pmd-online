@@ -223,13 +223,17 @@ describe('the house model fits the camp it stands on (owner 2026-11-21)', () => 
     };
 
     it('stands full size wherever the full model keeps every route open', () => {
-        for (const house of HOUSES) expect(scaleOf('forest', house), house.id).toBe(1);
+        // Spring's road sign stood just behind the house until it moved off
+        // the 15×15 yard (#4606); with it gone the full model fits there too.
+        for (const id of ['forest', 'spring'] as const) {
+            for (const house of HOUSES) expect(scaleOf(id, house), `${id} ${house.id}`).toBe(1);
+        }
     });
 
     it('stands smaller on a camp where full size would cut a route, never below the last rung, and keeps its box', () => {
         const rungs = BALANCE.plotPropColliders.houseFitScales;
-        // The Garden's one path runs past the house; Spring's sign stands just behind it.
-        for (const id of ['garden', 'spring'] as const) {
+        // The Garden's one path runs past the house.
+        for (const id of ['garden'] as const) {
             const scales = HOUSES.map(house => scaleOf(id, house));
             expect(Math.min(...scales), id).toBeLessThan(1);
             for (const scale of scales) {
@@ -487,8 +491,9 @@ describe('the camp\'s campfire (owner 2026-11-04)', () => {
     });
 
     it('is the pilot\'s alone: a ground without solid props has none', () => {
-        // Every camp is on the pilot (2026-11-05); a home zone the plot scene still draws is not.
-        const off: TerrainId[] = ['sacred-field', ...(Object.keys(FRIEND_PLOT_SIGNS) as TerrainId[]).filter(terrain => !hasPlotPropColliders(terrain))];
+        // Every camp is on the pilot (2026-11-05); an id off it (a stored
+        // friend area from before then) dresses nothing.
+        const off: TerrainId[] = ['sacred-field' as TerrainId, ...(Object.keys(FRIEND_PLOT_SIGNS) as TerrainId[]).filter(terrain => !hasPlotPropColliders(terrain))];
         for (const terrain of off) expect(campDressingItems(terrain, exteriorSize(1))).toEqual([]);
     });
 });
@@ -496,7 +501,7 @@ describe('the camp\'s campfire (owner 2026-11-04)', () => {
 describe('the pilot list', () => {
     it('is every camp, Forest to Canyon, and a ground off it has no prop colliders', () => {
         expect(PLOT_PROP_COLLIDER_TERRAINS).toEqual(['forest', 'cavestop', 'spring', 'snow', 'garden', 'cliff', 'canyon']);
-        expect(hasPlotPropColliders('sacred-field')).toBe(false);
+        expect(hasPlotPropColliders('canyon', ['forest'])).toBe(false);
         expect(hasPlotPropColliders('canyon', ['canyon'])).toBe(true);
     });
 });

@@ -159,9 +159,17 @@ export function lightMapIdle(ambient: number, lights: readonly Pick<LightSource,
  * Equal keys draw equal textures, so a steady night (reduced motion, or the
  * windows' near-still breath) redraws nothing frame to frame.
  */
-export function lightMapKey(ambient: number, lights: readonly (Pick<LightSource, 'level'> & Partial<Pick<LightSource, 'radius'>>)[]): string {
+export function lightMapKey(
+    ambient: number,
+    lights: readonly (Pick<LightSource, 'level'> & Partial<Pick<LightSource, 'radius' | 'x' | 'y'>>)[],
+): string {
     let key = (ambient & 0xffffff).toString(16);
-    for (const light of lights) key += `,${quantiseLevel(light.level)}@${quantiseRadius(light.radius ?? 0)}`;
+    for (const light of lights) {
+        key += `,${quantiseLevel(light.level)}@${quantiseRadius(light.radius ?? 0)}`;
+        // Where it is, on the whole pixel it is stamped at: a light carried
+        // by somebody (Ampharos's tail) redraws when they move.
+        if (light.x !== undefined && light.y !== undefined) key += `:${Math.round(light.x)},${Math.round(light.y)}`;
+    }
     return key;
 }
 
@@ -201,4 +209,64 @@ export function lightMapStructure(ambient: number, lights: readonly Pick<LightSo
  */
 export function lightLuma(rgb: Rgb): number {
     return 0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b;
+}
+
+/**
+ * How much of its light a lit light lays on the map at this dusk mix, 0..1
+ * (`BALANCE.lightMap.presence`): nothing until `fromDusk`, all of it from
+ * `toDusk`, a smoothstep between. The evening lets the pools in as it
+ * darkens and the dawn takes them back as it brightens, so a light never
+ * lands whole on ground the sky still lights.
+ */
+export function nightLightPresence(duskMix: number): number {
+    const { fromDusk, toDusk } = BALANCE.lightMap.presence;
+    const dusk = Number.isFinite(duskMix) ? duskMix : 0;
+    const p = clamp01((dusk - fromDusk) / (toDusk - fromDusk));
+    return p * p * (3 - 2 * p);
+}
+
+/**
+ * What a lit light shows of itself at this dusk mix (a lantern's glow, a lit
+ * pane): `glowFloor` of it at least, all of it by night. A flame reads in
+ * any twilight; only its pool waits for the dark.
+ */
+export function nightGlowPresence(duskMix: number): number {
+    const floor = BALANCE.lightMap.presence.glowFloor;
+    return floor + (1 - floor) * nightLightPresence(duskMix);
+}
+
+/** The lights as the map lays them this frame: each at its level times the evening's presence. */
+export function presentLights(lights: readonly LightSource[], duskMix: number): LightSource[] {
+    const presence = nightLightPresence(duskMix);
+    return lights.map(light => ({ ...light, level: light.level * presence }));
+}
+
+/**
+ * A region the map holds at full bright (white, so the multiply leaves the
+ * art as painted): something that GIVES light and so is never in the dark,
+ * a zone's lava. Painting px; an open ring, holes inside it.
+ */
+export interface LightMapRegion {
+    readonly outline: readonly { readonly x: number; readonly y: number }[];
+    readonly holes?: readonly (readonly { readonly x: number; readonly y: number }[])[];
+}
+
+/** Even-odd: is `x, y` inside the ring? */
+function inRing(x: number, y: number, ring: readonly { readonly x: number; readonly y: number }[]): boolean {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const a = ring[i], b = ring[j];
+        if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+}
+
+/**
+ * Does a full-bright region cover world `x, y`? Taken at the texel's centre,
+ * as the map is drawn: inside an outline and outside all of its holes.
+ */
+export function lightMapRegionCovers(x: number, y: number, regions: readonly LightMapRegion[]): boolean {
+    const cx = Math.floor(x) + 0.5;
+    const cy = Math.floor(y) + 0.5;
+    return regions.some(region => inRing(cx, cy, region.outline) && !(region.holes ?? []).some(hole => inRing(cx, cy, hole)));
 }

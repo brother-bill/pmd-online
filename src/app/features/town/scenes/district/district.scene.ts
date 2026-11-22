@@ -11,13 +11,15 @@ import { readGroundSurfaces } from '../../../../core/scenes/district-kit/distric
 import { DistrictAmbience, readAmbiencePixels } from '../../../../core/scenes/district-kit/ambience/district-ambience';
 import type { DistrictAmbienceOptions } from '../../../../core/scenes/district-kit/ambience/district-ambience';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
+import { ambienceQualityOfPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import type { DistrictWorldArt } from '../../../../core/scenes/district-kit/district-descriptor';
 import {
     districtTextureLedger, districtTexturePrefixes, formatTextureSweep, sweepDistrictTextures, textureRows,
 } from '../../../../shared/lib/rendering/district-texture-budget';
 import { DistrictLighting, DistrictLightingVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
-import type { LightingFrame, LightingProfile, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
+import type { LightingFrame, LightingProfile, LightingSurfaceDraw, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { setPokemonBaseTint } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
@@ -73,7 +75,7 @@ import type {
     StoryTextResult,
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
-import { PROMPT_LIFT_PX, nearestWithin, promptPosition } from '../../../../core/scenes/district-kit/district-map';
+import { PROMPT_LIFT_PX, nearestWithin, promptPosition, walkUpReach } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from '../../../../core/scenes/district-kit/district-descriptor';
 import { DistrictExitMarkers } from './district-exit-markers';
 import type { ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
@@ -145,7 +147,7 @@ import { renderScaleOf } from '../../../../shared/lib/canvas-text/device-pixel-c
 import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
 import { PeerGhostLayer, drawnGhostBox } from './peer-ghosts';
 import type { GhostBox } from './peer-ghosts';
-import { PlayerCardService, type PlayerCardOpenedBy } from '../../services/player-card/player-card.service';
+import { PlayerCardService, type PlayerCardOpenedBy, type PlayerCardOpenOptions } from '../../services/player-card/player-card.service';
 import { ownCardTargetOf, playerCardTargetOf } from '../../services/player-card/player-card-target';
 import { snapshotFigure } from '../../../../shared/lib/pokemon-sprite/figure-snapshot';
 import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
@@ -205,6 +207,8 @@ export interface DistrictPromptTarget extends MapPoint {
      * swimmer is walked up to on the shore, out of reach.
      */
     onPlayer?: boolean;
+    /** Offered only this near, when nearer than the map's radius (`DistrictStationDef.promptReachPx`). */
+    reachPx?: number;
 }
 
 /** A station's live sprites, for cutscene reactions and chatter anchors. */
@@ -665,10 +669,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     // ─── create ───
 
-    private readonly lightingClock = inject(TownLightingService);
+    /** The town's clock and the player's lighting settings (a zone's night reads both). */
+    protected readonly lightingClock = inject(TownLightingService);
     private readonly lightingVisit = new DistrictLightingVisit();
     private districtLighting?: DistrictLighting;
     protected readonly ambienceSettings = inject(UiSettingsService);
+    /** Video settings: Low and the software row draw the zone ambience Light. */
+    private readonly ambienceGraphics = inject(GraphicsSettingsService);
     private districtAmbience?: DistrictAmbience;
 
     /** Initialise the settings bridge, then retain its untouched OS fallback. */
@@ -687,11 +694,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.districtAmbience = undefined;
     }
 
-    protected mountDistrictAmbience(options: DistrictAmbienceOptions): void {
+    /** Mount this visit's ambience; returns it (its `spec()` is the sidecar's one parse), or undefined with no painting. */
+    protected mountDistrictAmbience(options: DistrictAmbienceOptions): DistrictAmbience | undefined {
         this.clearDistrictAmbience();
         const painting = this.worldArt.below;
         const image = this.descriptor.image;
-        if (!painting || !image) return;
+        if (!painting || !image) return undefined;
         const current = this.lightingVisit.current();
         const alive = () => current() && this.scene.isActive();
         this.poiSheets.initFromCache(this, ['bg']);
@@ -699,6 +707,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             isVisitValid: alive, reducedMotion: this.effectiveReducedMotion,
             lightingFrame: () => this.outdoorLightingFrame(),
             registerLighting: this.districtLighting ? target => this.registerLightingArt(target)! : undefined,
+            quality: () => ambienceQualityOfPreset(this.ambienceGraphics.preset()),
         }, {
             paintingKey: belowTextureKey(this.descriptor),
             painting: { width: painting.frame.realWidth, height: painting.frame.realHeight },
@@ -706,6 +715,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             sheets: this.poiSheets,
             alwaysDaytime: () => this.ambienceSettings.alwaysDaytime() || this.descriptor.lighting?.alwaysDaytime === true,
         });
+        return this.districtAmbience;
     }
 
     /** World art only: text, readable signs and overhead UI are deliberately excluded. */
@@ -737,6 +747,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     protected outdoorLightingReady(): Promise<void> {
         return this.districtLighting?.ready() ?? Promise.resolve();
+    }
+    /**
+     * The lit surfaces as drawn now, each day draw with its night twin
+     * (`__pmdTestApi.timeOfDayLayer`, `shell/test-api/time-of-day-observation.ts`).
+     */
+    timeOfDayDraws(): LightingSurfaceDraw[] {
+        return this.districtLighting?.surfaceDraws() ?? [];
     }
     /** The town's light right now, for a scene that only borrows its mood (a room). */
     protected outdoorLightingFrame(): LightingFrame {
@@ -845,7 +862,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                     view => outdoorFitZoom(descriptor, view, map, renderScaleOf(game)));
             }
             if (this.letterboxesSmallMap()) {
-                mountLetterboxBackdrop(this, mounted.art.below, { width: this.map.widthPx, height: this.map.heightPx });
+                const backdrop = mountLetterboxBackdrop(this, mounted.art.below, { width: this.map.widthPx, height: this.map.heightPx });
+                // The margin is the painting continued, so it takes the
+                // painting's night (operator 2026-11-22: an unlit mirror read
+                // as a lighter or darker strip with a seam at the map's edge).
+                for (const mirror of backdrop.mirrors) lighting?.register({ sprite: mirror, kind: 'surface' });
             }
             lighting?.mount(mounted.art);
             if (this.descriptor.ambience) this.mountDistrictAmbience(this.descriptor.ambience);
@@ -1117,10 +1138,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * Guild Grounds' Colosseum). It joins the obstacle group, so the
      * walker's existing collider bumps into it and it goes with the visit.
      * A runtime solid must also reach `station-reach.ts` as `extra` in the
-     * spec that proves its map is still walkable.
+     * spec that proves its map is still walkable. Returns the collider (to
+     * take it down before the visit ends: a Friend Area's lamp whose sheet
+     * failed to load), or undefined with no obstacle group.
      */
-    protected addSolidRect(rect: MapRect): void {
-        if (!this.obstacles) return;
+    protected addSolidRect(rect: MapRect): Phaser.GameObjects.Rectangle | undefined {
+        if (!this.obstacles) return undefined;
         const collider = this.add.rectangle(
             rect.x + rect.w / 2,
             rect.y + rect.h / 2,
@@ -1131,6 +1154,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         );
         this.physics.add.existing(collider, true);
         this.obstacles.add(collider);
+        return collider;
     }
 
     /**
@@ -2130,6 +2154,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             ...this.districtStations().map(station => ({
                 key: station.key,
                 ...this.stationPoint(station),
+                ...(station.promptReachPx !== undefined ? { reachPx: station.promptReachPx } : {}),
             })),
             ...this.interactables.targets(),
             ...this.peerPromptTargets(),
@@ -2283,12 +2308,17 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             key: target.key,
             point: { x: target.x, y: target.y },
             box: this.walkUpBox(target.key),
+            ...(target.reachPx !== undefined ? { reachPx: target.reachPx } : {}),
         }));
         const hit = pickClickTarget(at, candidates);
         if (hit || !this.exitPromptsShown()) return hit;
         for (const sign of this.exitSignsHere) {
             if (!inRect(at, sign.trigger) && !inRect(at, sign.path)) continue;
-            return { key: exitPromptKey(sign.name), point: exitPromptPoint(sign, at.x, at.y) };
+            return {
+                key: exitPromptKey(sign.name),
+                point: exitPromptPoint(sign, at.x, at.y),
+                ...(sign.reachPx !== undefined ? { reachPx: sign.reachPx } : {}),
+            };
         }
         return null;
     }
@@ -2312,17 +2342,17 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const sprite = this.player?.sprite;
         if (!sprite) return;
         const point = this.offeredWalkUpPoint(target.key, sprite);
-        if (!point || Math.hypot(point.x - sprite.x, point.y - sprite.y) > BALANCE.walkUpPromptRadiusPx) return;
+        if (!point || Math.hypot(point.x - sprite.x, point.y - sprite.y) > walkUpReach(point, BALANCE.walkUpPromptRadiusPx)) return;
         if (point.x !== sprite.x || point.y !== sprite.y) {
             this.player.face(angleToDir8(Math.atan2(point.y - sprite.y, point.x - sprite.x)));
         }
         this.useWalkUp(target.key);
     }
 
-    /** Where the walk-up `key` measures from now, if this map offers it at all. */
-    private offeredWalkUpPoint(key: string, at: MapPoint): MapPoint | null {
+    /** Where the walk-up `key` measures from now, and its own reach, if this map offers it at all. */
+    private offeredWalkUpPoint(key: string, at: MapPoint): (MapPoint & { reachPx?: number }) | null {
         const sign = this.exitSignFor(key);
-        if (sign) return this.exitPromptsShown() ? exitPromptPoint(sign, at.x, at.y) : null;
+        if (sign) return this.exitPromptsShown() ? { ...exitPromptPoint(sign, at.x, at.y), reachPx: sign.reachPx } : null;
         return this.promptTargets().find(target => target.key === key) ?? null;
     }
 
@@ -2375,15 +2405,28 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** Draw this visit's exits: their signs from the rects the overlaps fire on. */
     protected mountExitMarkers(alive: () => boolean): void {
         this.exitMarkers?.destroy();
-        this.exitSignsHere = exitSigns(this.descriptor.exits, this.exitRects, {
-            width: this.map.widthPx,
-            height: this.map.heightPx,
-        });
+        this.exitSignsHere = [
+            ...exitSigns(this.descriptor.exits, this.exitRects, {
+                width: this.map.widthPx,
+                height: this.map.heightPx,
+            }),
+            ...this.moreExitSigns(),
+        ];
         this.exitMarkers = new DistrictExitMarkers(this, this.exitSignsHere, {
             reducedMotion: this.effectiveReducedMotion(),
             assetUrl: relative => this.assetService.getAssetUrl(relative),
             alive,
         });
+    }
+
+    /**
+     * Ways out this map has that are not a scene exit in `descriptor.exits`
+     * (the square's Dungeon Gate, which opens a dialog): drawn, prompted and
+     * announced like any road. Pressing at one is `useWalkUp`'s, so a map
+     * that adds one answers its key there. None by default.
+     */
+    protected moreExitSigns(): ExitSign[] {
+        return [];
     }
 
     /**
@@ -2402,6 +2445,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         return nearestWithin(x, y, BALANCE.walkUpPromptRadiusPx, this.exitSignsHere.map(sign => ({
             key: exitPromptKey(sign.name),
             ...exitPromptPoint(sign, x, y),
+            ...(sign.reachPx !== undefined ? { reachPx: sign.reachPx } : {}),
         })));
     }
 
@@ -2435,10 +2479,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (name === this.announcedExit) return;
         this.announcedExit = name;
         if (!sign) return;
-        void this.exitAnnouncer?.announce(this.storyText('story.district.exit.announce', {
+        void this.exitAnnouncer?.announce(this.exitAnnouncement(sign), 'polite');
+    }
+
+    /** What a screen reader hears as an exit comes into reach: where it goes, and which way, in words. */
+    protected exitAnnouncement(sign: ExitSign): string {
+        return this.storyText('story.district.exit.announce', {
             place: this.storyText(sign.placeKey),
             direction: this.storyText(exitDirectionKey(sign.dir)),
-        }), 'polite');
+        });
     }
 
     /**
@@ -2744,18 +2793,18 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * will be; a newer ask, another card opening, the UI taking input or the
      * map shutting down in the meantime drops the waiting one.
      */
-    protected openOwnCard(openedBy: PlayerCardOpenedBy = 'key'): boolean {
+    protected openOwnCard(openedBy: PlayerCardOpenedBy = 'key', options: PlayerCardOpenOptions = {}): boolean {
         if (!this.leader || !this.player?.sprite || !this.ownCardEnabled()) return false;
         this.clickWalk.cancel();
         const ask = ++this.ownCardAsk;
         const refreshing = this.leaderRefresh;
-        if (!refreshing) return this.putUpOwnCard(openedBy);
+        if (!refreshing) return this.putUpOwnCard(openedBy, options);
         const player = this.player;
         const opening = this.playerCard.opening();
         void this.leaderSettled(refreshing).then(() => {
             if (ask !== this.ownCardAsk || this.player !== player || !this.scene.isActive()) return;
             if (this.playerCard.opening() !== opening || this.ownCardBlocked()) return;
-            this.putUpOwnCard(openedBy);
+            this.putUpOwnCard(openedBy, options);
         });
         return true;
     }
@@ -2783,7 +2832,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /** `openOwnCard`'s card, for the leader as it stands now. */
-    private putUpOwnCard(openedBy: PlayerCardOpenedBy): boolean {
+    private putUpOwnCard(openedBy: PlayerCardOpenedBy, options: PlayerCardOpenOptions): boolean {
         const leader = this.leader;
         if (!leader || !this.player?.sprite || !this.ownCardEnabled()) return false;
         const target = ownCardTargetOf(this.session.localPresence(), {
@@ -2792,8 +2841,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             shiny: leader.shiny === true,
         });
         const variant = spriteVariantFor(leader);
-        const opening = this.playerCard.open(target, openedBy, accessories =>
-            snapshotFigure(this, this.pokemonLoader, { species: leader.species, variant, accessories }),
+        const opening = this.playerCard.open(
+            target,
+            openedBy,
+            accessories => snapshotFigure(this, this.pokemonLoader, { species: leader.species, variant, accessories }),
+            options,
         );
         this.peerCard = { opening, peerId: target.peerId, own: { rosterId: leader.id } };
         this.publishPeerCardAnchor();

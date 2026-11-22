@@ -7,7 +7,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../services/home-terrain.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import { CAMPS, CAMP_IDS, HOME_ZONE_IDS } from '../../../../../shared/config/terrain-registry';
+import { CAMPS, CAMP_IDS } from '../../../../../shared/config/terrain-registry';
+import { FRIEND_AREA_SLUGS } from '../../../../../shared/lib/camp-housing/camps.config';
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
 import EN from '../../../../../../../public/i18n/en.json';
 import ES from '../../../../../../../public/i18n/es.json';
@@ -115,7 +116,7 @@ describe('the terrain picker offers the seven camps (owner 2026-11-05)', () => {
         const { component } = setup();
         expect(component.rows().map(row => row.id)).toEqual([...CAMP_IDS]);
         expect(component.rows()).toHaveLength(7);
-        for (const row of component.rows()) expect(HOME_ZONE_IDS as readonly string[]).not.toContain(row.id);
+        for (const row of component.rows()) expect(FRIEND_AREA_SLUGS as readonly string[]).not.toContain(row.id);
     });
 
     it('renders one card per camp in a single list', async () => {

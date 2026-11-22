@@ -89,14 +89,15 @@ const BIDOOF: ModelHome = {
                 at('lantern_paper', 6, 4),
             ]),
             // The yard is the ground within `yardRadiusByTier` of the door
-            // now (doc 33 §3, W5a), so a tier-1 model yard is 5×5 with the
-            // door dead centre at (2,2) — which is why nothing below stands
-            // there.
-            room(EXTERIOR_ID, 5, 5, [
-                at('tent', 0, 0),
-                at('sign', 4, 0),
-                at('campfire', 0, 4),
-                at('crate', 4, 4),
+            // now (doc 33 §3, W5a), so a tier-1 model yard is 7×7 with the
+            // door dead centre at (3,3) — which is why nothing below stands
+            // there. (It was 5×5 until the default grew a ring, #4606: every
+            // piece moved one cell right and down, so it stands where it did.)
+            room(EXTERIOR_ID, 7, 7, [
+                at('tent', 1, 1),
+                at('sign', 5, 1),
+                at('campfire', 1, 5),
+                at('crate', 5, 5),
             ]),
         ],
         residents: [{ species: 'Bidoof', shiny: false }],
@@ -188,7 +189,8 @@ const BOARDED: ModelHome = {
                 at('barrel', 6, 2),
                 at('candle', 1, 4),
             ]),
-            room(EXTERIOR_ID, 5, 5, [at('fence', 0, 0), at('fence', 1, 0), at('pot', 4, 4)]),
+            // Tier 1: 7×7, door at (3,3); the 5×5 pieces moved one cell right and down (#4606).
+            room(EXTERIOR_ID, 7, 7, [at('fence', 1, 1), at('fence', 2, 1), at('pot', 5, 5)]),
         ],
         residents: [],
         teamName: 'Nobody',

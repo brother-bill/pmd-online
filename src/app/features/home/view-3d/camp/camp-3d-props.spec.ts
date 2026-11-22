@@ -1728,3 +1728,36 @@ describe("Sudowoodo's stand (owner playtest 2026-11-21)", () => {
         props.dispose();
     });
 });
+
+describe('Camp3dProps — a yard grown round its pieces (#4606)', () => {
+    it('stands the grown yard, and every piece on the spot it stood on', async () => {
+        const well = item('well', 0, 5);
+        const pot = item('pot', 5, 5);
+        const small: RoomLayout = { id: EXTERIOR_ID, w: 7, h: 7, placed: [well, pot] };
+        // The same yard bought up to 9×9: a cell more round every side, so
+        // every piece is a cell right and down on a grid whose top-left moved
+        // a cell up and left (`growHomeRooms`).
+        const grown: RoomLayout = { id: EXTERIOR_ID, w: 9, h: 9, placed: small.placed.map(each => ({ ...each, x: each.x + 1, y: each.y + 1 })) };
+        const grownOrigin = { x: FLAT_YARD_ORIGIN.x - CELL_PX, y: FLAT_YARD_ORIGIN.y - CELL_PX };
+        // The grown yard is the one the props stand, the dressing left out.
+        const dressing = [{ ...item('table', 0, 0), instanceId: 'camp-table' }];
+        const props = new Camp3dProps(facts({ yard: grown, yardOrigin: grownOrigin, dressing }), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
+        await settle();
+        expect(props.editorYard()).toEqual({ layout: grown, origin: grownOrigin });
+        props.dispose();
+        // The spot each piece stands on, world units: the same on both yards.
+        const field = campTestField();
+        const spots = (yard: RoomLayout, origin: { readonly x: number; readonly y: number }) =>
+            camp3dYardPieces(yard, origin, field, { gardenDay: DAY, defs }).map(entry => [entry.piece.instanceId, entry.piece.x, entry.piece.z] as const);
+        const was = spots(small, FLAT_YARD_ORIGIN);
+        const now = spots(grown, grownOrigin);
+        expect(now.map(([id]) => id)).toEqual(was.map(([id]) => id));
+        expect(was.map(([id]) => id)).toEqual([well.instanceId, pot.instanceId]);
+        for (const [index, [, x, z]] of now.entries()) {
+            expect(x).toBeCloseTo(was[index][1], 9);
+            expect(z).toBeCloseTo(was[index][2], 9);
+        }
+        // A spot is the piece's own: the two stand apart.
+        expect(was[1][1] - was[0][1]).toBeGreaterThan(0);
+    });
+});

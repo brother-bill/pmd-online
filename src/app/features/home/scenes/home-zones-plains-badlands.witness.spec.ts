@@ -1,32 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
-import { zoneMapJson, zoneObstacles } from '../../../../testing/home-zone-maps';
+import { zoneObstacles } from '../../../../testing/home-zone-maps';
 import { mapReach } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
-import { PLAINS_BADLANDS } from '../../../shared/config/home-zone-rows/plains-badlands';
-import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 
 /**
- * The plains and badlands homes' painted hazards (#2613).
- *
- * `home-map-acceptance.spec.ts` holds these five maps to the list every home
- * passes; what it cannot know is what each painting SHOWS. These are those
+ * The plains and badlands friend areas' painted hazards (#2613). Authored
+ * in 2026-10 for a base to stand on; since 2026-11-05 Friend Areas only
+ * (doc 65), walked by the zone scene. What each painting SHOWS is pinned
+ * here. These are those
  * facts, one painting at a time, read off the reviewed collision
  * (`docs/handoffs/home-zones-plains-badlands.md`): each `solid` point is a
  * stone, a tree, a cliff or a quicksand pit that no roster body may stand
  * on, and each `ground` point is painted ground beside them that stays
  * walkable — on Ravaged Field and Thunder Meadow, ground the hue seed lost
  * (a track the colour of the rock shelves, grass darker than its band) and
- * the review gave back. None of the five paints water, so none has a pond.
+ * the review gave back.
  */
 interface Witnesses {
     readonly solid: Readonly<Record<string, MapPoint>>;
     readonly ground: Readonly<Record<string, MapPoint>>;
 }
 
-const WITNESSES: Readonly<Record<(typeof PLAINS_BADLANDS.offered)[number]['id'], Witnesses>> = {
+const WITNESSES: Readonly<Record<'sacred-field' | 'wild-plains' | 'ravaged-field' | 'thunder-meadow' | 'furnace-desert', Witnesses>> = {
     'sacred-field': {
         solid: {
             'the tall rock at the head of the ring': { x: 240, y: 92 },
@@ -104,18 +102,8 @@ const WITNESSES: Readonly<Record<(typeof PLAINS_BADLANDS.offered)[number]['id'],
 
 const BODIES = rosterBodies(FRAMES as SpriteFrameSizes);
 
-describe('plains and badlands home witnesses (#2613)', () => {
-    it('witnesses every home the batch offers, and only those', () => {
-        expect(Object.keys(WITNESSES).sort()).toEqual(PLAINS_BADLANDS.offered.map(row => row.id).sort());
-    });
-
-    describe.each(PLAINS_BADLANDS.offered.map(row => row.id))('%s', slug => {
-        it('paints no water, so authors no pond', () => {
-            const row = PLAINS_BADLANDS.offered.find(home => home.id === slug)!;
-            expect(row.water).toBe(false);
-            expect(readDistrictMap(zoneMapJson(slug)).anchors.has('pond')).toBe(false);
-        });
-
+describe('plains and badlands friend-area witnesses (#2613)', () => {
+    describe.each(Object.keys(WITNESSES) as (keyof typeof WITNESSES)[])('%s', slug => {
         describe.each(BODIES)('a walker with the $label', body => {
             const fixture = zoneObstacles(slug);
             const spawn = fixture.stations!.find(station => station.name === 'spawn')!;

@@ -284,6 +284,8 @@ export interface Walk {
 /** A walk-up target, as the scene hands `nearestWithin` its prompt targets. */
 export interface PromptTarget extends MapPoint {
     key: string;
+    /** Its own reach, when nearer than the radius (`DistrictStationDef.promptReachPx`). */
+    reachPx?: number;
 }
 
 export interface Approach {

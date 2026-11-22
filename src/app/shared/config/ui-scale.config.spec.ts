@@ -858,7 +858,7 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             }
         });
 
-        it("keeps the 3D views' camera bar and quick actions at their roaming size in the editor's zoom (owner 2026-11-20)", () => {
+        it("keeps the 3D views' camera bar at its roaming size in the editor's zoom (owner 2026-11-20), and Done at the bar title's (2026-11-21)", () => {
             // "The recenter camera UI gets tiny and hard to read in home
             // editor mode": the strip was a fixed 16 real px in the docked
             // editor's full view (zoom: --ui-magnification) while walking it
@@ -882,17 +882,20 @@ describe('UI magnification — the CSS reads the model rather than restating it'
                 expect(magnified(roaming), `${name} walks at a magnified size`).toBe(true);
                 expect(sizeOf(rule(css, editing)), `${name} in the editor`).toBe(throughZoom(roaming));
             }
-            // The docked editor's quick-actions row: the HUD dock's own size, the same way.
-            const dock = sizeOf(rule(load('app-hud-dock').css, ':host'));
+            // Done on the surface's bar (owner playtest 2026-11-21: bigger): a
+            // magnified size on screen, restated through the zoom, never
+            // squared by it, with an explicit line box (screen-space text
+            // re-rounds `normal`), the game font, and a 48px floor in real
+            // px through the zoom.
             const overlay = load('app-home-3d-overlay');
-            const quick = rule(overlay.css, '.quick-actions');
-            expect(sizeOf(quick)).toBe(throughZoom(dock));
-            // An explicit line box (screen-space text re-rounds `normal`), the
-            // game font, and the 44px tap floor in real px through the zoom.
-            expect(quick).toMatch(/line-height:\s*1\.25;/);
-            expect(quick).toMatch(/font-family:\s*var\(--ui-font-family\)/);
-            expect(quick).toMatch(/--view3d-toggle-min:\s*calc\(44px \* var\(--ui-dialog-zoom-inv, 0\.3333\)\)/);
-            expect(overlay.template).toMatch(/<div class="quick-actions"[^>]*>\s*<app-view-3d-toggle /);
+            const done = rule(overlay.css, '.done');
+            const onScreen = /^calc\((max\(.*\)) \* var\(--ui-dialog-zoom-inv, 0\.3333\)\)$/.exec(sizeOf(done) ?? '')?.[1];
+            expect(onScreen, 'Done is sized through the zoom').toBeDefined();
+            expect(magnified(onScreen!)).toBe(true);
+            expect(done).toMatch(/--lib-game-btn-line-height:\s*1\.25;/);
+            expect(done).toMatch(/--lib-game-btn-font-family:\s*var\(--ui-font-family/);
+            expect(done).toMatch(/min-height:\s*calc\(48px \* var\(--ui-dialog-zoom-inv, 0\.3333\)\)/);
+            expect(overlay.template).toMatch(/<button type="button" libGameBtn class="done"/);
         });
 
         it('draws the one 2D/3D toggle as a libGameBtn in the game font with its own line box (owner 2026-11-20)', () => {
@@ -904,12 +907,12 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             // The tap floor: 44 real px, or what the zoomed row restates it as.
             expect(css).toMatch(/min-height:\s*var\(--view3d-toggle-min, 44px\);/);
             // One toggle on screen in 3D: the walk hosts declare it in the
-            // dock, the docked editor's surface in its quick-actions row, and
-            // nothing else draws a "2D view" button.
+            // dock; while decorating it is the docked editor's small icon
+            // button (owner playtest 2026-11-21), not this one; and nothing
+            // else draws a "2D view" button.
             const users = componentFiles.filter(file => read(file).includes('<app-view-3d-toggle'));
             expect(users.map(file => file.slice(file.lastIndexOf('/') + 1)).sort()).toEqual([
                 'camp-3d-walk-host.component.ts',
-                'home-3d-overlay.component.ts',
                 'home-3d-walk-host.component.ts',
             ]);
             // The room view's lost-context alert is the one other place the
@@ -1095,25 +1098,16 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             /--lib-game-menu-item-min-height:\s*calc\(([\d.]+)px \/ var\(--ui-scale/,
             'option min-height',
         ),
-        // The MAIN MENU's options box: the border token's lib default. The
-        // base .menu-overlay-menu rule does not set its own; if it ever
-        // does, this reads nothing and fails loudly, so the pattern moves to
-        // its stylesheet with it.
-        panelBorder: number1(
-            /\n\.menu-overlay-menu\s*\{[^}]*--lib-game-menu-border-width:/.test(MENU_SCSS)
-                ? ''
-                : LIB_MENU_SCSS,
-            /\.lib-game-menu-panel\s*\{[^}]*border:\s*var\(--lib-game-menu-border-width,\s*(\d+)px\)\s*solid transparent/,
-            'menu panel border',
-        ),
-        // The QUIZ's answers box (2026-11-20): the HUD line on lib-game-menu's
-        // host plus the lib's band inside it, which this dock sets.
-        answersFrame:
+        // The options box, the main menu's and the quiz's answers alike
+        // (2026-11-20 for the quiz, 2026-11-22 for the main menu): the HUD
+        // line on lib-game-menu's host plus the lib's band inside it, which
+        // the base .menu-overlay-menu rule sets.
+        panelFrame:
             number1(read('src/styles.scss'), /--hud-panel-border:\s*(\d+)px solid/, 'HUD panel border width') +
             number1(
                 MENU_SCSS,
-                /\.dock-above \.menu-overlay-menu\s*\{[^}]*--lib-game-menu-border-width:\s*(\d+)px/,
-                'quiz answers band',
+                /\n\.menu-overlay-menu\s*\{[^}]*--lib-game-menu-border-width:\s*(\d+)px/,
+                'options band',
             ),
     };
 
@@ -1357,7 +1351,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
                             .map(answer => lineBox(optionFontPx, answer) + 2 * dock.optionPadY),
                         dock.optionTargetPx / scale,
                     );
-                    const answers = 2 * dock.answersFrame + 4 * row;
+                    const answers = 2 * dock.panelFrame + 4 * row;
 
                     const needed =
                         dock.overlayPadTop +
@@ -1496,7 +1490,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             lineBox(dock.optionFont * UI_DESIGN_FONT_SCALE) + 2 * dock.optionPadY,
             dock.optionTargetPx / scale,
         );
-        const list = 2 * dock.panelBorder + descriptions.length * row;
+        const list = 2 * dock.panelFrame + descriptions.length * row;
         const column = box.height - padTop - padBottom;
         const textWidth =
             descriptionWidthFraction * (box.width - 2 * dock.overlayPadX) -
@@ -1839,7 +1833,9 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         expect(canvas, '#game-container canvas rule').not.toBeNull();
         expect(canvas![1]).toMatch(/width:\s*100%;/);
         expect(canvas![1]).toMatch(/height:\s*100%;/);
-        expect(game.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/max-(width|height):/);
+        // A DECLARATION capping a box; a media query's condition
+        // (NARROW_PORTRAIT_QUERY's max-width) caps nothing.
+        expect(game.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/max-(width|height):[^;{}()]*;/);
     });
 
     it('keeps the dungeon status panel readable on a portrait phone', () => {

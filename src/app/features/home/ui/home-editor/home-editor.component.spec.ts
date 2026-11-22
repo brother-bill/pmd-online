@@ -1769,18 +1769,46 @@ describe('HomeEditorComponent — the 2D/3D toggle', () => {
         expect(ui.device).toHaveBeenCalledOnce();
     });
 
-    it('docked, draws no 2D/3D toggle of its own: the 3D surface holds the one, and the key still leads back (owner 2026-11-20)', async () => {
+    it('docked, its one 2D/3D toggle is a small "2D view" icon button with a tooltip, first in the header row, and Done is not in the row (owner playtest 2026-11-21)', async () => {
         const ui = await setup3d({ stored: null });
         expect(ui.home3d.isOpen()).toBe(true);
         ui.fixture.componentRef.setInput('docked', true);
         ui.fixture.detectChanges();
+        // No text "3D view" button, and no reason line: the view is up.
         expect(ui.button()).toBeNull();
         expect(ui.root.querySelector('.view-reason')).toBeNull();
+        const row = ui.root.querySelector<HTMLElement>('.header-row')!;
+        const to2d = row.querySelector<HTMLButtonElement>('button.to-2d')!;
+        expect(to2d, 'the docked toggle').not.toBeNull();
+        expect(row.firstElementChild, 'first in the row, the farthest from Done').toBe(to2d);
+        expect(to2d.type).toBe('button');
+        expect(to2d.classList.contains('lib-game-btn') || to2d.hasAttribute('libgamebtn')).toBe(true);
+        expect(to2d.getAttribute('data-variant')).toBe('secondary');
+        // An icon, named in words; the words are not drawn.
+        expect(to2d.querySelector('lib-icon')?.getAttribute('name')).toBe('2d');
+        expect(to2d.textContent?.trim()).toBe('');
+        expect(to2d.getAttribute('aria-label')).toBe('story.home.view3d.to-2d');
+        const viewKey = ui.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0].toUpperCase();
+        expect(to2d.getAttribute('aria-keyshortcuts')).toBe(viewKey);
+        // The tooltip is ngx-ui's, its words the key and the name.
+        expect(ui.fixture.componentInstance['to2dTooltip']()).toBe(`[${viewKey}] story.home.view3d.to-2d`);
+        // Done is the 3D surface's large button, not one of these.
+        expect(row.querySelector('.done')).toBeNull();
+        // A click is the toggle's route: back to the 2D editor.
         const show2d = vi.spyOn(ui.home3d, 'show2d');
-        // The key's route (`dispatch`); the docked copy's keydown needs the
-        // real full-view claim, which this module does not mount.
-        expect(ui.fixture.componentInstance['toggle3d']()).toBe(true);
+        to2d.click();
         expect(show2d).toHaveBeenCalledOnce();
+        // …and so is the key (`dispatch`); the docked copy's keydown needs
+        // the real full-view claim, which this module does not mount.
+        expect(ui.fixture.componentInstance['toggle3d']()).toBe(true);
+        expect(show2d).toHaveBeenCalledTimes(2);
+    });
+
+    it('in 2D, keeps Done in its header row and draws no 2D icon', async () => {
+        const ui = await setup3d();
+        const row = ui.root.querySelector<HTMLElement>('.header-row')!;
+        expect(row.querySelector('.done')?.textContent).toContain('story.home.editor.action.done');
+        expect(row.querySelector('.to-2d')).toBeNull();
     });
 
     it('docked, back (B / Escape) steps out one layer a press: the piece in hand goes back, then the 3D view goes down and stores nothing (#4474)', async () => {
@@ -2676,10 +2704,11 @@ describe('HomeEditorComponent — my friend plot in the docked 3D view (doc 77 �
         const dockedRoot: HTMLElement = docked.nativeElement;
         expect(dockedRoot.querySelector('h2.title')?.textContent).toContain('story.home.plots.editor.title');
         expect(ui.store.room()).toMatchObject({ id: EXTERIOR_ID, ...FRIEND_PLOT_LOT });
-        // It draws no toggle of its own (the surface's quick actions hold
-        // the one), and the toggle's key leads back to the 2D editor, which
-        // stays open on the lot (the key's route, `dispatch`).
+        // Its toggle is the small "2D view" icon, not the 2D text button,
+        // and the toggle's key leads back to the 2D editor, which stays open
+        // on the lot (the key's route, `dispatch`).
         expect(dockedRoot.querySelector('.view-3d')).toBeNull();
+        expect(dockedRoot.querySelector('.header-row > .to-2d')).not.toBeNull();
         expect(docked.componentInstance['toggle3d']()).toBe(true);
         await vi.waitFor(() => expect(ui.home3d.isOpen()).toBe(false));
         expect(ui.store.open()).toBe(true);

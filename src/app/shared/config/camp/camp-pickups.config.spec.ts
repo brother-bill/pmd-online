@@ -7,6 +7,7 @@ import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { campYardSquare } from '../../../features/home/view-3d/camp/camp-heightfield';
 import { BALANCE } from '../balance.config';
+import { YARD_PLOTS } from '../home/yard-plots.config';
 import { CAMP_PICKUPS, CAMP_PICKUP_ITEMS, campPickup, campPickupsFor } from './camp-pickups.config';
 import type { CampPickupNode } from './camp-pickups.config';
 import { FRIEND_PLOT_SIGNS, friendPlotKey } from '../../../features/home/config/friend-plots';
@@ -47,7 +48,7 @@ describe('CAMP_PICKUPS', () => {
         expect(campPickupsFor('forest').length).toBeGreaterThan(0);
         const known = new Set<string>(TERRAINS.map(terrain => terrain.id));
         expect(Object.keys(CAMP_PICKUPS).filter(id => !known.has(id))).toEqual([]);
-        expect(campPickupsFor('sacred-field')).toEqual([]);
+        expect(campPickupsFor('sacred-field' as TerrainId)).toEqual([]);
     });
 
     it.each(AUTHORED)('%s: ids unique, a real material, a whole positive quantity', (id, _terrain, nodes) => {
@@ -64,8 +65,12 @@ describe('CAMP_PICKUPS', () => {
 
     it.each(AUTHORED)('%s: every node stands outside the largest yard square', (id, _terrain, nodes) => {
         const square = campYardSquare(marker(id, 'house'));
-        // The square is the top tier's: no smaller yard can reach further.
-        expect(square.w).toBe((2 * Math.max(...BALANCE.yardRadiusByTier) + 1) * 16);
+        // The square is the yard-upgrade maximum (#4606), the largest
+        // `YARD_PLOTS` row: no yard, bought or a tier's own, reaches further.
+        const largest = YARD_PLOTS.reduce((best, plot) => (plot.w * plot.h > best.w * best.h ? plot : best));
+        expect(square.w).toBe(largest.w * 16);
+        expect(square.h).toBe(largest.h * 16);
+        expect(largest.w).toBeGreaterThanOrEqual(2 * Math.max(...BALANCE.yardRadiusByTier) + 1);
         for (const node of nodes) {
             const inside = node.x >= square.x && node.x <= square.x + square.w &&
                 node.y >= square.y && node.y <= square.y + square.h;

@@ -22,6 +22,7 @@ import {
     PlayerCardService,
     type PlayerCardFigureSource,
     type PlayerCardOpenedBy,
+    type PlayerCardOpenOptions,
 } from '../../services/player-card/player-card.service';
 import type { PlayerCardTarget } from '../../services/player-card/player-card-target';
 import { PlayerCardComponent } from './player-card.component';
@@ -145,8 +146,9 @@ async function setup(options: Setup = {}) {
         subject: PlayerCardTarget = target(),
         openedBy: PlayerCardOpenedBy = 'pointer',
         figure?: PlayerCardFigureSource,
+        options?: PlayerCardOpenOptions,
     ) => {
-        const opening = card.open(subject, openedBy, figure);
+        const opening = card.open(subject, openedBy, figure, options);
         await settle();
         return opening;
     };
@@ -624,6 +626,32 @@ describe('PlayerCardComponent', () => {
             await h.open(own());
             expect(h.editLook()!.getAttribute('aria-expanded')).toBe('false');
             expect(h.radios()).toEqual([]);
+        });
+
+        it("an opening asked for in Edit look (Smeargle's studio) starts with it open, focus on the worn piece", async () => {
+            const h = await setup({ owned: [OWNED_HAT.id] });
+            await h.open(own({ accessories: [OWNED_HAT.id] }), 'key', figures(), { editLook: true });
+            await h.settle();
+            expect(h.ownedRead).toHaveBeenCalledOnce();
+            expect(h.editLook()!.getAttribute('aria-expanded')).toBe('true');
+            expect(h.radio(OWNED_HAT.id, 'hat')!.checked).toBe(true);
+            expect(document.activeElement).toBe(h.radio(OWNED_HAT.id, 'hat'));
+            // Done leaves it as from any other opening, and the card stays up.
+            h.editLook()!.click();
+            await h.settle();
+            expect(h.editLook()!.getAttribute('aria-expanded')).toBe('false');
+            expect(h.card.isOpen()).toBe(true);
+            // The next opening, asked for plainly, starts shut.
+            await h.open(own(), 'key');
+            expect(h.editLook()!.getAttribute('aria-expanded')).toBe('false');
+        });
+
+        it("Edit look asked for on a peer's card is ignored: it has none", async () => {
+            const h = await setup({ profile: profile() });
+            await h.open(target(), 'key', undefined, { editLook: true });
+            expect(h.card.opensInLook()).toBe(false);
+            expect(h.editLook()).toBeNull();
+            expect(h.ownedRead).not.toHaveBeenCalled();
         });
 
         it('on a portrait phone, the pieces are in the band sheet', async () => {

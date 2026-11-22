@@ -1,4 +1,5 @@
 import { Component, signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
@@ -221,6 +222,22 @@ describe('PmdTabStripComponent', () => {
         // The panel that had focus was destroyed by the switch; without
         // this, focus falls to <body> and the next press does nothing.
         expect(document.activeElement).toBe(root().querySelector('.in-panel'));
+    });
+
+    it('select(): a button in the panel switches as the tab would, focus landing in the new panel', async () => {
+        // The Trade Post's empty Market goes to Your stall this way.
+        root().querySelector<HTMLButtonElement>('.before')!.focus();
+        const strip = fixture.debugElement.query(By.directive(PmdTabStripComponent))
+            .componentInstance as PmdTabStripComponent<Side>;
+        strip.select('trade');
+        await settle();
+        expect(fixture.componentInstance.picks).toEqual(['trade']);
+        expect(selected().textContent).toContain('Trade');
+        expect(document.activeElement).toBe(root().querySelector('.in-panel'));
+        // The tab already selected is not chosen again.
+        strip.select('trade');
+        await settle();
+        expect(fixture.componentInstance.picks).toEqual(['trade']);
     });
 
     it('keeps focus on the strip when the press came from the strip', async () => {

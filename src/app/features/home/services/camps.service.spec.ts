@@ -6,7 +6,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { FakeCollection } from '../../../core/services/database/database.testing';
 import { campOwnedFlag } from '../../../shared/lib/camp-housing/camp-housing';
-import { campPrice } from '../../../shared/lib/camp-housing/camps.config';
+import { friendAreaPrice } from '../../../shared/lib/camp-housing/camps.config';
 import type { PmdProfile, PmdRosterEntry } from '../../../core/services/database/database.service';
 
 const entry = (overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
@@ -76,7 +76,7 @@ describe('CampsService.views: residents newest first (doc 65)', () => {
         const { save, camps } = setup([hero()], profile({ heroRosterId: 'hero', money: 5_000 }));
         await save.addToRoster('Lapras', 20, { origin: 'wild' });
         await save.addToRoster('Dratini', 12, { origin: 'wild' });
-        expect(await save.buyCamp(LAKE, campPrice(LAKE))).toBe('bought');
+        expect(await save.buyCamp(LAKE, friendAreaPrice(LAKE))).toBe('bought');
 
         expect(await lakeResidents(camps)).toEqual(['Dratini', 'Lapras']);
     });
@@ -86,7 +86,7 @@ describe('CampsService.views: residents newest first (doc 65)', () => {
         await save.addToRoster('Lapras', 20, { origin: 'wild' });
         vi.setSystemTime(NOW - 5_000);
         await save.addToRoster('Dratini', 12, { origin: 'wild' });
-        expect(await save.buyCamp(LAKE, campPrice(LAKE))).toBe('bought');
+        expect(await save.buyCamp(LAKE, friendAreaPrice(LAKE))).toBe('bought');
 
         expect(await lakeResidents(camps)).toEqual(['Dratini', 'Lapras']);
     });

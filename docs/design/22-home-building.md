@@ -227,11 +227,18 @@ the picker once, free (`PlotScene.maybeOfferNewGround()`,
 still exists: Friend Areas (doc 65) walk those zones, the developer map
 preview stands a plot on them, and cutscenes use them as backgrounds.)_
 
+_(corrected 2026-11-21: the home-zone registry is gone. The developer map
+preview no longer stands a plot (or a house) on a friend area, and the plot
+scene draws the seven camps only (`TerrainId` is `CampId`). Every map's kind
+is `shared/config/maps/map-kinds.ts`; why is
+`docs/audit/2026-11-21-base-camps-vs-friend-areas.md`. The friend-area maps
+still carry the points authored for a house; nothing reads them as one.)_
+
 #### Which friend areas are homes (owner 2026-10-16, #2613)
 
-_(Superseded 2026-11-05 for the base: see the note above. None of them is a
-base ground now. The ledger still says which zones have an authored plot map,
-which the map preview uses.)_
+_(Superseded 2026-11-05 for the base, and deleted 2026-11-21: see the notes
+above. None of them is a base ground, and the batch modules, the ledger and
+the house acceptance list below no longer exist. Kept as history.)_
 
 **The rule.** The FIRST home is the partner's own friend area, or its
 primary type's fallback zone (the grant above, unchanged). Any friend area

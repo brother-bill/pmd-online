@@ -21,9 +21,11 @@ export interface TradeRequestDialogData {
  * (`ConfirmGrace`), and focus starts on No thanks, exactly as the party
  * invite's does: a press that reaches it unread opens nothing.
  *
- * Look only opens the table; nothing moves until both players press Ready.
- * Unanswered, it closes itself as a decline after `askTimeoutMs`, the same
- * clock the asker's side gives up on, and the body says so up front.
+ * The body restates the request before the buttons: who wants to trade,
+ * what Look does (it only opens the table, and nothing moves until both
+ * players press Ready), and the clock. Unanswered, it closes itself as a
+ * decline after `askTimeoutMs`, the same clock the asker's side gives up
+ * on, and the body says so up front.
  */
 @Component({
     selector: 'app-trade-request-dialog',
@@ -33,7 +35,11 @@ export interface TradeRequestDialogData {
     template: `
         <app-pmd-dialog-frame [label]="t('story.trade.request.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.trade.request.title') }}</h2>
-            <p class="body">{{ t('story.trade.request.body', { name: data.name }) }}</p>
+            <!-- Who, what happens next, and how long this waits: the
+                 three things a player needs before answering a prompt that
+                 opened unasked. -->
+            <p class="body who">{{ t('story.trade.request.body', { name: data.name }) }}</p>
+            <p class="body next">{{ t('story.trade.request.next', { name: data.name }) }}</p>
             <p class="body hint">{{ t('story.trade.request.timeout', { seconds: timeoutSeconds }) }}</p>
             <div class="actions" pmdDialogFooter>
                 <button type="button" libGameBtn variant="secondary" class="look" (click)="answer('look')">

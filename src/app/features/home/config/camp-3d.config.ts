@@ -118,19 +118,23 @@ export const CAMP_3D = {
     },
     /**
      * The yard editor over the camp (doc 77 §2.2 and §2.5, A2): the camera's
-     * distance while the editor's cursor is up, `distancePerSpan` world
-     * units of distance a world unit of the yard's larger side, held to
-     * `minDistance`..`maxDistance` (inside `camera`'s clamps). The top
-     * tier's 13-cell yard (6.5 units) comes out at about 10.4, which holds
-     * it beside a docked palette; a starter's 5 cells at the floor, 7, so
-     * the house and the yard's edge stay in the frame. Recentre comes back
-     * to it while the editor is up, and the walk's own distance comes back
-     * when it closes.
+     * distance while the editor's cursor is up (`camp3dEditorDistance`). It
+     * is the nearest distance that holds the whole yard about its centre,
+     * the room's `HOME_3D.frameMargin` clear of the framed area's edges (the
+     * canvas less the docked palette), at every one of `camera.stops`, so a
+     * turn never crops it. Held to `minDistance`..`maxDistance`, inside
+     * `camera`'s clamps: a starter's 5 cells come out at the floor, 7, so the
+     * house and the yard's edge stay in the frame, and the 15×15 yard (#4606)
+     * at about 14.3 on a desktop beside the palette. Where even `maxDistance`
+     * cannot hold the yard's width (a phone held upright, the palette below
+     * the scene), the depth still fits and the camera follows the cursor
+     * along the width. Recentre comes back to it while the editor is up, a
+     * new frame (a resize, the palette docking) fits it again, and the walk's
+     * own distance comes back when it closes.
      */
     editor: {
-        distancePerSpan: 1.6,
         minDistance: 7,
-        maxDistance: 12,
+        maxDistance: 15,
     },
     /**
      * Keeping the lens out of the forest (owner playtest 2026-11-04: a turn
@@ -426,13 +430,16 @@ export const CAMP_3D = {
     },
     /**
      * Tilled soil under every flower and crop bed (`camp-3d-garden.ts`): its
-     * footprint, under the damp mark and the radiant ring, one instanced draw.
-     * Lit as the ground is. `furrows` across a cell; `edge` the soft border,
-     * as a share of the patch's half-width.
+     * footprint, under the radiant ring, one instanced draw. Lit as the
+     * ground is. `furrows` across a cell; `edge` the soft border, as a share
+     * of the patch's half-width. A bed that drank today wears the wet colour
+     * of its kind (owner #4607), with the sparkle over it (`WATERING`).
      */
     bedSoil: {
         flower: 0x6e4b30,
         crop: 0x5a3c25,
+        wetFlower: 0x3b2618,
+        wetCrop: 0x2f1e12,
         furrows: 3,
         edge: 0.35,
         opacity: 0.92,
@@ -570,11 +577,16 @@ export const CAMP_3D = {
      * 2026-11-19 again: +1 main at both, the tilled soil under every flower
      * and crop bed (`camp-3d-garden.ts`, one instanced draw, the case's two
      * beds), casting nothing and kept from GTAO. The ground's and the
-     * water's new detail is inside their own one draw each.
+     * water's new detail is inside their own one draw each. 2026-11-22
+     * (owner #4607): −1 main at both, the damp marks gone; a watered bed is
+     * its soil's wet colour (inside the soil's one draw) and a sparkle,
+     * ONE flipbook draw for every watered bed in the damp marks' place once
+     * the particle sheet is in. The case has no particle manifest, so it
+     * draws no sparkle; a flipbook casts nothing and is kept from GTAO.
      */
     drawBudget: {
-        full: { main: 75, shadow: 41, ao: 18 },
-        light: { main: 74, shadow: 0, ao: 0 },
+        full: { main: 74, shadow: 41, ao: 18 },
+        light: { main: 73, shadow: 0, ao: 0 },
     },
     /**
      * What the Forest's authored scenery adds to `drawBudget` once every
@@ -660,7 +672,12 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 178,666 B
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 179,190 B
+     * (2026-11-22, #4606: the yard editor's camera fits the yard through the
+     * projection, `camp3dEditorDistance`, and fits again on a new frame;
+     * paid for by measuring without three's license banner, which the
+     * production build extracts into `3rdpartylicenses.txt`, and by the
+     * span rule it replaces); 178,666 B
      * (2026-11-21: click to walk and the held right button's face, the
      * props' walk hit and `camp3dGroundAt`, paid for by moving the view's
      * template and style notes out of their strings, which this measure

@@ -22,6 +22,7 @@ export const FRIEND_AREA_SCREENS: readonly FriendAreaScreen[] = [
     { name: '1920×1080 DPR 1', css: { width: 1920, height: 1080 }, dpr: 1, touch: false },
     { name: '2560×1440 DPR 1', css: { width: 2560, height: 1440 }, dpr: 1, touch: false },
     { name: '1366×768 DPR 1', css: { width: 1366, height: 768 }, dpr: 1, touch: false },
+    { name: '1280×720 DPR 1', css: { width: 1280, height: 720 }, dpr: 1, touch: false },
     { name: '390×844 DPR 3 portrait', css: { width: 390, height: 844 }, dpr: 3, touch: true },
     { name: '844×390 DPR 3 landscape', css: { width: 844, height: 390 }, dpr: 3, touch: true },
 ];

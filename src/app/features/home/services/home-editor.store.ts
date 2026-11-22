@@ -4,6 +4,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
 import type { FriendPlot } from '@singularity/pmd-contracts';
 import { DailyCycleService } from '../../../core/services/daily-cycle/daily-cycle.service';
+import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { HomeService } from './home.service';
@@ -29,7 +30,7 @@ import {
 } from '../../../shared/config/swatch-registry';
 import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registry';
 import { SHOVEL_ITEM_ID, isFlowerRow } from '../../../shared/config/flower-genetics';
-import { initialFlowerState, sanitizeFlowerState } from '../../../shared/lib/garden/garden';
+import { sanitizeFlowerState, sownBedState } from '../../../shared/lib/garden/garden';
 import { headingPose, isGardenPiece, placementCoord, quantizeTile } from '../../../shared/lib/home-snapshot/placement-pose';
 import { headingToQuarterTurn, normalizeHeading } from '../../../shared/lib/grid/heading';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -38,15 +39,17 @@ import { furnitureSetsIn } from '../lib/furniture-sets';
 import type { FurnitureSetProgress } from '../lib/furniture-sets';
 import {
     EXTERIOR_ID,
-    exteriorSize,
     footprintBox,
     footprintCells,
     itemAt,
     refusalKey,
+    roomSlotCap,
     roomsForTier,
+    savedSize,
     slotCap,
     surfaceHostAt,
     validatePlacement,
+    yardShape,
 } from '../../../shared/lib/home-layout/placement';
 import type {
     Cell,
@@ -170,6 +173,7 @@ type WirePlacement = FriendPlot['placed'][number];
 export class HomeEditorStore {
     private readonly save = inject(SaveService);
     private readonly daily = inject(DailyCycleService);
+    private readonly clock = inject(ServerClock);
     private readonly sync = inject(SyncService);
     private readonly homes = inject(HomeService);
     private readonly visits = inject(HomeVisitStore);
@@ -298,6 +302,8 @@ export class HomeEditorStore {
 
     /** Is the piece in hand one lifted off the floor (a move), not a palette take? */
     readonly lifting = computed(() => this._lifted() !== null);
+    /** The placed piece in hand when it was lifted, its own state and all (a bed's flower), or null: what the 3D ghost is drawn as. */
+    readonly liftedItem = computed<PlacedItem | null>(() => this._lifted()?.item ?? null);
     readonly heldFurnitureId = this._held.asReadonly();
     readonly heldDef = computed(() => {
         const id = this._held();
@@ -475,10 +481,16 @@ export class HomeEditorStore {
             .reduce((sum, r) => sum + r.placed.length, 0);
     });
 
-    readonly slotsTotal = computed(() => this._plotEditing()
-        ? FRIEND_PLOT_CONFIG.maxPlacedPerPlot
-        : slotCap(this._tier(), this.room()?.id === EXTERIOR_ID),
-    );
+    /**
+     * The active bucket's cap (`roomSlotCap`). The yard's is `exteriorSlotCap`
+     * over the yard as it stands (#4606): a bought size can raise it above
+     * the tier's own.
+     */
+    readonly slotsTotal = computed(() => {
+        if (this._plotEditing()) return FRIEND_PLOT_CONFIG.maxPlacedPerPlot;
+        const room = this.room();
+        return room ? roomSlotCap(this._tier(), room) : slotCap(this._tier(), false);
+    });
 
     /**
      * The active room's furniture sets, every one in table order with its
@@ -628,6 +640,7 @@ export class HomeEditorStore {
         }
         let savedRooms = home.rooms ?? [];
         let returned = 0;
+        let fromDoorway = 0;
         try {
             for (const eviction of result.evicted) {
                 const rooms = savedRooms.map(room => ({
@@ -648,12 +661,15 @@ export class HomeEditorStore {
                     placed: room.placed.filter(item => item.instanceId !== eviction.instanceId),
                 })));
                 returned++;
+                if (result.doorway.has(eviction.instanceId)) fromDoorway++;
                 this.repairCommitted();
             }
         } finally {
             if (returned > 0) {
                 this._reconciliationNotice.set({
-                    key: 'story.home.editor.reconciled',
+                    // A piece that stood where the back room's door now is
+                    // says so: "no longer fit" would read as a lost piece.
+                    key: fromDoorway > 0 ? 'story.home.editor.reconciled-doorway' : 'story.home.editor.reconciled',
                     params: { count: String(returned) },
                     tone: 'info',
                     seq: ++this.announceSeq,
@@ -725,6 +741,13 @@ export class HomeEditorStore {
      * room under it and the walker held.
      */
     private doorEpoch = 0;
+    /**
+     * What the player's own close does next (`whenClosed`), once: the yard's
+     * Decorate walks them back out to where they stood (`decorate-return.ts`).
+     * `owner` is the scene that armed it, so a scene going away late drops
+     * only its own (`forgetWhenClosed`).
+     */
+    private closeReturn: { readonly then: () => void; readonly owner: object | null } | null = null;
     /** The blocked entry's line, said where the player pressed it (the dock), until the door changes. */
     private readonly _doorNotice = signal<{ key: string; params?: Record<string, string>; seq: number } | null>(null);
     readonly doorNotice = this._doorNotice.asReadonly();
@@ -741,7 +764,29 @@ export class HomeEditorStore {
         if (!sameHouseDoor(this._door(), door)) this._doorNotice.set(null);
         this._door.set(door);
         if (wasInside && !this.insideHouse()) this.doorEpoch++;
-        if (!this.insideHouse() && this._open()) this.close();
+        if (!this.insideHouse() && this._open()) {
+            // A door shut under the editor is the scene's own way out, never
+            // the player's close: whatever it leads to is that scene's.
+            this.closeReturn = null;
+            this.close();
+        }
+    }
+
+    /**
+     * The player's next close of the editor (Done, the last Back: `close`)
+     * runs `then` once it is put away, and only then. A door shut under the
+     * editor (`setHouseDoor`) drops it, as does `forgetWhenClosed`. The yard's
+     * Decorate arms it, so closing the editor walks the player back out to
+     * the spot they pressed it on (owner playtest 2026-11-21).
+     */
+    whenClosed(then: () => void, owner: object | null = null): void {
+        this.closeReturn = { then, owner };
+    }
+
+    /** Drop what `whenClosed` armed: `owner`'s only, or whatever is armed with no owner given. */
+    forgetWhenClosed(owner?: object): void {
+        if (owner !== undefined && this.closeReturn && this.closeReturn.owner !== owner) return;
+        this.closeReturn = null;
     }
 
     /** The door changes under an editor the caller puts away itself. The owner stays. */
@@ -822,6 +867,7 @@ export class HomeEditorStore {
             this._pieceMenu.set(null);
             this._free.set(false);
             this._open.set(false);
+            this.closeReturn = null;
             this.announce('story.home.editor.closed');
             return;
         }
@@ -834,6 +880,9 @@ export class HomeEditorStore {
         this.homes.markDirty();
         this.visits.notifyHomeChanged();
         this.announce('story.home.editor.closed');
+        const after = this.closeReturn;
+        this.closeReturn = null;
+        after?.then();
     }
 
     // ─── cursor and selection ───
@@ -2222,8 +2271,9 @@ export class HomeEditorStore {
         // Everything outdoors lives here, and the four campsite slots do not
         // wait for tier 4's fence line (doc 22 §3.2).
         // …and its grid is the tier's radius around the door now (doc 33 §3,
-        // W5a), not the painted 8×4 rectangle `plot.json` used to carry.
-        const yard = exteriorSize(this._tier());
+        // W5a), not the painted 8×4 rectangle `plot.json` used to carry, or
+        // the size the owner bought it up to (#4606, `yardShape`).
+        const yard = yardShape(this._tier(), savedSize(saved.get(EXTERIOR_ID)));
         rooms.push(this.roomFrom(saved.get(EXTERIOR_ID), EXTERIOR_ID, yard.w, yard.h));
         return rooms;
     }
@@ -2295,8 +2345,15 @@ export class HomeEditorStore {
 
     private candidate(def: FurnitureDef): PlacedItem {
         const cursor = this._cursor();
-        // Bought flowers arrive watered on the same game day as the garden.
-        const state = initialFlowerState(def.id, this.daily.current()?.dayKey ?? this.daily.localDay().dayKey);
+        // A bed the player plants goes in as a mound (#4607): a seed, unwatered,
+        // planted now on the SERVER's clock, which grows it to bloom over its
+        // row's hours. Untrusted, it waits for the first trusted settle to
+        // set `plantedAt` (`GardenService`), so a device clock grows nothing.
+        const state = sownBedState(
+            def.id,
+            this.clock.trusted() ? this.clock.now().getTime() : undefined,
+            this.daily.current()?.dayKey ?? this.daily.localDay().dayKey,
+        );
         return {
             instanceId: `${def.id}-${this.instanceCounter}`,
             furnitureId: def.id,
@@ -2393,6 +2450,8 @@ export class HomeEditorStore {
             // scene on screen the set is empty, which is the pre-W5a rule and
             // exactly right for a headless commit.
             ...(exterior ? { blockedGround: this._blockedGround() } : {}),
+            // The bucket's own cap: the yard's size can raise the yard's (#4606).
+            cap: roomSlotCap(this._tier(), room),
         };
     }
 

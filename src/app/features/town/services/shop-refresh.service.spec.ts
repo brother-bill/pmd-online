@@ -47,12 +47,12 @@ describe('ShopRefreshService', () => {
     describe('canRefresh', () => {
         it('should allow refreshes up to the cap', () => {
             for (let i = 0; i < BALANCE.shopRefresh.maxRefreshesPerDay; i++) {
-                expect(service.canRefresh(i)).toBe(true);
+                expect(service.canRefresh('items', i)).toBe(true);
             }
         });
 
         it('should deny refresh at the cap', () => {
-            expect(service.canRefresh(BALANCE.shopRefresh.maxRefreshesPerDay)).toBe(false);
+            expect(service.canRefresh('items', BALANCE.shopRefresh.maxRefreshesPerDay)).toBe(false);
         });
     });
 
@@ -87,11 +87,11 @@ describe('ShopRefreshService', () => {
         it('should track different shop kinds independently', () => {
             let record = service.recordRefresh(undefined, 'items', DAY);
             record = service.recordRefresh(record, 'tms', DAY);
-            record = service.recordRefresh(record, 'wares', DAY);
+            record = service.recordRefresh(record, 'tms', DAY);
 
             expect(service.getRefreshCountToday(record, 'items', DAY)).toBe(1);
-            expect(service.getRefreshCountToday(record, 'tms', DAY)).toBe(1);
-            expect(service.getRefreshCountToday(record, 'wares', DAY)).toBe(1);
+            expect(service.getRefreshCountToday(record, 'tms', DAY)).toBe(2);
+            expect(service.getRefreshCountToday(record, 'megas', DAY)).toBe(0);
         });
 
         it('should reset on new day', () => {
@@ -112,11 +112,29 @@ describe('ShopRefreshService', () => {
         });
     });
 
+    describe("Sudowoodo's Wares never refresh (#4598)", () => {
+        it('refuses a refresh at any count, while every Kecleon counter still has one', () => {
+            expect(service.refreshable('wares')).toBe(false);
+            expect(service.canRefresh('wares', 0)).toBe(false);
+            for (const kind of ['items', 'tms', 'megas'] as const) {
+                expect(service.refreshable(kind), kind).toBe(true);
+                expect(service.canRefresh(kind, 0), kind).toBe(true);
+            }
+        });
+
+        it('records nothing for the Wares, and reads no count an older build left there', () => {
+            const before = { dateUtc: DAY, counts: { items: 1 } };
+            expect(service.recordRefresh(before, 'wares', DAY)).toBe(before);
+            expect(service.recordRefresh(undefined, 'wares', DAY)).toEqual({ dateUtc: DAY, counts: {} });
+            expect(service.getRefreshCountToday({ dateUtc: DAY, counts: { wares: 2 } }, 'wares', DAY)).toBe(0);
+        });
+    });
+
     describe('the daily cap', () => {
         it('is two — a refresh is a rare convenience, not a slot machine (owner, 2026-09-27)', () => {
             expect(BALANCE.shopRefresh.maxRefreshesPerDay).toBe(2);
-            expect(service.canRefresh(1)).toBe(true);
-            expect(service.canRefresh(2)).toBe(false);
+            expect(service.canRefresh('items', 1)).toBe(true);
+            expect(service.canRefresh('items', 2)).toBe(false);
         });
 
         it('keeps the cost curve: 100, then 150', () => {

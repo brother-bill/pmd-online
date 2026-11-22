@@ -8,7 +8,8 @@ import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import type { MapPoint, MapRect } from '../../../core/scenes/district-kit/district-map';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { campPickupsFor } from '../../../shared/config/camp/camp-pickups.config';
-import { CAMPS, HOME_ZONES, terrainFor } from '../../../shared/config/terrain-registry';
+import { CAMPS, terrainFor } from '../../../shared/config/terrain-registry';
+import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
 import type { CampId } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { exteriorSize } from '../../../shared/lib/home-layout/placement';
@@ -59,20 +60,25 @@ function overlaps(a: MapRect, b: MapRect): boolean {
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-/** The yard's rectangle at `tier`, its smallest size, on the camp's door. */
-function yardRect(id: CampId, tier: number): MapRect {
-    const size = exteriorSize(tier);
-    const origin = yardOrigin(marker(id, 'house'), tier, size);
+/** A yard of `size` cells on the camp's door, as the plot lays it out (`yardOrigin`). */
+function yardRect(id: CampId, size: { readonly w: number; readonly h: number }): MapRect {
+    const origin = yardOrigin(marker(id, 'house'), 0, size);
     return { x: origin.x, y: origin.y, w: size.w * CELL_PX, h: size.h * CELL_PX };
 }
 
-const TIERS = BALANCE.yardRadiusByTier.map((_, tier) => tier);
+/**
+ * Every yard a base can have (#4606): each tier's own and each bought yard
+ * upgrade (`YARD_PLOTS`, up to 15×15), by name.
+ */
+const YARDS: readonly { readonly name: string; readonly size: { readonly w: number; readonly h: number } }[] = [
+    ...BALANCE.yardRadiusByTier.map((_, tier) => ({ name: `tier ${tier}`, size: exteriorSize(tier) })),
+    ...YARD_PLOTS.map(plot => ({ name: `${plot.id} (${plot.w}×${plot.h})`, size: plot })),
+];
 const BODIES = [undefined, ...rosterBodies(FRAMES as SpriteFrameSizes).map(body => body.box)];
 
 describe("Sudowoodo's stall stands somewhere you can shop at it (owner playtest 2026-11-21)", () => {
-    it('every camp a base stands on has one, and no home zone does', () => {
+    it('every camp a base stands on has one', () => {
         for (const id of CAMP_IDS) expect(waresStallFor(id), id).toEqual(WARES_STALLS[id]);
-        for (const zone of HOME_ZONES) expect(waresStallFor(zone.id), zone.id).toBeNull();
     });
 
     it.each(CAMP_IDS)('%s: on the map with its art, clear of the walls, the house, the spawn and the road home', id => {
@@ -102,14 +108,19 @@ describe("Sudowoodo's stall stands somewhere you can shop at it (owner playtest 
         expect(Math.hypot(spawn.x - at.x, spawn.y - at.y), `${id}: on the spawn`).toBeGreaterThanOrEqual(40);
     });
 
-    it.each(CAMP_IDS)('%s: at least one walk-up radius from every other walk-up', id => {
+    it.each(CAMP_IDS)('%s: at least one walk-up radius from every other walk-up (Garden: its crowded arrival clearing)', id => {
         const at = WARES_STALLS[id];
+        // The Garden's arrival clearing is the one ground outside its yards,
+        // and it already holds the road sign and three friend-plot signs: its
+        // stall stands 24 px or more from each, and the test below still
+        // finds every one of them offered from somewhere a walker stands.
+        const spacing = id === 'garden' ? 24 : STATION_RADIUS;
         for (const other of targets(id)) {
             if (other.key === 'wares') continue;
             expect(
                 Math.hypot(other.x - at.x, other.y - at.y),
-                `${id}: the stall and '${other.key}' inside one walk-up radius`,
-            ).toBeGreaterThanOrEqual(STATION_RADIUS);
+                `${id}: the stall and '${other.key}' too close`,
+            ).toBeGreaterThanOrEqual(spacing);
         }
     });
 
@@ -136,17 +147,17 @@ describe("Sudowoodo's stall stands somewhere you can shop at it (owner playtest 
         }
     });
 
-    it('stands outside the yard at every tier, but Spring, whose meadow is its yard from tier 3', () => {
+    it('stands clear of every yard a base can have, the largest bought one too; Spring clear of all but its two largest', () => {
         for (const id of CAMP_IDS) {
             const box = waresStallBox(WARES_STALLS[id]);
-            for (const tier of TIERS) {
-                const inside = overlaps(yardRect(id, tier), box);
-                // Spring's pond bank and trees leave no ground outside its tier-3 and
-                // tier-4 yards; the plot refuses the cells under the stall there.
-                const allowed = id === 'spring' && tier >= 3;
-                if (!allowed) expect(inside, `${id}: the stall in the tier-${tier} yard`).toBe(false);
+            for (const yard of YARDS) {
+                // Spring's meadow IS its 13×13 and 15×15 yards (the pond's bank
+                // above, the trees either side): its stall stands in their corner,
+                // and the plot refuses the cells under it to the editor.
+                const allowed = id === 'spring' && yard.size.w >= 13 && yard.size.h >= 13;
+                if (!allowed) expect(overlaps(yardRect(id, yard.size), box), `${id}: the stall in the ${yard.name} yard`).toBe(false);
             }
         }
-        expect(overlaps(yardRect('spring', 3), waresStallBox(WARES_STALLS.spring))).toBe(true);
+        expect(overlaps(yardRect('spring', { w: 13, h: 13 }), waresStallBox(WARES_STALLS.spring))).toBe(true);
     });
 });

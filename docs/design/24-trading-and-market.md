@@ -686,8 +686,8 @@ keyed line until M-A has landed (`bankMoney` must survive sync).
 |---|---|
 | **Market** | filter (kind / category / species), sort (price, newest, expiring), keyset pagination; row = sprite + name + qty + price + seller card; Buy → confirm with the total and "it will be in your Vault" |
 | **My Stall** | active listings with cancel; `stallSize` meter; **List** flow picks from the **Vault** (never the bag), qty, price with the §5 item 7 hint and live fee breakdown, confirm |
-| **Vault** | server goods by kind with provenance in words ("bought from <card>", "Post credit, 12 Sep board"); **Withdraw** per row; the wallet balance and a Withdraw-Poké action (gated on M-A) |
-| **Imports** | today's Kecleon Import stock with `qtyLeft`; Buy / Sell-to-stall; the reference prices every listing is measured against |
+| **Vault** | server goods by kind with provenance in words ("bought from <card>", "Post credit, 12 Sep board"); **Withdraw** per row; the wallet balance and a Withdraw-Poké action (gated on M-A). *Shipped 2026-11-22 as the shop's shelf*: the wallet is its own coin tile, then items and Pokémon; the pane says what the good is, How many (`lib-game-stepper`: one stack up to `maxListingQty`, or Poké up to `maxPrice`, typed digits corrected out loud), where it lands (the bag else Kangaskhan storage; the team's storage; the bank), and Withdraw one / ×n / all; the confirmation restates the amount and the destination and that nothing goes back in |
+| **Imports** | today's Kecleon Import stock with `qtyLeft`; Buy / Sell-to-stall; the reference prices every listing is measured against. *Shipped 2026-11-22 as the shop's shelf*: Buy from the brothers / Sell to the brothers as `aria-pressed` toggles, one shelf at a time; stock tiles with the asking price and the stock left (sold out in words), sell tiles for vault items only with the buyback; the pane puts both prices side by side, How many (`lib-game-stepper` bounded by `qtyLeft` or the stack, `maxListingQty` and, buying, what the Post wallet covers) and the total; both confirmations restate the total, the sell one the payout |
 | **Parcels** | inbox (accept/decline, offer and ask side by side), outbox (cancel), Compose (friend code or friends list → build offer/ask **from the Vault**) |
 
 There is no wallet deposit anywhere in the game, and the UI says so once, in
@@ -742,11 +742,27 @@ than a toast.
 - Listings render as a `role="list"` of `role="listitem"` rows, not a
   `<table>` — sortable *controls* live in a toolbar with `aria-pressed` and
   a live-region announcement of the new order (1.3.1, 4.1.3).
+  *Shipped 2026-11-22 as the Kecleon shop's shelf*: the listings are an icon
+  grid (`role="grid"`, doc 29 §6c) of item tiles over the keyset page, with
+  a detail pane beside it, rather than a list of rows; kind and sort are
+  `libGameBtn` toggles with `aria-pressed` in one `libRovingToolbar`, and a
+  new order is said in the Post's live region.
 - Every row's state (active / sold / expired / frozen) is text, not color;
   the sold state also keeps the row's Buy button present but disabled with
   a reason (1.4.1, 3.3.1).
 - Price inputs carry the bounds hint as `aria-describedby`; an out-of-bounds
   value is announced and corrected, never silently clamped (3.3.3).
+  *Shipped 2026-11-22 on Your stall*: How many and the Asking price are
+  ngx-ui's `lib-game-stepper` (the price editable). The stepper owns its
+  field's `aria-describedby` for its correction line, a polite live region
+  that says what a typed price was changed to and why, so the bounds travel
+  in the spinbutton's `aria-valuemin`/`aria-valuemax` and its value text
+  ("750 Poké each, from 75 to 1500"), with the same hint visible under it.
+  The live fee and proceeds lines describe the List button. Your listings
+  and List something new are an item shelf each, one at a time behind two
+  `aria-pressed` toggles; a full stall keeps List present but disabled, with
+  what to do said above the toggles and in the pane, rather than hidden as
+  the limits table above first had it.
 - Confirm dialogs go through `DialogService.confirm()` and read the fee
   breakdown in one sentence for screen readers (2.4.6).
 - Keyboard, gamepad (`LibGamepadService` action registration, the hub-menu

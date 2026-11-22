@@ -33,6 +33,8 @@ function harness() {
         worldArt: { below: { setVisible: visible } },
         effectiveReducedMotion: prefersReducedMotion,
         registerLightingArt: register, mountDistrictAmbience: ambience, createStations: stations,
+        // The night is its own spec's (zone-night.spec.ts, zone-scene-night.spec.ts).
+        mountZoneNight: vi.fn(),
         // The interact keys are the base's, proved in zone-interact-input.spec.ts.
         installStationInput: vi.fn(),
         // The base's shutdown belongs to its own specs; invoke this hook with inert visit resources.

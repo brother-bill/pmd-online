@@ -37,28 +37,38 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  * smallest walkers, and the way home stays open.
  * `wares-stall-reach.spec.ts` holds every row to those rules.
  *
- * Outside the yard at every tier on six camps. Spring is the exception: its
- * meadow IS its yard at tiers 3 and 4 (the pond's bank above it, the trees
- * either side), so its stall stands at the meadow's east edge, outside the
- * tier-1 and tier-2 yards, and the yard's cells under it are refused to the
- * editor at the tiers that reach it (`PlotScene.refreshYardGeometry`), as the
- * camp's own campfire's are.
+ * Clear of every yard a base can have on five camps: each tier's own and
+ * every bought yard upgrade up to the 15×15 (`YARD_PLOTS`, #4606). Two are
+ * exceptions, both decided against the shipped maps on 2026-11-22:
+ *
+ * - **Spring**: its meadow IS its 13×13 and 15×15 yards (the pond's bank
+ *   above, the trees either side, and the arrival strip above the meadow
+ *   about 40 px deep and holding the road sign and the friend-plot signs).
+ *   Its stall stands in the meadow's north-west corner, clear of the default
+ *   7×7, the 9×9 and the 13×9 strip, and the yard's cells under it are
+ *   refused to the editor at the sizes that reach it
+ *   (`PlotScene.refreshYardGeometry`), as the camp's own campfire's are.
+ * - **Garden**: its only ground outside every yard is the arrival clearing,
+ *   which already holds the road sign and three friend-plot signs, so its
+ *   stall stands 24 px or more from them rather than a whole walk-up radius;
+ *   each of them is still offered from somewhere a walker stands.
  */
 export const WARES_STALLS: Readonly<Record<CampId, MapPoint>> = {
     // South of the yard, left of the road sign, facing the clearing's mouth.
     forest: { x: 284, y: 404 },
-    // On the grass above the cliff path, east of the yard, by the road in.
-    cliff: { x: 648, y: 268 },
+    // On the grass below the cliff road, where it arrives, beside the way home.
+    cliff: { x: 736, y: 248 },
     // On the stone ring east of the yard, above the arrival.
-    cavestop: { x: 360, y: 264 },
+    cavestop: { x: 380, y: 264 },
     // Under the ice spires north of the arrival.
     snow: { x: 424, y: 136 },
-    // On the verge between the river and the yard, facing the road from the bridge.
-    canyon: { x: 728, y: 336 },
-    // The meadow's east edge (see above: inside the yard at tiers 3 and 4).
-    spring: { x: 384, y: 400 },
-    // At the foot of the long lawn, below the yard.
-    garden: { x: 216, y: 508 },
+    // On the grass above the sandy path west of the yard, facing it, by the river.
+    canyon: { x: 700, y: 196 },
+    // The meadow's north-west corner, under the arrival strip (see above:
+    // inside its 13×13 and 15×15 yards only).
+    spring: { x: 216, y: 360 },
+    // In the arrival clearing, west of the spawn (see above: its signs crowd it).
+    garden: { x: 184, y: 228 },
 };
 
 /** One sheet of the stall's art: where its top-left sits off the keeper's feet, and the row its own foot stands on. */

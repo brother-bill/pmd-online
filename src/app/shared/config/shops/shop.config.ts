@@ -1,6 +1,8 @@
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import type { WaresStockResponse } from '@singularity/pmd-contracts';
 import { ITEM_CONFIGS } from '../../types/dungeon-item-types';
 import { GARDEN_CAN_IDS, ITEM_REGISTRY, WATERING_CAN_ID } from '../item-registry';
+import type { ItemCategoryId } from '../item-registry';
 import { BALANCE } from '../balance.config';
 import { getSwatchDef, unlockedSwatches } from '../swatch-registry';
 import { emotePrice, getEmoteDef, shopEmotes } from '../emotes/emote-registry';
@@ -8,16 +10,18 @@ import { FURNITURE_REGISTRY, getFurnitureDef } from '../furniture-registry';
 import { CRAFT_RECIPES, CRAFT_STATIONS, getCraftRecipe } from '../craft-recipes.config';
 import type { CraftRecipeDef } from '../craft-recipes.config';
 import type { FurnitureCategory } from '../furniture-registry';
-import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory, waresAccessories } from '../accessories.config';
+import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory } from '../accessories.config';
 import type { AccessoryDefinition } from '../../lib/sprites/accessory-pose';
-import { ACCESSORY_SLOTS } from '../../lib/sprites/accessory-pose';
-import { shuffleInPlace } from '../../lib/util/rng';
+import { isFlowerRow } from '../flower-genetics';
 import type { ShopKind } from '../../types/records/shop-sales';
 
 /**
  * Kecleon shop economy (design doc 08 §3). Prices and shop weights for the
  * current item set; the doc 06 item-registry expansion will grow this table.
- * The daily rotation is a pure seeded function — same stock for everyone.
+ * The three Kecleon counters' daily rotation is a pure seeded function, the
+ * same stock for everyone. Sudowoodo's Wares are not rolled here at all:
+ * api-time answers the day's stock (`WaresStockService`, #4598) and
+ * `waresStockShelves` turns its rows into shelf entries.
  */
 export interface ShopPricing {
     buyPrice: number;
@@ -43,8 +47,9 @@ export interface ShopStockEntry {
     /**
      * One-of-a-kind, so a "×1" beside its name is noise. True for swatches
      * (you own a wallpaper or you do not); the counter reads this rather than
-     * asking which TAB it is on, which is what lets one tab mix a daily-roll
-     * furniture row with the swatch shelf (doc 31 §4 D1, the Floor tab).
+     * asking which TAB it is on, which is what lets one tab mix a furniture
+     * row from the day's stock with the swatch shelf (doc 31 §4 D1, the
+     * Floor tab).
      */
     unique?: boolean;
     /**
@@ -173,7 +178,8 @@ export function waresCategory(itemKey: string): WaresCategory | undefined {
     // swatch (doc 31 §2.1, D4): a tool you keep in the bag, sold on the shelf
     // it belongs to — next to the flowers it is for. Answered here rather
     // than by giving the item a furniture category, which would also have put
-    // it in the editor's palette and the daily roll. The better cans sit
+    // it in the editor's palette and the Wares furniture candidates
+    // (`isWaresRollCandidate`). The better cans sit
     // beside it.
     if (itemKey === WATERING_CAN_ID || GARDEN_CAN_IDS.includes(itemKey)) return 'plants';
     // The workshop's rows that are not furniture (doc 53 §2.3): a scroll is
@@ -183,6 +189,58 @@ export function waresCategory(itemKey: string): WaresCategory | undefined {
     return getFurnitureDef(itemKey)?.category;
 }
 
+/**
+ * What KIND of thing a counter's row is, as one of the i18n keys of
+ * the shop's kind table in en.json (owner playtest 2026-11-21: the Wares shelf mixed
+ * emotes, furniture and cosmetics with nothing saying which was which).
+ * The Buy panel draws it over the name. Every row any counter can show has
+ * one: `shop.config.spec.ts` sweeps the Wares shelves and the item registry.
+ *
+ * Ordered like `waresCategory`: the rows that are not bag items first (an
+ * emote, a Wardrobe piece, a swatch, the ground, a recipe), then the
+ * workshop and garden stock, then the item registry's own category.
+ */
+export function wareKindKey(itemKey: string): string {
+    if (getEmoteDef(itemKey)) return 'story.shop.kind.emote';
+    if (wardrobeWareAccessory(itemKey)) return 'story.shop.kind.cosmetic';
+    const swatch = getSwatchDef(itemKey);
+    if (swatch) return swatch.section === 'wall' ? 'story.shop.kind.wallpaper' : 'story.shop.kind.flooring';
+    if (itemKey === TERRAIN_WARE_ID) return 'story.shop.kind.land';
+    if (itemKey === CAMP_WARE_ID) return 'story.shop.kind.camp';
+    if (scrollWareRecipe(itemKey)) return 'story.shop.kind.recipe';
+    if (itemKey === WATERING_CAN_ID || GARDEN_CAN_IDS.includes(itemKey)) return 'story.shop.kind.gardenTool';
+    const furniture = getFurnitureDef(itemKey);
+    if (furniture) {
+        if (furniture.station) return 'story.shop.kind.station';
+        return isFlowerRow(itemKey) ? 'story.shop.kind.flower' : 'story.shop.kind.furniture';
+    }
+    const item = ITEM_REGISTRY[itemKey];
+    if (!item) return 'story.shop.kind.item';
+    if (item.megaStone) return 'story.shop.kind.megaStone';
+    return ITEM_KIND_KEYS[item.category];
+}
+
+/**
+ * An item's kind by its registry category, spelled out key by key so the
+ * story-key validator sees each one and `tsc` fails a category added to
+ * `ItemCategoryId` without a row here.
+ */
+const ITEM_KIND_KEYS: Readonly<Record<ItemCategoryId, string>> = {
+    food: 'story.shop.kind.food',
+    berry: 'story.shop.kind.berry',
+    seed: 'story.shop.kind.seed',
+    orb: 'story.shop.kind.orb',
+    drink: 'story.shop.kind.drink',
+    held: 'story.shop.kind.held',
+    tm: 'story.shop.kind.tm',
+    throwable: 'story.shop.kind.throwable',
+    key: 'story.shop.kind.key',
+    box: 'story.shop.kind.box',
+    furniture: 'story.shop.kind.furniture',
+    material: 'story.shop.kind.material',
+    tool: 'story.shop.kind.tool',
+};
+
 const MIN_STOCK = 6;
 const MAX_STOCK = 10;
 
@@ -191,9 +249,10 @@ const TM_MIN_STOCK = 4;
 const TM_MAX_STOCK = 6;
 
 /**
- * The day's shop stock, seeded by hash(dateUtc + 'shop') so every player
- * sees the same rotation (doc 08 §3). `rankTier` grows stock size later
- * (doc 04); tier 0 = 6–10 entries.
+ * A Kecleon counter's day stock, seeded by hash(dateUtc + 'shop') so every
+ * player sees the same rotation (doc 08 §3). `rankTier` grows stock size
+ * later (doc 04); tier 0 = 6–10 entries. Sudowoodo's Wares are not one of
+ * these counters: their day stock is api-time's (`WaresStockService`).
  *
  * Seeds from whatever key it is handed and reads no clock. Which day that is
  * belongs to the caller: the Kecleon shop passes `DailyCycleService`'s day,
@@ -202,13 +261,13 @@ const TM_MAX_STOCK = 6;
  * @param dateUtc - a game day key, e.g. '2026-07-04'. The name predates the
  *   game day; the value is only a `YYYY-MM-DD` label.
  * @param rankTier - Player rank tier (0–5); higher tiers get bigger stock
- * @param kind - Which shop counter (items/tms/megas/wares)
+ * @param kind - Which Kecleon counter (items/tms/megas)
  * @param refreshCount - How many times the shop was refreshed today (default 0)
  */
 export function dailyShopStock(
     dateUtc: string,
     rankTier = 0,
-    kind: ShopKind = 'items',
+    kind: KecleonShopKind = 'items',
     refreshCount = 0,
 ): ShopStockEntry[] {
     // Mega stones (2026-07-16): the whole catalog is ALWAYS in stock at the
@@ -229,22 +288,19 @@ export function dailyShopStock(
 
     // Distinct seed per counter so the brothers rotate independently.
     // Refresh count is included so each refresh gives a different roll.
-    const suffix = kind === 'tms' ? '-tm' : kind === 'wares' ? '-wares' : '';
+    const suffix = kind === 'tms' ? '-tm' : '';
     const seedSuffix = refreshCount > 0 ? `-refresh${refreshCount}` : '';
     const rng = mulberry32(hashString(`${dateUtc}shop${suffix}${seedSuffix}`));
     const [minStock, maxStock, rankStep] =
-        kind === 'tms'
-            ? [TM_MIN_STOCK, TM_MAX_STOCK, 3]
-            : kind === 'wares'
-              ? [BALANCE.wareStockSize.min, BALANCE.wareStockSize.max, BALANCE.wareStockSize.perRankTiers]
-              : [MIN_STOCK, MAX_STOCK, 3];
+        kind === 'tms' ? [TM_MIN_STOCK, TM_MAX_STOCK, 3] : [MIN_STOCK, MAX_STOCK, 3];
     const size = Math.min(
         maxStock,
         minStock + Math.floor(rng() * (maxStock - minStock + 1)) + Math.floor(rankTier / rankStep),
     );
 
     // Each counter carries exactly its own category: green Kecleon
-    // consumables + ordinary held items, purple TMs, the cousin furniture.
+    // consumables + ordinary held items, purple TMs. Furniture is
+    // Sudowoodo's, from api-time's stock, never rolled here.
     // Mega stones always sit at their own counter (handled above). Crafting
     // materials and tools are never a daily roll: they are sold from a fixed
     // workshop shelf (doc 53 §2.3). `shopWeight: 0` already keeps them out;
@@ -253,8 +309,6 @@ export function dailyShopStock(
         const item = ITEM_REGISTRY[key];
         if (!item || p.shopWeight <= 0 || item.megaStone) return false;
         if (item.category === 'material' || item.category === 'tool') return false;
-        // A piece a recipe makes is crafted, not bought (doc 53 §13 Q2).
-        if (kind === 'wares') return item.category === 'furniture' && !isCraftGated('furniture', key);
         if (item.category === 'furniture') return false;
         return (item.category === 'tm') === (kind === 'tms');
     });
@@ -284,6 +338,27 @@ export function dailyShopStock(
     }
 
     return stock;
+}
+
+/** A Kecleon counter: the three `dailyShopStock` rolls. Sudowoodo's Wares are api-time's. */
+export type KecleonShopKind = Exclude<ShopKind, 'wares'>;
+
+/**
+ * Whether an item is a furniture candidate for the Wares counter's day stock:
+ * a furniture row with a shop weight, never a mega stone, and never a piece a
+ * recipe makes (`isCraftGated`, doc 53 §13 Q2). `scripts/generate-market-items.ts`
+ * emits exactly these rows into pmd-contracts' `WARES_CATALOG`, which
+ * api-time rolls the day's stock from (#4598).
+ */
+export function isWaresRollCandidate(itemId: string): boolean {
+    const item = ITEM_REGISTRY[itemId];
+    if (!item) return false;
+    return (
+        item.category === 'furniture' &&
+        item.shopWeight > 0 &&
+        item.megaStone !== true &&
+        !isCraftGated('furniture', itemId)
+    );
 }
 
 /**
@@ -425,45 +500,6 @@ export function wardrobePrice(def: AccessoryDefinition): number {
 }
 
 /**
- * The Wardrobe shelf at the Wares counter (2026-10-04): a daily ROLL, unlike
- * the emote shelf, because 48 pieces at once is a catalogue nobody browses
- * and a few new ones a day is a reason to come back. `BALANCE.wardrobeShelf`
- * pieces per slot, the same for every player on a day.
- *
- * A rotation rather than a dice roll per day: each slot's catalogue is
- * shuffled once per CYCLE (seeded by the cycle, so everyone shares it) and
- * walked a day's worth at a time, so every piece is on the shelf at least
- * once a cycle — nine days for the 25 hats at three a day — and none can be
- * starved for a month by an unlucky seed. A paid refresh reshuffles the
- * cycle under its own seed, so it shows a different few.
- *
- * Owned pieces are dropped AFTER the roll, so what you own never changes what
- * anyone else is offered — it only takes your copy's row off. Bought pieces
- * are not ledgered as sales: owning one is what takes it off the shelf, as
- * with an emote.
- */
-export function wardrobeShelf(dateUtc: string, owned: ReadonlySet<string>, refreshCount = 0): ShopStockEntry[] {
-    const day = dayNumber(dateUtc);
-    const seedSuffix = refreshCount > 0 ? `-refresh${refreshCount}` : '';
-    const catalogue = waresAccessories().filter(def => !isCraftGated('accessory', def.id));
-    return ACCESSORY_SLOTS.flatMap(slot => {
-        const pool = catalogue.filter(def => def.slot === slot);
-        const count = Math.min(BALANCE.wardrobeShelf[slot], pool.length);
-        if (!count) return [];
-        return rotation(pool, count, day, cycle => `shop-wardrobe-${slot}-${cycle}${seedSuffix}`);
-    })
-        .filter(def => !owned.has(def.id))
-        .map(def => ({
-            itemKey: wardrobeWareId(def.id),
-            name: def.id,
-            qty: 1,
-            buyPrice: wardrobePrice(def),
-            sellPrice: 0,
-            unique: true,
-        }));
-}
-
-/**
  * A recipe scroll's shelf id: the recipe id behind a prefix, because a
  * scroll is not an item (doc 53 §3.3) and a recipe id is usually its
  * output's item id — `plank` the scroll and `plank` the board must never be
@@ -486,8 +522,10 @@ export function scrollWareRecipe(itemKey: string): CraftRecipeDef | undefined {
  * Whether a recipe's output is crafted rather than bought (the owner,
  * 2026-10-05, reversing doc 53 §13 Q2): "You can sell them, but not buy
  * them typically." THE one rule every shelf that sells a piece asks — the
- * Wares roll and the Wardrobe shelf — so a recipe added to
- * `CRAFT_RECIPES` takes its piece off the counter with no row edited.
+ * Wares furniture candidates and the Wardrobe catalogue that
+ * `scripts/generate-market-items.ts` emits into `WARES_CATALOG` for
+ * api-time's roll — so a recipe added to `CRAFT_RECIPES` takes its piece off
+ * the counter with no row edited.
  *
  * Furniture and wardrobe pieces only. A tool or a refined material is crafting
  * STOCK, and the workshop's own rows decide which of those it sells.
@@ -542,54 +580,26 @@ export const WORKSHOP_MATERIALS: readonly string[] = ['wood', 'plant_fiber', 'le
 const WORKSHOP_STOCK: ReadonlySet<string> = new Set([...WORKSHOP_TOOLS, ...WORKSHOP_MATERIALS]);
 
 /**
- * Walk a catalogue a day's worth at a time: shuffled once per CYCLE, seeded
- * by the cycle so everyone shares it, so every entry is shown at least once
- * a cycle. The cycle's last day wraps onto its first entries rather than
- * showing fewer. `pool` is shuffled in place.
- */
-function rotation<T>(pool: T[], count: number, day: number, seedFor: (cycle: number) => string): T[] {
-    const cycleDays = Math.ceil(pool.length / count);
-    const cycle = Math.floor(day / cycleDays);
-    const rng = mulberry32(hashString(seedFor(cycle)));
-    shuffleInPlace(pool, rng);
-    const start = (day % cycleDays) * count;
-    return Array.from({ length: count }, (_, i) => pool[(start + i) % pool.length]);
-}
-
-/** A `YYYY-MM-DD` day key as a whole day number (0 for a malformed key). */
-function dayNumber(dateUtc: string): number {
-    const parsed = Math.floor(Date.parse(`${dateUtc}T00:00:00Z`) / 86_400_000);
-    return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
-}
-
-/**
  * The workshop shelf at the Wares counter (doc 53 §2.3), on the
- * `gardenShelf` pattern: fixed rows, never part of the furniture roll.
+ * `gardenShelf` pattern: fixed rows, never part of the day's stock.
  *
  * - Each station until you own one (bag, storage or placed) — the Crafting
  *   Table first, then the five it can also make — and each basic tool until
  *   you own it (bag or storage). The Watering Can's one-time rule: a row you
  *   own leaves the shelf.
  * - The bulk materials, always, `BALANCE.crafting.workshopBundle` at a time.
- * - The day's recipe scrolls: a rotation over every scroll recipe,
- *   `BALANCE.crafting.workshopScrolls` a day, the same for every player.
- *   Known recipes are dropped AFTER the roll, as owned Wardrobe pieces are,
- *   so what you know never changes what anyone else is offered. A paid
- *   refresh reshuffles the cycle under its own seed.
  *
- * Nothing here is ledgered as a sale: owning (or knowing) is what takes a
- * row off, and the bulk rows never run out.
+ * The day's recipe scrolls are on the same shelf, but they are not built
+ * here: they are rows of api-time's day stock (`waresStockShelves`).
+ *
+ * Nothing here is ledgered as a sale: owning is what takes a row off, and
+ * the bulk rows never run out.
  */
 export function workshopShelf(options: {
-    /** A game day key, e.g. '2026-10-05': which scrolls are on the shelf. */
-    dateUtc: string;
     /** The `WORKSHOP_STATIONS` ids in the bag, in storage, or placed on the plot. */
     ownedStations: ReadonlySet<string>;
     /** Tool ids held in the bag or storage. */
     ownedTools: ReadonlySet<string>;
-    /** Recipe ids this player knows (`CraftingService.known`). */
-    known: ReadonlySet<string>;
-    refreshCount?: number;
 }): ShopStockEntry[] {
     const entries: ShopStockEntry[] = [];
     const itemRow = (itemKey: string): ShopStockEntry | undefined => {
@@ -620,23 +630,77 @@ export function workshopShelf(options: {
         if (!material) continue;
         entries.push({ ...material, buyPrice: material.buyPrice * bundle, bundle });
     }
-    const pool = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').sort((a, b) => a.id.localeCompare(b.id));
-    const count = Math.min(BALANCE.crafting.workshopScrolls, pool.length);
-    if (count > 0) {
-        const seedSuffix = options.refreshCount ? `-refresh${options.refreshCount}` : '';
-        const scrolls = rotation(pool, count, dayNumber(options.dateUtc), cycle => `shop-workshop-scrolls-${cycle}${seedSuffix}`);
-        for (const recipe of scrolls) {
-            if (options.known.has(recipe.id)) continue;
-            entries.push({
-                itemKey: scrollWareId(recipe.id),
+    return entries;
+}
+
+/** Today's Wares rows, split the way the counter shelves them. */
+export interface WaresStockShelves {
+    /** The furniture rows: bag items, ledgered as sales (`shop-sales.ts`). */
+    furniture: ShopStockEntry[];
+    /** The Wardrobe pieces this player does not own yet. */
+    wardrobe: ShopStockEntry[];
+    /** The Workshop's recipe scrolls this player does not know yet. */
+    scrolls: ShopStockEntry[];
+}
+
+/**
+ * api-time's day stock for Sudowoodo Wares (`GET /pmd/wares`, #4598) as
+ * shelf entries. The server rolled the list; this only turns each row into
+ * what the counter renders, at the server's list price and quantity.
+ *
+ * What the player already owns (a Wardrobe piece) or knows (a recipe) is
+ * dropped AFTER the server's roll, so it never changes what anyone else is
+ * offered. A row this build cannot name (an id from a newer catalogue, which
+ * this client could neither draw nor grant) is left off rather than shown as
+ * a bare id.
+ */
+export function waresStockShelves(
+    rows: WaresStockResponse['rows'],
+    have: {
+        /** Accessory ids this player owns (`WardrobeOwnershipService.owned`). */
+        ownedAccessories: ReadonlySet<string>;
+        /** Recipe ids this player knows (`CraftingService.known`). */
+        knownRecipes: ReadonlySet<string>;
+    },
+): WaresStockShelves {
+    const shelves: WaresStockShelves = { furniture: [], wardrobe: [], scrolls: [] };
+    for (const row of rows) {
+        const piece = wardrobeWareAccessory(row.itemKey);
+        if (piece) {
+            if (have.ownedAccessories.has(piece.id)) continue;
+            shelves.wardrobe.push({
+                itemKey: row.itemKey,
+                name: piece.id,
+                qty: 1,
+                buyPrice: row.buyPrice,
+                sellPrice: 0,
+                unique: true,
+            });
+            continue;
+        }
+        const recipe = scrollWareRecipe(row.itemKey);
+        if (recipe) {
+            if (have.knownRecipes.has(recipe.id)) continue;
+            shelves.scrolls.push({
+                itemKey: row.itemKey,
                 name: recipe.id,
                 qty: 1,
-                buyPrice: BALANCE.crafting.scrollPrice,
+                buyPrice: row.buyPrice,
                 // Never a bag item, so nothing to sell back (doc 53 §3.3).
                 sellPrice: 0,
                 unique: true,
             });
+            continue;
         }
+        const item = ITEM_REGISTRY[row.itemKey];
+        if (item?.category !== 'furniture') continue;
+        shelves.furniture.push({
+            itemKey: row.itemKey,
+            name: ITEM_CONFIGS[row.itemKey]?.name ?? item.name,
+            qty: row.qty,
+            buyPrice: row.buyPrice,
+            sellPrice: item.sellPrice,
+        });
     }
-    return entries;
+    return shelves;
 }

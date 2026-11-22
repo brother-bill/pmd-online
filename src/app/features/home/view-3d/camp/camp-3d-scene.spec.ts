@@ -23,7 +23,7 @@ import { home3dCursorRect, home3dPieces, type Home3dDefLookup } from '../home/ho
 import { FULL_FOLIAGE } from './camp-3d-foliage';
 import type { CampPost } from './camp-3d-post';
 import type { CardRimUniforms } from './camp-3d-materials';
-import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
+import { Camp3dScene, camp3dEditorDistance, type Camp3dSceneOptions } from './camp-3d-scene';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
 import { WATERING } from '../../lib/watering';
 import type { WalkEffectFrame } from '../../services/walk-frame';
@@ -1331,6 +1331,20 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         return out.sort();
     }
 
+    /** The beds wearing the wet soil colour (owner #4607): the soil IS the watered mark now. */
+    function wetBeds(three: THREE.Object3D): number {
+        const soil = three.getObjectByName('camp-3d-soil') as THREE.InstancedMesh | undefined;
+        if (!soil) return 0;
+        const wet = new THREE.Color(CAMP_3D.bedSoil.wetFlower).getHex();
+        const colour = new THREE.Color();
+        let count = 0;
+        for (let index = 0; index < soil.count; index++) {
+            soil.getColorAt(index, colour);
+            if (colour.getHex() === wet) count++;
+        }
+        return count;
+    }
+
     it('restages the props when the frame reports a new yard or day, without reopening', async () => {
         const seedling: PlacedItem = { ...item('flowers_town_1', 0, 0), state: { genes: '111', stage: 'seed', birthDay: DAY } };
         const stool = item(CARD.id, 4, 4);
@@ -1344,7 +1358,7 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         expect(house).toBeDefined();
         expect(card).toBeDefined();
         expect(stages(three)).toEqual(['seed']);
-        expect(three.getObjectByName('camp-3d-damp')).toBeUndefined();
+        expect(wetBeds(three)).toBe(0);
 
         // Watered and grown (a new room object, as the editor store writes it), and a second bed planted.
         const grown: RoomLayout = {
@@ -1365,16 +1379,16 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         expect(props?.getObjectByName(`home-3d-card:${stool.instanceId}`)).toBe(card);
         expect(stages(three)).toEqual(['bloom', 'sprout']);
         expect(scene.counts().pieces).toBe(3);
-        expect((three.getObjectByName('camp-3d-damp') as THREE.InstancedMesh).count).toBe(2);
+        expect(wetBeds(three)).toBe(2);
 
-        // The same yard again asks for nothing; the next day clears the damp marks.
+        // The same yard again asks for nothing; the next day dries the beds.
         const sprout = [...stagedObjects(three)].find(object => object.userData['flower'] === 'sprout');
         tick!(80);
         expect([...stagedObjects(three)].find(object => object.userData['flower'] === 'sprout')).toBe(sprout);
         garden = { yard: grown, day: '2026-11-03' };
         tick!(96);
         await scene.propsSettled();
-        expect(three.getObjectByName('camp-3d-damp')).toBeUndefined();
+        expect(wetBeds(three)).toBe(0);
         // The watered sprout is drawn again (its look turned with the day); the card never was.
         expect(props?.getObjectByName(`home-3d-card:${stool.instanceId}`)).toBe(card);
         expect(three.getObjectByName('camp-3d-house')).toBe(house);
@@ -1807,6 +1821,81 @@ describe('Camp3dScene — no straight-edged quad on the ground outside the edito
     }
 });
 
+/**
+ * The canvases the yard editor frames on (#4606), as the docked editor lays
+ * them out (`home-3d-overlay.component.ts`): beside the palette, whose inset
+ * is `(min(560, 3 · room) + 32) / 3` of the room's px, on a desktop and a
+ * phone on its side (wider than 600 px), and under it, with no inset, on a
+ * phone held upright (the palette takes 42% of the room's height below).
+ */
+const EDITOR_FRAMES = [
+    { name: 'desktop 1920×1000 beside the palette', w: 1920, h: 1000, inset: 592 / 1920, whole: true },
+    { name: 'phone on its side 844×350 beside the palette', w: 844, h: 350, inset: (592 * 1.3) / (3 * 844), whole: true },
+    { name: 'phone upright 390×470 over the palette', w: 390, h: 470, inset: 0, whole: false },
+] as const;
+
+/** Yards the editor frames: the two the ticket names, and the rest of the yard plots and a starter's. */
+const EDITOR_YARDS = [
+    { w: 13, h: 9 }, { w: 15, h: 15 }, { w: 13, h: 13 }, { w: 9, h: 9 }, { w: 5, h: 5 },
+] as const;
+
+describe('camp3dEditorDistance — the yard editor\'s framing (#4606)', () => {
+    /** The yard's four ground corners as the scene's camera draws them on a `frame` canvas, CSS px, at `dist` and one stop. */
+    function cornersOnCanvas(yard: { w: number; h: number }, frame: (typeof EDITOR_FRAMES)[number], dist: number, az: number) {
+        const camera = new THREE.PerspectiveCamera(CAMP_3D.view.cameraFovDeg, frame.w / frame.h, CAMP_3D.view.cameraNear, CAMP_3D.view.cameraFar);
+        // The scene's projection: the lens shifted left by half the dock's inset (`Camp3dScene.project`).
+        if (frame.inset > 0) camera.setViewOffset(frame.w, frame.h, (frame.w * frame.inset) / 2, 0, frame.w, frame.h);
+        camera.updateProjectionMatrix();
+        const pivot = new THREE.Vector3(0, CAMP_3D.view.pivotRise, 0);
+        const sp = Math.sin(CAMP_3D.camera.pitch);
+        camera.position.set(dist * sp * Math.sin(az), pivot.y + dist * Math.cos(CAMP_3D.camera.pitch), dist * sp * Math.cos(az));
+        camera.lookAt(pivot);
+        camera.updateMatrixWorld();
+        const hx = (yard.w * HOME_3D.cellWorld) / 2;
+        const hz = (yard.h * HOME_3D.cellWorld) / 2;
+        return [[-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]].map(([x, z]) => {
+            const at = new THREE.Vector3(x, 0, z).project(camera);
+            return { x: ((at.x + 1) / 2) * frame.w, y: ((1 - at.y) / 2) * frame.h, z: at.z };
+        });
+    }
+
+    /** Does every corner stand inside the area the palette leaves, `margin` of its half-size clear, at every stop? */
+    function holds(yard: { w: number; h: number }, frame: (typeof EDITOR_FRAMES)[number], dist: number, margin: number, width: boolean): boolean {
+        const framedW = frame.w * (1 - frame.inset);
+        const padX = (framedW / 2) * margin;
+        const padY = (frame.h / 2) * margin;
+        return CAMP_3D.camera.stops.every(az => cornersOnCanvas(yard, frame, dist, az).every(at =>
+            at.z > -1 && at.z < 1 && at.y >= padY - 1e-6 && at.y <= frame.h - padY + 1e-6
+            && (!width || (at.x >= padX - 1e-6 && at.x <= framedW - padX + 1e-6))));
+    }
+
+    for (const frame of EDITOR_FRAMES) {
+        for (const yard of EDITOR_YARDS) {
+            it(`${frame.name}: holds the ${yard.w}×${yard.h} yard at every stop`, () => {
+                const aspect = (frame.w / frame.h) * (1 - frame.inset);
+                const dist = camp3dEditorDistance(yard, aspect);
+                const { minDistance, maxDistance } = CAMP_3D.editor;
+                expect(dist).toBeGreaterThanOrEqual(minDistance);
+                expect(dist).toBeLessThanOrEqual(maxDistance);
+                expect(maxDistance).toBeLessThanOrEqual(CAMP_3D.camera.maxDistance);
+                // Its depth always fits; its width wherever the frame is wide enough.
+                expect(holds(yard, frame, dist, HOME_3D.frameMargin * 0.999, false)).toBe(true);
+                const whole = holds(yard, frame, dist, HOME_3D.frameMargin * 0.999, true);
+                if (frame.whole) expect(whole).toBe(true);
+                // The nearest that does: a step closer crops it, unless the floor holds it already.
+                if (whole && dist > minDistance) expect(holds(yard, frame, dist * 0.98, HOME_3D.frameMargin, true)).toBe(false);
+                if (!whole) expect(dist).toBe(maxDistance);
+            });
+        }
+    }
+
+    it('frames the 15×15 yard at about 14.3 on a desktop beside the palette, and a starter\'s at the floor', () => {
+        const desktop = EDITOR_FRAMES[0];
+        expect(camp3dEditorDistance({ w: 15, h: 15 }, (desktop.w / desktop.h) * (1 - desktop.inset))).toBeCloseTo(14.3, 1);
+        expect(camp3dEditorDistance({ w: 5, h: 5 }, desktop.w / desktop.h)).toBe(CAMP_3D.editor.minDistance);
+    });
+});
+
 describe('Camp3dScene — the yard editor\'s layer (doc 77 §2.2 and §2.5, A2)', () => {
     const RECT = { left: 0, top: 0, width: 1280, height: 720 } as const;
     const flatHeight = (FLAT_VALUE * CAMP_3D.heightWorld) / 255;
@@ -1829,6 +1918,27 @@ describe('Camp3dScene — the yard editor\'s layer (doc 77 §2.2 and §2.5, A2)'
 
     const idAt = (yard: RoomLayout, x: number, y: number) => yard.placed.find(each => each.x === x && each.y === y)!.instanceId;
 
+    it('fits the 15×15 and the 13×9 yard in what the palette leaves, and again on a new frame (#4606)', async () => {
+        for (const size of [{ w: 15, h: 15 }, { w: 13, h: 9 }]) {
+            const yard: RoomLayout = { id: EXTERIOR_ID, ...size, placed: [] };
+            const { scene } = await editing(yard);
+            const [desktop, phone] = EDITOR_FRAMES;
+            scene.resize(desktop.w, desktop.h, 1);
+            scene.setFrameInset(desktop.inset);
+            scene.setCursor(cursorAt(yard, 2, 2));
+            const fit = (frame: (typeof EDITOR_FRAMES)[number]) => camp3dEditorDistance(size, (frame.w / frame.h) * (1 - frame.inset));
+            expect(scene.stageCamera.goal.dist, `${size.w}×${size.h}`).toBeCloseTo(fit(desktop), 9);
+            // The phone on its side: a new canvas and a new dock fit it again.
+            scene.resize(phone.w, phone.h, 1);
+            scene.setFrameInset(phone.inset);
+            expect(scene.stageCamera.goal.dist, `${size.w}×${size.h} phone`).toBeCloseTo(fit(phone), 9);
+            // Closing the editor hands the walk's own distance back.
+            scene.setCursor(null);
+            expect(scene.stageCamera.goal.dist).toBe(CAMP_3D.camera.startDistance);
+            scene.dispose();
+        }
+    });
+
     it('has no layer for the walk: no cursor, no view offset, nothing looked at, whatever a cleared call says', async () => {
         const { scene, three } = build();
         scene.resize(RECT.width, RECT.height, 1);
@@ -1848,9 +1958,9 @@ describe('Camp3dScene — the yard editor\'s layer (doc 77 §2.2 and §2.5, A2)'
         const { scene, three, yard } = await editing();
         scene.stageCamera.zoomTo(10);
         scene.setCursor(cursorAt(yard, 4, 5));
-        const { distancePerSpan, minDistance, maxDistance } = CAMP_3D.editor;
-        const editorDistance = Math.min(maxDistance, Math.max(minDistance, 6 * HOME_3D.cellWorld * distancePerSpan));
-        expect(scene.stageCamera.goal.dist).toBeCloseTo(editorDistance, 9);
+        // The 6×6 yard is a starter's size: the editor's floor holds it.
+        expect(scene.stageCamera.goal.dist).toBeCloseTo(camp3dEditorDistance(yard, RECT.width / RECT.height), 9);
+        expect(scene.stageCamera.goal.dist).toBe(CAMP_3D.editor.minDistance);
         tick!(200);
         tick!(216);
         const cursor = three.getObjectByName('home-3d-cursor')!;
