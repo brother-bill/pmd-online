@@ -81,10 +81,12 @@ moved it. So the counter is the studio.
 - `pnpm run typecheck`: clean.
 - `pnpm run test:dir` over `features/town`, `shared/config/town`,
   `features/story/services`, `core/scenes/district-kit` and
-  `i18n-keys.spec.ts`: green, then the full `pnpm run test` (see the
-  commit's job log).
+  `i18n-keys.spec.ts`: green, then the full `pnpm run test`: 1574 files,
+  26824 tests passed, 17 skipped.
 - `pnpm run lint` and `pnpm exec eslint . --no-cache` (an exported type in
-  `shared/config/town` changed): green.
+  `shared/config/town` changed; the uncached run needed
+  `NODE_OPTIONS=--max-old-space-size=6144`, it died on the default heap):
+  green.
 - `pnpm run i18n:state -- --check` and `pnpm run validate:story-keys`: green.
 - **Not run: Playwright.** Refused in fleet jobs (`config/fleet-e2e-guard.mjs`),
   so `smeargle-studio.spec.ts` was typechecked, not run, and the review
