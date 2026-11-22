@@ -20,8 +20,9 @@ import { readDistrictMap, type MapPoint, type MapRect, type TiledMapJson } from 
 import { isWaterPixel, type WaterMaskSpec } from '../../../../core/scenes/district-kit/district-water-mask';
 import { rasterWaterRegions, type RasterWaterRegion } from '../../../../core/scenes/district-kit/ambience/water/water-regions';
 import { WaterRenderer, ZoneAmbienceBudget } from '../../../../core/scenes/district-kit/ambience/water/water-renderer';
-import { objectSheetFor } from '../district/district-props';
-import { ZoneLamps, colliderCovers, type ZoneLampsHost } from './zone-lamps';
+import { objectSheetFor } from '../district/object-sheet';
+import { ZoneLamps, type ZoneLampsHost } from './zone-lamps';
+import { colliderCovers } from './zone-lamp-footprint';
 
 // The plain mock, as `zone-lamps.spec.ts` uses it: `ZoneLamps` is driven on a
 // fake scene, and no `LightMapLayer` is loaded here (see that spec's note).

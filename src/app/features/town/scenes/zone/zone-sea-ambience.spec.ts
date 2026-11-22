@@ -24,7 +24,7 @@ import type { RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import type { ZoneAmbienceDependencies, ZoneAmbienceSpec, ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
-import { colliderCovers, zoneLampFootprint } from './zone-lamps';
+import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
 
 /**
  * The six sea Friend Areas' sidecars (parent #4613): their mood, the water a

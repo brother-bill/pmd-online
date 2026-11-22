@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "slug": "cryptic-cave",
+  "painting": { "width": 360, "height": 312 },
+  "water": [],
+  "lights": [
+    { "id": "pedestal-crystal", "x": 179, "y": 84, "radius": 60, "color": "#a8e0d0", "strength": 0.7, "flicker": "pulse" },
+    { "id": "crystal-spire", "x": 124, "y": 35, "radius": 24, "color": "#a8e0d0", "strength": 0.5, "flicker": "pulse" },
+    { "id": "crystal-ledge", "x": 114, "y": 60, "radius": 24, "color": "#a8e0d0", "strength": 0.5, "flicker": "pulse" },
+    { "id": "crystal-crown", "x": 202, "y": 27, "radius": 24, "color": "#a8e0d0", "strength": 0.5, "flicker": "pulse" },
+    { "id": "crystal-south-west", "x": 65, "y": 280, "radius": 28, "color": "#a8e0d0", "strength": 0.5, "flicker": "pulse" },
+    { "id": "crystal-south-east", "x": 294, "y": 280, "radius": 28, "color": "#a8e0d0", "strength": 0.5, "flicker": "pulse" },
+    { "id": "crystal-slab", "x": 143, "y": 280, "radius": 20, "color": "#a8e0d0", "strength": 0.45, "flicker": "pulse" },
+    { "id": "sparkle-north-east", "x": 232, "y": 24, "radius": 14, "color": "#e8fff8", "strength": 0.6, "flicker": "pulse" },
+    { "id": "sparkle-north-west", "x": 88, "y": 48, "radius": 14, "color": "#e8fff8", "strength": 0.6, "flicker": "pulse" },
+    { "id": "sparkle-west", "x": 92, "y": 100, "radius": 14, "color": "#e8fff8", "strength": 0.6, "flicker": "pulse" },
+    { "id": "sparkle-east", "x": 244, "y": 148, "radius": 14, "color": "#e8fff8", "strength": 0.6, "flicker": "pulse" }
+  ],
+  "lamps": [
+    { "id": "slab-crystal", "sheet": "Crystal_Lamp.None", "x": 148, "y": 300, "lightOffset": { "x": 0, "y": -12 }, "radius": 40, "color": "#88d0f8" }
+  ],
+  "mood": "underground"
+}

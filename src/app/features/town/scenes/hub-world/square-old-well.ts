@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
-import { objectSheetFor } from '../district/district-props';
+import { objectSheetFor } from '../district/object-sheet';
 import { districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 
 /**

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "slug": "ancient-ruins",
+  "painting": { "width": 480, "height": 312 },
+  "water": [],
+  "lights": [
+    { "id": "light-shaft", "x": 240, "y": 92, "radius": 76, "color": "#d8f8bc", "strength": 0.5, "flicker": "steady" },
+    { "id": "seal-west", "x": 132, "y": 236, "radius": 36, "color": "#5048b8", "strength": 0.6, "flicker": "pulse" },
+    { "id": "seal-east", "x": 347, "y": 236, "radius": 36, "color": "#5048b8", "strength": 0.6, "flicker": "pulse" }
+  ],
+  "lamps": [
+    { "id": "walk-north-west", "sheet": "Lantern_Stone.None", "x": 62, "y": 78, "lightOffset": { "x": 0, "y": -14 }, "radius": 44, "color": "#ffb850" },
+    { "id": "walk-north-east", "sheet": "Lantern_Stone.None", "x": 418, "y": 78, "lightOffset": { "x": 0, "y": -14 }, "radius": 44, "color": "#ffb850" }
+  ],
+  "mood": "underground"
+}

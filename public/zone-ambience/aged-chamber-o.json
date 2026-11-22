@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "slug": "aged-chamber-o",
+  "painting": { "width": 480, "height": 312 },
+  "water": [],
+  "lights": [
+    { "id": "glyph", "x": 240, "y": 155, "radius": 84, "color": "#6020e0", "strength": 0.6, "flicker": "pulse" },
+    { "id": "glyph-wall", "x": 240, "y": 66, "radius": 36, "color": "#6020e0", "strength": 0.5, "flicker": "pulse" },
+    { "id": "glyph-stem", "x": 240, "y": 113, "radius": 28, "color": "#6020e0", "strength": 0.45, "flicker": "pulse" }
+  ],
+  "lamps": [
+    { "id": "dais-west", "sheet": "Spooky_Ghost_Lamp.None", "x": 146, "y": 122, "lightOffset": { "x": 0, "y": -24 }, "radius": 40, "color": "#b080f0" },
+    { "id": "dais-east", "sheet": "Spooky_Ghost_Lamp.None", "x": 334, "y": 122, "lightOffset": { "x": 0, "y": -24 }, "radius": 40, "color": "#b080f0" }
+  ],
+  "mood": "eerie"
+}

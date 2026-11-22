@@ -8,7 +8,8 @@ import type {
     InteractableResponse,
 } from '../../../../core/scenes/district-kit/district-interactables';
 import type { DistrictObject, MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
-import { mountMapDecorations, objectSheetFor } from './district-props';
+import { mountMapDecorations } from './district-props';
+import { objectSheetFor } from './object-sheet';
 import type { DistrictPropSet } from './district-props';
 
 /**
