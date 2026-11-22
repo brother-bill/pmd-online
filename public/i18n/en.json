@@ -5688,6 +5688,30 @@
                     "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, {{turnLeft}} and {{turnRight}} to turn the camera, and {{view}} to return to 2D.",
                     "editor-controls": "Aim with {{aim}} or W A S D; {{place}} places. {{turnLeft}} and {{turnRight}} turn the camera. {{controls}} lists every control."
                 }
+            },
+            "yard": {
+                "title": "Yard upgrades",
+                "plot": {
+                    "ring": "Ring yard",
+                    "farm-strip": "Farm strip",
+                    "wide": "Wide yard",
+                    "full": "Full yard"
+                },
+                "buy-label": "Buy the {{item}} upgrade, {{w}} by {{h}} cells ({{cells}} cells), for {{price}} Poké",
+                "preview-label": "Your yard now: {{w}} by {{h}} cells ({{cells}} cells). After this upgrade: {{nw}} by {{nh}} cells ({{ncells}} cells), around your house.",
+                "legend": {
+                    "current": "Now: {{w}} by {{h}} ({{cells}} cells)",
+                    "next": "After: {{w}} by {{h}} ({{cells}} cells)",
+                    "house": "Your house"
+                },
+                "maxed": "Your yard is {{w}} by {{h}} cells ({{cells}} cells), as large as Persian sells.",
+                "bought": "Persian: “Done, dear. Your yard is {{w}} by {{h}} cells now. Do mind where the fence goes.”",
+                "save-failed": "The yard upgrade could not be saved. Your Poké are back in the vault. Please try again.",
+                "refused": {
+                    "no-next-plot": "Persian: “That ground is already yours, dear. Have a look at what I have left.”",
+                    "needs-cabin": "Persian: “A tent has no yard to grow, dear. Come back once you hold the cabin deed.”",
+                    "not-enough-banked": "Persian: “The vault, dear, not your pockets. Ground is bought with money that cannot be dropped in a cave.”"
+                }
             }
         },
         "fishing": {
