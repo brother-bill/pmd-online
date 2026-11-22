@@ -23,8 +23,9 @@ more emoji.
   - `anim`: no bubble. The leader's sprite at the first animation of the
     row's chain its manifest has, so a species with no Dance shows the Twirl
     or Rotate it will really do.
-- **The Buy panel has a stage** (`[pmdShelfPreview]`, a new optional slot in
-  `PmdItemShelfComponent`): the leader standing on a shadow, with the
+- **The Buy panel has a stage** (`[pmdShelfPreview]`, a new opt-in slot in
+  `PmdItemShelfComponent`, drawn only with `[preview]="true"`, which the
+  Wares counter sets while the cursor is on an emote): the leader standing on a shadow, with the
   bubble (and a PMD reaction's `Emote_*` strip beside it) over its head, or
   the animation itself looping. Reduced motion stills it on the middle
   frame.
@@ -99,7 +100,11 @@ the preview shows the glyph bubble the scene would show.
   `libs/pmd-contracts` and `libs/contracts`, typecheck fails in
   `wares-stock.*` alone. The checks above ran with the superproject's
   `main` libraries laid over the worktree for the run, then put back. The
-  pointer bump that follows the merge resolves it.
+  pointer bump that follows the merge resolves it. The runner's typecheck
+  failed on this skew (job #6667). The repair moved the superproject's
+  `fleet/job-6616` onto its `main`: its two commits moved the pmd-online
+  pointer and moved it back, a net diff of nothing, and the branch was never
+  published. With `main`'s libraries typecheck passes as is.
 - **Merged with #1697** (Wares shelves from api-time's day stock), merged
   rather than rebased because the pull request was under review. Three
   files conflicted, each because both sides appended to it: the dialog
@@ -107,7 +112,15 @@ the preview shows the glyph bubble the scene would show.
   sets of tests kept, header points 1-4), and `shop.config.ts` imports
   (#1697's removals kept, `isFlowerRow` added). `pnpm run i18n:state`
   found the merged translation state already reconciled.
-- e2e: the fourth test in `e2e/tests/wares-shelves.spec.ts` (a serial
+- **Merged with #1704, #1711, #1712 and #1714.** #1704 (the Wares heading)
+  conflicted the same way: both e2e headers kept (points 4 and 5) and both
+  dialog `describe` blocks. #1711 merged cleanly but its Trade Post DOM
+  golden caught a real interaction: the shelf drew an empty preview box on
+  every consumer. The slot is now opt-in (`preview`), so the Trade Post's
+  markup is exactly what its golden recorded, and the golden is untouched.
+  #1714 fixed `ui-colours.config.spec.ts`'s two token checks, which failed
+  on `main` itself (a spelled-out fallback in `zosma-row.component.ts`).
+- e2e: the fifth test in `e2e/tests/wares-shelves.spec.ts` (a serial
   file) opens the Emotes shelf on the live CDN, checks every cell is a
   preview and none a bare glyph, the kind label, the stage drawing the
   leader's real sprite and portrait, and the description. It attaches a
