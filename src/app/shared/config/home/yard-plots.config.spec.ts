@@ -3,6 +3,7 @@ import { HOME_TIER_COUNT } from '../home.config';
 import { exteriorSize } from '../../lib/home-layout/placement';
 import {
     YARD_PLOTS,
+    YARD_PLOT_LARGEST,
     YARD_PLOT_MAX_SIDE,
     yardHolds,
     yardPlotExteriorSlots,
@@ -12,12 +13,12 @@ import {
 const tiers = Array.from({ length: HOME_TIER_COUNT }, (_, tier) => tier);
 
 describe('YARD_PLOTS (#4606)', () => {
-    it('lists the four sizes, the largest held back from sale', () => {
+    it('lists the four sizes, every one on sale since the 3D camp draws the largest (#4606)', () => {
         expect(YARD_PLOTS.map(plot => [plot.id, plot.w, plot.h, plot.offered])).toEqual([
             ['ring', 9, 9, true],
             ['farm-strip', 13, 9, true],
             ['wide', 13, 13, true],
-            ['full', 15, 15, false],
+            ['full', 15, 15, true],
         ]);
         expect(new Set(YARD_PLOTS.map(plot => plot.id)).size).toBe(YARD_PLOTS.length);
     });
@@ -40,6 +41,12 @@ describe('YARD_PLOTS (#4606)', () => {
             expect(yardHolds(plot, before), `${plot.id} holds ${before.id}`).toBe(true);
             expect(plot.w * plot.h, plot.id).toBeGreaterThan(before.w * before.h);
         }
+    });
+
+    it('names its largest row, which holds every other row and every tier\'s own yard', () => {
+        expect(YARD_PLOT_LARGEST).toEqual({ id: 'full', w: 15, h: 15, offered: true });
+        for (const plot of YARD_PLOTS) expect(yardHolds(YARD_PLOT_LARGEST, plot), plot.id).toBe(true);
+        for (const tier of tiers) expect(yardHolds(YARD_PLOT_LARGEST, exteriorSize(tier)), `tier ${tier}`).toBe(true);
     });
 
     it('is bigger than any tier default it is sold over today', () => {

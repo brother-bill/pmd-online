@@ -1,7 +1,6 @@
-import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
-import { exteriorSize } from '../../../../shared/lib/home-layout/placement';
+import { YARD_PLOT_LARGEST } from '../../../../shared/config/home/yard-plots.config';
 import { yardOrigin } from '../../scenes/base-ground';
 import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 
@@ -175,16 +174,16 @@ export function decodeCampHeightfield(
 }
 
 /**
- * The biggest yard any tier grants round a door, as the rect it covers on
- * the map in px: the largest `BALANCE.yardRadiusByTier`, laid out by the
- * plot's own `yardOrigin`. The heightmap is flat at the door's height over
- * all of it (`author-camp-heightmap.ts`), so a yard at ANY tier stands
- * level and a piece placed at the top tier never leans.
+ * The largest yard a camp can hold (`YARD_PLOT_LARGEST`, 15×15, a bought
+ * yard upgrade, #4606) round a door, as the rect it covers on the map in
+ * px, laid out by the plot's own `yardOrigin`. Every yard is laid out round
+ * the same door cell with odd sides, so any yard a player has, bought or a
+ * tier's own, sits inside it. The heightmap is flat at the door's height
+ * over all of it (`author-camp-heightmap.ts`), so a yard of ANY size stands
+ * level and a piece placed at its edge never leans.
  */
 export function campYardSquare(door: MapPoint): MapRect {
-    const radii: readonly number[] = BALANCE.yardRadiusByTier;
-    const tier = radii.reduce((best, radius, index) => (radius > radii[best] ? index : best), 0);
-    const size = exteriorSize(tier);
-    const origin = yardOrigin(door, tier, size);
+    const size = YARD_PLOT_LARGEST;
+    const origin = yardOrigin(door, 0, size);
     return { x: origin.x, y: origin.y, w: size.w * CELL_PX, h: size.h * CELL_PX };
 }
