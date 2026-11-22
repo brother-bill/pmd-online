@@ -74,4 +74,4 @@ passed. The one full `pnpm run test` run (1596 files) failed a single test,
 `shared/lib/three`, which only lazy 3D features may reach. The fix builds
 the `particle/<image>` path locally. That spec and the time-lapse spec pass
 after the fix, and lint and typecheck were run again and pass. The full
-suite was then run a second time (result in the second commit).
+suite was then run a second time and passed: 1596 files, 27,395 tests, 17 skipped.
