@@ -1,5 +1,6 @@
 import { requiresMet } from '../../../../shared/config/town/hub-chatter';
 import type { ChatterConditions, ChatterRequires } from '../../../../shared/config/town/hub-chatter';
+import type { HubCastId } from '../../../../shared/config/town/hub-chatter';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
@@ -81,6 +82,17 @@ export interface SquareTownsfolk {
      * row carries only its line sets.
      */
     response: TownsfolkTalk | InteractableEmote;
+    /**
+     * The walk-up prompt's i18n key, for a townsfolk whose `[E]` does more
+     * than talk (`{{name}}` is their species). Omit for "Talk to <species>".
+     */
+    prompt?: string;
+    /**
+     * Their ambient-chatter cast id (`HUB_CAST`): the square stages that
+     * cast member's idle lines over this townsfolk's head, as it stages a
+     * keeper's over theirs (`HubWorldScene.squareChatterHost`).
+     */
+    cast?: HubCastId;
 }
 
 /** A townsfolk's talk: line sets in priority order, the first that holds plays. */
@@ -341,8 +353,20 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
             ],
         },
     },
-    // On the doorstep of the south-east leaf house, beside the clay pot, with
-    // Xatu's red dome in view.
+    // Smeargle the painter keeps the square's look studio (owner playtest
+    // 2026-11-21: "smeargle in the town square, is infront of his
+    // booth/shop, although maybe he doesn't belong there, he just stands
+    // there and says random things"). On v5, the square every player stands
+    // in, he stands BEHIND the empty counter in front of the south-east
+    // round house, facing the plaza (`SQUARE_V5_TOWNSFOLK_SPOTS`), and `[E]`
+    // across it is one greeting and then the player's own card, open in
+    // Edit look (`HubWorldScene.interactWith`, `SQUARE_STUDIO_KEY`). What he
+    // used to say when spoken to is his idle chatter now (`studio` in
+    // `HUB_CAST`).
+    //
+    // This point is the shipped square's (5327.png), the fallback painting,
+    // which draws no counter here: the doorstep of the south-east leaf
+    // house, beside the clay pot, as before.
     {
         id: 'smeargle',
         species: 'Smeargle',
@@ -350,6 +374,8 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
         x: 752,
         y: 474,
         facing: 'left',
+        prompt: 'story.square.studio.prompt',
+        cast: 'studio',
         response: {
             kind: 'talk',
             sets: [
@@ -526,7 +552,7 @@ export function townsfolkInteractable(
 ): DistrictInteractable {
     const look = townsfolkLook(row, set);
     const key = interactableKey('npc', HUB_DESCRIPTOR.key, row.id);
-    const label = { key: TALK_TO_KEY, speciesParams: { name: look.species } };
+    const label = { key: row.prompt ?? TALK_TO_KEY, speciesParams: { name: look.species } };
     if (row.response.kind !== 'talk') {
         return { key, x: row.x, y: row.y, label, response: row.response };
     }
@@ -555,7 +581,15 @@ export function townsfolkInteractable(
     };
 }
 
-/** A landmark as an interactable: narration, no face, no body to turn. */
+/**
+ * Smeargle's look studio (owner playtest 2026-11-21): his interactable key.
+ * `[E]` here plays his greeting like any talk and then opens the player's
+ * own card in Edit look (`HubWorldScene.interactWith`), the way the mailbox
+ * opens the Gifts list. The studio is Edit look itself: no shop, no prices,
+ * nothing new to own, only what the player already wears or may wear.
+ */
+export const SQUARE_STUDIO_KEY = interactableKey('npc', HUB_DESCRIPTOR.key, 'smeargle');
+
 /**
  * The mailbox's interactable key. Player gifts (#2662) wait in it: for a
  * signed-in player `[E]` here opens the Gifts list instead of the landmark's
@@ -564,6 +598,7 @@ export function townsfolkInteractable(
  */
 export const SQUARE_MAILBOX_KEY = interactableKey('poi', HUB_DESCRIPTOR.key, 'mailbox');
 
+/** A landmark as an interactable: narration, no face, no body to turn. */
 export function poiInteractable(row: SquarePoi): DistrictInteractable {
     return {
         key: interactableKey('poi', HUB_DESCRIPTOR.key, row.id),
