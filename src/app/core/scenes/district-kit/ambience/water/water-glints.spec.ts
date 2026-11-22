@@ -290,7 +290,7 @@ describe('water glints: the renderer', () => {
         expect(h.renderer.diagnostics().issues).toEqual(['Visit resource budget: water glints']);
         h.renderer.destroy(); held();
         const limits = BALANCE.zoneAmbience.limits;
-        expect(budget.reserve(limits.resourceBudgetBytes, limits.maxTextures, limits.maxParticles)).not.toBeNull();
+        expect(budget.reserve(limits.resourceBudgetBytes, limits.maxTextures, limits.maxParticles, 'authored')).not.toBeNull();
     });
 
     it('leaves a glint out where the presentation crops its plus, and scales the rest with the painting', async () => {

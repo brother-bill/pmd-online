@@ -62,7 +62,7 @@ async function visit(slug: string, sidecar: unknown, painting: { width: number; 
     const reserve = ZoneAmbienceBudget.prototype.reserve;
     vi.spyOn(ZoneAmbienceBudget.prototype, 'reserve').mockImplementation(function (this: ZoneAmbienceBudget, ...args) {
         const release = reserve.apply(this, args);
-        if (release && (args as unknown[])[3] === 'authored') authoredBytes += args[0];
+        if (release && args[3] === 'authored') authoredBytes += args[0];
         return release;
     });
     const events = new EventEmitter();
@@ -109,7 +109,8 @@ describe('every shipped zone sidecar fits one visit budget', () => {
 
     it.each(SLUGS)('%s mounts every authored region with nothing dropped', async slug => {
         const sidecar: unknown = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8'));
-        const image = decodePng(readFileSync(`${ART}/${slug}.png`), inflateSync);
+        const png = decodePng(readFileSync(`${ART}/${slug}.png`), inflateSync);
+        const image = { width: png.width, height: png.height, data: new Uint8ClampedArray(png.data.buffer, png.data.byteOffset, png.data.length) };
         const spec: ZoneAmbienceSpec | null = parseZoneAmbienceSpec(sidecar, slug, image);
         expect(spec, `${slug} parses against its painting`).not.toBeNull();
         // A biome's surface (caustics, the pulse) is one more region, drawn only over a sidecar's water.

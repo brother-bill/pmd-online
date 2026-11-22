@@ -162,7 +162,7 @@ describe('biome renderer', () => {
         renderer.update(1e8); expect(h.sprites).toHaveLength(2);
         renderer.destroy(); renderer.destroy(); held();
         expect(renderer.diagnostics()).toMatchObject({ textureCount: 0, retainedBytes: 0, particleCount: 0 });
-        const all = budget.reserve(BALANCE.zoneAmbience.limits.resourceBudgetBytes, BALANCE.zoneAmbience.limits.maxTextures, BALANCE.zoneAmbience.limits.maxParticles);
+        const all = budget.reserve(BALANCE.zoneAmbience.limits.resourceBudgetBytes, BALANCE.zoneAmbience.limits.maxTextures, BALANCE.zoneAmbience.limits.maxParticles, 'authored');
         expect(all).not.toBeNull(); all!();
         const release = budget.reserve(BALANCE.zoneAmbience.limits.resourceBudgetBytes)!;
         const blocked = harness('Caves', spec, budget), blockedRenderer = blocked.mount(); await blockedRenderer.ready;

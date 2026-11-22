@@ -3,6 +3,7 @@ import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { rasterWaterRegions } from '@pmd-app/core/scenes/district-kit/ambience/water/water-regions';
 import { parseZoneAmbienceSpec } from '@pmd-app/shared/lib/zone-ambience/zone-ambience-contract';
+import { BALANCE } from '@pmd-app/shared/config/balance.config';
 
 /**
  * Zone water ambience on an authored real zone, day and night
@@ -127,7 +128,12 @@ for (const zone of ZONES) {
         await testInfo.attach(`${zone.name} provenance`, { body: JSON.stringify(provenance(), null, 2), contentType: 'application/json' });
         try {
             const ready = await enterReady(page, zone.slug, spec!.water.length);
-            expect(ready.ambience).toMatchObject({ regionCount: spec!.water.length, textureCount: spec!.water.length, issues: [] });
+            // Every authored region mounts and nothing is dropped. The texture total
+            // also carries the biome's decoration (the river's firefly mote), from
+            // its own pool: a mote once took the east waterfall's atlas (2026-11-22).
+            expect(ready.ambience).toMatchObject({ regionCount: spec!.water.length, issues: [] });
+            expect(ready.ambience!.textureCount).toBeGreaterThanOrEqual(spec!.water.length);
+            expect(ready.ambience!.textureCount).toBeLessThanOrEqual(spec!.water.length + BALANCE.zoneAmbience.limits.maxDecorationTextures);
             expect(ready.painting).toMatchObject({ width: zone.width, height: zone.height });
 
             // Mask alignment: each layer sits on its own region's native pixels over the painting.

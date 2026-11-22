@@ -321,6 +321,10 @@ Rules these taught, for the next sidecar:
   `maxAtlasDimension` (4096). A wider region is skipped with `Atlas limit: <id>`,
   so a sea wider than that is cut into strips that overlap by a few px.
 - **At most eight regions per visit** (`maxTextures`, one texture per region).
+  That pool is the sidecar's own atlases. A biome's mote, caustics or sheets
+  and the lava glow come from a pool of their own (`maxDecorationTextures`,
+  4), so eight regions and a biome always fit together. See "One visit's
+  budget" below.
 - **Foam where the whole shore is painted ground.** A seam between two regions is
   not a bank, so neighbors overlap rather than meet. A shallow bank out at sea
   foams nowhere. A region whose edge runs under a palm canopy (Shallow Beach's
@@ -376,8 +380,43 @@ visit's shared budget and the mount's one read of the painting (README:
 - **Reduced motion** holds frame 0 and a steady halo. **Light** quality bakes
   half the frames (6, not 12) and a quarter-size halo texture, and holds the
   halo steady. A live switch rebuilds the textures from a fresh read.
-- **Budget:** two textures whatever the region count (one atlas row per region,
-  plus the halo). Retained bytes are the two textures' area × 8.
+- **Budget:** two textures whatever the region count: the atlas (one row per
+  region) from the authored pool, the halo from the decoration pool. Retained
+  bytes are the two textures' area × 8.
+
+### One visit's budget (`ZoneAmbienceBudget`, 2026-11-22)
+
+Water, lava and the biome mount on ONE budget per visit, at the same time.
+The biome reserves its mote at once, while the water and the lava still wait
+on the painting's pixels. When the River group got fireflies (#1746), that
+mote took the last of the eight textures, and Rub-a-Dub River's eighth region
+(the east waterfall) stayed a still painting. Shallow Beach, Southern Island
+and Waterfall Lake lost a region the same way. So authored content comes first,
+whatever order the renderers mount in:
+
+- **Two texture pools.** `maxTextures` (8) holds the authored atlases: a water
+  region each, plus the lava strip. `maxDecorationTextures` (4) holds what is
+  drawn over them: the biome's mote, caustics or weather sheets, and the lava
+  glow. The largest decoration any group asks for is three (a volcano's sheet,
+  embers and glow).
+- **One byte budget** (`resourceBudgetBytes`, 32 MiB, unchanged). Before any
+  renderer starts, `DistrictAmbience` claims the authored atlases' bytes
+  (`waterAtlasClaim` + `lavaAtlasClaim`). The claim is read from the outlines
+  alone and is an upper bound on what the atlases then take. Decoration can
+  only spend what is left beside that claim. A refusal still leaves the
+  painting and records `Visit resource budget: <what>`.
+- **Particles** (spray, glints, motes, sheet sprites) share `maxParticles`
+  (128). The most any shipped zone mounts is 88 (Rub-a-Dub River at night on
+  Full).
+
+`features/town/scenes/zone/zone-ambience-budget.spec.ts` holds every sidecar
+in `public/zone-ambience/` to it. It mounts the real `DistrictAmbience` on the
+decoded painting, with the zone's registry row and weather sheets, on Full by
+day, Full at night and Light at night. Each one must be ready, with no issue
+and every water and lava region on, inside every limit, and with its authored
+atlases inside their claim. A new sidecar that would not fit fails there, not
+in a browser. On 2026-11-22 the largest was Enclosed Island at 22.8 MiB, and
+the most textures any zone held was 9.
 
 ### Moonlight on the water (`WaterRenderer` glints, 2026-11-22)
 
