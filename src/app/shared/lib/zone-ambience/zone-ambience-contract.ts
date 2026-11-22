@@ -1,5 +1,4 @@
 import { BALANCE } from '../../config/balance.config';
-import type { GraphicsQuality } from '../graphics/graphics-settings';
 import type { LightingFrame, LightingRegistration, LightingTarget } from '../lighting/lighting.types';
 
 export interface ZoneAmbiencePoint { readonly x: number; readonly y: number }
@@ -88,6 +87,14 @@ export interface ZoneAmbienceSpec {
     readonly mood?: ZoneMood;
 }
 
+/**
+ * The video setting's two steps as the ambience reads them: the same strings
+ * as `GraphicsQuality`, declared here because importing that module's type
+ * closes an import cycle (graphics settings → model registry → terrain
+ * registry → district descriptor → district ambience → this contract).
+ */
+export type ZoneAmbienceQuality = 'full' | 'light';
+
 /** Runtime dependencies are deliberately separate from JSON; no injected services. */
 export interface ZoneAmbienceDependencies {
     readonly isVisitValid: () => boolean;
@@ -100,11 +107,11 @@ export interface ZoneAmbienceDependencies {
      * caller with no video setting (the boss arena) is unchanged. Read it
      * through `zoneAmbienceQuality`, live, never once at mount.
      */
-    readonly quality?: () => GraphicsQuality;
+    readonly quality?: () => ZoneAmbienceQuality;
 }
 
 /** The dependencies' quality, `full` when the caller supplies none. */
-export function zoneAmbienceQuality(dependencies: Pick<ZoneAmbienceDependencies, 'quality'>): GraphicsQuality {
+export function zoneAmbienceQuality(dependencies: Pick<ZoneAmbienceDependencies, 'quality'>): ZoneAmbienceQuality {
     return dependencies.quality?.() ?? 'full';
 }
 export interface ZoneAmbienceDiagnostics {

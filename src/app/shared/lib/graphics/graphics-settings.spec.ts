@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { GRAPHICS } from '../../config/graphics.config';
 import {
@@ -7,6 +7,8 @@ import {
     isSoftwareGraphicsDevice, parseGraphicsLimits, parseGraphicsSettings, probeGraphicsPreset, readGpuRenderer, stepDownGraphicsPreset,
     tierForTextureSize, withGraphicsControl,
 } from './graphics-settings';
+import type { GraphicsQuality } from './graphics-settings';
+import type { ZoneAmbienceQuality } from '../zone-ambience/zone-ambience-contract';
 
 /**
  * The video settings (#3531): the camp vertical slice's preset table, value
@@ -16,6 +18,10 @@ import {
 describe('ambienceQualityOfPreset: the 2D zone ambience\'s two steps', () => {
     it.each([['software', 'light'], ['low', 'light'], ['medium', 'full'], ['high', 'full'], ['ultra', 'full'], [null, 'full']] as const)(
         '%s draws %s', (preset, quality) => expect(ambienceQualityOfPreset(preset)).toBe(quality));
+
+    it('speaks the zone ambience contract\'s own two steps, string for string', () => {
+        expectTypeOf<GraphicsQuality>().toEqualTypeOf<ZoneAmbienceQuality>();
+    });
 
     it('covers every preset the table has', () => {
         for (const preset of Object.keys(GRAPHICS.presets) as (keyof typeof GRAPHICS.presets)[]) {
