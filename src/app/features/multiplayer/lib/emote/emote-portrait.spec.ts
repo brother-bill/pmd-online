@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { EMOTE_PORTRAIT_SOURCE_PX, emotePortraitIcon, emotePortraitWorldPx } from './emote-portrait';
+import { EMOTE_PORTRAIT_SOURCE_PX, emotePortraitIcon, emotePortraitTrait, emotePortraitWorldPx } from './emote-portrait';
 
 /**
  * Portrait reactions a little smaller (owner 2026-11-06: "roughly 15–25%
@@ -56,5 +56,20 @@ describe('emotePortraitWorldPx', () => {
 
     it('is the rule the bubble icon carries', () => {
         expect(emotePortraitIcon('k')).toEqual({ key: 'k', sizeWorldPx: emotePortraitWorldPx });
+    });
+});
+
+describe('emotePortraitTrait (the face the bubble and the shop preview both show)', () => {
+    it('takes the row emotion when the species has it', () => {
+        expect(emotePortraitTrait(['Normal', 'Happy', 'Sad'], 'Sad')).toBe('Sad');
+    });
+
+    it('falls back to Normal, then to the first face the species has', () => {
+        expect(emotePortraitTrait(['Normal', 'Happy'], 'Teary-Eyed')).toBe('Normal');
+        expect(emotePortraitTrait(['Happy'], 'Teary-Eyed')).toBe('Happy');
+    });
+
+    it('is null for a species with no faces at all', () => {
+        expect(emotePortraitTrait([], 'Happy')).toBeNull();
     });
 });

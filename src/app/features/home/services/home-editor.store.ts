@@ -4,6 +4,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
 import type { FriendPlot } from '@singularity/pmd-contracts';
 import { DailyCycleService } from '../../../core/services/daily-cycle/daily-cycle.service';
+import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { HomeService } from './home.service';
@@ -29,7 +30,7 @@ import {
 } from '../../../shared/config/swatch-registry';
 import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registry';
 import { SHOVEL_ITEM_ID, isFlowerRow } from '../../../shared/config/flower-genetics';
-import { initialFlowerState, sanitizeFlowerState } from '../../../shared/lib/garden/garden';
+import { sanitizeFlowerState, sownBedState } from '../../../shared/lib/garden/garden';
 import { headingPose, isGardenPiece, placementCoord, quantizeTile } from '../../../shared/lib/home-snapshot/placement-pose';
 import { headingToQuarterTurn, normalizeHeading } from '../../../shared/lib/grid/heading';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -172,6 +173,7 @@ type WirePlacement = FriendPlot['placed'][number];
 export class HomeEditorStore {
     private readonly save = inject(SaveService);
     private readonly daily = inject(DailyCycleService);
+    private readonly clock = inject(ServerClock);
     private readonly sync = inject(SyncService);
     private readonly homes = inject(HomeService);
     private readonly visits = inject(HomeVisitStore);
@@ -2339,8 +2341,15 @@ export class HomeEditorStore {
 
     private candidate(def: FurnitureDef): PlacedItem {
         const cursor = this._cursor();
-        // Bought flowers arrive watered on the same game day as the garden.
-        const state = initialFlowerState(def.id, this.daily.current()?.dayKey ?? this.daily.localDay().dayKey);
+        // A bed the player plants goes in as a mound (#4607): a seed, unwatered,
+        // planted now on the SERVER's clock, which grows it to bloom over its
+        // row's hours. Untrusted, it waits for the first trusted settle to
+        // set `plantedAt` (`GardenService`), so a device clock grows nothing.
+        const state = sownBedState(
+            def.id,
+            this.clock.trusted() ? this.clock.now().getTime() : undefined,
+            this.daily.current()?.dayKey ?? this.daily.localDay().dayKey,
+        );
         return {
             instanceId: `${def.id}-${this.instanceCounter}`,
             furnitureId: def.id,

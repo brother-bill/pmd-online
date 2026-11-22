@@ -5247,7 +5247,7 @@
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet. Flowers, and a can to water them with, are still to come.",
                 "sleep": {
                     "title": "Turn in for the night?",
-                    "confirm": "The bedding is turned down and the lamp is low. Rest here a while. Flowers wait for the daily reset at 2 AM US Eastern (ET).",
+                    "confirm": "The bedding is turned down and the lamp is low. Rest here a while. Flowers grow by the hour; wilting and new seeds wait for the daily reset at 2 AM US Eastern (ET).",
                     "yes": "Sleep",
                     "no": "Not yet"
                 },
@@ -5332,14 +5332,14 @@
                 },
                 "roll": {
                     "rain": "Rain came through in the night. Every bed on the plot drank without you.",
-                    "grew": "The watered beds have come on a little overnight.",
-                    "bloomed": "Something opened overnight. There is a new color in the garden.",
+                    "grew": "The beds have come on a little since you last looked.",
+                    "bloomed": "Something has opened. There is a new color in the garden.",
                     "seeded": "A new seed appeared overnight beside a watered bloom. Neighbors of the same species can share their colors.",
                     "wilted": "A bloom has gone gray at the edges. Three days without water will do that. One more and it is gone.",
                     "died": "Where a flower stood there is a patch of weeds. It went too long dry.",
                     "hybrid": "A rare bloom, and the first of its kind here. Word travels: there are tickets waiting for you at the Play Yard.",
                     "set-complete": "That is every color of one flower, all of them grown here. Sudowoodo will have the wild strain on the shelf now.",
-                    "quiet": "The garden is exactly as you left it. Nothing drank last night, so nothing has moved.",
+                    "quiet": "The garden is just as you left it. Nothing has opened, wilted or spread since you last looked.",
                     "helped": "{{name}} watered a thirsty bed for you in the night.",
                     "weeds": "Weeds came up beside a dry flower. Pull them, and water what is left.",
                     "honey": "Combee left a little honey beside the flower bed.",
@@ -5361,8 +5361,8 @@
                 },
                 "done": {
                     "dig": "You dig it up, roots and all, and set it down again.",
-                    "pick": "You pick the bloom. The stem will flower again after a day with water.",
-                    "compost": "You work Compost into the soil. It will grow faster.",
+                    "pick": "You pick the bloom. The stem stays, and it will flower again in about eight hours.",
+                    "compost": "You work Compost into the soil. It will be about eight hours further along.",
                     "pull": "You pull the weeds and keep the fiber.",
                     "clover": "A four-leaf clover was hiding in the weeds!",
                     "bag": "You tuck the seed into a seed bag. It keeps the genes it was bred with.",
@@ -5381,7 +5381,7 @@
                     "unavailable": "You cannot do that here yet.",
                     "not-a-flower": "There is no flower here.",
                     "not-in-bloom": "There is no open bloom to pick.",
-                    "nothing-to-speed": "Compost will not help this one. A bloom is done growing, and a wilted flower needs water.",
+                    "nothing-to-speed": "Compost will not help this one right now. A bloom is done growing, and a wilted flower needs water.",
                     "already-composted": "This one has had its Compost today.",
                     "not-weeds": "There are no weeds here.",
                     "not-a-seed": "Only a seed fits in a seed bag. Dig up a grown flower to move it.",
@@ -7303,6 +7303,42 @@
             "keeper": {
                 "kecleon": "Kecleon",
                 "sudowoodo": "Sudowoodo"
+            },
+            "kind": {
+                "emote": "Emote",
+                "cosmetic": "Cosmetic",
+                "wallpaper": "Wallpaper",
+                "flooring": "Flooring",
+                "land": "Land",
+                "camp": "Friend Areas",
+                "recipe": "Recipe",
+                "station": "Crafting station",
+                "gardenTool": "Garden tool",
+                "flower": "Flower",
+                "furniture": "Furniture",
+                "tool": "Tool",
+                "material": "Material",
+                "food": "Food",
+                "berry": "Berry",
+                "seed": "Seed",
+                "orb": "Orb",
+                "drink": "Drink",
+                "held": "Held item",
+                "megaStone": "Mega Stone",
+                "tm": "TM",
+                "throwable": "Throwing item",
+                "key": "Key item",
+                "box": "Box",
+                "item": "Item"
+            },
+            "emote": {
+                "who": "your {{species}}",
+                "whoAny": "your Pokémon",
+                "portrait": "An emote: {{who}}’s own portrait pops up in a speech bubble over its head, making a {{emote}}. It is the face of whoever leads your team.",
+                "anim": "An emote: {{who}} performs “{{emote}}” right where it stands. Nothing pops up over its head: the move itself is the emote. A Pokémon without that exact move does the nearest one it has, as the preview shows.",
+                "emoji": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head.",
+                "emojiMark": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head, with the animated “{{emote}}” mark beside it.",
+                "use": "Yours for good once bought: it goes on a free slot of your emote wheel. Open the wheel with {{key}} and pick it to use it, in town, in Zosma or in a dungeon."
             }
         },
         "dungeon": {
@@ -7737,11 +7773,6 @@
                 "arrangePick": "Pick a slot",
                 "hintPicker": "Arrows to choose · Enter to set · Esc to go back",
                 "hintPickerPad": "D-pad to choose · Ⓐ to set · Ⓑ to go back"
-            },
-            "kind": {
-                "anim": "Your Pokémon acts it out.",
-                "portrait": "Your portrait pops up as a reaction.",
-                "emoji": "A little symbol pops over your head."
             }
         },
         "rhythm": {
@@ -16660,6 +16691,8 @@
             "advanceDay": "Advance the garden one day",
             "sleep": "Sleep a night (once per real day)",
             "gardenLive": "Garden (live)",
+            "gardenGrowHours": "Grow +{{hours}} h",
+            "gardenGrewHours": "Grew {{beds}} growing bed(s) by {{hours}} h of server time",
             "furniture3d": "Furniture in 3D",
             "modelViewer": "Model viewer (any 3D model by name)",
             "modelViewerHint": "Every model in the registry by name and kind. Nothing loads until you choose one, and then only that one."

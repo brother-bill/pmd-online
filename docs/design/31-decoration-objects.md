@@ -100,12 +100,45 @@ with an Object-only build for furniture (ticket D5 makes that the default).
   day key so a reload cannot reroll). Color is a lookup on the genotype per
   species (a 27-row table in `balance.config`-adjacent data, not in code
   paths). Hybrids (blue rose, black lily) only from specific genotypes.
-- **Stages**: `seed → sprout → bud → bloom` with a day timer keyed on
-  `localDayKey` (per-player pacing, doc 24's rule), one stage per watered
-  day, none if unwatered; a bloom that goes 3 days unwatered *wilts* (frame 0,
-  desaturated tint) and one more day dies to a `Weeds` prop. Rain weather on
-  the plot counts as watering (the weather system from A3 already knows the
-  day's weather).
+- **Stages**: `seed → sprout → bud → bloom`; a bloom that goes 3 days
+  unwatered *wilts* (frame 0, desaturated tint) and one more day dies to a
+  `Weeds` prop. Rain weather on the plot counts as watering (the weather
+  system from A3 already knows the day's weather).
+- **Growth runs on the server clock (#4607, owner playtest 2026-11-22: "I
+  just bought pink lavender seeds, and when I planted them, they became a
+  flower immediately … should start out as a little dirt mound … grow to a
+  flower after 1 day … real life server time (24 hours)").** This replaces
+  the first rule here, one stage per watered game day.
+  - A bed the PLAYER plants starts as a `seed` (the mound), unwatered, with
+    `plantedAt` = `ServerClock.now()`: a bought bed placed from the editor or
+    storage (`sownBedState`), a seed bag, a crop bed, a harvested crop
+    replanted. A bred seed is planted at `gameDayStart` of its birth day. The
+    camp's own beds and the starter garden still arrive grown
+    (`initialFlowerState`).
+  - Growth is `(now − plantedAt + boostMs) / growMs` (`garden-growth.ts`),
+    `growMs` the row's `growHours` (`FlowerSpeciesRow`, `CropDef`) or
+    `BALANCE.gardenGrowth.growHours`, 24. A seed is below a third, a sprout
+    below two thirds, a bud below 1, a bloom (a ripe crop) at 1
+    (`BALANCE.gardenGrowth.stageAt`), so a 24-hour flower is a sprout at 8
+    hours, a bud at 16 and in bloom at 24. Every species takes 24 hours; the
+    Reviver bed takes 48 (a combat item, which took three watered days under
+    the old rule).
+  - Watering is no longer needed to grow. Once a game day, the can, rain or
+    a Grass-type resident takes `wateredBoostHours` (6) off a growing bed,
+    Compost takes `compostBoostHours` (8), and no boost ever carries growth
+    past 1 on its own. So a bed watered on its first day blooms at 18
+    hours. Picking a bloom sends it back to the bud threshold: it opens again
+    after the last third.
+  - Only a trusted clock moves growth (#1453). A growing bed with no
+    `plantedAt` (planted offline, or growing in a save from before #4607)
+    gets one at its first trusted settle, set so it keeps its stage; blooms
+    already in saves stay blooms. `GardenService` settles after every roll
+    and verb, and on a timer for the next threshold (`start()`).
+  - The day roll settles growth at each boundary's instant before it
+    pollinates, so an offline catch-up is still the garden daily visits
+    grow. A bloom is a parent from the day after it opens, and its dry days
+    count from no earlier than the day it opened. Wilting, weeds and
+    breeding still turn over at 2 AM ET.
 - **Watering**: a *Watering Can* item (Kecleon Wares, one-time buy, in the
   bag) and a walk-up verb: face a flower, `HOME_INTERACT` → "Water" (the
   first real handler for `interact`). Plays `Water_Spout_Drop` ×3 then
@@ -157,6 +190,8 @@ with an Object-only build for furniture (ticket D5 makes that the default).
   your garden" mechanic is v2 (§2.4): the owner's client applies a
   visitor's water, so MP-1 still holds and no server intent is needed.
 - **State**: `PlacedItem` gains `state?: { genes, stage, wateredDay, birthDay }`
+  (and, since #4607, `plantedAt` and `boostMs`, numbers, the boost bounded
+  and a `plantedAt` from a peer no more than a few minutes ahead of now)
   and `HomePlacementSchema` + `sanitizePlaced` carry it (clamped, never
   trusted from a peer). RxDB needs no version bump (`rooms[]` is free-form);
   pmd-contracts changes → api-time must redeploy with the frontend.

@@ -25,6 +25,12 @@ export interface LampLightLayerOptions {
     readonly pool?: boolean;
     /** Smooth glows instead of banded ones (`lampGlowTexture`): a map with a smooth light map. */
     readonly smooth?: boolean;
+    /**
+     * Read every frame, 0..1: how much of a lit lamp's glow the hour lets
+     * show (`nightGlowPresence` on the square). Absent, all of it. Scales
+     * what is drawn, never the schedule: `levels()` stays the flame's own.
+     */
+    presence?(): number;
 }
 
 /** What a probe reads back (`__pmdTestApi.squareV4`). */
@@ -116,8 +122,9 @@ export class LampLightLayer {
         if (this.dead) return;
         const { head, pool } = BALANCE.lampLights;
         this.states = this.schedule.update(this.opts.duskMix(), time, this.opts.reducedMotion());
+        const presence = this.opts.presence?.() ?? 1;
         for (const [index, lamp] of this.mounted.entries()) {
-            const level = this.states[index]?.level ?? 0;
+            const level = (this.states[index]?.level ?? 0) * presence;
             const reach = this.states[index]?.reach ?? 1;
             lamp.head.setAlpha(Math.min(1, head.alpha * level)).setScale(reach).setVisible(level > 0);
             lamp.pool?.setAlpha(Math.min(1, pool.alpha * level)).setScale(reach).setVisible(level > 0);

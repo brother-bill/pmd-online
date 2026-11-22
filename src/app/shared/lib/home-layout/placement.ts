@@ -23,7 +23,7 @@ import { furniture3dKind } from './furniture-3d-kind';
  *
  * The mirror of `HomePlacementSchema.state` in pmd-contracts, field for field
  * and just as loosely typed: every field optional, every field a plain
- * string. That looseness is the point — this is the shape a save, a peer or
+ * string or number. That looseness is the point — this is the shape a save, a peer or
  * a later build may hand us, not the shape a flower actually has.
  *
  * `FlowerState` in `garden.ts` is the VALIDATED form, and `asFlower` is the
@@ -37,6 +37,13 @@ export interface PlacedItemState {
     stage?: string;
     wateredDay?: string;
     birthDay?: string;
+    /**
+     * #4607, the contract's two numbers (`HomePlacementSchema.state`): the
+     * server instant a bed was planted at, in epoch ms, and the growth
+     * watering and Compost took off it, in ms.
+     */
+    plantedAt?: number;
+    boostMs?: number;
 }
 
 /** One placed piece, exactly as `pmdHome` stores it (doc 22 §4). */

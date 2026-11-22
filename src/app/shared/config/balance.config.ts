@@ -139,9 +139,16 @@ export const BALANCE = {
          * `phase` names the stretch from this keyframe to the next, as the
          * hub clock shows it (`lightingPhaseAtMinute`): the clock reads these
          * same rows, so its word can never disagree with the sky.
+         *
+         * Dawn's row is the blue hour (owner playtest 2026-11-22: dusk,
+         * night and dawn should each have their own mood): a touch lighter
+         * and cooler than night's indigo, so the small hours pale toward it
+         * and the dawn stretch rises cool into the morning, where dusk falls
+         * warm through violet. It was night's own tint, so dawn read as
+         * night with the lights going out.
          */
         keyframes: [
-            { minute: 300, tint: 0x8588b8, dusk: 1, night: 1, shadowX: 0, shadowY: 0, phase: 'dawn' as const },
+            { minute: 300, tint: 0x8a98c8, dusk: 1, night: 1, shadowX: 0, shadowY: 0, phase: 'dawn' as const },
             { minute: 420, tint: 0xd4e8ff, dusk: 0, night: 0, shadowX: 0, shadowY: 0, phase: 'morning' as const },
             { minute: 600, tint: 0xffffff, dusk: 0, night: 0, shadowX: 0, shadowY: 0, phase: 'day' as const },
             { minute: 960, tint: 0xffdbab, dusk: 0, night: 0, shadowX: 32, shadowY: 12, phase: 'evening' as const },
@@ -4025,6 +4032,40 @@ export const BALANCE = {
     /** Refresh an open plot across the daily service's game-day boundary. */
     gardenDayCheckMs: 60_000,
     /**
+     * Growth on the server clock (owner playtest #4607: "should start out as
+     * a little dirt mound … grow to a flower after 1 day … real life server
+     * time (24 hours)"). The rules are `shared/lib/garden/garden-growth.ts`.
+     *
+     * A planted bed's growth is `(now - plantedAt + boostMs) / growMs`, where
+     * `growMs` is the row's `growHours` (`FlowerSpeciesRow`, `CropDef`) or
+     * `growHours` here. `stageAt` is where each rung starts: a seed (the dirt
+     * mound) below a third, a sprout below two thirds, a bud below 1, and a
+     * bloom (a ripe crop) at 1, so a 24-hour flower is a sprout at 8 hours,
+     * a bud at 16 and in bloom at 24.
+     *
+     * Watering is no longer required to grow; once a game day it takes
+     * `wateredBoostHours` off what is left (the can, rain, a Grass-type
+     * resident), and Compost takes `gardenV2.compostBoostHours`. A boost
+     * never carries growth past 1 on its own (`boostCeiling`).
+     *
+     * `plantedAtSlackMs` is how far ahead of now an inbound `plantedAt` may
+     * stand before the clamp pulls it back (a visitor's clock a little behind
+     * the owner's). The live timer that settles the next threshold
+     * (`GardenService.start`) waits at most `settleMaxDelayMs`, and tries a
+     * past-due bed it could not move (a morning not rolled yet) again after
+     * `settleRetryMs`.
+     * `debugGrowHours` is the F3 Garden panel's "Grow +6 h".
+     */
+    gardenGrowth: {
+        growHours: 24,
+        stageAt: { sprout: 1 / 3, bud: 2 / 3, bloom: 1 },
+        wateredBoostHours: 6,
+        plantedAtSlackMs: 5 * 60_000,
+        settleRetryMs: 60_000,
+        settleMaxDelayMs: 60 * 60_000,
+        debugGrowHours: 6,
+    },
+    /**
      * How big the "it drank today" mark is on a flower that is NOT a bloom,
      * as a fraction of the bloom's own glint (`drawWaterMark`).
      *
@@ -4126,9 +4167,11 @@ export const BALANCE = {
      */
     gardenV2: {
         /**
-         * Where a picked bloom's plant drops back to. A bud is a stem that
-         * opens again after ONE watered day, so picking costs a day of
-         * colour, never the plant. Moving a plant whole takes a Shovel.
+         * Where a picked bloom's plant drops back to: the START of this rung
+         * (`gardenGrowth.stageAt`), so a picked bud opens again after the
+         * last third of its growing time, about eight hours for a 24-hour
+         * flower. Picking costs some colour, never the plant. Moving a plant
+         * whole takes a Shovel.
          */
         pickRegrowStage: 'bud' as FlowerStage,
         /**
@@ -4199,8 +4242,12 @@ export const BALANCE = {
             fiberYield: 2,
             luckyCloverChance: 0.05,
         },
-        /** Rungs one Compost climbs at once. A flower takes one a day. */
-        compostStages: 1,
+        /**
+         * Growth one Compost adds (#4607), in hours taken off a growing
+         * flower's time to bloom (`boostMs`, under `gardenGrowth`'s bound).
+         * A flower takes one a day.
+         */
+        compostBoostHours: 8,
         /**
          * Residents who help (in character for Mystery Dungeon). A Grass-type
          * resident waters `grassWatersEach` thirsty flowers a night (driest
@@ -4833,6 +4880,40 @@ export const BALANCE = {
          * as the same flame.
          */
         flickerRedrawMs: 100,
+        /**
+         * How much of a light the evening lets through (owner playtest
+         * 2026-11-22: "lights fade in at dusk and out at dawn rather than
+         * popping"): `nightLightPresence` eases from 0 at `fromDusk` to 1 at
+         * `toDusk` of the town's dusk mix, and every light in the map is laid
+         * on at its level times that. A lamp that catches while the sky is
+         * still bright throws a faint pool that deepens as the dark comes on,
+         * and at dawn the pools thin out with the sky before the lamps go
+         * out, instead of an orange disc arriving whole on daylit ground.
+         * What a light shows of ITSELF (a lantern's glow, a lit pane) is
+         * held at `glowFloor` or more of that (`nightGlowPresence`): a flame
+         * is bright in any twilight. Light, not motion: reduced motion
+         * changes none of it.
+         */
+        presence: { fromDusk: 0.3, toDusk: 0.95, glowFloor: 0.45 },
+        /**
+         * The square's station lights (`square-v5-station-lights.ts`, owner
+         * playtest 2026-11-22). `lanternColour` is the contract's lamp colour,
+         * so a hung lantern lights like a street lamp; `lanternStrength` is
+         * `lampStrength`'s. A spill is the warm wash a lit stall or doorway
+         * throws on the ground in front of it: wider and fainter
+         * (`spillStrength`, `spillColour` the windows' warm).
+         */
+        lanternColour: 0xffc070,
+        lanternStrength: 0.92,
+        spillColour: 0xf8b860,
+        spillStrength: 0.62,
+        /**
+         * Ampharos's tail, the plaza's lighthouse (`SquareGuildLight`): on
+         * v5 the light map owns the night and the emissive bloom it had on
+         * the shipped square draws nothing, so the guildmaster stood in the
+         * dark in the middle of the plaza. Paler than the lamps' orange.
+         */
+        guildGlow: { radius: 76, colour: 0xffe6a8, strength: 0.78 },
     },
 
     /**

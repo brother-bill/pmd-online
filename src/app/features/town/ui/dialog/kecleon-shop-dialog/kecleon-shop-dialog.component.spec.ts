@@ -48,6 +48,8 @@ import type { PmdTownRecords } from '../../../../../core/services/database/datab
 import type { TownRecordsMutation } from '../../../../../core/services/save/save.service';
 import { rankForRp } from '../../../../dungeon/lib/progression';
 import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
+import { EmotePreviewArtService } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
+import { getEmoteDef, shopEmotes } from '../../../../../shared/config/emotes/emote-registry';
 
 /** The shop's day — what `DailyCycleService` would resolve. */
 const TODAY = '2026-09-27';
@@ -1824,6 +1826,168 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         expect(labels(el)).toHaveLength(1);
         openShelf(el, 'Ground');
         expect(labels(el).length).toBeGreaterThan(0);
+    });
+});
+
+/**
+ * The Emotes shelf (owner playtest 2026-11-21: "some icons are used as
+ * emojis, but others use pokemon portraits, so it should be more detailed in
+ * the description for the wares/emotes as to what is being bought").
+ *
+ * Every emote cell draws the emote as it will look over the player's head
+ * (`app-emote-preview`, never a bare glyph), and the Buy panel says what
+ * KIND of ware the cursor is on, previews the emote on a stage, and says in
+ * words what the purchase is and where it is used. The preview's own art
+ * (portrait, sprite strip, particle) is `emote-preview.component.spec.ts`'s;
+ * here its loader is a stand-in that resolves nothing, which is the CDN-down
+ * case: every preview falls back to the glyph bubble, as the scene does.
+ */
+describe('KecleonShopDialogComponent — Wares emote shelf', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+    let leader: { species: string; shiny?: boolean } | null = { species: 'Pikachu' };
+
+    beforeEach(async () => {
+        leader = { species: 'Pikachu' };
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
+                { provide: WaresStockService, useValue: waresStockStub(TODAY) },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string, params?: object) =>
+                            params ? `${key} ${JSON.stringify(params)}` : key,
+                    },
+                },
+                {
+                    provide: SaveService,
+                    useValue: {
+                        profileChanges: () => NEVER,
+                        getProfile: async () => ({ money: 900, rankPoints: 0 }),
+                        getLeader: async () => leader,
+                        getBag: async () => [],
+                        getStorage: async () => [],
+                        getHome: async () => ({ id: 'main' }),
+                        getTownRecords: async () => ({}),
+                    },
+                },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: TODAY }) } },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
+                {
+                    provide: EmoteService,
+                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                },
+                { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
+                {
+                    provide: HomeTerrainService,
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                },
+                {
+                    provide: EmotePreviewArtService,
+                    useValue: {
+                        spriteStrip: async () => null,
+                        portraitUrl: async () => null,
+                        particle: () => null,
+                    },
+                },
+            ],
+        }).compileComponents();
+    });
+    afterEach(() => fixture?.destroy());
+
+    async function openShelf(name: string): Promise<HTMLElement> {
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+        const el = fixture.nativeElement as HTMLElement;
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === name)!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        return el;
+    }
+
+    const cellButtons = (el: HTMLElement): HTMLButtonElement[] => [
+        ...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button'),
+    ];
+
+    /**
+     * Point the cursor at the shelf's row for `emoteId` (the arrows' route:
+     * jsdom has no layout, so only the first page of cells is drawn) and
+     * return the panel.
+     */
+    async function select(el: HTMLElement, emoteId: string): Promise<HTMLElement> {
+        const shop = fixture.componentInstance as unknown as {
+            rows(): { key: string }[];
+            point(index: number): void;
+        };
+        const at = shop.rows().findIndex(row => row.key === emoteId);
+        expect(at, `${emoteId} is not on the shelf`).toBeGreaterThanOrEqual(0);
+        shop.point(at);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return el.querySelector<HTMLElement>('.panel')!;
+    }
+
+    it('draws every emote cell as the emote itself, never a bare glyph', async () => {
+        const el = await openShelf('Emotes');
+        const buttons = cellButtons(el);
+        expect(buttons.length).toBeGreaterThan(0);
+        for (const button of buttons) {
+            const label = button.getAttribute('aria-label')!;
+            expect(button.querySelector('app-emote-preview'), label).not.toBeNull();
+            expect(button.querySelector('.art.glyph'), label).toBeNull();
+        }
+        // Each preview knows which emote it is drawing.
+        const shown = [...el.querySelectorAll('.grid app-emote-preview')].map(p => p.getAttribute('data-emote-kind'));
+        expect(new Set(shown)).toEqual(new Set(shopEmotes().slice(0, shown.length).map(def => def.kind)));
+    });
+
+    it.each([
+        ['portrait.happy', 'story.shop.emote.portrait'],
+        ['anim.bounce', 'story.shop.emote.anim'],
+        ['emoji.exclaim', 'story.shop.emote.emojiMark'],
+        ['emoji.star', 'story.shop.emote.emoji'],
+    ])('labels %s an Emote, previews it on a stage and says what it is (%s)', async (emoteId, sentence) => {
+        const el = await openShelf('Emotes');
+        const panel = await select(el, emoteId);
+        expect(panel.querySelector('.panel-kind')!.textContent!.trim()).toBe('story.shop.kind.emote');
+        const stage = panel.querySelector('app-emote-preview.stage')!;
+        expect(stage, 'the Buy panel has no stage preview').not.toBeNull();
+        expect(stage.getAttribute('data-emote-kind')).toBe(getEmoteDef(emoteId)!.kind);
+        const description = panel.querySelector('.panel-desc')!.textContent!;
+        expect(description).toContain(sentence);
+        // Named on the player's own Pokémon, with the emote's own name…
+        expect(description).toContain('story.shop.emote.who');
+        expect(description).toContain('Pikachu');
+        expect(description).toContain(`story.emote.${emoteId}`);
+        // …and then how it is kept and used: the wheel, on its real key.
+        expect(description).toContain('story.shop.emote.use {"key":"V"}');
+    });
+
+    it('says "your Pokémon" before the save names a leader', async () => {
+        leader = null;
+        const el = await openShelf('Emotes');
+        const panel = await select(el, 'portrait.happy');
+        expect(panel.querySelector('.panel-desc')!.textContent).toContain('story.shop.emote.whoAny');
+    });
+
+    it('labels every other shelf by its kind, and stages nothing there', async () => {
+        const el = await openShelf('Ground');
+        cellButtons(el)[0].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(el.querySelector('.panel .panel-kind')!.textContent!.trim()).toBe('story.shop.kind.land');
+        expect(el.querySelector('.panel app-emote-preview')).toBeNull();
+        // No preview box at all off the Emotes shelf (the slot is opt-in).
+        expect(el.querySelector('.panel .panel-preview')).toBeNull();
     });
 });
 

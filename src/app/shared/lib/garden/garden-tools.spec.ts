@@ -19,6 +19,7 @@ import {
     wateringTargets,
 } from './garden-tools';
 import { asFlower, sanitizeFlowerState } from './garden';
+import { HOUR_MS } from './garden-growth';
 import type { FlowerState } from './garden';
 import type { PlacedItem, RoomLayout } from '../home-layout/placement';
 
@@ -38,6 +39,9 @@ function tulip(instanceId: string, x: number, y: number, state: Partial<FlowerSt
         state: { genes: '111', stage: 'bloom', birthDay: '2026-05-01', wateredDay: '2026-05-03', ...state },
     };
 }
+
+/** A server instant the growth specs work at. */
+const NOW = Date.UTC(2026, 4, 3, 15);
 
 function weeds(instanceId: string, x: number, y: number): PlacedItem {
     return { instanceId, furnitureId: WEEDS_FURNITURE_ID, x, y, rot: 0, layer: 'floor' };
@@ -93,6 +97,18 @@ describe('picking (no Shovel needed)', () => {
         expect(state.wateredDay).toBe('2026-05-03');
     });
 
+    it('sends the plant back to the bud threshold, so it opens again after the last third (#4607)', () => {
+        const picked = pickBloom(room([tulip('a', 1, 1, { plantedAt: NOW - 30 * HOUR_MS, boostMs: 6 * HOUR_MS })]), 'a', NOW);
+        if (!picked.ok) throw new Error('not picked');
+        const state = asFlower(picked.room.placed[0])!.state;
+        // Two thirds of a 24-hour flower already grown at NOW, and the boost spent.
+        expect(state).toMatchObject({ stage: 'bud', plantedAt: NOW - 16 * HOUR_MS });
+        expect(state.boostMs).toBeUndefined();
+        // Untrusted, no anchor: the first trusted settle plants it on the same rung.
+        const offline = pickBloom(room([tulip('a', 1, 1, { plantedAt: NOW - 30 * HOUR_MS })]), 'a', null);
+        expect(offline.ok && asFlower(offline.room.placed[0])!.state.plantedAt).toBeUndefined();
+    });
+
     it('picks only an open, healthy bloom', () => {
         expect(pickBloom(room([tulip('a', 1, 1, { stage: 'bud' })]), 'a')).toEqual({ ok: false, reason: 'not-in-bloom' });
         expect(pickBloom(room([tulip('a', 1, 1, { stage: 'wilted' })]), 'a')).toEqual({ ok: false, reason: 'not-in-bloom' });
@@ -101,23 +117,38 @@ describe('picking (no Shovel needed)', () => {
     });
 });
 
-describe('Compost', () => {
-    it('climbs a seed, sprout or bud one stage and stops at bloom', () => {
-        const ladder: [string, string][] = [['seed', 'sprout'], ['sprout', 'bud'], ['bud', 'bloom']];
-        for (const [from, to] of ladder) {
-            const fed = compostFlower(room([tulip('a', 1, 1, { stage: from as FlowerState['stage'] })]), 'a');
-            expect(fed).toMatchObject({ ok: true, stage: to });
-        }
+describe('Compost (#4607: hours off the growing time)', () => {
+    const seedAt = (hoursAgo: number, extra: Partial<FlowerState> = {}) =>
+        tulip('a', 1, 1, { stage: 'seed', plantedAt: NOW - hoursAgo * HOUR_MS, ...extra });
+
+    it('takes compostBoostHours off a growing flower and settles it', () => {
+        const fed = compostFlower(room([seedAt(1)]), 'a', NOW);
+        if (!fed.ok) throw new Error('refused');
+        const state = asFlower(fed.room.placed[0])!.state;
+        expect(state.boostMs).toBe(BALANCE.gardenV2.compostBoostHours * HOUR_MS);
+        // 1 h grown + 8 h of Compost is past the sprout's 8 h.
+        expect(fed.stage).toBe('sprout');
+        expect(state.stage).toBe('sprout');
     });
 
-    it('has nothing to do for a bloom, and a wilt wants water', () => {
-        expect(compostFlower(room([tulip('a', 1, 1)]), 'a')).toEqual({ ok: false, reason: 'nothing-to-speed' });
-        expect(compostFlower(room([tulip('a', 1, 1, { stage: 'wilted' })]), 'a')).toEqual({ ok: false, reason: 'nothing-to-speed' });
-        expect(compostFlower(room([weeds('w', 1, 1)]), 'w')).toEqual({ ok: false, reason: 'not-a-flower' });
+    it('never carries growth past bloom from the boost alone', () => {
+        // A bud 20 h along has 4 h left: Compost takes those 4, and opens it now.
+        const fed = compostFlower(room([seedAt(20, { stage: 'bud' })]), 'a', NOW);
+        if (!fed.ok) throw new Error('refused');
+        expect(fed.stage).toBe('bloom');
+        expect(asFlower(fed.room.placed[0])!.state.boostMs).toBe(4 * HOUR_MS);
+    });
+
+    it('has nothing to do for a bloom, a wilt, or a bed no trusted clock has planted', () => {
+        expect(compostFlower(room([tulip('a', 1, 1)]), 'a', NOW)).toEqual({ ok: false, reason: 'nothing-to-speed' });
+        expect(compostFlower(room([tulip('a', 1, 1, { stage: 'wilted' })]), 'a', NOW)).toEqual({ ok: false, reason: 'nothing-to-speed' });
+        expect(compostFlower(room([seedAt(1)]), 'a', null)).toEqual({ ok: false, reason: 'nothing-to-speed' });
+        expect(compostFlower(room([tulip('a', 1, 1, { stage: 'seed' })]), 'a', NOW)).toEqual({ ok: false, reason: 'nothing-to-speed' });
+        expect(compostFlower(room([weeds('w', 1, 1)]), 'w', NOW)).toEqual({ ok: false, reason: 'not-a-flower' });
     });
 
     it('does not water what it feeds', () => {
-        const fed = compostFlower(room([tulip('a', 1, 1, { stage: 'seed', wateredDay: undefined })]), 'a');
+        const fed = compostFlower(room([seedAt(1, { wateredDay: undefined })]), 'a', NOW);
         expect(fed.ok && asFlower(fed.room.placed[0])!.state.wateredDay).toBeUndefined();
     });
 });
@@ -163,6 +194,9 @@ describe('seed bags', () => {
         const item = seedBagPlacement({ species: 'daisy', genes: '012' }, { x: 2, y: 2 }, '2026-05-04', 'id-1');
         expect(item).toMatchObject({ instanceId: 'id-1', furnitureId: 'flowers_town_1', x: 2, y: 2 });
         expect(sanitizeFlowerState(item.state, item.furnitureId)).toEqual({ genes: '012', stage: 'seed', birthDay: '2026-05-04' });
+        // #4607: planted at the trusted instant it is handed.
+        const timed = seedBagPlacement({ species: 'daisy', genes: '012' }, { x: 2, y: 2 }, '2026-05-04', 'id-2', NOW);
+        expect(timed.state).toMatchObject({ stage: 'seed', plantedAt: NOW });
     });
 
     it('round-trips a gift token and refuses anything that is not a seed', () => {

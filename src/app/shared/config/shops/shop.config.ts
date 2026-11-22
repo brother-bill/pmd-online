@@ -2,6 +2,7 @@ import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import type { WaresStockResponse } from '@singularity/pmd-contracts';
 import { ITEM_CONFIGS } from '../../types/dungeon-item-types';
 import { GARDEN_CAN_IDS, ITEM_REGISTRY, WATERING_CAN_ID } from '../item-registry';
+import type { ItemCategoryId } from '../item-registry';
 import { BALANCE } from '../balance.config';
 import { getSwatchDef, unlockedSwatches } from '../swatch-registry';
 import { emotePrice, getEmoteDef, shopEmotes } from '../emotes/emote-registry';
@@ -11,6 +12,7 @@ import type { CraftRecipeDef } from '../craft-recipes.config';
 import type { FurnitureCategory } from '../furniture-registry';
 import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory } from '../accessories.config';
 import type { AccessoryDefinition } from '../../lib/sprites/accessory-pose';
+import { isFlowerRow } from '../flower-genetics';
 import type { ShopKind } from '../../types/records/shop-sales';
 
 /**
@@ -186,6 +188,58 @@ export function waresCategory(itemKey: string): WaresCategory | undefined {
     if (scrollWareRecipe(itemKey) || WORKSHOP_STOCK.has(itemKey)) return 'workshop';
     return getFurnitureDef(itemKey)?.category;
 }
+
+/**
+ * What KIND of thing a counter's row is, as one of the i18n keys of
+ * the shop's kind table in en.json (owner playtest 2026-11-21: the Wares shelf mixed
+ * emotes, furniture and cosmetics with nothing saying which was which).
+ * The Buy panel draws it over the name. Every row any counter can show has
+ * one: `shop.config.spec.ts` sweeps the Wares shelves and the item registry.
+ *
+ * Ordered like `waresCategory`: the rows that are not bag items first (an
+ * emote, a Wardrobe piece, a swatch, the ground, a recipe), then the
+ * workshop and garden stock, then the item registry's own category.
+ */
+export function wareKindKey(itemKey: string): string {
+    if (getEmoteDef(itemKey)) return 'story.shop.kind.emote';
+    if (wardrobeWareAccessory(itemKey)) return 'story.shop.kind.cosmetic';
+    const swatch = getSwatchDef(itemKey);
+    if (swatch) return swatch.section === 'wall' ? 'story.shop.kind.wallpaper' : 'story.shop.kind.flooring';
+    if (itemKey === TERRAIN_WARE_ID) return 'story.shop.kind.land';
+    if (itemKey === CAMP_WARE_ID) return 'story.shop.kind.camp';
+    if (scrollWareRecipe(itemKey)) return 'story.shop.kind.recipe';
+    if (itemKey === WATERING_CAN_ID || GARDEN_CAN_IDS.includes(itemKey)) return 'story.shop.kind.gardenTool';
+    const furniture = getFurnitureDef(itemKey);
+    if (furniture) {
+        if (furniture.station) return 'story.shop.kind.station';
+        return isFlowerRow(itemKey) ? 'story.shop.kind.flower' : 'story.shop.kind.furniture';
+    }
+    const item = ITEM_REGISTRY[itemKey];
+    if (!item) return 'story.shop.kind.item';
+    if (item.megaStone) return 'story.shop.kind.megaStone';
+    return ITEM_KIND_KEYS[item.category];
+}
+
+/**
+ * An item's kind by its registry category, spelled out key by key so the
+ * story-key validator sees each one and `tsc` fails a category added to
+ * `ItemCategoryId` without a row here.
+ */
+const ITEM_KIND_KEYS: Readonly<Record<ItemCategoryId, string>> = {
+    food: 'story.shop.kind.food',
+    berry: 'story.shop.kind.berry',
+    seed: 'story.shop.kind.seed',
+    orb: 'story.shop.kind.orb',
+    drink: 'story.shop.kind.drink',
+    held: 'story.shop.kind.held',
+    tm: 'story.shop.kind.tm',
+    throwable: 'story.shop.kind.throwable',
+    key: 'story.shop.kind.key',
+    box: 'story.shop.kind.box',
+    furniture: 'story.shop.kind.furniture',
+    material: 'story.shop.kind.material',
+    tool: 'story.shop.kind.tool',
+};
 
 const MIN_STOCK = 6;
 const MAX_STOCK = 10;

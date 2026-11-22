@@ -23,12 +23,20 @@ export interface CropDef {
     bedId: string;
     /** The item a ripe bed pays when harvested (`item-registry.ts`). */
     itemId: string;
+    /**
+     * Hours of server time from planting to ripe (#4607). Absent is
+     * `BALANCE.gardenGrowth.growHours` (24).
+     */
+    growHours?: number;
 }
 
 export type CropId = 'reviver';
 
 export const CROPS: Record<CropId, CropDef> = {
-    reviver: { bedId: 'crop_bed_reviver', itemId: 'reviver_seed' },
+    // 48 hours, not the flowers' 24: a Reviver Seed is a combat item (doc
+    // 58 §4.2), and under the old rule a bed took three watered days. At 24
+    // hours one bed would fill the plot's whole daily harvest cap alone.
+    reviver: { bedId: 'crop_bed_reviver', itemId: 'reviver_seed', growHours: 48 },
 };
 
 const CROP_BY_BED: ReadonlyMap<string, CropId> = new Map(

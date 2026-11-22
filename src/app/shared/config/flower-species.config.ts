@@ -388,6 +388,12 @@ export interface FlowerSpeciesRow {
      * bud, bloom and wilted are the species' one bloom model, posed by code.
      */
     readonly models: Readonly<Record<FlowerStage, string>>;
+    /**
+     * Hours of server time from planting to bloom (#4607). Absent is
+     * `BALANCE.gardenGrowth.growHours` (24), which every species takes
+     * today; a row sets its own only when a longer bed is part of its data.
+     */
+    readonly growHours?: number;
 }
 
 /** Frame order in a species' stage strips: frame `i` is this stage. */
