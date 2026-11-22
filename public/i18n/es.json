@@ -1610,11 +1610,6 @@
                 "parcels": "No hay paquetes esperando.",
                 "listable": "Todavía no hay nada en tu cámara que puedas poner a la venta. Aquí solo se comercia con lo que guarda la Oficina, no con tu bolsa. La mercancía llega a la cámara cuando compras en Importaciones Kecleon o en el Mercado, aceptas un paquete o ganas crédito de la Oficina con misiones del tablón, rescates e incursiones."
             },
-            "page": {
-                "prev": "Anterior",
-                "next": "Siguiente",
-                "current": "Página {{page}}"
-            },
             "buy": {
                 "action": "Comprar {{good}} por {{price}} Pokés",
                 "confirm": {

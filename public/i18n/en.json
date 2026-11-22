@@ -3409,12 +3409,9 @@
                 "vault": "Your vault is empty. Nothing here to trade.",
                 "parcels": "No parcels waiting.",
                 "listable": "Nothing in your Vault can be listed yet: only goods held at the Post trade here, not your bag. To get some, buy from Kecleon Imports or the Market, accept a parcel, or earn Post credit from board missions, rescues and raids.",
-                "filtered": "Nothing listed matches that right now. Show Everything, or clear the search."
-            },
-            "page": {
-                "prev": "Previous",
-                "next": "Next",
-                "current": "Page {{page}}"
+                "filtered": "Nothing listed matches that right now. Show Everything, or clear the search.",
+                "toImports": "Go to Kecleon Imports",
+                "toStall": "Go to Your stall"
             },
             "buy": {
                 "action": "Buy for {{price}} Poké: {{good}}",
@@ -15096,7 +15093,11 @@
     "list_nav": {
         "page": "Page {{page}} / {{pages}}",
         "page_announce": "Page {{page}} of {{pages}}",
+        "page_open": "Page {{page}}",
+        "page_announce_open": "Page {{page}}, more pages after it",
         "description": "Page {{page}} of {{pages}}, {{total}} entries",
+        "description_open": "Page {{page}}, more pages after it",
+        "description_open_hint": "Page {{page}}, more pages after it. {{hint}}",
         "prev_page": "Previous page",
         "next_page": "Next page",
         "hint": "Press {{prev}} for the previous page and {{next}} for the next page.",

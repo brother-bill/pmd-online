@@ -95,6 +95,21 @@ describe('Trade Post: the Market counter', () => {
             button => button.textContent!.trim() === label,
         )!;
     const notice = (): string => element.querySelector('.footer .notice')!.textContent!.trim();
+    /** The one rail under the shelf, or null when it is not drawn. */
+    const rail = (): HTMLElement | null => {
+        const host = element.querySelector<HTMLElement>('app-pmd-cursor-rail');
+        return host && host.style.display !== 'none' ? host : null;
+    };
+    const railCounter = (): string => rail()!.querySelector('.counter')!.textContent!.trim();
+    const railNext = (): HTMLButtonElement =>
+        rail()!.querySelector<HTMLButtonElement>(`button[aria-label="${enText('list_nav.next_page')}"]`)!;
+    const railPrev = (): HTMLButtonElement =>
+        rail()!.querySelector<HTMLButtonElement>(`button[aria-label="${enText('list_nav.prev_page')}"]`)!;
+    const emptyState = (): HTMLElement | null => element.querySelector<HTMLElement>('.market-empty');
+    const emptyLine = (): string => emptyState()!.querySelector('.lib-empty-state__heading')!.textContent!.trim();
+    const emptyButtons = (): HTMLButtonElement[] => [
+        ...element.querySelectorAll<HTMLButtonElement>('.market-empty .lib-empty-state__actions button'),
+    ];
 
     async function settle(): Promise<void> {
         fixture.detectChanges();
@@ -107,7 +122,7 @@ describe('Trade Post: the Market counter', () => {
             await openSignedIn([listing()]);
             expect(element.querySelector('table')).toBeNull();
             expect(element.querySelector('app-pmd-item-shelf .grid[role="grid"]')).not.toBeNull();
-            expect(element.querySelector('app-pmd-item-shelf app-pmd-cursor-rail')).not.toBeNull();
+            expect(element.querySelectorAll('app-pmd-item-shelf app-pmd-cursor-rail')).toHaveLength(1);
             expect(element.querySelectorAll('.grid [tabindex="0"]')).toHaveLength(1);
             const frame = element.querySelector('app-pmd-dialog-frame')!;
             expect(frame.classList.contains('scroll-none')).toBe(true);
@@ -162,15 +177,55 @@ describe('Trade Post: the Market counter', () => {
 
         it('says what to do on an empty Market, and how to widen a filtered one', async () => {
             await openSignedIn([]);
-            expect(element.querySelector('.cell.empty')!.textContent!.trim()).toBe(
-                enText('story.market.empty.market'),
-            );
+            // The shelf's place, centered: ngx-ui's empty state, no grid, no pane.
+            expect(emptyState()!.closest('app-pmd-item-shelf')).not.toBeNull();
+            expect(emptyState()!.classList.contains('lib-empty-state')).toBe(true);
+            expect(element.querySelector('.grid[role="grid"]')).toBeNull();
+            expect(emptyLine()).toBe(enText('story.market.empty.market'));
             expect(element.querySelector('.panel')).toBeNull();
+            // The line names two counters, and a button goes to each.
+            expect(emptyButtons().map(b => b.textContent!.trim())).toEqual([
+                enText('story.market.empty.toImports'),
+                enText('story.market.empty.toStall'),
+            ]);
+            for (const button of emptyButtons()) expect(button.hasAttribute('libgamebtn')).toBe(true);
+            // Pelipper's art is decoration, drawn over the words, never inside them.
+            const art = emptyState()!.querySelector('.empty-art')!;
+            expect(art.getAttribute('aria-hidden')).toBe('true');
+            expect(emptyState()!.firstElementChild).toBe(art);
+
             toggle(enText('story.market.filter.pokemon')).click();
             await settle();
-            expect(element.querySelector('.cell.empty')!.textContent!.trim()).toBe(
-                enText('story.market.empty.filtered'),
-            );
+            expect(emptyLine()).toBe(enText('story.market.empty.filtered'));
+            // That line names the toolbar and the search, right above it.
+            expect(emptyButtons()).toHaveLength(0);
+        });
+
+        it('draws no pager at all for an empty Market, or for one page', async () => {
+            await openSignedIn([]);
+            expect(rail()).toBeNull();
+            expect(element.querySelector('.pager')).toBeNull();
+
+            await openSignedIn([listing(), eevee]);
+            expect(rail()).toBeNull();
+        });
+
+        it('goes to Kecleon Imports or Your stall from the empty Market, focus in the new counter', async () => {
+            await openSignedIn([]);
+            emptyButtons()[1].click();
+            await settle();
+            expect(tab(element, 'stall').getAttribute('aria-selected')).toBe('true');
+            expect(element.querySelector('app-trade-post-stall-counter')).not.toBeNull();
+            expect(element.querySelector('app-trade-post-market-counter')).toBeNull();
+            const panel = element.querySelector('[role="tabpanel"]')!;
+            expect(panel.contains(document.activeElement) || document.activeElement === tab(element, 'stall')).toBe(true);
+
+            tab(element, 'market').click();
+            await settle();
+            emptyButtons()[0].click();
+            await settle();
+            expect(tab(element, 'imports').getAttribute('aria-selected')).toBe('true');
+            expect(element.querySelector('app-trade-post-imports-counter')).not.toBeNull();
         });
     });
 
@@ -361,28 +416,63 @@ describe('Trade Post: the Market counter', () => {
         it('resets the page trail when a filter changes', async () => {
             const browse = vi.fn().mockResolvedValue(page([listing()], 'next-page'));
             await openSignedIn([], 1000, { browse });
-            element.querySelector<HTMLButtonElement>('.pager button:last-of-type')!.click();
+            railNext().click();
             await settle();
             expect(browse.mock.calls.at(-1)![0]).toMatchObject({ cursor: 'next-page' });
-            expect(element.querySelector('.page-label')!.textContent!.trim()).toBe(
-                say('story.market.page.current', { page: 2 }),
-            );
+            expect(railCounter()).toBe(say('list_nav.page_open', { page: 2 }));
 
             toggle(enText('story.market.filter.item')).click();
             await settle();
             expect(browse.mock.calls.at(-1)![0]).toMatchObject({ kind: 'item', cursor: undefined });
-            expect(element.querySelector('.page-label')!.textContent!.trim()).toBe(
-                say('story.market.page.current', { page: 1 }),
-            );
+            expect(railCounter()).toBe(say('list_nav.page_open', { page: 1 }));
+        });
+
+        it('is ONE pager: the rail turns the Post’s pages, open-ended until the last', async () => {
+            const browse = vi
+                .fn()
+                .mockResolvedValueOnce(page([listing()], 'p2'))
+                .mockResolvedValueOnce(page([listing({ id: 5 })], null))
+                .mockResolvedValue(page([listing()], 'p2'));
+            await openSignedIn([], 1000, { browse });
+            // Every page control on screen is the one rail's.
+            expect(element.querySelectorAll('app-pmd-cursor-rail')).toHaveLength(1);
+            expect(element.querySelector('.pager, .page-label')).toBeNull();
+            // The Post has another page and no count: "Page 1", never "1 / 2".
+            expect(railCounter()).toBe(say('list_nav.page_open', { page: 1 }));
+            expect(railPrev().disabled).toBe(true);
+            expect(railNext().disabled).toBe(false);
+            const grid = element.querySelector('.grid[role="grid"]')!;
+            const description = element.querySelector(`#${grid.getAttribute('aria-describedby')}`)!;
+            // Said with the page keys' hint after it, where a pad or keyboard has them.
+            expect(description.textContent!.trim().startsWith(say('list_nav.description_open', { page: 1 }))).toBe(true);
+            expect(description.textContent).not.toContain(' of ');
+
+            railNext().click();
+            await settle();
+            expect(browse.mock.calls[1][0]).toMatchObject({ cursor: 'p2' });
+            // At the Post's end the rail can count.
+            expect(railCounter()).toBe(say('list_nav.page', { page: 2, pages: 2 }));
+            expect(railNext().disabled).toBe(true);
+            expect(railPrev().disabled).toBe(false);
+
+            railPrev().click();
+            await settle();
+            expect(browse.mock.calls[2][0]).toMatchObject({ cursor: undefined });
+            expect(railCounter()).toBe(say('list_nav.page_open', { page: 1 }));
         });
 
         it('searches with a visible label and hint, on Everything too', async () => {
             const browse = vi.fn().mockResolvedValue(page([]));
             await openSignedIn([], 1000, { browse });
             const input = element.querySelector<HTMLInputElement>('input[type="search"]')!;
-            expect(input.closest('label')!.textContent).toContain(enText('story.market.search.label'));
+            expect(input.labels![0].textContent).toContain(enText('story.market.search.label'));
             const hint = element.querySelector(`#${input.getAttribute('aria-describedby')}`)!;
             expect(hint.textContent!.trim()).toBe(enText('story.market.search.hint'));
+            // Helper text in the field's own column, right under the box, so
+            // it never wraps under the label on a phone.
+            expect(hint.parentElement).toBe(input.parentElement);
+            expect(input.nextElementSibling).toBe(hint);
+            expect(input.labels![0].contains(hint)).toBe(false);
 
             const search = async (text: string) => {
                 input.value = text;
@@ -399,7 +489,7 @@ describe('Trade Post: the Market counter', () => {
             expect(await search('Oran Berry')).toMatchObject({ itemId: 'oran_berry', kind: 'item' });
         });
 
-        it('turns the Post’s page from the pager, and fetches only the market', async () => {
+        it('turns the Post’s page from the rail, and fetches only the market', async () => {
             const browse = vi.fn().mockResolvedValue(page([], 'next-page'));
             const vault = vi.fn();
             const imports = vi.fn();
@@ -409,13 +499,14 @@ describe('Trade Post: the Market counter', () => {
             tab(element, 'market').click();
             await flush(fixture);
             expect(browse).toHaveBeenCalledTimes(1);
-            element.querySelector<HTMLButtonElement>('.pager button:last-of-type')!.click();
+            railNext().click();
             await flush(fixture);
             expect(browse).toHaveBeenCalledTimes(2);
             expect(browse.mock.calls[1][0]).toMatchObject({ cursor: 'next-page' });
             for (const read of [vault, imports, parcels, myListings]) expect(read).not.toHaveBeenCalled();
-            // The pager is a page owner, so LT/RT and PgUp/PgDn reach it.
-            expect(element.querySelector('.pager')!.hasAttribute('data-pmd-page-owner')).toBe(true);
+            // An emptied page stands in for the grid as a page owner, so
+            // LT/RT and PgUp/PgDn still back out of it.
+            expect(emptyState()!.hasAttribute('data-pmd-page-owner')).toBe(true);
         });
     });
 });

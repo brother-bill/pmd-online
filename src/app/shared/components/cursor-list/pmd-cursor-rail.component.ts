@@ -6,6 +6,7 @@ import {
     effect,
     inject,
     input,
+    untracked,
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
@@ -63,6 +64,14 @@ let railSeq = 0;
  * ring's clearance (`--lib-game-ring-clearance`, styles.scss); the border is an
  * inset shadow so it takes none of that room.
  *
+ * `hideSingle` takes the whole rail away while there is one page (or none):
+ * a counter reading "Page 1 / 1" over two invisible chevrons is a control
+ * with nothing to do (Trade Post polish, 2026-11-22). It cannot loop with the
+ * measured window: hiding only GIVES the list room, so a list that fit on
+ * one page still fits, and showing only takes room from a list that already
+ * did not. Off by default, because most lists keep the row so the layout
+ * never moves.
+ *
  * Line-height note (screen space — read shared/config/ui-scale.config.ts):
  * the counter is all game-font text and takes `UI_FONT_LINE_HEIGHT` (0.625).
   */
@@ -72,7 +81,7 @@ let railSeq = 0;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AutoScrollOverflowDirective, PmdPageCueComponent],
     host: {
-        '[style.display]': 'suppressed() ? "none" : null',
+        '[style.display]': 'suppressed() || hiddenSingle() ? "none" : null',
     },
     template: `
         <div
@@ -240,6 +249,8 @@ export class PmdCursorRailComponent {
     /** Frame-owned pager for multiple lists; ordinary consumers omit these. */
     readonly consolidated = input(false);
     readonly label = input('');
+    /** No rail at all while there is only one page (see the docblock). */
+    readonly hideSingle = input(false);
     private readonly dialogLists = inject(PmdDialogLists, { optional: true });
     protected readonly suppressed = computed(
         () => !this.consolidated() && (this.dialogLists?.multiple() ?? false),
@@ -250,8 +261,13 @@ export class PmdCursorRailComponent {
 
     protected readonly descriptionId = `pmd-cursor-rail-${railSeq++}`;
 
+    protected readonly hiddenSingle = computed(() => this.hideSingle() && this.list().pageCount() <= 1);
+
+    /** Pages after the last counted one: say the page, never a total. */
+    private readonly openEnded = computed(() => this.list().openEnded?.() ?? false);
+
     protected readonly counter = computed(() =>
-        this.t('list_nav.page', {
+        this.t(this.openEnded() ? 'list_nav.page_open' : 'list_nav.page', {
             page: this.list().pageIndex() + 1,
             pages: this.list().pageCount(),
         }),
@@ -260,14 +276,18 @@ export class PmdCursorRailComponent {
     private readonly cue = injectPageCue();
     protected readonly showCue = computed(() => this.list().pageCount() > 1 && !!this.cue());
 
-    protected readonly description = computed(() =>
-        this.t(this.showCue() ? 'list_nav.description_hint' : 'list_nav.description', {
+    protected readonly description = computed(() => {
+        const open = this.openEnded();
+        const key = this.showCue()
+            ? open ? 'list_nav.description_open_hint' : 'list_nav.description_hint'
+            : open ? 'list_nav.description_open' : 'list_nav.description';
+        return this.t(key, {
             page: this.list().pageIndex() + 1,
             pages: this.list().pageCount(),
             total: this.list().total(),
             hint: this.cue()?.hint ?? '',
-        }),
-    );
+        });
+    });
 
     /** -1 until the first effect run, which establishes the page silently. */
     private lastPage = -1;
@@ -294,8 +314,12 @@ export class PmdCursorRailComponent {
             }
             if (page === this.lastPage) return;
             this.lastPage = page;
+            const open = untracked(() => this.openEnded());
             // Spoken only when the page number actually changes (see docblock).
-            void this.announcer.announce(this.t('list_nav.page_announce', { page: page + 1, pages }), 'polite');
+            void this.announcer.announce(
+                this.t(open ? 'list_nav.page_announce_open' : 'list_nav.page_announce', { page: page + 1, pages }),
+                'polite',
+            );
         });
     }
 
