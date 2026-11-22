@@ -298,7 +298,7 @@ export function contractTownsfolk(
 }
 
 /** The lamps as light sources, at a level and a reach each (`LampSchedule`'s). */
-export function v5LampLights(contract: SquareV5Contract, levels: readonly number[], reaches: readonly number[] = []): LightSource[] {
+export function v5LampLights(contract: Pick<SquareV5Contract, 'lamps'>, levels: readonly number[], reaches: readonly number[] = []): LightSource[] {
     const strength = BALANCE.lightMap.lampStrength;
     return contract.lamps.map((lamp, index) => ({
         id: lamp.id,
@@ -314,7 +314,7 @@ export function v5LampLights(contract: SquareV5Contract, levels: readonly number
 }
 
 /** The windows as light sources, at a level each (their schedule's). */
-export function v5WindowLights(contract: SquareV5Contract, levels: readonly number[]): LightSource[] {
+export function v5WindowLights(contract: Pick<SquareV5Contract, 'windows'>, levels: readonly number[]): LightSource[] {
     const strength = BALANCE.lightMap.windowStrength;
     return contract.windows.map((window, index) => ({
         id: window.id,

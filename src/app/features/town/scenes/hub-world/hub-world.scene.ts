@@ -206,6 +206,11 @@ import { ambientPropDepth } from '../../../../core/scenes/hub-props/hub-ambient-
 import { SquarePaintingService } from '../../services/square-painting.service';
 import { SQUARE_V4_CACHE_KEY, v4TiledMap } from './square-v4-layout';
 import { SQUARE_V5_CACHE_KEY, v5ObjectDepth, v5PlantDepth } from './square-v5-layout';
+import {
+    SQUARE_V5_LANTERN_CUTS, SQUARE_V5_LANTERN_SHEET, lanternLampDefs, v5LanternDepth, v5Lanterns, v5Spills,
+} from './square-v5-station-lights';
+import type { SquareV5Lantern } from './square-v5-station-lights';
+import { nightGlowPresence } from '../../../../shared/lib/lighting/light-map';
 import { squareV5AtlasKey } from './square-v5-atlas';
 import { SquareV5Night } from './square-v5-night';
 import { interactableKey } from '../../../../core/scenes/district-kit/district-interactables';
@@ -507,6 +512,8 @@ export class HubWorldScene extends DistrictScene {
 
     /** v5's objects, plants, windows and light map (owner 2026-10-23), this visit's. */
     private v5Objects: Phaser.GameObjects.Image[] = [];
+    /** The station lanterns lit this visit (`hangSquareV5Lanterns`), and the sprite each hung one draws. */
+    private v5Lanterns: { lantern: SquareV5Lantern; image?: Phaser.GameObjects.Image }[] = [];
     private plants?: PlantSwayLayer;
     private v5Night?: SquareV5Night;
     /** This visit's `stageSquareNight`, which the reveal waits for. */
@@ -755,6 +762,8 @@ export class HubWorldScene extends DistrictScene {
         // `?? []`: a spec stands this scene up from its prototype, field initialisers unrun.
         for (const object of this.v5Objects ?? []) object.destroy();
         this.v5Objects = [];
+        for (const { image } of this.v5Lanterns ?? []) image?.destroy();
+        this.v5Lanterns = [];
         this.plants?.destroy();
         this.plants = undefined;
         this.v5Night?.destroy();
@@ -1733,8 +1742,11 @@ export class HubWorldScene extends DistrictScene {
         const current = () => this.scene.isActive() && visitId === this.hubVisitId;
         const reducedMotion = () => this.effectiveReducedMotion();
         const v5 = this.layout.v5;
+        const lanterns = this.v5Lanterns.map(hung => hung.lantern);
         this.lampLights = new LampLightLayer(this, {
-            lamps: v4.contract.lamps,
+            // The contract's lamps, then the station lanterns (`SquareV5Night`
+            // reads their levels in that order).
+            lamps: [...v4.contract.lamps, ...lanternLampDefs(lanterns)],
             // A lantern's glow: under the above band (v4's crowns), over every walker.
             depths: { pool: DISTRICT_LIGHTING_DEPTHS.groundLight, head: DISTRICT_DEPTHS.above - 0.25 },
             duskMix: () => this.outdoorLightingFrame().duskMix,
@@ -1744,6 +1756,8 @@ export class HubWorldScene extends DistrictScene {
             // as the map's pools (no rings round the lamps, owner 2026-10-24).
             pool: !v5,
             smooth: Boolean(v5),
+            // A flame shows in any twilight, at full by night (`nightGlowPresence`).
+            ...(v5 ? { presence: () => nightGlowPresence(this.outdoorLightingFrame().duskMix) } : {}),
         });
         if (v5) await this.createSquareV5Extras(current, reducedMotion);
     }
@@ -1828,6 +1842,45 @@ export class HubWorldScene extends DistrictScene {
             this.registerLightingArt({ sprite: image, kind: 'surface' });
             this.v5Objects.push(image);
         }
+        this.hangSquareV5Lanterns();
+    }
+
+    /**
+     * The station lanterns (`square-v5-station-lights.ts`, owner playtest
+     * 2026-11-22): the square's own lantern, cut from the lamp sheet that
+     * came in with the objects, hung on the Kecleon stall, the counter
+     * houses' doors, Sudowoodo's awning and the bulletin board. Each cut is
+     * a frame added to whatever texture holds the sheet (the atlas, or the
+     * sheet on its own), so a lantern is one more batched sprite. No sheet,
+     * no hung lanterns: their light goes with them. A painted lantern (the
+     * dome's) is the art's own and is only lit.
+     */
+    private hangSquareV5Lanterns(): void {
+        const v5 = this.layout.v5;
+        if (!v5) return;
+        const lamp = v5.contract.objects.find(object => object.sheet === SQUARE_V5_LANTERN_SHEET);
+        const own = lamp ? `${SQUARE_V5_CACHE_KEY}:object:${lamp.id}` : '';
+        const from = this.v5Sheet(SQUARE_V5_LANTERN_SHEET) ?? (lamp && this.textures.exists(own) ? { key: own } : null);
+        const texture = from ? this.textures.get(from.key) : undefined;
+        const sheet = from ? texture?.get(from.frame) : undefined;
+        for (const lantern of v5Lanterns(v5.contract)) {
+            if (lantern.cut === 'painted') {
+                this.v5Lanterns.push({ lantern });
+                continue;
+            }
+            if (!from || !texture || !sheet) continue;
+            const cut = SQUARE_V5_LANTERN_CUTS[lantern.cut];
+            const name = `${String(sheet.name)}#lantern-${lantern.cut}`;
+            if (!texture.has(name)) texture.add(name, sheet.sourceIndex, sheet.cutX + cut.x, sheet.cutY + cut.y, cut.w, cut.h);
+            const image = this.add
+                .image(Math.round(lantern.x), Math.round(lantern.y), from.key, name)
+                .setOrigin(0, 0)
+                .setFlipX(lantern.flip)
+                .setDepth(v5LanternDepth(lantern))
+                .setName(`lantern:${lantern.id}`);
+            this.registerLightingArt({ sprite: image, kind: 'surface' });
+            this.v5Lanterns.push({ lantern, image });
+        }
     }
 
     /** The plants that sway one by one, and the night: windows and the light map. */
@@ -1845,6 +1898,9 @@ export class HubWorldScene extends DistrictScene {
             objectSizes: sizes,
             lampLevels: () => this.lampLights?.levels() ?? [],
             lampReaches: () => this.lampLights?.reaches() ?? [],
+            lanterns: this.v5Lanterns.map(hung => hung.lantern),
+            spills: v5Spills(v5.contract, this.v5Lanterns.map(hung => hung.lantern)),
+            guildGlow: () => this.guildLight?.light() ?? null,
             frame: () => this.outdoorLightingFrame(),
             reducedMotion,
             current,
