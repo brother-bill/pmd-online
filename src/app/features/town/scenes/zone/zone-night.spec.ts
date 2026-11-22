@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
@@ -8,20 +8,14 @@ import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
 import type { ZoneAmbienceSpec, ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodAmbientAt } from '../../../../shared/lib/zone-ambience/zone-mood';
+import { PHASER_GEOM } from '../../../../../testing/phaser.mock';
 import { ZoneNight, zoneLavaLights, zoneLightLevel, zoneSidecarLights } from './zone-night';
 import type { ZoneNightOptions } from './zone-night';
 
-/** Earcut stand-in: records each call and fans the outline into triangles (holes are the map's maths, not this). */
-const earcut = vi.fn((data: number[], holes: number[] = []) => {
-    const outline = (holes[0] ?? data.length / 2);
-    const indices: number[] = [];
-    for (let i = 1; i + 1 < outline; i++) indices.push(0, i, i + 1);
-    return indices;
-});
-
-vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock({
-    Geom: { Polygon: { Earcut: (data: number[], holes?: number[]) => earcut(data, holes) } },
-}));
+// Earcut is the shared mock's stand-in (PHASER_GEOM), watched with a spy: a
+// per-spec Geom override never reached the light map when it had loaded
+// under an earlier spec's mock in the same worker.
+vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 
 const NOON = 12 * 60;
 const MIDNIGHT = 23 * 60;
@@ -146,6 +140,8 @@ describe('ZoneNight', () => {
     });
 
     it('keeps lava lit at night: its outline full-bright, its island not, its glow on the ground beside it', () => {
+        const earcut = vi.spyOn(PHASER_GEOM.Polygon, 'Earcut');
+        onTestFinished(() => earcut.mockRestore());
         const { night, order, graphics, rts } = mount();
         const report = night.report();
         expect(report.lava).toEqual(['caldera', 'runnel']);
@@ -164,7 +160,7 @@ describe('ZoneNight', () => {
         expect(order[last + 1]).toBe('render');
         expect(rts.at(-1)!.draw).toHaveBeenCalledWith(graphics.at(-1));
         // The caldera was cut around its hole: four outline vertices, the hole from index 4.
-        expect(earcut).toHaveBeenCalledWith(expect.any(Array), [4]);
+        expect(earcut).toHaveBeenCalledWith(expect.any(Array), [4], 2);
     });
 
     it('lights each lava region from its own size, and a pool on its pulse', () => {

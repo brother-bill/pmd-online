@@ -191,6 +191,30 @@ export const PHASER_TINT_MODES = {
 export const PHASER_BLEND_MODES = { NORMAL: 0, ADD: 1, MULTIPLY: 2 } as const;
 
 /**
+ * Phaser's triangulator, as the light map's full-bright cut reads it
+ * (`Phaser.Geom.Polygon.Earcut`, `light-map-layer.ts`). It is in the startup
+ * mock rather than one spec's `extra` for the blend modes' reason above: the
+ * light map can load through a shared chunk under an earlier spec's mock, and
+ * a per-spec override then never reaches it. A town AOT run whose workers were
+ * filled in another order failed `zone-night.spec.ts` that way (2026-11-22):
+ * its `Geom` override never reached the light map, so the lava was cut by no
+ * earcut at all. A stand-in that fans the OUTER ring into triangles (the holes
+ * are the map's maths, not this), so a hole stays unlit. One object for every
+ * mock in a worker: a spec watches it with
+ * `vi.spyOn(PHASER_GEOM.Polygon, 'Earcut')`.
+ */
+export const PHASER_GEOM = {
+    Polygon: {
+        Earcut(data: number[], holes: number[] = []): number[] {
+            const outline = holes[0] ?? data.length / 2;
+            const indices: number[] = [];
+            for (let i = 1; i + 1 < outline; i++) indices.push(0, i, i + 1);
+            return indices;
+        },
+    },
+};
+
+/**
  * The stub module returned from `vi.mock('phaser', …)`.
  *
  * Carries both the named and `default` shapes because production code uses
@@ -205,6 +229,7 @@ export function phaserModuleMock(extra: Record<string, unknown> = {}): Record<st
         Input: PHASER_INPUT,
         TintModes: PHASER_TINT_MODES,
         BlendModes: PHASER_BLEND_MODES,
+        Geom: PHASER_GEOM,
         ...PHASER_EVENTS,
         ...extra,
     };
