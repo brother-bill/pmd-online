@@ -41,3 +41,16 @@ export function zoneDescriptor(
         zoom: ZONE_ZOOM,
     };
 }
+
+/**
+ * A Friend Area visit's descriptor (`ZoneScene`): the zone's own, with a
+ * camp's road back to the plot's sign, and the camera that puts painting px
+ * on whole device px (`wholeDevicePixelZoom`, owner #4613). The plot's home
+ * grounds use `zoneDescriptor` itself and keep the letterbox fit.
+ */
+export function friendAreaDescriptor(row: ZoneRegistryEntry, camp: boolean): DistrictDescriptor {
+    return zoneDescriptor(row, {
+        wholeDevicePixelZoom: true,
+        ...(camp ? { exits: { square: { to: Scenes.Plot, spawnOnArrival: 'camp' } } } : {}),
+    });
+}

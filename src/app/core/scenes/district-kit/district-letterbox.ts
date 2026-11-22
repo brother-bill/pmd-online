@@ -1,4 +1,6 @@
 import type Phaser from 'phaser';
+import { BALANCE } from '../../../shared/config/balance.config';
+import type { RenderScale } from '../../../shared/lib/canvas-text/device-pixel-canvas';
 import { addPaintingFrame } from './district-painting-frame';
 
 /**
@@ -56,6 +58,102 @@ export function letterboxFitZoom(authoredZoom: number, view: Size, map: Size, ma
     // A hair of slack so 4 × 1.25 = 5 is not lost to float error.
     const ceiling = Math.max(authoredZoom, Math.floor(authoredZoom * maxBoost + 1e-9));
     return Math.min(cover, ceiling);
+}
+
+/**
+ * Friend Areas: painting px on whole DEVICE px (owner, #4613 item 1: "zooming
+ * out the camera a little more in these areas because the image quality is
+ * poor").
+ *
+ * A whole camera zoom puts a painting px on a whole number of GAME px, but
+ * the canvas's backing store is the screen's device px
+ * (`device-pixel-canvas.ts`), so what the eye sees is `zoom × renderScale`
+ * device px per painting px. A 2560×1440 screen shows the 1920×1080 game at
+ * ×1.333: zoom 4 is 5.33 device px, some columns 5 wide and some 6, and that
+ * uneven nearest-neighbor pattern is the blur the owner saw. Zoom 3 there is
+ * exactly 4.
+ *
+ * So a Friend Area visit (`DistrictDescriptor.wholeDevicePixelZoom`) takes
+ * the LARGEST whole zoom from its authored one down to
+ * `BALANCE.zoneZoomFloor` whose device px per painting px is whole on both
+ * axes, and falls back to `letterboxFitZoom` where none is. Largest, so a
+ * screen already whole at the authored zoom (any DPR-1 1920×1080) keeps it;
+ * the floor, because below the town maps' zoom the walker and its prompts
+ * shrink past what the rest of the game draws them at.
+ *
+ * No whole zoom under 4 covers a 312-tall painting in a 1080-tall game, so a
+ * zoomed-out Friend Area shows a margin: centred (`centreShortBounds`) over
+ * the dimmed mirror (`mountLetterboxBackdrop`), as a too-small home already
+ * was, and never scrolled past.
+ */
+
+/**
+ * How far a "whole" device-px step may drift across the camera, device px.
+ * The renderer's backing store is snapped to whole device px, so a phone's
+ * scale is rarely exact (390 CSS px at DPR 3 over a 2338-wide game is
+ * 1170 / 2338): its zoom 4 is 2.0017 device px a painting px, and the whole
+ * view drifts by one device px from an even 2. That is one column across
+ * the screen drawn a device px wider, not a pattern; a 5.33 is one in three.
+ */
+export const DEVICE_PX_DRIFT = 1;
+
+/**
+ * The whole number of device px a painting px covers at `zoom` on one axis
+ * of a `viewPx` game-px camera drawn at `scale` device px per game px, or
+ * null when it is not whole (to within `DEVICE_PX_DRIFT` across the view).
+ */
+export function devicePxPerTexel(viewPx: number, scale: number, zoom: number): number | null {
+    if (!(viewPx > 0 && scale > 0 && zoom > 0)) return null;
+    const perTexel = zoom * scale;
+    const whole = Math.round(perTexel);
+    if (whole < 1) return null;
+    // The view spans `viewPx / zoom` painting px; each is off by this much.
+    const drift = (viewPx / zoom) * Math.abs(perTexel - whole);
+    return drift <= DEVICE_PX_DRIFT + 1e-9 ? whole : null;
+}
+
+/**
+ * The largest whole zoom in [`floor`, `max`] at which a painting px covers
+ * the same whole number of device px on both axes, or null if none does.
+ */
+export function devicePixelZoom(view: Size, renderScale: RenderScale, max: number, floor: number): number | null {
+    for (let zoom = Math.floor(max + 1e-9); zoom >= Math.max(1, Math.ceil(floor - 1e-9)); zoom--) {
+        const x = devicePxPerTexel(view.width, renderScale.x, zoom);
+        if (x !== null && x === devicePxPerTexel(view.height, renderScale.y, zoom)) return zoom;
+    }
+    return null;
+}
+
+/**
+ * A Friend Area's base zoom: `devicePixelZoom` from the authored zoom down to
+ * `BALANCE.zoneZoomFloor`, else today's `letterboxFitZoom`.
+ */
+export function devicePixelFitZoom(
+    authoredZoom: number,
+    view: Size,
+    map: Size,
+    maxBoost: number,
+    renderScale: RenderScale,
+): number {
+    return devicePixelZoom(view, renderScale, authoredZoom, Math.min(authoredZoom, BALANCE.zoneZoomFloor))
+        ?? letterboxFitZoom(authoredZoom, view, map, maxBoost);
+}
+
+/**
+ * The base zoom a letterboxing outdoor map takes (`DistrictScene`'s viewport
+ * fit): `devicePixelFitZoom` when its descriptor asks for whole device px,
+ * `letterboxFitZoom` for every other map, the plot's grounds included.
+ */
+export function outdoorFitZoom(
+    // `DistrictDescriptor`'s two fields, structurally: that file imports this one's importers.
+    descriptor: { readonly zoom: number; readonly wholeDevicePixelZoom?: boolean },
+    view: Size,
+    map: Size,
+    renderScale: RenderScale,
+): number {
+    return descriptor.wholeDevicePixelZoom
+        ? devicePixelFitZoom(descriptor.zoom, view, map, BALANCE.outdoorFitMaxZoomBoost, renderScale)
+        : letterboxFitZoom(descriptor.zoom, view, map, BALANCE.outdoorFitMaxZoomBoost);
 }
 
 /**
