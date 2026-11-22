@@ -135,7 +135,7 @@ describe('ZoneNight', () => {
         expect(report.lightMap.mode).toBe('map');
         const unlit = night.sample(10, 150);
         expect(lightLuma(unlit)).toBeLessThan(0.3);
-        // Red-black, not grey.
+        // Red-black, not gray.
         expect(unlit.r).toBeGreaterThan(unlit.b * 1.5);
     });
 

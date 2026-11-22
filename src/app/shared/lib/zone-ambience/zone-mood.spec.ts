@@ -58,7 +58,7 @@ function luma(colour: number): number {
     const [r, g, b] = [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255].map(c => c / 255);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
-/** HSV saturation, 0..1: 0 is a grey. */
+/** HSV saturation, 0..1: 0 is a gray. */
 function saturation(colour: number): number {
     const channels = [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255];
     const max = Math.max(...channels);
@@ -96,7 +96,7 @@ describe('zone mood grades (BALANCE.zoneNight)', () => {
         expect(luma(night)).toBeLessThan(luma(dusk));
         expect(luma(dawn)).toBeGreaterThan(luma(night));
         for (const open of OPEN_SKY) expect(luma(night), open).toBeGreaterThan(luma(zoneMoodGrade(open).night));
-        // Muted, but still a hue rather than a grey.
+        // Muted, but still a hue rather than a gray.
         expect(saturation(night)).toBeGreaterThanOrEqual(0.2);
     });
 

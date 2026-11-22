@@ -138,11 +138,11 @@ export const BALANCE = {
      *
      * Each mood has four multiply colours. `day` is white (the painting as
      * painted) for every mood. `night` is dark and led by a hue, never a
-     * grey: moonlit blue on temperate ground, red-black in a volcano, well
+     * gray: moonlit blue on temperate ground, red-black in a volcano, well
      * below `dusk` in value. `dawn` is the blue hour before sunrise, a little
      * lighter than night. `zone-mood.spec.ts` pins luminance and saturation.
      * `underground` and `underwater` FOLLOW the sky, muted (decided
-     * 2026-11-22): their nights are lighter and greyer than an open sky's,
+     * 2026-11-22): their nights are lighter and grayer than an open sky's,
      * because no sky reaches them and their paintings are already dark, but
      * the hour still shows, so a cave visited at night does not look like
      * the same cave at noon.
