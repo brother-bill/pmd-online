@@ -115,6 +115,8 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         scenery: SCENERY_KINDS.map(sceneryModelId),
         // Whiscash Pond's own (doc 44 §13): no registry of its own, the lake's list is the family.
         lake: LAKE_MODEL_IDS,
+        // Sudowoodo's stand on the base (owner playtest 2026-11-21, `WARES_STALL_MODEL`): one camp station, its own family.
+        stall: ['sudowoodo_stand'],
     };
 
     it.each(Object.keys(families))('every %s slot has its row', family => {

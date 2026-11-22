@@ -100,7 +100,7 @@ describe('square v5 walk-up zones (owner playtest 2026-11-22)', () => {
     it('lists every station and way out, the gate as a way out', () => {
         expect(ZONES.map(zone => zone.key).sort()).toEqual([
             'appraisal', 'bank', 'board', 'exit:gate', 'exit:north', 'exit:plot', 'exit:south', 'guild',
-            'party', 'plot', 'shop', 'storage', 'team', 'tmshop', 'visitor', 'wareshop',
+            'party', 'plot', 'shop', 'storage', 'team', 'tmshop', 'visitor',
         ]);
     });
 

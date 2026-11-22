@@ -26,7 +26,7 @@ import {
     camp3dYardPieces,
     type Camp3dModelSource,
 } from './camp-3d-props';
-import { CAMP_3D_LOT_SIGN_MODEL, camp3dPieceModelId } from '../../lib/camp-model-ids';
+import { CAMP_3D_LOT_SIGN_MODEL, WARES_STALL_MODEL, camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { MODEL_REGISTRY } from '../../../../shared/config/model-registry';
 import { PmdModelLibrary, type ModelParser } from '../../../../shared/lib/three/pmd-model-library';
 import { PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
@@ -1667,6 +1667,76 @@ describe('Camp3dProps — the room\'s heights and seats in the yard (owner playt
         const props = new Camp3dProps(facts({ yard: TABLE_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, models });
         await props.settled();
         expect(at(props, candle.instanceId).position.y).toBeCloseTo(flatHeight + 0.85 * HOME_3D.cellWorld, 6);
+        props.dispose();
+    });
+});
+
+describe("Sudowoodo's stand (owner playtest 2026-11-21)", () => {
+    /** The stand's point (`waresStandPoint`): in front of where Sudowoodo stands. */
+    const WARES = { x: 220, y: 241 };
+
+    it("stands the operator's model on its point, its front to the camp's open front, never turning", async () => {
+        const field = campTestField();
+        const models = modelSource({ [WARES_STALL_MODEL]: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: null, house: null, sign: null, wares: WARES }), field, textures(), { sheets, gardenDay: DAY, defs, models });
+        // Not one of the asks the first frame waits on (`settled`): it comes when it comes.
+        await props.settled();
+        await settle();
+        expect(models.asked).toEqual([WARES_STALL_MODEL]);
+        const stand = props.wares!;
+        expect(stand.parent).toBe(props.group);
+        expect(stand.userData['model']).toBe(WARES_STALL_MODEL);
+        const feet = field.toWorld(WARES.x, WARES.y);
+        expect(stand.position.toArray()).toEqual([feet.x, feet.y, feet.z]);
+        expect(stand.rotation.y).toBe(0);
+        // It casts the sun's shadow as every model does.
+        let casts = false;
+        stand.traverse(child => { casts ||= (child as THREE.Mesh).isMesh === true && child.castShadow; });
+        expect(casts).toBe(true);
+        // It never turns to the view as a card does.
+        props.faceView(0.7);
+        expect(stand.rotation.y).toBe(0);
+        expect(props.counts()).toMatchObject({ models: 1 });
+        props.dispose();
+    });
+
+    it('draws nothing in its place while the model is missing: no box, no card', async () => {
+        const models = modelSource();
+        const props = new Camp3dProps(facts({ yard: null, house: null, sign: null, wares: WARES }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        // Not one of the asks the first frame waits on (`settled`): it comes when it comes.
+        await props.settled();
+        await settle();
+        expect(models.asked).toEqual([WARES_STALL_MODEL]);
+        expect(props.wares).toBeNull();
+        expect(props.cardMeshes()).toEqual([]);
+        expect(props.counts()).toMatchObject({ models: 0, pieces: 0 });
+        props.dispose();
+    });
+
+    it('asks for no stand on a camp with no stall (a visit, a lot view)', async () => {
+        const models = modelSource({ [WARES_STALL_MODEL]: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: null, house: null, sign: null }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        // Not one of the asks the first frame waits on (`settled`): it comes when it comes.
+        await props.settled();
+        await settle();
+        expect(models.asked).toEqual([]);
+        expect(props.wares).toBeNull();
+        props.dispose();
+    });
+
+    it('a click on the stand is the point it hit, beside the walk-up the plot then walks to', async () => {
+        const models = modelSource({ [WARES_STALL_MODEL]: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: null, house: null, sign: null, wares: WARES }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        // Not one of the asks the first frame waits on (`settled`): it comes when it comes.
+        await props.settled();
+        await settle();
+        props.group.updateMatrixWorld(true);
+        const centre = new THREE.Box3().setFromObject(props.wares!).getCenter(new THREE.Vector3());
+        const ray = new THREE.Raycaster(centre.clone().add(new THREE.Vector3(0, 0, 6)), new THREE.Vector3(0, 0, -1));
+        const hit = props.walkHit(ray)!;
+        expect(hit.piece).toBeNull();
+        // Within one walk-up radius of the stand: the plot's `clickTargetAt` names the Wares there.
+        expect(Math.hypot(hit.point.x - WARES.x, hit.point.y - WARES.y)).toBeLessThan(56);
         props.dispose();
     });
 });

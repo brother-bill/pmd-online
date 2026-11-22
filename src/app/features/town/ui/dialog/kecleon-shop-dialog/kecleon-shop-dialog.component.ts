@@ -11,8 +11,8 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
+import type { Provider } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -64,6 +64,9 @@ import { getEmoteDef } from '../../../../../shared/config/emotes/emote-registry'
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import type { ShopStockEntry, WaresCategory } from '../../../../../shared/config/shops/shop.config';
 import type { ShopKind } from '../../../../../shared/types/records/shop-sales';
+import { SHOP_DIALOG } from '../../../../../core/dialogs/shop.dialog';
+import type { ShopDialogData } from '../../../../../core/dialogs/shop.dialog';
+import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';
@@ -240,10 +243,8 @@ function withLang(lang: string, format: (locale: string) => string): string {
     }
 }
 
-export interface KecleonShopDialogData {
-    /** Which brother's counter: green sells items (default), purple sells TMs. */
-    kind?: ShopKind;
-}
+/** Which counter: green Kecleon's items (default), purple's TMs, the mega stones, or Sudowoodo's Wares (`SHOP_DIALOG`). */
+export type KecleonShopDialogData = ShopDialogData;
 
 /**
  * A tab on some counter: the two every counter has, plus the Wares shelves.
@@ -264,7 +265,9 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
  * The counter is split like the original game: green Kecleon trades in
  * items, his purple brother in TMs (each side buys back only its wares).
  * The fourth counter, the Wares, is the same component under a different
- * keeper: Sudowoodo, on the square's east road (owner 2026-10-13).
+ * keeper: Sudowoodo (owner 2026-10-13), whose stall stands on the player's
+ * own camp beside the west road since the owner's 2026-11-21 playtest; the
+ * plot opens it by its key (`SHOP_DIALOG`).
  *
  * ## One windowed list, whichever tab is showing (doc 29 §7b)
  *
@@ -983,7 +986,9 @@ export class KecleonShopDialogComponent {
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly sync = inject(SyncService);
-    private readonly data = inject<KecleonShopDialogData | null>(DIALOG_DATA, { optional: true });
+    static readonly dialogKey = SHOP_DIALOG;
+
+    private readonly data = injectDialogData(SHOP_DIALOG);
     private readonly progress = inject(ProgressService);
     private readonly records = inject(TownRecordsService);
     private readonly emotes = inject(EmoteService);
@@ -1031,7 +1036,7 @@ export class KecleonShopDialogComponent {
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
     /**
      * Who keeps this counter, by i18n key. The Wares are Sudowoodo's since the
-     * owner moved the shop off the base and onto the square (2026-10-13);
+     * owner gave him the shop (2026-10-13; his stall is on the base since 2026-11-21);
      * every other counter is a Kecleon brother. Each line said across the
      * counter names its keeper through this (`say` passes it as `keeper`).
      */
@@ -2359,4 +2364,9 @@ export class KecleonShopDialogComponent {
             tools: new Set(WORKSHOP_TOOLS.filter(owned)),
         });
     }
+}
+
+/** `SHOP_DIALOG` is this component. Provided once, in `app.config.ts`. */
+export function provideShopDialog(): Provider {
+    return provideDialog(KecleonShopDialogComponent);
 }

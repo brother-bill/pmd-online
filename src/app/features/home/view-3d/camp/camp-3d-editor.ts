@@ -10,7 +10,7 @@ import { home3dFreePoint, home3dPiecesOn, home3dShell, type Home3dDefLookup } fr
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from '../home/home-3d-pick';
 import type { Home3dTextureSource } from '../home/home-3d-room';
 import { Home3dOccluders } from '../home/home-3d-see-through';
-import { camp3dYardOffset, type Camp3dProps } from './camp-3d-props';
+import { camp3dYardOffset, inScene, type Camp3dProps } from './camp-3d-props';
 import type { CampScenery } from './camp-3d-scenery';
 import type { CampHeightfield } from './camp-heightfield';
 
@@ -457,14 +457,6 @@ export class Camp3dEditor {
 const IDENTITY = new THREE.Quaternion();
 const MIN_SIZE = new THREE.Vector3(MIN_EXTENT, MIN_EXTENT, MIN_EXTENT);
 
-/** Is `object` in `root`'s tree, with every parent up to it visible? */
-function inScene(object: THREE.Object3D, root: THREE.Object3D): boolean {
-    for (let parent = object.parent; parent; parent = parent.parent) {
-        if (parent === root) return true;
-        if (!parent.visible) return false;
-    }
-    return false;
-}
 
 /** Is a picture drawn this frame: visible, its material shown, and standing in the scene? */
 function drawn(mesh: THREE.Mesh, root: THREE.Object3D): boolean {

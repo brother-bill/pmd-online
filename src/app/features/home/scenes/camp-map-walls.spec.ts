@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { campSolidBoxes, reachGrid, type ObstacleFixture } from '../../../../testing/station-reach';
+import { campHouseBoxes, campSolidBoxes, reachGrid, type ObstacleFixture } from '../../../../testing/station-reach';
 import { terrainMapJson, terrainObstacles } from '../../../../testing/home-zone-maps';
 import { PLOT_PROP_COLLIDER_TERRAINS } from '../../../shared/config/camp-3d-pilot.config';
 import { campSceneryFor } from '../config/camp-scenery.config';
@@ -74,7 +74,9 @@ describe('a solid-prop camp\'s map has no wall inside its clearing', () => {
         // snow.json by hand (2026-11-05, checked against the painting) and held here.
         const map = readDistrictMap(terrainMapJson('snow'));
         const door = map.anchors.get('house')!;
-        const grid = reachGrid(terrainObstacles('snow'), map.anchors.get('spawn')!, undefined, campSolidBoxes('snow', door));
+        // The house in, Sudowoodo's stall out: it stands on this very field now
+        // (`wares-stall.ts`), and this is about the map's own ground under it.
+        const grid = reachGrid(terrainObstacles('snow'), map.anchors.get('spawn')!, undefined, campHouseBoxes('snow', door));
         for (const spot of [{ x: 436, y: 136 }, { x: 492, y: 152 }]) {
             expect(grid.open[grid.cellAt(spot)], `(${spot.x},${spot.y})`).toBe(1);
         }
@@ -104,7 +106,8 @@ describe('a solid-prop camp\'s map has no wall inside its clearing', () => {
         // from spring.json by hand (2026-11-04) and held here.
         const map = readDistrictMap(terrainMapJson('spring'));
         const door = map.anchors.get('house')!;
-        const grid = reachGrid(terrainObstacles('spring'), map.anchors.get('spawn')!, undefined, campSolidBoxes('spring', door));
+        // The house in, Sudowoodo's stall out, as on the Snow above.
+        const grid = reachGrid(terrainObstacles('spring'), map.anchors.get('spawn')!, undefined, campHouseBoxes('spring', door));
         for (const spot of [{ x: 392, y: 396 }, { x: 388, y: 484 }]) {
             expect(grid.open[grid.cellAt(spot)], `(${spot.x},${spot.y})`).toBe(1);
         }

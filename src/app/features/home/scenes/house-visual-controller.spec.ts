@@ -598,7 +598,7 @@ describe('coming back out: open, revealed, then shut', () => {
                 scene: { isActive: () => true }, friendPlots: { lot: lotSignal(lot) },
                 resumeOutdoorLighting: vi.fn(), editor: { loadForView: vi.fn(async () => undefined) },
                 refreshYardGeometry: vi.fn(), anchors: { door: { x: 100, y: 100 }, 'plot-1': { x: 40, y: 40 } },
-                placeLeader: vi.fn(), player: { face: vi.fn() }, createSignpost: vi.fn(),
+                placeLeader: vi.fn(), player: { face: vi.fn() }, createSignpost: vi.fn(), createWaresStall: vi.fn(async () => undefined),
                 createStructure: vi.fn(async () => { poses.push(visuals.pose()); }),
             });
             await methods.onDistrictCreate.call(subject);

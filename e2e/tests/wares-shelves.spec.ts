@@ -1,40 +1,50 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { closeDialog } from '../helpers/close-dialog';
+import { enterPlot } from '../helpers/boot';
 import { waresStockResponseFor } from '@singularity/pmd-contracts';
 import { closeWaresStock, routeWaresStock } from '../helpers/wares-stock';
 import EN from '../../public/i18n/en.json';
 
 /**
- * Sudowoodo Wares: the counter on the square, its shelves, and a real
- * purchase there (design doc 31 §4 D1).
+ * Sudowoodo Wares: his stall on the player's own base, its shelves, and a
+ * real purchase there (design doc 31 §4 D1).
  *
  * The counter was Kecleon's stall on the base (doc 32 §3 / §6 H4) until the
- * owner took it off the base entirely (2026-10-13) and gave the same shop to
- * Sudowoodo on the square's east road. So the counter is opened in the square.
+ * owner took it off the base (2026-10-13) and gave the same shop to
+ * Sudowoodo on the square's east road; the owner's playtest of 2026-11-21
+ * sent Sudowoodo and his stall out to the player's own camp, beside the west
+ * road ("a 3d stand and sudowoodo standing behind"). So the counter is
+ * walked up to on the base.
  *
  * The unit specs prove the registry, the manifest and the tab strip agree on
- * paper, that Sudowoodo is reachable AND offered on the square
- * (`hub-station-reach.spec.ts`) and that no camp map carries a `wares` point
- * any more (`terrain-descriptor.spec.ts`). What this proves in a browser:
+ * paper, where each camp's stall stands and that it is reachable and
+ * offered there (`wares-stall-reach.spec.ts`), what the plot draws, makes
+ * solid and opens (`plot-wares-stall.spec.ts`), the 3D stand
+ * (`camp-3d-props.spec.ts`), and that the square no longer reads the stall
+ * out of its contract (`square-v5-reach.spec.ts`). What this proves in a
+ * browser:
  *
- *  0. the live square stands the `wareshop` counter;
- *  1. the counter really does browse by shelf — every shelf's tab, one icon
+ *  0. the live square has no counter any more, and the base does: the
+ *     stall's two sheets and Sudowoodo's sprite stand on its point;
+ *  1. standing in front of the counter, the walk-up prompt is the Wares, and
+ *     E (the real key, through Phaser's window listener) opens the shop;
+ *  2. the counter really does browse by shelf — every shelf's tab, one icon
  *     grid whose accessible name follows the tab (doc 29 §6c's rule kept
  *     while the tab count went from three to fourteen) — and a row bought
  *     there is a real purchase;
- *  2. it draws no Refresh: the stock is api-time's one list (#4598);
- *  3. with no stock to be had (a 503), the shelves are ONE closed tab
+ *  3. it draws no Refresh: the stock is api-time's one list (#4598);
+ *  4. with no stock to be had (a 503), the shelves are ONE closed tab
  *     whose panel says so once (Sudowoodo's portrait, the line, Try again,
  *     no pager and no footer line), Sell still buys back, and Try again
  *     once api-time answers brings every shelf back;
- *  4. under the title, the server's weekday set ("Monday Items") and when
+ *  5. under the title, the server's weekday set ("Monday Items") and when
  *     the stock changes, and on a seasonal day the season's line, none of
  *     them at a closed counter. Which key each weekday and season reads,
  *     and the formatting of both dates, are the unit specs'
  *     (`wares-day.spec.ts`, and the dialog's "the day's heading" block);
  *     this proves they reach a real pane from a real answer;
- *  5. the Emotes shelf draws every emote as it will look over the player's
+ *  6. the Emotes shelf draws every emote as it will look over the player's
  *     head, off the live CDN (owner playtest 2026-11-21): each cell is an
  *     `app-emote-preview`, never a bare glyph; the Buy panel names the KIND
  *     ("Emote"), stages the emote on the leader's own sprite and portrait,
@@ -49,13 +59,12 @@ import EN from '../../public/i18n/en.json';
  * `kecleon-shop-dialog.component.spec.ts` ("shows only the selected shelf…",
  * "lists the wallpaper of a cleared dungeon", "re-stocks the open shelf when
  * a clear lands…"); a Stump Stool placed and drawn from its real PNG is
- * `furniture-anchoring.spec.ts`'s stool test; a base without a stall is
- * `terrain-descriptor.spec.ts`.
+ * `furniture-anchoring.spec.ts`'s stool test.
  *
- * The counter is opened with `openDistrictStation('wareshop')` in the square,
- * not by walking up and pressing E: that hook runs `HubWorldScene.openStation`,
- * the same handler the E key reaches from Sudowoodo's prompt, and the walk to
- * him is the unit spec's.
+ * The walker is put down in front of the counter (`placeWalker`) rather than
+ * walked there: the route is the reach spec's to prove. The later tests stand
+ * in the square and open the counter's dialog alone (`openWares`,
+ * `openHubStation`): their subject is the dialog, not the stall.
  *
  * THE STOCK IS STUBBED, AS TODAY'S. The Wares stock is api-time's
  * (`GET /pmd/wares`, #4598), and the e2e build has no api-time, so
@@ -119,12 +128,16 @@ function withHole(line: string): RegExp {
 /** Today's weekday set, as api-time (and the stub) names it. */
 const todaysWeekday = (): string => EN.story.shop.wares.weekday[waresStockResponseFor(new Date()).weekday];
 
-/** Open Sudowoodo's counter through the square's own walk-up handler, minus the walk. */
+/**
+ * Open Sudowoodo's counter, its dialog alone (`openHubStation`): the walk
+ * up to his stall on the base is the first test's, and these stand in the
+ * square.
+ */
 async function openWares(page: Page): Promise<Locator> {
     const opened = await page.evaluate(() =>
-        (window as any).__pmdTestApi.openDistrictStation('wareshop'),
+        (window as any).__pmdTestApi.openHubStation('wareshop'),
     );
-    expect(opened, 'the square is not the live scene').toBe(true);
+    expect(opened, 'no Wares dialog to open').toBe(true);
     const dialog = page.locator('app-kecleon-shop-dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('h2.title')).toHaveText('Sudowoodo Wares');
@@ -133,33 +146,57 @@ async function openWares(page: Page): Promise<Locator> {
 
 test.describe.configure({ mode: 'serial' });
 
-test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
-    test('the counter is in the square, browses by shelf, and a row bought there is paid for', async ({ game }) => {
+test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
+    test('the counter stands on the base, opens from its walk-up with E, browses by shelf, and a row bought there is paid for', async ({ game }) => {
         const { page } = game;
-        await game.skipWithoutAssets();
+        await game.skipWithoutAssets(['feature/district/forest.png', 'feature/hub-world/square-v5/objects/stall-back.png']);
         await routeWaresStock(page);
 
-        // Enough Poké for any shelf. Written with Phaser's loop asleep
-        // (`arrange`).
+        // Enough Poké for any shelf, and the west road open. Written with
+        // Phaser's loop asleep (`arrange`).
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
-            await api.arrange(() => api.earnMoney(50_000));
+            await api.arrange(async () => {
+                await api.earnMoney(50_000);
+                await api.markStoryBeat('square.plot');
+                await api.markStoryBeat('home.arrival');
+            });
         });
 
-        // ─── (0) the square has the counter ───
+        // ─── (0) the square has no counter; the base does ───
         await page.waitForFunction(() => !!(window as any).__pmdTestApi.hubStations(), {
             timeout: 90_000,
         });
         const square = await page.evaluate(() => (window as any).__pmdTestApi.hubStations());
-        expect(square.stations.map((s: { key: string }) => s.key)).toContain('wareshop');
+        expect(square.stations.map((s: { key: string }) => s.key)).not.toContain('wareshop');
 
-        // ─── (1) the shelves ───
-        const dialog = await openWares(page);
+        await enterPlot(page);
+        // The two sheets are up with the camp; Sudowoodo's sprite is a CDN
+        // fetch that lands after it, so the three are polled together.
+        await expect(async () => {
+            const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+            expect(base?.wares).toMatchObject({ back: true, counter: true, keeper: true });
+            expect(base.anchors.wares).toEqual(base.wares.at);
+        }).toPass({ timeout: 40_000 });
+        const at: { x: number; y: number } = await page.evaluate(() => (window as any).__pmdTestApi.plotBase().wares.at);
 
-        // ─── (4) the day, under the title ───
+        // ─── (1) in front of the counter, the prompt is his, and E opens it ───
+        // The counter's front edge is 18 px below his feet; a walker's feet
+        // box hangs below its sprite's y, so 30 px clears the box.
+        expect(await page.evaluate(([x, y]) => (window as any).__pmdTestApi.placeWalker(x, y), [at.x, at.y + 30])).toBe(true);
+        await page.waitForFunction(() => (window as any).__pmdTestApi.districtStations()?.prompt === 'wares', undefined, {
+            timeout: 30_000,
+        });
+        await page.keyboard.press('e');
+        const dialog = page.locator('app-kecleon-shop-dialog');
+        await expect(dialog).toBeVisible();
+        await expect(dialog.locator('h2.title')).toHaveText('Sudowoodo Wares');
+
+        // ─── (5) the day, under the title ───
         await expect(dialog.locator('.wares-day .weekday')).toHaveText(todaysWeekday());
         await expect(dialog.locator('.wares-day .next-stock')).toHaveText(withHole(EN.story.shop.wares.next_stock));
 
+        // ─── (2) the shelves ───
         const tabs = dialog.locator('.tab');
         await expect(tabs).toHaveText([...SHELVES, 'Sell']);
         // The strip opens on the first shelf, not on a vanished "Buy".

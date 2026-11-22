@@ -26,8 +26,8 @@ import type { SquareStationKey } from './square-stations';
  * Paths are relative to the contract's own folder. v5's contract extends
  * this one (`square-v5-contract.ts`) and is what ships, from
  * `feature/hub-world/square-v5/` (or an admin's local `?square-v5-base=`).
- * A station point may carry more than `x`/`y` (v5's `wareshop.approach`, the
- * art's advisory walk-up spot); only the point is read.
+ * A station point may carry more than `x`/`y` (the art's advisory walk-up
+ * spot, as v5's `wareshop.approach` did); only the point is read.
  * `stations` holds every station key, and MAY hold a point of interest's or
  * a townsfolk's id (`square-pois.ts`) to stand them on v4 too; one it does
  * not name is left off this square rather than guessed into a wall.
@@ -66,7 +66,7 @@ export interface SquareV4Parse {
 
 /** The stations every square has (`SquareStationKey`), all required. */
 export const SQUARE_V4_STATION_KEYS: readonly SquareStationKey[] = [
-    'gate', 'shop', 'tmshop', 'storage', 'board', 'party', 'team', 'bank', 'guild', 'plot', 'appraisal', 'wareshop', 'visitor',
+    'gate', 'shop', 'tmshop', 'storage', 'board', 'party', 'team', 'bank', 'guild', 'plot', 'appraisal', 'visitor',
 ];
 
 /** The gate's touch strip, and the three roads' mouths. */
