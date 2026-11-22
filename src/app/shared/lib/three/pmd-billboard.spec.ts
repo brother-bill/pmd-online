@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { FISHING_3D as F } from '../../../features/fishing/config/fishing-3d.config';
-import { aimBillboardRim, billboardNudgeToClear, billboardTexelScale, PMD_BILLBOARD_CLEAR_MARGIN, PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard } from './pmd-billboard';
+import {
+    aimBillboardRim, billboardNudgeToClear, billboardTexelScale, PMD_BILLBOARD_CLEAR_MARGIN, PMD_BILLBOARD_DEPTH_NUDGE,
+    PMD_BILLBOARD_SET_FRONT, PmdBillboard,
+} from './pmd-billboard';
+import { billboardCornerDepth } from './pmd-billboard-depth-twin';
 import { snappedFrameOrigin, texelToScreenPx } from './pmd-billboard-math';
 import { cardLight, cardLightOf, cardNormal, luminance } from './card-lighting';
 import type { PmdAnimationSheet, PmdSpriteSheet } from './pmd-sprite-sheets';
@@ -419,3 +423,130 @@ describe('aimBillboardRim (doc 44 §5.4)', () => {
     });
 });
 
+
+describe('PmdBillboard upright depth (owner playtest 2026-11-21: the wall cut the sprite)', () => {
+    /** A stage set's camera (`StageSetCamera`'s pitch, its three stops), looking at `at`. */
+    function setCamera(az: number, dist: number, at: THREE.Vector3): THREE.PerspectiveCamera {
+        const polar = 0.9;
+        const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 100);
+        const sp = Math.sin(polar);
+        camera.position.set(at.x + dist * sp * Math.sin(az), at.y + dist * Math.cos(polar), at.z + dist * sp * Math.cos(az));
+        camera.lookAt(at);
+        camera.updateMatrixWorld();
+        camera.updateProjectionMatrix();
+        return camera;
+    }
+
+    /** Where the sight line through a card corner meets the wall plane z = `wallZ`, or null when it never does. */
+    function wallBehind(camera: THREE.PerspectiveCamera, corner: THREE.Vector3, wallZ: number): THREE.Vector3 | null {
+        const sight = corner.clone().sub(camera.position);
+        if (sight.z >= 0) return null;
+        return camera.position.clone().addScaledVector(sight, (wallZ - camera.position.z) / sight.z);
+    }
+
+    // Feet ON the back wall's line, as the room's physics allows (the body's top edge on row 1).
+    const wallZ = 0;
+    const feet = new THREE.Vector3(0, 0, wallZ);
+    // A Pichu, a medium body and the largest sprite a player can lead (a Wailord-sized frame), world units.
+    const BODIES = [{ name: 'small', h: 0.6, half: 0.3 }, { name: 'medium', h: 1.4, half: 0.6 }, { name: 'largest', h: 4, half: 2.4 }];
+    // The room's wall face and a tall house front.
+    const WALLS = [1.5, 4];
+
+    it('the flat card loses its head to a wall behind its feet; the upright card never does', () => {
+        let flatCut = 0;
+        for (const az of [-0.4, 0, 0.4]) {
+            for (const dist of [5, 9, 14]) {
+                const camera = setCamera(az, dist, new THREE.Vector3(0, 0.6, 0));
+                const right = new THREE.Vector3();
+                const up = new THREE.Vector3();
+                camera.matrixWorld.extractBasis(right, up, new THREE.Vector3());
+                for (const body of BODIES) {
+                    for (const height of WALLS) {
+                        for (const x of [-body.half, 0, body.half]) {
+                            for (const y of [body.h / 2, body.h]) {
+                                const corner = feet.clone().addScaledVector(right, x).addScaledVector(up, y);
+                                const hit = wallBehind(camera, corner, wallZ);
+                                if (!hit || hit.y < 0 || hit.y > height) continue;
+                                const wall = hit.clone().project(camera).z;
+                                const flat = billboardCornerDepth(camera, feet, { x, y });
+                                const upright = billboardCornerDepth(camera, feet, { x, y }, PMD_BILLBOARD_DEPTH_NUDGE, PMD_BILLBOARD_SET_FRONT);
+                                if (flat > wall) flatCut++;
+                                const label = `${body.name} az=${az} dist=${dist} wall=${height} corner=(${x},${y})`;
+                                expect(upright, label).toBeLessThan(wall);
+                                expect(upright, `${label}: never farther than the flat card`).toBeLessThanOrEqual(flat);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // The bug this is for: the flat card's upper corners sorted behind the wall.
+        expect(flatCut).toBeGreaterThan(0);
+    });
+
+    it('is still covered by what stands IN FRONT of its feet', () => {
+        const camera = setCamera(0, 9, new THREE.Vector3(0, 0.6, 0));
+        const right = new THREE.Vector3();
+        const up = new THREE.Vector3();
+        camera.matrixWorld.extractBasis(right, up, new THREE.Vector3());
+        for (const y of [0, 0.7, 1.4]) {
+            const corner = feet.clone().addScaledVector(up, y);
+            const sight = corner.clone().sub(camera.position);
+            // A table half a cell in front of the nudged feet, on the same sight line.
+            const nudgedZ = feet.z + camera.position.clone().sub(feet).normalize().z * PMD_BILLBOARD_DEPTH_NUDGE;
+            const front = camera.position.clone().addScaledVector(sight, (nudgedZ + 0.25 - camera.position.z) / sight.z);
+            const upright = billboardCornerDepth(camera, feet, { x: 0, y }, PMD_BILLBOARD_DEPTH_NUDGE, PMD_BILLBOARD_SET_FRONT);
+            expect(front.project(camera).z, `y=${y}`).toBeLessThan(upright);
+        }
+    });
+
+    it('the bottom of the card is never farther than the flat card, so the ground under it never cuts its feet', () => {
+        for (const az of [-0.4, 0, 0.4]) {
+            const camera = setCamera(az, 9, new THREE.Vector3(0, 0.6, 0));
+            const flat = billboardCornerDepth(camera, feet, { x: 0, y: -0.2 });
+            // Straight below the feet the upright plane is farther: the flat depth stands.
+            expect(billboardCornerDepth(camera, feet, { x: 0, y: -0.2 }, PMD_BILLBOARD_DEPTH_NUDGE, PMD_BILLBOARD_SET_FRONT)).toBe(flat);
+            for (const x of [-0.3, 0.3]) {
+                expect(billboardCornerDepth(camera, feet, { x, y: -0.2 }, PMD_BILLBOARD_DEPTH_NUDGE, PMD_BILLBOARD_SET_FRONT)).toBeLessThanOrEqual(flat);
+            }
+        }
+    });
+
+    it('is opt-in per view and read back by the probe', () => {
+        const camera = setCamera(0, 9, new THREE.Vector3(0, 0.6, 0));
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: 1 } });
+        billboard.setAnchor(feet);
+        const view = { camera, viewportPx: new THREE.Vector2(1920, 1080), tint: new THREE.Color(1, 1, 1), worldPerTexel: 0.5 / 16 };
+        billboard.update(0, view);
+        expect(billboard.reach(camera).upright).toBe(false);
+        billboard.update(0, { ...view, upright: PMD_BILLBOARD_SET_FRONT });
+        expect(billboard.reach(camera).upright).toBe(true);
+        const material = billboard.mesh.material as THREE.ShaderMaterial;
+        expect((material.uniforms['uUpright'].value as THREE.Vector4).toArray()).toEqual([0, 0, 1, 1]);
+        // Its depth stands on the feet nudged towards the camera: in front of a wall on the feet's line.
+        const toCamera = camera.position.clone().sub(feet).normalize();
+        expect(billboard.reach(camera).depthZ).toBeCloseTo(feet.z + toCamera.z * PMD_BILLBOARD_DEPTH_NUDGE, 9);
+        expect(billboard.reach(camera).depthZ).toBeGreaterThan(wallZ);
+        billboard.update(0, view);
+        expect(billboard.reach(camera).upright).toBe(false);
+        billboard.dispose();
+    });
+
+    it('reaches as far either side as its widest opaque texels, at the size it is drawn', () => {
+        const camera = setCamera(0, 9, new THREE.Vector3(0, 0.6, 0));
+        const sheet = fakeSheet();
+        const idle = sheet.animations.get('Idle')!;
+        const wide = { ...sheet, animations: new Map([['Idle', { ...idle, opaqueHalfTexels: { left: 12, right: 7 } }]]) };
+        const viewport = new THREE.Vector2(1920, 1080);
+        for (const [source, left, right] of [[wide, 12, 7], [sheet, 16, 16]] as const) {
+            const billboard = new PmdBillboard(source, { facing: { x: 0, z: 1 } });
+            billboard.setAnchor(feet);
+            billboard.update(0, { camera, viewportPx: viewport, tint: new THREE.Color(1, 1, 1), worldPerTexel: 0.5 / 16 });
+            const worldPerPx = (2 * camera.position.distanceTo(feet) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / viewport.y;
+            const reach = billboard.drawnHalfWidths(camera);
+            expect(reach.left).toBeCloseTo(left * billboard.pxPerTexel * worldPerPx, 9);
+            expect(reach.right).toBeCloseTo(right * billboard.pxPerTexel * worldPerPx, 9);
+            billboard.dispose();
+        }
+    });
+});

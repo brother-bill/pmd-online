@@ -68,6 +68,8 @@ void main() {
 }
 `;
 
+// (GLSL notes, kept out of the shipped string:)
+// One px more than the ring, so its outer edge is never the quad's.
 const RING_VERTEX = /* glsl */ `
 uniform vec2 uResolution;
 uniform float uWidth;
@@ -80,7 +82,6 @@ void main() {
     float worldPerPx = (perspective ? -eye.z : 1.0) * 2.0 / (uResolution.y * projectionMatrix[1][1]);
     float lenU = max(length((modelMatrix * vec4(uAxisU, 0.0)).xyz), 1e-6);
     float lenV = max(length((modelMatrix * vec4(uAxisV, 0.0)).xyz), 1e-6);
-    // One px more than the ring, so its outer edge is never the quad's.
     vec2 grow = (uWidth + 1.0) * worldPerPx / vec2(lenU, lenV);
     vec2 corner = uv * 2.0 - 1.0;
     vUv = uv + corner * grow;
@@ -89,6 +90,8 @@ void main() {
 }
 `;
 
+// (GLSL notes, kept out of the shipped string:)
+// The card's own texels per screen px, along each of its axes.
 const RING_FRAGMENT = /* glsl */ `
 uniform sampler2D map;
 uniform bool uHasMap;
@@ -104,7 +107,6 @@ float alphaAt(vec2 uv) {
 }
 void main() {
     if (alphaAt(vUv) >= uCut) discard;
-    // The card's own texels per screen px, along each of its axes.
     vec2 perPx = vec2(length(vec2(dFdx(vUv.x), dFdy(vUv.x))), length(vec2(dFdx(vUv.y), dFdy(vUv.y))));
     vec2 reach = perPx * uWidth;
     float hit = 0.0;

@@ -24,6 +24,12 @@ export const HOME_3D = {
     chatHeadWorld: 28 * (0.5 / 16),
     /** The back wall's extrusion behind its face. */
     wallThickness: 0.12,
+    /**
+     * How far inside a side wall's face a Pokémon's drawn body stays, world
+     * units (`home3dActorInsideWalls`, owner 2026-11-21): a hair, so its
+     * outline never touches the wall.
+     */
+    wallClearance: 0.02,
     /** The side walls: low, so a peek to either side never looks over a cliff. */
     sideWallHeight: 0.28,
     sideWallThickness: 0.08,

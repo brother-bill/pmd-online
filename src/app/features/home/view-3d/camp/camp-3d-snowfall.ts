@@ -21,6 +21,8 @@ import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-
  *   shadow, kept out of the AO pass.
  */
 
+// (GLSL notes, kept out of the shipped string:)
+// Gone right at the lens, and thinning into the far haze.
 const VERTEX = /* glsl */ `
 uniform float uTime;
 uniform vec3 uCentre;
@@ -42,7 +44,6 @@ void main() {
     w.y = uCentre.y - 1.5 + mod(p.y - fall, uHeight);
     vec4 mv = viewMatrix * vec4(w, 1.0);
     float depth = max(-mv.z, 0.001);
-    // Gone right at the lens, and thinning into the far haze.
     vFade = smoothstep(0.6, 2.0, depth) * (1.0 - smoothstep(uHalf * 0.8, uHalf * 1.6, depth));
     gl_PointSize = max(1.5, uSize * (0.6 + 0.8 * aSeed) * uPxPerWorld / depth);
     gl_Position = projectionMatrix * mv;

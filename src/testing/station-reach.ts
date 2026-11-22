@@ -1,10 +1,13 @@
 import { BALANCE } from '../app/shared/config/balance.config';
 import { walkerBodyBox } from '../app/shared/class/walker-body';
 import type { WalkerBodyBox } from '../app/shared/class/walker-body';
-import { HOUSES } from '../app/shared/config/home/house-registry';
+import { HOUSES, type HouseDef } from '../app/shared/config/home/house-registry';
+import { FRIEND_PLOT_SIGNS } from '../app/features/home/config/friend-plots';
+import { terrainObstacles } from './home-zone-maps';
 import { hasPlotPropColliders } from '../app/shared/config/camp-3d-pilot.config';
-import type { TerrainId } from '../app/shared/config/terrain-registry';
-import { houseColliderBoxes } from '../app/features/home/scenes/plot-prop-colliders';
+import { terrainFor, type TerrainId } from '../app/shared/config/terrain-registry';
+import { fitHouseModel, houseColliderBoxes, scaleHouseModel, type PlotHouse } from '../app/features/home/scenes/plot-prop-colliders';
+import { withHouseModel } from '../app/features/home/lib/house-model-footprint';
 import { nearestWithin } from '../app/core/scenes/district-kit/district-map';
 import type { ColliderSpec, Facing, MapPoint, MapRect } from '../app/core/scenes/district-kit/district-map';
 
@@ -137,28 +140,59 @@ export const DEFAULT_BODY = walkerBodyBox(32, 32);
 /**
  * The house's foot box on a camp, for `mapReach`'s `extra`: the boxes every
  * structure the deed can build stands up on a pilot camp
- * (`houseColliderBoxes`, ticket #3303 step 3: the rows above the doorway and
- * the doorway band beside its gap), each on `door`. The map's own layer
+ * (`houseColliderBoxes`: the ground its own 3D model stands on, front on
+ * the door line, owner 2026-11-21), each on `door`. The map's own layer
  * carries no house — the plot draws one wherever the door point is — so a
  * spec that floods a camp WITHOUT these calls ground under the house
- * reachable. One set per structure rather than the biggest: their union is
- * the strictest ground, whichever one the owner builds, and it still leaves
- * the door gap open, every gap being centred on the door.
+ * reachable. One box per structure rather than the biggest: their union is
+ * the strictest ground, whichever one the owner builds, and every one of
+ * them ends on the door line, so the door point and the porch stay open.
  *
  * Yard pieces are not here: `plotPropColliders` refuses any piece whose box
  * would cut a route, and `plot-prop-colliders.spec.ts` floods a full yard.
  */
 export function houseFootBoxes(door: MapPoint): MapRect[] {
-    return HOUSES.flatMap(house => houseColliderBoxes(door, house));
+    return HOUSES.flatMap(house => houseColliderBoxes(door, withHouseModel(house)));
 }
 
 /**
- * What a camp's reach spec floods with as `extra`: `houseFootBoxes` on a
- * pilot camp (`PLOT_PROP_COLLIDER_TERRAINS`), where the plot stands the
- * house up as solid, and nothing anywhere else, where it does not.
+ * What a camp's reach spec floods with as `extra`: on a pilot camp
+ * (`PLOT_PROP_COLLIDER_TERRAINS`), where the plot stands the house up as
+ * solid, every structure's box at the size it stands at on THIS camp
+ * (`campHouse`), and nothing anywhere else, where it does not.
  */
 export function campSolidBoxes(id: TerrainId, door: MapPoint): MapRect[] {
-    return hasPlotPropColliders(id) ? houseFootBoxes(door) : [];
+    return hasPlotPropColliders(id) ? HOUSES.flatMap(house => houseColliderBoxes(door, campHouse(id, door, house))) : [];
+}
+
+const fitted = new Map<string, PlotHouse>();
+
+/**
+ * A structure as the plot stands it on camp `id` with its door at `door`:
+ * its own model's ground (`withHouseModel`), at the size that keeps the
+ * camp's routes open (`fitHouseModel`), read off the camp's frozen map with
+ * the walk-ups the scene hands it (the sign, the pond on a camp with water,
+ * the friend-plot signs). Memoized: each fit floods the map.
+ */
+export function campHouse(id: TerrainId, door: MapPoint, house: HouseDef): PlotHouse {
+    const key = `${id}|${door.x},${door.y}|${house.id}`;
+    const known = fitted.get(key);
+    if (known) return known;
+    const fixture = terrainObstacles(id);
+    const marker = (name: string): MapPoint | undefined => fixture.stations?.find(station => station.name === name);
+    const plotHouse = withHouseModel(house);
+    const pond = terrainFor(id).water ? marker('pond') : undefined;
+    const scale = fitHouseModel({
+        door,
+        house: plotHouse,
+        map: { colliders: fixture.colliders, widthPx: fixture.mapWidth, heightPx: fixture.mapHeight },
+        spawn: marker('spawn') ?? door,
+        stations: [marker('sign'), pond, ...(FRIEND_PLOT_SIGNS[id] ?? [])].filter((point): point is MapPoint => point !== undefined),
+        exit: fixture.exits?.find(rect => rect.name === 'hub'),
+    });
+    const out = scaleHouseModel(plotHouse, scale);
+    fitted.set(key, out);
+    return out;
 }
 
 /** Flood-fill resolution in px. Fine enough to find any gap a 16px body fits. */

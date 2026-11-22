@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { terrainObstacles } from '../../../../testing/home-zone-maps';
-import { INTENT_FACING, houseFootBoxes, mapReach } from '../../../../testing/station-reach';
+import { INTENT_FACING, campHouse, campSolidBoxes, mapReach } from '../../../../testing/station-reach';
 import type { PromptTarget } from '../../../../testing/station-reach';
 import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -22,12 +22,24 @@ import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import type { MapPoint, MapRect } from '../../../core/scenes/district-kit/district-map';
 import { blockedYardCells, houseSolidBox, yardOrigin } from './base-ground';
 import {
+    fitHouseModel,
     houseColliderBoxes,
     isStandingPiece,
     plotPropColliders,
+    scaleHouseModel,
     yardPieceBox,
 } from './plot-prop-colliders';
 import type { PlotPropColliderInput } from './plot-prop-colliders';
+import {
+    houseModelCentreX,
+    houseModelFootprintPx,
+    houseModelSetbackWorld,
+    withHouseModel,
+} from '../lib/house-model-footprint';
+import { camp3dHouseModelId } from '../lib/camp-model-ids';
+import { HOUSE_MODEL_HALF_EXTENTS } from '../config/house-model-bounds.generated';
+import { HOME_3D } from '../../../shared/config/home-3d.config';
+import { MODEL_REGISTRY, houseModelId } from '../../../shared/config/model-registry';
 
 /**
  * The pilot camp's prop colliders (ticket #3303 step 3): the box maths, the
@@ -59,14 +71,19 @@ function bodyAt(point: MapPoint): MapRect {
     };
 }
 
-/** What `PlotScene.refreshPropColliders` hands the module on this camp. */
+/**
+ * What `PlotScene.refreshPropColliders` hands the module on this camp: the
+ * structure with its own model's ground at the size it stands at here
+ * (`campHouse`: `withHouseModel`, fitted by `fitHouseModel`), as the plot
+ * hands it whenever the owner's structure is the one drawn.
+ */
 function campInput(id: TerrainId, house: HouseDef | null, placed: PlacedItem[], tier: number): PlotPropColliderInput {
     const fixture = terrainObstacles(id);
     const door = marker(id, 'house');
     const terrain = terrainFor(id);
     return {
         door,
-        house,
+        house: house ? campHouse(id, door, house) : null,
         placed,
         origin: yardOrigin(door, tier),
         map: { colliders: fixture.colliders, widthPx: fixture.mapWidth, heightPx: fixture.mapHeight },
@@ -84,7 +101,7 @@ function crate(x: number, y: number, furnitureId = 'crate', rot: PlacedItem['rot
     return { instanceId: `${furnitureId}-${x}-${y}`, furnitureId, x, y, rot, layer: getFurnitureDef(furnitureId)!.layer };
 }
 
-describe('the house foot box (#3303 step 3)', () => {
+describe('the house foot box without a model (#3303 step 3, the fallback)', () => {
     const door = { x: 228, y: 204 };
     const house = getHouse('house')!;
 
@@ -135,6 +152,102 @@ describe('the house foot box (#3303 step 3)', () => {
 
     it('is a gap wider than the walker, so stepping in is not a squeeze', () => {
         expect(doorGapPx).toBeGreaterThan(WALKER_BODY_PX);
+    });
+});
+
+describe('the house is the ground its 3D model stands on (owner playtest 2026-11-21)', () => {
+    const door = { x: 228, y: 204 };
+    const worldPerPx = HOME_3D.cellWorld / CELL_PX;
+
+    it('every structure ships a model with a measured footprint', () => {
+        for (const def of HOUSES) {
+            const id = houseModelId(def.id);
+            expect(MODEL_REGISTRY[id as keyof typeof MODEL_REGISTRY]?.status, id).toBe('shipped');
+            expect(HOUSE_MODEL_HALF_EXTENTS[id], id).toBeDefined();
+            expect(withHouseModel(def).model, id).not.toBeNull();
+        }
+        // …and no measured row is for a model nothing stands.
+        for (const id of Object.keys(HOUSE_MODEL_HALF_EXTENTS)) {
+            expect(HOUSES.some(def => houseModelId(def.id) === id), id).toBe(true);
+        }
+    });
+
+    it('is one box, the model\'s width on its middle column, from the door line back by its depth', () => {
+        for (const def of HOUSES) {
+            const house = withHouseModel(def);
+            const model = house.model!;
+            const boxes = houseColliderBoxes(door, house);
+            expect(boxes, def.id).toEqual([{
+                x: houseModelCentreX(door, def) - model.halfW,
+                y: door.y - model.depth,
+                w: model.halfW * 2,
+                h: model.depth,
+            }]);
+            // The 3D view stands the model's front on that same line: its
+            // origin set back by half the depth the box is deep.
+            expect(houseModelSetbackWorld(houseModelId(def.id)) * 2, def.id).toBeCloseTo(model.depth * worldPerPx, 9);
+        }
+        // The plain house: 82 px wide on the door, 94 px deep (its file is 0.428 x 0.487 at 3 world units).
+        const plain = houseModelFootprintPx('house_house')!;
+        expect(plain.halfW * 2).toBeCloseTo(0.428 * 2 * 3 * 32, 6);
+        expect(plain.depth).toBeCloseTo(0.487 * 2 * 3 * 32, 6);
+        // The dome and the hut stand their art's middle, not the door, on the model's middle.
+        expect(houseModelCentreX(door, getHouse('dome')!)).toBe(door.x + 56 - 67);
+    });
+
+    it('stops the walker on the doorstep: no step into the doorway, the door point and the porch open', () => {
+        for (const def of HOUSES) {
+            const boxes = houseColliderBoxes(door, withHouseModel(def));
+            const hits = (at: MapPoint) => boxes.some(box => overlaps(bodyAt(at), box));
+            expect(hits(door), `${def.id}: the door point`).toBe(false);
+            expect(hits({ x: door.x, y: door.y + CELL_PX }), `${def.id}: the porch`).toBe(false);
+            // A single px into the doorway, the body is in the house.
+            expect(hits({ x: door.x, y: door.y - 1 }), `${def.id}: into the doorway`).toBe(true);
+            expect(hits({ x: door.x, y: door.y - CELL_PX / 2 }), `${def.id}: half a cell in`).toBe(true);
+        }
+    });
+
+    it('collides with the model the camp will stand: the owner\'s own structure first, then the one drawn', () => {
+        // A hero house whose sheets are not up yet is drawn as the plain house but stands its own model.
+        const hero = HOUSES.find(def => def.id.startsWith('h1s'))!;
+        expect(camp3dHouseModelId({ structure: 'house', intended: hero.id })).toBe(houseModelId(hero.id));
+        expect(camp3dHouseModelId({ structure: 'house' })).toBe('house_house');
+    });
+});
+
+describe('the house model fits the camp it stands on (owner 2026-11-21)', () => {
+    const scaleOf = (id: TerrainId, house: HouseDef) => {
+        const door = marker(id, 'house');
+        const fittedModel = campHouse(id, door, house).model!;
+        return fittedModel.halfW / withHouseModel(house).model!.halfW;
+    };
+
+    it('stands full size wherever the full model keeps every route open', () => {
+        for (const house of HOUSES) expect(scaleOf('forest', house), house.id).toBe(1);
+    });
+
+    it('stands smaller on a camp where full size would cut a route, never below the last rung, and keeps its box', () => {
+        const rungs = BALANCE.plotPropColliders.houseFitScales;
+        // The Garden's one path runs past the house; Spring's sign stands just behind it.
+        for (const id of ['garden', 'spring'] as const) {
+            const scales = HOUSES.map(house => scaleOf(id, house));
+            expect(Math.min(...scales), id).toBeLessThan(1);
+            for (const scale of scales) {
+                expect(scale).toBeGreaterThanOrEqual(rungs[rungs.length - 1]);
+                expect(rungs.some(rung => Math.abs(rung - scale) < 1e-9)).toBe(true);
+            }
+            for (const house of HOUSES) {
+                expect(plotPropColliders(campInput(id, house, [], 1)).house, `${id} ${house.id}`).not.toEqual([]);
+            }
+        }
+    });
+
+    it('is 1 for a structure with no model, and scaling scales the ground the walker meets', () => {
+        const tent = getHouse('tent')!;
+        expect(fitHouseModel({ ...campInput('garden', null, [], 1), house: tent })).toBe(1);
+        const model = withHouseModel(tent);
+        expect(scaleHouseModel(model, 0.5).model).toEqual({ halfW: model.model!.halfW / 2, depth: model.model!.depth / 2 });
+        expect(scaleHouseModel(model, 1)).toBe(model);
     });
 });
 
@@ -208,7 +321,7 @@ describe('the route guard', () => {
     it('keeps the house and every piece clear of the routes, in one pass', () => {
         // Two corners of a tier-1 yard, nowhere near the porch.
         const result = plotPropColliders(campInput(id, house, [crate(0, 4), crate(4, 4)], tier));
-        expect(result.house).toEqual(houseColliderBoxes(door, house));
+        expect(result.house).toEqual(houseColliderBoxes(door, campHouse(id, door, house)));
         expect(result.pieces.map(piece => piece.instanceId)).toEqual(['crate-0-4', 'crate-4-4']);
         expect(result.skipped).toEqual([]);
         expect(result.colliders).toEqual([
@@ -268,7 +381,7 @@ describe('the route guard', () => {
         // arrival point, so the house goes without one.
         const spawn = marker(id, 'spawn');
         const input = { ...campInput(id, house, [], tier), door: { x: spawn.x, y: spawn.y + 24 } };
-        expect(houseColliderBoxes(input.door, house).some(box => overlaps(bodyAt(spawn), box))).toBe(true);
+        expect(houseColliderBoxes(input.door, withHouseModel(house)).some(box => overlaps(bodyAt(spawn), box))).toBe(true);
         expect(plotPropColliders(input).house).toEqual([]);
     });
 });
@@ -311,7 +424,7 @@ describe.each(PLOT_PROP_COLLIDER_TERRAINS.map(id => [id] as const))(
             expect(placed.length).toBeGreaterThan(BALANCE.homeExteriorSlotsByTier[tier]);
 
             const result = plotPropColliders(campInput(id, house, placed, tier));
-            expect(result.house, 'the house keeps its box on the pilot camp').toEqual(houseColliderBoxes(door, house));
+            expect(result.house, 'the house keeps its box on the pilot camp').toEqual(houseColliderBoxes(door, campHouse(id, door, house)));
             // A wide camp keeps most of a full yard solid. A one-path camp
             // (the Garden: its yard IS the 72-88 px path) must yield most of it
             // to the route, yet still stands at least a full tier's worth.
@@ -343,7 +456,7 @@ describe.each(PLOT_PROP_COLLIDER_TERRAINS.map(id => [id] as const))(
         it('is a pilot terrain, and the house boxes are what the reach specs flood with', () => {
             expect(hasPlotPropColliders(id)).toBe(true);
             for (const house of HOUSES) {
-                for (const box of houseColliderBoxes(door, house)) expect(houseFootBoxes(door)).toContainEqual(box);
+                for (const box of houseColliderBoxes(door, campHouse(id, door, house))) expect(campSolidBoxes(id, door)).toContainEqual(box);
             }
         });
     },

@@ -14,7 +14,7 @@ import type { TerrainId } from '../terrain-registry';
  *
  * Picked against the camp's shipped collision (the `emit:map-obstacles`
  * fixture) by flooding from the arrival spawn, with every structure the deed
- * can build standing on the door (`houseFootBoxes`). A node is:
+ * can build standing on the door (`campSolidBoxes`). A node is:
  *
  *  - standable and walk-up-able from the spawn, for the default walker and
  *    for the roster's largest and smallest;

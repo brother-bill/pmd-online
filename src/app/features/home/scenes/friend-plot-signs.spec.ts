@@ -1,4 +1,5 @@
 import { Subject } from 'rxjs';
+import { houseModelSetbackWorld } from '../lib/house-model-footprint';
 import { PlotScene } from './plot.scene';
 import { FriendPlotSignDialogComponent } from '../ui/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import type { FriendPlotsRead } from '../services/friend-plots.service';
@@ -346,7 +347,8 @@ describe('friend-plot signs on the plot scene', () => {
             expect(call(scene, 'home3dYardFacts')).toEqual({
                 ground: null,
                 supports: [],
-                house: { structure: house.id, sheet: house.sheet, w: house.art.w, h: house.art.h, door: { x: 2 * CELL_PX + CELL_PX / 2, y: 2 * CELL_PX + CELL_PX / 2 } },
+                house: { structure: house.id, sheet: house.sheet, w: house.art.w, h: house.art.h, door: { x: 2 * CELL_PX + CELL_PX / 2, y: 2 * CELL_PX + CELL_PX / 2 },
+                    modelSetbacks: { [`house_${house.id}`]: houseModelSetbackWorld(`house_${house.id}`) } },
             });
             scene.friendPlots.lot.set({ slot: 0, room, sold: true, operation: 3 });
             expect(call(scene, 'home3dYardFacts')).toEqual({ ground: null, supports: [], house: null });

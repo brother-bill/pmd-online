@@ -613,7 +613,14 @@ export class Camp3dProps {
             // A structure with no picture still takes its model: the placeholder is then nothing at all.
             // A themed house asks its own model first (`camp3dHouseModelIds`); the facade is never seen meanwhile.
             this.swapIn(camp3dHouseModelIds(facts.house), houseMesh ?? new THREE.Object3D(), standing => {
-                standing.position.set(at.x, at.y, at.z);
+                // Its front on the door line and its body behind it, on the ground the
+                // plot's walker collides with (`houseColliderBoxes`, owner 2026-11-21):
+                // stood on its middle, half the house was in front of the doorway.
+                // On a tight camp it stands at the size that keeps every route open (`fitHouseModel`).
+                const id: unknown = standing.userData['model'];
+                const scale = facts.house?.modelScale ?? 1;
+                standing.scale.multiplyScalar(scale);
+                standing.position.set(at.x, at.y, at.z - (typeof id === 'string' ? (facts.house?.modelSetbacks?.[id] ?? 0) * scale : 0));
                 standing.name = 'camp-3d-house';
                 this.house = standing;
                 this.facade = null;
