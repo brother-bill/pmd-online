@@ -1,5 +1,6 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { GroundPoint, StageGround } from '../../../shared/lib/cutscene-stage/stage-ground';
+import { walkUpReach } from './district-map';
 
 /**
  * Click to walk on an outdoor map (owner 2026-11-20): "if the mouse isn't
@@ -43,6 +44,8 @@ export interface ClickWalkTarget {
     key: string;
     /** Where its `[E]` prompt measures from. */
     point: GroundPoint;
+    /** Its own walk-up reach, when nearer than the map's (`DistrictPromptTarget.reachPx`). */
+    reachPx?: number;
 }
 
 /**
@@ -115,7 +118,7 @@ export class ClickWalk implements WalkerSteer {
     steer(at: GroundPoint, maxStepPx: number, nowMs: number): GroundPoint | null {
         if (!this.goal) return null;
         const tuning = BALANCE.clickWalk;
-        if (this.target && dist(at, this.target.point) <= tuning.interactStopPx) return this.end('reached', at);
+        if (this.target && dist(at, this.target.point) <= interactStop(this.target)) return this.end('reached', at);
         // Corners and the end are each met within `arrivePx`; the step onto
         // one is shortened to land on it, so nothing overshoots into a wall.
         while (this.legs.length > 0 && dist(at, this.legs[0]) <= tuning.arrivePx) {
@@ -142,7 +145,7 @@ export class ClickWalk implements WalkerSteer {
     /** At the end of the legs: a ground spot is arrived at; a target is in reach or it is not. */
     private finish(at: GroundPoint): ClickWalkEnd {
         if (!this.target) return 'arrived';
-        return dist(at, this.target.point) <= BALANCE.walkUpPromptRadiusPx ? 'reached' : 'short';
+        return dist(at, this.target.point) <= walkUpReach(this.target, BALANCE.walkUpPromptRadiusPx) ? 'reached' : 'short';
     }
 
     private end(end: ClickWalkEnd, at: GroundPoint): null {
@@ -161,6 +164,17 @@ export class ClickWalk implements WalkerSteer {
         this.best = Infinity;
         this.bestAt = Number.NaN;
     }
+}
+
+/**
+ * How near a target the walk stops: `BALANCE.clickWalk.interactStopPx`, or
+ * a few px inside a target's own smaller reach (the square's bulletin
+ * board's), so the walk ends where the prompt offers it.
+ */
+export function interactStop(target: Pick<ClickWalkTarget, 'reachPx'>): number {
+    const { interactStopPx, reachMarginPx } = BALANCE.clickWalk;
+    const reach = walkUpReach(target, BALANCE.walkUpPromptRadiusPx);
+    return Math.min(interactStopPx, Math.max(0, reach - reachMarginPx));
 }
 
 function dist(a: GroundPoint, b: GroundPoint): number {

@@ -218,10 +218,19 @@ export const SQUARE_V5_SPILLS: readonly SquareV5Spill[] = [
  * (472.5, 208) and (534.5, 208)) stop 54 px out, short of the mouth where
  * the daily visitor stands (504, 268) by some 14 px either side; at 80 the
  * mouth is in both pools.
+ *
+ * The Dungeon Gate's two posts (owner playtest 2026-11-22: the east exit
+ * wants "some indicator like a light" saying Set Out Exploring is that way)
+ * are the same case. Their lights hang at (929.5, 254) and (929.5, 361),
+ * 50 and 57 px from the middle of the gate's touch strip (932, 304), so at
+ * the contract's 54 the mouth the chevrons are drawn on sat dark between
+ * two lit lamps; at 80 it is in both pools.
  */
 export const SQUARE_V5_LAMP_REACH: readonly { readonly id: string; readonly light: MapPoint; readonly radius: number }[] = [
     { id: 'n-plaza-w', light: { x: 472.5, y: 208 }, radius: 80 },
     { id: 'n-plaza-e', light: { x: 534.5, y: 208 }, radius: 80 },
+    { id: 'gate-n', light: { x: 929.5, y: 254 }, radius: 80 },
+    { id: 'gate-s', light: { x: 929.5, y: 361 }, radius: 80 },
 ];
 
 /** A lamp's radius in the map: the contract's, or `SQUARE_V5_LAMP_REACH`'s while that row holds. */

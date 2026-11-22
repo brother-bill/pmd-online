@@ -342,8 +342,12 @@ export function exitRectsFrom(layer?: TiledObjectLayerLike | null): Map<string, 
  * outdoor map (hub `updateStationPrompt` / plot `updatePrompt`). Plain
  * `Math.hypot` rather than `Phaser.Math.Distance.Between` so the rule can be
  * unit-tested without booting Phaser; the two are the same function.
+ *
+ * An item may carry a `reachPx` of its own, smaller than `radius`: it is
+ * offered only that close (`walkUpReach`). The square's bulletin board does
+ * (owner playtest 2026-11-22: its prompt reached the gate at the east edge).
  */
-export function nearestWithin<T extends MapPoint>(
+export function nearestWithin<T extends MapPoint & { readonly reachPx?: number }>(
     x: number,
     y: number,
     radius: number,
@@ -353,12 +357,22 @@ export function nearestWithin<T extends MapPoint>(
     let nearestDist = radius;
     for (const item of items) {
         const dist = Math.hypot(item.x - x, item.y - y);
+        if (dist >= walkUpReach(item, radius)) continue;
         if (dist < nearestDist) {
             nearest = item;
             nearestDist = dist;
         }
     }
     return nearest;
+}
+
+/**
+ * How near a walk-up target offers itself: its own `reachPx` where it has
+ * one, never more than `radius` (the map's, `BALANCE.walkUpPromptRadiusPx`).
+ */
+export function walkUpReach(item: { readonly reachPx?: number }, radius: number): number {
+    const own = item.reachPx;
+    return own !== undefined && Number.isFinite(own) && own > 0 ? Math.min(own, radius) : radius;
 }
 
 /**
