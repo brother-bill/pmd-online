@@ -361,6 +361,26 @@ export interface Camp3dPropsCounts {
     readonly modelMeshes: number;
 }
 
+/** One owner yard piece as the camp stands it now (`Camp3dProps.ownerYardStanding`). */
+export interface Camp3dStandingPiece {
+    readonly instanceId: string;
+    /** Its cell on the yard grid, as saved. */
+    readonly x: number;
+    readonly y: number;
+    /** The camp-world spot it was stood on (`camp3dYardPieces`' x and z), world units. */
+    readonly world: { readonly x: number; readonly z: number };
+}
+
+/** The owner's yard as the camp stands it, for the probe (#4606). */
+export interface Camp3dYardStanding {
+    /** The yard grid's size, cells. */
+    readonly w: number;
+    readonly h: number;
+    /** Its top-left on the plot, plot px. */
+    readonly origin: PlotPoint;
+    readonly pieces: readonly Camp3dStandingPiece[];
+}
+
 /**
  * A friend-plot slot's sign: its post, in the group only while the 2D camp
  * stands it, holding the sign's model once that is in (its card until then,
@@ -934,6 +954,25 @@ export class Camp3dProps {
     /** Turn every card and the sign to the view plane, at the camera's yaw (the room's `faceView`). */
     faceView(yaw: number): void {
         for (const mesh of this.cards) mesh.rotation.y = yaw;
+    }
+
+    /**
+     * The owner's yard as these props stand it, for the probe (#4606): its
+     * size, its grid's top-left on the plot, and each owner piece standing
+     * now with its saved cell and the camp-world spot it was stood on. A
+     * yard that grows round its pieces moves every cell and the origin, and
+     * no spot. The camp's dressing is left out, and so is a rebuild still
+     * waiting on its model (the piece it replaces is the one standing).
+     * Null with no yard. Kept small: it ships in the camp's capped chunk.
+     */
+    ownerYardStanding(): Camp3dYardStanding | null {
+        const yard = this.ownerYard;
+        if (!yard || this.disposed) return null;
+        const pieces = yard.placed.flatMap(({ instanceId, x, y }) => {
+            const piece = this.stands.get(instanceId)?.entry.piece;
+            return piece ? [{ instanceId, x, y, world: { x: piece.x, z: piece.z } }] : [];
+        });
+        return { w: yard.w, h: yard.h, origin: this.yardOrigin, pieces };
     }
 
     /** The owner's yard as these props stand it (the camp's dressing left out), and its grid's top-left on the plot. */

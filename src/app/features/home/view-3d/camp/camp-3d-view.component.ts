@@ -1247,6 +1247,12 @@ export class Camp3dViewComponent implements OnInit {
                 dist: this.scene?.stageCamera.goal.dist ?? null,
                 prompt: this.promptChip()?.text ?? null,
                 counts: this.scene?.counts() ?? null,
+                /**
+                 * The owner's yard as the camp stands it (`Camp3dScene.yardStanding`):
+                 * its size, grid origin and each owner piece's cell and world spot,
+                 * so a spec can hold a grown yard's pieces to where they stood (#4606).
+                 */
+                yard: this.scene?.yardStanding() ?? null,
                 /** The road sign's foot, lifted half a cell, in CSS px on the canvas; null off screen or with no sign. */
                 signOnCanvas: this.signOnCanvas(),
                 /** True in editor mode (doc 77 §2.2): the docked editor's yard over the camp. */

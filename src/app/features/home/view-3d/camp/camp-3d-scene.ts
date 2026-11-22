@@ -52,7 +52,7 @@ import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
 import { cardRimUniforms, foliageUniforms } from './camp-3d-materials';
 import type { CampPost } from './camp-3d-post';
 import { camp3dLotSigns } from './camp-3d-lot-signs';
-import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
+import { Camp3dProps, type Camp3dPropsCounts, type Camp3dYardStanding } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
 import { Camp3dLights } from './camp-3d-lights';
@@ -646,6 +646,11 @@ export class Camp3dScene {
     setReducedMotion(on: boolean): void {
         this.reducedMotion = on;
         this.stageCamera.setReducedMotion(on);
+    }
+
+    /** The owner's yard as the camp stands it now (`Camp3dProps.ownerYardStanding`): for the probe. */
+    yardStanding(): Camp3dYardStanding | null {
+        return this.props.ownerYardStanding();
     }
 
     /** The ring's rock, the dig outline and the watering, as drawn now. */
