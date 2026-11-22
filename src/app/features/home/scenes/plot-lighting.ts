@@ -1,11 +1,7 @@
 import { HERO_HOUSE_CODES } from '../../../shared/config/home/house-registry';
 import type { HeroHouseId, HouseDef, HouseId, StarterTentId } from '../../../shared/config/home/house-registry';
 import { STARTER_HOME_THEMES } from '../../../shared/config/home/starter-home.config';
-import { isHomeZone } from '../../../shared/config/terrain-registry';
-import type { HomeZoneId, TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
-import { HOME_ZONE_ROWS } from '../../../shared/config/home-zone-rows';
-import type { HomeZoneRow } from '../../../shared/config/home-zone-rows';
-import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry';
+import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
 import { houseNightFrame } from '../lib/house-visual';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import type { LightingProfile, LightingSprite, LightingTarget, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
@@ -19,24 +15,11 @@ interface TerrainLighting extends LightingProfile {
     readonly aboveOpenings?: readonly WindowSeed[];
 }
 
-/** A home zone is sized to its map's native px and lights nothing of its own:
- * the painting is a landscape, and the house is drawn separately. Derived
- * from the zone's row, so a batch registering a home adds nothing here.
- */
-function homeZoneLighting(row: HomeZoneRow): TerrainLighting {
-    return { width: row.width, height: row.height, openings: [], pools: [], buildingShadows: [] };
-}
-
 /** Inspected against the CDN paintings, 2026-10-03. These are landscapes,
  * not the separately drawn house. Even the cave mouth is not a lit doorway.
- * All seven camps use the shared local-clock cycle, including cavestop; the
- * home zones (one row each in `home-zones/`) light nothing of their own
- * either.
+ * All seven camps use the shared local-clock cycle, including cavestop.
  */
 export const PLOT_LIGHTING: Readonly<Record<TerrainId, TerrainLighting>> = {
-    ...(Object.fromEntries(
-        HOME_ZONE_ROWS.map(row => [row.id, homeZoneLighting(row)]),
-    ) as Record<HomeZoneId, TerrainLighting>),
     forest: { width: 504, height: 552, openings: [], pools: [], buildingShadows: [] }, // Trees and clearing.
     cliff: { width: 792, height: 528, openings: [], pools: [], buildingShadows: [] }, // Fences and escarpment.
     cavestop: { width: 456, height: 456, openings: [], pools: [], buildingShadows: [] }, // Rock and grass.
@@ -46,18 +29,9 @@ export const PLOT_LIGHTING: Readonly<Record<TerrainId, TerrainLighting>> = {
     garden: { width: 408, height: 672, openings: [], pools: [], buildingShadows: [] }, // Flowers, stump and light shaft.
 };
 
-/** Preserve loader identity and let the shared district own native home ambience. */
+/** The camp's descriptor with its lighting, keeping the loader's identity. */
 export function litPlotDescriptor(terrain: TerrainDef): DistrictDescriptor {
-    const zone = isHomeZone(terrain.id) ? ZONE_REGISTRY.find(row => row.slug === terrain.id) : undefined;
-    return {
-        ...terrain.descriptor,
-        lighting: PLOT_LIGHTING[terrain.id],
-        ...(zone ? { ambience: {
-            slug: zone.slug,
-            sidecarUrl: `zone-ambience/${zone.slug}.json`,
-            biome: zone,
-        } } : {}),
-    };
+    return { ...terrain.descriptor, lighting: PLOT_LIGHTING[terrain.id] };
 }
 
 interface StructureLighting {

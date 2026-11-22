@@ -47,7 +47,7 @@ describe('CAMP_PICKUPS', () => {
         expect(campPickupsFor('forest').length).toBeGreaterThan(0);
         const known = new Set<string>(TERRAINS.map(terrain => terrain.id));
         expect(Object.keys(CAMP_PICKUPS).filter(id => !known.has(id))).toEqual([]);
-        expect(campPickupsFor('sacred-field')).toEqual([]);
+        expect(campPickupsFor('sacred-field' as TerrainId)).toEqual([]);
     });
 
     it.each(AUTHORED)('%s: ids unique, a real material, a whole positive quantity', (id, _terrain, nodes) => {

@@ -6,10 +6,10 @@ import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { sheetFrameName } from '../../../shared/lib/rendering/sheet-manifest';
 import type { SheetEntry } from '../../../shared/lib/rendering/sheet-manifest';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
-import { CAMPS, HOME_ZONE_IDS, TERRAINS, isHomeZone, nearestCamp, terrainFor } from '../../../shared/config/terrain-registry';
+import { CAMPS, TERRAINS, nearestCamp, terrainFor } from '../../../shared/config/terrain-registry';
+import { FRIEND_AREA_SLUGS } from '../../../shared/lib/camp-housing/camps.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry';
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { canvasFixture, LightingSpriteFixture, sceneFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
@@ -91,7 +91,7 @@ function deferred() {
 }
 
 describe('plot lighting profiles', () => {
-    it('covers exactly the playable terrains, with bounds and paths matching their maps', () => {
+    it('covers exactly the seven base camps, with bounds and paths matching their maps', () => {
         expect(Object.keys(PLOT_LIGHTING).sort()).toEqual(TERRAINS.map(t => t.id).sort());
         for (const terrain of TERRAINS) {
             const map = readDistrictMap(terrainMapJson(terrain.id));
@@ -102,8 +102,8 @@ describe('plot lighting profiles', () => {
             expect(profile.buildingShadows).toEqual([]);
             expect(profile.alwaysDaytime).not.toBe(true);
             const descriptor = litPlotDescriptor(terrain);
-            expect(descriptor.mapJson).toBe(`maps/${isHomeZone(terrain.id) ? 'zone-' : ''}${terrain.id}.json`);
-            expect(descriptor.image).toBe(`feature/${isHomeZone(terrain.id) ? 'zone' : 'district'}/${terrain.id}.png`);
+            expect(descriptor.mapJson).toBe(`maps/${terrain.id}.json`);
+            expect(descriptor.image).toBe(`feature/district/${terrain.id}.png`);
             expect(descriptor.imageAbove).toBe(map.aboveImage);
             expect(descriptor.lighting).toBe(profile);
         }
@@ -111,18 +111,10 @@ describe('plot lighting profiles', () => {
         expect(PLOT_LIGHTING.snow.aboveOpenings).toEqual([]);
     });
 
-    it('connects native home descriptors to the shared ambience mount without changing legacy camps', () => {
+    it('keeps each camp descriptor\'s loader identity and ambience', () => {
         for (const terrain of TERRAINS) {
             const descriptor = litPlotDescriptor(terrain);
-            if (isHomeZone(terrain.id)) {
-                expect(descriptor.ambience, `${terrain.id} must request its home water sidecar`).toEqual({
-                    slug: terrain.id,
-                    sidecarUrl: `zone-ambience/${terrain.id}.json`,
-                    biome: ZONE_REGISTRY.find(zone => zone.slug === terrain.id),
-                });
-            } else {
-                expect(descriptor.ambience).toBe(terrain.descriptor.ambience);
-            }
+            expect(descriptor.ambience).toBe(terrain.descriptor.ambience);
             expect(descriptor.cacheKey).toBe(terrain.descriptor.cacheKey);
             expect(descriptor.mapJson).toBe(terrain.descriptor.mapJson);
             expect(descriptor.lighting).toBe(PLOT_LIGHTING[terrain.id]);
@@ -145,10 +137,11 @@ describe('plot lighting profiles', () => {
             keys.add(districtCacheKey(descriptor));
         }
         expect(keys.size).toBe(CAMPS.length);
-        // A host whose save still says a home zone stands on the camp nearest
-        // it (owner 2026-11-05), with that camp's lighting and loader key.
-        for (const id of HOME_ZONE_IDS) {
-            visiting = { terrain: id };
+        // A host whose save still names a friend area as its ground stands on
+        // the camp nearest it (owner 2026-11-05), with that camp's lighting
+        // and loader key.
+        for (const id of FRIEND_AREA_SLUGS) {
+            visiting = { terrain: id as TerrainId };
             const descriptor = await methods.resolveDescriptor.call(subject);
             const camp = terrainFor(nearestCamp(id));
             expect(descriptor.lighting).toBe(PLOT_LIGHTING[camp.id]);
@@ -158,11 +151,11 @@ describe('plot lighting profiles', () => {
         expect((await methods.resolveDescriptor.call(subject)).lighting).toBe(PLOT_LIGHTING.forest);
     });
 
-    it('restarts a visitor onto the host home zone exactly once', () => {
+    it('restarts a visitor onto the host camp exactly once', () => {
         const restart = vi.fn();
         const subject = {
             ...WALK_HELPERS,
-            terrain: terrainFor('forest'), viewTerrain: () => terrainFor('safari'),
+            terrain: terrainFor('forest'), viewTerrain: () => terrainFor('canyon'),
             restaging: false, visitBusy: false, arrivedFrom: 'hub',
             destroyGhosts: vi.fn(), restartVisit: restart, stageRetired: () => false,
             camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
@@ -236,16 +229,15 @@ describe('plot lighting profiles', () => {
     });
 });
 
-describe('a native home-zone plot after dark', () => {
-    // The browser proves the grade once, on a real canvas, on the camps
-    // (`base-camp-grounds.spec.ts`). It does not vary by terrain, and the home
-    // zones are no longer base grounds (the map preview still stands a plot on
-    // them), so every zone is proved here: its own descriptor, its painting
-    // mounted the way `DistrictScene` mounts it, and midnight against noon.
+describe('a base camp after dark', () => {
+    // The browser proves the grade once, on a real canvas, on one camp
+    // (`base-camp-grounds.spec.ts`). It does not vary by terrain, so every
+    // camp is proved here: its own descriptor, its painting mounted the way
+    // `DistrictScene` mounts it, and midnight against noon.
     const luma = (tint: number): number => BALANCE.lighting.grade.luma.reduce(
         (sum, weight, channel) => sum + ((tint >> (16 - 8 * channel)) & 0xff) * weight, 0);
 
-    it.each(HOME_ZONE_IDS.map(id => [id] as const))('%s: the mounted painting darkens at midnight', async id => {
+    it.each(CAMPS.map(camp => [camp.id] as const))('%s: the mounted painting darkens at midnight', async id => {
         const { scene, lighting, events, draws, setHour } = setup(id);
         const profile = PLOT_LIGHTING[id];
         const below = new LightingSpriteFixture(textureFixture(`plot-${id}-below`, profile.width, profile.height));

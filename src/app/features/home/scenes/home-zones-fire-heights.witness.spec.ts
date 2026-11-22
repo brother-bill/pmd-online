@@ -1,19 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
-import { zoneMapJson, zoneObstacles } from '../../../../testing/home-zone-maps';
+import { zoneObstacles } from '../../../../testing/home-zone-maps';
 import { mapReach } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
-import { FIRE_HEIGHTS } from '../../../shared/config/home-zone-rows/fire-heights';
-import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 
 /**
- * The painted hazards of the volcano and high-ground homes (#2613), held
- * solid (`docs/handoffs/home-zones-fire-heights.md`).
- *
- * `home-map-acceptance.spec.ts` asks every home the same questions; what it
- * cannot know is what a painting shows. So each offered map names here the
+ * The painted hazards of the volcano and high-ground friend areas (#2613),
+ * held solid (`docs/handoffs/home-zones-fire-heights.md`). Authored in
+ * 2026-10 for a base to stand on; since 2026-11-05 Friend Areas only (doc
+ * 65), walked by the zone scene. Each map names here the
  * places a walker must never stand — lava, a vent, a cliff edge, a boulder,
  * a standing stone — and a few it must, so a re-cut collision layer that
  * opens a hazard, or seals the ground it was cut around, fails by name.
@@ -81,19 +78,10 @@ function inCollider(slug: string, at: MapPoint): boolean {
         : Math.hypot(at.x - collider.cx, at.y - collider.cy) < collider.r);
 }
 
-describe('fire-heights homes keep their painted hazards solid (#2613)', () => {
-    it('witnesses exactly the offered homes', () => {
-        expect(Object.keys(WITNESSES).sort()).toEqual(FIRE_HEIGHTS.offered.map(row => row.id as string).sort());
-    });
-
-    describe.each(FIRE_HEIGHTS.offered.map(row => [row.id, row] as const))('%s', (slug, row) => {
+describe('fire-heights friend areas keep their painted hazards solid (#2613)', () => {
+    describe.each(Object.keys(WITNESSES))('%s', slug => {
         const witnesses = WITNESSES[slug];
-        const spawn = row.spawn;
-
-        it('has no pond: lava is not water', () => {
-            expect(row.water).toBe(false);
-            expect(readDistrictMap(zoneMapJson(slug)).anchors.has('pond')).toBe(false);
-        });
+        const spawn = zoneObstacles(slug).stations!.find(station => station.name === 'spawn')!;
 
         it.each(witnesses.solid.map(witness => [witness.what, witness.at] as const))('%s is inside the collision', (_what, at) => {
             expect(inCollider(slug, at)).toBe(true);

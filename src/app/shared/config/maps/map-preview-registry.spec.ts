@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { Scenes } from '../../enums/scenes';
 import { BOSS_ARENAS } from './boss-arenas.config';
 import {
+    FRIEND_AREA_MAP_SLUGS,
     MAP_PREVIEW_ENTRIES,
     MAP_PREVIEW_GROUPS,
+    MAP_PREVIEW_GROUP_LABEL_KEYS,
     MAP_PREVIEW_STEP_GROUPS,
-    WALKABLE_NON_HOME_ZONES,
     filterMapPreviewEntries,
     mapPreviewEntry,
     mapPreviewPosition,
@@ -14,14 +15,18 @@ import {
     mapPreviewStep,
     previewableInGroup,
 } from './map-preview-registry';
-import { CAMPS, HOME_ZONE_IDS } from '../terrain-registry';
+import { CAMPS } from '../terrain-registry';
 import { ZONE_REGISTRY } from '../zones/zone-registry';
+import { FRIEND_AREA_SLUGS } from '../../lib/camp-housing/camps.config';
+import { mapsOfKind } from './map-kinds';
+import EN from '../../../../../public/i18n/en.json';
 
 /**
  * The developer map browser's inventory (owner, 2026-10-22). These are the
- * table checks: every map kind is listed once, every camp and home zone is
- * a camp row, every arena painting a boss row, and every walkable zone map
- * in `public/maps` reachable from some row — so a new map from the asset
+ * table checks: every map kind is listed once, the seven base camps are
+ * the camp rows and nothing else is, every Friend Area is a friend row,
+ * every arena painting a boss row, and every walkable zone map in
+ * `public/maps` reachable from some row — so a new map from the asset
  * pipeline cannot slip in unlisted.
  */
 describe('map preview registry', () => {
@@ -44,11 +49,34 @@ describe('map preview registry', () => {
         ]);
     });
 
-    it('previews every camp and every native home zone on the plot', () => {
-        const camps = MAP_PREVIEW_ENTRIES.filter(entry => entry.target?.kind === 'camp')
-            .map(entry => (entry.target as { terrain: string }).terrain);
-        expect(camps).toEqual([...CAMPS.map(camp => camp.id), ...HOME_ZONE_IDS]);
-        expect(HOME_ZONE_IDS.length).toBeGreaterThanOrEqual(20);
+    it('lists exactly the seven base camps as base camps, each previewed on the plot', () => {
+        const camps = MAP_PREVIEW_ENTRIES.filter(entry => entry.group === 'camps');
+        expect(camps.map(entry => entry.id)).toEqual(CAMPS.map(camp => `camps:${camp.id}`));
+        expect(camps).toHaveLength(7);
+        expect(camps.map(entry => entry.target)).toEqual(CAMPS.map(camp => ({ kind: 'base-camp', terrain: camp.id })));
+        expect(mapsOfKind('base-camp')).toEqual(CAMPS.map(camp => camp.id));
+    });
+
+    it('stands the plot, and so a house, on a base camp only (owner playtest 2026-11-21)', () => {
+        // "it has a home appearing on these many maps": a Friend Area is
+        // where a recruit lives, so nothing previews one on the plot.
+        const onPlot = MAP_PREVIEW_ENTRIES.filter(entry => entry.target && mapPreviewRoute(entry.target).scene === Scenes.Plot
+            && entry.target.kind !== 'scene');
+        expect(onPlot.every(entry => entry.group === 'camps')).toBe(true);
+        expect(onPlot).toHaveLength(7);
+        expect(MAP_PREVIEW_ENTRIES.some(entry => /native home/i.test(entry.name))).toBe(false);
+    });
+
+    it('lists every Friend Area as a friend row, in the zone scene', () => {
+        const friends = MAP_PREVIEW_ENTRIES.filter(entry => entry.group === 'friend');
+        expect(friends.map(entry => entry.id)).toEqual(FRIEND_AREA_MAP_SLUGS.map(slug => `friend:${slug}`));
+        expect([...FRIEND_AREA_MAP_SLUGS]).toEqual([...FRIEND_AREA_SLUGS]);
+        expect(friends).toHaveLength(57);
+        for (const entry of friends) {
+            expect(entry.target?.kind, entry.id).toBe('friend-area');
+            expect(mapPreviewRoute(entry.target!).scene, entry.id).toBe(Scenes.Zone);
+        }
+        expect(MAP_PREVIEW_ENTRIES.filter(entry => entry.group !== 'friend').some(entry => entry.target?.kind === 'friend-area')).toBe(false);
     });
 
     it('reaches every walkable zone map in public/maps', () => {
@@ -60,16 +88,20 @@ describe('map preview registry', () => {
             .filter(file => /^zone-.*\.json$/.test(file))
             .map(file => file.slice('zone-'.length, -'.json'.length))
             .sort();
-        const listed = [...HOME_ZONE_IDS, ...WALKABLE_NON_HOME_ZONES].sort();
-        expect(listed).toEqual(onDisk);
-        for (const slug of WALKABLE_NON_HOME_ZONES) {
-            expect(MAP_PREVIEW_ENTRIES.some(entry => entry.target?.kind === 'zone' && entry.target.slug === slug)).toBe(true);
-        }
+        expect([...FRIEND_AREA_MAP_SLUGS].sort()).toEqual(onDisk);
     });
 
-    it('lists the walkable Friend Areas as a group of their own', () => {
-        expect(previewableInGroup('friend').map(entry => entry.id)).toEqual(WALKABLE_NON_HOME_ZONES.map(slug => `friend:${slug}`));
-        expect(MAP_PREVIEW_ENTRIES.filter(entry => entry.group === 'other').some(entry => entry.target?.kind === 'zone')).toBe(false);
+    it('labels each group from en.json: Base camps and Friend areas, by those names', () => {
+        const label = (key: string): unknown => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], EN);
+        for (const group of MAP_PREVIEW_GROUPS) expect(typeof label(MAP_PREVIEW_GROUP_LABEL_KEYS[group]), group).toBe('string');
+        expect(label(MAP_PREVIEW_GROUP_LABEL_KEYS.camps)).toBe('Base camps');
+        expect(label(MAP_PREVIEW_GROUP_LABEL_KEYS.friend)).toBe('Friend areas');
+    });
+
+    it('files the alternate Seafloor Cave painting and peak under Other, not as a camp or a Friend Area', () => {
+        expect(mapPreviewEntry('other:seafloor-cave-glowing')?.note).toContain('Seafloor Cave');
+        expect(mapPreviewEntry('other:peak')?.target).toBeNull();
+        expect(mapPreviewEntry('camps:peak')).toBeUndefined();
     });
 
     it('has a boss row for every arena painting, previewed as a backdrop only', () => {
@@ -112,8 +144,8 @@ describe('map preview registry', () => {
     });
 
     it('routes each kind to its scene', () => {
-        expect(mapPreviewRoute({ kind: 'camp', terrain: 'snow' })).toEqual({ scene: Scenes.Plot, data: {}, terrain: 'snow' });
-        expect(mapPreviewRoute({ kind: 'zone', slug: 'waterfall-lake' }))
+        expect(mapPreviewRoute({ kind: 'base-camp', terrain: 'snow' })).toEqual({ scene: Scenes.Plot, data: {}, terrain: 'snow' });
+        expect(mapPreviewRoute({ kind: 'friend-area', slug: 'waterfall-lake' }))
             .toEqual({ scene: Scenes.Zone, data: { slug: 'waterfall-lake' }, terrain: null });
         expect(mapPreviewRoute({ kind: 'backdrop', image: 'feature/zone/mt-thunder.png' }))
             .toEqual({ scene: Scenes.MapPreview, data: { image: 'feature/zone/mt-thunder.png' }, terrain: null });
@@ -126,9 +158,9 @@ describe('map preview registry', () => {
 
         it('counts only previewable rows, in list order', () => {
             expect(camps.every(entry => entry.group === 'camps' && entry.target)).toBe(true);
-            expect(camps.map(entry => entry.id)).not.toContain('camps:peak');
+            expect(camps).toHaveLength(7);
             expect(mapPreviewPosition(camps[6].id)).toEqual({ group: 'camps', index: 6, count: camps.length });
-            expect(mapPreviewPosition('camps:peak')).toBeNull();
+            expect(mapPreviewPosition('other:peak')).toBeNull();
             expect(mapPreviewPosition('nope')).toBeNull();
         });
 
@@ -137,7 +169,7 @@ describe('map preview registry', () => {
             expect(mapPreviewStep(camps[1].id, -1)?.id).toBe(camps[0].id);
             expect(mapPreviewStep(camps[0].id, -1)?.id).toBe(camps[camps.length - 1].id);
             expect(mapPreviewStep(camps[camps.length - 1].id, 1)?.id).toBe(camps[0].id);
-            expect(mapPreviewStep('camps:peak', 1)).toBeNull();
+            expect(mapPreviewStep('other:peak', 1)).toBeNull();
         });
 
         it('offers every group with a previewable row as a category, and no other', () => {

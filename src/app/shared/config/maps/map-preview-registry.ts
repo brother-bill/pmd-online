@@ -1,8 +1,9 @@
 import { Scenes } from '../../enums/scenes';
 import { BOSS_ARENAS } from './boss-arenas.config';
-import { CAMPS, HOME_ZONES } from '../terrain-registry';
-import type { TerrainId } from '../terrain-registry';
+import { CAMPS } from '../terrain-registry';
+import type { BaseTerrainId } from '../terrain-registry';
 import { ZONE_REGISTRY } from '../zones/zone-registry';
+import { friendAreaOfMap, mapsOfKind } from './map-kinds';
 
 /**
  * Every non-dungeon map the game can show, for the developer map browser
@@ -14,20 +15,28 @@ import { ZONE_REGISTRY } from '../zones/zone-registry';
  * PREVIEW reaches it (`target`). A row with no target is listed anyway, with
  * the reason it cannot be previewed safely, so the browser is also the
  * inventory. Pure data: the scene work is `MapPreviewService`'s.
+ *
+ * Base camps and Friend Areas are the two kinds `map-kinds.ts` names, and
+ * their groups list exactly its rows (owner playtest 2026-11-21: "i thought
+ * we only did 7 maps for base camps … and the rest belong to friend areas").
+ * A base camp is previewed ON the plot, house and all, because a player lives
+ * there; a Friend Area in the zone scene, with no house, because a player
+ * never does. Every other group is a slice of the `other` kind.
  */
 
 export const MAP_PREVIEW_GROUPS = ['town', 'camps', 'friend', 'interiors', 'cutscene', 'boss', 'quest', 'other'] as const;
 export type MapPreviewGroup = (typeof MAP_PREVIEW_GROUPS)[number];
 
-export const MAP_PREVIEW_GROUP_LABELS: Readonly<Record<MapPreviewGroup, string>> = {
-    town: 'Town',
-    camps: 'Base camps',
-    friend: 'Friend Areas',
-    interiors: 'Interiors',
-    cutscene: 'Cutscene',
-    boss: 'Boss arenas',
-    quest: 'Quest',
-    other: 'Other',
+/** Each group's label, as an en.json key (`devTools.mapBrowser.group.*`). */
+export const MAP_PREVIEW_GROUP_LABEL_KEYS: Readonly<Record<MapPreviewGroup, string>> = {
+    town: 'devTools.mapBrowser.group.town',
+    camps: 'devTools.mapBrowser.group.camps',
+    friend: 'devTools.mapBrowser.group.friend',
+    interiors: 'devTools.mapBrowser.group.interiors',
+    cutscene: 'devTools.mapBrowser.group.cutscene',
+    boss: 'devTools.mapBrowser.group.boss',
+    quest: 'devTools.mapBrowser.group.quest',
+    other: 'devTools.mapBrowser.group.other',
 };
 
 /** The scenes a preview may stand in through their own entry (`transitionTo`). */
@@ -46,10 +55,10 @@ export type MapPreviewSceneKey =
 export type MapPreviewTarget =
     /** A town scene, entered the way its door enters it. */
     | { kind: 'scene'; scene: MapPreviewSceneKey; data?: Readonly<Record<string, unknown>> }
-    /** The plot, standing on this ground for the preview only. */
-    | { kind: 'camp'; terrain: TerrainId }
-    /** A registry zone with a walkable map (`ZoneScene`). */
-    | { kind: 'zone'; slug: string }
+    /** The plot on this base camp, for the preview only: house, yard and all. */
+    | { kind: 'base-camp'; terrain: BaseTerrainId }
+    /** A Friend Area's walkable map (`ZoneScene`): no house, no yard. */
+    | { kind: 'friend-area'; slug: string }
     /** A painting with no walkable map: free camera, nothing else (`BackdropPreviewScene`). */
     | { kind: 'backdrop'; image: string };
 
@@ -66,17 +75,8 @@ export interface MapPreviewEntry {
     readonly note?: string;
 }
 
-/**
- * Zones with a walkable `maps/zone-<slug>.json` that are not offered homes.
- * The home zones are camps here (they are previewed ON the plot, where a
- * player meets them); `map-preview-registry.spec.ts` checks this list
- * against `public/maps` so a new zone map cannot go unlisted. Every one is a
- * Friend Area (doc 65): bought at Sudowoodo's Wares, walked into from the
- * plot's sign.
- */
-export const WALKABLE_NON_HOME_ZONES: readonly string[] = [
-    'waterfall-lake', 'tadpole-pond', 'volcanic-pit', 'mystic-lake', 'rainbow-peak', 'stratos-lookout',
-];
+/** The Friend Areas with a walkable map, by slug, in Rescue Team order (`map-kinds.ts`). */
+export const FRIEND_AREA_MAP_SLUGS: readonly string[] = mapsOfKind('friend-area').map(file => friendAreaOfMap(file)!);
 
 /** Which boss each arena dungeon ends on (`BOSS_ENCOUNTERS`), for the row's name. */
 const ARENA_BOSSES: Readonly<Record<string, string>> = {
@@ -118,24 +118,17 @@ const TOWN: readonly MapPreviewEntry[] = [
         target: null, note: 'A full-view 3D overlay over the Landing, not a scene: preview the Landing and use the pond.' },
 ];
 
-const CAMP_ROWS: readonly MapPreviewEntry[] = [
-    ...CAMPS.map(camp => ({
+/** The seven base camps, in picker order: the only maps a house stands on. */
+const CAMP_ROWS: readonly MapPreviewEntry[] = mapsOfKind('base-camp').map(file => {
+    const camp = CAMPS.find(row => row.id === file)!;
+    return {
         id: `camps:${camp.id}`,
-        name: `${title(camp.id)} camp`,
+        name: `${title(camp.id)} base camp`,
         group: 'camps' as const,
         reached: 'Square → west road, after picking this ground',
-        target: { kind: 'camp' as const, terrain: camp.id },
-    })),
-    ...HOME_ZONES.map(zone => ({
-        id: `camps:${zone.id}`,
-        name: `${zoneName(zone.id)} (native home)`,
-        group: 'camps' as const,
-        reached: 'Square → west road, after picking this ground',
-        target: { kind: 'camp' as const, terrain: zone.id },
-    })),
-    { id: 'camps:peak', name: 'Peak camp', group: 'camps', reached: 'Not offered',
-        target: null, note: 'maps/peak.json has no collision layer, so it is not a camp a walker can stand on.' },
-];
+        target: { kind: 'base-camp' as const, terrain: camp.id },
+    };
+});
 
 const INTERIORS: readonly MapPreviewEntry[] = [
     { id: 'interiors:home-room', name: 'Your house (main room)', group: 'interiors', reached: 'Plot → house door',
@@ -227,29 +220,34 @@ const QUEST: readonly MapPreviewEntry[] = [
 ];
 
 /**
- * The walkable Friend Areas, a group of their own (owner playtest
- * 2026-11-21 named them beside base camps as a kind to step through).
+ * Every Friend Area (doc 65), a group of its own: where a recruit lives, not
+ * the player. Previewed in the zone scene, the way a visit from the plot's
+ * sign shows it, so no house is ever stood on one.
  */
-const FRIEND_AREAS: readonly MapPreviewEntry[] = WALKABLE_NON_HOME_ZONES.map(slug => ({
+const FRIEND_AREAS: readonly MapPreviewEntry[] = FRIEND_AREA_MAP_SLUGS.map(slug => ({
     id: `friend:${slug}`,
     name: zoneName(slug),
     group: 'friend' as const,
-    reached: 'Friend Area: the plot sign, once bought',
-    target: { kind: 'zone' as const, slug },
+    reached: 'Plot sign → Friend Areas, once bought',
+    target: { kind: 'friend-area' as const, slug },
 }));
 
+/** A friend-area painting with no map of its own (an alternate painting of a listed one). */
+function friendAreaPaintingNote(zone: { placeId?: string; slug: string }): string {
+    const of = ZONE_REGISTRY.find(row => row.slug !== zone.slug && row.placeId === zone.placeId && FRIEND_AREA_MAP_SLUGS.includes(row.slug));
+    return of ? `Alternate painting of the ${zoneName(of.slug)} Friend Area; no map of its own` : 'Friend-area painting with no map';
+}
+
 const OTHER: readonly MapPreviewEntry[] = [
-    ...ZONE_REGISTRY.filter(zone =>
-        zone.kind !== 'boss-arena' &&
-        !HOME_ZONES.some(home => home.id === zone.slug) &&
-        !WALKABLE_NON_HOME_ZONES.includes(zone.slug),
-    ).map(zone => ({
+    { id: 'other:peak', name: 'Peak (maps/peak.json)', group: 'other', reached: 'Not offered',
+        target: null, note: 'A PMDO camp import with no collision layer: not a base camp, since a walker cannot stand on it.' },
+    ...ZONE_REGISTRY.filter(zone => zone.kind !== 'boss-arena' && !FRIEND_AREA_MAP_SLUGS.includes(zone.slug)).map(zone => ({
         id: `other:${zone.slug}`,
-        name: `${zone.name ?? title(zone.slug)}${zone.kind === 'friend-area' ? ' (friend area)' : ''}`,
+        name: zone.name ?? title(zone.slug),
         group: 'other' as const,
         reached: 'Not reachable in play (painting only)',
         target: { kind: 'backdrop' as const, image: zone.image },
-        note: zone.group ? `Zone painting · ${zone.group}` : 'Zone painting',
+        note: zone.kind === 'friend-area' ? friendAreaPaintingNote(zone) : zone.group ? `Zone painting · ${zone.group}` : 'Zone painting',
     })),
 ];
 
@@ -318,16 +316,16 @@ export function mapPreviewStep(id: string, delta: number): MapPreviewEntry | nul
 export interface MapPreviewRoute {
     scene: MapPreviewSceneKey;
     data: Readonly<Record<string, unknown>>;
-    terrain: TerrainId | null;
+    terrain: BaseTerrainId | null;
 }
 
 export function mapPreviewRoute(target: MapPreviewTarget): MapPreviewRoute {
     switch (target.kind) {
         case 'scene':
             return { scene: target.scene, data: target.data ?? {}, terrain: null };
-        case 'camp':
+        case 'base-camp':
             return { scene: Scenes.Plot, data: {}, terrain: target.terrain };
-        case 'zone':
+        case 'friend-area':
             return { scene: Scenes.Zone, data: { slug: target.slug }, terrain: null };
         case 'backdrop':
             return { scene: Scenes.MapPreview, data: { image: target.image }, terrain: null };

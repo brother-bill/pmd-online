@@ -4,14 +4,13 @@ import { zoneObstacles } from '../../../../testing/home-zone-maps';
 import { mapReach } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
-import { RUINS } from '../../../shared/config/home-zone-rows/ruins';
 import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 
 /**
- * The ruins batch's painted-hazard witnesses (#2613).
- *
- * `home-map-acceptance.spec.ts` asks every home map the same questions; what
- * it cannot know is what each PAINTING shows. These are those facts, one
+ * The ruins friend areas' painted-hazard witnesses (#2613). Authored in
+ * 2026-10 for a base to stand on; since 2026-11-05 Friend Areas only (doc
+ * 65), walked by the zone scene. What each PAINTING shows is pinned here,
+ * one
  * table per chamber: scenery a walker must never stand in (`solid`), and
  * painted floor the collision must not have sealed off (`open`). Each point
  * is a sprite position, as `mapReach` takes it, so the body it stands for is
@@ -26,7 +25,7 @@ interface Witnesses {
     readonly open: Readonly<Record<string, MapPoint>>;
 }
 
-const WITNESSES: Readonly<Record<(typeof RUINS.offered)[number]['id'], Witnesses>> = {
+const WITNESSES: Readonly<Record<'ancient-ruins' | 'aged-chamber-an' | 'aged-chamber-o' | 'decrepit-lab' | 'power-plant', Witnesses>> = {
     'ancient-ruins': {
         solid: {
             'the facade above the ledge': { x: 240, y: 48 },
@@ -122,14 +121,12 @@ const WITNESSES: Readonly<Record<(typeof RUINS.offered)[number]['id'], Witnesses
 
 const BODIES = rosterBodies(FRAMES as SpriteFrameSizes);
 
-describe('the ruins batch keeps each painting\'s hazards solid (#2613)', () => {
-    it('witnesses every offered ruin', () => {
-        expect(Object.keys(WITNESSES).sort()).toEqual(RUINS.offered.map(row => row.id).sort());
-    });
-
-    describe.each(RUINS.offered.map(row => [row.id, row] as const))('%s', (id, row) => {
+describe('the ruins friend areas keep each painting\'s hazards solid (#2613)', () => {
+    describe.each(Object.keys(WITNESSES) as (keyof typeof WITNESSES)[])('%s', id => {
+        const fixture = zoneObstacles(id);
+        const spawn = fixture.stations!.find(station => station.name === 'spawn')!;
         describe.each(BODIES)('a walker with the $label', body => {
-            const reach = mapReach(zoneObstacles(id), row.spawn, body.box);
+            const reach = mapReach(fixture, spawn, body.box);
 
             it.each(Object.entries(WITNESSES[id].solid))('does not stand in %s', (_name, point) => {
                 expect(reach.standable(point)).toBe(false);

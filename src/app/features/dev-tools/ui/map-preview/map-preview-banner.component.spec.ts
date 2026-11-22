@@ -32,7 +32,7 @@ import { MapPreviewBannerComponent } from './map-preview-banner.component';
 const CAMPS = previewableInGroup('camps');
 
 function mount(opts: { at?: string | null; dialogsOpen?: boolean; hubOpen?: boolean } = {}) {
-    const entryId = signal<string | null>(opts.at === undefined ? CAMPS[6].id : opts.at);
+    const entryId = signal<string | null>(opts.at === undefined ? CAMPS[3].id : opts.at);
     const preview = {
         active: computed(() => entryId() !== null),
         entry: computed(() => {
@@ -96,12 +96,13 @@ describe('the map preview banner: the stepper', () => {
 
     it("names the map and where it stands in its group, and the neighbours' names on Previous / Next", () => {
         const { byId } = mount();
-        expect(byId('map-preview-where')?.textContent).toContain(CAMPS[6].name);
+        expect(byId('map-preview-where')?.textContent).toContain(CAMPS[3].name);
         expect(byId('map-preview-position')?.textContent?.trim()).toBe(
-            `devTools.mapPreview.position ${JSON.stringify({ group: 'Base camps', index: 7, count: CAMPS.length })}`,
+            `devTools.mapPreview.position ${JSON.stringify({ group: 'devTools.mapBrowser.group.camps', index: 4, count: CAMPS.length })}`,
         );
-        expect(byId('map-preview-previous')?.getAttribute('aria-label')).toContain(CAMPS[5].name);
-        expect(byId('map-preview-next')?.getAttribute('aria-label')).toContain(CAMPS[7].name);
+        expect(CAMPS).toHaveLength(7);
+        expect(byId('map-preview-previous')?.getAttribute('aria-label')).toContain(CAMPS[2].name);
+        expect(byId('map-preview-next')?.getAttribute('aria-label')).toContain(CAMPS[4].name);
         expect(byId('map-preview-previous')?.getAttribute('aria-keyshortcuts')).toBe('[');
         expect(byId('map-preview-next')?.getAttribute('aria-keyshortcuts')).toBe(']');
     });
@@ -111,11 +112,11 @@ describe('the map preview banner: the stepper', () => {
         byId('map-preview-next')!.click();
         await settle();
         expect(preview.step).toHaveBeenLastCalledWith(1);
-        expect(byId('map-preview-where')?.textContent).toContain(CAMPS[7].name);
+        expect(byId('map-preview-where')?.textContent).toContain(CAMPS[4].name);
         byId('map-preview-previous')!.click();
         await settle();
         expect(preview.step).toHaveBeenLastCalledWith(-1);
-        expect(byId('map-preview-where')?.textContent).toContain(CAMPS[6].name);
+        expect(byId('map-preview-where')?.textContent).toContain(CAMPS[3].name);
     });
 
     it('steps with [ and ], and not on a repeat, a modifier, in a text field, over a dialog or the hub', () => {

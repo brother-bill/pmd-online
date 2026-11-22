@@ -4,7 +4,8 @@ import { HomeService } from './home.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { StoryStateService } from '../../story/services/story-state.service';
-import { CAMPS, CAMP_IDS, HOME_ZONE_IDS, nearestCamp } from '../../../shared/config/terrain-registry';
+import { CAMPS, CAMP_IDS, nearestCamp } from '../../../shared/config/terrain-registry';
+import { FRIEND_AREA_SLUGS } from '../../../shared/lib/camp-housing/camps.config';
 
 /**
  * The tier-0 tent follows the ORIGINAL hero's line (ticket #1583, part 4):
@@ -55,7 +56,7 @@ describe('HomeTerrainService — the starter tent', () => {
         expect(service.options()).toBe(CAMPS);
         expect(service.options().map(terrain => terrain.id)).toEqual([...CAMP_IDS]);
         expect(service.options()).toHaveLength(7);
-        for (const id of HOME_ZONE_IDS) expect(service.options().some(terrain => terrain.id === id)).toBe(false);
+        for (const id of FRIEND_AREA_SLUGS) expect(service.options().some(terrain => (terrain.id as string) === id)).toBe(false);
     });
 
     it.each(CAMP_IDS)('chooses, persists and reloads %s as itself', async id => {
@@ -75,7 +76,7 @@ describe('HomeTerrainService — the starter tent', () => {
         expect(service.stale()).toBe(false);
     });
 
-    it.each(HOME_ZONE_IDS)('an old save on %s loads onto the nearest camp and owes one free re-pick', async id => {
+    it.each(FRIEND_AREA_SLUGS)('an old save on %s loads onto the nearest camp and owes one free re-pick', async id => {
         terrain = id;
         const camp = nearestCamp(id)!;
         expect(CAMP_IDS).toContain(camp);

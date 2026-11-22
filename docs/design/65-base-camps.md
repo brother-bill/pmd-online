@@ -34,7 +34,7 @@ two tables ever disagree.
 
 ## 2. Prices
 
-`BALANCE.camps.price`, by tier (`CAMP_PRICE_TIER` in
+`BALANCE.camps.price`, by tier (`FRIEND_AREA_PRICE_TIER` in
 `shared/lib/camp-housing/camps.config.ts`):
 
 | Tier | Price | Camps |

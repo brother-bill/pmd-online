@@ -53,7 +53,7 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { MAX_LEVEL } from '../../../../../shared/types/pokemon';
 import { MAX_PARTY_SLOT } from '../../../../../core/services/save/party-slots';
 import { housingFor, type HousingContext } from '../../../../../shared/lib/camp-housing/camp-housing';
-import { campNameKey, campPrice, type CampSlug } from '../../../../../shared/lib/camp-housing/camps.config';
+import { friendAreaNameKey, friendAreaPrice, type FriendAreaSlug } from '../../../../../shared/lib/camp-housing/camps.config';
 import { RosterQueryStore } from '../../../../../shared/lib/roster/roster-query.store';
 import {
     activeFilterCount,
@@ -2200,15 +2200,15 @@ export class TeamManagementDialogComponent {
      * The camp a resting member is waiting for (doc 65), or null when it has
      * a home or is already in the party (a party member is never benched).
      */
-    protected homeNeeded(member: PmdRosterEntry): CampSlug | null {
+    protected homeNeeded(member: PmdRosterEntry): FriendAreaSlug | null {
         const housing = this.housing();
         if (!housing || member.partySlot >= 0) return null;
         const home = housingFor(member, housing);
         return home.housed ? null : home.habitat;
     }
 
-    protected needsHomeLine(camp: CampSlug): string {
-        return this.t('story.camp.needs_home', { camp: this.t(campNameKey(camp)), price: campPrice(camp) });
+    protected needsHomeLine(camp: FriendAreaSlug): string {
+        return this.t('story.camp.needs_home', { camp: this.t(friendAreaNameKey(camp)), price: friendAreaPrice(camp) });
     }
 
     /** "Shown as Unown, arrived as Unown-B" for a Minecraft arrival PMD shows as its species, else ''. */
@@ -2223,7 +2223,7 @@ export class TeamManagementDialogComponent {
         const arrived = this.arrivedLine(member);
         if (arrived) parts.push(arrived);
         const homeless = this.homeNeeded(member);
-        if (homeless) parts.push(this.t('story.register.cell.homeless', { camp: this.t(campNameKey(homeless)) }));
+        if (homeless) parts.push(this.t('story.register.cell.homeless', { camp: this.t(friendAreaNameKey(homeless)) }));
         if (member.shiny === true) parts.push(this.t('story.register.cell.shiny'));
         if (member.partySlot === 0) parts.push(this.t('story.register.cell.leader'));
         else if (member.partySlot > 0) parts.push(this.t('story.register.cell.party'));

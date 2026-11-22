@@ -4,19 +4,15 @@ import { zoneObstacles } from '../../../../testing/home-zone-maps';
 import { mapReach } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
-import { getHouse } from '../../../shared/config/home/house-registry';
-import { FORESTS } from '../../../shared/config/home-zone-rows/forests';
 import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
-import { houseSolidBox } from './base-ground';
 
 /**
- * The forest batch's painted witnesses (#2613).
- *
- * `home-map-acceptance.spec.ts` asks every home map the same list — door,
- * porch, prompts, yard, road home — and none of that notices a collision
- * mask that went soft: a mask with the great tree or the pond left walkable
- * passes it as happily as the reviewed one. What a painting HAS is a fact
- * about that one painting, so it is pinned here, point by point:
+ * The forest friend areas' painted witnesses (#2613). Authored in 2026-10
+ * for a base to stand on; since 2026-11-05 Friend Areas only (doc 65),
+ * walked by the zone scene. A collision mask that went soft (the great tree
+ * or the pond left walkable) is what a walk-through would not notice. What
+ * a painting HAS is a fact about that one painting, so it is pinned here,
+ * point by point:
  *
  * - `hazards`: painted scenery that must stay solid — trunks, stumps, the
  *   fallen log, ponds, cliffs and bank rock. Each point lies inside one of
@@ -24,7 +20,7 @@ import { houseSolidBox } from './base-ground';
  *   from the arrival.
  * - `ground`: painted ground the walker must keep, so a re-cut cannot
  *   "fix" a hazard by walling off the clearing around it either. Each is
- *   standable from the arrival with the tent and with the house standing.
+ *   standable from the arrival.
  *
  * Coordinates are the native painting's px (the review captures and the
  * `--overlay` SVGs are in `docs/handoffs/home-zones-forests/`). A re-cut map
@@ -120,7 +116,6 @@ const WITNESSES: Readonly<Record<string, Witnesses>> = {
 };
 
 const BODIES = rosterBodies(FRAMES as SpriteFrameSizes);
-const STRUCTURES = ['tent', 'house'].map(id => getHouse(id)!);
 
 function station(slug: string, name: string): MapPoint {
     const found = zoneObstacles(slug).stations?.find(point => point.name === name);
@@ -128,9 +123,9 @@ function station(slug: string, name: string): MapPoint {
     return { x: found.x, y: found.y };
 }
 
-describe('the forest homes keep their painted hazards (#2613)', () => {
-    it('witnesses every offered forest home with 3–6 hazards and some ground', () => {
-        expect(Object.keys(WITNESSES).sort()).toEqual(FORESTS.offered.map(row => row.id as string).sort());
+describe('the forest friend areas keep their painted hazards (#2613)', () => {
+    it('witnesses each forest with 3–6 hazards and some ground', () => {
+        expect(Object.keys(WITNESSES).sort()).toEqual(['healing-forest', 'jungle', 'mist-rise-forest', 'mushroom-forest', 'secretive-forest']);
         for (const [slug, { hazards, ground }] of Object.entries(WITNESSES)) {
             expect(hazards.length, slug).toBeGreaterThanOrEqual(3);
             expect(hazards.length, slug).toBeLessThanOrEqual(6);
@@ -158,15 +153,11 @@ describe('the forest homes keep their painted hazards (#2613)', () => {
                 expect(reach.walk(spawn, hazard).arrived).toBe(false);
             });
 
-            it.each(STRUCTURES.map(structure => [structure.id, structure] as const))(
-                'keeps the painted ground with the %s standing',
-                (_, structure) => {
-                    const occupied = mapReach(fixture, spawn, body.box, [houseSolidBox(station(slug, 'house'), structure)]);
-                    for (const probe of ground) {
-                        expect(occupied.standable(probe), `${probe.what} (${probe.x},${probe.y})`).toBe(true);
-                    }
-                },
-            );
+            it('keeps the painted ground', () => {
+                for (const probe of ground) {
+                    expect(reach.standable(probe), `${probe.what} (${probe.x},${probe.y})`).toBe(true);
+                }
+            });
         });
     });
 });

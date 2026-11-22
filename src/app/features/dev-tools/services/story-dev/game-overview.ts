@@ -27,7 +27,7 @@ import { YARD_PERSONAS } from '../../../../shared/config/yard-personas';
 import { DOJO_BOUTS } from '../../../../shared/config/dojo/dojo.config';
 import { YARD_GAMES } from '../../../../shared/lib/minigames/yard-games';
 import { PIT_NAME } from '../../../../shared/config/pit-config';
-import { MAP_PREVIEW_ENTRIES, MAP_PREVIEW_GROUPS, MAP_PREVIEW_GROUP_LABELS } from '../../../../shared/config/maps/map-preview-registry';
+import { MAP_PREVIEW_ENTRIES, MAP_PREVIEW_GROUPS, MAP_PREVIEW_GROUP_LABEL_KEYS } from '../../../../shared/config/maps/map-preview-registry';
 import type { MapPreviewSceneKey } from '../../../../shared/config/maps/map-preview-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { NORTH_STATIONS } from '../../../town/scenes/district/guild-grounds-stations';
@@ -280,7 +280,7 @@ export function buildGameOverview(input: OverviewInput): OverviewSection[] {
 
     const mapRows: OverviewRow[] = MAP_PREVIEW_GROUPS.map(group => ({
         id: `maps:${group}`,
-        name: MAP_PREVIEW_GROUP_LABELS[group],
+        name: t(MAP_PREVIEW_GROUP_LABEL_KEYS[group]),
         detail: `${MAP_PREVIEW_ENTRIES.filter(entry => entry.group === group).length} map(s)`,
         action: { kind: 'map-browser' },
         actionLabel: 'Map browser',

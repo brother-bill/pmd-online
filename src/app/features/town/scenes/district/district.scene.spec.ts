@@ -16,8 +16,10 @@ import {
     type TiledMapJson,
 } from '../../../../core/scenes/district-kit/district-map';
 import { belowTextureKey, mountDistrictMap, type DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
-import { CAMPS, HOME_ZONES, TERRAINS } from '../../../../shared/config/terrain-registry';
-import { terrainMapJson } from '../../../../../testing/home-zone-maps';
+import { CAMPS, TERRAINS } from '../../../../shared/config/terrain-registry';
+import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
+import { zoneDescriptor } from '../../../../core/scenes/district-kit/zone-descriptor';
+import { committedZoneMaps, terrainMapJson, zoneMapJson } from '../../../../../testing/home-zone-maps';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { PIER_DECK, SOUTH_DESCRIPTOR, SOUTH_STATIONS, pierPlankFrame } from './landing-stations';
 import { HUB_DESCRIPTOR, SQUARE_ROADS } from '../hub-world/square-stations';
@@ -339,7 +341,7 @@ const TILE_DESCRIPTOR: DistrictDescriptor = {
  * edges fell between device pixels and showed as white hairlines, and the
  * extra zoom made it look blurrier and closer than the rest of town. Both are
  * held here: every outdoor map is ONE painting at 1:1. Town and camps
- * share zoom 3; native-resolution home zones keep their zone zoom of 4.
+ * share zoom 3; native-resolution friend-area zones keep their zone zoom of 4.
  */
 const TOWN_MAPS: readonly (readonly [string, DistrictDescriptor, unknown])[] = [
     ['square', HUB_DESCRIPTOR, SQUARE],
@@ -348,7 +350,9 @@ const TOWN_MAPS: readonly (readonly [string, DistrictDescriptor, unknown])[] = [
     ...CAMPS.map(terrain => [`camp ${terrain.id}`, terrain.descriptor, terrainMapJson(terrain.id)] as const),
 ];
 
-const ZONE_MAPS = HOME_ZONES.map(terrain => [`zone ${terrain.id}`, terrain.descriptor, terrainMapJson(terrain.id)] as const);
+const ZONE_MAPS = committedZoneMaps().map(slug => [
+    `zone ${slug}`, zoneDescriptor(ZONE_REGISTRY.find(row => row.slug === slug)!), zoneMapJson(slug),
+] as const);
 const OUTDOOR_MAPS = [...TOWN_MAPS, ...ZONE_MAPS];
 
 describe('outdoor paintings preserve town and zone zooms (#1887)', () => {
@@ -374,13 +378,13 @@ describe('outdoor paintings preserve town and zone zooms (#1887)', () => {
         });
     });
 
-    it('town maps and camps share zoom 3, while home zones use zoom 4', () => {
+    it('town maps and camps share zoom 3, while friend-area zones use zoom 4', () => {
         const zooms = [...new Set(TOWN_MAPS.map(([, descriptor]) => descriptor.zoom))];
         expect(zooms, 'outdoor maps disagree on the camera zoom').toHaveLength(1);
         // An integer zoom puts every texel on a whole number of CSS px.
         expect(Number.isInteger(zooms[0])).toBe(true);
         expect(zooms).toEqual([3]);
-        expect(OUTDOOR_MAPS.length).toBe(3 + TERRAINS.length);
+        expect(TOWN_MAPS.length).toBe(3 + TERRAINS.length);
         for (const [, descriptor] of ZONE_MAPS) expect(descriptor.zoom).toBe(4);
     });
 });

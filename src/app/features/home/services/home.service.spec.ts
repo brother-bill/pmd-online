@@ -3,7 +3,8 @@ import type { TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { HOME_LIMITS, HomeDirectoryPageSchema, PutHomeRequestSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
-import { CAMP_IDS, HOME_ZONE_IDS, nearestCamp } from '../../../shared/config/terrain-registry';
+import { CAMP_IDS, nearestCamp } from '../../../shared/config/terrain-registry';
+import { FRIEND_AREA_SLUGS } from '../../../shared/lib/camp-housing/camps.config';
 import { sanitizeHomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { MODEL_HOMES } from '../config/model-homes';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -200,8 +201,8 @@ describe('HomeService (doc 22 §6.2)', () => {
         expect(visit.result?.terrain).toBe(terrain);
     });
 
-    it.each(HOME_ZONE_IDS)('publishes an old save on %s as the camp nearest it, and a guest stands there too', async zone => {
-        // Saves from before 2026-11-05 may still name a home zone. The owner
+    it.each(FRIEND_AREA_SLUGS)('publishes an old save on %s as the camp nearest it, and a guest stands there too', async zone => {
+        // Saves from before 2026-11-05 may still name a friend area. The owner
         // publishes the camp the base stands on, never the zone…
         const camp = nearestCamp(zone)!;
         save.home['terrain'] = zone;

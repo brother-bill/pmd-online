@@ -374,8 +374,9 @@ describe('the camp\'s campfire (owner 2026-11-04)', () => {
     });
 
     it('is the pilot\'s alone: a ground without solid props has none', () => {
-        // Every camp is on the pilot (2026-11-05); a home zone the plot scene still draws is not.
-        const off: TerrainId[] = ['sacred-field', ...(Object.keys(FRIEND_PLOT_SIGNS) as TerrainId[]).filter(terrain => !hasPlotPropColliders(terrain))];
+        // Every camp is on the pilot (2026-11-05); an id off it (a stored
+        // friend area from before then) dresses nothing.
+        const off: TerrainId[] = ['sacred-field' as TerrainId, ...(Object.keys(FRIEND_PLOT_SIGNS) as TerrainId[]).filter(terrain => !hasPlotPropColliders(terrain))];
         for (const terrain of off) expect(campDressingItems(terrain, exteriorSize(1))).toEqual([]);
     });
 });
@@ -383,7 +384,7 @@ describe('the camp\'s campfire (owner 2026-11-04)', () => {
 describe('the pilot list', () => {
     it('is every camp, Forest to Canyon, and a ground off it has no prop colliders', () => {
         expect(PLOT_PROP_COLLIDER_TERRAINS).toEqual(['forest', 'cavestop', 'spring', 'snow', 'garden', 'cliff', 'canyon']);
-        expect(hasPlotPropColliders('sacred-field')).toBe(false);
+        expect(hasPlotPropColliders('canyon', ['forest'])).toBe(false);
         expect(hasPlotPropColliders('canyon', ['canyon'])).toBe(true);
     });
 });

@@ -7,7 +7,7 @@ import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-l
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CampsService, type CampView } from '../../../../home/services/camps.service';
-import { campNameKey, type CampSlug } from '../../../../../shared/lib/camp-housing/camps.config';
+import { friendAreaNameKey, type FriendAreaSlug } from '../../../../../shared/lib/camp-housing/camps.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { FRIEND_AREAS_DIALOG } from '../../../../../core/dialogs/friend-areas.dialog';
 import type { FriendAreasMode } from '../../../../../core/dialogs/friend-areas.dialog';
@@ -33,7 +33,7 @@ import type { Provider } from '@angular/core';
 
 
 interface CampRow {
-    readonly slug: CampSlug;
+    readonly slug: FriendAreaSlug;
     readonly name: string;
     /** Right-hand column: the price, or "Yours". */
     readonly tag: string;
@@ -234,7 +234,7 @@ export class FriendAreasDialogComponent {
      * first, then the ones not yet owned, cheapest first. Fixed so a camp
      * just bought stays under the cursor instead of jumping to the end.
      */
-    private readonly order = signal<readonly CampSlug[]>([]);
+    private readonly order = signal<readonly FriendAreaSlug[]>([]);
     readonly money = signal(0);
     readonly busy = signal(false);
     private readonly message = signal<string | null>(null);
@@ -275,8 +275,8 @@ export class FriendAreasDialogComponent {
         return typeof value === 'string' ? value : key;
     }
 
-    private campName(slug: CampSlug): string {
-        return this.t(campNameKey(slug));
+    private campName(slug: FriendAreaSlug): string {
+        return this.t(friendAreaNameKey(slug));
     }
 
     private names(entries: readonly { species: string }[]): string {
