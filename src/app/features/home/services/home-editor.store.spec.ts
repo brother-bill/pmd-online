@@ -1672,6 +1672,22 @@ describe('owner load reconciliation', () => {
         expect(store.reconciliationNotice()?.params).toEqual({ count: '2' });
     });
 
+    it('says the back room\'s new door is why a piece on its step went to storage (owner playtest 2026-11-21)', async () => {
+        const { save, store } = setup(save => {
+            save.home = { id: 'main', tier: 3, rooms: [
+                { id: 'main', w: 12, h: 8, placed: [{ instanceId: 'step', furnitureId: 'lamp', x: 9, y: 1, rot: 0, layer: 'object' }] },
+                { id: 'ext', w: 8, h: 6, placed: [] },
+            ] };
+        });
+        await store.loadForView();
+        expect(store.rooms()[0].placed).toEqual([]);
+        expect(save.storage).toEqual([{ itemId: 'lamp', qty: 1, lockedQty: 0 }]);
+        expect(store.reconciliationNotice()).toMatchObject({
+            key: 'story.home.editor.reconciled-doorway',
+            params: { count: '1' },
+        });
+    });
+
     it.each([0, 1])('stops when both destinations fill after %s returns, and retries later', async cap => {
         const { save, store } = setup(seed);
         save.storageCap = cap; save.bagCap = 0;

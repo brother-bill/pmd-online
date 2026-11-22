@@ -640,6 +640,7 @@ export class HomeEditorStore {
         }
         let savedRooms = home.rooms ?? [];
         let returned = 0;
+        let fromDoorway = 0;
         try {
             for (const eviction of result.evicted) {
                 const rooms = savedRooms.map(room => ({
@@ -660,12 +661,15 @@ export class HomeEditorStore {
                     placed: room.placed.filter(item => item.instanceId !== eviction.instanceId),
                 })));
                 returned++;
+                if (result.doorway.has(eviction.instanceId)) fromDoorway++;
                 this.repairCommitted();
             }
         } finally {
             if (returned > 0) {
                 this._reconciliationNotice.set({
-                    key: 'story.home.editor.reconciled',
+                    // A piece that stood where the back room's door now is
+                    // says so: "no longer fit" would read as a lost piece.
+                    key: fromDoorway > 0 ? 'story.home.editor.reconciled-doorway' : 'story.home.editor.reconciled',
                     params: { count: String(returned) },
                     tone: 'info',
                     seq: ++this.announceSeq,

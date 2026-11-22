@@ -352,6 +352,29 @@ export const HOME_3D = {
             lantern: { size: 0.06, h: 0.07, glass: 0x5a4a32, glow: 0xffc070 },
             spill: { w: 2, d: 1.6, dayColour: 0xfff0c8, dayAlpha: 0.2, nightColour: 0xffb860, nightAlpha: 0.34 },
         },
+        /**
+         * The door to the back room (owner playtest 2026-11-21), in the back
+         * wall over its wall cell (`backRoomDoor`): the front doorway's
+         * family, its `jamb`s and `lintel` in the beam's wood standing
+         * `depth` proud of the wall, a closed leaf `w` × `h` in the lip's
+         * wood with two darker `panel`s inset `panelInset`, a brass `knob`,
+         * and a `sill` in the threshold's wood on the floor in front. It
+         * stands on the wall, never in the floor: the step in front of it is
+         * a floor cell the walker keeps.
+         */
+        backDoor: {
+            w: 0.38,
+            h: 0.74,
+            jamb: 0.05,
+            lintel: 0.06,
+            depth: 0.05,
+            leafDepth: 0.03,
+            leafColour: 0x9a6a40,
+            panelColour: 0x7a4a2a,
+            panelInset: 0.05,
+            knob: { size: 0.035, colour: 0xd8a848 },
+            sill: { h: 0.015, d: 0.07, colour: 0xb07a48 },
+        },
     },
     /**
      * The chunk's budget: three, the shared lib and this view. 157 KB since
@@ -369,7 +392,9 @@ export const HOME_3D = {
      * its own): 166,512 B after, the walk-up target and the in-place model
      * fade with it. 165 KB since the piece in hand stands as its model
      * (owner playtest 2026-11-21, `Home3dGhostModel`): 167,925 B before,
-     * 11 B under 164, and 168,656 B after.
+     * 11 B under 164, and 168,656 B after. 166 KB since the back room's
+     * door in the main room's back wall (owner playtest 2026-11-21,
+     * `addBackDoor`): 169,047 B after, 87 B over 165.
      */
-    maxGzipBytes: 165 * 1024,
+    maxGzipBytes: 166 * 1024,
 } as const;
