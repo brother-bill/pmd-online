@@ -95,6 +95,7 @@ import { FORGOTTEN_TINT, stationSitterPoint } from '../../../../core/scenes/dist
 import type { DistrictInteractable, InteractableHost } from '../../../../core/scenes/district-kit/district-interactables';
 import {
     InteractableRegistry,
+    cycleLineIndex,
     isInteractableKey,
     resolveLabelParams,
     runInteractable,
@@ -2774,6 +2775,56 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (!this.ownCardEnabled() || !sprite) return false;
         const box = drawnGhostBox(sprite);
         return !!box && at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom;
+    }
+
+    /** How many times this visit's look studio has greeted (`visitLookStudio`), and for which visit. */
+    private lookStudioTalks = { visit: -1, talks: 0 };
+
+    /**
+     * A look studio's `[E]` (Smeargle's, on the Guild Grounds' stall row;
+     * owner 2026-11-22): the keeper's greeting, the next of `greetings` each
+     * time this visit, with the keeper's own face, and then the player's own
+     * card over their walker, open in Edit look. A `key` opening, whatever
+     * pressed it, so focus moves into the card: the player came here to
+     * choose a look. The studio is Edit look itself: no shop, no prices.
+     *
+     * Gated as every walk-up is. A greeting that did not play (a dialog up,
+     * a cutscene) opens nothing, and nor does one the visit ended under or
+     * one another surface took input after (the Tab menu, chat). Resolves
+     * whether the greeting played.
+     */
+    protected async visitLookStudio(stationKey: string, greetings: readonly string[]): Promise<boolean> {
+        const station = this.districtStations().find(row => row.key === stationKey);
+        if (!station?.npcId || !station.npcName) return false;
+        if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return false;
+        const visit = this.debugLifecycleVisit;
+        if (this.lookStudioTalks.visit !== visit) this.lookStudioTalks = { visit, talks: 0 };
+        const lineKey = greetings[cycleLineIndex(this.lookStudioTalks.talks++, greetings.length)];
+        if (!lineKey) return false;
+        const current = () => this.scene.isActive() && this.debugLifecycleVisit === visit;
+        this.dialogBusy = true;
+        try {
+            await this.sayStory([
+                {
+                    text: this.storyText(lineKey),
+                    speaker: {
+                        dexNo: Number(station.npcId),
+                        name: this.storyState.speciesName(station.npcName),
+                        emotion: 'Normal',
+                    },
+                },
+            ]);
+        } finally {
+            if (current()) this.dialogBusy = false;
+        }
+        if (!current()) return true;
+        // The story box only SCHEDULES its close when a line ends (a
+        // macrotask, so a scene's next line can reuse it), and while it is
+        // open the card is refused. The greeting is the whole talk: shut it.
+        if (!this.dialogBusy && !this.cutsceneActive) this.storySay.close();
+        if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return true;
+        this.openOwnCard('key', { editLook: true });
+        return true;
     }
 
     /**

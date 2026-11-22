@@ -5,6 +5,7 @@ import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/co
 import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import type { BillboardView, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import type { Home3dShell } from './home-3d-layout';
 
@@ -54,7 +55,8 @@ export interface Home3dBodyReach {
  * `HOME_3D.wallClearance` inside the side walls' faces, the full-height
  * left wall and the low right one. The walker's 2D body is 16 px whatever
  * the species, so a wide sprite on the edge column would otherwise stand
- * half inside a wall. A body wider than the room stands in its middle.
+ * half inside a wall. A body wider than the room stands in its middle;
+ * the view draws none that wide (`home3dRoomBodyWidth`) above 1 px a texel.
  * The yard has no walls, and its actors stand where they are.
  */
 export function home3dActorInsideWalls(
@@ -68,6 +70,55 @@ export function home3dActorInsideWalls(
     const high = shell.floor.x + shell.floor.w / 2 - clearance - reach.right;
     if (low > high) return (low + high) / 2;
     return Math.min(high, Math.max(low, x));
+}
+
+/**
+ * The widest a drawn body may be in a walled room, world units across (its
+ * left reach plus its right, `drawnHalfWidths`): the floor between the side
+ * walls' faces, `clearance` inside each. A body that fits this is one
+ * `home3dActorInsideWalls` can stand wholly inside the walls; a wider one
+ * (a whole attack frame of the roster's widest sprite in the 8-wide cabin)
+ * is drawn a whole step smaller instead (`home3dUpdateWithin`). Null
+ * outdoors: no walls.
+ */
+export function home3dRoomBodyWidth(
+    shell: Pick<Home3dShell, 'floor' | 'outdoors'>,
+    clearance = HOME_3D.wallClearance,
+): number | null {
+    return shell.outdoors ? null : Math.max(0, shell.floor.w - 2 * clearance);
+}
+
+/**
+ * The integer scale (px a texel) a body may be drawn at to be no wider than
+ * `maxWidth`, when it is `across` wide at `scale`: `scale` itself when it
+ * fits (or with no cap), else the largest whole scale that does, never
+ * below 1. Whole steps only, so the art stays square texels (D7).
+ */
+export function home3dScaleWithin(scale: number, across: number, maxWidth: number | null): number {
+    if (maxWidth === null || !(across > maxWidth)) return scale;
+    return Math.max(1, Math.min(scale, Math.floor((scale * maxWidth) / across)));
+}
+
+/**
+ * `PmdBillboard.update`, then, in a walled room, once more at a whole scale
+ * smaller when the body came out wider than `maxWidth`
+ * (`home3dScaleWithin`): the second draw is handed the texel size at which
+ * the billboard's own rounding (`integerTexelScale`) lands exactly on that
+ * scale, so the sprite stays pixel-exact and the shared billboard (and the
+ * camp's chunk, which carries it) needs nothing new. The light's height on
+ * the card is read off the same texel size, so it follows the smaller body.
+ * The anchor must already be set where the body is drawn this frame.
+ */
+export function home3dUpdateWithin(billboard: PmdBillboard, nowMs: number, view: BillboardView, maxWidth: number | null, anchor: { readonly x: number; readonly y: number; readonly z: number }): void {
+    billboard.update(nowMs, view);
+    if (maxWidth === null) return;
+    const scale = billboard.pxPerTexel;
+    const reach = billboard.drawnHalfWidths(view.camera);
+    const fit = home3dScaleWithin(scale, reach.left + reach.right, maxWidth);
+    if (fit === scale) return;
+    const distance = Math.max(view.camera.position.distanceTo(anchor), 1e-3);
+    const worldPerScreen = 2 * distance * Math.tan((view.camera.fov * Math.PI) / 360);
+    billboard.update(nowMs, { ...view, worldPerTexel: (fit * worldPerScreen) / view.viewportPx.y });
 }
 
 /** One drawn actor for a probe: its id, where its feet are drawn, and its body's reach (`PmdBillboard.reach`). */

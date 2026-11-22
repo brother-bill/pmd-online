@@ -287,7 +287,8 @@ describe('shipped zone ambience sidecars', () => {
     const files = readdirSync('public/zone-ambience').filter(name => name.endsWith('.json')).sort();
 
     it('still ships the four friend areas and eight boss arenas this contract was widened over', () => {
-        // Areas authored since (the mountains and sky, parent #4613) only add to it.
+        // Later sidecars (the sea Friend Areas, ...) join them; each is held
+        // by the case below and by its own spec against its painting.
         expect(files).toEqual(expect.arrayContaining([
             'magma-cavern.json', 'mt-blaze.json', 'mt-faraway.json', 'mt-steel.json', 'mt-thunder.json', 'northern-range.json',
             'peanut-swamp.json', 'rub-a-dub-river.json', 'sky-tower.json', 'stormy-sea.json', 'turtleshell-pond.json', 'waterfall-lake.json',

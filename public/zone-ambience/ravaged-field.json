@@ -1,0 +1,48 @@
+{
+    "version": 1,
+    "slug": "ravaged-field",
+    "painting": {
+        "width": 480,
+        "height": 312
+    },
+    "water": [],
+    "lamps": [
+        {
+            "id": "track-fire",
+            "sheet": "Campfire_Set.None",
+            "x": 264,
+            "y": 236,
+            "lightOffset": {
+                "x": 1,
+                "y": -21
+            },
+            "radius": 80,
+            "color": "#ff9a3c"
+        },
+        {
+            "id": "west-lantern",
+            "sheet": "Crafted_Iron_Lantern.None",
+            "x": 176,
+            "y": 176,
+            "lightOffset": {
+                "x": 4,
+                "y": -14
+            },
+            "radius": 52,
+            "color": "#ffc870"
+        },
+        {
+            "id": "north-lantern",
+            "sheet": "Crafted_Iron_Lantern.None",
+            "x": 264,
+            "y": 64,
+            "lightOffset": {
+                "x": 4,
+                "y": -14
+            },
+            "radius": 52,
+            "color": "#ffc870"
+        }
+    ],
+    "mood": "arid"
+}

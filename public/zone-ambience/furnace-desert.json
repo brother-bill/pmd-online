@@ -1,0 +1,47 @@
+{
+    "version": 1,
+    "slug": "furnace-desert",
+    "painting": {
+        "width": 457,
+        "height": 336
+    },
+    "water": [],
+    "lights": [
+        {
+            "id": "sinkhole-glow",
+            "x": 228,
+            "y": 192,
+            "radius": 64,
+            "color": "#ffd860",
+            "strength": 0.55,
+            "flicker": "pulse"
+        }
+    ],
+    "lamps": [
+        {
+            "id": "camp-fire",
+            "sheet": "Explorer_Campfire_Set.None",
+            "x": 304,
+            "y": 244,
+            "lightOffset": {
+                "x": 0,
+                "y": -15
+            },
+            "radius": 72,
+            "color": "#ff9a3c"
+        },
+        {
+            "id": "west-lantern",
+            "sheet": "Crafted_Iron_Lantern.None",
+            "x": 128,
+            "y": 232,
+            "lightOffset": {
+                "x": 4,
+                "y": -14
+            },
+            "radius": 52,
+            "color": "#ffc870"
+        }
+    ],
+    "mood": "arid"
+}

@@ -6453,6 +6453,8 @@ export class PlotScene extends DistrictScene {
             frame: () => this.campFrame(),
             tap: at => this.campWalkTap(at),
             face: at => this.walk3dFace(at),
+            // The cover the view keeps once it is left (the road's black, its last step included).
+            shade: () => cameraShade(this.cameras.main),
         };
         this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
         // Arriving under the curtain (out of the house, back from a road):
@@ -6478,6 +6480,7 @@ export class PlotScene extends DistrictScene {
             frame: () => this.lotCampFrame(lot, camp),
             tap: at => this.lotCampWalkTap(lot, camp, at),
             face: at => this.walk3dFace(lotCampToRoom(at, camp, this.lotRoom(lot))),
+            shade: () => cameraShade(this.cameras.main),
         };
         this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
         if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn());

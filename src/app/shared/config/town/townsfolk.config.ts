@@ -84,7 +84,10 @@ const emote = (emoteId: string): { response: InteractableEmote } => ({
 export const TOWNSFOLK_ROWS: Readonly<Record<string, TownsfolkRow>> = {
     // ─── the Guild Grounds (north.json) ───
 
-    // Sableye, PMDO's swap shop — a counter this game does not have.
+    // Sableye, PMDO's swap shop — a counter this game does not have. Smeargle's
+    // Look Studio took his stall on 2026-11-22 (`studio` in
+    // `guild-grounds-stations.ts`), so he stands on the road beside the row
+    // now (`north.json`, (536,576), facing it), still saying he used to run it.
     'north:Swap_Owner': talk([
         'story.townsfolk.north.Swap_Owner.1',
         'story.townsfolk.north.Swap_Owner.2',
