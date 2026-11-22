@@ -98,8 +98,10 @@ describe('Trade Post dialog (doc 24 §8)', () => {
             tab(element, 'imports').click();
             await flush(fixture);
             expect(element.textContent).toContain('Oran Berry');
-            expect(element.querySelector('.tab-panel .row button')).toBeNull();
-            expect(element.textContent).not.toContain(enText('story.market.imports.sell.heading'));
+            // The pane shows the prices; a guest gets no Buy and no Sell toggle.
+            expect(element.querySelector('.tab-panel .panel-actions button')).toBeNull();
+            expect(element.querySelector('.tab-panel [role="toolbar"]')).toBeNull();
+            expect(element.textContent).not.toContain(enText('story.market.imports.mode.sell'));
             expect(element.querySelector('.guest')).toBeNull();
         });
 
@@ -642,6 +644,15 @@ describe('Trade Post DOM, tab by tab (golden)', () => {
         element.querySelector<HTMLButtonElement>('.grid [role="gridcell"] button')!.click();
     };
 
+    /** Kecleon Imports' Sell to the brothers, and the first item's pane open. */
+    const sellFirst = async (element: HTMLElement, settle: () => Promise<void>) => {
+        [...element.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')]
+            .find(button => button.textContent?.trim() === enText('story.market.imports.mode.sell'))!
+            .click();
+        await settle();
+        element.querySelector<HTMLButtonElement>('.grid [role="gridcell"] button')!.click();
+    };
+
     afterEach(() => vi.restoreAllMocks());
 
     it('renders every tab as the golden recorded it', async () => {
@@ -659,6 +670,7 @@ describe('Trade Post DOM, tab by tab (golden)', () => {
                 'vault',
             ),
             imports: await face(richMarket(), 'imports'),
+            'imports (sell to the brothers)': await face(richMarket(), 'imports', sellFirst),
             parcels: await face(richMarket(), 'parcels'),
             'parcels (a pick chosen)': await face(richMarket(), 'parcels', pickFirst),
         };

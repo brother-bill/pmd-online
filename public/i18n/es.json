@@ -1583,7 +1583,6 @@
                 "cancel": "Retirar",
                 "dismiss": "Ahora no",
                 "withdraw": "Sacar",
-                "import": "Importar",
                 "sell": "Vender",
                 "close": "Cerrar"
             },
@@ -1681,27 +1680,22 @@
                 "frozen": "Pelipper aparta el libro de comercio de tu alcance. «La cuenta está en revisión. Puedes mirar y sacar lo que es tuyo, pero no comerciar hasta que se resuelva»."
             },
             "imports": {
-                "price": "Piden {{price}}P",
-                "sellback": "pagan {{price}}P",
                 "fail": "Los hermanos te despachan con un gesto. No ha cambiado nada de manos.",
+                "mode": {
+                    "sell": "Vender a los hermanos"
+                },
                 "buy": {
-                    "action": "Importar {{good}} por {{price}} Pokés",
                     "confirm": {
-                        "title": "¿Comprar en Importaciones Kecleon?",
-                        "body": "Los hermanos piden {{price}}P por {{good}}. Irá a tu cámara."
+                        "title": "¿Comprar en Importaciones Kecleon?"
                     },
                     "ok": "{{good}} está en tu cámara."
                 },
                 "sell": {
-                    "action": "Vender {{good}} a Importaciones Kecleon",
-                    "heading": "Vender a los hermanos",
                     "confirm": {
-                        "title": "¿Vender a Importaciones Kecleon?",
-                        "body": "¿Entregar {{good}} en el mostrador?"
+                        "title": "¿Vender a Importaciones Kecleon?"
                     },
                     "ok": "Vendido. Ya te has deshecho de {{good}}."
                 },
-                "stock": "Quedan {{qty}}",
                 "soldout": "Agotado por hoy"
             },
             "parcels": {
