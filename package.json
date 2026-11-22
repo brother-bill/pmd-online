@@ -53,6 +53,7 @@
         "test:asset-attribution": "node --experimental-strip-types --test scripts/assets/*.spec.ts",
         "test:lint-rules": "node --test eslint-rules/*.test.mjs",
         "measure:flower-models": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-flower-models.ts",
+        "measure:house-models": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-house-models.ts",
         "measure:sprite-load": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-sprite-load.ts",
         "measure:camera-jitter": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-camera-jitter.ts",
         "measure:kitchen": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-kitchen.ts",

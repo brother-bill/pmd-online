@@ -49,6 +49,20 @@ export function camp3dHouseModelIds(house: Pick<Home3dYardHouse, 'structure' | '
 }
 
 /**
+ * The house model that will stand: the first SHIPPED slot of the chain
+ * (`camp3dHouseModelIds`), else its first. What the camp prefetches, and
+ * whose measured ground the plot's walker collides with
+ * (`houseModelFootprintPx`), so the 2D body and the 3D walls agree.
+ */
+export function camp3dHouseModelId(
+    house: Pick<Home3dYardHouse, 'structure' | 'intended'>,
+    registry: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY,
+): string {
+    const chain = camp3dHouseModelIds(house);
+    return chain.find(id => registry[id]?.status === 'shipped') ?? chain[0];
+}
+
+/**
  * Which model slot a yard placement asks for: a flower bed's species at
  * the stage its look shows (`flowerLook().stage`), a crop bed's crop at its
  * rung (`asCrop`), a surface piece on a yard table its own row's (null
@@ -90,11 +104,8 @@ export function camp3dPrefetchModelIds(
     registry: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY,
 ): string[] {
     const ids = new Set<string>();
-    if (facts.house) {
-        // Only the house that will stand: the first shipped slot of its chain.
-        const chain = camp3dHouseModelIds(facts.house);
-        ids.add(chain.find(id => registry[id]?.status === 'shipped') ?? chain[0]);
-    }
+    // Only the house that will stand: the first shipped slot of its chain.
+    if (facts.house) ids.add(camp3dHouseModelId(facts.house, registry));
     for (const item of facts.yard?.placed ?? []) {
         const id = camp3dPieceModelId(item, null, defs);
         if (id) ids.add(id);

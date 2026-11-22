@@ -24,7 +24,7 @@ import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../sha
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
-import { aimBillboardRim, PmdBillboard, type BillboardRim } from '../../../../shared/lib/three/pmd-billboard';
+import { aimBillboardRim, PMD_BILLBOARD_SET_FRONT, PmdBillboard, type BillboardRim } from '../../../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../../shared/lib/three/pmd-model-library';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import { particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
@@ -34,10 +34,11 @@ import type { ThreeQualityBench } from '../../../../shared/lib/three/three-quali
 import type { Home3dArt, Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dCursorState } from '../home/home-3d-cursor';
 import { home3dOutlineTarget } from '../home/home-3d-editor-surface';
-import type { Home3dDefLookup } from '../home/home-3d-layout';
+import { HOME_3D_WORLD_PER_PX, type Home3dDefLookup } from '../home/home-3d-layout';
 import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
+import { WALKER_BODY_PX } from '../../../../shared/class/walker-body';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
 import { Camp3dEditor, type Camp3dEditorDrawn, type Camp3dPlotRect } from './camp-3d-editor';
@@ -145,6 +146,27 @@ export interface Camp3dBench extends ThreeQualityBench {
     readonly textures: number;
     readonly geometries: number;
     readonly peakHeapBytes: number | null;
+}
+
+/**
+ * The camp's actors against its house (`Camp3dScene.walkerClearance`),
+ * world units: the house's standing box (null with none), and per actor its
+ * feet, its 2D body's half width, its drawn reach across, the z its depth
+ * stands on, and `clear` when no part of it is inside the house.
+ */
+export interface Camp3dWalkerClearance {
+    readonly house: { readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number } | null;
+    readonly actors: {
+        readonly id: string;
+        readonly species: string;
+        readonly x: number;
+        readonly z: number;
+        readonly left: number;
+        readonly right: number;
+        readonly depthZ: number;
+        readonly upright: boolean;
+        readonly clear: boolean;
+    }[];
 }
 
 export interface Camp3dCounts extends Camp3dPropsCounts {
@@ -654,6 +676,39 @@ export class Camp3dScene {
     }
 
     /** What the camp draws now: its props, the actors loaded and asked for, and the world's cover. */
+    /**
+     * Every drawn Pokémon against the house (owner 2026-11-21, the probe
+     * `__pmdTestApi.camp3d.walkerClearance`). An actor is clear unless its
+     * 2D body's feet stand inside the house's footprint, or it stands in
+     * front of the house within its width and its depth is not in front of
+     * the house's front face (the house could cover it). One behind the
+     * house is hidden by it, as it should be, and is clear.
+     */
+    walkerClearance(): Camp3dWalkerClearance {
+        const object = this.props.houseObject();
+        const box = object ? new THREE.Box3().setFromObject(object) : null;
+        const house = box && !box.isEmpty() ? { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z } : null;
+        const body = (WALKER_BODY_PX / 2) * HOME_3D_WORLD_PER_PX;
+        // A float's worth: the walker's feet stop ON the front face.
+        const touch = 1e-3;
+        const actors: Camp3dWalkerClearance['actors'] = [];
+        const point = new THREE.Vector3();
+        this.actors.each((actor, billboard) => {
+            if (!billboard.mesh.visible) return;
+            const reach = billboard.drawnHalfWidths(this.camera);
+            const { x, z } = actor.anchor;
+            const depthZ = billboard.depthPoint(this.camera, point).z;
+            let clear = true;
+            if (house) {
+                const feetInside = x + body > house.minX && x - body < house.maxX && z > house.minZ && z < house.maxZ - touch;
+                const inFront = x + reach.right > house.minX && x - reach.left < house.maxX && z >= house.maxZ - touch;
+                clear = !feetInside && !(inFront && (!billboard.uprightDepth || depthZ <= house.maxZ));
+            }
+            actors.push({ id: actor.id, species: actor.species, x, z, left: x - reach.left, right: x + reach.right, depthZ, upright: billboard.uprightDepth, clear });
+        });
+        return { house, actors };
+    }
+
     counts(): Camp3dCounts {
         return {
             ...this.props.counts(),
@@ -1213,6 +1268,8 @@ export class Camp3dScene {
             worldPerTexel: HOME_3D.worldPerTexel,
             rim: this.rim,
             lights: this.lights,
+            // Sorted upright, so the house behind the doorstep never cuts a tall Pokémon's head (owner 2026-11-21).
+            upright: PMD_BILLBOARD_SET_FRONT,
         });
     };
 

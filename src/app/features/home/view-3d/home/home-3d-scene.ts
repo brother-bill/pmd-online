@@ -21,7 +21,7 @@ import {
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { resolveRoomEffects } from '../../lib/room-effects';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
-import { home3dActors, type Home3dActor } from './home-3d-actors';
+import { home3dActorInsideWalls, home3dActors, type Home3dActor } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
@@ -32,7 +32,7 @@ import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../sha
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
-import { PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
+import { PMD_BILLBOARD_SET_FRONT, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { seatItemAt } from '../../lib/home-interact';
 import { PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/lib/three/pmd-model-library';
@@ -205,6 +205,27 @@ export interface Home3dGraphicsState {
 }
 
 /** A resident to stand in the room: who, which coat, which cell. */
+/**
+ * The room's actors against its walls (`Home3dScene.actorClearance`), world
+ * units: each drawn body's reach across (`left`..`right`), its feet, the z
+ * its depth stands on and whether it sorts upright, and the faces of the
+ * side walls and the back wall.
+ */
+export interface Home3dActorClearance {
+    readonly walls: { readonly left: number; readonly right: number; readonly back: number };
+    readonly actors: {
+        readonly id: string;
+        readonly species: string;
+        readonly x: number;
+        readonly z: number;
+        readonly left: number;
+        readonly right: number;
+        readonly depthZ: number;
+        readonly upright: boolean;
+        readonly clear: boolean;
+    }[];
+}
+
 export interface Home3dSceneResident {
     readonly species: string;
     readonly shiny: boolean;
@@ -274,8 +295,10 @@ export class Home3dScene {
      * floor, the whole room's residents one draw.
      */
     private readonly actors = new PmdActorBillboards<Home3dActor>(billboard => this.stage.scene.add(billboard.mesh), {
-        contactShadows: { name: 'home-3d-actor-shadows', feet: actor => actor.anchor, ground: () => 0, lift: HOME_3D.floorLift.shadow },
+        contactShadows: { name: 'home-3d-actor-shadows', feet: actor => this.drawnFeet(actor), ground: () => 0, lift: HOME_3D.floorLift.shadow },
     });
+    /** Each actor's feet as drawn this frame, kept inside the side walls (`home3dActorInsideWalls`): its shadow stands there too. */
+    private readonly drawnX = new Map<string, number>();
     /** The lights this draw lights the residents with (`collectLights`), as it lights the cards and the models. */
     private readonly lights: THREE.Light[] = [];
     /** Scratch for an actor's feet: `setAnchor` copies it. */
@@ -1048,10 +1071,45 @@ export class Home3dScene {
         return seat && this.room.pieceBounds(seat.instanceId, this.seatBox) ? this.seatBox : null;
     }
 
+    /** Where an actor's feet are drawn this frame: its x kept inside the walls (`drawActor`), its z the frame's. */
+    private drawnFeet(actor: Home3dActor): { x: number; z: number } {
+        return { x: this.drawnX.get(actor.id) ?? actor.anchor.x, z: actor.anchor.z };
+    }
+
+    /**
+     * Every actor's drawn body against the room's walls, world units, for the
+     * probe (`__pmdTestApi.home3d.walkerClearance`, owner 2026-11-21): how far
+     * its body reaches across, the point its depth stands on, and the walls'
+     * faces. `clear` holds when no part of it is inside a wall: across, inside
+     * both side walls' faces, and in depth, upright and in front of the back
+     * wall's face, so the wall can never cover it. Null with no walls (the yard).
+     */
+    actorClearance(): Home3dActorClearance | null {
+        const shell = this.room.shell;
+        if (shell.outdoors) return null;
+        const walls = { left: shell.floor.x - shell.floor.w / 2, right: shell.floor.x + shell.floor.w / 2, back: shell.wallZ };
+        const actors: Home3dActorClearance['actors'] = [];
+        const point = new THREE.Vector3();
+        this.actors.each((actor, billboard) => {
+            if (!billboard.mesh.visible) return;
+            const reach = billboard.drawnHalfWidths(this.camera);
+            const x = this.drawnX.get(actor.id) ?? actor.anchor.x;
+            const depth = billboard.depthPoint(this.camera, point);
+            const left = x - reach.left;
+            const right = x + reach.right;
+            actors.push({
+                id: actor.id, species: actor.species, x, z: actor.anchor.z, left, right, depthZ: depth.z, upright: billboard.uprightDepth,
+                clear: left >= walls.left && right <= walls.right && billboard.uprightDepth && depth.z > walls.back,
+            });
+        });
+        return { walls, actors };
+    }
+
     /** One mounted actor, this draw: stand it, face it, animate it. */
     private readonly drawActor = (actor: Home3dActor, billboard: PmdBillboard): void => {
         const clock = this.actorClock;
-        billboard.setAnchor(this.anchor.set(actor.anchor.x, 0, actor.anchor.z));
+        // Where it was drawn last frame, so this frame's scale reads the same spot.
+        billboard.setAnchor(this.anchor.set(this.drawnX.get(actor.id) ?? actor.anchor.x, 0, actor.anchor.z));
         billboard.facing = actor.facing;
         // What the 2D body plays: Walk, Idle, a mood's Sleep, an emote's Dance (loaded on first ask).
         this.actors.playRole(actor.id, billboard, actor.animation, clock, this.loadRole);
@@ -1067,7 +1125,13 @@ export class Home3dScene {
             tint: WHITE,
             worldPerTexel: HOME_3D.worldPerTexel,
             lights: this.lights,
+            // Sorted upright, so the back wall never cuts a tall Pokémon's head (owner 2026-11-21).
+            upright: PMD_BILLBOARD_SET_FRONT,
         });
+        // …and its drawn body kept inside the side walls, whatever its size.
+        const x = home3dActorInsideWalls(actor.anchor.x, billboard.drawnHalfWidths(this.camera), this.room.shell);
+        this.drawnX.set(actor.id, x);
+        billboard.setAnchor(this.anchor.set(x, 0, actor.anchor.z));
     };
 
     /** What this draw outlines (`home3dOutlineTarget`), as the room draws it: a piece, the yard's house, a slot's sign. */
@@ -1118,7 +1182,10 @@ export class Home3dScene {
         // The outline rings what is drawn of its subject now, so a model that lands mid-hover is the one ringed.
         this.outline.set(this.outlineObjects(roomFrame));
         this.options.framed?.(roomFrame);
-        this.actors.sync(home3dActors(this.layout, roomFrame), this.mountActor, nowMs);
+        const actors = home3dActors(this.layout, roomFrame);
+        this.actors.sync(actors, this.mountActor, nowMs);
+        // An actor gone takes its drawn spot with it.
+        for (const id of this.drawnX.keys()) if (!actors.some(actor => actor.id === id)) this.drawnX.delete(id);
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;
         collectLights(this.stage.scene, this.lights);

@@ -94,6 +94,47 @@ export function billboardNudgeToClear(
     return Math.min(Math.max(floor, needed), distance * MAX_NUDGE_SHARE);
 }
 
+const twinRight = new THREE.Vector3();
+const twinUp = new THREE.Vector3();
+const twinBack = new THREE.Vector3();
+const twinNudged = new THREE.Vector3();
+const twinPoint = new THREE.Vector3();
+const twinSight = new THREE.Vector3();
+const twinHit = new THREE.Vector3();
+
+/**
+ * The depth (NDC z) `BILLBOARD_VERTEX` writes for the card corner `offset`
+ * world units along the camera's right and up from the anchor, with
+ * `nudge` and, when given, upright depth facing `upright` — the shader's
+ * CPU twin, so a spec can put a wall behind a card and compare. Change one
+ * and change the other.
+ */
+export function billboardCornerDepth(
+    camera: THREE.PerspectiveCamera,
+    anchor: THREE.Vector3,
+    offset: { readonly x: number; readonly y: number },
+    nudge = PMD_BILLBOARD_DEPTH_NUDGE,
+    upright?: THREE.Vector3,
+): number {
+    camera.updateMatrixWorld();
+    const eye = camera.position;
+    const toCamera = twinNudged.copy(eye).sub(anchor).normalize();
+    const nudged = toCamera.multiplyScalar(nudge).add(anchor);
+    let depth = twinPoint.copy(nudged).project(camera).z;
+    if (!upright) return depth;
+    camera.matrixWorld.extractBasis(twinRight, twinUp, twinBack);
+    const point = twinPoint.copy(anchor).addScaledVector(twinRight, offset.x).addScaledVector(twinUp, offset.y);
+    const sight = twinSight.copy(point).sub(eye);
+    const across = sight.dot(upright);
+    if (across >= -1e-4) return depth;
+    const reach = twinHit.copy(nudged).sub(eye).dot(upright) / across;
+    if (reach <= 0) return depth;
+    const hit = twinHit.copy(eye).addScaledVector(sight, reach);
+    const ndc = hit.project(camera).z;
+    depth = Math.max(Math.min(depth, ndc), -0.9999);
+    return depth;
+}
+
 /** A billboard's rim light: its colour (already scaled; black = none) and the whole-texel step towards the light. */
 export interface BillboardRim {
     readonly color: THREE.Color;
@@ -141,7 +182,17 @@ export interface BillboardView {
      * them as a standing card is (`cardLight`). Absent, it is unlit.
      */
     readonly lights?: readonly THREE.Light[];
+    /**
+     * Upright depth (`BILLBOARD_VERTEX`'s `uUpright`): the card sorts as an
+     * upright plane through its nudged feet facing this way (world, unit,
+     * level; the set's front, +Z), never farther than the flat card, so a
+     * wall behind the feet never cuts its head off. Absent, the flat card.
+     */
+    readonly upright?: THREE.Vector3;
 }
+
+/** The set's front, which a stage set's camera always looks from (+Z, doc 73): the room's and the camp's upright depth. */
+export const PMD_BILLBOARD_SET_FRONT: Readonly<THREE.Vector3> = new THREE.Vector3(0, 0, 1);
 
 /** Light at a billboard: its middle, this share of its frame's height over the feet. */
 const LIGHT_AT_HEIGHT = 0.5;
@@ -185,6 +236,7 @@ export class PmdBillboard {
         uLight: THREE.IUniform<THREE.Color>;
         uSunLight: THREE.IUniform<THREE.Color>;
         uCardNormal: THREE.IUniform<THREE.Vector3>;
+        uUpright: THREE.IUniform<THREE.Vector4>;
     };
     private anim: PmdAnimationSheet;
     /** The ROLE playing (`Throw`, even while the sheet's `Attack` stands in for it): what a view compares a frame's ask with. */
@@ -232,6 +284,7 @@ export class PmdBillboard {
             uLight: { value: new THREE.Color(1, 1, 1) },
             uSunLight: { value: new THREE.Color(0, 0, 0) },
             uCardNormal: { value: new THREE.Vector3(0, 1, 0) },
+            uUpright: { value: new THREE.Vector4(0, 0, 1, 0) },
         };
         const geometry = new THREE.PlaneGeometry(1, 1);
         geometry.translate(0, 0.5, 0); // corners: x in [-0.5, 0.5], y in [0, 1]
@@ -272,9 +325,44 @@ export class PmdBillboard {
      */
     shadowWidth(camera: THREE.PerspectiveCamera, fallbackShare: number): number {
         const texels = this.anim.shadowTexels ?? this.anim.frameSize.w * fallbackShare;
+        return texels * this.uniforms.uPxPerTexel.value * this.worldPerPx(camera);
+    }
+
+    /**
+     * How far the drawn body reaches left and right of the feet, world units
+     * along the camera's right: the playing animation's widest opaque texels
+     * (`opaqueHalfTexels`; half its frame without them) at the size the
+     * sprite is drawn now. Valid after `update` for the same frame.
+     */
+    drawnHalfWidths(camera: THREE.PerspectiveCamera): { readonly left: number; readonly right: number } {
+        const half = this.anim.frameSize.w / 2;
+        const texels = this.anim.opaqueHalfTexels ?? { left: half, right: half };
+        const perTexel = this.uniforms.uPxPerTexel.value * this.worldPerPx(camera);
+        return { left: texels.left * perTexel, right: texels.right * perTexel };
+    }
+
+    /**
+     * The point the card's depth stands on, world space: the feet nudged
+     * `depthNudge` towards the camera. With upright depth (`BillboardView.upright`)
+     * no part of the card sorts behind the upright plane through it.
+     */
+    depthPoint(camera: THREE.Camera, out: THREE.Vector3): THREE.Vector3 {
+        const anchor = this.uniforms.uAnchor.value;
+        const toCamera = out.copy(camera.position).sub(anchor);
+        const length = toCamera.length();
+        if (length === 0) return out.copy(anchor);
+        return toCamera.multiplyScalar(this.uniforms.uDepthNudge.value / length).add(anchor);
+    }
+
+    /** Does this card sort upright (`BillboardView.upright`) in its last `update`? */
+    get uprightDepth(): boolean {
+        return this.uniforms.uUpright.value.w > 0.5;
+    }
+
+    /** One screen pixel at the feet's depth, world units. */
+    private worldPerPx(camera: THREE.PerspectiveCamera): number {
         const distance = camera.position.distanceTo(this.uniforms.uAnchor.value);
-        const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, this.uniforms.uViewport.value.y);
-        return texels * this.uniforms.uPxPerTexel.value * worldPerPx;
+        return (2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, this.uniforms.uViewport.value.y);
     }
 
     /** The row the camera sees right now, by PMD name. */
@@ -402,6 +490,8 @@ export class PmdBillboard {
             view.worldPerTexel,
         );
         this.uniforms.uViewport.value.copy(view.viewportPx);
+        if (view.upright) this.uniforms.uUpright.value.set(view.upright.x, view.upright.y, view.upright.z, 1);
+        else this.uniforms.uUpright.value.w = 0;
         this.uniforms.uTint.value.copy(view.tint);
         if (view.rim) {
             this.uniforms.uRim.value.copy(view.rim.color);

@@ -67,6 +67,8 @@ import { DEFAULT_TERRAIN, isHomeZone, terrainFor } from '../../../shared/config/
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
 import { drawableHouse, houseDoorX, houseForTier } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
+import { camp3dHouseModelId } from '../lib/camp-model-ids';
+import { houseModelFootprintPx } from '../lib/house-model-footprint';
 import {
     confirmHouseVisual, houseFrameName, houseSheetUsable, resolveHouseVisual,
 } from '../lib/house-visual';
@@ -88,7 +90,7 @@ import type { LotCamp } from './lot-camp-view';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { drawPlacedItem } from './placed-props';
 import { flowerStripLoads } from '../lib/flower-strip';
-import { plotPropColliders } from './plot-prop-colliders';
+import { fitHouseModel, plotPropColliders, scaleHouseModel, type PlotHouse } from './plot-prop-colliders';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
@@ -2869,7 +2871,8 @@ export class PlotScene extends DistrictScene {
         const house = this.viewStructure();
         const props = plotPropColliders({
             door: this.doorPoint(),
-            house: this.sheetLoader.exists('objects', house.sheet) ? house : null,
+            // With the ground its 3D model stands on, at the size the camp's view stands it (owner 2026-11-21).
+            house: this.sheetLoader.exists('objects', house.sheet) ? this.fittedHouse(house).house : null,
             placed: this.yardRoom()?.placed ?? [],
             origin: this.yardOrigin,
             map: { colliders: this.map.colliders, widthPx: this.map.widthPx, heightPx: this.map.heightPx },
@@ -2887,6 +2890,41 @@ export class PlotScene extends DistrictScene {
         const standing = new Set(props.dressing.map(piece => piece.instanceId));
         this.drawDressing(this.campDressing().filter(item => standing.has(item.instanceId)));
     }
+
+    /**
+     * The house as it stands on this camp (owner playtest 2026-11-21): the
+     * ground its 3D model stands on (`houseModelFootprintPx`), for the model
+     * the camp's view will stand (the owner's own structure's first,
+     * `camp3dHouseModelId`), at the size that keeps every route open
+     * (`fitHouseModel`). The walker collides with that ground in either
+     * view, and the camp's view stands the model at that `scale`. Worked out
+     * once per camp, structure and door: it reads the map, never the yard.
+     */
+    private fittedHouse(drawn: HouseDef): { readonly house: PlotHouse; readonly scale: number } {
+        const intended = this.standingStructure();
+        const id = camp3dHouseModelId({ structure: drawn.id, ...(intended.id !== drawn.id ? { intended: intended.id } : {}) });
+        const door = this.doorPoint();
+        const key = `${this.terrain.id}|${drawn.id}|${id}|${door.x},${door.y}`;
+        if (this.houseFit?.key === key) return this.houseFit;
+        const house: PlotHouse = { ...drawn, model: houseModelFootprintPx(id) };
+        // Fitted on the camp's own map only: a room scene's map is the room.
+        const scale = !this.roomScene && hasPlotPropColliders(this.terrain.id) ? fitHouseModel({
+            door,
+            house,
+            map: { colliders: this.map.colliders, widthPx: this.map.widthPx, heightPx: this.map.heightPx },
+            spawn: this.map.anchors.get('spawn') ?? this.spawnPoint,
+            // The map's own walk-ups: a ground pickup comes and goes, the house's size does not.
+            stations: Object.entries(this.anchors)
+                .filter((entry): entry is [string, MapPoint] => entry[0] !== 'door' && !!entry[1] && pickupNodeOf(entry[0]) === null)
+                .map(([, point]) => point),
+            exit: this.exitRects.get('hub'),
+        }) : 1;
+        this.houseFit = { key, house: scaleHouseModel(house, scale), scale };
+        return this.houseFit;
+    }
+
+    /** `fittedHouse`'s last answer and what it was for. */
+    private houseFit?: { readonly key: string; readonly house: PlotHouse; readonly scale: number };
 
     /** This camp's own pieces on the yard's grid at today's tier (`campDressingItems`). */
     private campDressing(): PlacedItem[] {
@@ -6356,7 +6394,7 @@ export class PlotScene extends DistrictScene {
     private campHouse(): CampHouse | null {
         const house = this.viewStructure();
         return this.sheetLoader.exists('objects', house.sheet)
-            ? { def: house, visual: this.loadedHouseVisual(house), intended: this.standingStructure() }
+            ? { def: house, visual: this.loadedHouseVisual(house), intended: this.standingStructure(), modelScale: this.fittedHouse(house).scale }
             : null;
     }
 

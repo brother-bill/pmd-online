@@ -29,19 +29,28 @@ export interface Home3dYardHouse {
      */
     readonly doorX?: number;
     readonly visual?: ResolvedHouseVisual;
+    /**
+     * The size the structure's 3D model stands at, where the camp fits it
+     * so no route is cut (`fitHouseModel`, owner 2026-11-21): the walker
+     * collides with exactly that ground. Absent, full size.
+     */
+    readonly modelScale?: number;
 }
 
 /**
  * The yard's structure for the 3D view: sheet, display size, door, and the
  * resolved authored sheets — copied, with no clock and no pose in them.
  * `intended` is the structure before the CDN's stand-in (`drawableHouse`),
- * carried only when it differs from `house`.
+ * carried only when it differs from `house`; `modelScale` only when it is
+ * not 1.
  */
 export function home3dYardHouse(
     house: HouseDef, door: { readonly x: number; readonly y: number }, visual: ResolvedHouseVisual | null, intended?: HouseDef,
+    modelScale = 1,
 ): Home3dYardHouse {
     return {
         structure: house.id,
+        ...(modelScale !== 1 ? { modelScale } : {}),
         ...(intended && intended.id !== house.id ? { intended: intended.id } : {}),
         sheet: house.sheet,
         w: house.art.w,

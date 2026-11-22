@@ -14,6 +14,7 @@ import { MODEL_REGISTRY, pickupModelId, type ModelId } from '../../../../shared/
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { CAMP_3D_LOT_SIGN_MODEL, camp3dHouseModelIds, camp3dPieceModelId } from '../../lib/camp-model-ids';
+import { houseModelSetbackWorld } from '../../lib/house-model-footprint';
 import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
@@ -613,7 +614,14 @@ export class Camp3dProps {
             // A structure with no picture still takes its model: the placeholder is then nothing at all.
             // A themed house asks its own model first (`camp3dHouseModelIds`); the facade is never seen meanwhile.
             this.swapIn(camp3dHouseModelIds(facts.house), houseMesh ?? new THREE.Object3D(), standing => {
-                standing.position.set(at.x, at.y, at.z);
+                // Its front on the door line and its body behind it, on the ground the
+                // plot's walker collides with (`houseColliderBoxes`, owner 2026-11-21):
+                // stood on its middle, half the house was in front of the doorway.
+                // On a tight camp it stands at the size that keeps every route open (`fitHouseModel`).
+                const id: unknown = standing.userData['model'];
+                const scale = facts.house?.modelScale ?? 1;
+                standing.scale.multiplyScalar(scale);
+                standing.position.set(at.x, at.y, at.z - (typeof id === 'string' ? houseModelSetbackWorld(id) * scale : 0));
                 standing.name = 'camp-3d-house';
                 this.house = standing;
                 this.facade = null;

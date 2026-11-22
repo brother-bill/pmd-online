@@ -11,6 +11,20 @@
  * towards the camera, so the whole sprite sorts as one flat card standing at
  * its feet and the jetty never cuts through its legs.
  *
+ * **Upright depth (opt-in, `uUpright`).** A flat card's depth is the view
+ * plane's, and the view plane leans back with the camera's pitch: a tall
+ * sprite's head sorted as if it stood a body's height BEHIND its feet, so
+ * a wall the feet stood in front of cut its top off (owner playtest
+ * 2026-11-21, the room's back wall and the camp's house front). With
+ * `uUpright.w` set, each corner's depth is where its sight line meets an
+ * upright plane through the nudged feet facing `uUpright.xyz` (the set's
+ * front), taken only where that is NEARER than the flat depth. Depth is
+ * affine on screen for any plane, so the four corners give it exactly:
+ * the bottom corners keep the flat depth, the top corners come forward,
+ * and no pixel is ever farther than the flat card was. Whatever stands
+ * behind the feet's line (a wall, the house) can then never cover the
+ * sprite, and whatever stands in front of it still does.
+ *
  * `snappedFrameOrigin` in `pmd-billboard-math.ts` is this shader's CPU twin
  * (the hand anchor is placed with it); change one and change the other.
  *
@@ -28,6 +42,7 @@ uniform vec2 uViewport;
 uniform vec4 uUvRect;
 uniform float uDepthNudge;
 uniform vec3 uCardNormal;
+uniform vec4 uUpright;
 varying vec2 vUv;
 void main() {
     vec2 corner = vec2(position.x + 0.5, position.y);
@@ -37,17 +52,30 @@ void main() {
     vec2 origin = floor(px - vec2(0.5 * uFrameTexels.x, uFeetTexels) * uPxPerTexel + 0.5);
     vec2 p = origin + corner * uFrameTexels * uPxPerTexel;
     vec3 toCam = normalize(cameraPosition - uAnchor);
-    vec4 depthClip = projectionMatrix * viewMatrix * vec4(uAnchor + toCam * uDepthNudge, 1.0);
-    gl_Position = vec4((p / uViewport * 2.0 - 1.0) * depthClip.w, depthClip.z, depthClip.w);
-#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-    // Where this corner stands in the world, for the sun's shadow map: the
-    // anchor, plus its offset on screen at the anchor's depth along the
-    // camera's right and up (the card stands in the view plane there).
+    vec3 nudged = uAnchor + toCam * uDepthNudge;
+    vec4 depthClip = projectionMatrix * viewMatrix * vec4(nudged, 1.0);
+    // Where this corner stands in the world: the anchor, plus its offset on
+    // screen at the anchor's depth along the camera's right and up (the card
+    // stands in the view plane there). The sun's shadow map and the upright
+    // depth both read it.
     float cardWorldPerPx = 2.0 * clip.w / (projectionMatrix[1][1] * uViewport.y);
     vec3 cardRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 cardUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
     vec2 cardOffset = (p - px) * cardWorldPerPx;
-    vec4 cardWorld = vec4(uAnchor + cardRight * cardOffset.x + cardUp * cardOffset.y, 1.0);
+    vec3 cardPoint = uAnchor + cardRight * cardOffset.x + cardUp * cardOffset.y;
+    float depthNdc = depthClip.z / depthClip.w;
+    if (uUpright.w > 0.5) {
+        vec3 sight = cardPoint - cameraPosition;
+        float across = dot(sight, uUpright.xyz);
+        if (across < -1e-4) {
+            float reach = dot(nudged - cameraPosition, uUpright.xyz) / across;
+            vec4 hit = projectionMatrix * viewMatrix * vec4(cameraPosition + sight * reach, 1.0);
+            if (reach > 0.0 && hit.w > 0.0) depthNdc = max(min(depthNdc, hit.z / hit.w), -0.9999);
+        }
+    }
+    gl_Position = vec4((p / uViewport * 2.0 - 1.0) * depthClip.w, depthNdc * depthClip.w, depthClip.w);
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+    vec4 cardWorld = vec4(cardPoint, 1.0);
     vDirectionalShadowCoord[ 0 ] = directionalShadowMatrix[ 0 ] * (cardWorld + vec4(uCardNormal * directionalLightShadows[ 0 ].shadowNormalBias, 0.0));
 #endif
 }

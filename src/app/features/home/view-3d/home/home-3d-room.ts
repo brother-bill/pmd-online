@@ -26,6 +26,7 @@ import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
 import { home3dModelKey, home3dSeat, home3dStandFlower, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
 import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
 import { Home3dHouseFacade, type Home3dHouseLook } from './home-3d-house';
+import { houseModelSetbackWorld } from '../../lib/house-model-footprint';
 import { home3dFloorOcclusion, home3dOcclusionTexture, home3dWallOcclusion } from './home-3d-surfaces';
 import {
     HOME_3D_WORLD_PER_PX,
@@ -986,8 +987,9 @@ export class Home3dRoom {
             const file: unknown = model.userData[MODEL_FILE];
             if (file !== undefined && slot.model?.userData[MODEL_FILE] === file) return;
             model.name = `home-3d-yard-house:${id}`;
-            // On the facade's door point, as the camp stands it: the library has already scaled it.
-            model.position.set(slot.at.x, 0, slot.at.z);
+            // Its front on the facade's door line, as the camp stands it (`houseModelSetbackWorld`):
+            // the library has already scaled it.
+            model.position.set(slot.at.x, 0, slot.at.z - houseModelSetbackWorld(id));
             model.traverse(node => {
                 node.castShadow = node.receiveShadow = true;
                 const mesh = node as THREE.Mesh;
