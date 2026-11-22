@@ -33,7 +33,13 @@ import { AssetService } from '../../core/services/asset.service';
 import { AudioSettingsService } from '../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { TouchDeviceService } from '../../core/services/touch-device/touch-device.service';
-import { GAME_HEIGHT, PORTRAIT_FILL_SCENES, gameWidthForBox, gameWidthForViewport } from '../../core/components/phaser-game/game-aspect';
+import {
+    GAME_HEIGHT,
+    NARROW_PORTRAIT_QUERY,
+    PORTRAIT_FILL_SCENES,
+    gameWidthForBox,
+    gameWidthForViewport,
+} from '../../core/components/phaser-game/game-aspect';
 import { TOUCH_DEVICE_QUERY } from '../../core/services/touch-device/touch-device.service';
 import { DungeonMoveWheelComponent } from '../../features/dungeon/ui/hud/dungeon-move-wheel.component';
 import { TouchControlsComponent } from '../../features/dungeon/ui/touch-controls/touch-controls.component';
@@ -168,14 +174,21 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     /**
      * The scene up now fills an upright touch screen above the deck
      * (`PORTRAIT_FILL_SCENES`, game-aspect.ts). The host class is all the CSS
-     * reads, and only inside its portrait touch query, so a desktop and a
-     * phone on its side never notice it.
+     * reads, and only inside its portrait touch query and the narrow upright
+     * window's (`NARROW_PORTRAIT_QUERY`), so a desktop window wider than a
+     * phone and a phone on its side never notice it.
      */
     protected readonly portraitFill = computed(() =>
         PORTRAIT_FILL_SCENES.has(this.sceneService.currentScene()?.scene.key ?? ''),
     );
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly portraitTouch = window.matchMedia(`${TOUCH_DEVICE_QUERY} and (orientation: portrait)`);
+    /** A window held upright no wider than a phone: the fill takes the whole window (game-aspect.ts). */
+    private readonly narrowPortrait = window.matchMedia(NARROW_PORTRAIT_QUERY);
+    /** The portrait fill is on: a fill scene, on a screen whose CSS sizes the canvas box from what is left. */
+    private fillsBox(): boolean {
+        return this.portraitFill() && (this.portraitTouch.matches || this.narrowPortrait.matches);
+    }
     /** Watches the canvas box, which is what the portrait fill sizes the game from. */
     private boxObserver?: ResizeObserver;
 
@@ -296,20 +309,29 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
      * Re-fit the game's internal width to the screen. Normally the viewport's
      * shape (game-aspect.ts); in a portrait-fill scene on an upright touch
      * screen, the canvas box's own, which the CSS sizes to what the deck
-     * leaves. The container mirrors the game's ACTUAL width, so a change
+     * leaves (in a narrow upright window, to the whole window). The container mirrors the game's ACTUAL width, so a change
      * under the threshold cannot leave FIT a sliver of band.
      */
     private refit(): void {
         if (!this.game) return;
         const box = this.host.nativeElement.querySelector<HTMLElement>('#game-container');
-        const fill = this.portraitFill() && this.portraitTouch.matches && !!box && box.clientHeight > 0;
+        const fill = this.fillsBox() && !!box && box.clientHeight > 0;
         const width = fill
             ? gameWidthForBox(box.clientWidth, box.clientHeight)
             : gameWidthForViewport(window.innerWidth, window.innerHeight, this.touchDevice.isTouchDevice());
+        // Measure the box BEFORE resizing. Phaser lays the canvas out against
+        // its cached parent size and re-measures only after that, with no
+        // second layout, and its periodic check then finds nothing new: the
+        // square's first fill on a phone drew a 142x180 canvas in a 390x495
+        // box (polish pass 2026-11-22).
+        const scale = this.game.scale;
+        const boxMoved = scale.getParentBounds();
         // The fill's box is the canvas itself, so it is matched closely; the
         // viewport's shape keeps its old 8 px of slack.
-        if (Math.abs(this.game.scale.gameSize.width - width) >= (fill ? 2 : 8)) {
-            this.game.scale.setGameSize(width, GAME_HEIGHT);
+        if (Math.abs(scale.gameSize.width - width) >= (fill ? 2 : 8)) {
+            scale.setGameSize(width, GAME_HEIGHT);
+        } else if (boxMoved) {
+            scale.refresh();
         }
         setGameAspect(this.game.scale.gameSize.width);
     }
@@ -358,7 +380,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         const box = this.host.nativeElement.querySelector<HTMLElement>('#game-container');
         if (box && typeof ResizeObserver !== 'undefined') {
             this.boxObserver = new ResizeObserver(() => {
-                if (this.portraitFill() && this.portraitTouch.matches) this.onViewportResize();
+                if (this.fillsBox()) this.onViewportResize();
             });
             this.boxObserver.observe(box);
         }

@@ -6,7 +6,9 @@ import {
     CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
 } from '../../shared/config/craft-recipes.config';
 import { DUNGEON_REGISTRY } from '../../shared/config/dungeon-registry';
-import { FLOWER_SPECIES_DEFS } from '../../shared/config/flower-genetics';
+import { FLOWER_SPECIES_DEFS, type FlowerStage } from '../../shared/config/flower-genetics';
+import { CROPS } from '../../shared/config/crops.config';
+import { stageFraction } from '../../shared/lib/garden/garden-growth';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
@@ -909,6 +911,52 @@ const RAID_ROTATION_TABLE: WikiTable = {
     ]),
 };
 
+// ─── Growing flowers ───
+
+const GROWTH = BALANCE.gardenGrowth;
+const GARDEN = BALANCE.gardenV2;
+
+/** Hours as the page says them: whole, or to one decimal (a third of 21 is 7, of 20 is 6.7). */
+export const hoursText = (hours: number): string => String(Math.round(hours * 10) / 10);
+
+/** A stage in words, as a player sees it on the plot. */
+export const FLOWER_STAGE_WORDS: Readonly<Record<FlowerStage, string>> = {
+    seed: 'dirt mound', sprout: 'sprout', bud: 'bud', bloom: 'bloom', wilted: 'wilt',
+};
+
+/** Hours after planting each rung starts for a flower on the default growing time (`stageFraction`). */
+export const FLOWER_STAGE_HOURS: Readonly<Record<'seed' | 'sprout' | 'bud' | 'bloom', number>> = {
+    seed: stageFraction('seed') * GROWTH.growHours,
+    sprout: stageFraction('sprout') * GROWTH.growHours,
+    bud: stageFraction('bud') * GROWTH.growHours,
+    bloom: stageFraction('bloom') * GROWTH.growHours,
+};
+
+/** How long a picked bloom takes to open again: the rest of the way from the rung a pick drops it to. */
+export const PICK_REGROW_HOURS = (stageFraction('bloom') - stageFraction(GARDEN.pickRegrowStage)) * GROWTH.growHours;
+
+/** Species whose own `growHours` is longer than the default. None today; the page names any that appear. */
+export const SLOW_FLOWER_SPECIES: readonly { id: string; hours: number }[] = Object.values(FLOWER_SPECIES_DEFS)
+    .filter(def => def.growHours !== undefined && def.growHours > GROWTH.growHours)
+    .map(def => ({ id: def.id, hours: def.growHours! }));
+
+export const FLOWER_GROW_TIME_SENTENCE = SLOW_FLOWER_SPECIES.length === 0
+    ? `Every species takes the same ${hoursText(GROWTH.growHours)} hours from seed to bloom.`
+    : `Most species take ${hoursText(GROWTH.growHours)} hours from seed to bloom. ${sentenceCase(listAnd(
+        SLOW_FLOWER_SPECIES.map(s => `${s.id} takes ${hoursText(s.hours)}`)))}, and its stages come at the same thirds of that time.`;
+
+export const FLOWER_STAGE_TABLE: WikiTable = {
+    caption: `A flower’s stages, on the ${hoursText(GROWTH.growHours)}-hour clock with no watering`,
+    headings: ['Stage', 'Starts', 'What you see'],
+    rows: [
+        ['Dirt mound', 'At planting', 'A little mound of dirt where the seed went in.'],
+        ['Sprout', `${hoursText(FLOWER_STAGE_HOURS.sprout)} hours`, 'A green sprout out of the mound.'],
+        ['Bud', `${hoursText(FLOWER_STAGE_HOURS.bud)} hours`, 'A stem with a closed bud.'],
+        ['Bloom', `${hoursText(FLOWER_STAGE_HOURS.bloom)} hours`, 'Open and in full color. It can be picked, and it can breed.'],
+        ['Wilt', `${BALANCE.flowerWiltDays} dry days in bloom`, 'Pale and drooping. Water brings it back.'],
+    ],
+};
+
 /**
  * The page. Add a section here; the nav and rendering need no change. Keep
  * ids stable, because `/wiki#id` links and the Journal open them.
@@ -940,7 +988,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Town and home', links: [
                 section('home', 'A home to build, decorate, sleep in and show friends.'),
                 section('crafting', 'Crafting stations, recipes and materials from dungeons.'),
-                section('flowers', 'Flower breeding for new colors.'),
+                section('flowers', 'Flowers that grow on the server’s clock, and breeding for new colors.'),
                 section('fishing', 'Fishing at Whiscash Pond.'),
                 section('cafe', 'Spinda’s Café: a cooking game, alone or with your party.'),
             ] },
@@ -1416,7 +1464,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The Pit, the raid, the dojo and spars do not use it up.',
             ] },
             { title: 'The Reviver Seed Bed', paragraphs: [
-                `Craft a Reviver Seed Bed and plant it in the yard. Water it each game day (rain counts) and it ripens. Harvest it for ${BALANCE.homeCrops.reviverYield} Reviver Seed. A dry bed waits; it never dies.`,
+                `Craft a Reviver Seed Bed and plant it in the yard. It ripens ${hoursText(CROPS.reviver.growHours ?? BALANCE.gardenGrowth.growHours)} hours of server time after planting, and each game day’s watering (rain counts) takes ${hoursText(BALANCE.gardenGrowth.wateredBoostHours)} hours off. Harvest it for ${BALANCE.homeCrops.reviverYield} Reviver Seed. A dry bed never dies.`,
                 `Your plot gives ${BALANCE.homeCrops.harvestsPerGameDay === 1 ? 'one harvest' : `${BALANCE.homeCrops.harvestsPerGameDay} harvests`} a game day.`,
             ] },
             { title: 'Home storage', paragraphs: [
@@ -1448,21 +1496,61 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'flowers', title: 'Growing flowers',
-        summary: 'Water flowers, leave room for seedlings, and breed new colors.',
+        summary: 'Plant seeds, water them, and breed new colors. Flowers grow on the game server’s clock, even while you are away.',
         sources: [
+            'src/app/shared/lib/garden/garden-growth.ts',
             'src/app/shared/lib/garden/garden.ts',
             'src/app/shared/config/flower-genetics.ts',
             'src/app/shared/lib/garden/garden-tools.ts',
             'src/app/shared/lib/garden/garden-tend.ts',
+            'src/app/features/home/lib/planting-timelapse.ts',
         ],
         topics: [
-            { title: 'A day in the garden', paragraphs: [
-                'Carry a Watering Can and water each flower once a game day. The day turns at 2 AM US Eastern for everyone.',
-                'A watered plant grows one step a day: seed, sprout, bud, bloom. Rain counts. The garden catches up on missed days when you visit.',
-                `A bloom wilts after ${BALANCE.flowerWiltDays} dry days and turns to weeds after ${BALANCE.flowerDeathDays}. Water a wilted flower to save it.`,
-            ], note: 'The garden only grows on a day the game’s server has confirmed. Offline, growth waits and catches up later.' },
+            { title: 'How a flower grows', paragraphs: [
+                `Plant a seed and it starts as a little dirt mound. It grows on its own from there: a sprout ${hoursText(FLOWER_STAGE_HOURS.sprout)} hours after planting, a bud at ${hoursText(FLOWER_STAGE_HOURS.bud)} hours and in bloom at ${hoursText(FLOWER_STAGE_HOURS.bloom)} hours.`,
+                FLOWER_GROW_TIME_SENTENCE,
+                'Growth runs on the game server’s clock, never your device’s. It carries on while you are away, and changing the time on your device does not speed it up.',
+                'The garden catches up on missed days when you visit, and ends up where daily visits would have left it.',
+            ], note: 'Offline, or before the game has heard the server’s time, nothing grows and watering does not speed anything up. A seed planted then starts its clock once the server’s time is known.',
+            figure: {
+                kind: 'planting-timelapse',
+                caption: 'A flower bed from dirt mound to bloom, then watered. The hours under each picture come from the same rules the garden runs on.',
+                journalAction: 'Open the planting guide',
+            },
+            table: FLOWER_STAGE_TABLE },
+            { title: 'Watering', paragraphs: [
+                `Carry a Watering Can, walk up to a flower and water it once a game day. Each day’s watering takes ${hoursText(GROWTH.wateredBoostHours)} hours off its growing time, so a flower watered every day blooms sooner.`,
+                `Rain waters the whole garden for free, on about ${percent(BALANCE.plotRainChance)} of days.`,
+                `A Grass-type resident waters ${GARDEN.helpers.grassWatersEach === 1 ? 'one thirsty flower' : `${GARDEN.helpers.grassWatersEach} thirsty flowers`} at night, driest first. Up to ${GARDEN.helpers.grassMax} of them help. Their water counts the same as yours.`,
+                'A flower drinks once a game day however it was watered. Water can open a bud, but it never grows a flower past bloom. A bloom still wants its water: it breeds only when watered, and a dry one wilts.',
+                'The game day turns at 2 AM US Eastern for everyone.',
+            ] },
+            { title: 'Compost', paragraphs: [
+                `Compost takes ${hoursText(GARDEN.compostBoostHours)} hours off a seed, sprout or bud’s growing time. Each flower takes one a day.`,
+                'Compost does not water, and a bloom or a wilted flower gets nothing from it. Offline it does not help either.',
+            ] },
+            { title: 'How a watered flower looks', paragraphs: [
+                'A flower that has had its drink today shows it until the day turns. A bloom wears a sparkle, and a seed, sprout or bud a smaller damp mark, so the two are easy to tell apart. The time-lapse above draws it as dark soil and a sparkle.',
+                'Sprouts, buds and blooms sway a little in the breeze. A dirt mound and a wilted flower hold still.',
+                'With Reduce motion on, in the game’s settings or your device’s, no flower sways, and the time-lapse shows its five pictures side by side in a still row instead of playing them.',
+            ] },
+            { title: 'Looking after a flower', paragraphs: [
+                'Walk up to a flower and press the button. If there is more to do than water, you choose from a list.',
+                'Its look tells you its stage: a dirt mound, a sprout, a bud, a bloom in full color, or a pale, drooping wilt.',
+                `Pick a bloom to keep it. Blooms are crafting materials, sorted by color. The stem stays: the plant goes back to a ${FLOWER_STAGE_WORDS[GARDEN.pickRegrowStage]} and opens again about ${hoursText(PICK_REGROW_HOURS)} hours later, sooner if you water it.`,
+                'A Shovel digs a flower up whole, genes and all, so you can plant it somewhere else. Without one, the decoration editor will not move a flower.',
+                'With a Shovel, a seed can go into a seed bag instead. The bag keeps its genes until you plant it. The Team Log lists your seed bags.',
+            ], note: 'There is no card yet that says exactly how far along a flower is or when its next stage comes. For now its look is the guide.' },
+            { title: 'Wilting and weeds', paragraphs: [
+                `A bloom left dry for ${BALANCE.flowerWiltDays} days wilts. Water it to bring it back. Dry days count from the day it opened at the earliest.`,
+                `A bloom left dry for ${BALANCE.flowerDeathDays} days dies and turns to weeds.`,
+                `A flower dry for ${GARDEN.weeds.neglectDays} days can sprout weeds on a free tile beside it: a ${percent(GARDEN.weeds.chance)} chance a night, and at most ${GARDEN.weeds.perRoomPerDay === 1 ? 'one new patch' : `${GARDEN.weeds.perRoomPerDay} new patches`} a room a night. Weeds take up space but do not spread.`,
+                `Pull weeds for ${GARDEN.weeds.fiberYield} Plant Fiber. About ${percent(GARDEN.weeds.luckyCloverChance)} of patches hide a four-leaf clover, and you can see which ones before you pull.`,
+            ] },
             { title: 'Breeding and color', paragraphs: [
-                `Two watered blooms of the same species that touch, diagonals included, can breed if an empty tile is nearby. Each try has a ${percent(BALANCE.flowerBreedChance)} chance.`,
+                `Breeding happens when the game day turns, at 2 AM US Eastern. Two watered blooms of the same species that touch, diagonals included, can breed if an empty tile is nearby. Each try has a ${percent(BALANCE.flowerBreedChance)} chance.`,
+                'Only blooms that have been open since that day began can breed, so a flower that opens during the day first breeds a night later.',
+                `A watered bloom with no partner can copy itself instead, with a ${percent(BALANCE.flowerCloneChance)} chance. A room gets at most ${BALANCE.flowerSpreadLimit} new seedlings a day, and only where there is room for them.`,
                 'Color comes from hidden genes. Two flowers of the same color can carry different genes.',
                 'Reloading does not reroll a breeding attempt.',
             ], table: {
@@ -1470,26 +1558,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 headings: ['Species', 'Colors', 'Hybrid'],
                 rows: Object.values(FLOWER_SPECIES_DEFS).map(def => [def.id, def.colours.join(', '), def.hybrids.join(', ') || 'None']),
             } },
-            { title: 'Tending a flower', paragraphs: [
-                'Walk up to a flower and press the button. If there is more to do than water, you choose from a list.',
-                'Pick a bloom to keep it. Blooms are crafting materials, sorted by color. The plant goes back to a bud and flowers again after a watered day.',
-                'A Shovel digs a flower up whole, genes and all, so you can plant it somewhere else. Without one, the decoration editor will not move a flower.',
-                'With a Shovel, a seed can go into a seed bag instead. The bag keeps its genes until you plant it. The Team Log lists your seed bags.',
-                'Compost helps a seed, sprout or bud grow one step. Each flower takes one a day. Compost does not water.',
-            ] },
             { title: 'Watering cans', paragraphs: [
                 'The plain can waters one flower. A Copper can also waters the flowers around it and helps breeding a little.',
                 'A Gold can helps breeding more, and it is the only way to start a radiant flower.',
             ] },
-            { title: 'Weeds', paragraphs: [
-                'A flower left dry for days can sprout weeds next to it. Weeds take up space but do not spread.',
-                'Pull weeds for Plant Fiber. Some patches hide a four-leaf clover, and you can see which ones before you pull.',
-            ] },
             { title: 'Friends, residents and seasons', paragraphs: [
                 'A friend visiting your camp can water your flowers with their own can. Care from friends helps those flowers breed that night.',
-                'Residents help in their own way. Grass types water a thirsty flower at night. Bug types help flowers breed. Combee leave honey beside a garden in bloom.',
+                'Bug-type residents help flowers breed. Combee leave honey beside a garden in bloom.',
                 'Spring helps breeding and winter slows it. Summer brings more weeds and winter none. Autumn hides more clovers.',
-                'No mix of help pushes the breeding chance past a set limit.',
+                `No mix of help pushes a breeding chance past ${percent(GARDEN.breedChanceCap)}.`,
             ] },
             { title: 'Radiant flowers', paragraphs: [
                 'Radiant is a sparkle, not a color. A flower with the hybrid genes, watered with the Gold can, can give a radiant seed when it breeds or copies itself.',

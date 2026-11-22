@@ -91,7 +91,7 @@ describe('PlantingTimelapseComponent', () => {
         expect(el.querySelector('.art.watered .star')).not.toBeNull();
     });
 
-    it("sparkles with the plot's watered sheet, frame 0, when the particle manifest has it", () => {
+    it("glints with the plot's watered sheet, frame 0, when the particle manifest has it", () => {
         sheet.mockReturnValue({ image: 'Screen_Sparkle_RSE.None.png', frames_per_row: 21, rows: 1 });
         setReducedMotionOverride(true);
         const { el } = render();

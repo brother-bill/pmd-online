@@ -128,6 +128,76 @@ export const BALANCE = {
             beach: { effect: 'none', speedPxPerSecond: 0, directionX: 0, directionY: 0 },
         },
     },
+    /**
+     * A Friend Area's night (`ZoneNight`, parent #4613, owner: "Volcanic pit
+     * is really dark in a faded lazy artistic way and doesn't feel like its
+     * nighttime"). A zone visit draws its night as a light map, as square v5
+     * does, and its ambient is the area's MOOD grade (`zoneMoodFor`), eased
+     * on the town's own keyframes (`zoneMoodAmbientAt`), so a zone is never
+     * ahead of the town sky.
+     *
+     * Each mood has four multiply colours. `day` is white (the painting as
+     * painted) for every mood. `night` is dark and led by a hue, never a
+     * gray: moonlit blue on temperate ground, red-black in a volcano, well
+     * below `dusk` in value. `dawn` is the blue hour before sunrise, a little
+     * lighter than night. `zone-mood.spec.ts` pins luminance and saturation.
+     * `underground` and `underwater` FOLLOW the sky, muted (decided
+     * 2026-11-22): their nights are lighter and grayer than an open sky's,
+     * because no sky reaches them and their paintings are already dark, but
+     * the hour still shows, so a cave visited at night does not look like
+     * the same cave at noon.
+     */
+    zoneNight: {
+        moods: {
+            temperate: { dawn: 0x6878b4, day: 0xffffff, dusk: 0xc09ad0, night: 0x34437f },
+            forest: { dawn: 0x5c7a9c, day: 0xffffff, dusk: 0xa8a0c0, night: 0x284660 },
+            volcanic: { dawn: 0x7a4a50, day: 0xffffff, dusk: 0xd08a70, night: 0x5a2622 },
+            arid: { dawn: 0x8686b0, day: 0xffffff, dusk: 0xe0a080, night: 0x3e4878 },
+            coastal: { dawn: 0x6c8cc0, day: 0xffffff, dusk: 0xd09ab8, night: 0x2c4884 },
+            alpine: { dawn: 0x7a8cc4, day: 0xffffff, dusk: 0xb0a0d8, night: 0x3c4e8e },
+            eerie: { dawn: 0x5c5488, day: 0xffffff, dusk: 0x9a88b8, night: 0x3c2c66 },
+            underground: { dawn: 0x9c98bc, day: 0xffffff, dusk: 0xc8bed4, night: 0x7a76a4 },
+            underwater: { dawn: 0x7c9cc4, day: 0xffffff, dusk: 0xa8c4d8, night: 0x5878ac },
+        },
+        /**
+         * Which grade each town keyframe stands for (`BALANCE.lighting.keyframes`):
+         * the town's golden `evening` and cool `morning` frames are day here,
+         * so a zone's light moves on the same minutes the sky's does.
+         */
+        phaseGrades: { dawn: 'dawn', morning: 'day', day: 'day', evening: 'day', dusk: 'dusk', night: 'night' },
+        /**
+         * A lava region's light (`zoneLavaLights`): the region's own glow
+         * colour, centred on its bounding box, reaching `reachScale` of the
+         * box's half diagonal beyond its edge plus `reachPad` px (capped at
+         * `maxReach`). `glow` is the region's `glow` when it authors one.
+         * A pool breathes over `pulseSeconds` (its `pulse` when authored) by
+         * ±`pulseAmount`; reduced motion holds every light steady.
+         */
+        lava: {
+            colour: 0xff7a2a, glow: 0.8, reachScale: 0.6, reachPad: 24, maxReach: 160,
+            pulseSeconds: 2.4, pulseAmount: 0.08,
+        },
+        /** A sidecar light's `pulse` flicker: its period and depth. */
+        lightPulse: { seconds: 3.2, amount: 0.12 },
+        /**
+         * A sidecar lamp (`ZoneLamps`, parent #4613): the prop the night
+         * stands on the painting, lit by `LampSchedule` on `lampLights`.
+         * Two lights in the map a lamp: its HEAD at the flame (`lightOffset`
+         * from the foot), the sidecar's radius and colour at the square
+         * lamps' strength, and a POOL on the ground round its foot, a
+         * `radiusScale` share of that radius at `strength`, so the ground a
+         * player walks up to the lamp on is lit and not only the air round
+         * its flame. Both breathe with the flame's reach. On walkable ground
+         * a lamp gets a `footprint` collider round its foot: `widthShare` of
+         * its frame's width (held to `minWidth`..`maxWidth`) by `height`,
+         * centred on the foot as the Guild Grounds' 16×8 posts are.
+         */
+        lamps: {
+            headStrength: 0.92,
+            pool: { radiusScale: 0.6, strength: 0.6 },
+            footprint: { widthShare: 0.5, minWidth: 8, maxWidth: 24, height: 8 },
+        },
+    },
     /** Outdoor lighting: local civil minutes; no simulated gameplay clock. */
     lighting: {
         derivedBudgetBytes: 32 * 1024 * 1024,

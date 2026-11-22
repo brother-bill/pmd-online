@@ -7,10 +7,12 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SECTIONS } from './wiki.content';
 import { WikiDiscussionComponent } from './wiki-discussion/wiki-discussion.component';
+import { WikiPlantingGuideButtonComponent } from './planting-guide-button/planting-guide-button.component';
+import { PlantingTimelapseComponent } from '../home/ui/planting-timelapse/planting-timelapse.component';
 
 @Component({
     selector: 'app-wiki',
-    imports: [NgTemplateOutlet, WikiDiscussionComponent],
+    imports: [NgTemplateOutlet, PlantingTimelapseComponent, WikiDiscussionComponent, WikiPlantingGuideButtonComponent],
     templateUrl: './wiki.component.html',
     styleUrl: './wiki.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,

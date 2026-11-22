@@ -175,6 +175,66 @@ config is the source of truth, not these recorded values.
   glow, a lamp's flame), and still under the world's UI: signposts, prompts,
   names and bubbles.
 
+### The zone night (`ZoneNight`, 2026-11-22)
+
+A Friend Area visit (`ZoneScene.resolveDescriptor`) has `lighting: { lightMap:
+true }`, so `TownLighting` darkens nothing there, and `ZoneNight`
+(`features/town/scenes/zone/zone-night.ts`) draws the night as square v5 does:
+one `LightMapLayer` the size of the painting at `DISTRICT_LIGHTING_DEPTHS.lightMap`.
+Plot home grounds and story descriptors keep `zoneDescriptor`'s `lighting: {}`.
+
+- **Ambient:** the mood's grade (`BALANCE.zoneNight.moods`: dawn, day, dusk and
+  night per mood), eased on the town's own span by `zoneMoodAmbientAt`
+  (`zone-mood.ts`), so a zone never runs ahead of the sky. `day` is white for
+  every mood. `ZoneScene.outdoorLightingFrame()` returns the town frame with
+  this ambient as its `tint`, so the ambience renderers see the mood frame.
+- **Lights:** the sidecar's `lights`, plus one light per `lava` region
+  (`zoneLavaLights`: centered on the outline's bounding box, its radius the box's
+  half diagonal plus a reach beyond it). They are let in by the evening
+  (`presentLights`).
+- **Lava** outlines (minus their holes) are drawn full-bright after every light
+  (`LightMapLayerOptions.fullBright`), so lava keeps its own color at night.
+  Accepted: an actor standing in front of lava is full-bright with it, because
+  the map has no depth per pixel.
+- "Always daytime" gives the day ambient and no lights. Under reduced motion every
+  light is steady. The redraw throttle is `BALANCE.lightMap.flickerRedrawMs`.
+- `underground` and `underwater` follow the sky, muted: lighter, grayer nights.
+- `ZoneScene.nightReport()` gives the mood, the ambient, each light's level,
+  each lamp and the map's report.
+
+### The placed lamps (`ZoneLamps`, 2026-11-22)
+
+When the sidecar arrives with `lamps`, `ZoneNight` stands them up through
+`ZoneScene.mountZoneLamps` (`features/town/scenes/zone/zone-lamps.ts`) and owns
+them from then on.
+
+- **Art:** each `sheet` resolves in the objects manifest through
+  `objectSheetFor`, so `Campfire` finds `Campfire.Flip`. One load per sheet.
+  The sprite's bottom edge sits on the foot (origin 0.5, 1), and it is y-sorted
+  by the foot (`districtPropDepth`). Every lamp sheet the manifest carries is a
+  single frame. The flicker is in the light.
+- **A sheet the manifest lacks mounts nothing:** no sprite, no collider and no
+  light. It is reported as an issue, which `ZoneScene.ambienceDiagnostics()`
+  appends to the ambience's own. An atlas that will not load is the same once
+  the load gives up, and its collider comes down. Never placeholder art.
+- **Collider:** a foot inside none of the map's colliders is on walkable ground,
+  and gets a footprint (`BALANCE.zoneNight.lamps.footprint`: a share of the
+  frame's width, clamped, by 8 px, centered on the foot). It goes through
+  `DistrictScene.addSolidRect`, before the art loads, as a point of interest's
+  does. A foot already on a collider adds nothing. Decided in the renderer, not
+  required of the author: a lamp put on open grass must still be solid.
+  `district-physics.ts` only steps the world and has no colliders to add.
+- **Light:** one `LampSchedule` on `BALANCE.lampLights`, the square's: staggered
+  at dusk, a soft rise, a slow flame drift, out by day, steady under reduced
+  motion, out under "Always daytime". Each drawn lamp adds two lights to the
+  map at the schedule's level and reach: a head at `foot + lightOffset` (the
+  sidecar's radius and color, `headStrength`) and a pool round the foot
+  (`pool.radiusScale` of the radius, `pool.strength`). The evening lets them in
+  (`presentLights`), as every other light. A lamp whose art has not arrived
+  lights nothing yet.
+- **Release:** the night destroys the lamps with itself (re-init, shutdown). The
+  lamps also let go on the scene's own `shutdown` and `destroy`.
+
 ## Parsing and coordinates
 
 Use `parseZoneAmbienceSpec(unknown, expectedSlug, actualImageDimensions)` before

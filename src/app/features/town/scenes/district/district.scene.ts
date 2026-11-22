@@ -669,7 +669,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     // ─── create ───
 
-    private readonly lightingClock = inject(TownLightingService);
+    /** The town's clock and the player's lighting settings (a zone's night reads both). */
+    protected readonly lightingClock = inject(TownLightingService);
     private readonly lightingVisit = new DistrictLightingVisit();
     private districtLighting?: DistrictLighting;
     protected readonly ambienceSettings = inject(UiSettingsService);
@@ -693,11 +694,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.districtAmbience = undefined;
     }
 
-    protected mountDistrictAmbience(options: DistrictAmbienceOptions): void {
+    /** Mount this visit's ambience; returns it (its `spec()` is the sidecar's one parse), or undefined with no painting. */
+    protected mountDistrictAmbience(options: DistrictAmbienceOptions): DistrictAmbience | undefined {
         this.clearDistrictAmbience();
         const painting = this.worldArt.below;
         const image = this.descriptor.image;
-        if (!painting || !image) return;
+        if (!painting || !image) return undefined;
         const current = this.lightingVisit.current();
         const alive = () => current() && this.scene.isActive();
         this.poiSheets.initFromCache(this, ['bg']);
@@ -713,6 +715,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             sheets: this.poiSheets,
             alwaysDaytime: () => this.ambienceSettings.alwaysDaytime() || this.descriptor.lighting?.alwaysDaytime === true,
         });
+        return this.districtAmbience;
     }
 
     /** World art only: text, readable signs and overhead UI are deliberately excluded. */
@@ -1135,10 +1138,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * Guild Grounds' Colosseum). It joins the obstacle group, so the
      * walker's existing collider bumps into it and it goes with the visit.
      * A runtime solid must also reach `station-reach.ts` as `extra` in the
-     * spec that proves its map is still walkable.
+     * spec that proves its map is still walkable. Returns the collider (to
+     * take it down before the visit ends: a Friend Area's lamp whose sheet
+     * failed to load), or undefined with no obstacle group.
      */
-    protected addSolidRect(rect: MapRect): void {
-        if (!this.obstacles) return;
+    protected addSolidRect(rect: MapRect): Phaser.GameObjects.Rectangle | undefined {
+        if (!this.obstacles) return undefined;
         const collider = this.add.rectangle(
             rect.x + rect.w / 2,
             rect.y + rect.h / 2,
@@ -1149,6 +1154,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         );
         this.physics.add.existing(collider, true);
         this.obstacles.add(collider);
+        return collider;
     }
 
     /**

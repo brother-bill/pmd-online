@@ -179,7 +179,7 @@ class FakePad {
 })
 class ChatWithDockHost {}
 
-async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true, touch = false } = {}) {
+async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true, touch = false, portrait = false } = {}) {
     const session = new FakeSession();
     const save = new FakeSave();
     const gates = fakeFeatureGates(chatRemembered ? ['chat'] : []);
@@ -217,7 +217,10 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true, t
                     },
                 },
             },
-            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(touch) } },
+            {
+                provide: TouchDeviceService,
+                useValue: { isTouchDevice: signal(touch), isPortraitTouch: signal(touch && portrait) },
+            },
         ],
     });
 
@@ -2220,7 +2223,7 @@ describe('ChatWidgetComponent — the café on a touch screen (#1341’s review)
         expect(ui.panel()).not.toBeNull();
     });
 
-    it('keeps the whole resting panel in the café on a desktop, and in the town on a touch screen', async () => {
+    it('keeps the whole resting panel in the café on a desktop, and in the town on a touch screen on its side', async () => {
         const desk = await setup(Scenes.Restaurant);
         expect(desk.root.querySelector('button.chat-icon')).toBeNull();
         expect(desk.pill()).not.toBeNull();
@@ -2228,6 +2231,69 @@ describe('ChatWidgetComponent — the café on a touch screen (#1341’s review)
         const town = await setup(Scenes.HubWorld, { touch: true });
         expect(town.root.querySelector('button.chat-icon')).toBeNull();
         expect(town.pill()).not.toBeNull();
+    });
+});
+
+/**
+ * Polish pass 2026-11-22: on a phone held upright the town's maps fill the
+ * screen above the deck like the café (PORTRAIT_FILL_SCENES), and the deck
+ * keeps only the icon's band under its shoulder row.
+ */
+describe('ChatWidgetComponent — the town on a phone held upright', () => {
+    it.each([Scenes.HubWorld, Scenes.DistrictNorth, Scenes.DistrictSouth])(
+        'rests as its icon in %s, which opens the composer',
+        async scene => {
+            const ui = await setup(scene, { touch: true, portrait: true });
+            const icon = () => ui.root.querySelector<HTMLButtonElement>('app-hud-dock button.chat-icon');
+            expect(icon()).not.toBeNull();
+            expect(ui.root.querySelector('.chat-panel')).toBeNull();
+            icon()!.click();
+            ui.detect();
+            expect(ui.chat.panelOpen()).toBe(true);
+            expect(icon()).toBeNull();
+            expect(ui.panel()).not.toBeNull();
+        },
+    );
+
+    it('keeps the resting panel on a floor and in a scene that does not fill', async () => {
+        const plot = await setup(Scenes.Plot, { touch: true, portrait: true });
+        expect(plot.root.querySelector('button.chat-icon')).toBeNull();
+        expect(plot.pill()).not.toBeNull();
+    });
+});
+
+/**
+ * The same report's other half: a 390px window drew the resting field 20px
+ * wide ("En" of its placeholder). jsdom lays nothing out, so this pins the
+ * rules that hold the field open; the captures in
+ * docs/review/portrait-town/ show them laid out.
+ */
+describe('ChatWidgetComponent — the field never collapses (polish pass 2026-11-22)', () => {
+    const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+    const styles = (): string =>
+        readFileSync(join(appRoot, 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts'), 'utf8').replace(
+            /\/\*[\s\S]*?\*\//g,
+            '',
+        );
+
+    it('holds the field at 120px or more', () => {
+        expect(styles()).toMatch(/\.talk-input\s*\{[^}]*min-width:\s*120px;/);
+    });
+
+    it('folds Quick Chat to its icon under a row width, keeping the words as its name', async () => {
+        const css = styles();
+        expect(css).toMatch(/container:\s*chat-row\s*\/\s*inline-size/);
+        expect(css).toMatch(/@container chat-row \(width < calc\(120px \+ 12em\)\)/);
+        const ui = await setup();
+        const quick = ui.root.querySelector<HTMLButtonElement>('.quick-btn');
+        expect(quick?.querySelector('.quick-label')?.textContent?.trim()).toBe('story.chat.quick');
+        expect(quick?.getAttribute('title')).toBe('story.chat.quick');
+    });
+
+    it('gives the panel a floor wide enough for the folded footer, never wider than the screen', () => {
+        const css = styles();
+        expect(css).toMatch(/min-width:\s*min\(calc\(140px \+ 10em\), calc\(100dvw - 24px\)\)/);
+        expect(css).toMatch(/min-width:\s*min\(340px, calc\(100dvw - 24px\)\)/);
     });
 });
 

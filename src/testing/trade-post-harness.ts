@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
+import type { Provider } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -112,11 +113,16 @@ export function withdrawalsStub(overrides: Partial<Record<string, unknown>> = {}
     };
 }
 
+/**
+ * `providers` go after the harness's own, so a spec can stage what it needs
+ * on top (a `FakeMediaMatcher` for a phone held sideways).
+ */
 export async function render(
     market: ReturnType<typeof marketStub>,
     confirm = false,
     withdrawals: ReturnType<typeof withdrawalsStub> = withdrawalsStub(),
     rankPoints = 0,
+    providers: readonly Provider[] = [],
 ): Promise<ComponentFixture<TradePostDialogComponent>> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -158,6 +164,7 @@ export async function render(
             },
             { provide: StoryStateService, useValue: { speciesName: (s: string) => s } },
             { provide: TranslationService, useValue: transStub },
+            ...providers,
         ],
     });
     const translate = TestBed.inject(TranslateService);

@@ -26,9 +26,16 @@ import { CampsService } from '../../../home/services/camps.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { inject } from '@angular/core';
-import { hashString } from '@singularity/pmd-contracts';
+import { gameCivilMinutes, hashString } from '@singularity/pmd-contracts';
 import { CampResidents, type CampResidentReport } from './camp-residents';
 import type { ZoneSceneData } from '../../../../core/scenes/district-kit/zone-scene-data';
+import type { DistrictAmbience } from '../../../../core/scenes/district-kit/ambience/district-ambience';
+import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
+import type { ZoneAmbienceDiagnostics, ZoneAmbienceLamp, ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import { zoneMoodAmbientAt, zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
+import { ZoneNight, type ZoneNightReport } from './zone-night';
+import { ZoneLamps } from './zone-lamps';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 
 /** The walk-up key of a camp resident; not an interactable (no `npc:` kind). */
 const RESIDENT_KEY = 'camp-resident:';
@@ -41,10 +48,16 @@ export class ZoneScene extends DistrictScene {
     private visitId = 0;
     private readonly campsService = inject(CampsService);
     private readonly campSync = inject(SyncService);
+    /** The objects sheets a sidecar's lamps are drawn from (`ZoneLamps`). */
+    private readonly lampSheets = inject(SheetLoaderService);
     /** The Friend Area this visit is, or null for a plain zone visit. */
     private camp: FriendAreaSlug | null = null;
     private residents?: CampResidents;
     private residentTalk = false;
+    /** This visit's ambience: its `spec()` names the mood and carries the night's lights and lava. */
+    private ambience?: DistrictAmbience;
+    /** This visit's night (`ZoneNight`): a light map graded by the area's mood. */
+    private night?: ZoneNight;
 
     constructor() {
         super(zoneDescriptor(ZONE_REGISTRY[0]));
@@ -63,7 +76,9 @@ export class ZoneScene extends DistrictScene {
         this.residents = undefined;
         this.residentTalk = false;
         this.visitId++;
+        this.clearZoneNight();
         this.clearDistrictAmbience();
+        this.ambience = undefined;
         this.frames?.destroy();
         this.frames = undefined;
         this.row = row;
@@ -71,10 +86,17 @@ export class ZoneScene extends DistrictScene {
 
     protected override resolveDescriptor(): Promise<DistrictDescriptor> {
         // A Friend Area's road leads back to the plot's sign it was walked to from.
-        return Promise.resolve(friendAreaDescriptor(this.row, this.camp !== null));
+        // Its night is a light map graded by the area's mood (`ZoneNight`,
+        // parent #4613), not the town tint over a darkened copy of the
+        // painting. Story and plot descriptors keep their own lighting.
+        return Promise.resolve({ ...friendAreaDescriptor(this.row, this.camp !== null), lighting: { lightMap: true } });
     }
 
-    protected override onDistrictPreload(): void { this.preloadAmbienceSheets(); }
+    protected override onDistrictPreload(): void {
+        this.preloadAmbienceSheets();
+        // A sidecar's lamps name their art in the objects manifest.
+        this.lampSheets.preloadManifests(this, ['objects']);
+    }
 
     protected override onMapRead(map: DistrictMapData): void {
         // Every authored exit goes home unless the descriptor explicitly routes it.
@@ -110,6 +132,7 @@ export class ZoneScene extends DistrictScene {
             return;
         }
         this.mountZoneAmbience();
+        this.mountZoneNight();
         if (this.camp) await this.mountResidents(this.camp, visit);
     }
 
@@ -308,9 +331,79 @@ export class ZoneScene extends DistrictScene {
     }
 
     protected mountZoneAmbience(): void {
-        this.mountDistrictAmbience({
+        this.ambience = this.mountDistrictAmbience({
             slug: this.row.slug, sidecarUrl: `zone-ambience/${this.row.slug}.json`, biome: this.row,
         });
+    }
+
+    // ─── The night (parent #4613) ───
+
+    /** The area's mood: the sidecar's (once parsed), else the row's habitat tags. */
+    zoneMood(): ZoneMood {
+        return zoneMoodFor(this.row, this.ambience?.spec());
+    }
+
+    /**
+     * The zone's light now: the town's frame (its dusk, its night, its
+     * shadows: what lamps, fireflies and the evening read) with the mood's
+     * ambient for the hour as its tint, so the ambience renderers see the
+     * zone's grade rather than the square's. Only on a light-map visit.
+     */
+    protected override outdoorLightingFrame(): LightingFrame {
+        const frame = super.outdoorLightingFrame();
+        const lighting = this.descriptor.lighting;
+        if (!lighting?.lightMap) return frame;
+        const profile = this.lightingClock.profile(lighting);
+        return { ...frame, tint: zoneMoodAmbientAt(this.zoneMood(), gameCivilMinutes(this.lightingClock.now()), profile) };
+    }
+
+    /** Stand the night over the painting (a light-map visit only). Its lights and lava join when the sidecar is parsed. */
+    protected mountZoneNight(): void {
+        this.clearZoneNight();
+        const lighting = this.descriptor.lighting;
+        if (!lighting?.lightMap) return;
+        const painting = this.worldArt.below;
+        const ambience = this.ambience;
+        const visit = this.visitId;
+        this.night = new ZoneNight(this, {
+            painting: painting
+                ? { width: painting.frame.realWidth, height: painting.frame.realHeight }
+                : { width: this.map.widthPx, height: this.map.heightPx },
+            spec: () => ambience?.spec() ?? null,
+            mood: () => this.zoneMood(),
+            frame: () => this.outdoorLightingFrame(),
+            alwaysDaytime: () => this.lightingClock.profile(lighting).alwaysDaytime === true,
+            reducedMotion: () => this.effectiveReducedMotion(),
+            mountLamps: lamps => this.mountZoneLamps(lamps, visit),
+        });
+    }
+
+    /** The sidecar's lamps on this visit's painting: their props, their footprints and their schedule (`ZoneLamps`). */
+    private mountZoneLamps(lamps: readonly ZoneAmbienceLamp[], visit: number): ZoneLamps {
+        if (!this.lampSheets.isReady('objects')) this.lampSheets.initFromCache(this, ['objects']);
+        return new ZoneLamps(this, lamps, {
+            loader: this.lampSheets,
+            colliders: () => this.map.colliders,
+            addSolid: rect => this.addSolidRect(rect),
+            alive: () => this.scene.isActive() && this.visitId === visit,
+        });
+    }
+
+    /** The ambience's own diagnostics, with what went wrong standing the lamps up. */
+    override ambienceDiagnostics(): ZoneAmbienceDiagnostics | undefined {
+        const base = super.ambienceDiagnostics();
+        const lamps = this.night?.lampIssues() ?? [];
+        return base && lamps.length > 0 ? { ...base, issues: [...base.issues, ...lamps] } : base;
+    }
+
+    private clearZoneNight(): void {
+        this.night?.destroy();
+        this.night = undefined;
+    }
+
+    /** What the proof's test hook reads: the mood, the ambient, each light's level and the map's report. Null off a night. */
+    nightReport(): ZoneNightReport | null {
+        return this.night?.report() ?? null;
     }
 
     protected override districtPois(): readonly DistrictPoi[] {
@@ -334,7 +427,9 @@ export class ZoneScene extends DistrictScene {
         this.residents = undefined;
         this.residentTalk = false;
         this.visitId++;
+        this.clearZoneNight();
         this.clearDistrictAmbience();
+        this.ambience = undefined;
         this.frames?.destroy();
         this.frames = undefined;
         super.onShutdown();

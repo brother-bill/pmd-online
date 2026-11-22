@@ -60,6 +60,7 @@ import { domOwnsKey } from '../../../../shared/lib/input/scope-phaser-keyboard';
  */
 import { sceneClaimsEnter, WORLD_SCENES } from '../../../../shared/config/scene-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
+import { PORTRAIT_FILL_SCENES } from '../../../../core/components/phaser-game/game-aspect';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../shared/components/rank-badge/rank-badge.component';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
@@ -364,9 +365,13 @@ const LOG_STICK_EPSILON_PX = 24;
             <div class="input-row">
                 <button type="button" libGameBtn variant="secondary" class="quick-btn"
                     [attr.tabindex]="chat.panelOpen() ? null : -1"
+                    [attr.title]="t('story.chat.quick')"
                     (click)="onQuickPress()">
                     <app-hud-icon name="chat" />
-                    {{ t('story.chat.quick') }}
+                    <!-- Folds to the icon alone when the row is short, before
+                         the field gives up any of its 120px (the label stays
+                         the button's name; .quick-label below). -->
+                    <span class="quick-label">{{ t('story.chat.quick') }}</span>
                 </button>
                 @if (!canTalk() && !chat.panelOpen()) {
                 <!-- No field to type into (below), so at rest the notice
@@ -513,7 +518,8 @@ const LOG_STICK_EPSILON_PX = 24;
             @if (iconOnly()) {
             <!-- The café on a touch screen (#1341's review): the resting
                  panel covered the kitchen's counters on a phone on its side,
-                 so it rests as its icon. The same way in as the footer's
+                 so it rests as its icon, and so does the town on a phone held
+                 upright (iconOnly). The same way in as the footer's
                  field: a tap opens the composer, T / Y as ever, no tab stop. -->
             <button type="button" libGameBtn variant="secondary" class="chat-icon"
                 tabindex="-1"
@@ -669,6 +675,12 @@ const LOG_STICK_EPSILON_PX = 24;
                 z-index: var(--pmd-z-dock);
                 box-sizing: border-box;
                 width: min(30em, calc(100dvw - 24px));
+                /* The floor that keeps the footer whole: Quick Chat folded to
+                   its icon, the field's 120px, three icons and the gaps (see
+                   .talk-input). Off a floor a 390px window gave the docked
+                   panel 40vw, 156px, and the field 20px of it. Never wider
+                   than the screen. */
+                min-width: min(calc(140px + 10em), calc(100dvw - 24px));
                 /* Real viewport caps: help and controls remain reachable at
                    high magnification by scrolling the panel if necessary. */
                 max-width: calc(100dvw - 24px);
@@ -876,6 +888,8 @@ const LOG_STICK_EPSILON_PX = 24;
              * ── The footer: the chat input ──────────────────────────────
              */
             .input-row {
+                /* Queried by .quick-label's fold, below. */
+                container: chat-row / inline-size;
                 display: flex;
                 flex: none;
                 flex-wrap: nowrap;
@@ -893,7 +907,12 @@ const LOG_STICK_EPSILON_PX = 24;
 
             .talk-input {
                 flex: 1 1 6em;
-                min-width: 0;
+                /* Never narrower than 120px (polish pass 2026-11-22: a
+                   390px window drew it 20px wide, "En" of its placeholder).
+                   Quick Chat folds to its icon first (.quick-label below),
+                   and the panel's floor (.chat-panel min-width) keeps the
+                   row wide enough for this and the icons beside it. */
+                min-width: 120px;
                 width: 0;
                 min-height: max(24px, 1.2em);
                 background: rgba(0, 0, 0, 0.35);
@@ -924,6 +943,52 @@ const LOG_STICK_EPSILON_PX = 24;
                 white-space: nowrap;
                 --hud-icon-size: 1em;
             }
+
+            /*
+             * Quick Chat folds to its icon before the field gives up any of
+             * its 120px (polish pass 2026-11-22). The row is the container
+             * (chat-row, .input-row), and each width below is what the row
+             * needs to show the label: 120px of field, the label (6.5em in
+             * English and Spanish, 9em in Japanese, measured at the row's
+             * own em), the keyboard and send icons, and the help icon while
+             * composing, with the gaps between. Under it the words leave the
+             * screen and stay the button's name (and its tooltip). On a
+             * 1920 desktop the row is twice what it needs, so nothing folds.
+             */
+            @mixin quick-label-folded {
+                .quick-label {
+                    position: absolute;
+                    width: 1px;
+                    height: 1px;
+                    overflow: hidden;
+                    clip: rect(0, 0, 0, 0);
+                    white-space: nowrap;
+                }
+                .quick-btn {
+                    gap: 0;
+                }
+            }
+            @container chat-row (width < calc(120px + 12em)) {
+                .chat-panel.resting {
+                    @include quick-label-folded;
+                }
+            }
+            @container chat-row (width < calc(120px + 15em)) {
+                .chat-panel:not(.resting) {
+                    @include quick-label-folded;
+                }
+            }
+            @container chat-row (width < calc(120px + 14.5em)) {
+                :lang(ja) .chat-panel.resting {
+                    @include quick-label-folded;
+                }
+            }
+            @container chat-row (width < calc(120px + 17.5em)) {
+                :lang(ja) .chat-panel:not(.resting) {
+                    @include quick-label-folded;
+                }
+            }
+            /* A finger's 44px icons: the touch block below has its widths. */
 
             /* The on-screen keyboard, send and help: small icon buttons
                (owner 2026-11-03), named by aria-label and title. */
@@ -1262,8 +1327,39 @@ const LOG_STICK_EPSILON_PX = 24;
                 }
 
                 .chat-panel .icon-btn.lib-game-btn,
-                .chat-panel .log-fold.lib-game-btn {
+                .chat-panel .log-fold.lib-game-btn,
+                .chat-panel .quick-btn.lib-game-btn {
                     min-width: 44px;
+                }
+
+                /* The footer's floor in 44px targets: Quick Chat's icon, the
+                   field's 120px, three icons, the gaps and the panel's own
+                   padding (see .talk-input). */
+                .chat-panel {
+                    min-width: min(340px, calc(100dvw - 24px));
+                }
+
+                /* Quick Chat's fold (above) with 44px icons whatever the
+                   font: the same parts, the icons in real px. */
+                @container chat-row (width < calc(208px + 8em)) {
+                    .chat-panel.resting {
+                        @include quick-label-folded;
+                    }
+                }
+                @container chat-row (width < calc(252px + 8.5em)) {
+                    .chat-panel:not(.resting) {
+                        @include quick-label-folded;
+                    }
+                }
+                @container chat-row (width < calc(208px + 10.5em)) {
+                    :lang(ja) .chat-panel.resting {
+                        @include quick-label-folded;
+                    }
+                }
+                @container chat-row (width < calc(252px + 11em)) {
+                    :lang(ja) .chat-panel:not(.resting) {
+                        @include quick-label-folded;
+                    }
                 }
             }
 
@@ -1646,10 +1742,19 @@ export class ChatWidgetComponent {
      * two buttons) covered the kitchen's plates and sink on a phone on its
      * side and took a band of the deck upright (#1341's review). Opening it
      * composes in screen space as everywhere else on touch.
+     *
+     * The town's maps rest as the icon too on a phone held upright (polish
+     * pass 2026-11-22): there they fill the screen above the deck like the
+     * café (`PORTRAIT_FILL_SCENES`), and the deck keeps only the icon's band
+     * under its shoulder row. Lines still float over their speakers, and a
+     * tap on the icon opens the log with the composer. On its side the town
+     * keeps the resting panel in its top-right corner.
      */
-    protected readonly iconOnly = computed(
-        () => this.touch.isTouchDevice() && this.sceneKey() === Scenes.Restaurant && !this.chat.panelOpen(),
-    );
+    protected readonly iconOnly = computed(() => {
+        if (!this.touch.isTouchDevice() || this.chat.panelOpen()) return false;
+        const scene = this.sceneKey() ?? '';
+        return scene === Scenes.Restaurant || (this.touch.isPortraitTouch() && PORTRAIT_FILL_SCENES.has(scene));
+    });
 
     /**
      * Who hears what we say (doc 50 §7a.4):
