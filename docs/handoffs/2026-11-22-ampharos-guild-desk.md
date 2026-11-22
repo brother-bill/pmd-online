@@ -181,15 +181,15 @@ stall object, box, lantern or prompt where it stood), and the guild is at
 ## Verification
 
 - `pnpm run test:dir src/app/features/town/scenes src/app/features/dev-tools src/app/features/story src/app/i18n-keys.spec.ts`: green.
-- `pnpm run test` (the full unit suite): 27,999 passed, 17 skipped, 1
-  failed. The failure is `camp-3d-chunk.spec.ts`, whose bundle measures
-  179,206 B gzip against `CAMP_3D.maxGzipBytes` 179,200. It is outside this
-  change: the spec bundles only `features/home/view-3d/camp`,
-  `features/home/view-3d/home` and `shared/lib/three`, and this branch
-  changes none of them (`git diff --stat HEAD~1` over those folders is
-  empty). Its budget cannot simply be raised, because the spec also caps it
-  at 175 KiB. It needs a camp-side trim: proposed as a ticket below.
-- `pnpm run typecheck`: green. `pnpm run lint`: exit 0, 0 errors (warnings
+- `pnpm run test` (the full unit suite), on the tree merged with main
+  after #1750: 1,615 files, 28,396 passed, 17 skipped, 0 failed. (Before
+  the merge one spec failed: `camp-3d-chunk.spec.ts`, 6 bytes over its
+  gzip budget in code this branch does not touch. It passes on the merged
+  tree, so the ticket proposed below is no longer needed unless it comes
+  back.)
+- `pnpm run typecheck`: green (on the merged tree, a cold first run needed
+  `NODE_OPTIONS=--max-old-space-size=6144`: the script's 4 GiB died with
+  exit 134). `pnpm run lint`: exit 0, 0 errors (warnings
   only, none in the files changed here). `pnpm run validate:story-keys`:
   green. `pnpm run i18n:state -- --check`: green. `pnpm run lint:spelling`:
   green after this note.
