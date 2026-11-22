@@ -1,3 +1,4 @@
+import { WATERING } from '../../lib/watering';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { pressActivationKey } from '@singularity/ngx-ui';
@@ -92,12 +93,12 @@ describe('PlantingTimelapseComponent', () => {
     });
 
     it("glints with the plot's watered sheet, frame 0, when the particle manifest has it", () => {
-        sheet.mockReturnValue({ image: 'Aqua_Ring.None.png', frames_per_row: 21, rows: 1 });
+        sheet.mockReturnValue({ image: 'Screen_Sparkle_RSE.None.png', frames_per_row: 21, rows: 1 });
         setReducedMotionOverride(true);
         const { el } = render();
         const glint = el.querySelector<HTMLElement>('.art.watered .glint')!;
-        expect(sheet).toHaveBeenCalledWith('Aqua_Ring');
-        expect(glint.style.backgroundImage).toContain('particle/Aqua_Ring.None.png');
+        expect(sheet).toHaveBeenCalledWith(WATERING.sparkleParticle);
+        expect(glint.style.backgroundImage).toContain('particle/Screen_Sparkle_RSE.None.png');
         expect(glint.style.backgroundSize).toBe('2100% 100%');
     });
 
