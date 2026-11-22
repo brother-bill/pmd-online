@@ -3378,7 +3378,6 @@
                 "cancel": "Take down",
                 "dismiss": "Not now",
                 "withdraw": "Withdraw",
-                "import": "Import",
                 "sell": "Sell",
                 "close": "Close"
             },
@@ -3550,27 +3549,65 @@
                 }
             },
             "imports": {
-                "price": "They ask {{price}}P",
-                "sellback": "they pay {{price}}P",
                 "fail": "The brothers wave you off. Nothing changed hands.",
+                "toolbar": {
+                    "label": "Buy or sell at Kecleon Imports"
+                },
+                "mode": {
+                    "buy": "Buy from the brothers",
+                    "sell": "Sell to the brothers"
+                },
+                "grid": {
+                    "buy": "Today's stock",
+                    "sell": "Items in your Vault the brothers buy"
+                },
+                "tile": {
+                    "ask": "{{price}} P",
+                    "bid": "Pays {{price}} P"
+                },
+                "cell": {
+                    "buy": "{{good}}, {{price}} Poké each, {{count}} left today",
+                    "soldout": "{{good}}, {{price}} Poké each. Sold out today",
+                    "sell": "{{good}} ×{{count}} in your Vault. The brothers pay {{price}} Poké each",
+                    "unpriced": "{{good}} ×{{count}} in your Vault. The brothers do not buy it"
+                },
+                "prices": {
+                    "ask": "They ask",
+                    "bid": "They pay",
+                    "each": "{{price}} P each"
+                },
+                "detail": {
+                    "stock": "{{count}} left today.",
+                    "held": "{{count}} in your Vault.",
+                    "affords": "Your Post wallet covers {{count}} at this price.",
+                    "cap": "Up to {{max}} in one trade."
+                },
+                "short": "Your Post wallet holds {{wallet}} Poké, not enough for one at {{price}} P.",
+                "total": {
+                    "buy": "Total: {{total}} P from your Post wallet",
+                    "sell": "You receive {{total}} P into your Post wallet"
+                },
                 "buy": {
-                    "action": "Import {{good}} for {{price}} Poké",
+                    "button": "Buy ×{{count}} for {{total}} P",
+                    "aria": "Buy {{good}} for {{total}} Poké",
                     "confirm": {
                         "title": "Buy from Kecleon Imports?",
-                        "body": "The brothers want {{price}}P for {{good}}. It lands in your vault."
+                        "total": "Buy {{good}} from the Kecleon brothers at {{price}} P each, {{total}} Poké in all, from your Post wallet? That leaves {{after}} Poké in the wallet, and {{good}} lands in your Vault.",
+                        "unknown": "Buy {{good}} from the Kecleon brothers at {{price}} P each, {{total}} Poké in all, from your Post wallet? The Post has not said what the wallet holds yet. If it goes through, {{good}} lands in your Vault."
                     },
                     "ok": "{{good}} is in your vault."
                 },
                 "sell": {
-                    "action": "Sell {{good}} to Kecleon Imports",
-                    "heading": "Sell to the brothers",
+                    "button": "Sell ×{{count}} for {{total}} P",
+                    "aria": "Sell {{good}} to Kecleon Imports for {{total}} Poké",
+                    "empty": "Nothing in your Vault the brothers can buy. They take items held at the Post, never Pokémon and never your bag. Buy some here or at the Market, or accept a parcel.",
+                    "unpriced": "The brothers do not buy this item.",
                     "confirm": {
                         "title": "Sell to Kecleon Imports?",
-                        "body": "Hand {{good}} over the counter?"
+                        "total": "Sell {{good}} to the Kecleon brothers at {{price}} P each? You receive {{total}} Poké into your Post wallet, and {{good}} leaves your Vault for good."
                     },
-                    "ok": "Sold. {{good}} is off your hands."
+                    "ok": "Sold. {{good}} is off your hands, and {{total}} P is in your Post wallet."
                 },
-                "stock": "{{qty}} left",
                 "soldout": "Sold out today"
             },
             "parcels": {
@@ -3679,7 +3716,12 @@
                 "intoBank": "Into your bank account",
                 "pelipper": "Pelipper",
                 "withdrawn": "Withdrawn",
-                "notWithdrawn": "Not withdrawn"
+                "notWithdrawn": "Not withdrawn",
+                "intoVault": "Into your Vault",
+                "intoWallet": "{{total}} P into your Post wallet",
+                "kecleon": "Kecleon Imports",
+                "sold": "Sold. The Poké is in your Post wallet",
+                "notSold": "Not sold"
             },
             "detail": {
                 "label": "About {{good}}",

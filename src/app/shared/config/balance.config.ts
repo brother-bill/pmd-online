@@ -5830,6 +5830,8 @@ export const MARKET = {
      * the whole withdrawable balance, and the field takes typed digits.
      */
     withdrawPokeBigStep: 100,
+    /** Kecleon Imports' How many, buying or selling: PageUp/PageDown (and LT/RT in the pane) step by this. */
+    importQtyBigStep: 10,
 } as const;
 
 /**
