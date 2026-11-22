@@ -7080,8 +7080,16 @@
             "menu": "Zosma",
             "row": {
                 "aria": "Zosma, el mundo público",
-                "count": "{{world}} {{population}}/{{capacity}}",
-                "in": "Estás en {{world}} ({{population}}/{{capacity}})",
+                "gloss": "(pueblo en línea compartido)",
+                "you-are-in": "Estás dentro",
+                "online": "en línea",
+                "capacity": "de {{capacity}}",
+                "full-tag": "Lleno",
+                "online-aria": {
+                    "one": "{{count}} jugador en línea, {{capacity}} como máximo",
+                    "other": "{{count}} jugadores en línea, {{capacity}} como máximo"
+                },
+                "online-aria-full": "{{count}} jugadores en línea, el pueblo está lleno",
                 "connecting": "Entrando en {{world}}…",
                 "signed-out": "Inicia sesión para entrar en {{world}}",
                 "full": "{{world}} está lleno",
@@ -7095,14 +7103,7 @@
                 "retry": "Reintentar",
                 "roster": "Quién está",
                 "sign-in": "Iniciar sesión",
-                "stats": "Quién está jugando",
-                "about": {
-                    "summary": "¿Qué es Zosma?",
-                    "town": "Zosma es el pueblo en línea compartido. Entra para ver a los Pokémon de otros jugadores por el pueblo, y ellos verán los tuyos.",
-                    "names": "Quien no te conoce ve un nombre al azar, como Brave Charizard #4821, nunca el nombre de tu equipo. Saluda con gestos y el chat, y silencia y oculta a quien prefieras no ver.",
-                    "safe": "Entrar es seguro y nunca cambia tu partida. Tus Pokémon, tus objetos, tu dinero y tu progreso quedan tal cual, y el chat nunca se guarda.",
-                    "leave": "Puedes salir cuando quieras con Salir. Te quedas donde estás, y tu grupo sigue unido."
-                }
+                "stats": "Quién está jugando"
             },
             "roster": {
                 "title": "Quién está aquí",

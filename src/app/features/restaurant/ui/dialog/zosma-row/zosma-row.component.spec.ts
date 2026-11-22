@@ -119,37 +119,50 @@ describe('ZosmaRowComponent', () => {
         expect(stopWatching).toHaveBeenCalledTimes(1);
     });
 
-    it('explains Zosma in a disclosure a keyboard and the pad can reach, closed until asked', async () => {
-        const { root, settle } = await setup();
-        const details = root.querySelector<HTMLDetailsElement>('details.about')!;
-        expect(details.classList).toContain('lib-disclosure');
-        expect(details.open).toBe(false);
-        const summary = details.querySelector('summary')!;
-        expect(summary.textContent?.trim()).toBe('story.zosma.row.about.summary');
-        // The dialog's pad walk stops only on a tabindex (`FOCUSABLE_SELECTOR`).
-        expect(summary.getAttribute('tabindex')).toBe('0');
-        expect(Array.from(details.querySelectorAll('p'), p => p.textContent?.trim())).toEqual([
-            'story.zosma.row.about.town',
-            'story.zosma.row.about.names',
-            'story.zosma.row.about.safe',
-            'story.zosma.row.about.leave',
-        ]);
-        summary.click();
-        await settle();
-        expect(details.open).toBe(true);
-    });
-
-    it('keeps the explainer on every face, in or out of the world', async () => {
+    it('glosses the name as the shared online town, and has no explainer left', async () => {
         const { root, session, settle } = await setup({ signedIn: false });
-        expect(root.querySelector('details.about')).not.toBeNull();
+        const head = () => root.querySelector('.head')?.textContent?.replace(/\s+/g, ' ').trim();
+        expect(head()).toBe('Zosma story.zosma.row.gloss');
+        expect(root.querySelector('details')).toBeNull();
         session.worldState.set({ state: 'in' });
         await settle();
-        expect(root.querySelector('details.about')).not.toBeNull();
+        expect(head()).toBe('Zosma story.zosma.row.gloss');
     });
 
-    it('shows "Zosma 23/50" and joins the world auto would pick', async () => {
-        const { session, settle, status, button } = await setup();
-        expect(status()).toBe('story.zosma.row.count {"world":"Zosma","population":23,"capacity":50}');
+    it('says the count in one phrase to a screen reader, and hides the drawn parts from it', async () => {
+        const { root } = await setup();
+        const count = root.querySelector('.status .count')!;
+        expect(count.querySelector('.sr-only')?.textContent?.trim()).toBe(
+            'story.zosma.row.online-aria.other {"count":"23","capacity":"50"}',
+        );
+        expect(count.querySelector('.shown')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('mutes an empty world and marks a full one Full', async () => {
+        const { root, session, settle } = await setup({ directory: [{ ...CHERTAN, population: 0 }] });
+        const count = () => root.querySelector('.status .count')!;
+        expect(count().classList).toContain('empty');
+        expect(count().querySelector('.number')?.textContent?.trim()).toBe('0');
+
+        session.worldState.set({ state: 'in' });
+        session.worldId.set('chertan');
+        session.worldRoster.set(Array.from({ length: 50 }, () => ({})));
+        await settle();
+        expect(count().classList).toContain('full');
+        expect(count().querySelector('.cap')?.textContent?.trim()).toBe('story.zosma.row.full-tag');
+        expect(count().querySelector('.sr-only')?.textContent?.trim()).toBe(
+            'story.zosma.row.online-aria-full {"count":"50","capacity":"50"}',
+        );
+    });
+
+    it('shows "23 online · of 50", never a bare fraction, and joins the world auto would pick', async () => {
+        const { session, settle, status, button, root } = await setup();
+        const shown = root.querySelector('.status .count .shown')!;
+        expect(shown.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+            '23 story.zosma.row.online · story.zosma.row.capacity {"count":"23","capacity":"50"}',
+        );
+        expect(root.querySelector('.status .count')!.classList).not.toContain('empty');
+        expect(status()).not.toContain('/');
         button('join')!.click();
         await settle();
         expect(session.joinWorld).toHaveBeenCalledWith('auto');
@@ -157,14 +170,15 @@ describe('ZosmaRowComponent', () => {
     });
 
     it('offers the roster and Leave once in, and the roster is the host’s to open', async () => {
-        const { fixture, session, settle, status, button } = await setup();
+        const { fixture, session, settle, status, button, root } = await setup();
         const requested = vi.fn();
         fixture.componentInstance.rosterRequested.subscribe(requested);
         session.worldState.set({ state: 'in' });
         session.worldId.set('zosma');
         session.worldRoster.set([{}, {}]);
         await settle();
-        expect(status()).toBe('story.zosma.row.in {"world":"Zosma","population":2,"capacity":50}');
+        expect(status()).toContain('story.zosma.row.you-are-in');
+        expect(root.querySelector('.status .count .number')?.textContent?.trim()).toBe('2');
         button('roster')!.click();
         expect(requested).toHaveBeenCalledTimes(1);
         button('leave')!.click();
@@ -197,7 +211,8 @@ describe('ZosmaRowComponent', () => {
         expect(load).toHaveBeenCalledTimes(2);
         expect(status()).toBe('story.zosma.row.full {"world":"Zosma"}');
         const next = root.querySelector('.next')!;
-        expect(next.textContent).toContain('"world":"Chertan","population":4');
+        expect(next.querySelector('.name')?.textContent?.trim()).toBe('Chertan');
+        expect(next.querySelector('.count .number')?.textContent?.trim()).toBe('4');
         next.querySelector<HTMLButtonElement>('button.join')!.click();
         expect(session.joinWorld).toHaveBeenCalledWith('chertan');
     });
