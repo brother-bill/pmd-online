@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "slug": "mt-cleft",
+  "painting": { "width": 480, "height": 336 },
+  "water": [],
+  "lamps": [
+    { "id": "plateau-lantern", "sheet": "Lantern_Stone.None", "x": 240, "y": 92, "lightOffset": { "x": 0, "y": -16 }, "radius": 52, "color": "#ffd98a" },
+    { "id": "trail-lantern", "sheet": "Crafted_Iron_Lantern.None", "x": 352, "y": 128, "lightOffset": { "x": 4, "y": -14 }, "radius": 48, "color": "#ffc46b" },
+    { "id": "field-lantern", "sheet": "Lantern_Stone.None", "x": 84, "y": 206, "lightOffset": { "x": 0, "y": -16 }, "radius": 52, "color": "#ffd98a" }
+  ],
+  "mood": "alpine"
+}
