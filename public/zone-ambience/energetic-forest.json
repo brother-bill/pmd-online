@@ -1,0 +1,12 @@
+{
+    "version": 1,
+    "slug": "energetic-forest",
+    "painting": { "width": 480, "height": 336 },
+    "water": [],
+    "lamps": [
+        { "id": "acorn-west", "sheet": "Cottage_Acorn_Lamp.None", "x": 168, "y": 200, "lightOffset": { "x": 0, "y": -10 }, "radius": 52, "color": "#ffd27a" },
+        { "id": "acorn-east", "sheet": "Cottage_Acorn_Lamp.None", "x": 280, "y": 180, "lightOffset": { "x": 0, "y": -10 }, "radius": 52, "color": "#ffd27a" },
+        { "id": "paper-south", "sheet": "Lantern_Paper.None", "x": 300, "y": 300, "lightOffset": { "x": 0, "y": -16 }, "radius": 56, "color": "#ffb070" }
+    ],
+    "mood": "forest"
+}
