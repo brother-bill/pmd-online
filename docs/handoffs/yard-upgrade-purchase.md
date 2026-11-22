@@ -108,3 +108,14 @@ Fleet job 6642, 2026-11-22. Built on the shared yard-upgrade model
 
 No e2e was added: the purchase is engine and save state, and the button is
 the dialog's native `libGameBtn`.
+
+## Checks run (from apps/pmd-online)
+
+- `pnpm run test:dir` over `core/services/save`, `shared/lib/save-repair`,
+  `features/home/services` and `features/town/ui/dialog/persian-bank-dialog`:
+  passes.
+- `pnpm run test`: 1,585 files, 26,991 passed, 17 skipped.
+- `pnpm run typecheck` (all five projects) and `pnpm run lint`: pass.
+- `pnpm run validate:story-keys` and `pnpm run i18n:state -- --check`: pass.
+- `pnpm run lint:spelling`: passes after this note.
+- e2e not run: Playwright cannot run in a fleet job.
