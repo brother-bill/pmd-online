@@ -1,0 +1,68 @@
+{
+    "version": 1,
+    "slug": "serene-sea",
+    "painting": {
+        "width": 528,
+        "height": 360
+    },
+    "water": [],
+    "lights": [
+        {
+            "id": "middle-coral-bed",
+            "x": 330,
+            "y": 178,
+            "radius": 64,
+            "color": "#98e0f0",
+            "strength": 0.5,
+            "flicker": "pulse"
+        },
+        {
+            "id": "south-coral-bed",
+            "x": 205,
+            "y": 298,
+            "radius": 64,
+            "color": "#98e0f0",
+            "strength": 0.5,
+            "flicker": "pulse"
+        },
+        {
+            "id": "west-anemone",
+            "x": 157,
+            "y": 181,
+            "radius": 28,
+            "color": "#50c8f0",
+            "strength": 0.55,
+            "flicker": "pulse"
+        },
+        {
+            "id": "east-anemone",
+            "x": 346,
+            "y": 257,
+            "radius": 28,
+            "color": "#50c8f0",
+            "strength": 0.55,
+            "flicker": "pulse"
+        }
+    ],
+    "lamps": [
+        {
+            "id": "west-temple-shell-lamp",
+            "sheet": "Beach_Shell_Lamp.None",
+            "x": 236,
+            "y": 72,
+            "lightOffset": { "x": 0, "y": -28 },
+            "radius": 56,
+            "color": "#ffd890"
+        },
+        {
+            "id": "east-temple-shell-lamp",
+            "sheet": "Beach_Shell_Lamp.None",
+            "x": 292,
+            "y": 72,
+            "lightOffset": { "x": 0, "y": -28 },
+            "radius": 56,
+            "color": "#ffd890"
+        }
+    ],
+    "mood": "coastal"
+}

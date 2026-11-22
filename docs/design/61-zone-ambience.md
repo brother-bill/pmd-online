@@ -235,6 +235,27 @@ them from then on.
 - **Release:** the night destroys the lamps with itself (re-init, shutdown). The
   lamps also let go on the scene's own `shutdown` and `destroy`.
 
+### The sea Friend Areas (2026-11-22)
+
+Six sidecars, held to their paintings by
+`features/town/scenes/zone/zone-sea-ambience.spec.ts` (the painting's SHA-256
+from the reference manifest, a strict parse, the water mask against the
+painted water, lamp art in the objects manifest fixture, placement and reach).
+None carries `biome`: the registry group still picks the `sea` effect, so the
+bubbles and the caustics (drawn only over a sidecar's water) are unchanged.
+
+| slug | mood | water | night light |
+|---|---|---|---|
+| treasure-sea | coastal | the open water round the wreck, three still regions, all on solid ground | two shell lamps on the sand |
+| bountiful-sea | coastal | none: the lagoons are seabed in shade | two shell lamps at the foot of the middle house's stairs |
+| serene-sea | coastal | none: the hollows are seabed | two shell lamps at the temple stairs, the two coral beds and two anemones |
+| deep-sea-floor | underwater | none | the flower, ten star-flowers and six curls |
+| deep-sea-current | underwater | none | the pedestal, the four painted lamps and both current bands |
+| seafloor-cave | underwater | none | fifteen crystals |
+
+A light sits on painted glow: the brightest pixel within 8 px of it is in its
+painting's brightest 3%.
+
 ## Parsing and coordinates
 
 Use `parseZoneAmbienceSpec(unknown, expectedSlug, actualImageDimensions)` before
