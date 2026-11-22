@@ -57,6 +57,6 @@ what they say.
 - `pnpm run typecheck`: exit 0.
 - `pnpm run test:dir` over zone-ambience, graphics, the district kit and the
   town scenes: all green.
-- `pnpm run test`: see the commit's job report.
+- `pnpm run test`: exit 0, 1570 files, 26,857 passed and 17 skipped.
 - No e2e was run: a fleet job cannot run Playwright, and nothing here changes
   what a player sees.
