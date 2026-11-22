@@ -21,9 +21,9 @@ export type { VaultPick } from './trade-post-labels';
 /**
  * A withdrawable vault row: the wallet, or one of `vaultPicks`.
  *
- * The wallet used to be a one-row `<ul>` above the picks. Windowed, that
- * would have cost a second 44px rail for a single line of Poké — so it is
- * the list's FIRST row instead, with `pick: null` marking it.
+ * The Vault counter's shelf draws one tile a row, the wallet's first (its
+ * coin and "250 P"), with `pick: null` marking it, so the wallet is one
+ * more tile on the same grid and rail rather than a list of its own.
  */
 export interface VaultRow {
     key: string;
@@ -156,7 +156,7 @@ export class TradePostStore {
         ),
     ]);
 
-    /** The wallet, then every withdrawable pick — one list, one rail. */
+    /** The wallet, then every withdrawable pick — one shelf, one rail. */
     readonly vaultRows = computed<VaultRow[]>(() => {
         const rows: VaultRow[] = [];
         if (this.wallet() > 0) {
