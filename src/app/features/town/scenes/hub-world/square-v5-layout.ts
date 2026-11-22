@@ -58,7 +58,8 @@ export const SQUARE_V5_LIGHT_MAP_DEPTH = DISTRICT_DEPTHS.stationLabel - 0.5;
  * shipped square's 16 px rows only settled exact ties; v5's objects sort by
  * the PIXEL, so an object takes the same tie break minus this hair: a walker
  * whose feet are on its row or below draws in front, and one whose feet are
- * even a pixel above it draws behind. (Without it Sudowoodo, feet at y 470,
+ * even a pixel above it draws behind. (Without it Sudowoodo, while his stall
+ * stood here, feet at y 470,
  * drew over his own stall counter, foot row 472, which the art has hiding
  * his lower body.) Under one pixel's worth of rows (0.000625).
  */
@@ -135,7 +136,8 @@ export function v5PlantDepth(plant: Pick<SquareV5Plant, 'y' | 'pivot' | 'footY'>
  * A counter whose front the contract's colliders stop short of, and the
  * rows they miss. Everywhere else on v5 a counter's collider ends on the
  * counter's own `footY` (the bank's, the Register's and the lampkeepers' at
- * 288, 288 and 504, Sudowoodo's stall at 472), so a walker coming up from
+ * 288, 288 and 504; Sudowoodo's stall's at 472 until it moved to the base),
+ * so a walker coming up from
  * the south stops with its feet box (`walker-body.ts`, top edge at
  * `sprite.y`) on the counter's front edge.
  */

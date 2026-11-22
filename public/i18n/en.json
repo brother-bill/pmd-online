@@ -3043,8 +3043,7 @@
                 "party": "Play Together",
                 "team": "Team Register",
                 "guild": "Lampkeepers' Guild",
-                "appraisal": "Xatu",
-                "wareshop": "Sudowoodo Wares"
+                "appraisal": "Xatu"
             },
             "restaurant": {
                 "name": "Spinda's Café",
@@ -4327,6 +4326,9 @@
                 "door": "Your Door",
                 "inside": {
                     "tent": "Canvas, a bedroll, a lamp, and a floor of packed earth. This is the whole of it for now: a tent holds you, but it holds no furniture and no housemates, so there is nothing here to arrange yet. Decorating starts with walls: Persian's bank sells the cabin deed, paid out of banked money, and the cabin is the first room you can put anything in."
+                },
+                "wares": {
+                    "label": "Sudowoodo Wares"
                 }
             },
             "persian": {
@@ -4807,7 +4809,7 @@
                 "floor-set": "Floor redone in {{item}}.",
                 "swatch-locked": "You do not own the {{item}} swatch yet.",
                 "no-swatch-outdoors": "The sky does not take wallpaper.",
-                "palette-empty": "No furniture yet. Sudowoodo sells it in the square, at the hedge by the east road.",
+                "palette-empty": "No furniture yet. Sudowoodo sells it at his stall on your camp, beside the west road.",
                 "swatches-empty": "No swatches yet. Clear a dungeon and the wares counter will sell you its walls.",
                 "art-pending": "no art yet",
                 "row-label": "{{item}}, {{layer}}, {{count}} owned",

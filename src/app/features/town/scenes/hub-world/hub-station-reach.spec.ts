@@ -88,8 +88,9 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // daily hooks and the west road's signpost.
         //
         // `wareshop` came back too (owner 2026-10-13), with a new keeper: the
-        // stall left the base entirely, and the same shop is Sudowoodo's, on
-        // the square's east side.
+        // stall left the base entirely, and the same shop was Sudowoodo's, on
+        // the square's east side, until the owner's 2026-11-21 playtest sent
+        // Sudowoodo and his stall to the player's base (the plot's `wares`).
         //
         // `appraisal` is the eleventh and the newest (doc 30 §1.3.4): Xatu
         // opens the deposit boxes an expedition carried home, so he belongs
@@ -98,11 +99,11 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         expect(SQUARE_STATIONS.map(station => station.key).sort()).toEqual(
             [
                 'appraisal', 'bank', 'board', 'gate', 'guild', 'party',
-                'plot', 'shop', 'storage', 'team', 'tmshop', 'wareshop',
+                'plot', 'shop', 'storage', 'team', 'tmshop',
             ].sort(),
         );
-        expect(SQUARE_STATIONS).toHaveLength(13 - 1); // the visitor is the 13th
-        expect(ALL_STATIONS).toHaveLength(13);
+        expect(SQUARE_STATIONS).toHaveLength(12 - 1); // the visitor is the 12th
+        expect(ALL_STATIONS).toHaveLength(12);
     });
 
     it.each(ALL_STATIONS.map(station => [station.key, station] as const))(
@@ -140,17 +141,16 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // What the rule still forbids is a counter nobody can reach at all,
         // which is the bug it was written for.
         //
-        // Sudowoodo is the seventh, with a hedge where the others have a
-        // counter (owner 2026-10-13): he stands at the end of the hedge row
-        // south of the east road, passing for one more tree, and is served
-        // from the road. Behind him is the fenced lawn nobody can walk into.
+        // Sudowoodo was the seventh, in the hedge row south of the east road
+        // (owner 2026-10-13), until his stall moved to the player's base on
+        // 2026-11-21 (`wares-stall-reach.spec.ts` holds it there).
         //
         // The bulletin board is the eighth (owner 2026-10-21): it left the
         // crossroads for the grass in front of the tree between Chansey's
         // register and the gate, with its back to the trunk, so it is read
         // from the east road and the grass beside it, not from behind.
         const acrossACounter = new Set([
-            'shop', 'tmshop', 'bank', 'team', 'storage', 'appraisal', 'wareshop', 'board',
+            'shop', 'tmshop', 'bank', 'team', 'storage', 'appraisal', 'board',
         ]);
         for (const station of ALL_STATIONS) {
             const { octants, closest } = REACH.approach(station);
@@ -230,8 +230,8 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // 3c9a46730 (the superproject's pointer only took it on 2026-10-15,
         // 02:50 UTC). That route walked a diagonal from the leg's western corner to
         // (773,288), which met the west side of the counter before it reached
-        // the frontage. Sudowoodo (`wareshop`, 2026-10-13) is the newest
-        // station near this route, so his prompt is held to it below as well.
+        // the frontage. Sudowoodo (`wareshop`, 2026-10-13) was the newest
+        // station near this route until his stall moved to the base (2026-11-21).
         const ROAD_Y = 300;
         const REGISTER_ROAD = { x: 773, y: ROAD_Y };
         /** The last leg's arrival band in the e2e (`tolerance: 16`). */
@@ -274,7 +274,7 @@ describe('hub stations are reachable on foot (doc 08)', () => {
             // disc round (773,300), so every column of it (x 757…789) is open
             // from where the leg can stop up to y 288 and no further: the lean
             // ends there, x strictly inside the e2e's frontage band, and the
-            // prompt there is Chansey's — not the gate's nor Sudowoodo's.
+            // prompt there is Chansey's — not the gate's.
             for (let x = REGISTER_ROAD.x - ARRIVAL; x <= REGISTER_ROAD.x + ARRIVAL; x++) {
                 expect(x, 'inside the frontage').toBeGreaterThan(COUNTER.left + 8);
                 expect(x, 'inside the frontage').toBeLessThan(COUNTER.right - 8);
@@ -439,13 +439,13 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         const keepers = SQUARE_STATIONS.filter(station => station.npcId);
 
         it('stands the counter keepers inside the obstacle layer, not on it', () => {
-            // The seven `acrossACounter` rows above, from the other side: the
-            // painting puts each of them BEHIND their counter (Sudowoodo: IN
-            // his hedge), so their standing point is not ground at all. This
+            // The `acrossACounter` keepers above, from the other side: the
+            // painting puts each of them BEHIND their counter, so their
+            // standing point is not ground at all. This
             // is why no swap can reach them, and the assertion that will fail
             // if one is ever moved out onto the street without the flag being
             // reconsidered.
-            for (const key of ['shop', 'tmshop', 'storage', 'bank', 'team', 'appraisal', 'wareshop']) {
+            for (const key of ['shop', 'tmshop', 'storage', 'bank', 'team', 'appraisal']) {
                 const station = SQUARE_STATIONS.find(s => s.key === key)!;
                 expect(REACH.standable(station), `${key} stands behind a counter`).toBe(false);
                 expect(station.swappable ?? false, `${key} cannot be swapped with`).toBe(false);

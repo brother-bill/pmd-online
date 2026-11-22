@@ -1396,7 +1396,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Furniture', paragraphs: [
-                'Buy furniture at Sudowoodo’s Wares in the square, or craft it, then place it with the home editor. A placed piece leaves your bag. Sudowoodo buys pieces back.',
+                'Buy furniture at Sudowoodo’s Wares, his stall on your own camp beside the west road, or craft it, then place it with the home editor. A placed piece leaves your bag. Sudowoodo buys pieces back.',
                 'Wallpaper and floors are chosen in the editor.',
                 'Your base stands on one of several camps. Change of Ground at Sudowoodo’s moves it.',
                 'Visitors see your home but cannot change it.',

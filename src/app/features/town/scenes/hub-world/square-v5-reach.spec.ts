@@ -20,7 +20,9 @@ import { oldWellFootprint, OLD_WELL_POINT } from './square-old-well';
  * served on 2026-10-23, after Sudowoodo's stall moved (the keeper at
  * (856,454) behind the counter, `approach` (856,480) in front of it, the
  * stall's collider [832,440,48,32], and `stall.png` split into
- * `stall-back.png` (footY 449) and `stall-counter.png` (footY 472)), and
+ * `stall-back.png` (footY 449) and `stall-counter.png` (footY 472); since
+ * the stall moved again, to the player's base on 2026-11-21, the square
+ * drops all four as it reads them, `SQUARE_V5_RETIRED`), and
  * re-exported 2026-10-24 with the west bridge's deck open plank for plank
  * (the river's collider row under it was [120,328,56,8], a wall across the
  * deck's bottom three rows; it is now [120,331,56,5]). A new export is a
@@ -70,22 +72,23 @@ const ALL_STATIONS: PromptTarget[] = [
 describe('square v5 (the live contract) walks', () => {
     it('reads whole, with every row', () => {
         expect(problems).toEqual([]);
-        expect(CONTRACT.objects.length).toBe(LIVE.objects.length);
+        // Every object but Sudowoodo's stall's two (`SQUARE_V5_RETIRED`).
+        expect(CONTRACT.objects.length).toBe(LIVE.objects.length - 2);
         expect(CONTRACT.windows.length).toBe(LIVE.windows.length);
         expect(CONTRACT.plants.length).toBe(LIVE.plants.length);
         expect(CONTRACT.lamps.length).toBe(LIVE.lamps.length);
     });
 
-    it("Sudowoodo's stall as it moved: keeper behind the counter, back and counter as two objects", () => {
-        expect(CONTRACT.stations['wareshop']).toEqual({ x: 856, y: 454 });
-        expect(CONTRACT.colliders).toContainEqual({ x: 832, y: 440, w: 48, h: 32 });
-        expect(CONTRACT.colliders).not.toContainEqual({ x: 832, y: 456, w: 48, h: 16 });
-        const stall = CONTRACT.objects.filter(object => object.id.startsWith('stall'));
-        expect(stall.map(object => [object.id, object.sheet, object.footY])).toEqual([
-            ['stall-back', 'objects/stall-back.png', 449],
-            ['stall-counter', 'objects/stall-counter.png', 472],
-        ]);
-        expect(LAYOUT.stations.find(station => station.key === 'wareshop')).toMatchObject({ x: 856, y: 454 });
+    it("Sudowoodo's stall left for the base: the live contract still carries it, the square reads none of it", () => {
+        // What the export still stands there (owner playtest 2026-11-21 moved the stall to the base camp).
+        expect(LIVE.stations.wareshop).toMatchObject({ x: 856, y: 454 });
+        expect(LIVE.colliders).toContainEqual([832, 440, 48, 32]);
+        expect(LIVE.objects.filter(object => object.id.startsWith('stall')).map(object => object.id)).toEqual(['stall-back', 'stall-counter']);
+        // …and what the square reads (`SQUARE_V5_RETIRED`): no point, no box, no sheets.
+        expect(CONTRACT.stations['wareshop']).toBeUndefined();
+        expect(CONTRACT.colliders).not.toContainEqual({ x: 832, y: 440, w: 48, h: 32 });
+        expect(CONTRACT.objects.filter(object => object.id.startsWith('stall'))).toEqual([]);
+        expect(LAYOUT.stations.map(station => station.key as string)).not.toContain('wareshop');
     });
 
     it.each(ALL_STATIONS.map(station => [station.key, station] as const))(
@@ -116,10 +119,12 @@ describe('square v5 (the live contract) walks', () => {
         }
     });
 
-    it("the stall's approach is open ground in front of the counter, and the prompt there names Sudowoodo", () => {
-        const approach = LIVE.stations.wareshop.approach;
+    it("where the stall stood is open ground with no walk-up: no empty stall, no dead prompt", () => {
+        const { x, y, approach } = LIVE.stations.wareshop;
+        expect(REACH.standable({ x, y })).toBe(true);
         expect(REACH.standable(approach)).toBe(true);
-        expect(REACH.promptAt(approach, ALL_STATIONS)).toBe('wareshop');
+        expect(REACH.promptAt({ x, y }, ALL_STATIONS)).toBeNull();
+        expect(REACH.promptAt(approach, ALL_STATIONS)).toBeNull();
     });
 });
 
@@ -140,7 +145,6 @@ const COUNTERS = [
     { id: 'counter-bank', stations: ['bank'], front: 288, stop: 288, cols: [617, 662] },
     { id: 'counter-team', stations: ['team'], front: 288, stop: 288, cols: [761, 806] },
     { id: 'counter-lampkeepers', stations: [], front: 504, stop: 504, cols: [737, 782] },
-    { id: 'stall-counter', stations: ['wareshop'], front: 472, stop: 472, cols: [833, 880] },
     { id: 'yard-256-248', stations: ['shop', 'tmshop'], front: 260, stop: 264, cols: [280, 304] },
 ] as const;
 

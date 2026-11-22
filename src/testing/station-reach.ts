@@ -3,6 +3,7 @@ import { walkerBodyBox } from '../app/shared/class/walker-body';
 import type { WalkerBodyBox } from '../app/shared/class/walker-body';
 import { HOUSES, type HouseDef } from '../app/shared/config/home/house-registry';
 import { FRIEND_PLOT_SIGNS } from '../app/features/home/config/friend-plots';
+import { waresStallBox, waresStallCollider, waresStallFor } from '../app/features/home/config/wares-stall';
 import { terrainObstacles } from './home-zone-maps';
 import { hasPlotPropColliders } from '../app/shared/config/camp-3d-pilot.config';
 import { terrainFor, type TerrainId } from '../app/shared/config/terrain-registry';
@@ -159,9 +160,17 @@ export function houseFootBoxes(door: MapPoint): MapRect[] {
  * What a camp's reach spec floods with as `extra`: on a pilot camp
  * (`PLOT_PROP_COLLIDER_TERRAINS`), where the plot stands the house up as
  * solid, every structure's box at the size it stands at on THIS camp
- * (`campHouse`), and nothing anywhere else, where it does not.
+ * (`campHouse`), and Sudowoodo's stall's box (`wares-stall.ts`), which the
+ * plot stands solid on the owner's camp; nothing anywhere else, where it
+ * does not.
  */
 export function campSolidBoxes(id: TerrainId, door: MapPoint): MapRect[] {
+    const stall = hasPlotPropColliders(id) ? waresStallFor(id) : null;
+    return [...campHouseBoxes(id, door), ...(stall ? [waresStallBox(stall)] : [])];
+}
+
+/** `campSolidBoxes` without the stall: the house alone, for a spec about the map's own ground. */
+export function campHouseBoxes(id: TerrainId, door: MapPoint): MapRect[] {
     return hasPlotPropColliders(id) ? HOUSES.flatMap(house => houseColliderBoxes(door, campHouse(id, door, house))) : [];
 }
 
@@ -172,7 +181,7 @@ const fitted = new Map<string, PlotHouse>();
  * its own model's ground (`withHouseModel`), at the size that keeps the
  * camp's routes open (`fitHouseModel`), read off the camp's frozen map with
  * the walk-ups the scene hands it (the sign, the pond on a camp with water,
- * the friend-plot signs). Memoized: each fit floods the map.
+ * the friend-plot signs, Sudowoodo's stall). Memoized: each fit floods the map.
  */
 export function campHouse(id: TerrainId, door: MapPoint, house: HouseDef): PlotHouse {
     const key = `${id}|${door.x},${door.y}|${house.id}`;
@@ -182,12 +191,14 @@ export function campHouse(id: TerrainId, door: MapPoint, house: HouseDef): PlotH
     const marker = (name: string): MapPoint | undefined => fixture.stations?.find(station => station.name === name);
     const plotHouse = withHouseModel(house);
     const pond = terrainFor(id).water ? marker('pond') : undefined;
+    // Sudowoodo's stall, as the plot fits the house: its box solid, its point a walk-up.
+    const stall = waresStallFor(id) ?? undefined;
     const scale = fitHouseModel({
         door,
         house: plotHouse,
-        map: { colliders: fixture.colliders, widthPx: fixture.mapWidth, heightPx: fixture.mapHeight },
+        map: { colliders: stall ? [...fixture.colliders, waresStallCollider(stall)] : fixture.colliders, widthPx: fixture.mapWidth, heightPx: fixture.mapHeight },
         spawn: marker('spawn') ?? door,
-        stations: [marker('sign'), pond, ...(FRIEND_PLOT_SIGNS[id] ?? [])].filter((point): point is MapPoint => point !== undefined),
+        stations: [marker('sign'), pond, ...(FRIEND_PLOT_SIGNS[id] ?? []), stall].filter((point): point is MapPoint => point !== undefined),
         exit: fixture.exits?.find(rect => rect.name === 'hub'),
     });
     const out = scaleHouseModel(plotHouse, scale);

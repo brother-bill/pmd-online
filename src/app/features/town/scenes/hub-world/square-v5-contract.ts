@@ -3,7 +3,7 @@ import { parseColour } from '../../lib/ambient/ambient-anims';
 import type { LampLightDef } from '../../../../shared/lib/lighting/lamp-lights';
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import type { Direction8 } from '../../../../shared/types/grid';
-import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
+import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { parseSquareV4Contract } from './square-v4-contract';
 import type { SquareV4Contract } from './square-v4-contract';
 
@@ -173,10 +173,38 @@ function rows<T extends { id: string }>(
     return out;
 }
 
+/**
+ * What the live contract still carries for Sudowoodo's stall, which left the
+ * square for the player's own base (owner playtest 2026-11-21: "can we move
+ * sudowoodo from the plaza to the player's own base camp?",
+ * `features/home/config/wares-stall.ts`). The export stood it at the east
+ * road's south verge: his point, the stall's back and counter sheets, and
+ * the box round them. The painting under all three is plain grass (the stall
+ * was only ever these objects, never part of `base.png`), so dropping them
+ * leaves open ground, with no empty stall and no dead walk-up. Dropped here,
+ * where the contract is read, so every reader of the square (the stations,
+ * the map's obstacles, the depth sort, the lights) sees one square without
+ * it, and a re-export that leaves them out changes nothing.
+ */
+export const SQUARE_V5_RETIRED = {
+    station: 'wareshop',
+    objects: ['stall-back', 'stall-counter'],
+    colliders: [{ x: 832, y: 440, w: 48, h: 32 }],
+} as const;
+
+function retiredCollider(rect: MapRect): boolean {
+    return SQUARE_V5_RETIRED.colliders.some(r => r.x === rect.x && r.y === rect.y && r.w === rect.w && r.h === rect.h);
+}
+
 /** Read a v5 contract (see the file's note for what is strict and what is not). */
 export function parseSquareV5Contract(raw: unknown): SquareV5Parse {
-    const v4 = parseSquareV4Contract(raw);
-    if (!v4.contract || !isRecord(raw)) return { contract: null, problems: v4.problems };
+    const parsed = parseSquareV4Contract(raw);
+    if (!parsed.contract || !isRecord(raw)) return { contract: null, problems: parsed.problems };
+    const { [SQUARE_V5_RETIRED.station]: _retired, ...stations } = parsed.contract.stations;
+    const v4 = {
+        ...parsed,
+        contract: { ...parsed.contract, stations, colliders: parsed.contract.colliders.filter(rect => !retiredCollider(rect)) },
+    };
     const problems = [...v4.problems];
     const size = v4.contract.size;
     // A sprite's top-left may overhang the painting's edge (the r5 export's
@@ -192,7 +220,7 @@ export function parseSquareV5Contract(raw: unknown): SquareV5Parse {
         const footY = row['footY'];
         if (!p || !sheet || !finite(footY)) return `${where}: needs a sheet, an x and y on the painting, and a footY`;
         return { id: row['id'] as string, sheet, x: p.x, y: p.y, footY };
-    });
+    }).filter(object => !(SQUARE_V5_RETIRED.objects as readonly string[]).includes(object.id));
 
     const windows = rows<SquareV5Window>(raw['windows'], 'windows', problems, (row, where) => {
         const p = at(row);

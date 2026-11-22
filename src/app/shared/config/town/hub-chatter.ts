@@ -77,7 +77,11 @@ export const HUB_CAST: readonly HubCastDef[] = [
     // The Wares counter's keeper since the owner's 2026-10-13 call: the
     // furniture shop left Kecleon's stall on the base for Sudowoodo on the
     // square. Want: to be taken for a real tree. Grudge: anybody who tries
-    // to water him. Same cast id, because it is the same counter.
+    // to water him. Same cast id, because it is the same counter. His stall
+    // moved to the player's base on 2026-11-21, a map with no chatter layer,
+    // so his lines below are not eligible anywhere today (`district-chatter.ts`:
+    // a speaker who is not on the map drops the entry), kept for when the
+    // base talks.
     { id: 'wareshop', species: 'Sudowoodo', keyBase: 'story.cast.wareshop' },
     { id: 'storage', species: 'Kangaskhan', keyBase: 'story.cast.storage' },
     { id: 'team', species: 'Chansey', keyBase: 'story.cast.team' },
@@ -365,8 +369,9 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
     },
     /**
      * Sudowoodo's want and grudge (owner 2026-10-13), with Chansey: her
-     * register is the one cast member near enough to his hedge (~103 px) to
-     * stage a two-hander from the east road. `kecleon-rugs` was the Wares
+     * register was the one cast member near enough to his hedge (~103 px) to
+     * stage a two-hander from the east road, until his stall moved to the
+     * base (2026-11-21). `kecleon-rugs` was the Wares
      * keeper's line while he was the Kecleon cousin, and went with him.
      */
     {

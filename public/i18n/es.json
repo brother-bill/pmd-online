@@ -1249,8 +1249,7 @@
                 "party": "Jugar juntos",
                 "team": "Registro del equipo",
                 "guild": "Gremio de los Fareros",
-                "appraisal": "Xatu",
-                "wareshop": "Bazar de Sudowoodo"
+                "appraisal": "Xatu"
             },
             "restaurant": {
                 "name": "Café de Spinda",
@@ -2504,6 +2503,9 @@
                 "door": "Tu puerta",
                 "inside": {
                     "tent": "Lona, un saco de dormir, una lámpara y un suelo de tierra apisonada. Por ahora esto es todo: una tienda te da cobijo, pero no admite muebles ni compañeros de casa, así que aquí todavía no hay nada que colocar. Decorar empieza por las paredes: el banco de Persian vende la escritura de la cabaña, pagada con dinero ahorrado en el banco, y la cabaña es la primera habitación donde puedes poner algo."
+                },
+                "wares": {
+                    "label": "Bazar de Sudowoodo"
                 }
             },
             "persian": {
@@ -2887,7 +2889,7 @@
                 "floor-set": "Suelo renovado con {{item}}.",
                 "swatch-locked": "Todavía no tienes la muestra {{item}}.",
                 "no-swatch-outdoors": "Al cielo no se le puede poner papel pintado.",
-                "palette-empty": "Aún no tienes muebles. Sudowoodo los vende en la plaza, junto al seto del camino del este.",
+                "palette-empty": "Aún no tienes muebles. Sudowoodo los vende en su puesto de tu campamento, junto al camino del oeste.",
                 "swatches-empty": "Aún no tienes muestras. Supera una mazmorra y el mostrador del bazar te venderá sus paredes.",
                 "art-pending": "sin ilustración",
                 "row-label": "{{item}}, {{layer}}, tienes {{count}}",

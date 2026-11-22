@@ -151,6 +151,7 @@ import type { Direction8 } from '../../../shared/types/grid';
 import {
     HUB_NPC_ANIMATIONS,
     HUB_PLAYER_ANIMATIONS,
+    HUB_STATION_ANIMATIONS,
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
@@ -257,6 +258,8 @@ import {
     showHouseFor,
 } from '../config/friend-plots';
 import type { FriendPlotKey } from '../config/friend-plots';
+import { WARES_KEEPER, WARES_STALL_ART, waresStallCollider, waresStallFor } from '../config/wares-stall';
+import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
 
 /** How a dialog opens over the plot: the yard stays visible behind it. */
 /** The bell a `ring` sounds: the guild's assembly bell (`act4-square-cutscenes`, the café's order bell). */
@@ -265,6 +268,24 @@ const HOME_BELL_SFX = 'EVT_Assembly_Bell';
 const BELL_SWAY_DATA = 'bell-sway';
 
 const HOME_DIALOG = { backdropClass: 'cdk-overlay-transparent-backdrop' } as const;
+
+/** Sudowoodo's stall sheets, in the texture cache (`onDistrictPreload`). */
+const WARES_STALL_TEXTURES = { back: 'plot-wares-stall-back', counter: 'plot-wares-stall-counter' } as const;
+
+/**
+ * How far under a walker on its own foot row a stall piece sorts: a walker
+ * carries `yardWalkerDepth`'s tie break (0.002), so a piece takes a bit
+ * more off and a walker standing on its row draws in front of it.
+ */
+const WARES_STALL_UNDER_WALKER = 0.003;
+
+/** Sudowoodo's stall as the plot drew it (`createWaresStall`); a piece is null while its art is missing. */
+interface WaresStallDrawn {
+    readonly back: Phaser.GameObjects.Image | null;
+    readonly counter: Phaser.GameObjects.Image | null;
+    keeper: { readonly sprite: Phaser.GameObjects.Sprite; readonly shadow: Phaser.GameObjects.Sprite } | null;
+    destroy(): void;
+}
 
 /** The home sign's question (doc 65): Friend Areas or friends' homes. */
 const CAMP_SIGN_CHOICE = 'camp-sign';
@@ -364,10 +385,14 @@ function residentFromSnap(
  * `pond` only exists on a camp with water in it; on the other five it is
  * absent and Whiscash keeps his pier on the Landing.
  *
- * There was a fourth, `wares`: Kecleon's furniture stall, which doc 32 §3
- * (H4) had moved here from the square. The owner took the stall off the base
- * entirely (2026-10-13) and gave the same shop to Sudowoodo on the square
- * (`square-stations.ts`, `wareshop`), so the yard has its cells back.
+ * `wares` is Sudowoodo's stall (owner playtest 2026-11-21): the furniture,
+ * decor and Change of Ground counter, on the ground the west road arrives on,
+ * outside the yard. It is not on the maps: `wares-stall.ts` holds each camp's
+ * point, picked against the shipped collision and held to it by
+ * `wares-stall-reach.spec.ts`. It stands on the owner's own base only, never
+ * on a visit. (Kecleon kept a furniture stall here once, doc 32 §3's H4,
+ * until the owner moved the shop to Sudowoodo on the square on 2026-10-13;
+ * this is that shop coming back to the base with its new keeper.)
  *
  * `plot-<n>` are the friend-plot signs (doc 22 §6.4, ticket #2018). They are
  * not on the maps: `friend-plots.ts` holds each terrain's three, picked
@@ -378,7 +403,7 @@ function residentFromSnap(
  * are not on the maps either: `camp-pickups.config.ts` authors them, held a
  * prompt radius clear of every other anchor by its own spec.
  */
-type PlotAnchorKey = 'door' | 'sign' | 'pond' | FriendPlotKey | PickupAnchorKey;
+type PlotAnchorKey = 'door' | 'sign' | 'pond' | 'wares' | FriendPlotKey | PickupAnchorKey;
 
 /** A ground pickup's walk-up anchor key: `pickup:<node id>`. */
 type PickupAnchorKey = `pickup:${string}`;
@@ -396,12 +421,13 @@ function pickupNodeOf(key: string): string | null {
 
 /**
  * What a walk-up anchor's prompt is about, for a 3D view's outline: the
- * house for its door, the road sign, a slot's sign, a pickup. The pond and
+ * house for its door, the road sign, Sudowoodo's stand, a slot's sign, a pickup. The pond and
  * the road home are not one object a view draws, so they have none.
  */
 function anchorPromptTarget(key: string): WalkPromptTarget | null {
     if (key === 'door') return { kind: 'house' };
     if (key === 'sign') return { kind: 'sign' };
+    if (key === 'wares') return { kind: 'wares' };
     const slot = friendPlotSlotOf(key);
     if (slot !== null) return { kind: 'lot', slot };
     const pickup = pickupNodeOf(key);
@@ -643,6 +669,8 @@ export class PlotScene extends DistrictScene {
      * in `propObstacles`, and handed to the 3D view in `campFacts`.
      */
     private dressingStanding: PlacedItem[] = [];
+    /** Sudowoodo's stall as drawn on the owner's base (`createWaresStall`); undefined anywhere else. */
+    private waresStall?: WaresStallDrawn;
     private dressingObjects: Phaser.GameObjects.GameObject[] = [];
 
     // ─── the garden (doc 31 §2.1, D4) ───
@@ -1006,6 +1034,10 @@ export class PlotScene extends DistrictScene {
         // splash is watering that looks like a dead key.
         this.particles.preloadManifest(this);
         this.load.image('plot-sign', this.assetService.getAssetUrl(PLOT_SIGN_ART.image));
+        // Sudowoodo's stall (`wares-stall.ts`): the square's two sheets, a
+        // few hundred bytes each, so every staging may queue them.
+        this.load.image(WARES_STALL_TEXTURES.back, this.assetService.getAssetUrl(WARES_STALL_ART.back.image));
+        this.load.image(WARES_STALL_TEXTURES.counter, this.assetService.getAssetUrl(WARES_STALL_ART.counter.image));
         // The ground pickups' materials (ticket #3303, step 6): three flat
         // `item/` PNGs, keyed by texture as the dungeon floor keys them.
         for (const itemId of CAMP_PICKUP_ITEMS) {
@@ -1100,6 +1132,8 @@ export class PlotScene extends DistrictScene {
         this.plotRead = null;
         this.plotReadTicket++;
         this.plotSigns = new Map();
+        // The stall went with the last staging's display list too.
+        this.waresStall = undefined;
         // The last staging's sprites went with its display list.
         this.pickupSprites = new Map();
         this.pickupBusy = false;
@@ -1129,6 +1163,11 @@ export class PlotScene extends DistrictScene {
         friendPlotSigns(this.terrain.id).forEach((point, slot) => {
             this.anchors[friendPlotKey(slot)] = { ...point };
         });
+        // Sudowoodo's stall, on the owner's own base only: a visit is a
+        // look at someone else's camp, and Change of Ground there would move
+        // the visitor's base, not the one on screen.
+        const wares = this.visits.visit() ? null : waresStallFor(this.terrain.id);
+        if (wares) this.anchors.wares = { ...wares };
         for (const required of ['door', 'sign'] as const) {
             if (this.anchors[required]) continue;
             console.warn(
@@ -1283,6 +1322,10 @@ export class PlotScene extends DistrictScene {
             if (!lot) this.houseVisuals?.stage('open');
         }
         this.createSignpost();
+        // Deliberately NOT awaited: a camp is a camp without a shopkeeper's
+        // sprite on it, and his atlas is a CDN fetch that must not hold the
+        // fade-in. The stall's sheets and its collider are up at once.
+        void this.createWaresStall(stage);
         this.arriveAtPlotSign();
         // Back from a Friend Area (doc 65): the road there starts at the sign.
         if (this.arrivedFrom === 'camp' && this.anchors.sign && !this.visits.visit()) {
@@ -2015,6 +2058,78 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
+     * Sudowoodo's stall (owner playtest 2026-11-21, `wares-stall.ts`): the
+     * square's stall sheets on the camp's point, the awning and posts behind
+     * him and the counter in front, and Sudowoodo standing between them,
+     * facing the road over the counter. The label, the walk-up and the shop
+     * are `anchorLabel`/`interact`'s, and the box round it is solid
+     * (`refreshPropColliders`). A sheet or a sprite that does not load leaves
+     * the stall walkable-up-to and the shop openable, the same bargain every
+     * counter in town is on. Sorted against the walker by each piece's own
+     * foot row (`layWaresStall`).
+     */
+    private async createWaresStall(stage: StagingTicket): Promise<void> {
+        this.waresStall?.destroy();
+        this.waresStall = undefined;
+        const at = this.anchors.wares;
+        if (!at) return;
+        const piece = (texture: string, art: { readonly dx: number; readonly dy: number }) => {
+            if (!this.textures.exists(texture)) return null;
+            const image = this.add.image(at.x + art.dx, at.y + art.dy, texture).setOrigin(0, 0);
+            this.registerLightingArt({ sprite: image, kind: 'surface' });
+            return image;
+        };
+        const stall: WaresStallDrawn = {
+            back: piece(WARES_STALL_TEXTURES.back, WARES_STALL_ART.back),
+            counter: piece(WARES_STALL_TEXTURES.counter, WARES_STALL_ART.counter),
+            keeper: null,
+            destroy() {
+                this.back?.destroy();
+                this.counter?.destroy();
+                this.keeper?.sprite.destroy();
+                this.keeper?.shadow.destroy();
+            },
+        };
+        this.waresStall = stall;
+        this.layWaresStall();
+
+        const info = getPMDSpriteInfo(WARES_KEEPER.species);
+        // He stands behind his counter and never leaves it: the one-atlas,
+        // Idle-only bargain every counter keeper in town is on. A failed load
+        // is no failure: the keeper's sprite is flavor, the counter still opens.
+        const manager = await this.pokemonLoader.loadPokemon(this, info.spriteId, WARES_KEEPER.species, {
+            animations: HUB_STATION_ANIMATIONS,
+        }).catch(() => null);
+        if (!manager || !this.stageOwns(stage) || this.waresStall !== stall) return;
+        const driver = new PMDAnimationDriver(this, manager);
+        const sprites = driver.initSprites(at.x, at.y);
+        driver.ensureAnimations();
+        driver.setIdle('down');
+        stall.keeper = { sprite: sprites.sprite, shadow: sprites.shadow };
+        this.layWaresStall();
+    }
+
+    /**
+     * The stall's depths, on the yard's walker scale (`yardWalkerDepth`, which
+     * moves with the yard's origin, so this runs again whenever the yard is
+     * re-laid): each sheet on its own foot row a hair under a walker on that
+     * row, so the walker at the counter draws in front of it, and Sudowoodo
+     * on his feet, between the awning and the counter.
+     */
+    private layWaresStall(): void {
+        const stall = this.waresStall;
+        const at = this.anchors.wares;
+        if (!stall || !at) return;
+        const depth = (footY: number) => yardWalkerDepth(this.yardOrigin.y, footY) - WARES_STALL_UNDER_WALKER;
+        stall.back?.setDepth(depth(at.y + WARES_STALL_ART.back.footDy));
+        stall.counter?.setDepth(depth(at.y + WARES_STALL_ART.counter.footDy));
+        if (stall.keeper) {
+            stall.keeper.sprite.setDepth(depth(at.y));
+            stall.keeper.shadow.setDepth(depth(at.y) - 0.001);
+        }
+    }
+
+    /**
      * The structure on the plot (doc 33 §3): a tent at tier 0, the house from
      * the deed on, the dome or the hut where the tier and the save say so.
      *
@@ -2159,6 +2274,8 @@ export class PlotScene extends DistrictScene {
         this.yardOrigin = yardOrigin(door, tier, this.yardSize());
         const house = this.viewStructure();
         this.structure = house;
+        // The walker's depth scale moved with the origin; the stall's follows.
+        this.layWaresStall();
         // A visitor's yard is the OWNER's, drawn on the owner's terrain: the
         // grid is theirs and so is the ground under it, which is exactly what
         // `blockedGround` describes — but a visitor never places, so the
@@ -2169,7 +2286,9 @@ export class PlotScene extends DistrictScene {
             origin: this.yardOrigin,
             door,
             house,
-            colliders: this.map.colliders,
+            // Sudowoodo's stall is solid ground too: on the one camp whose
+            // bigger yards reach it (Spring), its cells are never the owner's.
+            colliders: this.campColliders(),
             mapWidthPx: this.map.widthPx,
             mapHeightPx: this.map.heightPx,
         });
@@ -2875,7 +2994,8 @@ export class PlotScene extends DistrictScene {
             house: this.sheetLoader.exists('objects', house.sheet) ? this.fittedHouse(house).house : null,
             placed: this.yardRoom()?.placed ?? [],
             origin: this.yardOrigin,
-            map: { colliders: this.map.colliders, widthPx: this.map.widthPx, heightPx: this.map.heightPx },
+            // With Sudowoodo's stall in, so a piece never closes the way round it.
+            map: { colliders: this.campColliders(), widthPx: this.map.widthPx, heightPx: this.map.heightPx },
             // The road's own arrival point, whichever door this visit came in by.
             spawn: this.map.anchors.get('spawn') ?? this.spawnPoint,
             // The sign, the pond and the friend plots' signs; the door is its own.
@@ -2885,7 +3005,9 @@ export class PlotScene extends DistrictScene {
             exit: this.exitRects.get('hub'),
             dressing: this.campDressing(),
         });
-        if (props.colliders.length > 0) this.propObstacles = buildColliders(this, props.colliders);
+        // The stall's box stands with the props: solid in either view.
+        const solid = this.anchors.wares ? [...props.colliders, waresStallCollider(this.anchors.wares)] : props.colliders;
+        if (solid.length > 0) this.propObstacles = buildColliders(this, solid);
         this.attachPropCollider();
         const standing = new Set(props.dressing.map(piece => piece.instanceId));
         this.drawDressing(this.campDressing().filter(item => standing.has(item.instanceId)));
@@ -2908,15 +3030,21 @@ export class PlotScene extends DistrictScene {
         if (this.houseFit?.key === key) return this.houseFit;
         const house: PlotHouse = { ...drawn, model: houseModelFootprintPx(id) };
         // Fitted on the camp's own map only: a room scene's map is the room.
+        // The camp's stall counts whether or not it stands on this staging
+        // (a visit shows none), so the house stands at one size on the camp.
+        const stall = waresStallFor(this.terrain.id);
         const scale = !this.roomScene && hasPlotPropColliders(this.terrain.id) ? fitHouseModel({
             door,
             house,
-            map: { colliders: this.map.colliders, widthPx: this.map.widthPx, heightPx: this.map.heightPx },
+            map: { colliders: stall ? [...this.map.colliders, waresStallCollider(stall)] : this.map.colliders, widthPx: this.map.widthPx, heightPx: this.map.heightPx },
             spawn: this.map.anchors.get('spawn') ?? this.spawnPoint,
             // The map's own walk-ups: a ground pickup comes and goes, the house's size does not.
-            stations: Object.entries(this.anchors)
-                .filter((entry): entry is [string, MapPoint] => entry[0] !== 'door' && !!entry[1] && pickupNodeOf(entry[0]) === null)
-                .map(([, point]) => point),
+            stations: [
+                ...Object.entries(this.anchors)
+                    .filter((entry): entry is [string, MapPoint] => entry[0] !== 'door' && entry[0] !== 'wares' && !!entry[1] && pickupNodeOf(entry[0]) === null)
+                    .map(([, point]) => point),
+                ...(stall ? [stall] : []),
+            ],
             exit: this.exitRects.get('hub'),
         }) : 1;
         this.houseFit = { key, house: scaleHouseModel(house, scale), scale };
@@ -2925,6 +3053,12 @@ export class PlotScene extends DistrictScene {
 
     /** `fittedHouse`'s last answer and what it was for. */
     private houseFit?: { readonly key: string; readonly house: PlotHouse; readonly scale: number };
+
+    /** The map's colliders, with Sudowoodo's stall's box while it stands. */
+    private campColliders(): DistrictMapData['colliders'] {
+        const at = this.anchors.wares;
+        return at ? [...this.map.colliders, waresStallCollider(at)] : this.map.colliders;
+    }
 
     /** This camp's own pieces on the yard's grid at today's tier (`campDressingItems`). */
     private campDressing(): PlacedItem[] {
@@ -3060,6 +3194,8 @@ export class PlotScene extends DistrictScene {
                 return this.storyText('story.home.visit.sign.label');
             case 'pond':
                 return this.storyText('story.home.plot.pond.label');
+            case 'wares':
+                return this.storyText('story.home.plot.wares.label');
             default: {
                 if (pickupNodeOf(key) !== null) return this.storyText(HOME_INTERACT.pickup.nameKey ?? CAMP_PICKUP_KEYS.verb);
                 const slot = friendPlotSlotOf(key);
@@ -3219,6 +3355,12 @@ export class PlotScene extends DistrictScene {
          */
         exits: Record<string, MapRect>;
         yard: { origin: MapPoint; w: number; h: number; blocked: number; placed: number };
+        /**
+         * Sudowoodo's stall as drawn (`createWaresStall`): its point, and
+         * which of its pieces are on the display list (the two sheets and
+         * the keeper's sprite, a CDN fetch). Null where none stands.
+         */
+        wares: { at: MapPoint; back: boolean; counter: boolean; keeper: boolean } | null;
     } {
         const size = this.yardSize();
         return {
@@ -3237,6 +3379,12 @@ export class PlotScene extends DistrictScene {
             exits: Object.fromEntries(
                 [...this.exitRects].map(([name, rect]) => [name, { ...rect }]),
             ),
+            wares: this.anchors.wares ? {
+                at: { ...this.anchors.wares },
+                back: !!this.waresStall?.back?.scene,
+                counter: !!this.waresStall?.counter?.scene,
+                keeper: !!this.waresStall?.keeper?.sprite.scene,
+            } : null,
             yard: {
                 origin: { ...this.yardOrigin },
                 w: size.w,
@@ -3582,6 +3730,13 @@ export class PlotScene extends DistrictScene {
                 return true;
             case 'pond':
                 void this.sayLines(['story.home.plot.pond.1']);
+                return true;
+            case 'wares':
+                // Sudowoodo's counter: the shop the square's `wareshop` row
+                // opened until 2026-11-21, by its key (the dialog is the
+                // town's), so the same shelves, stock, prices and ground.
+                if (!this.anchors.wares) return false;
+                this.busyUntilClosed(this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } }));
                 return true;
         }
         const nodeId = pickupNodeOf(key);
@@ -6378,6 +6533,7 @@ export class PlotScene extends DistrictScene {
             sign: this.anchors.sign ?? null,
             exits: campExitFacts(this.exitSignsHere),
             lotSigns: this.lotSignFacts(),
+            wares: this.anchors.wares ?? null,
         }, {
             origin: this.yardOrigin,
             size: this.yardSize(),
@@ -6433,7 +6589,7 @@ export class PlotScene extends DistrictScene {
             terrainId: this.terrain.id,
             leader,
             peers: this.session.peers(),
-            residents: this.residentFrames(),
+            residents: [...this.residentFrames(), ...this.waresKeeperFrames()],
             prompt: this.promptFrameInput(),
             chat: this.chatLines(),
             pickups: this.drawnPickups(),
@@ -6512,6 +6668,21 @@ export class PlotScene extends DistrictScene {
                 ...(anim ? { anim } : {}),
             };
         });
+    }
+
+    /** Sudowoodo behind his stall while his 2D sprite stands, for the camp's frame: idle, facing the road. */
+    private waresKeeperFrames(): (WorldActor & { id: string })[] {
+        const keeper = this.waresStall?.keeper;
+        if (!keeper?.sprite.scene) return [];
+        return [{
+            id: WARES_KEEPER.id,
+            species: WARES_KEEPER.species,
+            variant: spriteVariantFor({ species: WARES_KEEPER.species }),
+            x: keeper.sprite.x,
+            y: keeper.sprite.y,
+            dir: 'down',
+            moving: false,
+        }];
     }
 
     /** The walk-up prompt as `updatePrompt` left it, for either frame builder. */

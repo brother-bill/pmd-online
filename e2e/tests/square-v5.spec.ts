@@ -2,21 +2,22 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
-import { closeDialog } from '../helpers/close-dialog';
 
 /**
  * Square v5, every player's square (owner 2026-10-23), as a player meets it.
  *
  * The first test is the default itself: a save with no flags, no `?dev` and
- * no pin stands in v5 read off the CDN (the live contract), with Sudowoodo
- * behind his moved stall and the prompt naming him from its approach. The
+ * no pin stands in v5 read off the CDN (the live contract), with the ground
+ * where Sudowoodo's stall stood open and offering nothing (his stall moved
+ * to the player's base on 2026-11-21, `wares-shelves.spec.ts`). The
  * square-entry smoke (`plot-round-trip`) asserts the same default on the
  * deploy tier.
  *
  * The second is the night and the depth, on a committed fixture
  * (`e2e/fixtures/square-v5/`, cut from the live contract: its real stations
  * and exits, the storage building and counter with their windows, the
- * stall's back and counter, three blooms and a bush, on a flat lawn with one
+ * stall's back and counter (read out, as the live contract's are), three
+ * blooms and a bush, on a flat lawn with one
  * plaza lamp), served by `page.route` from a host that does not exist,
  * through the `?square-v5-base` folder rule, so the pixels it measures do
  * not move with the art: Kangaskhan standing in FRONT of the storage it
@@ -130,7 +131,7 @@ async function middleLuma(page: Page): Promise<number> {
 test.describe('square v5, the default square', () => {
     test.describe.configure({ mode: 'serial' });
 
-    test('a player with no flags stands in v5 off the CDN, Sudowoodo behind his moved stall', async ({ game }) => {
+    test('a player with no flags stands in v5 off the CDN, the ground where Sudowoodo stood open', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/hub-world/square-v5/square-v5.json']);
         const liveBytes = await (await page.request.get(LIVE_CONTRACT)).body();
@@ -139,14 +140,17 @@ test.describe('square v5, the default square', () => {
             stations: Record<string, { x: number; y: number; approach?: { x: number; y: number } }>;
         };
 
-        // The whole contract stood up: every object, the night and the plants.
+        // The whole contract stood up: every object but the stall Sudowoodo
+        // took to the base (`SQUARE_V5_RETIRED`), the night and the plants.
+        const retired = ['stall-back', 'stall-counter'];
         await expect(async () => {
             const v5 = await report(page);
             expect(v5?.layout).toBe('v5');
-            expect(v5?.objects.map(object => object.id).sort()).toEqual(live.objects.map(object => object.id).sort());
+            expect(v5?.objects.map(object => object.id).sort())
+                .toEqual(live.objects.map(object => object.id).filter(id => !retired.includes(id)).sort());
             expect(v5?.night?.lightMap.mode).toBe('map');
             expect(v5?.plants?.plants.length).toBeGreaterThan(0);
-            expect(v5?.stations.find(station => station.key === 'wareshop')?.depth).not.toBeNull();
+            expect(v5?.stations.find(station => station.key === 'wareshop')).toBeUndefined();
         }).toPass({ timeout: 30_000 });
 
         // Its sprites came from the atlas when the CDN's atlas was cut from
@@ -166,9 +170,9 @@ test.describe('square v5, the default square', () => {
         }
 
         // Every keeper on the contract's point, but the two the layout moves
-        // on purpose: the wareshop, and both Kecleon counters one pixel right
-        // (owner playtest 2026-11-20, `SQUARE_V5_STATION_NUDGES`).
-        const moved: Record<string, { x: number; y: number }> = { wareshop: { x: 856, y: 454 }, shop: { x: 284, y: 237 }, tmshop: { x: 300, y: 237 } };
+        // on purpose: both Kecleon counters one pixel right (owner playtest
+        // 2026-11-20, `SQUARE_V5_STATION_NUDGES`).
+        const moved: Record<string, { x: number; y: number }> = { shop: { x: 284, y: 237 }, tmshop: { x: 300, y: 237 } };
         const stations = (await hubStations(page))!;
         for (const station of stations.stations) {
             if (moved[station.key] || !live.stations[station.key]) continue;
@@ -176,28 +180,17 @@ test.describe('square v5, the default square', () => {
         }
         for (const [key, at] of Object.entries(moved)) expect(stations.stations.find(station => station.key === key), key).toMatchObject(at);
 
-        // Depth: Sudowoodo draws over the stall's awning and posts, and the
-        // counter (with its wares) over him.
-        const v5 = (await report(page))!;
-        const back = v5.objects.find(object => object.id === 'stall-back')!;
-        const counter = v5.objects.find(object => object.id === 'stall-counter')!;
-        const sudowoodo = v5.stations.find(station => station.key === 'wareshop')!;
-        expect(sudowoodo.depth!).toBeGreaterThan(back.depth);
-        expect(counter.depth).toBeGreaterThan(sudowoodo.depth!);
-
-        // Walked up to from the stall's approach, the prompt names him, and
-        // the station opens his shop.
-        const approach = live.stations['wareshop'].approach!;
-        await place(page, approach.x, approach.y);
-        await expect.poll(async () => {
-            const now = await hubStations(page);
-            return now?.promptReady ? now.prompt : null;
-        }).toBe('wareshop');
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('wareshop'))).toBe(true);
-        const wares = page.getByRole('dialog', { name: 'Sudowoodo Wares' });
-        await expect(wares).toBeVisible();
-        await closeDialog(wares);
-        await expect(wares).toHaveCount(0);
+        // Where the stall stood: open grass a walker stands on, offering no
+        // walk-up (no empty stall, no dead prompt), and no station to open.
+        const where = live.stations['wareshop'];
+        if (where?.approach) {
+            await place(page, where.approach.x, where.approach.y);
+            await expect.poll(async () => {
+                const now = await hubStations(page);
+                return now?.promptReady ? now.prompt : 'not ready';
+            }).toBeNull();
+        }
+        expect(stations.stations.map(station => station.key)).not.toContain('wareshop');
     });
 });
 
@@ -214,7 +207,8 @@ test.describe('square v5: depth and the night, on the fixture', () => {
             await expect(async () => {
                 const v5 = await report(page);
                 expect(v5?.layout).toBe('v5');
-                expect(v5?.objects.map(object => object.id)).toEqual(['storage-body', 'storage-counter', 'stall-back', 'stall-counter']);
+                // The fixture's stall is read out as the live contract's is (`SQUARE_V5_RETIRED`).
+                expect(v5?.objects.map(object => object.id)).toEqual(['storage-body', 'storage-counter']);
                 expect(v5?.night?.lightMap.mode).toBe('map');
                 expect(v5?.plants?.plants).toHaveLength(4);
                 expect(v5?.stations.find(station => station.key === 'storage')?.depth).not.toBeNull();

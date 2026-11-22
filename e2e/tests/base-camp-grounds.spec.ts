@@ -57,7 +57,10 @@ test(`${JOURNEY}: the Ground picker offers the seven camps and saves one, which 
             await api.markStoryBeat('home.arrival');
         });
     });
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('wareshop'))).toBe(true);
+    // Sudowoodo's counter, its dialog alone: his stall is on the base since
+    // 2026-11-21 (`wares-shelves.spec.ts` walks up to it), and this journey
+    // stands in the square.
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('wareshop'))).toBe(true);
     const wares = page.locator('app-kecleon-shop-dialog');
     await wares.getByRole('tab', { name: 'Ground', exact: true }).click();
     await wares.getByRole('button', { name: /^Change of Ground,/ }).click();

@@ -859,8 +859,9 @@ export class Camp3dScene {
         if (target.kind === 'piece') return this.props.pieceObjects(target.instanceId);
         const object = target.kind === 'house' ? this.props.houseObject()
             : target.kind === 'sign' ? this.props.signObject()
-                : target.kind === 'lot' ? this.props.lotSignObject(target.slot)
-                    : this.props.pickupObject(target.id);
+                : target.kind === 'wares' ? this.props.waresObject()
+                    : target.kind === 'lot' ? this.props.lotSignObject(target.slot)
+                        : this.props.pickupObject(target.id);
         return object ? [object] : [];
     }
 

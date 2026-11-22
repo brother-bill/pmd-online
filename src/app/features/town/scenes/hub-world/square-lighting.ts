@@ -148,9 +148,9 @@ export const SQUARE_BUILDINGS: readonly SquareBuilding[] = [
 
 /** Counters out in the open, belonging to no building. A new station has to be
  * listed here or in a building, or `square-lighting.spec.ts` fails. Sudowoodo
- * (`wareshop`) stands in the hedge row by the east road, pretending to be part
- * of it, so he is open air too. */
-export const OPEN_AIR_SQUARE_STATIONS: readonly SquareStationKey[] = ['gate', 'board', 'guild', 'plot', 'wareshop'];
+ * (`wareshop`) was the fifth until his stall moved to the player's base
+ * (owner playtest 2026-11-21). */
+export const OPEN_AIR_SQUARE_STATIONS: readonly SquareStationKey[] = ['gate', 'board', 'guild', 'plot'];
 
 /** The film's 23 openings, in its order (`square-night.spec.ts` pins it). */
 export const SQUARE_WINDOW_SEEDS: readonly WindowSeed[] = SQUARE_BUILDINGS.flatMap(building => building.windows);

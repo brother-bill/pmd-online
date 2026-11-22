@@ -6,6 +6,7 @@ import type { WalkPickupFrame } from '../../services/walk-frame';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { dressingHasFire } from '../../config/camp-dressing.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
+import { WARES_STALL_MODEL, WARES_STALL_MODEL_DY } from '../../config/wares-stall';
 import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
 import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -346,6 +347,8 @@ export interface Camp3dPropsCounts {
     readonly signLit: boolean;
     /** Friend-plot slot signs standing now (`syncLotSigns`). */
     readonly lotSigns: number;
+    /** Sudowoodo's stand stands as its model (`PlotFacts.wares`); false with no stall, or until (and unless) the model comes. */
+    readonly wares: boolean;
     /** Yard-piece placeholders standing unlit (`MeshBasicMaterial`), which the night cannot darken: always 0. */
     readonly unlitPieces: number;
     /** The house's placeholder is held out of the scene, waiting for its model. */
@@ -526,6 +529,12 @@ export class Camp3dProps {
     private readonly houseDoor: PlotPoint | null;
     private readonly signPoint: PlotPoint | null;
     private readonly lotSignPoints = new Map<number, PlotPoint>();
+    /** Where Sudowoodo stands behind his stall (`PlotFacts.wares`): a click on the stand walks up to him. */
+    private readonly waresPoint: PlotPoint | null;
+    /** Sudowoodo's stand as it stands: its model, or null until (and unless) it comes. */
+    private waresStanding: THREE.Object3D | null = null;
+    /** The blob under the stand's model, once it stands. */
+    private waresBlob: ContactBlob | null = null;
     /** The owner's yard, without the camp's dressing: the editor's room (`editorYard`). */
     private ownerYard: RoomLayout | null = null;
     /** The camp's own pieces (the campfire), stood on the yard's grid beside the owner's. */
@@ -589,6 +598,7 @@ export class Camp3dProps {
         this.houseDoor = facts.house ? { x: facts.house.door.x, y: facts.house.door.y } : null;
         this.signPoint = facts.sign ? { x: facts.sign.x, y: facts.sign.y } : null;
         for (const fact of facts.lotSigns ?? []) this.lotSignPoints.set(fact.slot, { x: fact.x, y: fact.y });
+        this.waresPoint = facts.wares ? { x: facts.wares.x, y: facts.wares.y } : null;
         this.setYard(facts.yard);
         for (const plan of this.yardPlans()) this.buildStand(plan, false);
         this.lamps = this.standingLamps();
@@ -675,8 +685,45 @@ export class Camp3dProps {
                 () => this.lotSigns.get(fact.slot) === sign, true, post,
             );
         }
+        if (facts.wares) this.standWares(facts.wares);
         this.layBlobs();
         this.group.add(this.shadows.group);
+    }
+
+    /**
+     * Sudowoodo's stand (owner playtest 2026-11-21, `wares-stall.ts`): the
+     * operator's model, its front (+Z) to the camp's open front, its middle
+     * `WARES_STALL_MODEL_DY` px in front of where Sudowoodo stands, so he is
+     * behind the counter, and at its row's own size. Nothing stands in for
+     * it while it loads or on a miss (no box, no card): the keeper stands
+     * alone, the walk-up and the shop are the plot's either way. Its blob
+     * is laid once the model stands.
+     */
+    private standWares(at: PlotPoint): void {
+        const placeholder = new THREE.Object3D();
+        placeholder.name = 'camp-3d-wares';
+        this.group.add(placeholder);
+        const feet = this.field.toWorld(at.x, at.y + WARES_STALL_MODEL_DY);
+        void this.swapIn(WARES_STALL_MODEL, placeholder, model => {
+            model.position.set(feet.x, feet.y, feet.z);
+            model.rotation.set(0, 0, 0);
+            this.waresStanding = model;
+            const box = new THREE.Box3().setFromObject(model);
+            const size = box.getSize(new THREE.Vector3());
+            // A reload (a new video tier) stands the model again: one blob still.
+            const old = this.fixedBlobs.indexOf(this.waresBlob as ContactBlob);
+            if (old >= 0) this.fixedBlobs.splice(old, 1);
+            this.waresBlob = box.isEmpty() ? null
+                : { x: feet.x, y: feet.y + CAMP_3D.view.shadowLift, z: feet.z, w: size.x * CONTACT_WIDTH, d: Math.max(size.z, size.x * 0.3) };
+            if (this.waresBlob) this.fixedBlobs.push(this.waresBlob);
+            this.layBlobs();
+        }, undefined, true);
+    }
+
+    /** Sudowoodo's stand as it stands now (its model); null with none standing. */
+    waresObject(): THREE.Object3D | null {
+        const stand = this.waresStanding;
+        return !this.disposed && stand && inScene(stand, this.group) ? stand : null;
     }
 
     /**
@@ -1372,6 +1419,7 @@ export class Camp3dProps {
             sign: this.signMesh !== null,
             signLit: !!this.signMesh && !isUnlit(this.signMesh),
             lotSigns: this.standingLotSigns().length,
+            wares: this.waresObject() !== null,
             unlitPieces: pieces.filter(isUnlit).length,
             houseHeld: this.houseHeld(),
             pickups: this.pickups.size,
@@ -1395,7 +1443,8 @@ export class Camp3dProps {
     /**
      * What a ray from the lens hits first among the props, for the walk's
      * click (owner 2026-11-21): the house (its door), the road sign or a
-     * slot's sign (its foot), a ground pickup (where it lies) or a yard
+     * slot's sign (its foot), Sudowoodo's stand (where he stands behind it), a
+ * ground pickup (where it lies) or a yard
      * piece (by instance id, with the point hit), each in plot px. Anything
      * else standing (the camp's own campfire) is the point hit. A card is
      * hit only where its picture is drawn (`home3dOpaqueAt`, for a cut
@@ -1430,6 +1479,7 @@ export class Camp3dProps {
         for (let node: THREE.Object3D | null = hit.object; node && node !== this.group; node = node.parent) {
             if (node === this.house && this.houseDoor) return { point: this.houseDoor, piece: null };
             if ((node === this.signStanding || node === this.signMesh) && this.signPoint) return { point: this.signPoint, piece: null };
+            if (node === this.waresStanding && this.waresPoint) return { point: this.waresPoint, piece: null };
             for (const [slot, sign] of this.lotSigns) {
                 const point = this.lotSignPoints.get(slot);
                 if (node === sign.post && point) return { point, piece: null };

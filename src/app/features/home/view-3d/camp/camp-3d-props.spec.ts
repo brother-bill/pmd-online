@@ -27,6 +27,7 @@ import {
     type Camp3dModelSource,
 } from './camp-3d-props';
 import { CAMP_3D_LOT_SIGN_MODEL, camp3dPieceModelId } from '../../lib/camp-model-ids';
+import { WARES_STALL_MODEL, WARES_STALL_MODEL_DY } from '../../config/wares-stall';
 import { MODEL_REGISTRY } from '../../../../shared/config/model-registry';
 import { PmdModelLibrary, type ModelParser } from '../../../../shared/lib/three/pmd-model-library';
 import { PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
@@ -336,7 +337,7 @@ describe('Camp3dProps', () => {
     it('draws no house without art, no sign without a point, and no shadows without a yard', () => {
         const props = new Camp3dProps(facts({ yard: null, sign: null, house: { structure: 'house', sheet: 'Missing', w: 96, h: 112, door: { x: 144, y: 136 } } }),
             campTestField(), textures(), { sheets, defs });
-        expect(props.counts()).toEqual({ pieces: 0, shadows: 0, house: false, sign: false, signLit: false, lotSigns: 0, unlitPieces: 0, houseHeld: false, pickups: 0, models: 0, modelMeshes: 0, fires: 0 });
+        expect(props.counts()).toEqual({ pieces: 0, shadows: 0, house: false, sign: false, signLit: false, lotSigns: 0, wares: false, unlitPieces: 0, houseHeld: false, pickups: 0, models: 0, modelMeshes: 0, fires: 0 });
         props.dispose();
     });
 
@@ -1667,6 +1668,63 @@ describe('Camp3dProps — the room\'s heights and seats in the yard (owner playt
         const props = new Camp3dProps(facts({ yard: TABLE_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, models });
         await props.settled();
         expect(at(props, candle.instanceId).position.y).toBeCloseTo(flatHeight + 0.85 * HOME_3D.cellWorld, 6);
+        props.dispose();
+    });
+});
+
+describe("Sudowoodo's stand (owner playtest 2026-11-21)", () => {
+    const WARES = { x: 220, y: 230 };
+
+    it("stands the operator's model in front of where he stands, its front to the camp's open front, with a blob", async () => {
+        const field = campTestField();
+        const models = modelSource({ [WARES_STALL_MODEL]: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: null, house: null, sign: null, wares: WARES }), field, textures(), { sheets, gardenDay: DAY, defs, models });
+        await props.settled();
+        expect(models.asked).toEqual([WARES_STALL_MODEL]);
+        const stand = props.waresObject()!;
+        expect(stand.parent).toBe(props.group);
+        expect(stand.userData['model']).toBe(WARES_STALL_MODEL);
+        const feet = field.toWorld(WARES.x, WARES.y + WARES_STALL_MODEL_DY);
+        expect(stand.position.toArray()).toEqual([feet.x, feet.y, feet.z]);
+        expect(stand.rotation.y).toBe(0);
+        // In front of the keeper (nearer the lens, +Z), so he stands behind its counter.
+        expect(stand.position.z).toBeGreaterThan(field.toWorld(WARES.x, WARES.y).z);
+        expect(props.blobs().some(blob => Math.abs(blob.x - feet.x) < 1e-6 && Math.abs(blob.z - feet.z) < 1e-6)).toBe(true);
+        // It never turns to the view as a card does.
+        props.faceView(0.7);
+        expect(stand.rotation.y).toBe(0);
+        expect(props.counts()).toMatchObject({ wares: true, models: 1 });
+        props.dispose();
+    });
+
+    it('draws nothing in its place while the model is missing: no box, no card', async () => {
+        const models = modelSource();
+        const props = new Camp3dProps(facts({ yard: null, house: null, sign: null, wares: WARES }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        await props.settled();
+        expect(models.asked).toEqual([WARES_STALL_MODEL]);
+        expect(props.waresObject()).toBeNull();
+        expect(props.cardMeshes()).toEqual([]);
+        expect(props.counts()).toMatchObject({ wares: false, models: 0, pieces: 0 });
+        props.dispose();
+    });
+
+    it('asks for no stand on a camp with no stall (a visit, a lot view)', async () => {
+        const models = modelSource({ [WARES_STALL_MODEL]: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: null, house: null, sign: null }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        await props.settled();
+        expect(models.asked).toEqual([]);
+        expect(props.waresObject()).toBeNull();
+        props.dispose();
+    });
+
+    it("a click on the stand walks up to Sudowoodo's point", async () => {
+        const models = modelSource({ [WARES_STALL_MODEL]: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: null, house: null, sign: null, wares: WARES }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        await props.settled();
+        props.group.updateMatrixWorld(true);
+        const centre = new THREE.Box3().setFromObject(props.waresObject()!).getCenter(new THREE.Vector3());
+        const ray = new THREE.Raycaster(centre.clone().add(new THREE.Vector3(0, 0, 6)), new THREE.Vector3(0, 0, -1));
+        expect(props.walkHit(ray)).toEqual({ point: WARES, piece: null });
         props.dispose();
     });
 });
