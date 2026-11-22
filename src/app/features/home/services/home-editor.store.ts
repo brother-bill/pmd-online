@@ -298,6 +298,8 @@ export class HomeEditorStore {
 
     /** Is the piece in hand one lifted off the floor (a move), not a palette take? */
     readonly lifting = computed(() => this._lifted() !== null);
+    /** The placed piece in hand when it was lifted, its own state and all (a bed's flower), or null: what the 3D ghost is drawn as. */
+    readonly liftedItem = computed<PlacedItem | null>(() => this._lifted()?.item ?? null);
     readonly heldFurnitureId = this._held.asReadonly();
     readonly heldDef = computed(() => {
         const id = this._held();

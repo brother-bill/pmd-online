@@ -137,6 +137,13 @@ interface ModelVisual {
     copies: THREE.Material[] | null;
     /** Counts the asks: only the latest one's answer stands (`reloadModels`). */
     ask: number;
+    /**
+     * The slot's first ask has not answered yet: its piece's picture is
+     * held hidden meanwhile, so a piece put down, moved or turned never
+     * shows its 2D picture before its model stands (owner playtest
+     * 2026-11-21). A miss stands the picture back.
+     */
+    held: boolean;
 }
 
 /**
@@ -687,8 +694,10 @@ export class Home3dRoom {
      * Stand exactly these models (owner 2026-11-04: furniture as real 3D
      * models where they exist). A spot already standing is kept; a spot
      * gone is taken down (its file is the library's, never freed here); a
-     * new one is asked for, and its piece's picture is hidden once the
-     * model is in (the mesh stays, hidden, for the pick). Call it after
+     * new one is asked for, its piece's picture held hidden until the
+     * answer (the mesh stays, hidden, for the pick), so a piece put down,
+     * moved or turned never shows its 2D picture before its model (owner
+     * playtest 2026-11-21); only a miss stands the picture. Call it after
      * `sync`, with the same room's spots.
      *
      * The model is the piece from then on: highlighted it is outlined, and
@@ -712,8 +721,9 @@ export class Home3dRoom {
         }
         for (const [key, spot] of wanted) {
             if (this.models.has(key)) continue;
-            const visual: ModelVisual = { spot, holder: null, model: null, copies: null, ask: 0 };
+            const visual: ModelVisual = { spot, holder: null, model: null, copies: null, ask: 0, held: true };
             this.models.set(key, visual);
+            this.showModel(spot.instanceId);
             void this.askModel(key, visual, source);
         }
         this.seatSurfaceModels();
@@ -767,9 +777,17 @@ export class Home3dRoom {
     private askModel(key: string, visual: ModelVisual, source: Home3dModelSource): Promise<void> {
         const ask = ++visual.ask;
         const { spot } = visual;
+        const answered = () => {
+            if (this.disposed || this.models.get(key) !== visual || !visual.held) return;
+            visual.held = false;
+            this.showModel(spot.instanceId);
+        };
         return source.load(spot.modelId).then(
             model => {
-                if (!model || this.disposed || this.models.get(key) !== visual || visual.ask !== ask) return;
+                if (!model || this.disposed || this.models.get(key) !== visual || visual.ask !== ask) {
+                    if (visual.ask === ask) answered();
+                    return;
+                }
                 // The same file again (an untiered row) changes nothing.
                 const file: unknown = model.userData[MODEL_FILE];
                 if (visual.model && file !== undefined && visual.model.userData[MODEL_FILE] === file) return;
@@ -782,11 +800,12 @@ export class Home3dRoom {
                 freeCopies(visual);
                 visual.holder = holder;
                 visual.model = model;
+                visual.held = false;
                 this.group.add(holder);
                 this.showModel(spot.instanceId);
                 this.seatSurfaceModels();
             },
-            () => undefined,
+            answered,
         );
     }
 
@@ -817,6 +836,31 @@ export class Home3dRoom {
     /** The garden's marks standing now (soil, damp, radiant), for a spec and the probe. */
     gardenMarks(): { readonly soil: number; readonly damp: number; readonly radiant: number } {
         return { soil: this.garden.soilCount(), damp: this.garden.markCount(), radiant: this.garden.ringCount() };
+    }
+
+    /**
+     * Stand a library clone as the editor's ghost of `spot`, exactly as this
+     * room stands the placed piece (`askModel`): a bed dressed for its look
+     * with the room's tinted petals, any other piece fitted to its
+     * footprint. The cursor dresses the holder in its own see-through copies
+     * (`Home3dCursor`); the room keeps nothing of it.
+     */
+    standGhostModel(model: THREE.Object3D, spot: Home3dModelSpot): THREE.Group {
+        const holder = spot.flower ? home3dStandFlower(model, spot, spot.flower, this.petalsMaterial) : home3dStandModel(model, spot);
+        this.placeGhostModel(holder, spot);
+        return holder;
+    }
+
+    /** Move the ghost's holder onto `spot`: on the floor, or a piece on a table onto its host model's top (`seatSurfaceModels`' seat). */
+    placeGhostModel(holder: THREE.Object3D, spot: Home3dModelSpot): void {
+        if (spot.on === undefined) {
+            holder.position.set(spot.x, 0, spot.z);
+            return;
+        }
+        let under: THREE.Group | null = null;
+        for (const visual of this.models.values()) if (visual.spot.instanceId === spot.on && visual.holder) under = visual.holder;
+        const seat = home3dSeat(spot, under);
+        holder.position.set(seat.x, seat.y, seat.z);
     }
 
     /** The instance ids drawn as a model now, in placement order: for a spec and the probe. */
@@ -1240,7 +1284,10 @@ export class Home3dRoom {
     private showModel(instanceId: string): void {
         let modelled = false;
         for (const visual of this.models.values()) {
-            if (visual.spot.instanceId !== instanceId || !visual.holder) continue;
+            if (visual.spot.instanceId !== instanceId) continue;
+            // A slot still asking holds the picture back, as a standing model does.
+            modelled ||= visual.held;
+            if (!visual.holder) continue;
             modelled = true;
             visual.holder.visible = true;
             this.fadeModel(visual, this.seeThrough.has(instanceId));

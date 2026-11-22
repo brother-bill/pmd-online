@@ -21,6 +21,14 @@ export interface Home3dEditorReads {
     /** The store's verdict on the piece in hand here; null with empty hands. */
     readonly validity: () => { readonly ok: boolean } | null;
     readonly itemUnderCursor: () => PlacedItem | undefined;
+    /**
+     * The placed piece in hand when it was LIFTED (a move), or null for a
+     * take from the bag: the ghost keeps its own state (a bed's flower and
+     * stage), so it is drawn as the piece that was lifted. Absent: none.
+     */
+    readonly liftedItem?: () => PlacedItem | null;
+    /** The held piece's heading in whole degrees (doc 73), or null: the ghost turns by it. Absent: its quarter-turn. */
+    readonly heldHeading?: () => number | null;
 }
 
 /** The piece the name chip names, and the top of it as drawn, world units. */
@@ -66,14 +74,32 @@ export function home3dEditorCursorState(editor: Home3dEditorReads, sheets: Home3
         rect: home3dCursorRect(room, cell, size.w, size.h),
         cells: { x: cell.x, y: cell.y, w: size.w, h: size.h },
         valid: editor.validity()?.ok !== false,
-        ghost: piece ? { piece, art: home3dFurnitureArt(piece.sheet, piece.animated, sheets) } : null,
+        ghost: piece ? { piece, art: home3dFurnitureArt(piece.sheet, piece.animated, sheets), item: candidate } : null,
     };
 }
 
-/** The piece in hand as the room would hold it at the cursor: the ghost's placement. */
+/**
+ * The piece in hand as the room would hold it at the cursor: the ghost's
+ * placement, at the hand's turn and heading, carrying a lifted piece's own
+ * state (`liftedItem`) as the store's moved candidate does.
+ */
 function ghostItem(editor: Home3dEditorReads, def: FurnitureDef): PlacedItem {
     const cell = editor.cursor();
-    return { instanceId: 'home-3d-ghost', furnitureId: def.id, x: cell.x, y: cell.y, rot: editor.rot() as PlacedItem['rot'], layer: def.layer };
+    const rot = editor.rot() as PlacedItem['rot'];
+    const lifted = editor.liftedItem?.() ?? null;
+    const own: Partial<PlacedItem> = lifted?.furnitureId === def.id ? { ...lifted } : {};
+    delete own.heading;
+    const heading = editor.heldHeading?.() ?? null;
+    return {
+        ...own,
+        instanceId: 'home-3d-ghost',
+        furnitureId: def.id,
+        x: cell.x,
+        y: cell.y,
+        rot,
+        layer: def.layer,
+        ...(heading !== null && heading !== rot * 90 ? { heading } : {}),
+    };
 }
 
 /**

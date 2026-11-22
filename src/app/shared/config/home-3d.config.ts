@@ -53,7 +53,10 @@ export const HOME_3D = {
      * The cursor (WCAG 2.4.11, 1.4.11): a floor outline 2 CSS px wide in
      * white, inside a 2 px black band, so it holds against a light floor
      * and a dark one alike — and a refused cell crosses it out, so the
-     * verdict is never colour alone. `ghostOpacity` is the held piece's card.
+     * verdict is never colour alone. `ghostOpacity` is the held piece's
+     * see-through (its model, or its card where the view has no model), and
+     * `ghostBlocked` the multiply it wears where it is refused: a cue beside
+     * the stripes and the cross, never the only one.
      *
      * With a piece in hand the outline is FILLED, as the 2D editor's is
      * (`plot.scene.ts`, the same two colours): solid green where it fits, red
@@ -67,6 +70,7 @@ export const HOME_3D = {
         linePx: 2,
         lift: 0.01,
         ghostOpacity: 0.6,
+        ghostBlocked: 0xff8a80,
         fill: {
             fits: { colour: 0x8fe08f, opacity: 0.3 },
             blocked: { colour: 0xff9a8f, opacity: 0.5 },

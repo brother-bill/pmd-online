@@ -36,11 +36,13 @@ import { home3dHoldToTop, home3dSeat, home3dStandModel, type Home3dModelSpot } f
 import { furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
 import {
     HOME_3D_WORLD_PER_PX,
+    home3dPiece,
     home3dPieces,
     type Home3dCard,
     type Home3dDefLookup,
     type Home3dPiece,
 } from '../home/home-3d-layout';
+import type { Home3dGhostModel } from '../home/home-3d-cursor';
 import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../home/home-3d-room';
 import { Home3dStrips } from '../home/home-3d-strip';
 import { CampFire } from './camp-3d-fire';
@@ -991,6 +993,55 @@ export class Camp3dProps {
         this.fadedPieces.clear();
         for (const id of faded) this.fadedPieces.add(id);
         for (const id of changed) this.showPiece(id);
+    }
+
+    /**
+     * The editor's piece in hand as its model, CAMP world space (owner
+     * playtest 2026-11-21: a lifted piece must never switch to its 2D
+     * picture): the slot this yard would stand the placement on
+     * (`yardModelSlot`), stood by `camp3dStandYardModel` and dressed as a
+     * bed is (`dressFlowerModel`), a piece on a table seated on its host's
+     * model. Null for a piece the camp draws as its picture (a decal, a row
+     * with no yard model) or with no library. The editor moves it into its
+     * cursor's yard space (`Camp3dEditor`).
+     */
+    ghostModel(item: PlacedItem): Home3dGhostModel | null {
+        const models = this.options.models;
+        const yard = this.yardLayout;
+        if (this.disposed || !models || !yard) return null;
+        const defs = this.options.defs ?? getFurnitureDef;
+        const flower = flowerLook(item, this.gardenDay);
+        const piece = home3dPiece(yard, item, defs);
+        if (!piece || piece.kind === 'wall') return null;
+        const slot = yardModelSlot(yard, item, flower, defs, this.yardOrigin, this.field, piece.h);
+        if (!slot) return null;
+        const spot = slot.spot;
+        const key = JSON.stringify([
+            slot.id, slot.heading, slot.cells, slot.fitted ?? false,
+            spot ? [spot.w, spot.d, spot.maxH, spot.topH ?? null, spot.on !== undefined] : null,
+            flower ? [flower.stage, flower.tint] : null,
+        ]);
+        const anchor = (at: { readonly x: number; readonly y: number; readonly z: number }) => new THREE.Vector3(at.x, at.y, at.z);
+        const place = (standing: THREE.Object3D) => {
+            // Where it stood off its slot when stood (a held top shrinks about its middle), kept as it moves.
+            const offset = standing.userData['ghostOffset'] as THREE.Vector3 | undefined;
+            standing.position.copy(anchor(slot)).add(offset ?? new THREE.Vector3());
+            const on = spot?.on;
+            if (!spot || on === undefined) return;
+            const host = this.stands.get(on)?.model ?? null;
+            const seat = home3dSeat(spot, host && this.models.has(host) ? host : null, slot.y);
+            standing.position.set(seat.x, seat.y, seat.z);
+        };
+        const stand = async (): Promise<THREE.Object3D | null> => {
+            const placeholder = new THREE.Object3D();
+            const loaded = await models.load(slot.id, placeholder);
+            if (loaded === placeholder || this.disposed) return null;
+            const standing = camp3dStandYardModel(loaded, slot);
+            standing.userData['ghostOffset'] = standing.position.clone().sub(anchor(slot));
+            if (flower) dressFlowerModel(standing, flower, flowerSpeciesOf(item.furnitureId), slot.cells, this.petalsMaterial);
+            return standing;
+        };
+        return { key, stand, place };
     }
 
     /** The highlighted piece and the see-through ones, as drawn now: for a spec and the probe. */

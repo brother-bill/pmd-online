@@ -23,7 +23,7 @@ import { resolveRoomEffects } from '../../lib/room-effects';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { home3dActorInsideWalls, home3dActors, type Home3dActor, type Home3dActorReach } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
-import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import type { Cell, PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
@@ -41,7 +41,7 @@ import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/
 import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
 import type { Home3dArt } from './home-3d-art';
-import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
+import { Home3dCursor, type Home3dCursorState, type Home3dGhostKind, type Home3dGhostModel } from './home-3d-cursor';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
 import { home3dOutlineTarget } from './home-3d-editor-surface';
 import { EmoteParticles } from './home-3d-emote-particles';
@@ -49,7 +49,7 @@ import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampSta
 import { HOME_3D_WORLD_PER_PX, home3dFreePoint, home3dPieces, home3dPiecesOn, home3dShell, type Home3dShell } from './home-3d-layout';
 import type { Home3dHouseLook } from './home-3d-house';
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from './home-3d-pick';
-import { home3dModelSpots } from './home-3d-models';
+import { home3dModelShapeKey, home3dModelSpot, home3dModelSpots } from './home-3d-models';
 import { Home3dRoom, type Home3dModelSource, type Home3dRoomArt, type Home3dRoomCounts } from './home-3d-room';
 import { Home3dOccluders } from './home-3d-see-through';
 
@@ -672,13 +672,16 @@ export class Home3dScene {
         readonly instanceIds: readonly string[];
         readonly cursorCrossed: boolean;
         readonly ghost: boolean;
+        /** What the piece in hand is drawn as: its model wherever the room stands one, else its picture. */
+        readonly ghostKind: Home3dGhostKind;
         readonly highlighted: string | null;
         readonly seeThrough: readonly string[];
     } {
         return {
             instanceIds: this.room.instanceIds(),
             cursorCrossed: this.cursor.crossed,
-            ghost: this.cursor.ghostMesh !== null,
+            ghost: this.cursor.ghostObject !== null,
+            ghostKind: this.cursor.ghostKind,
             highlighted: this.room.highlightedPiece(),
             seeThrough: this.room.seenThrough(),
         };
@@ -763,7 +766,8 @@ export class Home3dScene {
             void room.reloadModels(this.modelSource).then(() => {
                 // Only the room still standing says what is in use: a room
                 // rebuilt meanwhile asked at the new tier already.
-                if (!this.disposed && this.room === room) models.releaseUnused(room.modelObjects());
+                // The piece in hand's model is in use too.
+                if (!this.disposed && this.room === room) models.releaseUnused([...room.modelObjects(), ...this.cursor.ghostModelObjects()]);
             });
         }
     }
@@ -1004,6 +1008,26 @@ export class Home3dScene {
         this.ambience = null;
     }
 
+    /**
+     * The piece in hand's model (owner playtest 2026-11-21: it must never
+     * switch to its 2D picture as it is lifted, moved or turned): the spot
+     * the room would stand it on at the cursor (`home3dModelSpot`, the
+     * garden's day and all), stood and seated by the room's own rules. Null
+     * where the room draws the piece as its picture: no slot, no library,
+     * or a yard piece other than a flower bed (`Home3dRoom.syncModels`).
+     */
+    private ghostModel(item: PlacedItem): Home3dGhostModel | null {
+        if (!this.models) return null;
+        const room = this.room;
+        const spot = home3dModelSpot(this.layout, item, undefined, this.gardenDay);
+        if (!spot || (room.shell.outdoors && !spot.flower)) return null;
+        return {
+            key: home3dModelShapeKey(spot),
+            stand: () => this.modelSource.load(spot.modelId).then(model => (model ? room.standGhostModel(model, spot) : null)),
+            place: holder => room.placeGhostModel(holder, spot),
+        };
+    }
+
     /** The pieces standing on the cursor's cells, and the one it snapped to. */
     private subjectsOf(state: Home3dCursorState | null): ReadonlySet<string> {
         if (!state?.cells) return state?.target ? new Set([state.target]) : NONE;
@@ -1018,14 +1042,14 @@ export class Home3dScene {
         if (!state) return;
         const standing = this.room.standingPieces();
         const target = state.target ? standing.get(state.target) : undefined;
-        this.occluders.find(this.camera, state.rect, this.room.shell.wallZ, standing, this.subjects, [this.cursor.ghostMesh, target], this.occluding);
+        this.occluders.find(this.camera, state.rect, this.room.shell.wallZ, standing, this.subjects, [this.cursor.ghostObject, target], this.occluding);
         this.room.setSeeThrough(this.occluding);
         // The yard's house, model or facade, goes see-through by the same sight lines.
         this.room.setHouseSeeThrough(house => this.occluders.hides(house));
     }
 
     private buildCursor(layout: RoomLayout): Home3dCursor {
-        const cursor = new Home3dCursor(layout, { load: art => this.loadArt(art) });
+        const cursor = new Home3dCursor(layout, { load: art => this.loadArt(art) }, item => this.ghostModel(item));
         this.stage.scene.add(cursor.group);
         return cursor;
     }

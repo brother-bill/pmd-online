@@ -40,7 +40,9 @@ function reads(over: Partial<{
     rot: number;
     validity: { ok: boolean } | null;
     itemUnderCursor: PlacedItem | undefined;
-}> = {}): { readonly [K in keyof Home3dEditorReads]: Mock<Home3dEditorReads[K]> } {
+    liftedItem: PlacedItem | null;
+    heldHeading: number | null;
+}> = {}): { readonly [K in keyof Home3dEditorReads]-?: Mock<NonNullable<Home3dEditorReads[K]>> } {
     const values = {
         room: ROOM as RoomLayout | undefined,
         cursor: { x: 0, y: 0 } as Cell,
@@ -48,6 +50,8 @@ function reads(over: Partial<{
         rot: 0,
         validity: null as { ok: boolean } | null,
         itemUnderCursor: undefined as PlacedItem | undefined,
+        liftedItem: null as PlacedItem | null,
+        heldHeading: null as number | null,
         ...over,
     };
     return {
@@ -57,6 +61,8 @@ function reads(over: Partial<{
         rot: vi.fn(() => values.rot),
         validity: vi.fn(() => values.validity),
         itemUnderCursor: vi.fn(() => values.itemUnderCursor),
+        liftedItem: vi.fn(() => values.liftedItem),
+        heldHeading: vi.fn(() => values.heldHeading),
     };
 }
 
@@ -95,9 +101,27 @@ describe('home3dEditorCursorState', () => {
             rect: home3dCursorRect(ROOM, cell, 1, 2),
             cells: { ...cell, w: 1, h: 2 },
             valid: false,
-            ghost: { piece, art: home3dFurnitureArt(piece.sheet, piece.animated, sheets) },
+            ghost: { piece, art: home3dFurnitureArt(piece.sheet, piece.animated, sheets), item: candidate },
         });
         expect(state?.target).toBeUndefined();
+    });
+
+    it('hands the ghost the placement it would be written as: a lifted piece keeps its own state, at the hand\'s turn', () => {
+        const lifted: PlacedItem = { ...placedTable, instanceId: 'table-9', heading: 30 };
+        const withState = { ...lifted, planted: '2026-11-20' } as PlacedItem;
+        const state = home3dEditorCursorState(reads({ cursor: { x: 4, y: 3 }, heldDef: TABLE, rot: 1, liftedItem: withState }), NO_SHEETS);
+        expect(state?.ghost?.item).toEqual({ ...withState, heading: undefined, instanceId: 'home-3d-ghost', x: 4, y: 3, rot: 1 });
+        expect(state?.ghost?.item).not.toHaveProperty('heading');
+        // A take from the bag carries nothing of a lifted piece of another row.
+        const other = home3dEditorCursorState(reads({ heldDef: TABLE, liftedItem: { ...withState, furnitureId: 'not-the-table' } }), NO_SHEETS);
+        expect(other?.ghost?.item).not.toHaveProperty('planted');
+    });
+
+    it('turns the ghost by a free heading off the quarter-turn, and writes none on it (doc 73)', () => {
+        const free = home3dEditorCursorState(reads({ heldDef: TABLE, rot: 1, heldHeading: 120 }), NO_SHEETS);
+        expect(free?.ghost?.item?.heading).toBe(120);
+        const quarter = home3dEditorCursorState(reads({ heldDef: TABLE, rot: 1, heldHeading: 90 }), NO_SHEETS);
+        expect(quarter?.ghost?.item).not.toHaveProperty('heading');
     });
 
     it('reads no verdict as a fit', () => {

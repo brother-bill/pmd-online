@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 
 import type { PlotPoint } from '../../services/camp-3d-walk.service';
-import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import type { Cell, PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
 import type { StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
-import { Home3dCursor, type Home3dCursorState } from '../home/home-3d-cursor';
+import { Home3dCursor, type Home3dCursorState, type Home3dGhostKind, type Home3dGhostModel } from '../home/home-3d-cursor';
 import { home3dFreePoint, home3dPiecesOn, home3dShell, type Home3dDefLookup } from '../home/home-3d-layout';
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from '../home/home-3d-pick';
 import type { Home3dTextureSource } from '../home/home-3d-room';
@@ -40,6 +40,8 @@ export interface Camp3dEditorDrawn {
     readonly cursor: boolean;
     readonly cursorCrossed: boolean;
     readonly ghost: boolean;
+    /** What the piece in hand is drawn as: its model wherever the camp stands one, else its picture. */
+    readonly ghostKind: Home3dGhostKind;
     /** The highlighted piece, if the props draw it. */
     readonly highlighted: string | null;
     /** The yard pieces drawn see-through, by instance id. */
@@ -154,7 +156,7 @@ export class Camp3dEditor {
                 this.state = null;
                 return;
             }
-            this.cursor = new Home3dCursor(yard, this.host.textures);
+            this.cursor = new Home3dCursor(yard, this.host.textures, item => this.ghostModel(item));
             this.host.scene.add(this.cursor.group);
         }
         this.cursor?.set(state);
@@ -277,7 +279,8 @@ export class Camp3dEditor {
         return {
             cursor: this.state !== null,
             cursorCrossed: this.cursor?.crossed ?? false,
-            ghost: this.cursor?.ghostMesh != null,
+            ghost: this.cursor?.ghostObject != null,
+            ghostKind: this.cursor?.ghostKind ?? null,
             highlighted: looks.lit !== null && standing.has(looks.lit) ? looks.lit : null,
             seeThrough: looks.faded,
             scenerySeeThrough: this.host.scenery.seenThrough(),
@@ -294,6 +297,24 @@ export class Camp3dEditor {
         this.standing.clear();
         this.unitBox.dispose();
         this.proxyMaterial.dispose();
+    }
+
+    /**
+     * The piece in hand as the camp stands it (`Camp3dProps.ghostModel`),
+     * moved from camp world space into the cursor's yard space: the same
+     * model the placed piece stands as, never its picture.
+     */
+    private ghostModel(item: PlacedItem): Home3dGhostModel | null {
+        const model = this.host.props.ghostModel(item);
+        if (!model) return null;
+        return {
+            key: model.key,
+            stand: model.stand,
+            place: standing => {
+                model.place(standing);
+                standing.position.sub(this.yardOffset());
+            },
+        };
     }
 
     /** The looks on the props: the highlight, and this frame's see-through. */
@@ -317,7 +338,9 @@ export class Camp3dEditor {
         const standing = this.pieceProxies();
         this.addSceneryProxies(standing);
         const target = state.target ? standing.get(state.target) : undefined;
-        const ghost = cursor.ghostMesh ? this.proxyOf(cursor.ghostMesh) : null;
+        const picture = cursor.ghostMesh;
+        const model = cursor.ghostKind === 'model' ? cursor.ghostObject : null;
+        const ghost = picture ? this.proxyOf(picture) : model ? this.boundsProxy(model) : null;
         this.occluders.find(camera, state.rect, home3dShell(yard).wallZ, standing, this.subjects, [ghost, target], this.occluding);
         this.faded.clear();
         this.sceneryFaded.clear();
