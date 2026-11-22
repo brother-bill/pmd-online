@@ -93,7 +93,7 @@ export class ParcelsCounterState {
         <h3 class="section">{{ t('story.market.parcels.compose') }}</h3>
         <ul class="rows">
             @for (row of vaultPicks(); track row.key) {
-            <li class="row" [class.selected]="parcelRowKey() === row.key">
+            <li class="row">
                 <span class="good" appAutoScrollLine>{{ pickLabel(row) }}</span>
                 <button
                     type="button"

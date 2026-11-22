@@ -595,6 +595,8 @@ describe('Trade Post DOM, tab by tab (golden)', () => {
         return clone.innerHTML
             // pmd-tabs-12-tab-market, pmd-cursor-rail-3, pmd-scroll-region-50…
             .replace(/\b(pmd(?:-[a-z]+)+)-\d+(?=[-"\s])/g, '$1-N')
+            // ngx-ui's stepper numbers its spinbutton and its note.
+            .replace(/\blib-game-stepper-\d+/g, 'lib-game-stepper-N')
             // The item shelf's pane label (mintId) and Angular Aria's grid ids
             // (the Market's tiles) differ from run to run.
             .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'UUID')
@@ -607,7 +609,7 @@ describe('Trade Post DOM, tab by tab (golden)', () => {
     async function face(
         market: ReturnType<typeof marketStub>,
         key: string,
-        arrange?: (element: HTMLElement) => void,
+        arrange?: (element: HTMLElement, settle: () => Promise<void>) => void | Promise<void>,
     ): Promise<string> {
         vi.spyOn(Date.prototype, 'toLocaleDateString').mockImplementation(function (this: Date) {
             return this.toISOString().slice(0, 10);
@@ -619,7 +621,7 @@ describe('Trade Post DOM, tab by tab (golden)', () => {
             await flush(fixture);
         }
         if (arrange) {
-            arrange(element);
+            await arrange(element, () => flush(fixture));
             await flush(fixture);
         }
         return normalize(element);
@@ -631,6 +633,15 @@ describe('Trade Post DOM, tab by tab (golden)', () => {
             .find(button => button.textContent?.includes(enText('story.market.list.pick')))!
             .click();
 
+    /** Your stall's List something new, and the first good's form open. */
+    const listFirst = async (element: HTMLElement, settle: () => Promise<void>) => {
+        [...element.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')]
+            .find(button => button.textContent?.trim() === enText('story.market.stall.mode.new'))!
+            .click();
+        await settle();
+        element.querySelector<HTMLButtonElement>('.grid [role="gridcell"] button')!.click();
+    };
+
     afterEach(() => vi.restoreAllMocks());
 
     it('renders every tab as the golden recorded it', async () => {
@@ -639,7 +650,7 @@ describe('Trade Post DOM, tab by tab (golden)', () => {
             'vault (guest, offline)': await face(marketStub(), 'vault'),
             market: await face(richMarket(), 'market'),
             stall: await face(richMarket(), 'stall'),
-            'stall (a pick chosen)': await face(richMarket(), 'stall', pickFirst),
+            'stall (a good to list)': await face(richMarket(), 'stall', listFirst),
             vault: await face(richMarket(), 'vault'),
             'vault (frozen, offline)': await face(
                 richMarket({
