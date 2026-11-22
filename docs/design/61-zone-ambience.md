@@ -356,6 +356,36 @@ bubbles and the caustics (drawn only over a sidecar's water) are unchanged.
 
 A light sits on painted glow: the brightest pixel within 8 px of it is in its
 painting's brightest 3%.
+
+### The water Friend Areas at night (2026-11-22)
+
+The seven pond, lake, river and marsh Friend Areas each carry a mood, lamps
+and, where the painting has glows, lights. `zone-night-real-zones.spec.ts`
+holds every one against its SHA-checked painting and its map's collision.
+
+| Area | Mood | Water | Night light |
+|---|---|---|---|
+| Turtleshell Pond | temperate | unchanged (4 regions) | 3 `Garden_Lantern_Post`: the west bridge head, both sides of the sign |
+| Waterfall Lake | forest | unchanged (8) | 2 `Lantern_Stone`, one on each ledge beside the falls |
+| Rub-a-Dub River | temperate | unchanged (8) | 2 `Garden_Lantern_Post` on the south bank |
+| Peanut Swamp | temperate | unchanged (7) | 7 cattail-tip lights (`pulse`), 2 `Lantern_Stone` on the meadow |
+| Tadpole Pond | forest | new, 8 still regions | 2 `Garden_Lantern_Post` flanking the path in |
+| Mystic Lake | underwater | new, 8 still regions | 20 glowing-orb lights (`pulse`), 2 `Crystal_Glow_Shroom` on the coral at the gate |
+| Poison Swamp | eerie | new, 5 still pools | 5 faint pool glows (`pulse`), 4 `Crystal_Glow_Shroom` |
+
+- Moods are authored, not left to the tags. Peanut Swamp is a bright meadow
+  marsh, so it is temperate rather than its swamp tag's eerie. Mystic Lake's
+  floor is the lake bed the walker crosses, so it is underwater.
+- The three new sidecars were traced with `proposeWater` (`fitPx` with an
+  equal erosion, enclosed specks under 80 px read as water, the lake split by
+  `region` rects overlapping by 4 px), so they are conservative: about 72%
+  (Tadpole), 73% (Mystic) and 92% (Poison) of the window's painted water, and
+  no land beyond Tadpole's smallest lily specks (under 0.4%).
+- Every lamp's base is off the water and at least 24 px from every station,
+  and its art, footprint and lit point stay 8 px clear of every exit. With the
+  footprints `ZoneLamps` stands up, the reach flood loses only the cells the
+  footprints cover, for every roster body.
+
 ### Lava surfaces (`LavaRenderer`, 2026-11-22)
 
 `DistrictAmbience` registers a `LavaRenderer` when the sidecar has `lava`, on the
@@ -675,6 +705,16 @@ It adds no runtime water/biome budget or gameplay RNG stream.
    with an issue. Touching holes/pinched boundaries need manual tracing. Split
    complex reaches or reduce detail deliberately; never export unresolved
    issues as a claim that every selected component was included.
+   `fitPx` (2026-11-22) is the two-sided cut for a curved shore, which keeps
+   most of its staircase corners under `simplifyPx`: Douglas-Peucker on every
+   ring, kept only when every pixel centre the fitted region covers is selected
+   water in the UN-eroded window. Pair it with an erosion at least as large
+   (`erode: 3, fitPx: 3`), which leaves the margin the fit cuts into. A fit
+   that leaves the water or changes topology falls back to `simplifyPx`. Mind
+   the visit's eight textures too: each water region bakes its own atlas, so
+   a sidecar ships eight regions at most, each under ~250 px wide (16 frames
+   must fit `maxAtlasDimension`). Split a big lake with the mask's `region`
+   rect, and overlap neighboring rects by the erosion so no seam is left still.
 5. Proposals default to `kind: "still"`. Classify flowing reaches with a nonzero
    direction vector and native-pixel speed; classify falls with explicit height
    and a hand-authored foot-band polygon. Keep the foot band inside the reach
