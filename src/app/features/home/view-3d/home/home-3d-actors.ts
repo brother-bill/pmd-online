@@ -69,3 +69,14 @@ export function home3dActorInsideWalls(
     if (low > high) return (low + high) / 2;
     return Math.min(high, Math.max(low, x));
 }
+
+/** One drawn actor for a probe: its id, where its feet are drawn, and its body's reach (`PmdBillboard.reach`). */
+export interface Home3dActorReach {
+    readonly id: string;
+    readonly x: number;
+    readonly z: number;
+    readonly left: number;
+    readonly right: number;
+    readonly depthZ: number;
+    readonly upright: boolean;
+}

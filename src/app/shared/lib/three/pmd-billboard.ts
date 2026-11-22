@@ -301,21 +301,20 @@ export class PmdBillboard {
     }
 
     /**
-     * The point the card's depth stands on, world space: the feet nudged
-     * `depthNudge` towards the camera. With upright depth (`BillboardView.upright`)
-     * no part of the card sorts behind the upright plane through it.
+     * For a probe (owner 2026-11-21): the drawn body's reach either side
+     * (`drawnHalfWidths`), the z its depth stands on (the feet nudged
+     * `depthNudge` towards the camera; with upright depth no part of the card
+     * sorts behind the upright plane there) and whether it sorts upright.
      */
-    depthPoint(camera: THREE.Camera, out: THREE.Vector3): THREE.Vector3 {
+    reach(camera: THREE.PerspectiveCamera): { readonly left: number; readonly right: number; readonly depthZ: number; readonly upright: boolean } {
         const anchor = this.uniforms.uAnchor.value;
-        const toCamera = out.copy(camera.position).sub(anchor);
-        const length = toCamera.length();
-        if (length === 0) return out.copy(anchor);
-        return toCamera.multiplyScalar(this.uniforms.uDepthNudge.value / length).add(anchor);
-    }
-
-    /** Does this card sort upright (`BillboardView.upright`) in its last `update`? */
-    get uprightDepth(): boolean {
-        return this.uniforms.uUpright.value.w > 0.5;
+        const toCamera = this.scratch.copy(camera.position).sub(anchor);
+        const length = toCamera.length() || 1;
+        return {
+            ...this.drawnHalfWidths(camera),
+            depthZ: anchor.z + (toCamera.z * this.uniforms.uDepthNudge.value) / length,
+            upright: this.uniforms.uUpright.value.w > 0,
+        };
     }
 
     /** One screen pixel at the feet's depth, world units. */

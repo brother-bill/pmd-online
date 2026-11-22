@@ -64,14 +64,12 @@ void main() {
     vec2 cardOffset = (p - px) * cardWorldPerPx;
     vec3 cardPoint = uAnchor + cardRight * cardOffset.x + cardUp * cardOffset.y;
     float depthNdc = depthClip.z / depthClip.w;
-    if (uUpright.w > 0.5) {
-        vec3 sight = cardPoint - cameraPosition;
-        float across = dot(sight, uUpright.xyz);
-        if (across < -1e-4) {
-            float reach = dot(nudged - cameraPosition, uUpright.xyz) / across;
-            vec4 hit = projectionMatrix * viewMatrix * vec4(cameraPosition + sight * reach, 1.0);
-            if (reach > 0.0 && hit.w > 0.0) depthNdc = max(min(depthNdc, hit.z / hit.w), -0.9999);
-        }
+    vec3 ray = cardPoint - cameraPosition;
+    float rn = dot(ray, uUpright.xyz);
+    if (uUpright.w > 0.5 && rn < -1e-4) {
+        float k = dot(nudged - cameraPosition, uUpright.xyz) / rn;
+        vec4 hit = projectionMatrix * viewMatrix * vec4(cameraPosition + ray * k, 1.0);
+        if (k > 0.0 && hit.w > 0.0) depthNdc = max(min(depthNdc, hit.z / hit.w), -0.9999);
     }
     gl_Position = vec4((p / uViewport * 2.0 - 1.0) * depthClip.w, depthNdc * depthClip.w, depthClip.w);
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
