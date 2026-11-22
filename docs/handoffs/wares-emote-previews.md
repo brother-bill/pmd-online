@@ -74,6 +74,11 @@ the preview shows the glyph bubble the scene would show.
   description says in words everything the picture shows.
 - **The 2D square and the 3D camp share this dialog**, so there is nothing
   to keep in sync.
+- **The emote shelf follows #1697's closed counter.** Emotes are built from
+  the save, not from api-time's day stock, but a counter with no stock is
+  closed on every tab (#1697), the Emotes tab included. The e2e emote test
+  therefore routes the day's stock (`routeWaresStock`) before it opens the
+  counter, and the unit block stubs `WaresStockService` open.
 
 ## Verification
 
@@ -95,8 +100,15 @@ the preview shows the glyph bubble the scene would show.
   `wares-stock.*` alone. The checks above ran with the superproject's
   `main` libraries laid over the worktree for the run, then put back. The
   pointer bump that follows the merge resolves it.
-- e2e: a second test in `e2e/tests/wares-shelves.spec.ts` (the file is
-  serial now) opens the Emotes shelf on the live CDN, checks every cell is a
+- **Merged with #1697** (Wares shelves from api-time's day stock), merged
+  rather than rebased because the pull request was under review. Three
+  files conflicted, each because both sides appended to it: the dialog
+  spec (both `describe` blocks kept whole), `wares-shelves.spec.ts` (both
+  sets of tests kept, header points 1-4), and `shop.config.ts` imports
+  (#1697's removals kept, `isFlowerRow` added). `pnpm run i18n:state`
+  found the merged translation state already reconciled.
+- e2e: the fourth test in `e2e/tests/wares-shelves.spec.ts` (a serial
+  file) opens the Emotes shelf on the live CDN, checks every cell is a
   preview and none a bare glyph, the kind label, the stage drawing the
   leader's real sprite and portrait, and the description. It attaches a
   screenshot of each.
