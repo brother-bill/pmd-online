@@ -24,8 +24,9 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  * The one dialog panel. Every game dialog projects into this frame
  * instead of hand-rolling the chrome (edge, panel background, header and
  * footer bands, MD font) — restyling the game's dialogs means editing THIS
- * component, not seventeen copies. `variant="classic"` is the main menu's
- * ornate 9-slice; the default is the modern panel (see the styles).
+ * component, not seventeen copies. `variant="classic"` is the old green
+ * 9-slice the main menu used to wear (no caller today); the default is the
+ * modern panel (see the styles).
  *
  * It is a PANEL, not a dialog: the `role="dialog"` belongs to the CDK
  * container this frame sits inside, and so does the accessible name. Pass
@@ -401,7 +402,7 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 --pmd-dialog-pad-x: 18px;
                 background: var(--pmd-dialog-frame-bg, rgba(16, 24, 48, 0.97));
                 /* Solid white is the fallback until the ui-overlay asset
-                   loader publishes --pmd-menu-border (main-menu 9-slice) */
+                   loader publishes --pmd-menu-border (the old green 9-slice) */
                 border: 6px solid #f8f8f8;
                 border-image: var(--pmd-menu-border);
                 box-shadow: none;

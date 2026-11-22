@@ -685,7 +685,7 @@ export class Camp3dViewComponent implements OnInit {
             uninstallProbe();
             this.scene?.dispose();
             this.scene = null;
-            if (!this.editing()) this.walk.reportCameraYaw(0);
+            if (!this.editing()) this.walk.reportCamera(null);
             else this.toolbar.setAnchor(null);
             this.releasePhaser();
             this.unpage();
@@ -892,8 +892,9 @@ export class Camp3dViewComponent implements OnInit {
             this.timeCheckedMs = now;
             scene.setTimeOfDay(this.timeOfDay());
         }
-        // The walker's keys turn with the camera the screen shows (doc 77 §6, W1).
-        if (!this.editSource) this.walk.reportCameraYaw(scene.stageCamera.azimuth);
+        // The walker's keys turn with the camera the screen shows (doc 77 §6,
+        // W1), and the yard's Decorate keeps its framing (`decorate-return.ts`).
+        if (!this.editSource) this.walk.reportCamera(scene.stageCamera);
         const frame = this.editSource ? this.editSource.frame() : this.walk.plotFrame();
         this.directCamera(scene, frame);
         this.updateFrame(scene, frame);

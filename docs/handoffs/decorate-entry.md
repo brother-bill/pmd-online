@@ -39,7 +39,8 @@ pure rule: `src/app/features/home/lib/decorate-entry.ts`.
   house's door (the real `enterInterior`, door animation and curtain
   included) and the room opens the editor on the Yard. The wish rides in the
   room's scene data (`{ decorate: 'yard' }`), so it belongs to that one walk
-  and cannot fire on a later entry.
+  and cannot fire on a later entry. Since 2026-11-22 the editor's close walks
+  the player back out to where they pressed it (`decorate-return.md`).
 - **Blocked is `aria-disabled`, not `disabled`.** The button stays in the
   tab order, its reason is its description (`aria-describedby`), and a
   press (click, F, Y) shows the reason beside it in a `role="status"` line

@@ -74,7 +74,7 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             expect(r.tap).not.toHaveBeenCalled();
             destroyCamp3dView(r);
             rig = undefined;
-            expect(r.reportCameraYaw).not.toHaveBeenCalled();
+            expect(r.reportCamera).not.toHaveBeenCalled();
             expect(r.detach).not.toHaveBeenCalled();
         });
 

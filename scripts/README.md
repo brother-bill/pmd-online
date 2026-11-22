@@ -126,6 +126,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`capture-camp-3d-table.cjs`](capture-camp-3d-table.cjs) | The 3D yard at 2560×1440: a driftwood table a crate high and a candle on its top |
 | [`capture-house-v2.cjs`](capture-house-v2.cjs) | The V2 house on the Luminous Spring camp, before and after, by day and by night |
 | [`capture-lake-chrome.cjs`](capture-lake-chrome.cjs) | Whiscash Pond's lake chrome at rest, reeling (the button held) and landed |
+| [`capture-menu-chrome.cjs`](capture-menu-chrome.cjs) | The main menu and the dungeon's Tab menu pages (Actions, Moves, Items, Party) at 2560x1440 and a 390x844 touch phone, with each page's title / label left edges and row heights logged |
 | [`capture-lake-scenery.cjs`](capture-lake-scenery.cjs) | Whiscash Pond's lake at Low and High once its scenery models are in, with the slots and files that stood |
 | [`capture-town-lighting.cjs`](capture-town-lighting.cjs) | The square and the Guild Grounds at pinned hours |
 | [`capture-trade-post.cjs`](capture-trade-post.cjs) | Every Trade Post counter and the confirmations the redesign audit cites, at 2560×1440 and a 390×844 phone, signed in by stub; `--prefix before` / `--prefix after` ([`docs/review/trade-post-redesign/`](../docs/review/trade-post-redesign/README.md)) |

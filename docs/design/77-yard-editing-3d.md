@@ -174,6 +174,13 @@ the dock: the room opens the editor, and the yard's Decorate walks through
 the house's door and opens the editor on the Yard (the entry is still the
 house's; the walk is the real door). A tent and a frozen lot show it
 `aria-disabled`, and a press says why.
+
+_Follow-up (2026-11-22, `docs/handoffs/decorate-return.md`):_ that walk in
+is the editor's business, not the player's. Closing an editor the yard's
+Decorate opened (Done, the last Back) walks the player back out under the
+curtain, onto the spot they pressed it on, facing as they were, in the
+view they were in, the 3D camera on the same stop and distance
+(`decorate-return.ts`). Decorate pressed inside the house stays inside.
 ### §2.2 What is new
 
 - **Scene (A2).** `Camp3dScene` gains an editor layer: a `Home3dCursor` in a

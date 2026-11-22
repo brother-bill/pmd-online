@@ -30,7 +30,7 @@ Codex) is a **generated** full copy: `pnpm run agents:generate`.
 - **Each submodule needs its own `AGENTS.md` carrying the shared rules**, not
   just its app's: Codex discovery stops at the enclosing `.git` (why the runner
   mounts the repository root, not the job's subdirectory), so a job in
-  `apps/api-time`, `apps/pmd-online` or an apexbio repo otherwise sees none of
+  `apps/api-time`, `apps/pmd-online` or a brobot repo otherwise sees none of
   this file, mounted superproject or not. Those are separate repositories, so
   it is done there.
 - **Submodule copies regenerate themselves** (`sync-submodule-agents-md.yml`):
@@ -613,7 +613,9 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   template, a service, a `templateUrl` `.html`) failed the SAME tests under
   both runners (2, 76 and 1). `<dir>` is a vitest path filter, so one spec
   file works too (`ng test --include <file>` does not, see below), and any
-  vitest flag passes through (`-t <name>`, `--reporter verbose`).
+  vitest flag passes through (`-t <name>`, `--reporter verbose`). The script
+  specs are node's runner, not vitest: `test:dir scripts` runs them all and
+  `test:dir scripts/<name>.spec.ts` one of them.
   - It is the builder's test run rebuilt by hand: same `globals`,
     `isolate: false`, jsdom, resolve conditions, tsconfig source aliases,
     `useDefineForClassFields: false`, and setup order. `angular.json`'s

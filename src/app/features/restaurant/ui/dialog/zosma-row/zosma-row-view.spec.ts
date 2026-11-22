@@ -1,5 +1,5 @@
 import type { WorldDirectory } from '@singularity/pmd-contracts';
-import { autoWorld, zosmaRowView, zosmaShown, type ZosmaRowInput } from './zosma-row-view';
+import { autoWorld, worldCountTone, zosmaRowView, zosmaShown, type ZosmaRowInput } from './zosma-row-view';
 
 /**
  * Every face of the Zosma row (doc 50 §7.3, §12), one line each. The row is
@@ -109,5 +109,15 @@ describe('zosmaShown (the Tab menu row)', () => {
         expect(zosmaShown(true, { state: 'off' })).toBe(true);
         expect(zosmaShown(true, { state: 'refused', reason: 'full' })).toBe(true);
         expect(zosmaShown(true, { state: 'refused', reason: 'closed' })).toBe(false);
+    });
+});
+
+describe('worldCountTone (how the head count is colored)', () => {
+    it('is muted at 0, the accent with room, and full at or past the cap', () => {
+        expect(worldCountTone(0, 50)).toBe('empty');
+        expect(worldCountTone(1, 50)).toBe('open');
+        expect(worldCountTone(49, 50)).toBe('open');
+        expect(worldCountTone(50, 50)).toBe('full');
+        expect(worldCountTone(51, 50)).toBe('full');
     });
 });

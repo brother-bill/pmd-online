@@ -325,21 +325,34 @@ function groundRow(
 
             /* lib-game-menu wears the panel's row look through its tokens
                (it renders its own rows, which this component's styles cannot
-               reach): the .menu-item size and padding, no frame of its own,
-               no blinking cursor glyph, and the .menu-item.selected wash for
-               the cursor row, so the panel's contrast arithmetic
-               (menu-panel.layout.spec) holds for both. The cursor is DOM
-               focus, so the ring is the global one (styles.scss). A refused
-               or disabled row keeps the old 0.55 dim's colour. */
+               reach): the .menu-item size, no frame of its own, and the
+               .menu-item.selected wash for the cursor row, so the panel's
+               contrast arithmetic (menu-panel.layout.spec) holds for both.
+               Its padding and the blinking arrow's place are the panel's
+               shared inset (pmd-menu-panel.scss), so a label starts where
+               the title does. The cursor is DOM focus, so the ring is the
+               global one (styles.scss). A refused or disabled row keeps the
+               old 0.55 dim's color.
+
+               One row height on every page (owner playtest 2026-11-22): the
+               line box is the shipped font's own, 0.625 (UI_FONT_LINE_HEIGHT),
+               stated rather than left to normal. Under normal a label with a
+               glyph Pokemon-MD lacks (Rest's ampersand, a move's mark) was
+               sized by the fallback face and stood a third taller than its
+               neighbors, and the bag's rows were twice the height of the
+               Actions page's. --pmd-ground-row-h is the floor both lists
+               share: SC 2.5.8's 24 CSS px, said in design space. */
             .ground-menu {
+                --pmd-ground-row-h: calc(24.5px / var(--ui-scale, 1));
+                --pmd-ground-row-line: 0.625;
                 --lib-game-menu-bg: transparent;
                 --lib-game-menu-color: currentColor;
                 --lib-game-menu-font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 --lib-game-menu-font-size: calc(14px * var(--ui-font-scale, 1));
                 --lib-game-menu-border-width: 0;
                 --lib-game-menu-radius: 0;
-                --lib-game-menu-item-padding: 6px 16px;
-                --lib-game-menu-item-min-height: calc(24.5px / var(--ui-scale, 1));
+                --lib-game-menu-item-min-height: var(--pmd-ground-row-h);
+                --lib-game-menu-item-line-height: var(--pmd-ground-row-line);
                 --lib-game-menu-item-active-bg: rgba(255, 255, 255, 0.15);
                 --lib-game-menu-item-disabled-color: rgba(255, 255, 255, 0.55);
                 --lib-game-menu-cursor-content: '';
@@ -363,10 +376,13 @@ function groundRow(
                 padding: 0;
             }
 
+            /* The bag's rows: the list pages' height (the .ground-menu
+               tokens above), so paging into Items does not double every
+               row. Uniform still, which the window's measure needs. */
             .menu-scroll .menu-item {
                 box-sizing: border-box;
-                min-height: calc(26px * var(--ui-font-scale, 1));
-                line-height: 1;
+                min-height: var(--pmd-ground-row-h);
+                line-height: var(--pmd-ground-row-line);
             }
 
             /* Room-wide moves hit teammates too (canon) — flag it in the

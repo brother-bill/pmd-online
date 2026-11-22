@@ -67,8 +67,8 @@ export class UiOverlayAssetLoaderService {
         const img = new Image();
         img.onload = () => {
             const style = `url('${url}') ${MENU_BORDER_SLICE}`;
-            // Root var: every dialog panel wears the same retro border as
-            // the main-menu boxes (styles.scss border-image rules)
+            // Root var for the panels that still wear the old green frame
+            // (menu-border.config.ts lists them; no menu does any more)
             document.documentElement.style.setProperty('--pmd-menu-border', style);
             this._borderState$.next({
                 status: 'loaded',

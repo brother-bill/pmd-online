@@ -388,10 +388,14 @@ export class HubWorldPlayer {
         }
     }
 
-    /** Cutscene staging: face a direction while input is locked. */
-    public face(direction: Direction8): void {
+    /**
+     * Cutscene staging: face a direction while input is locked. `heading`
+     * (degrees clockwise from down) restores a free facing that `direction`
+     * is the snap of; absent, the direction's own.
+     */
+    public face(direction: Direction8, heading?: number): void {
         this.currentDirection = direction;
-        this.currentHeading = dir8ToHeading(direction);
+        this.currentHeading = heading !== undefined && Number.isFinite(heading) ? heading : dir8ToHeading(direction);
         this.animationDriver?.setIdle(direction);
     }
 
