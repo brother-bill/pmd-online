@@ -64,7 +64,7 @@ onto each of the seven camps a base stands on.
 
 - `pnpm run typecheck`: clean. `pnpm run lint`: clean (the existing
   `no-fixed-type` warnings only).
-- `pnpm run test`: see the commit's handoff section below for the result.
+- `pnpm run test`: 1577 files, 29,229 passed, 17 skipped.
 - `pnpm run i18n:state -- --check`: clean.
 - Screenshots: `docs/review/sudowoodo-stall/` (2560×1440 and 390×844, 3D and
   2D, three camps, and the square).
