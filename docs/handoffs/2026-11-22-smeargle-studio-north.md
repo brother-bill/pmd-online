@@ -82,3 +82,25 @@ booth." The house behind his square counter was drawn for Ampharos's guild.
 - Not run: Playwright, including the touched `smeargle-studio.spec.ts`
   (fleet jobs cannot run it: `config/fleet-e2e-guard.mjs`). It is not
   `@smoke`, so the deploy tier is unchanged.
+
+## Merges with main (conflict repair, 2026-11-22)
+
+- origin/main was merged in three times (#1717; #1726; #1727, #1728 and
+  #1729), never rebased. The only textual conflict was the three language
+  packs: main added `story.square.gate` next to the `story.square.studio`
+  block this branch moved to `story.district.north`. Both kept: `gate` stays,
+  the studio prompt lives only under `district.north`.
+  `i18n/translation-state.json` was regenerated (`pnpm run i18n:state`, then
+  `--check` clean), not hand-merged.
+- origin/main did not typecheck after #1717 and #1727 both landed: the
+  planting time-lapse read `WATERING.glintParticle`, which #1727 replaced
+  with `sparkleParticle`. The time-lapse's own spec calls its glint "the
+  plot's watered sheet", so it now cuts `WATERING.sparkleParticle` and its
+  spec expects `Screen_Sparkle_RSE` (4 frames).
+- After the merges: typecheck and lint green. The full unit suite: 1,599
+  files passed, 2 failed (Trade Post, #1726's
+  `market-counter.component.spec.ts` and the tab golden). Both depend on
+  ngx-ui's `[libEmptyStateArt]` slot (singularity #1759), which this
+  superproject checkout's `libs/ngx-ui` predates. With that one component
+  taken from singularity's origin/main, all 174 Trade Post tests pass. This
+  branch changes nothing there; CI on a current superproject should be green.
