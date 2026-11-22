@@ -286,8 +286,8 @@ function canonical(value: unknown): string {
 describe('shipped zone ambience sidecars', () => {
     const files = readdirSync('public/zone-ambience').filter(name => name.endsWith('.json')).sort();
 
-    it('ships the four friend areas and eight boss arenas this contract was widened over', () => {
-        expect(files).toHaveLength(12);
+    it('ships the seven friend areas (four, then the three Volcanoes with lava) and eight boss arenas', () => {
+        expect(files).toHaveLength(15);
     });
 
     it.each(files)('%s still parses to exactly what it says', name => {
