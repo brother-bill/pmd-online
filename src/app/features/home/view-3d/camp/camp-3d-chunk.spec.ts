@@ -16,7 +16,10 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    `shared/lib/three`, the home pieces the camp builds on and this
  *    folder. The post chain (`camp-3d-post.ts`, loaded the first time a
  *    setting asks for AO or bloom) is its own chunk, a dynamic import, so
- *    it is left out. Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
+ *    it is left out, and so is the yard editor's layer (`camp-3d-editor.ts`
+ *    with the room's cursor and see-through, loaded after the camp's first
+ *    drawn frame or at the editor's first call): the walk's first paint
+ *    needs neither. Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
  *    to the next 5 KB (held both ways, so it stays a measure), never above
  *    175 KB.
  * 2. **No model loader.** The props ask `PmdModelLibrary` for their model
@@ -121,6 +124,9 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         expect(inputs.some(input => input.endsWith('pmd-model-library.ts'))).toBe(true);
         const loaders = inputs.filter(input => /GLTFLoader|DRACOLoader|camp-3d-post\.ts/.test(input));
         expect(loaders).toEqual([]);
+        // The yard editor's layer is its own chunk too (`Camp3dScene.loadEditor`), and the room's cursor with it.
+        const editor = inputs.filter(input => /camp-3d-editor\.ts|home-3d-cursor\.ts|home-3d-see-through\.ts/.test(input));
+        expect(editor).toEqual([]);
     }, 60_000);
 
     it('is imported only by the camp walk host and the docked editor, each inside @defer', () => {

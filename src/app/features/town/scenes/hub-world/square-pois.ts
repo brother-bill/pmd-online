@@ -378,8 +378,9 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
 
 export const SQUARE_POIS: readonly SquarePoi[] = [
     // The stone circle in the middle of the crossroads. The visitor stands
-    // on its north rim and Ampharos on its south-west one; this is its
-    // centre, so it is what the prompt names when you stand ON it.
+    // on its north rim (Ampharos stood on its south-west one until he went
+    // to his own house, 2026-11-22); this is its centre, so it is what the
+    // prompt names when you stand ON it.
     {
         id: 'crossroads',
         x: 512,

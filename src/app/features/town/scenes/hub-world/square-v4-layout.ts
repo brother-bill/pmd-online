@@ -1,4 +1,4 @@
-import { HUB_DESCRIPTOR, regionArrival } from './square-stations';
+import { HUB_DESCRIPTOR, SQUARE_GUILD_CROSSROADS, regionArrival } from './square-stations';
 import type { SquareRoad, SquareStationKey } from './square-stations';
 import type { SquarePoi } from './square-pois';
 import type { HubAmbientProp } from '../../../../core/scenes/hub-props/hub-ambient-props';
@@ -31,22 +31,35 @@ export const SQUARE_V4_MAP_KEY = 'square-v4:contract-map';
 
 const centre = (rect: MapRect): MapPoint => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
 
-/** Keepers standing on ground a player walks over. */
-const V4_SWAPPABLE: ReadonlySet<SquareStationKey> = new Set(['guild']);
+/** Is this contract's guild still out on the crossroads (`SQUARE_GUILD_CROSSROADS`)? */
+export function v4GuildOnCrossroads(contract: Pick<SquareV4Contract, 'stations'>): boolean {
+    const guild = contract.stations['guild'];
+    return guild.x === SQUARE_GUILD_CROSSROADS.x && guild.y === SQUARE_GUILD_CROSSROADS.y;
+}
 
-/** The shipped stations, each stood where the contract says. */
+/**
+ * The shipped stations, each stood where the contract says. Nobody on a
+ * contract square is walked into (`swappable`): every keeper there is
+ * served across a counter or a desk, Ampharos behind his own at
+ * the house drawn for him (owner 2026-11-22, `stations.guild` (760,479)).
+ * The one exception is a contract that still stands the guild on the
+ * crossroads (the live one, until its re-export is uploaded), which keeps
+ * him walked into there, as before.
+ */
 export function v4Stations(
     contract: SquareV4Contract,
     shipped: readonly DistrictStationDef<SquareStationKey>[],
 ): DistrictStationDef<SquareStationKey>[] {
+    const crossroadsGuild = v4GuildOnCrossroads(contract);
     return shipped.map(station => {
         const { swappable: _shipped, ...rest } = station;
         const point = contract.stations[station.key];
+        const swappable = station.key === 'guild' && crossroadsGuild;
         return {
             ...rest,
             x: point.x,
             y: point.y,
-            ...(V4_SWAPPABLE.has(station.key) ? { swappable: true } : {}),
+            ...(swappable ? { swappable: true } : {}),
         };
     });
 }
@@ -98,9 +111,11 @@ export function v4Spawn(contract: SquareV4Contract): MapPoint {
  * (`v4Pois`), and the scene used to fall back to the daily visitor's own
  * spot: Jirachi slept inside whoever was visiting (owner 2026-11-06, on top
  * of Lapras). The stone is the medallion where the roads cross
- * (`v4Crossroads`), and three of its spots are taken: a fresh entry lands on
- * its centre (`v4Spawn`), the visitor stands on its north rim and Ampharos
- * on its south-west one. So Jirachi curls up on its east rim,
+ * (`v4Crossroads`), and three of its spots were taken: a fresh entry lands
+ * on its centre (`v4Spawn`), the visitor stands on its north rim, and
+ * Ampharos stood on its south-west one (until 2026-11-22, when he went to
+ * his own house; the live contract keeps him there until its re-export is
+ * uploaded). So Jirachi curls up on its east rim,
  * `V4_JIRACHI_STONE_DX` px from the centre. `square-actors.spec.ts` keeps
  * the spot clear of every body on the live contract.
  */
@@ -207,8 +222,14 @@ export function v4PresenceAnchors(
     },
 ): PresenceAnchor[] {
     const anchors: PresenceAnchor[] = [];
+    const crossroadsGuild = v4GuildOnCrossroads(contract);
     for (const station of shipped.stations) {
-        anchors.push({ name: station.key, wire: { x: station.x, y: station.y }, here: contract.stations[station.key] });
+        // The guild's wire point is the shipped square's desk, the south-east
+        // doorstep, which is where v5 stands him too. A contract that still
+        // puts him on the crossroads pairs with the crossroads on the wire
+        // instead, so the anchor never drags one corner onto the other.
+        const wire = station.key === 'guild' && crossroadsGuild ? SQUARE_GUILD_CROSSROADS : station;
+        anchors.push({ name: station.key, wire: { x: wire.x, y: wire.y }, here: contract.stations[station.key] });
     }
     anchors.push({ name: 'visitor', wire: shipped.visitor, here: contract.stations['visitor'] });
     for (const road of shipped.roads) {

@@ -22,6 +22,7 @@ import type { Home3dCursorState } from '../home/home-3d-cursor';
 import { home3dCursorRect, home3dPieces, type Home3dDefLookup } from '../home/home-3d-layout';
 import { FULL_FOLIAGE } from './camp-3d-foliage';
 import type { CampPost } from './camp-3d-post';
+import * as Camp3dEditorChunk from './camp-3d-editor';
 import type { CardRimUniforms } from './camp-3d-materials';
 import { Camp3dScene, camp3dEditorDistance, type Camp3dSceneOptions } from './camp-3d-scene';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
@@ -90,6 +91,9 @@ class HeadlessCamp3dScene extends Camp3dScene {
     protected override loadPost(): Promise<CampPost> {
         return Promise.resolve(HeadlessCamp3dScene.post);
     }
+
+    /** The editor's chunk, already here: the editor's specs read its layer at once. */
+    protected override editorChunk: typeof Camp3dEditorChunk | null = Camp3dEditorChunk;
 }
 
 /** A sliver of the world, so a spec builds in milliseconds: a small ground and a twentieth of the cover. */
@@ -1941,6 +1945,56 @@ describe('Camp3dScene — the yard editor\'s layer (doc 77 §2.2 and §2.5, A2)'
             expect(scene.stageCamera.goal.dist).toBe(CAMP_3D.camera.startDistance);
             scene.dispose();
         }
+    });
+
+    it("loads its chunk after the walk's first paint, and applies a cursor and highlight asked for before it landed", async () => {
+        const yard = busyYard();
+        const { scene } = build({ yard });
+        let land!: (chunk: typeof Camp3dEditorChunk) => void;
+        const internals = scene as unknown as { editorChunk: typeof Camp3dEditorChunk | null; loadEditor(): Promise<typeof Camp3dEditorChunk> };
+        internals.editorChunk = null;
+        const load = vi.spyOn(internals, 'loadEditor').mockImplementation(() => new Promise(resolve => (land = resolve)));
+        scene.resize(RECT.width, RECT.height, 1);
+        // Nothing is fetched for the walk before its first frame is drawn.
+        expect(load).not.toHaveBeenCalled();
+        await run(scene, 2);
+        expect(load).toHaveBeenCalledTimes(1);
+        // Asked for meanwhile: nothing drawn, no pick, and no second fetch.
+        const crate = idAt(yard, 0, 0);
+        scene.setCursor(cursorAt(yard, 4, 5));
+        scene.setHighlight(crate);
+        expect(scene.editorDrawn()).toBeNull();
+        expect(scene.pick(RECT, 640, 360)).toBeNull();
+        expect(scene.cellToClient(RECT, { x: 4, y: 5 })).toBeNull();
+        expect(scene.stageCamera.goal.dist).toBe(CAMP_3D.camera.startDistance);
+        expect(load).toHaveBeenCalledTimes(1);
+        land(Camp3dEditorChunk);
+        await settle();
+        expect(scene.editorDrawn()).toMatchObject({ cursor: true, highlighted: crate });
+        expect(scene.stageCamera.goal.dist).toBeCloseTo(camp3dEditorDistance(yard, RECT.width / RECT.height), 9);
+        expect(scene.cellToClient(RECT, { x: 4, y: 5 })).not.toBeNull();
+        scene.dispose();
+    });
+
+    it('drops what was asked of a chunk that lands after the camp is gone, and tries again after a failed one', async () => {
+        const yard = busyYard();
+        const { scene } = build({ yard });
+        const internals = scene as unknown as { editorChunk: typeof Camp3dEditorChunk | null; loadEditor(): Promise<typeof Camp3dEditorChunk> };
+        internals.editorChunk = null;
+        const load = vi.spyOn(internals, 'loadEditor').mockRejectedValueOnce(new Error('offline'));
+        scene.setCursor(cursorAt(yard, 1, 1));
+        await settle();
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(scene.editorDrawn()).toBeNull();
+        let land!: (chunk: typeof Camp3dEditorChunk) => void;
+        load.mockImplementation(() => new Promise(resolve => (land = resolve)));
+        scene.setCursor(cursorAt(yard, 2, 1));
+        expect(load).toHaveBeenCalledTimes(2);
+        scene.dispose();
+        land(Camp3dEditorChunk);
+        await settle();
+        expect(scene.editorDrawn()).toBeNull();
+        expect((scene as unknown as { editor: unknown }).editor).toBeNull();
     });
 
     it('has no layer for the walk: no cursor, no view offset, nothing looked at, whatever a cleared call says', async () => {
