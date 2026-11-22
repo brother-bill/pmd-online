@@ -1,10 +1,12 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RANK_TIER_RP } from '@singularity/pmd-contracts';
-import type { MarketPage, VaultResponse, Withdrawal } from '@singularity/pmd-contracts';
+import type { Listing, MarketPage, Parcel, VaultResponse, Withdrawal } from '@singularity/pmd-contracts';
 import { TradePostDialogComponent } from './trade-post-dialog.component';
 import { MarketService } from '../../../services/market.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -25,6 +27,10 @@ import { enText } from '../../../../../../testing/en-pack';
  */
 
 /** Minimal ngx-translate stand-in: real en.json strings, `{{x}}` params. */
+const nodeProcess = (globalThis as {
+    process?: { cwd(): string; env: Record<string, string | undefined> };
+}).process;
+
 const transStub = {
     instant: (key: string, params?: Record<string, unknown>) =>
         enText(key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
@@ -622,5 +628,208 @@ describe('Trade Post dialog (doc 24 §8)', () => {
             const frame = element.querySelector('app-pmd-dialog-frame')!;
             expect(frame.classList.contains('scroll-none')).toBe(false);
         });
+    });
+});
+
+/**
+ * No visible change across the split into a shell, a store and five
+ * counters: every tab's rendered DOM, recorded from the one-component
+ * dialog before the move and compared against the split one after it.
+ *
+ * Normalized for what is not the player's: Angular's encapsulation
+ * attributes, its comment anchors, the counters' own host elements (each is
+ * `display: contents`, so it boxes nothing), and the per-instance numbers
+ * in the strip's, the rail's and the frame's ids. A redesign that changes a
+ * tab on purpose regenerates it (`pnpm run test:goldens:update`).
+ */
+describe('Trade Post DOM, tab by tab (golden)', () => {
+    const GOLDEN_PATH = join(
+        nodeProcess?.cwd() ?? '',
+        'src/testing/goldens/trade-post-tabs.golden.json',
+    );
+    const UPDATE_GOLDENS = nodeProcess?.env['UPDATE_GOLDENS'] === '1';
+
+    const provenance = {
+        mint: {
+            source: 'board' as const,
+            sourceId: 'mission-1',
+            dayKey: '2026-09-10',
+            mintedFor: 7,
+            at: '2026-09-10T00:00:00.000Z',
+        },
+        chain: [],
+    };
+    const vault: VaultResponse = {
+        items: [
+            { id: 1, itemId: 'reviver_seed', qty: 3, provenance, updatedAt: '2026-09-10T00:00:00.000Z' },
+            { id: 2, itemId: 'oran_berry', qty: 1, provenance, updatedAt: '2026-09-10T00:00:00.000Z' },
+        ],
+        pokemon: [
+            { id: '00000000-0000-4000-8000-000000000001', species: 'eevee', mirror: { level: 12 } },
+            { id: '00000000-0000-4000-8000-000000000002', species: 'pichu', mirror: null },
+        ] as unknown as VaultResponse['pokemon'],
+        wallet: 250,
+        frozen: false,
+        serverTime: '2026-09-11T00:00:00.000Z',
+    };
+    const listing = (over: Partial<Listing>): Listing => ({
+        id: 1,
+        sellerId: 9,
+        sellerTeamName: 'Team Brine',
+        kind: 'item',
+        itemId: 'reviver_seed',
+        qty: 2,
+        pokemon: null,
+        priceEach: 300,
+        total: 600,
+        status: 'active',
+        expiresAt: '2026-09-20T12:00:00.000Z',
+        createdAt: '2026-09-10T12:00:00.000Z',
+        soldAt: null,
+        ...over,
+    });
+    const listings: Listing[] = [
+        listing({}),
+        listing({
+            id: 2,
+            sellerTeamName: null,
+            kind: 'pokemon',
+            itemId: null,
+            qty: 1,
+            pokemon: vault.pokemon[0],
+            total: 900,
+            status: 'sold',
+        }),
+    ];
+    const parcel = (over: Partial<Parcel>): Parcel => ({
+        id: 1,
+        fromId: 41,
+        toId: 7,
+        offer: { items: [{ itemId: 'oran_berry', qty: 2 }], pokemonIds: [], poke: 50 },
+        ask: { items: [], pokemonIds: [], poke: 0 },
+        status: 'pending',
+        expiresAt: '2026-09-20T12:00:00.000Z',
+        createdAt: '2026-09-10T12:00:00.000Z',
+        settledAt: null,
+        ...over,
+    });
+
+    function richMarket(overrides: Partial<Record<string, unknown>> = {}) {
+        return marketStub({
+            signedIn: true,
+            browse: async () => ({
+                data: { items: listings, nextCursor: 'next', hasMore: true },
+                source: 'server' as const,
+            }),
+            myListings: async () => ({
+                data: { items: [listings[0], { ...listings[1], status: 'cancelled' }], nextCursor: null, hasMore: false },
+                source: 'server' as const,
+            }),
+            vault: async () => ({ data: vault, source: 'server' as const }),
+            imports: async () => ({
+                data: {
+                    dayKey: '2026-09-11',
+                    serverTime: '',
+                    rows: [
+                        { itemId: 'reviver_seed', price: 400, buyback: 150, qtyLeft: 2 },
+                        { itemId: 'oran_berry', price: 40, buyback: 10, qtyLeft: 0 },
+                    ],
+                },
+                source: 'server' as const,
+            }),
+            parcels: async () => ({
+                data: {
+                    inbox: [
+                        parcel({}),
+                        parcel({ id: 2, status: 'accepted', offer: { items: [], pokemonIds: ['00000000-0000-4000-8000-000000000003'], poke: 0 } }),
+                    ],
+                    outbox: [
+                        parcel({ id: 3, fromId: 7, toId: 52, ask: { items: [{ itemId: 'reviver_seed', qty: 1 }], pokemonIds: [], poke: 0 } }),
+                    ],
+                },
+                source: 'server' as const,
+            }),
+            ...overrides,
+        });
+    }
+
+    /** The player's DOM, minus what only Angular and the instance count say. */
+    function normalize(root: HTMLElement): string {
+        const clone = root.cloneNode(true) as HTMLElement;
+        for (const host of [...clone.querySelectorAll('*')].filter(el => /-counter$/.test(el.localName))) {
+            host.replaceWith(...host.childNodes);
+        }
+        const walker = document.createTreeWalker(clone, NodeFilter.SHOW_COMMENT);
+        const comments: Node[] = [];
+        while (walker.nextNode()) comments.push(walker.currentNode);
+        for (const comment of comments) comment.parentNode!.removeChild(comment);
+        for (const el of [clone, ...clone.querySelectorAll('*')]) {
+            for (const attr of [...el.attributes]) {
+                if (/^(_ngcontent|_nghost|ng-reflect)-/.test(attr.name)) el.removeAttribute(attr.name);
+            }
+        }
+        return clone.innerHTML
+            // pmd-tabs-12-tab-market, pmd-cursor-rail-3, pmd-scroll-region-50…
+            .replace(/\b(pmd(?:-[a-z]+)+)-\d+(?=[-"\s])/g, '$1-N')
+            .replace(/>\s+</g, '><')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    async function face(
+        market: ReturnType<typeof marketStub>,
+        key: string,
+        arrange?: (element: HTMLElement) => void,
+    ): Promise<string> {
+        vi.spyOn(Date.prototype, 'toLocaleDateString').mockImplementation(function (this: Date) {
+            return this.toISOString().slice(0, 10);
+        });
+        const fixture = await render(market);
+        const element = fixture.nativeElement as HTMLElement;
+        if (key !== 'market') {
+            tab(element, key).click();
+            await flush(fixture);
+        }
+        if (arrange) {
+            arrange(element);
+            await flush(fixture);
+        }
+        return normalize(element);
+    }
+
+    /** The first row's pick button, so the price/compose form is up. */
+    const pickFirst = (element: HTMLElement) =>
+        [...element.querySelectorAll<HTMLButtonElement>('.row button')]
+            .find(button => button.textContent?.includes(enText('story.market.list.pick')))!
+            .click();
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('renders every tab exactly as the one-component dialog did', async () => {
+        const faces: Record<string, string> = {
+            'market (guest, offline)': await face(marketStub(), 'market'),
+            market: await face(richMarket(), 'market'),
+            stall: await face(richMarket(), 'stall'),
+            'stall (a pick chosen)': await face(richMarket(), 'stall', pickFirst),
+            vault: await face(richMarket(), 'vault'),
+            'vault (frozen, offline)': await face(
+                richMarket({
+                    vault: async () => ({ data: { ...vault, frozen: true }, source: 'local' as const }),
+                }),
+                'vault',
+            ),
+            imports: await face(richMarket(), 'imports'),
+            parcels: await face(richMarket(), 'parcels'),
+            'parcels (a pick chosen)': await face(richMarket(), 'parcels', pickFirst),
+        };
+        if (UPDATE_GOLDENS) {
+            writeFileSync(GOLDEN_PATH, JSON.stringify(faces, null, 2) + '\n');
+            return;
+        }
+        const golden = JSON.parse(readFileSync(GOLDEN_PATH, 'utf8')) as Record<string, string>;
+        expect(Object.keys(faces)).toEqual(Object.keys(golden));
+        for (const [name, html] of Object.entries(faces)) {
+            expect(html, name).toBe(golden[name]);
+        }
     });
 });
