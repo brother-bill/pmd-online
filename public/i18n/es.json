@@ -845,7 +845,18 @@
                     "7": "Hora de irse."
                 },
                 "after": {
-                    "1": "…Ni siquiera han firmado el libro de visitas."
+                    "1": "…Ni siquiera han firmado el libro de visitas.",
+                    "2": "Ampharos tiene que enterarse de esto. El mostrador del gremio está por allí, al {{way}} de aquí."
+                },
+                "way": {
+                    "east": "este",
+                    "southeast": "sureste",
+                    "south": "sur",
+                    "southwest": "suroeste",
+                    "west": "oeste",
+                    "northwest": "noroeste",
+                    "north": "norte",
+                    "northeast": "noreste"
                 }
             },
             "guild": {

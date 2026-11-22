@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { squareV4ContractJson } from '../../../../../testing/square-v4-contract.fixture';
 import { SQUARE_POIS, SQUARE_TOWNSFOLK } from './square-pois';
 import { SQUARE_LAYOUT, gateTriggerHolds, squareV4Layout } from './square-layout';
+import { SQUARE_GUILD_CROSSROADS, SQUARE_GUILD_DOORSTEP } from './square-stations';
 import { parseSquareV4Contract } from './square-v4-contract';
 import type { SquareV4Contract } from './square-v4-contract';
 import {
@@ -9,6 +10,7 @@ import {
     SQUARE_V4_MAP_KEY,
     V4_GATE_MIN_W,
     v4GateTrigger,
+    v4GuildOnCrossroads,
     v4ReturnSpawn,
     v4Spawn,
     v4StageGate,
@@ -78,8 +80,11 @@ describe('the square a contract builds', () => {
 
     it('the presence field maps every station exactly, both ways', () => {
         const shippedAt = Object.fromEntries(SQUARE_LAYOUT.stations.map(station => [station.key, station]));
+        // This contract is the r4 export's, which still stands the guild on
+        // the crossroads, so its guild pairs with the crossroads on the wire.
+        expect(v4GuildOnCrossroads(contract())).toBe(true);
         for (const station of layout.stations) {
-            const wire = shippedAt[station.key];
+            const wire = station.key === 'guild' ? SQUARE_GUILD_CROSSROADS : shippedAt[station.key];
             const here = layout.presence.fromWire({ x: wire.x, y: wire.y });
             expect(here.x, station.key).toBeCloseTo(station.x, 6);
             expect(here.y, station.key).toBeCloseTo(station.y, 6);
@@ -91,6 +96,46 @@ describe('the square a contract builds', () => {
 
     it('the act-1 stage stands inside the gate', () => {
         expect(v4StageGate(contract())).toEqual({ x: 872, y: 196 });
+    });
+});
+
+/**
+ * Ampharos's desk moves off the crossroads to the house drawn for him (owner
+ * 2026-11-22): `stations.guild` (476,340) → (760,479). The contract is the
+ * CDN's, uploaded by the operator, so the square has to stand up right on
+ * either value until the new one is live.
+ */
+describe("the guild desk on either contract value (owner 2026-11-22)", () => {
+    const moved = contract(raw => ((raw['stations'] as Record<string, unknown>)['guild'] = { x: 760, y: 479 }));
+
+    it('stands him where the contract says, either way: nothing in the app overrides it', () => {
+        expect(squareV4Layout(contract(), url).stations.find(s => s.key === 'guild')).toMatchObject(SQUARE_GUILD_CROSSROADS);
+        expect(squareV4Layout(moved, url).stations.find(s => s.key === 'guild')).toMatchObject({ x: 760, y: 479 });
+    });
+
+    it('is walked into only out on the crossroads; behind his counter he is served across it', () => {
+        expect(v4GuildOnCrossroads(contract())).toBe(true);
+        expect(v4GuildOnCrossroads(moved)).toBe(false);
+        expect(squareV4Layout(contract(), url).stations.find(s => s.key === 'guild')!.swappable).toBe(true);
+        expect(squareV4Layout(moved, url).stations.find(s => s.key === 'guild')!.swappable ?? false).toBe(false);
+        // Nobody else on a contract square is walked into.
+        const walkedInto = (c: SquareV4Contract) => squareV4Layout(c, url).stations.filter(s => s.swappable).map(s => s.key);
+        expect(walkedInto(contract())).toEqual(['guild']);
+        expect(walkedInto(moved)).toEqual([]);
+    });
+
+    it("pairs his presence anchor with the same place on the wire: the shipped desk once moved, the crossroads before", () => {
+        expect(SQUARE_LAYOUT.stations.find(s => s.key === 'guild')).toMatchObject(SQUARE_GUILD_DOORSTEP);
+        const before = squareV4Layout(contract(), url).presence;
+        const after = squareV4Layout(moved, url).presence;
+        expect(before.fromWire(SQUARE_GUILD_CROSSROADS).x).toBeCloseTo(SQUARE_GUILD_CROSSROADS.x, 6);
+        expect(before.fromWire(SQUARE_GUILD_CROSSROADS).y).toBeCloseTo(SQUARE_GUILD_CROSSROADS.y, 6);
+        const here = after.fromWire(SQUARE_GUILD_DOORSTEP);
+        expect(here.x).toBeCloseTo(760, 6);
+        expect(here.y).toBeCloseTo(479, 6);
+        const back = after.toWire({ x: 760, y: 479 });
+        expect(back.x).toBeCloseTo(SQUARE_GUILD_DOORSTEP.x, 6);
+        expect(back.y).toBeCloseTo(SQUARE_GUILD_DOORSTEP.y, 6);
     });
 });
 

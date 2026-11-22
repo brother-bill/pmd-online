@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { playTeamAlakazamIntro, type TeamAlakazamContext } from './team-alakazam-cutscene';
+import { GUILD_POINTER_WAYS, guildPointerWay, playTeamAlakazamIntro, type TeamAlakazamContext } from './team-alakazam-cutscene';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
@@ -10,10 +10,11 @@ import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story
  * `hub-story-moments.spec.ts`; this is WHAT it plays and that it always
  * hands the square back.
  */
-function context(options: { spawns?: boolean; npcs?: string[] } = {}) {
+function context(options: { spawns?: boolean; npcs?: string[]; desk?: { x: number; y: number } } = {}) {
     const log: string[] = [];
     const said: string[] = [];
-    const npcs = new Set(options.npcs ?? ['team', 'quiz', 'storage']);
+    const npcs = new Set(options.npcs ?? ['team', 'quiz', 'storage', 'guild']);
+    const desk = options.desk ?? { x: 760, y: 479 };
     const actor = (species: string) => ({
         species,
         sprite: { x: 0, y: 0 },
@@ -38,7 +39,7 @@ function context(options: { spawns?: boolean; npcs?: string[] } = {}) {
             exclaim: vi.fn(async () => undefined),
             wait: vi.fn(async () => undefined),
         } as unknown as TeamAlakazamContext['director'],
-        script: new StoryScript({ instant: (key: string) => key }, { hero, partner }),
+        script: new StoryScript({ instant: (key: string, params?: object) => (key === 'story.act1.alakazam.after.2' ? `${key}:${(params as { way?: string })?.way}` : key) }, { hero, partner }),
         speciesName: species => species,
         say: vi.fn(async (lines: (string | StoryLine)[]) => {
             for (const line of lines) said.push(typeof line === 'string' ? line : line.text);
@@ -46,7 +47,7 @@ function context(options: { spawns?: boolean; npcs?: string[] } = {}) {
             return {};
         }),
         waypoint: (_name, dx = 0, dy = 0) => ({ x: 300 + dx, y: 100 + dy }),
-        npcAt: station => (npcs.has(station) ? { x: 10, y: 10 } : null),
+        npcAt: station => (!npcs.has(station) ? null : station === 'guild' ? { ...desk } : { x: 10, y: 10 }),
         playerSprite: { x: 300, y: 260 },
         playSfx: vi.fn(),
         playSting: vi.fn(() => void log.push('sting')),
@@ -69,7 +70,8 @@ describe('playTeamAlakazamIntro — the gold-rank team in the square', () => {
             'story.act1.alakazam.meet.1',
             'story.act1.alakazam.meet.7',
         ]));
-        expect(said.at(-1)).toBe('story.act1.alakazam.after.1');
+        // The Partner's aside, then the pointer to the guild desk, last.
+        expect(said.slice(-2)).toEqual(['story.act1.alakazam.after.1', 'story.act1.alakazam.after.2:story.act1.alakazam.way.southeast']);
         // The townsfolk react: at most two emotes, over NPCs the map has.
         expect(ctx.director.emote).toHaveBeenCalledWith({ x: 10, y: 10 }, '!');
         // The sting is ended, the actors gone, and the camera is the player's.
@@ -83,16 +85,62 @@ describe('playTeamAlakazamIntro — the gold-rank team in the square', () => {
         await playTeamAlakazamIntro(ctx);
 
         // The fallback the e2e accepted: the "forest had gone silent" lines.
-        expect(said).toEqual(['story.act1.alakazam.meet.2', 'story.act1.alakazam.meet.3']);
-        expect(ctx.director.panTo).not.toHaveBeenCalled();
+        // The pointer to the guild still ends it: a pan needs no sprite.
+        expect(said).toEqual([
+            'story.act1.alakazam.meet.2',
+            'story.act1.alakazam.meet.3',
+            'story.act1.alakazam.after.2:story.act1.alakazam.way.southeast',
+        ]);
+        expect(ctx.director.panTo).toHaveBeenCalledTimes(1);
+        expect(ctx.director.panTo).toHaveBeenCalledWith({ x: 760, y: 479 }, 900);
         expect(ctx.playSting).not.toHaveBeenCalled();
-        expect(log.slice(-2)).toEqual(['destroyAll', 'restoreCamera']);
+        expect(log.slice(-3)).toEqual(['destroyAll', 'say', 'restoreCamera']);
     });
 
     it('still names the team when the register has moved districts', async () => {
         const { ctx, said } = context({ npcs: ['storage'] });
         await playTeamAlakazamIntro(ctx);
         expect(said[0]).toBe('story.act1.alakazam.react.1');
-        expect(ctx.director.emote).toHaveBeenCalledTimes(2); // one '!' and the player's '?'
+        expect(ctx.director.emote).toHaveBeenCalledTimes(2); // one '!' and the player's '?' (no guild desk here)
+    });
+
+    it("ends on the guild desk: the camera on Ampharos, a '!' over him, and the way in words (owner 2026-11-22)", async () => {
+        const { ctx, log, said } = context();
+        await playTeamAlakazamIntro(ctx);
+        expect(ctx.director.panTo).toHaveBeenLastCalledWith({ x: 760, y: 479 }, 900);
+        expect(ctx.director.emote).toHaveBeenLastCalledWith({ x: 760, y: 479 }, '!');
+        // From the player at (300,260) the desk is down and to the right.
+        expect(said.at(-1)).toBe('story.act1.alakazam.after.2:story.act1.alakazam.way.southeast');
+        expect(log.slice(-2)).toEqual(['say', 'restoreCamera']);
+    });
+
+    it('points wherever the square stands the desk: the live contract still has it on the crossroads', async () => {
+        // The player north of the crossroads desk (476,340): it is south of them.
+        const { ctx, said } = context({ desk: { x: 300, y: 400 } });
+        await playTeamAlakazamIntro(ctx);
+        expect(ctx.director.panTo).toHaveBeenLastCalledWith({ x: 300, y: 400 }, 900);
+        expect(said.at(-1)).toBe('story.act1.alakazam.after.2:story.act1.alakazam.way.south');
+    });
+
+    it('skips the pointer on a square with no guild desk', async () => {
+        const { ctx, said } = context({ npcs: ['team'] });
+        await playTeamAlakazamIntro(ctx);
+        expect(said.at(-1)).toBe('story.act1.alakazam.after.1');
+    });
+
+    it('names the eight ways clockwise from east, a sector of 45 degrees each', () => {
+        const at = { x: 0, y: 0 };
+        expect(guildPointerWay(at, { x: 10, y: 0 })).toBe('story.act1.alakazam.way.east');
+        expect(guildPointerWay(at, { x: 10, y: 10 })).toBe('story.act1.alakazam.way.southeast');
+        expect(guildPointerWay(at, { x: 0, y: 10 })).toBe('story.act1.alakazam.way.south');
+        expect(guildPointerWay(at, { x: -10, y: 10 })).toBe('story.act1.alakazam.way.southwest');
+        expect(guildPointerWay(at, { x: -10, y: 0 })).toBe('story.act1.alakazam.way.west');
+        expect(guildPointerWay(at, { x: -10, y: -10 })).toBe('story.act1.alakazam.way.northwest');
+        expect(guildPointerWay(at, { x: 0, y: -10 })).toBe('story.act1.alakazam.way.north');
+        expect(guildPointerWay(at, { x: 10, y: -10 })).toBe('story.act1.alakazam.way.northeast');
+        // 22 degrees off east is still east; 23 is south-east.
+        expect(guildPointerWay(at, { x: 100, y: Math.tan((22 * Math.PI) / 180) * 100 })).toBe('story.act1.alakazam.way.east');
+        expect(guildPointerWay(at, { x: 100, y: Math.tan((23 * Math.PI) / 180) * 100 })).toBe('story.act1.alakazam.way.southeast');
+        expect(new Set(GUILD_POINTER_WAYS).size).toBe(8);
     });
 });

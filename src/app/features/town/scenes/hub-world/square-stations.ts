@@ -75,6 +75,28 @@ export type SquareStationKey =
 export const VISITOR_POINT: MapPoint = { x: 505, y: 268 };
 
 /**
+ * Ampharos's guild desk on the shipped square (5327.png, the fallback): the
+ * doorstep of the south-east leaf house, beside the clay pot (owner
+ * 2026-11-22). It is the same house the v5 art draws as Ampharos's guild,
+ * where the contract's `stations.guild` stands him behind his counter at
+ * (760,479). See the `guild` row below.
+ */
+export const SQUARE_GUILD_DOORSTEP: MapPoint = { x: 752, y: 474 };
+
+/**
+ * Where the guild desk stood until 2026-11-22: out on the crossroads stone's
+ * south-west rim, a keeper walked through. Both the shipped table and the
+ * r5 export (`square-v5.json`'s `stations.guild`) put it here, and the LIVE
+ * contract keeps it until the operator uploads the re-export with
+ * (760,479). While a contract still says this point, the square treats him
+ * as what he is there (`v4Stations`: walked into, `swappable`;
+ * `v4PresenceAnchors`: paired with the same crossroads point on the wire).
+ * A contract with any other point is read as it is. Delete this, and the
+ * two reads of it, once the live contract has moved.
+ */
+export const SQUARE_GUILD_CROSSROADS: MapPoint = { x: 476, y: 340 };
+
+/**
  * The thirteen counters in the square.
  *
  * Every coordinate was read off the live painting (`?debug` click logger,
@@ -248,24 +270,39 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         npcName: 'Chansey',
         cast: 'team',
     },
-    // Lampkeepers' Guild (doc 15 A1-4) — the early story beat a new player
-    // has to stumble into, so it stays on the busiest map, by the crossroads.
-    // Nudged 16 px north of its first pass: at (476,356) it was 63.7 px from
-    // the bulletin board, the only pair in the square still inside doc 32
-    // §3's 64 px rule once the knots were untied.
+    // Lampkeepers' Guild (doc 15 A1-4): Ampharos's desk, at the house drawn
+    // for it (owner 2026-11-22). The square v4/v5 art draws the south-east
+    // house as Ampharos (his head for a roof, his tail light on top, the
+    // contract's `guild-ampharos` and `counter-lampkeepers`), while this
+    // table kept him out on the crossroads at (476,340), walked through, so
+    // the house stood empty (`docs/handoffs/2026-11-22-smeargle-building.md`).
+    // On v5 the contract's `stations.guild` puts him behind that counter,
+    // (760,479). This point is the shipped square's (5327.png, the
+    // fallback), which draws a plain leaf house there and no counter: its
+    // doorstep beside the clay pot, inside the fenced yard, where Smeargle
+    // stood before he left for the Guild Grounds. It is also the guild's
+    // anchor in the presence map, so a peer at the desk on one square
+    // stands at it on the other.
+    //
+    // He used to be found by being in the way: a fresh entry lands on the
+    // crossroads, and so did he. Now Team Alakazam's scene (A1-3, the beat
+    // that opens the guild's books) ends with the camera on his desk and the
+    // Partner saying where it is (`team-alakazam-cutscene.ts`).
     {
         key: 'guild',
         anchor: 'guild',
-        x: 476,
-        y: 340,
+        x: SQUARE_GUILD_DOORSTEP.x,
+        y: SQUARE_GUILD_DOORSTEP.y,
         labelKey: 'story.square.station.guild',
         npcId: '0181',
         npcName: 'Ampharos',
         cast: 'guild',
-        // Standing out on the crossroads with no counter in front of him, so
-        // he is walked THROUGH rather than walked past — see `swappable`.
-        swappable: true,
-        // 77 px from the daily visitor on v5: neither zone reaches the other.
+        // Served across something on both squares, so never walked into (no
+        // `swappable`): on v5 across his counter, and here across the fence
+        // round the south-east yard, from the sand to its south-west (the
+        // nearest ground a player stands on is ~32 px off, inside his reach).
+        // A zone of its own size: on v5 it reaches the counter's frontage
+        // (25 px below him) and stops short of Xatu's (112 px west).
         promptReachPx: BALANCE.squarePromptReachPx.guild,
     },
     // Xatu's appraisal (doc 30 §1.3.4) — the counter that opens the deposit

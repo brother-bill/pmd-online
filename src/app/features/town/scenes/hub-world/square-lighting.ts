@@ -110,8 +110,9 @@ export const SQUARE_BUILDINGS: readonly SquareBuilding[] = [
         ] },
     },
     {
-        // The house behind the south-east fence: windows and a door, no keeper.
-        id: 'orangeSE', stations: [], door: { x: 748, y: 465 },
+        // The house behind the south-east fence: Ampharos's guild desk is on
+        // its doorstep (owner 2026-11-22; v5 draws this house as his guild).
+        id: 'orangeSE', stations: ['guild'], door: { x: 748, y: 465 },
         windows: [
             { x: 721, y: 408, opening: { x: 716, y: 403, width: 12, height: 12 }, ...SQUARE_WINDOW_PALETTE }, // orangeSE: film seed [721, 408]
             { x: 779, y: 406, opening: { x: 770, y: 403, width: 14, height: 12 }, ...SQUARE_WINDOW_PALETTE }, // orangeSE: film seed [781, 408]
@@ -149,8 +150,9 @@ export const SQUARE_BUILDINGS: readonly SquareBuilding[] = [
 /** Counters out in the open, belonging to no building. A new station has to be
  * listed here or in a building, or `square-lighting.spec.ts` fails. Sudowoodo
  * (`wareshop`) stands in the hedge row by the east road, pretending to be part
- * of it, so he is open air too. */
-export const OPEN_AIR_SQUARE_STATIONS: readonly SquareStationKey[] = ['gate', 'board', 'guild', 'plot', 'wareshop'];
+ * of it, so he is open air too. The guild was, out on the crossroads, until
+ * Ampharos moved to his own house (owner 2026-11-22, `orangeSE`). */
+export const OPEN_AIR_SQUARE_STATIONS: readonly SquareStationKey[] = ['gate', 'board', 'plot', 'wareshop'];
 
 /** The film's 23 openings, in its order (`square-night.spec.ts` pins it). */
 export const SQUARE_WINDOW_SEEDS: readonly WindowSeed[] = SQUARE_BUILDINGS.flatMap(building => building.windows);

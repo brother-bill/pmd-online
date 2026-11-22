@@ -2127,7 +2127,18 @@
                     "7": "Time to go."
                 },
                 "after": {
-                    "1": "(They're getting up there in age, huh. No idea what that was about.)"
+                    "1": "(They're getting up there in age, huh. No idea what that was about.)",
+                    "2": "Ampharos should hear about this. The guild's desk is over there, to the {{way}} of here."
+                },
+                "way": {
+                    "east": "east",
+                    "southeast": "southeast",
+                    "south": "south",
+                    "southwest": "southwest",
+                    "west": "west",
+                    "northwest": "northwest",
+                    "north": "north",
+                    "northeast": "northeast"
                 }
             },
             "guild": {

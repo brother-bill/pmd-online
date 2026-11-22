@@ -163,7 +163,7 @@ describe('square v5 station lights: the art they are cut from and hung on', () =
         expect(v5SpillLights(SQUARE_V5_SPILLS.filter(row => row.id === 'kecleon-front'), lanterns, [])[0].level).toBe(0);
         expect(v5GuildGlowLight(null)).toEqual([]);
         expect(v5GuildGlowLight({ x: 1, y: 2, alpha: 0 })).toEqual([]);
-        expect(v5GuildGlowLight({ x: 476, y: 340, alpha: 0.5 })[0]).toMatchObject({ x: 476, y: 340, level: 0.5 });
+        expect(v5GuildGlowLight({ x: 760, y: 479, alpha: 0.5 })[0]).toMatchObject({ x: 760, y: 479, level: 0.5 });
     });
 
     it('reaches the plaza\'s north lamps and the gate\'s out to their mouths, and only while the contract still puts them there', () => {
@@ -175,6 +175,22 @@ describe('square v5 station lights: the art they are cut from and hung on', () =
         }
         const other = SQUARE_V5_NIGHT_LAMPS.find(lamp => lamp.id === 'e-guild-s')!;
         expect(v5LampRadius(other)).toBe(other.radius);
+    });
+});
+
+describe("square v5 at night: Ampharos's tail light and his house's orb are one place (owner 2026-11-22)", () => {
+    const guild = SQUARE_V5_NIGHT_STATIONS['guild'];
+    const orb = SQUARE_V5_NIGHT_WINDOWS.find(window => window.id === 'guild-ampharos-orb')!;
+
+    it('stands him under the orb, at the house drawn for him, and not out on the crossroads', () => {
+        expect(guild).toEqual({ x: 760, y: 479 });
+        expect(orb.building).toBe('guild-ampharos');
+        // The glow he carries rises on the orb's own column, a pixel apart, in front of the house's foot row (the orb's).
+        expect(Math.abs(orb.light.x - guild.x)).toBeLessThanOrEqual(1);
+        expect(guild.y).toBeGreaterThanOrEqual(orb.footY!);
+        const [glow] = v5GuildGlowLight({ ...guild, alpha: 1 });
+        expect(Math.abs(glow.x - orb.light.x)).toBeLessThanOrEqual(1);
+        expect(Math.hypot(guild.x - 476, guild.y - 340)).toBeGreaterThan(200);
     });
 });
 

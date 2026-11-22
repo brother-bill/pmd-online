@@ -15,7 +15,7 @@ import { CRACKED_BELL_HANG, OLD_WELL_POINT } from './square-old-well';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
-import { JIRACHI_STAGE_CLEARS } from './jirachi-week-cutscene';
+import { jirachiStageClears } from './jirachi-week-cutscene';
 
 // stage-audit: features/town/scenes/hub-world/act4-walk-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/act4-stone-hill-cutscene.spec.ts
@@ -425,8 +425,9 @@ export function act4TwoSeatsAnimations(script: StoryScript): CutsceneAnimationDe
  * perches on Tyranitar's head, and lifts off again. On "Good. Read." the
  * map passes from Tyranitar to the Partner (a sparkle on each), the margin
  * note puts a "…" over the Partner, and the road's line is said with the
- * camera on the gate. Ampharos steps out of his rim post while it plays
- * (`JIRACHI_STAGE_CLEARS`). Reduced motion: the camera cuts, no easing.
+ * camera on the gate. A keeper on the stone's rim steps out while it plays
+ * (`jirachiStageClears`: Ampharos, on a square that still stands him on the
+ * crossroads). Reduced motion: the camera cuts, no easing.
  */
 export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
     const { stage, director, script } = ctx;
@@ -440,7 +441,7 @@ export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
     const hidden: string[] = [];
     try {
         await stage.ensureLoaded(act4TwoSeatsAnimations(script));
-        for (const key of JIRACHI_STAGE_CLEARS) {
+        for (const key of jirachiStageClears(stone, station => ctx.npcAt(station))) {
             ctx.setStationNpcVisible(key, false);
             hidden.push(key);
         }

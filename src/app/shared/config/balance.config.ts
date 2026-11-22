@@ -4782,6 +4782,10 @@ export const BALANCE = {
      * - `party`, `guild`, `visitor`: the three keepers on the open
      *   crossroads, whose radius zones overlapped their neighbours' (party
      *   and the TM counter 96 px apart, Ampharos and the visitor 77).
+     *   Ampharos left the crossroads for his own counter on 2026-11-22
+     *   (`stations.guild` (760,479)); 38 still reaches its frontage, 25 px
+     *   below him, and still keeps clear of the visitor on a contract that
+     *   stands him on the crossroads until its re-export is uploaded.
      */
     squarePromptReachPx: {
         board: 24,
