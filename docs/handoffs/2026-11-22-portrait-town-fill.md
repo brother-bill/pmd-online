@@ -88,7 +88,11 @@ strip over a mostly empty deck. Both are fixed.
 - `pnpm run lint`: pass. `pnpm run typecheck`: pass.
 - `pnpm run test:dir src/app/core/components/phaser-game` (32) and
   `src/app/features/multiplayer/ui/chat` (117): pass. Full `pnpm run test`:
-  see the job's final message.
+  27,545 passed, 17 skipped, 1 failed. The failure was
+  `ui-scale.config.spec.ts`'s "no max-width in the shell stylesheet" check,
+  which read the narrow window's media query as a cap. It now matches
+  declarations only, and that spec file passes (216). The full suite was not
+  run again after that one-line spec change.
 - New and changed specs: `game-aspect.spec.ts` (the fill set, 9:20, the
   narrow window's query held equal to the stylesheet's and ordered before the
   touch block), `chat-widget.component.spec.ts` (the town rests as its icon

@@ -1833,7 +1833,9 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         expect(canvas, '#game-container canvas rule').not.toBeNull();
         expect(canvas![1]).toMatch(/width:\s*100%;/);
         expect(canvas![1]).toMatch(/height:\s*100%;/);
-        expect(game.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/max-(width|height):/);
+        // A DECLARATION capping a box; a media query's condition
+        // (NARROW_PORTRAIT_QUERY's max-width) caps nothing.
+        expect(game.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/max-(width|height):[^;{}()]*;/);
     });
 
     it('keeps the dungeon status panel readable on a portrait phone', () => {
