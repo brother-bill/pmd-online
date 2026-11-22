@@ -23,7 +23,15 @@ import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import type { PrizeSource, UnlockRunRef } from '@singularity/pmd-contracts';
 import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
 import { isPlaced, movedInstance, ownedCopies } from '../../../shared/lib/save-repair/transfer-recovery';
-import { decideDeedRepair, readDeedReceipt } from '../../../shared/lib/save-repair/deed-recovery';
+import {
+    decideDeedRepair,
+    decideYardRepair,
+    readDeedReceipt,
+    readYardReceipt,
+} from '../../../shared/lib/save-repair/deed-recovery';
+import { EXTERIOR_ID, nextYardPlot, savedSize } from '../../../shared/lib/home-layout/placement';
+import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
+import type { YardPlotId } from '../../../shared/config/home/yard-plots.config';
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/save-repair/blob-capabilities';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
@@ -577,9 +585,24 @@ export class SaveService {
         return this.queueHomeWrite(() => this.settleDeedPurchase()).catch(() => null);
     }
 
-    /** The repair itself. Callers must already hold the home lock. */
+    /**
+     * The repair itself, for a receipt of either kind (a house deed or a
+     * yard upgrade, #4606: one field holds one purchase). Callers must
+     * already hold the home lock.
+     */
     private async settleDeedPurchase(): Promise<'completed' | 'refunded' | null> {
-        const receipt = readDeedReceipt((await this.getProfile()).deedPurchase);
+        const stored = (await this.getProfile()).deedPurchase;
+        const yardReceipt = readYardReceipt(stored);
+        if (yardReceipt) {
+            const home = await this.readHome();
+            const yardRoom = (home.rooms ?? []).find(room => room['id'] === EXTERIOR_ID);
+            const repair = decideYardRepair(yardReceipt, { yard: savedSize(yardRoom) });
+            const plot = yardReceipt.plot;
+            return (await this.closeYardPurchase(plot, repair.action === 'refund'))
+                ? repair.outcome
+                : null;
+        }
+        const receipt = readDeedReceipt(stored);
         if (!receipt) return null;
         const home = await this.readHome();
         const repair = decideDeedRepair(receipt, { ownedTier: home.tier ?? -1 });
@@ -600,12 +623,44 @@ export class SaveService {
      * cleared) has no receipt to match, so a second attempt pays nothing.
      */
     private refundDeedPurchase(tier: number): Promise<boolean> {
+        return this.closeReceipt(stored => {
+            const receipt = readDeedReceipt(stored);
+            return receipt?.tier === tier ? receipt : undefined;
+        }, true);
+    }
+
+    /** Tear up the receipt for a deed that did land, money and all. */
+    private clearDeedPurchase(tier: number): Promise<boolean> {
+        return this.closeReceipt(stored => {
+            const receipt = readDeedReceipt(stored);
+            return receipt?.tier === tier ? receipt : undefined;
+        }, false);
+    }
+
+    /** The yard upgrade's refund or clear: the same compare-and-swap, on the row. */
+    private closeYardPurchase(plot: YardPlotId, refund: boolean): Promise<boolean> {
+        return this.closeReceipt(stored => {
+            const receipt = readYardReceipt(stored);
+            return receipt?.plot === plot ? receipt : undefined;
+        }, refund);
+    }
+
+    /**
+     * Tear up the receipt `match` finds, crediting its price back when
+     * `refund` is set, in ONE profile write. No match, no write.
+     */
+    private closeReceipt(
+        match: (stored: unknown) => { price: number } | undefined,
+        refund: boolean,
+    ): Promise<boolean> {
         return this.mutateProfile(current => {
-            const receipt = readDeedReceipt(current.deedPurchase);
-            if (receipt?.tier !== tier) return { patch: {}, result: false };
+            const receipt = match(current.deedPurchase);
+            if (!receipt) return { patch: {}, result: false };
+            // `{}`, not a delete: a merge patch can overwrite a field but
+            // never remove one. Both readers take it as "nothing in flight".
             return {
                 patch: {
-                    bankMoney: (current.bankMoney ?? 0) + receipt.price,
+                    ...(refund ? { bankMoney: (current.bankMoney ?? 0) + receipt.price } : {}),
                     deedPurchase: {},
                 },
                 result: true,
@@ -613,14 +668,69 @@ export class SaveService {
         });
     }
 
-    /** Tear up the receipt for a deed that did land, money and all. */
-    private clearDeedPurchase(tier: number): Promise<boolean> {
-        return this.mutateProfile(current => {
-            const receipt = readDeedReceipt(current.deedPurchase);
-            if (receipt?.tier !== tier) return { patch: {}, result: false };
-            // `{}`, not a delete: a merge patch can overwrite a field but
-            // never remove one. `readDeedReceipt` reads both as "nothing".
-            return { patch: { deedPurchase: {} }, result: true };
+    /**
+     * A yard upgrade from Persian's counter (#4606): the yard grows to a
+     * `YARD_PLOTS` row, paid from the bank.
+     *
+     * The same two documents as `buyHomeDeed` and the same answer to them:
+     * the debit and a receipt (`deedPurchase: { kind: 'yard', plot, price,
+     * startedAt }`) are one profile mutation, the yard grows in a second
+     * write, a refused write is refunded at once, and a process killed
+     * between the two leaves the receipt for `recoverDeedPurchase()`, which
+     * clears it when the saved yard holds the row's size and refunds it
+     * otherwise.
+     *
+     * `'stale'` when this row is not the next one on sale for this home
+     * (another tab bought it, the save has no cabin yet, the row is not
+     * offered): nothing is charged.
+     */
+    buyYardPlot(plotId: YardPlotId, price: number): Promise<'bought' | 'stale' | 'short'> {
+        return this.queueHomeWrite(async () => {
+            // A receipt of either kind left over is settled first: this
+            // purchase's receipt would overwrite it in the one field.
+            await this.settleDeedPurchase();
+            const home = await this.readHome();
+            const tier = home.tier ?? -1;
+            const plot = YARD_PLOTS.find(entry => entry.id === plotId);
+            // Tier 0 is the campsite: no editable yard to grow.
+            if (!plot || tier < 1) return 'stale';
+            const yardRoom = (home.rooms ?? []).find(room => room['id'] === EXTERIOR_ID);
+            if (nextYardPlot(tier, savedSize(yardRoom))?.id !== plot.id) return 'stale';
+            const paid = await this.mutateProfile(current => {
+                const banked = current.bankMoney ?? 0;
+                const clean = Math.floor(price);
+                if (!Number.isFinite(clean) || clean < 0 || banked < clean) {
+                    return { patch: {}, result: false };
+                }
+                return {
+                    patch: {
+                        bankMoney: banked - clean,
+                        deedPurchase: {
+                            kind: 'yard',
+                            plot: plot.id,
+                            price: clean,
+                            startedAt: new Date().toISOString(),
+                        },
+                    },
+                    result: true,
+                };
+            });
+            if (!paid) return 'short';
+            try {
+                await this.writeHome({
+                    rooms: growHomeRooms(tier, home.rooms, { w: plot.w, h: plot.h }),
+                });
+            } catch (error) {
+                await this.closeYardPurchase(plot.id, true);
+                throw error;
+            }
+            try {
+                await this.closeYardPurchase(plot.id, false);
+            } catch {
+                // A receipt left over a yard that grew reads as `completed`
+                // next time, exactly as a deed's does.
+            }
+            return 'bought';
         });
     }
 
