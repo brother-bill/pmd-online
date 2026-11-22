@@ -18,7 +18,6 @@ import type { ColliderSpec, DistrictMapData, MapRect, TiledMapJson } from '../..
 import { enterZone, returnToSquare } from '../../../town/scenes/zone/enter-zone';
 import { zoneMapAvailable } from '../../../town/scenes/zone/zone-content';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { HOME_ZONE_IDS } from '../../../../shared/config/terrain-registry';
 import { ZONE_KINDS } from '../../../../shared/config/zones/zone-manifest';
 import type { ZoneKind } from '../../../../shared/config/zones/zone-manifest';
 
@@ -30,13 +29,9 @@ export interface ZoneBrowserRow {
     tags: readonly string[];
     /** CDN key of the painting, as the registry spells it. */
     image: string;
-    /** An offered home (`HOME_ZONE_IDS`), not just a painting. */
-    home: boolean;
 }
 
 export type ZoneKindFilter = 'all' | ZoneKind;
-
-const HOME_SLUGS: ReadonlySet<string> = new Set(HOME_ZONE_IDS);
 
 /** Every registry row, in registry order. */
 export const ZONE_BROWSER_ROWS: readonly ZoneBrowserRow[] = ZONE_REGISTRY.map(row => ({
@@ -46,7 +41,6 @@ export const ZONE_BROWSER_ROWS: readonly ZoneBrowserRow[] = ZONE_REGISTRY.map(ro
     group: row.group ?? '',
     tags: row.tags,
     image: row.image,
-    home: HOME_SLUGS.has(row.slug),
 }));
 
 /** Kind first, then a case-blind substring of slug or name. */
@@ -95,7 +89,9 @@ type Detail =
 
 /**
  * F3 → Zone browser (#2613 step 1): every `ZONE_REGISTRY` row, for reviewing
- * the friend-area home batches. The selected painting shows at native px
+ * the zone paintings and their maps (a friend area's `kind` is on its row;
+ * none of them is a home: `shared/config/maps/map-kinds.ts`). The selected
+ * painting shows at native px
  * under its map's colliders, stations and exits, and Enter walks into it
  * through `enterZone`, the same call `__pmdTestApi.enterZone` makes.
  *
@@ -163,9 +159,6 @@ type Detail =
                                         <span class="zb-map" [class]="'m-' + (maps().get(row.slug) ?? 'checking')">
                                             {{ mapLabel(row.slug) }}
                                         </span>
-                                        @if (row.home) {
-                                            <span class="zb-home">home</span>
-                                        }
                                     </div>
                                     <div class="zb-meta">
                                         {{ row.kind ?? '—' }} · {{ row.group || '—' }} · {{ row.tags.join(' ') || '—' }}
@@ -180,9 +173,6 @@ type Detail =
                         <div class="zb-detail-head">
                             <span class="zb-name">{{ row.name }}</span>
                             <span class="mono">{{ row.slug }}</span>
-                            @if (row.home) {
-                                <span class="zb-home">offered home</span>
-                            }
                             <label class="zb-toggle">
                                 <input
                                     type="checkbox"
@@ -258,11 +248,10 @@ type Detail =
             .zb-row.selected { background: #2c3c62; }
             .zb-meta, .dim { color: #8892a8; }
             .zb-meta { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-            .zb-map, .zb-home { font-size: 10px; padding: 0 4px; border-radius: 3px; }
+            .zb-map { font-size: 10px; padding: 0 4px; border-radius: 3px; }
             .m-yes { background: #1f4a2c; color: #9fe8a8; }
             .m-no { color: #8892a8; }
             .m-checking { color: #ffd76a; }
-            .zb-home { background: #4a3a1a; color: #ffd76a; }
             .mono { color: #8fb8ff; }
             .zb-detail { flex: 1; min-width: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
             .zb-toggle { display: flex; gap: 4px; align-items: center; }

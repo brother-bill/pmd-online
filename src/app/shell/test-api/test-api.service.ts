@@ -82,7 +82,7 @@ import { HomeVisitDialogComponent } from '../../features/home/ui/dialog/home-vis
 import { FriendAreasDialogComponent } from '../../features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import type { FriendAreasMode } from '../../core/dialogs/friend-areas.dialog';
 import { CampsService } from '../../features/home/services/camps.service';
-import { isCampSlug } from '../../shared/lib/camp-housing/camps.config';
+import { isFriendAreaSlug } from '../../shared/lib/camp-housing/camps.config';
 import type { RosterOrigin } from '../../core/services/database/database.service';
 import { StoryTextDialogComponent } from '../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../../features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -2644,7 +2644,7 @@ export class TestApiService implements TestApiHookSink {
                 };
             },
             /** Buy a camp without the counter (arrangement only; the journey e2e buys at the counter). */
-            buyCamp: (slug: string) => (isCampSlug(slug) ? this.camps.buy(slug) : Promise.resolve(null)),
+            buyCamp: (slug: string) => (isFriendAreaSlug(slug) ? this.camps.buy(slug) : Promise.resolve(null)),
             /** The Friend Areas list, as the Wares row ('shop') or the plot's sign ('visit') opens it. */
             openFriendAreas: (mode: FriendAreasMode = 'shop') => {
                 this.dialogs.open(FriendAreasDialogComponent, {
@@ -2661,7 +2661,7 @@ export class TestApiService implements TestApiHookSink {
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     visitCamp?: (slug: string) => Promise<boolean>;
                 };
-                if (!scene?.visitCamp || !isCampSlug(slug)) return false;
+                if (!scene?.visitCamp || !isFriendAreaSlug(slug)) return false;
                 return scene.visitCamp(slug);
             },
             /** The live Friend Area's residents and where they stand; null off a camp. */

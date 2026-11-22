@@ -3690,7 +3690,7 @@ export const BALANCE = {
     /**
      * Friend Areas as base camps (doc 65). Bought at Sudowoodo's Wares from
      * carried Poké, like every Wares row; which camp a habitat sits in is
-     * `CAMP_PRICE_TIER` (`camps.config.ts`).
+     * `FRIEND_AREA_PRICE_TIER` (`camps.config.ts`).
      *
      * Priced against the deeds: a meadow camp is under the cabin deed (3500)
      * so an early recruit's home is a run or two of savings, a wild camp is

@@ -72,7 +72,7 @@ import { STORY_QUESTS } from './features/story/config/story-quests';
 import { STARTER_HOME_THEMES } from './shared/config/home/starter-home.config';
 import type { BazaarServiceKind } from './features/dungeon/config/secret-bazaar.config';
 import type { SwatchSection } from './shared/config/swatch-registry';
-import { HOME_ZONE_IDS } from './shared/config/terrain-registry';
+import { FRIEND_AREA_SLUGS } from './shared/lib/camp-housing/camps.config';
 import { TOWN_FEATURES } from './shared/config/town/town-features';
 import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './shared/config/yard-personas';
 import { ALLY_TACTICS } from './features/dungeon/lib/turn-system/ally-tactics';
@@ -493,10 +493,10 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.home.house.tent_*.name': one(STARTER_HOME_THEMES),
     // ...and its hero houses (#2474), one per starter line too.
     'story.home.house.hero_*.name': one(STARTER_HOME_THEMES),
-    // terrain-registry's HOME_ZONES build their keys from the zone slug; the
-    // Friend Areas (doc 65) and the developer map preview name them.
-    'story.home.terrain.*.name': one(HOME_ZONE_IDS),
-    'story.home.terrain.*.blurb': one(HOME_ZONE_IDS),
+    // `friendAreaNameKey` builds a Friend Area's name key from its slug (doc
+    // 65). The key sits under `home.terrain` because these were base grounds
+    // from 2026-10-15 to 2026-11-05; the seven base camps' keys are literal.
+    'story.home.terrain.*.name': one(FRIEND_AREA_SLUGS),
     'story.home.garden.species.*': one(FLOWER_SPECIES),
     'story.home.garden.colour.*': one(FLOWER_COLOURS),
     'story.home.visit.visibility.*': one(HOME_VISIBILITIES),

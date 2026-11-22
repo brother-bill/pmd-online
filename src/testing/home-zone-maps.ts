@@ -1,20 +1,19 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TiledMapJson } from '../app/core/scenes/district-kit/district-map';
-import { isHomeZone } from '../app/shared/config/terrain-registry';
 import type { TerrainId } from '../app/shared/config/terrain-registry';
 import type { ObstacleFixture } from './station-reach';
 
 /**
- * A home's committed map and obstacle fixture, read BY SLUG (#2613).
+ * A map's committed JSON and obstacle fixture, read BY NAME (#2613): a base
+ * camp's by its id, a friend area's (`zone-<slug>`) by its slug.
  *
  * Four spec files each carried a hand-written table of twenty-seven JSON
- * imports — one line per terrain, per file — so registering one home zone
- * meant editing all four. They read through here now, and a batch that adds
- * a row to `home-zones/` adds nothing to a spec.
+ * imports — one line per terrain, per file — so registering one map
+ * meant editing all four. They read through here now.
  *
- * - `public/maps/zone-<slug>.json` is the map a home zone mounts, and
- *   `public/maps/<id>.json` a camp's (the descriptor's `mapJson`);
+ * - `public/maps/zone-<slug>.json` is the map a friend area mounts, and
+ *   `public/maps/<id>.json` a base camp's (the descriptor's `mapJson`);
  * - `src/testing/fixtures/<same name>-obstacles.json` is its geometry, frozen
  *   by `pnpm run emit:map-obstacles <map>`;
  * - `src/testing/fixtures/zone-manifest.json` is the CDN's record of each
@@ -45,11 +44,6 @@ function readJson<T>(relative: string): T {
     return value as T;
 }
 
-/** The map file's name, without `.json`: `zone-<slug>` for a home zone, the id for a camp. */
-function mapName(id: TerrainId): string {
-    return isHomeZone(id) ? `zone-${id}` : id;
-}
-
 /** `public/maps/zone-<slug>.json`, for any zone slug with a committed map. */
 export function zoneMapJson(slug: string): TiledMapJson {
     return readJson<TiledMapJson>(`public/maps/zone-${slug}.json`);
@@ -60,19 +54,19 @@ export function zoneObstacles(slug: string): ObstacleFixture {
     return readJson<ObstacleFixture>(`src/testing/fixtures/zone-${slug}-obstacles.json`);
 }
 
-/** The map any terrain mounts — a camp's or a home zone's. */
+/** The map a base camp mounts (`public/maps/<id>.json`). */
 export function terrainMapJson(id: TerrainId): TiledMapJson {
-    return readJson<TiledMapJson>(`public/maps/${mapName(id)}.json`);
+    return readJson<TiledMapJson>(`public/maps/${id}.json`);
 }
 
-/** The obstacle fixture of any terrain — a camp's or a home zone's. */
+/** A base camp's obstacle fixture. */
 export function terrainObstacles(id: TerrainId): ObstacleFixture {
-    return readJson<ObstacleFixture>(`src/testing/fixtures/${mapName(id)}-obstacles.json`);
+    return readJson<ObstacleFixture>(`src/testing/fixtures/${id}-obstacles.json`);
 }
 
 /**
- * Every zone slug with a committed `public/maps/zone-*.json`, offered or not,
- * sorted. Matched on the whole file name, because `public/maps` holds more
+ * Every zone slug with a committed `public/maps/zone-*.json` (the friend
+ * areas, `map-kinds.ts`), sorted. Matched on the whole file name, because `public/maps` holds more
  * than maps: `heightmaps/` is the camps' ground (#3303).
  */
 export function committedZoneMaps(): string[] {

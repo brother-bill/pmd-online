@@ -1,4 +1,4 @@
-import { CAMP_SLUGS } from '../../../../../shared/lib/camp-housing/camps.config';
+import { FRIEND_AREA_SLUGS } from '../../../../../shared/lib/camp-housing/camps.config';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -131,7 +131,7 @@ describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', (
                             Promise.resolve({ heroRosterId: null, partnerRosterId: null, rankPoints: 0 }),
                         getRosterCount: () => Promise.resolve(entries.length),
                         // Every camp owned: these specs are about the box, not doc 65.
-                        campHousing: () => Promise.resolve({ owned: new Set(CAMP_SLUGS), anchors: new Set<string>() }),
+                        campHousing: () => Promise.resolve({ owned: new Set(FRIEND_AREA_SLUGS), anchors: new Set<string>() }),
                         queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
                             Promise.resolve(applyRosterQuery(entries, query)),
                         getBag: () => Promise.resolve([]),

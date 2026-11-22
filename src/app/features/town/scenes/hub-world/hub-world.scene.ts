@@ -254,7 +254,7 @@ import type { SceneChatBody } from '../../../multiplayer/lib/chat/scene-chat-lay
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { TeamNameService } from '../../services/team/team-name.service';
 import { CampsService } from '../../../home/services/camps.service';
-import { campNameKey, campPrice } from '../../../../shared/lib/camp-housing/camps.config';
+import { friendAreaNameKey, friendAreaPrice } from '../../../../shared/lib/camp-housing/camps.config';
 import { habitatOf } from '../../../../shared/lib/camp-housing/camp-housing';
 import { WorldMapArtService } from '../../services/world-map-art.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
@@ -2874,7 +2874,7 @@ export class HubWorldScene extends DistrictScene {
             // Marked first: once means once, even if the tab closes mid-line.
             await this.camps.markAsked(recruit.id);
             const habitat = habitatOf(recruit.species);
-            const camp = String(this.trans.instant(campNameKey(habitat)));
+            const camp = String(this.trans.instant(friendAreaNameKey(habitat)));
             const leader = await this.save.getLeader();
             const speaker = {
                 dexNo: recruit.dexNo,
@@ -2886,7 +2886,7 @@ export class HubWorldScene extends DistrictScene {
                 name: recruit.species,
                 leader: leader ? this.storyState.speciesName(leader.species) : '',
                 camp,
-                price: String(campPrice(habitat)),
+                price: String(friendAreaPrice(habitat)),
             };
             this.dialogBusy = true;
             try {

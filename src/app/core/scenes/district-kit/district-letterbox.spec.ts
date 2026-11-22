@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { TERRAINS } from '../../../shared/config/terrain-registry';
 import { RENDER_SCALE_CHANGED } from '../../../shared/lib/canvas-text/device-pixel-canvas';
-import { terrainMapJson } from '../../../../testing/home-zone-maps';
+import { committedZoneMaps, terrainMapJson, zoneMapJson } from '../../../../testing/home-zone-maps';
+import { ZONE_REGISTRY } from '../../../shared/config/zones/zone-registry';
+import { zoneDescriptor } from './zone-descriptor';
 import { FRIEND_AREA_SCREENS, screenGame } from '../../../../testing/friend-area-screens';
 import {
     DEVICE_PX_DRIFT,
@@ -116,14 +118,20 @@ describe('centredClamp — a short span is centred, a long one clamps like Phase
     });
 });
 
-describe('every home terrain, at both camera sizes: a margin is split evenly', () => {
-    const rows = TERRAINS.map(t => {
-        const json = terrainMapJson(t.id);
-        return { id: t.id, zoom: t.descriptor.zoom, map: { width: json.width * json.tilewidth, height: json.height * json.tileheight } };
-    });
+describe('every base camp and Friend Area map, at both camera sizes: a margin is split evenly', () => {
+    const size = (json: { width: number; height: number; tilewidth: number; tileheight: number }) =>
+        ({ width: json.width * json.tilewidth, height: json.height * json.tileheight });
+    const rows = [
+        ...TERRAINS.map(t => ({ id: t.id as string, zoom: t.descriptor.zoom, map: size(terrainMapJson(t.id)) })),
+        ...committedZoneMaps().map(slug => ({
+            id: slug,
+            zoom: zoneDescriptor(ZONE_REGISTRY.find(row => row.slug === slug)!).zoom,
+            map: size(zoneMapJson(slug)),
+        })),
+    ];
 
-    it('reads every terrain (7 camps and the home zones)', () => {
-        expect(rows.length).toBe(TERRAINS.length);
+    it('reads every map (7 base camps and the Friend Areas)', () => {
+        expect(rows.length).toBe(TERRAINS.length + committedZoneMaps().length);
         expect(rows.length).toBeGreaterThan(50);
     });
 

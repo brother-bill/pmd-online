@@ -1,33 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
-import { zoneMapJson, zoneObstacles } from '../../../../testing/home-zone-maps';
+import { zoneObstacles } from '../../../../testing/home-zone-maps';
 import { mapReach } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
-import { SEA } from '../../../shared/config/home-zone-rows/sea';
-import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 
 /**
- * The sea homes' painted hazards (#2613).
- *
- * `home-map-acceptance.spec.ts` holds these six maps to the list every home
- * passes; what it cannot know is what each painting SHOWS. These are those
+ * The sea friend areas' painted hazards (#2613). Authored in 2026-10 for a
+ * base to stand on; since 2026-11-05 Friend Areas only (doc 65), walked by
+ * the zone scene. What each painting SHOWS is pinned here. These are those
  * facts, one painting at a time, read off the reviewed collision
  * (`docs/handoffs/home-zones-sea.md`): each `solid` point is coral, a rock,
  * a ruin, a wreck or a crystal that no roster body may stand on, and each
  * `ground` point is painted seabed beside them that stays walkable — on
  * Serene Sea, a pebble the hue seed made solid and the review gave back.
- *
- * Every one of these paintings is a seabed, and the seabed is the ground, so
- * there is no surface for Whiscash's pier: none of the six has a pond.
  */
 interface Witnesses {
     readonly solid: Readonly<Record<string, MapPoint>>;
     readonly ground: Readonly<Record<string, MapPoint>>;
 }
 
-const WITNESSES: Readonly<Record<(typeof SEA.offered)[number]['id'], Witnesses>> = {
+const WITNESSES: Readonly<Record<'treasure-sea' | 'deep-sea-floor' | 'bountiful-sea' | 'serene-sea' | 'deep-sea-current' | 'seafloor-cave', Witnesses>> = {
     'treasure-sea': {
         solid: {
             "the wreck's hull": { x: 120, y: 120 },
@@ -123,18 +117,8 @@ const WITNESSES: Readonly<Record<(typeof SEA.offered)[number]['id'], Witnesses>>
 
 const BODIES = rosterBodies(FRAMES as SpriteFrameSizes);
 
-describe('sea home witnesses (#2613)', () => {
-    it('witnesses every home the batch offers, and only those', () => {
-        expect(Object.keys(WITNESSES).sort()).toEqual(SEA.offered.map(row => row.id).sort());
-    });
-
-    describe.each(SEA.offered.map(row => row.id))('%s', slug => {
-        it('is a seabed, so authors no pond', () => {
-            const row = SEA.offered.find(home => home.id === slug)!;
-            expect(row.water).toBe(false);
-            expect(readDistrictMap(zoneMapJson(slug)).anchors.has('pond')).toBe(false);
-        });
-
+describe('sea friend-area witnesses (#2613)', () => {
+    describe.each(Object.keys(WITNESSES) as (keyof typeof WITNESSES)[])('%s', slug => {
         describe.each(BODIES)('a walker with the $label', body => {
             const fixture = zoneObstacles(slug);
             const spawn = fixture.stations!.find(station => station.name === 'spawn')!;
