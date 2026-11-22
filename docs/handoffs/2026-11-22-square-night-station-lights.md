@@ -109,6 +109,17 @@ facings). Both would match the square's palette and replace the cuts.
 - `pnpm run test:dir src`: 1591 files. Before the i18n state commit, 1 failed
   (`i18n-keys.spec.ts`, already red on main) and 27,310 passed. After it,
   `i18n-keys.spec.ts` passes 28/28.
+- Repair pass (after the runner refused to publish on `pnpm run typecheck`,
+  exit 2): rebased onto `origin/main`. The i18n state commit dropped as already
+  upstream. The spec cast a partial contract to `SquareV5Contract`
+  (TS2352), so `v5LampLights` and `v5WindowLights` now take only the fields
+  they read (`Pick<SquareV5Contract, 'lamps'>` / `'windows'`) and the cast is
+  gone. After it: `pnpm run typecheck` exit 0, `pnpm run lint` exit 0,
+  `eslint . --no-cache --quiet` exit 0 (with a 6 GiB heap; the default one ran
+  out). `test:dir` over lighting, the hub world, `shared/config` and the i18n
+  keys: 2530 passed, 2 failed, both in `ui-colours.config.spec.ts`. They come
+  from main's #1709: `zosma-row.component.ts` spells `--pmd-info` and
+  `--pmd-warn` hex values. That is not this job's code.
 - Not run: `pnpm run test` (the Angular AOT suite) and the e2e suite (a fleet job
   cannot run Playwright). `e2e/tests/square-v5.spec.ts`'s night test runs on a
   fixture with none of the anchor objects, so it hangs no lanterns, and at 22:00

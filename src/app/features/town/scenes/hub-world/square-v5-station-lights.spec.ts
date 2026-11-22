@@ -41,8 +41,8 @@ function nightLights(contract: NightContract, withStationLights: boolean): Light
     const lamps = contract.lamps.map(lamp => ({ ...lamp, radius: withStationLights ? v5LampRadius(lamp) : lamp.radius }));
     const full = (n: number) => Array.from({ length: n }, () => 1);
     const base: LightSource[] = [
-        ...v5LampLights({ ...contract, lamps } as SquareV5Contract, full(lamps.length)),
-        ...v5WindowLights(contract as SquareV5Contract, full(contract.windows.length)),
+        ...v5LampLights({ lamps }, full(lamps.length)),
+        ...v5WindowLights(contract, full(contract.windows.length)),
     ];
     if (!withStationLights) return presentLights(base, NIGHT.duskMix);
     const lanterns = v5Lanterns(contract);
