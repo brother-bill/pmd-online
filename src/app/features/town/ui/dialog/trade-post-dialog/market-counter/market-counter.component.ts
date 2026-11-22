@@ -363,7 +363,7 @@ export class MarketCounterState {
                 /* Stated: screen space re-resolves and re-rounds 'normal' at
                    every used font size. */
                 line-height: 1;
-                padding: var(--ui-space-2, 4px) var(--ui-space-4, 8px);
+                padding: var(--ui-space-3, 6px) var(--ui-space-4, 8px);
             }
 
             .search {
