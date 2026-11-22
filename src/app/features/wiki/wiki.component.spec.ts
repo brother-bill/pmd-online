@@ -8,6 +8,7 @@ import { WIKI_SECTIONS } from './wiki.content';
 import { WikiCommentsService } from './wiki-comments/wiki-comments.service';
 import { PatchNotesService } from './wiki-patch-notes/patch-notes.service';
 import { keyEchoTranslation } from '../../../testing/fakes/translation';
+import { PlantingGuideService } from '../home/services/planting-guide.service';
 
 describe('WikiComponent', () => {
     /**
@@ -74,6 +75,24 @@ describe('WikiComponent', () => {
             expect(table.querySelectorAll('thead th[scope="col"]').length).toBeGreaterThan(0);
             expect(table.querySelectorAll('tbody th[scope="row"]').length).toBeGreaterThan(0);
         }
+        fixture.destroy();
+    }, RENDER_TIMEOUT_MS);
+
+    it('draws the planting time-lapse on the flowers page, with no game button on /wiki (#4607)', async () => {
+        await TestBed.configureTestingModule({ imports: [WikiComponent], providers: stubs }).compileComponents();
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const flowers = root.querySelector('#flowers')!.closest('section')!;
+        const figure = flowers.querySelector('.figure')!;
+        expect(figure).not.toBeNull();
+        expect(figure.querySelector('app-planting-timelapse figure[aria-label]')).not.toBeNull();
+        expect(figure.querySelectorAll('app-planting-timelapse [role="img"]').length).toBeGreaterThan(0);
+        expect(figure.querySelector('.figure-caption')?.textContent).toContain('dirt mound to bloom');
+        expect(root.querySelectorAll('app-planting-timelapse')).toHaveLength(1);
+        expect(root.querySelector('app-wiki-planting-guide-button')).toBeNull();
+        expect(root.textContent).not.toContain('Open the planting guide');
         fixture.destroy();
     }, RENDER_TIMEOUT_MS);
 
@@ -418,6 +437,7 @@ describe('embedded Journal wiki', () => {
             { provide: TranslationService, useValue: keyEchoTranslation() },
             { provide: WikiCommentsService, useValue: comments },
             { provide: PatchNotesService, useValue: { listNotes: vi.fn(), listReleases: vi.fn() } },
+            { provide: PlantingGuideService, useValue: { show: vi.fn() } },
         ] });
         const fixture = TestBed.createComponent(WikiComponent);
         fixture.componentRef.setInput('embedded', true);
@@ -455,6 +475,32 @@ describe('embedded Journal wiki', () => {
         fixture.destroy();
     }, 30_000);
 
+    it('offers the planting guide under the time-lapse, in the Journal only (#4607)', async () => {
+        const guide = { show: vi.fn() };
+        TestBed.configureTestingModule({ imports: [WikiComponent], providers: [
+            { provide: TranslationService, useValue: keyEchoTranslation() },
+            { provide: WikiCommentsService, useValue: { signedIn: false, listComments: vi.fn(), listReplies: vi.fn() } },
+            { provide: PatchNotesService, useValue: { listNotes: vi.fn(), listReleases: vi.fn() } },
+            { provide: PlantingGuideService, useValue: guide },
+        ] });
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.componentRef.setInput('embedded', true);
+        fixture.componentRef.setInput('section', 'flowers');
+        fixture.detectChanges(); await fixture.whenStable();
+        const root: HTMLElement = fixture.nativeElement;
+        const buttons = root.querySelectorAll<HTMLButtonElement>('app-wiki-planting-guide-button button');
+        expect(buttons).toHaveLength(1);
+        const button = buttons[0];
+        expect(button.hasAttribute('libgamebtn')).toBe(true);
+        expect(button.type).toBe('button');
+        expect(button.textContent?.trim()).toBe('Open the planting guide');
+        expect(button.closest('section')?.querySelector('#flowers')).not.toBeNull();
+        expect(button.closest('.figure')?.querySelector('app-planting-timelapse')).not.toBeNull();
+        button.click();
+        expect(guide.show).toHaveBeenCalledTimes(1);
+        fixture.destroy();
+    }, 30_000);
+
     it('opens on its section in layout px while the dialog is still scaling in', async () => {
         // The Journal's first render lands inside pmd-dialog-in's first frame,
         // scale(0.96): every rect shrinks, scrollTop does not (CI run 39254168907).
@@ -469,6 +515,7 @@ describe('embedded Journal wiki', () => {
             { provide: TranslationService, useValue: keyEchoTranslation() },
             { provide: WikiCommentsService, useValue: { signedIn: false, listComments: vi.fn(), listReplies: vi.fn() } },
             { provide: PatchNotesService, useValue: { listNotes: vi.fn(), listReleases: vi.fn() } },
+            { provide: PlantingGuideService, useValue: { show: vi.fn() } },
         ] });
         const fixture = TestBed.createComponent(WikiComponent);
         fixture.componentRef.setInput('embedded', true);
