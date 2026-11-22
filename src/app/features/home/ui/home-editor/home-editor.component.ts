@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { Injector } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGameButtonDirective, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadInputDevice, LibGamepadService, LibIconComponent, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
@@ -55,8 +55,8 @@ import { editorCursorWords } from '../../lib/editor-cursor-words';
 /** The Bag drawer's tabs (#4474 part 3), in the strip's order: Furniture, Sets, Wall & floor. */
 type BagTab = 'palette' | 'sets' | 'swatches';
 
-/** The header's icons, CDN asset keys (the piece toolbar's art). */
-const DONE_ICON = 'icon/Editor_Done.None.png';
+/** The header's icons, CDN asset keys (the piece toolbar's art). Done's is the 3D surface's too. */
+export const DONE_ICON = 'icon/Editor_Done.None.png';
 const BAG_ICON = 'icon/Editor_Bag.None.png';
 
 /** Why the 3D view is off, in words — literal keys, so `i18n-keys.spec.ts` sees each. */
@@ -78,7 +78,7 @@ interface LegendEntry {
 const ZERO_WIDTH_SPACE = '\u200B';
 
 /** `aria-keyshortcuts` for bound key tokens ("?" → `?`, `shift+/` → `Shift+/`, `g` → `G`), or null with none. */
-function keyShortcuts(keys: readonly string[]): string | null {
+export function keyShortcuts(keys: readonly string[]): string | null {
     if (keys.length === 0) return null;
     return keys
         .map(key => key.split('+').map(part => (part.length === 1 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1))).join('+'))
@@ -163,7 +163,9 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
  * the Bag button or B opens it again. Every verb on a piece (Rotate, Free,
  * Place, Lift, Put away, Undo) is the piece toolbar's, drawn over the room
  * in 2D and in 3D; the header is one row: Done, the room switch, the 2D/3D
- * toggle, the Bag and Controls.
+ * toggle, the Bag and Controls. Docked in 3D (owner playtest 2026-11-21),
+ * Done is the surface's large button on its bar instead, and the toggle is
+ * a small "2D view" icon button with a tooltip, leading the row.
  */
 @Component({
     selector: 'app-home-editor',
@@ -173,7 +175,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
         '[class.docked]': 'docked()',
         '(document:keydown)': 'onKeydown($event)',
     },
-    imports: [LibGameButtonDirective, 
+    imports: [LibGameButtonDirective, LibIconComponent, LibToolTipDirective,
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -234,17 +236,38 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                          the decorating UI was "cluttered and complex"): the
                          header is ONE row of buttons. -->
                     <h2 class="title sr-only">{{ editorTitle() }}</h2>
-                    <!-- The header row: Done, the room switch, the 2D/3D
-                         toggle (2D only: docked, the surface's quick-actions
-                         row holds the one toggle), the Bag and Controls.
+                    <!-- The header row: Done (2D only: docked, Done is the
+                         3D surface's large button on its bar), the room
+                         switch, the 2D/3D toggle, the Bag and Controls.
                          Every verb on a piece is the piece toolbar's. -->
                     <div class="header-row">
+                        <!-- Docked, the one 2D/3D toggle (owner playtest
+                             2026-11-21: "the 2D view button should be
+                             moved/tinier"): a small icon button among these
+                             secondary controls, first in the row, so it is
+                             the farthest of them from Done. Named by its
+                             words; ngx-ui's tooltip shows them with the key
+                             on hover, on focus and on a press. -->
+                        @if (to2dButton()) {
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary" class="action to-2d"
+                            [attr.aria-label]="t('story.home.view3d.to-2d')"
+                            [attr.aria-keyshortcuts]="view3dShortcut()"
+                            [libTooltip]="to2dTooltip()"
+                            libTooltipPosition="above"
+                            (click)="toggle3d()">
+                            <lib-icon name="2d" />
+                        </button>
+                        }
+                        @if (!docked()) {
                         <button type="button" libGameBtn variant="secondary" class="action done" [disabled]="store.saving()" (click)="done()">
                             @if (!brokenIcons().has(DONE_ICON)) {
                             <img class="action-icon" alt="" [src]="iconUrl(DONE_ICON)" (error)="iconFailed(DONE_ICON)" />
                             }
                             {{ t('story.home.editor.action.done') }}
                         </button>
+                        }
                         @if (store.rooms().length > 1) {
                         <div class="rooms" role="group" [attr.aria-label]="t('story.home.editor.rooms')">
                             @for (room of store.rooms(); track room.id; let i = $index) {
@@ -647,9 +670,9 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
 
             /* The Bag shut, docked (#4474 part 3): the header row alone, at
                the room's BOTTOM right, so the room frames at full width
-               (the overlay publishes --home3d-dock-inset: 0) and the
-               quick-actions row keeps the top right. Content-sized, and as
-               narrow as its buttons. */
+               (the overlay publishes --home3d-dock-inset: 0), far from Done
+               at the surface bar's right end. Content-sized, and as narrow
+               as its buttons. */
             :host(.docked) .palette-frame.bag-shut {
                 top: auto;
                 width: auto;
@@ -820,6 +843,19 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
 
             .action.bag {
                 flex: 0 0 auto;
+            }
+
+            /* Docked, the small "2D view" icon: the Bag's size, square, its
+               glyph a line of the row's text tall. A secondary control, so
+               it takes no more than the 24 CSS px target (2.5.8) the row's
+               other buttons have; on touch the lib's coarse-pointer floor
+               still applies. */
+            .action.to-2d {
+                flex: 0 0 auto;
+                padding: 2px 4px;
+            }
+            .action.to-2d lib-icon {
+                font-size: 1.5em;
             }
 
             /* The Bag drawer: the status line, the strip and the list, in
@@ -1666,10 +1702,21 @@ export class HomeEditorComponent {
         return !this.docked() && this.home3d.dockedView() === 'none' ? null : device;
     });
 
-    /** The toggle as a button in this panel: the 2D editor's only; docked, the surface's quick actions hold it. */
+    /** The toggle as a text button in this panel: the 2D editor's "3D view". */
     protected readonly view3dButton = computed(() => (this.docked() ? null : this.view3d()));
 
+    /** Docked, the toggle is the small "2D view" icon button (owner playtest 2026-11-21). */
+    protected readonly to2dButton = computed(() => this.docked() && this.view3d() !== null);
+
     protected readonly view3dGlyph = computed(() => this.inputDevice.binding(INPUT_ACTIONS.HOME_VIEW_3D));
+
+    /** The 2D icon's tooltip: "[J] 2D view" (the pad's button on a pad, the words alone on touch). */
+    protected readonly to2dTooltip = computed(() =>
+        this.inputDevice.boundPrompt(this.t('story.home.view3d.to-2d'), INPUT_ACTIONS.HOME_VIEW_3D),
+    );
+
+    /** `aria-keyshortcuts` for the 2D/3D toggle, from the bindings. */
+    protected readonly view3dShortcut = computed(() => keyShortcuts(this.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)));
 
     /**
      * The Free toggle's prompt: the player's key, or pad button on a pad.

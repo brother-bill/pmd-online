@@ -858,7 +858,7 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             }
         });
 
-        it("keeps the 3D views' camera bar and quick actions at their roaming size in the editor's zoom (owner 2026-11-20)", () => {
+        it("keeps the 3D views' camera bar at its roaming size in the editor's zoom (owner 2026-11-20), and Done at the bar title's (2026-11-21)", () => {
             // "The recenter camera UI gets tiny and hard to read in home
             // editor mode": the strip was a fixed 16 real px in the docked
             // editor's full view (zoom: --ui-magnification) while walking it
@@ -882,17 +882,20 @@ describe('UI magnification — the CSS reads the model rather than restating it'
                 expect(magnified(roaming), `${name} walks at a magnified size`).toBe(true);
                 expect(sizeOf(rule(css, editing)), `${name} in the editor`).toBe(throughZoom(roaming));
             }
-            // The docked editor's quick-actions row: the HUD dock's own size, the same way.
-            const dock = sizeOf(rule(load('app-hud-dock').css, ':host'));
+            // Done on the surface's bar (owner playtest 2026-11-21: bigger): a
+            // magnified size on screen, restated through the zoom, never
+            // squared by it, with an explicit line box (screen-space text
+            // re-rounds `normal`), the game font, and a 48px floor in real
+            // px through the zoom.
             const overlay = load('app-home-3d-overlay');
-            const quick = rule(overlay.css, '.quick-actions');
-            expect(sizeOf(quick)).toBe(throughZoom(dock));
-            // An explicit line box (screen-space text re-rounds `normal`), the
-            // game font, and the 44px tap floor in real px through the zoom.
-            expect(quick).toMatch(/line-height:\s*1\.25;/);
-            expect(quick).toMatch(/font-family:\s*var\(--ui-font-family\)/);
-            expect(quick).toMatch(/--view3d-toggle-min:\s*calc\(44px \* var\(--ui-dialog-zoom-inv, 0\.3333\)\)/);
-            expect(overlay.template).toMatch(/<div class="quick-actions"[^>]*>\s*<app-view-3d-toggle /);
+            const done = rule(overlay.css, '.done');
+            const onScreen = /^calc\((max\(.*\)) \* var\(--ui-dialog-zoom-inv, 0\.3333\)\)$/.exec(sizeOf(done) ?? '')?.[1];
+            expect(onScreen, 'Done is sized through the zoom').toBeDefined();
+            expect(magnified(onScreen!)).toBe(true);
+            expect(done).toMatch(/--lib-game-btn-line-height:\s*1\.25;/);
+            expect(done).toMatch(/--lib-game-btn-font-family:\s*var\(--ui-font-family/);
+            expect(done).toMatch(/min-height:\s*calc\(48px \* var\(--ui-dialog-zoom-inv, 0\.3333\)\)/);
+            expect(overlay.template).toMatch(/<button type="button" libGameBtn class="done"/);
         });
 
         it('draws the one 2D/3D toggle as a libGameBtn in the game font with its own line box (owner 2026-11-20)', () => {
@@ -904,12 +907,12 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             // The tap floor: 44 real px, or what the zoomed row restates it as.
             expect(css).toMatch(/min-height:\s*var\(--view3d-toggle-min, 44px\);/);
             // One toggle on screen in 3D: the walk hosts declare it in the
-            // dock, the docked editor's surface in its quick-actions row, and
-            // nothing else draws a "2D view" button.
+            // dock; while decorating it is the docked editor's small icon
+            // button (owner playtest 2026-11-21), not this one; and nothing
+            // else draws a "2D view" button.
             const users = componentFiles.filter(file => read(file).includes('<app-view-3d-toggle'));
             expect(users.map(file => file.slice(file.lastIndexOf('/') + 1)).sort()).toEqual([
                 'camp-3d-walk-host.component.ts',
-                'home-3d-overlay.component.ts',
                 'home-3d-walk-host.component.ts',
             ]);
             // The room view's lost-context alert is the one other place the

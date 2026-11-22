@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
@@ -7,14 +8,14 @@ import { HomePieceToolbarService } from '../../services/home-piece-toolbar.servi
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from '../../services/view-3d-fallback';
 import { View3dChunkFailedComponent } from '../view-3d-hint/view-3d-chunk-failed.component';
-import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
+import { AssetService } from '../../../../core/services/asset.service';
 import { Home3dViewComponent } from '../../view-3d/home/home-3d-view.component';
 import { Camp3dViewComponent } from '../../view-3d/camp/camp-3d-view.component';
 import { FullViewComponent } from '../../../../shared/components/overlays/full-view/full-view.component';
-import { HomeEditorComponent } from '../home-editor/home-editor.component';
+import { DONE_ICON, HomeEditorComponent, keyShortcuts } from '../home-editor/home-editor.component';
 import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-piece-toolbar.component';
 
 /**
@@ -32,12 +33,21 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
  * down while this one is up. The surface's claim is `selfDriven`: the
  * docked editor reads its own d-pad, A and B, as it does over the canvas.
  *
+ * Done is the surface's primary action (owner playtest 2026-11-21: "the
+ * done button should be bigger when decorating"): a large filled
+ * `libGameBtn` at the bar's right end, at least 48 real px tall, its words
+ * with the key that leaves the editor in front of them. The bar is outside
+ * the room, and the piece toolbar is clamped inside the room, so the two
+ * can never overlap. It closes the editor (`HomeEditorStore.close`), as the
+ * 2D editor's Done does, and the editor's close takes this surface down.
+ *
  * "2D view" and the toggle's own binding (J / L3 by default) write the
  * preference back to 2D and take the surface down. That button is the ONE
  * view toggle on the surface (owner 2026-11-20: it was on the bar AND in the
- * docked editor): `app-view-3d-toggle`, the walk views' dock switch, in a
- * quick-actions row over the framed room at the dock's roaming size, and
- * the docked editor draws none of its own. Escape and the pad's B step
+ * docked editor), and since 2026-11-21 ("the 2D view button should be
+ * moved/tinier") a small icon button with a tooltip among the docked
+ * editor's secondary controls (its header row, beside the Bag and Controls),
+ * away from Done. Escape and the pad's B step
  * out one layer a press first (#4474): the piece's toolbar closes, then
  * the piece in hand goes back, then a shut Bag opens. Past those, they and
  * the lost-context alert
@@ -83,7 +93,7 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [FullViewComponent, Home3dViewComponent, Camp3dViewComponent, HomeEditorComponent,
-        View3dChunkFailedComponent, View3dToggleComponent, HomePieceToolbarComponent],
+        View3dChunkFailedComponent, HomePieceToolbarComponent, LibGameButtonDirective],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
@@ -103,9 +113,24 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                          second row on a phone. -->
                     <p id="home3d-intro" hidden>{{ t('story.home.view3d.intro') }}</p>
                 </div>
-                <!-- No "2D view" here (owner 2026-11-20: it was here AND in
-                     the editor). The one toggle is the quick-actions row's,
-                     over the room below. -->
+                <!-- Done, the primary action (owner playtest 2026-11-21):
+                     large, filled, at the bar's right end. Out here, above
+                     the room, so the piece toolbar (clamped in the room)
+                     can never cover it. Named "Done"; the key in front of
+                     it is a hint, said by aria-keyshortcuts. No "2D view"
+                     here: that is the docked editor's small icon button. -->
+                <button type="button" libGameBtn class="done"
+                    [disabled]="editor.saving()"
+                    [attr.aria-keyshortcuts]="doneShortcut()"
+                    (click)="done()">
+                    @if (doneGlyph(); as glyph) {
+                        <span class="glyph" aria-hidden="true">{{ glyph }}</span>
+                    }
+                    @if (!doneIconBroken()) {
+                        <img class="done-icon" alt="" [src]="doneIconUrl" (error)="doneIconBroken.set(true)" />
+                    }
+                    {{ t('story.home.editor.action.done') }}
+                </button>
             </div>
             <div class="room" [class.bag-open]="editor.bagOpen()" [attr.data-view]="home3d.dockedView()">
                 <!-- One view at a time, for the editor's room (doc 77 A5):
@@ -139,15 +164,6 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                         <p class="room-status" role="status">{{ t('story.home.view3d.loading') }}</p>
                     }
                 }
-                <!-- The quick-actions row (owner 2026-11-20): the ONE 2D/3D
-                     toggle, the dock's own switch (app-view-3d-toggle) at the
-                     size it has while roaming. Outside the views' @defer, so
-                     it is there while a view loads; top right of the framed
-                     room, clear of the docked palette. -->
-                <div class="quick-actions" role="group" [attr.aria-label]="t('story.common.hudDock.label')">
-                    <app-view-3d-toggle [name]="t('story.home.view3d.to-2d')" [prompt]="to2dPrompt()"
-                        [shortcut]="viewShortcut()" (toggled)="to2d()" />
-                </div>
                 <!-- The piece toolbar (#4474), over the framed room at the
                      anchor the view publishes. Here, not in the view: the
                      3D chunk has no room for it under its gzip budget. -->
@@ -189,6 +205,43 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
+            /* Done: the bar's title size on screen (14px x
+               --ui-magnification, never under the HUD floor), restated
+               through this surface's zoom so the zoom does not shrink or
+               square it, and every other length em off it. The floor is 48
+               REAL px tall (the ticket's phone target, over 2.5.8's 24 and
+               the 44 a coarse pointer gets anyway), through the zoom's
+               inverse. A solid fill, the default primary variant: the one
+               filled button on the surface. The game font with an explicit
+               line box (screen-space text re-rounds normal). */
+            .done {
+                flex: 0 0 auto;
+                margin-inline-start: auto;
+                font-size: calc(max(var(--pmd-hud-text-floor, 12px), calc(14px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333));
+                --lib-game-btn-font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif);
+                --lib-game-btn-font-size: inherit;
+                --lib-game-btn-line-height: 1.25;
+                --lib-game-btn-gap: 0.4em;
+                --lib-game-btn-padding: 0.3em 1em;
+                --lib-game-btn-min-height: calc(48px * var(--ui-dialog-zoom-inv, 0.3333));
+                min-height: calc(48px * var(--ui-dialog-zoom-inv, 0.3333));
+                min-width: calc(112px * var(--ui-dialog-zoom-inv, 0.3333));
+                justify-content: center;
+            }
+            /* The key that leaves the editor, as a keycap in front of the
+               words (the editor's Controls button draws its key the same way). */
+            .done .glyph {
+                padding: 0 0.3em;
+                border-radius: 0.2em;
+                box-shadow: 0 0 0 max(1px, 0.06em) currentColor;
+            }
+            /* The editor's Done art, a line of the button's text tall. */
+            .done-icon {
+                width: 1.4em;
+                height: 1.4em;
+                image-rendering: pixelated;
+                object-fit: contain;
+            }
             /* The docked palette's footprint, PUBLISHED for the view: how
                much of the room's right-hand side it covers, so the room is
                framed in what is left (doc 56 section 4) without the view
@@ -222,27 +275,6 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                 flex: 1 1 auto;
                 min-height: 0;
             }
-            /* The quick-actions row: the HUD dock's size while roaming,
-               on screen (its one font size, 12px x --ui-magnification),
-               restated through this surface's zoom, never shrunk by it
-               (owner 2026-11-20). Every other length is em off it, the 44px
-               tap floor (2.5.8) real px through the zoom's inverse.
-               ui-scale.config.spec.ts holds it to the dock's rule. */
-            .quick-actions {
-                position: absolute;
-                top: 0;
-                right: var(--home3d-dock-inset, 0px);
-                z-index: 4;
-                display: flex;
-                flex-wrap: wrap;
-                justify-content: flex-end;
-                gap: 0.5em;
-                margin: 0.65em;
-                font-family: var(--ui-font-family);
-                font-size: calc(max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333));
-                line-height: 1.25;
-                --view3d-toggle-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
-            }
             .editor-dock {
                 position: absolute;
                 inset: 0;
@@ -251,7 +283,8 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
             /* The piece toolbar's box, the one it is clamped in: the room
                less the docked palette's inset. Clicks pass through to the
                room; the bar itself takes them. Over the canvas and its
-               chips, under the quick-actions row. */
+               chips. Done is not in this box (it is on the surface's bar,
+               above the room), so no clamp can put the bar over it. */
             .room > app-home-piece-toolbar {
                 position: absolute;
                 inset: 0 var(--home3d-dock-inset, 0px) 0 0;
@@ -301,7 +334,11 @@ export class Home3dOverlayComponent {
     private readonly toolbar = inject(HomePieceToolbarService);
     protected readonly editor = inject(HomeEditorStore);
     private readonly injector = inject(Injector);
+    private readonly assets = inject(AssetService);
     private destroyed = false;
+    /** The editor's Done art (the 2D header's), and whether it failed to load: then the words stand alone. */
+    protected readonly doneIconUrl = this.assets.getAssetUrl(DONE_ICON);
+    protected readonly doneIconBroken = signal(false);
     /** A view that never says it is ready (a chunk that hangs) is a failure too. */
     protected readonly deadline = new View3dMountDeadline(
         inject(VIEW_3D_MOUNT_DEADLINE_MS), () => void this.failed('timeout'), inject(VIEW_3D_DEADLINE_TIMER));
@@ -353,16 +390,32 @@ export class Home3dOverlayComponent {
         return this.home3d.close();
     }
 
-    /** "[J] 2D view" (or "[L3] …" on a pad, the bare words on touch): the walk views' own words for the switch. */
-    protected readonly to2dPrompt = computed(() =>
-        this.inputDevice.boundPrompt(this.t('story.home.view3d.to-2d'), INPUT_ACTIONS.HOME_VIEW_3D),
-    );
-    /** The toggle's key for `aria-keyshortcuts`, or null with none bound. */
-    protected readonly viewShortcut = computed(() => {
+    /**
+     * The keys that press Done: its own binding (none ships, it is
+     * remappable), else the editor's open-and-close key (F), which leaves
+     * the editor from here as Done does.
+     */
+    private readonly doneKeys = computed(() => {
         this.bindings.bindings();
-        const key = this.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
-        return key ? key.toUpperCase() : null;
+        const own = this.bindings.keysFor(INPUT_ACTIONS.HOME_DONE);
+        return own.length > 0 ? own : this.bindings.keysFor(INPUT_ACTIONS.HOME_EDITOR);
     });
+    /**
+     * Done's keycap: the key on a keyboard, Done's own pad button on a pad
+     * (none ships: B from the open Bag leads to the 2D editor instead), and
+     * nothing on touch, where the button is the way.
+     */
+    protected readonly doneGlyph = computed(() =>
+        this.inputDevice.shortcut(this.doneKeys(), this.bindings.buttonsFor(INPUT_ACTIONS.HOME_DONE)),
+    );
+    /** `aria-keyshortcuts` for Done, or null with no key. */
+    protected readonly doneShortcut = computed(() => keyShortcuts(this.doneKeys()));
+
+    /** Done: the editor closes (everything saved as it went), and the surface goes with it. */
+    protected done(): void {
+        if (this.editor.saving()) return;
+        this.editor.close();
+    }
 
     /** The piece toolbar went while it held focus: the room's canvas takes it back. */
     protected focusRoom(): void {
