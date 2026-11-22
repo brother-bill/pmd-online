@@ -175,6 +175,33 @@ config is the source of truth, not these recorded values.
   glow, a lamp's flame), and still under the world's UI: signposts, prompts,
   names and bubbles.
 
+### The zone night (`ZoneNight`, 2026-11-22)
+
+A Friend Area visit (`ZoneScene.resolveDescriptor`) has `lighting: { lightMap:
+true }`, so `TownLighting` darkens nothing there, and `ZoneNight`
+(`features/town/scenes/zone/zone-night.ts`) draws the night as square v5 does:
+one `LightMapLayer` the size of the painting at `DISTRICT_LIGHTING_DEPTHS.lightMap`.
+Plot home grounds and story descriptors keep `zoneDescriptor`'s `lighting: {}`.
+
+- **Ambient:** the mood's grade (`BALANCE.zoneNight.moods`: dawn, day, dusk and
+  night per mood), eased on the town's own span by `zoneMoodAmbientAt`
+  (`zone-mood.ts`), so a zone never runs ahead of the sky. `day` is white for
+  every mood. `ZoneScene.outdoorLightingFrame()` returns the town frame with
+  this ambient as its `tint`, so the ambience renderers see the mood frame.
+- **Lights:** the sidecar's `lights`, plus one light per `lava` region
+  (`zoneLavaLights`: centered on the outline's bounding box, its radius the box's
+  half diagonal plus a reach beyond it). They are let in by the evening
+  (`presentLights`).
+- **Lava** outlines (minus their holes) are drawn full-bright after every light
+  (`LightMapLayerOptions.fullBright`), so lava keeps its own color at night.
+  Accepted: an actor standing in front of lava is full-bright with it, because
+  the map has no depth per pixel.
+- "Always daytime" gives the day ambient and no lights. Under reduced motion every
+  light is steady. The redraw throttle is `BALANCE.lightMap.flickerRedrawMs`.
+- `underground` and `underwater` follow the sky, muted: lighter, grayer nights.
+- `ZoneScene.nightReport()` gives the mood, the ambient, each light's level and
+  the map's report.
+
 ## Parsing and coordinates
 
 Use `parseZoneAmbienceSpec(unknown, expectedSlug, actualImageDimensions)` before

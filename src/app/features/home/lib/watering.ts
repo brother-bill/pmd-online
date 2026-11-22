@@ -1,9 +1,13 @@
+import { hashString } from '@singularity/pmd-contracts';
+
 /**
  * The watering sequence (doc 31 §2.1: "`Water_Spout_Drop` ×3 then
- * `Water_Spout_Splash` through the particle event; a watered bloom shows an
- * `Aqua_Ring` frame-0 glint until the day rolls"), as ONE timeline that the
+ * `Water_Spout_Splash` through the particle event"), as ONE timeline that the
  * 2D plot plays (`PlotScene.playWateringVfx`) and the camp's 3D view plays
- * again from the frame's `water` effect (`Camp3dWater`). A PURE module: no
+ * again from the frame's `water` effect (`Camp3dWater`), and the look a bed
+ * wears for the rest of the day it drank (owner #4607: "cant tell if a plant
+ * is watered or not"): darker soil and a gentle sparkle, at every stage, in
+ * 2D (`placed-props.ts`) and 3D (`Camp3dGardenMarks`). A PURE module: no
  * Phaser, no three.js.
  *
  * Short keys, resolved through `ParticleLoaderService.resolveParticleKey`
@@ -15,7 +19,31 @@
 export const WATERING = {
     dropParticle: 'Water_Spout_Drop',
     splashParticle: 'Water_Spout_Splash',
-    glintParticle: 'Aqua_Ring',
+    /**
+     * The watered bed's sparkle, looping over the bed until the day rolls:
+     * `Screen_Sparkle_RSE.None` in the CDN's `particle/manifest.json`, one
+     * row of four 16 px frames (a blue speck, a white star, a cyan star, a
+     * blue speck). Water-coloured and small, so it never reads as the
+     * radiant flower's still gold star. None under Reduce Motion, where the
+     * dark soil alone says it.
+     */
+    sparkleParticle: 'Screen_Sparkle_RSE',
+    /** The sparkle's frames a second: well under the sheet's combat 30, so it twinkles rather than flickers. */
+    sparkleFps: 5,
+    /** The span a bed's sparkle is started out of step within, ms (`wateredSparklePhaseMs`): a little over one loop of the sheet. */
+    sparklePhaseMs: 1000,
+    /** The sparkle's opacity. */
+    sparkleAlpha: 0.85,
+    /** The sparkle's size, as a share of the bed's width capped at one cell (16 px, the sheet's own frame). */
+    sparkleScale: 0.75,
+    /** How far above the bed's feet the sparkle's centre is, px (2D) or px at the 3D view's scale. */
+    sparkleRisePx: 7,
+    /** The 2D wet-soil patch under a watered bed: its colour, opacity, and width as a share of the bed's width capped at one cell. */
+    wetSoilColour: 0x2e1d12,
+    wetSoilAlpha: 0.55,
+    wetSoilWidth: 0.95,
+    /** The patch's depth as a share of its width: an ellipse lying on the ground. */
+    wetSoilDepth: 0.45,
     drops: 3,
     /** Gap between drops, ms. */
     dropGapMs: 130,
@@ -58,4 +86,20 @@ export function wateringPlays(hasDrops = true): WateringPlay[] {
     }
     plays.push({ sheet: 'splash', dx: 0, dy: 0, atMs: hasDrops ? WATERING.drops * WATERING.dropGapMs : 0 });
     return plays;
+}
+
+/**
+ * Where in its loop a bed's sparkle starts, ms in `[0, loopMs)`: a hash of
+ * the bed's instance id, so a row of watered beds twinkles out of step and
+ * a redraw (or another player's view of the same bed) picks the same phase.
+ */
+export function wateredSparklePhaseMs(instanceId: string, loopMs: number): number {
+    if (!(loopMs > 0)) return 0;
+    return hashString(instanceId) % Math.round(loopMs);
+}
+
+/** A bed's sparkle's first frame, of a loop of `frames`: the same phase `wateredSparklePhaseMs` gives in ms. */
+export function wateredSparkleFrame(instanceId: string, frames: number): number {
+    if (!(frames >= 1)) return 0;
+    return hashString(instanceId) % Math.floor(frames);
 }

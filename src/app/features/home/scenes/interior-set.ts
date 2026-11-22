@@ -40,7 +40,7 @@ import {
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import { registerDistrictArt } from '../../../core/scenes/district-kit/district-lighting';
 import type { HouseVisualMounts } from './house-visual-controller';
-import { drawPlacedItem, type ShadowArt } from './placed-props';
+import { drawPlacedItem, type ShadowArt, type SparkleArt } from './placed-props';
 import type { FlowerStripSway } from './flower-strip-sway';
 import { plotStructureTarget } from './plot-lighting';
 
@@ -216,13 +216,13 @@ export interface InteriorSetOptions {
     /** Drop-shadow art if the operator has uploaded it (doc 31 §2.3, D2). */
     shadow?: ShadowArt | null;
     /**
-     * The garden's day key and the glint art (doc 31 §2.1, D4). Read through
+     * The garden's day key and the watered bed's sparkle art (doc 31 §2.1, D4; owner #4607). Read through
      * a callback at every draw — the day pointer moves under a room that is
-     * already on screen, and a captured value would leave yesterday's glints
-     * lit. A bed on a windowsill is a flower like any other.
+     * already on screen, and a captured value would leave yesterday's beds
+     * watered. A bed on a windowsill is a flower like any other.
      */
     gardenDay?: () => string | undefined;
-    glintArt?: () => { texture: string; frame: string } | null;
+    sparkleArt?: () => SparkleArt | null;
     /** The scene's flower sway driver (`flower-strip-sway.ts`); absent, beds stand still. */
     flowerSway?: FlowerStripSway;
     /**
@@ -728,7 +728,7 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
                 propKey,
                 labelDepth: DEPTH.label,
                 gardenDay: options.gardenDay?.(),
-                glintArt: options.glintArt?.(),
+                sparkleArt: options.sparkleArt?.(),
                 flowerSway: options.flowerSway,
             }),
         );

@@ -18,7 +18,7 @@ import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { flowerLook } from '../../../../shared/lib/garden/garden';
 import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
-import { Camp3dGardenMarks, type Camp3dGardenGround } from '../camp/camp-3d-garden';
+import { Camp3dGardenMarks, type Camp3dGardenGround, type Camp3dSparkleSource } from '../camp/camp-3d-garden';
 import type { PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dTurnaroundArt } from './home-3d-art';
 import { Home3dStrips } from './home-3d-strip';
@@ -447,11 +447,12 @@ export class Home3dRoom {
     /** Has `syncModels` run before? Only a later one holds a new slot's picture (`ModelVisual.held`). */
     private modelsStood = false;
     /**
-     * The garden's marks on the floor (`syncGarden`): each bed's soil, a
-     * damp mark under a bed watered today (brighter on a bloom, the glint)
-     * and a gold ring round a radiant one, as the camp draws them.
+     * The garden's marks on the floor (`syncGarden`): each bed's soil, wet
+     * with a sparkle over it where it drank today, and a gold ring round a
+     * radiant one, as the camp draws them. The scene sets its Reduce Motion
+     * and steps its sparkles each draw (`setReducedMotion`, `step`).
      */
-    private readonly garden = new Camp3dGardenMarks(HOME_3D.cellWorld);
+    readonly garden: Camp3dGardenMarks;
     /** A flower bed's petal tint, by instance id (`syncGarden`): its picture wears it until the model is in. */
     private readonly flowerTints = new Map<string, number>();
     /**
@@ -503,7 +504,10 @@ export class Home3dRoom {
         pieces: readonly Home3dPiece[],
         private readonly art: Home3dRoomArt,
         private readonly textures: Home3dTextureSource,
+        /** Where a watered bed's sparkle sheet comes from (`Camp3dSparkleSource`); absent, beds wear only the wet soil. */
+        sparkle?: Camp3dSparkleSource,
     ) {
+        this.garden = new Camp3dGardenMarks(HOME_3D.cellWorld, sparkle);
         this.group.name = 'home-3d-room';
         this.group.add(this.shadows.group);
         this.garden.group.name = 'home-3d-garden';
@@ -821,10 +825,10 @@ export class Home3dRoom {
 
     /**
      * The garden of `room` as of `day` (the garden's day, as the 2D room's
-     * `flowerLook` reads it): every bed's soil, damp mark and radiant ring
-     * on the floor (`Camp3dGardenMarks`), and each bed's petal tint on its
-     * picture while its model is not in. Call it after `sync`, with the
-     * same room; no day, no damp marks.
+     * `flowerLook` reads it): every bed's soil (wet where it drank, with a
+     * sparkle over it) and radiant ring on the floor (`Camp3dGardenMarks`),
+     * and each bed's petal tint on its picture while its model is not in.
+     * Call it after `sync`, with the same room; no day, nothing is wet.
      */
     syncGarden(room: RoomLayout, day: string | undefined, defs?: Home3dDefLookup): void {
         if (this.disposed) return;
@@ -843,10 +847,11 @@ export class Home3dRoom {
         }
     }
 
-    /** The garden's marks standing now (soil, damp, radiant), for a spec and the probe. */
+    /** The garden's marks standing now (soil, damp: the beds that drank today, radiant), for a spec and the probe. */
     gardenMarks(): { readonly soil: number; readonly damp: number; readonly radiant: number } {
         return { soil: this.garden.soilCount(), damp: this.garden.markCount(), radiant: this.garden.ringCount() };
     }
+
 
     /**
      * Stand a library clone as the editor's ghost of `spot`, exactly as this

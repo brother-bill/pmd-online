@@ -942,6 +942,28 @@ test.describe('portrait phone, 390x844', () => {
         await playFromMenu(page);
         await expectDockBelowStrip(page, 'portrait phone, the square');
 
+        // ─── the square fills the screen above the deck ───
+        // Polish pass 2026-11-22: the square was a 390x180 strip over an
+        // empty band of deck. It is a portrait fill scene now (game-aspect.ts):
+        // the canvas takes everything the deck's controls leave, and is
+        // taller than the phone is wide, so a tile draws at least as large as
+        // on the same phone on its side. The chat rests as its icon.
+        await expect
+            .poll(
+                () =>
+                    page.evaluate(() => {
+                        const canvas = document.querySelector('#game-container canvas')?.getBoundingClientRect();
+                        const deck = document.querySelector('app-touch-controls')?.getBoundingClientRect();
+                        // Flush with the deck's top edge, to a px of rounding.
+                        return !!canvas && !!deck && Math.abs(deck.top - canvas.bottom) <= 1;
+                    }),
+                { message: 'portrait phone, the square: the canvas reaches the deck' },
+            )
+            .toBe(true);
+        const squareCanvas = await page.locator('#game-container canvas').boundingBox();
+        expect(squareCanvas!.height, 'the square canvas, taller than the phone is wide').toBeGreaterThanOrEqual(VIEWPORT.width);
+        await expect(page.locator('app-hud-dock button.chat-icon')).toBeVisible();
+
         // ─── the story box beside the touch deck ───
         // Hub UI audit 2026-11-06: the box sat on the stick, B and A (the
         // button that reads a line on) on a phone held upright, and on the

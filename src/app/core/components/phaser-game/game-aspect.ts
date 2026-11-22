@@ -1,4 +1,5 @@
 import { Scenes } from '../../../shared/enums/scenes';
+import { UI_PHONE_MAX_SHORT_SIDE_PX } from '../../../shared/config/ui-scale.config';
 
 /**
  * The Phaser game's internal width for a viewport (owner playtest
@@ -31,7 +32,23 @@ import { Scenes } from '../../../shared/enums/scenes';
  * controls, the canvas box takes the rest, and the game's width follows that
  * box (`gameWidthForBox`), so the game is NARROWER than 16:9 there. Only a
  * scene that lays itself out against its own camera and draws nothing at a
- * fixed screen x may join: the café does (`room/cafe-camera.ts`).
+ * fixed screen x may join: the café does (`room/cafe-camera.ts`), and so do
+ * the town's three maps (polish pass 2026-11-22: the square on a phone held
+ * upright was a 390x180 strip over an empty band of deck). They are
+ * `DistrictScene`s, whose follow camera centers on the walker in whatever
+ * box it is given and whose screen-fixed washes size themselves from the
+ * camera, so an upright phone sees a portrait slice of the map around the
+ * player. Their tiles come out larger than on the same phone turned on its
+ * side wherever the box is taller than the phone is wide (390x844: a 495 px
+ * box against a 390 px landscape screen).
+ *
+ * **The narrow window** (`NARROW_PORTRAIT_QUERY`): a browser window held
+ * upright and no wider than a phone, with no touch screen behind it (a
+ * desktop browser squeezed to 390x844, or a capture of one, which is what
+ * the 2026-11-22 report was: the 16:9 game centered in a 390x219 strip with
+ * black above and below). There is no deck to keep room for, so a portrait
+ * fill scene's box is the whole window. A desktop window wider than a phone
+ * keeps everything above unchanged.
  */
 
 /** The game's internal height, the same on every screen. */
@@ -59,11 +76,32 @@ export function gameWidthForViewport(viewportWidth: number, viewportHeight: numb
     return Math.round((GAME_HEIGHT * aspect) / 2) * 2;
 }
 
-/** The scenes that fill an upright touch screen above the deck (the portrait fill, above). */
-export const PORTRAIT_FILL_SCENES: ReadonlySet<string> = new Set<string>([Scenes.Restaurant]);
+/**
+ * The scenes that fill an upright touch screen above the deck, and a narrow
+ * upright window (the portrait fill, above): the café, the square and the
+ * two districts either side of it.
+ */
+export const PORTRAIT_FILL_SCENES: ReadonlySet<string> = new Set<string>([
+    Scenes.Restaurant,
+    Scenes.HubWorld,
+    Scenes.DistrictNorth,
+    Scenes.DistrictSouth,
+]);
 
-/** The narrowest game the portrait fill draws: 9:16, a box taller than that keeps it and centres. */
-export const MIN_FILL_ASPECT = 9 / 16;
+/**
+ * A window held upright and no wider than a phone's short side
+ * (`UI_PHONE_MAX_SHORT_SIDE_PX`, 500): the narrow window, above. Without a
+ * touch screen (the touch query owns that case and keeps room for the deck),
+ * a portrait fill scene's canvas box is the whole window.
+ */
+export const NARROW_PORTRAIT_QUERY = `(orientation: portrait) and (max-width: ${UI_PHONE_MAX_SHORT_SIDE_PX}px)`;
+
+/**
+ * The narrowest game the portrait fill draws: 9:20, the shape of the
+ * tallest phones in use (a 390x844 screen is 9:19.5), so a phone-shaped
+ * window fills top to bottom. A box taller than that keeps it and centers.
+ */
+export const MIN_FILL_ASPECT = 9 / 20;
 
 /**
  * The game's internal width for a canvas box of this size (the portrait
