@@ -85,8 +85,8 @@ booth." The house behind his square counter was drawn for Ampharos's guild.
 
 ## Merges with main (conflict repair, 2026-11-22)
 
-- origin/main was merged in three times (#1717; #1726; #1727, #1728 and
-  #1729), never rebased. The only textual conflict was the three language
+- origin/main was merged in five times (#1717; #1726; #1727, #1728 and
+  #1729; #1731; #1732), never rebased. The only textual conflict was the three language
   packs: main added `story.square.gate` next to the `story.square.studio`
   block this branch moved to `story.district.north`. Both kept: `gate` stays,
   the studio prompt lives only under `district.north`.
@@ -106,3 +106,12 @@ booth." The house behind his square counter was drawn for Ampharos's guild.
   superproject checkout's `libs/ngx-ui` predates. With that one component
   taken from singularity's origin/main, all 174 Trade Post tests pass. This
   branch changes nothing there; CI on a current superproject should be green.
+- After the last merge (#1731, #1732): typecheck, lint and the translation
+  check green. The full suite before #1732 had one more failure,
+  `zone-night.spec.ts` "keeps lava lit at night" (#1729). It passes alone
+  and in its own folder, and fails in a larger batch. A detached checkout of
+  origin/main fails it in the same batch (`test:dir` over the planting
+  time-lapse, `town/scenes`, `shared/config/town`, `wiki` and
+  `i18n-keys.spec.ts`: 1 failed, 2,042 passed), so it is main's order
+  dependence, not this branch's. The same batch on this branch: 1 failed,
+  2,043 passed.
