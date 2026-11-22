@@ -64,10 +64,6 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-        'src/app/features/multiplayer/ui/dialog/trade-dialog/trade-dialog.component.ts': {
-            count: 1,
-            reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
-        },
         'src/app/features/multiplayer/ui/chat/chat-widget.component.ts': {
             count: 2,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
@@ -156,10 +152,6 @@ export const LIB_ALLOWLIST = {
         },
         'src/app/features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component.ts': {
             count: 2,
-            reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
-        },
-        'src/app/features/multiplayer/ui/dialog/trade-dialog/trade-dialog.component.ts': {
-            count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
         'src/app/features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component.ts': {

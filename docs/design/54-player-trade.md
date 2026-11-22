@@ -445,7 +445,12 @@ card is doc 50's phase 2.
 
 `ask` opens a `TradeRequestDialogComponent` as `role: 'alertdialog'` with
 `{ prompt: true }`, which turns on `ConfirmGrace`
-(`dialog.service.ts:76`). It has **Look** (accept) and **No thanks**, with
+(`dialog.service.ts:76`). Before its buttons it restates the request in
+three lines: who wants to trade ("Teddiursa would like to trade with
+you."), what happens next (Look opens a trade table with them, each side
+chooses what to put on it, and nothing moves until both press Ready), and
+the clock (no answer within `askTimeoutMs` counts as No thanks). It has
+**Look** (accept) and **No thanks**, both `libGameBtn`, with
 `cdkFocusInitial` on No thanks, exactly like the party invite
 (`party-invite-dialog.component.ts:44`). It closes itself as `decline` after
 `BALANCE.trade.askTimeoutMs`.
@@ -453,32 +458,72 @@ card is doc 50's phase 2.
 ### 6.3 The trade dialog
 
 `TradeDialogComponent` on `PmdDialogFrameComponent`. Never hand-drawn
-chrome.
+chrome. Top to bottom (redrawn 2026-11-22; the protocol, the machine, the
+ledger and `TradeDialogData` / `TradeDialogActions` did not change):
 
-- **Your side:** your bag as an icon grid (`appPmdIconGrid`, as
-  `storage-dialog.component.ts:250-295`). Untradeable stacks are shown
-  dimmed, with the reason on focus. A picked stack opens the shared quantity
-  `spinbutton` (`storage-dialog.component.ts:346-378`, `storage-quantity.ts`)
-  and adds a row. Up to `maxRows` rows, each removable.
+- **The summary** (`app-pmd-trade-summary`, shared with the Trade Post):
+  four cells above both sides. **You give** (my offer), **You get** (their
+  offer), **With** (the partner's name) and **Status**: "Waiting for
+  ‹name› to answer…" while asking, then "Not ready", "‹name› is ready.
+  Press Ready when you are", "You're ready, waiting for ‹name›", "Both
+  ready, handing over", "Done", or the result line ("The trade was called
+  off.", "‹name› said no thanks.", …). Each status has a tone glyph beside
+  its words, never instead of them. It is also where focus is parked when
+  Ready and Cancel go away mid-hand-over (`tabindex="-1"`,
+  `data-lib-focus-target`).
+- **Your side:** your bag as a shelf of item tiles with the detail pane
+  beside it (`app-pmd-item-shelf`, the Kecleon counter's and storage's
+  layout; `button[appPmdItemTile]` cells in an `appPmdIconGrid` sized by
+  `appPmdItemTileFit`). A tile is the icon (a 📦 glyph when there is no
+  art, never "?"), the name, the count as its badge and, under the name,
+  "‹n› on the table". An untradeable or all-stuck stack is
+  `tone="blocked"` with a 🔒 marker, a short note under the name, and the
+  reason in its label; it is `aria-disabled`, never `disabled`, so it stays
+  reachable.
+- **The pane** shows the cursor's stack: its count, what is on the table,
+  what can be offered (or why nothing can), its description, then
+  `lib-game-stepper` (from 1 to `storage-quantity.ts`'s `pickerMax`: the
+  loose copies, capped at what the receiving parser takes for one row;
+  shown when there is more than one to choose from) and **Put on the
+  table** (**Change the amount** once the stack is on it) and **Remove**.
+  The table full (`maxRows` kinds) or my side locked is said in the pane,
+  with no Put. Pressing a tile (click, tap, Enter, Space, the pad's A)
+  moves focus onto the number, or onto the first move; Up/Down, PageUp/
+  PageDown (and the triggers, through `appPmdPager`) and Home/End step it;
+  Enter on the number puts it on the table; Left/Right walk the dialog;
+  Escape or B comes back to the tile. A put or a remove also comes back to
+  the tile. The old hand-made spinbutton and its card over the grid are
+  gone.
 - **Their side:** a read-only cursor list (`appPmdCursorList`) of the
-  partner's rows, with icon, name and quantity.
-- **Footer:** **Ready** (a toggle, `aria-pressed`) and **Cancel**. Each side
-  shows a Ready badge. Once both are Ready the dialog shows "Handing over…"
-  and Cancel disappears (§3.3). When the trade settles it shows the result
-  and a **Done** button.
+  partner's rows, drawn as the same tiles with names (`li[appPmdItemTile]`:
+  no hover, nothing to press). On a portrait screen (a 390x844 phone) the
+  two sides stack, and the summary's cells go two by two (its container
+  query, below 560px of pane).
+- **Footer:** **Ready** (a toggle, `aria-pressed`, its name never changes)
+  and **Cancel**. Ready's accessible description restates the trade in one
+  sentence ("Pressing Ready agrees to give 4 Oran Berry and get 3 Apple
+  from Teddiursa."). Each side's heading shows a Ready badge. Once both are
+  Ready the summary says "Both ready, handing over" and Cancel disappears
+  (§3.3). When the trade settles it shows the result and a **Done** button.
 - **Live region** (`role="status"`, polite): "Teddiursa added 3 Oak Wood",
   "Teddiursa is ready", "Your offer changed — both of you need to press Ready
   again", "Trade complete". An offer change that clears your Ready is
-  announced, not just repainted.
-- Keyboard, pad and touch go through the existing cursor-grid, cursor-list
-  and spinbutton seams. Pad confirm and cancel come from `LibGamepadService`,
-  as every dialog's do. No new input path.
+  announced, not just repainted. The summary is not live: two regions
+  saying one thing would say it twice.
+- Keyboard, pad and touch go through the existing icon-grid, cursor-list,
+  item-shelf and ngx-ui stepper seams. Pad confirm and cancel come from
+  `LibGamepadService`, as every dialog's do. No new input path.
 - **Screen space:** the dialog is a CDK pane, so explicit line-heights apply
   (CLAUDE.md, "Line boxes in screen space"). It has a `pmdDialogHeader`
   title.
-- All text is under `story.trade.*` in en, es and ja. When an incoming side
-  does not fit, the make-room panel uses the grant service's existing
-  `generic` source line.
+- All text is under `story.trade.*` (and the summary's
+  `story.tradeSummary.*`) in en, es and ja. When an incoming side does not
+  fit, the make-room panel uses the grant service's existing `generic`
+  source line.
+- **Tests:** `trade-dialog.component.spec.ts` (the keyboard walk over the
+  shelf, the stepper's bounds and keys, each phase's summary, Enter and
+  Space on Ready, a blocked stack's reason). There is no e2e for the table:
+  it needs two paired boots.
 
 ### 6.4 Unfinished trades
 

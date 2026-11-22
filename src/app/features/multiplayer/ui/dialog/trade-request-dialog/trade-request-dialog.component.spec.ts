@@ -68,6 +68,21 @@ describe('TradeRequestDialogComponent', () => {
         for (const button of root.querySelectorAll('button')) expect(button.getAttribute('type')).toBe('button');
     });
 
+    it('restates who is asking and what Look leads to before the buttons', async () => {
+        const { root } = await setup();
+        const lines = [...root.querySelectorAll('p.body')].map(p => p.textContent?.trim());
+        expect(lines).toEqual([
+            'story.trade.request.body {"name":"Teddi"}',
+            'story.trade.request.next {"name":"Teddi"}',
+            `story.trade.request.timeout {"seconds":${BALANCE.trade.askTimeoutMs / 1000}}`,
+        ]);
+        // Read before the answers: the body comes first in the DOM.
+        const next = root.querySelector('p.next')!;
+        const look = root.querySelector('button.look')!;
+        expect(next.compareDocumentPosition(look) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(look.hasAttribute('libgamebtn')).toBe(true);
+    });
+
     it('says up front that it closes by itself, and when', async () => {
         const { root } = await setup();
         expect(root.textContent).toContain(

@@ -9573,13 +9573,14 @@
                 "heading": "Your side",
                 "bag": "Your bag",
                 "bagEmpty": "Your bag is empty.",
-                "hint": "Pick an item from your bag to put it on the table.",
-                "offer": "Your offer, {{count}} of {{max}} rows",
-                "offerEmpty": "Nothing on your side yet.",
                 "remove": "Remove",
                 "removeAria": "Remove {{count}} {{item}} from your offer",
                 "onTable": "{{count}} on the table",
-                "looseOnly": "{{count}} can be offered"
+                "looseOnly": "{{count}} can be offered",
+                "tile": {
+                    "untradeable": "Can't trade",
+                    "sticky": "All stuck"
+                }
             },
             "theirs": {
                 "heading": "{{name}}'s side",
@@ -9591,8 +9592,6 @@
                 "sticky": "Every copy is stuck to you, so none can be given away."
             },
             "pick": {
-                "label": "How many {{item}} to offer",
-                "back": "Back to your bag",
                 "put": "Put on the table",
                 "update": "Change the amount",
                 "putAria": "Offer {{count}} {{item}}"
@@ -9641,9 +9640,10 @@
             "request": {
                 "title": "Trade request",
                 "body": "{{name}} would like to trade with you.",
-                "timeout": "Nothing moves until you both press Ready. This closes by itself after {{seconds}} seconds.",
+                "timeout": "If you don't answer within {{seconds}} seconds, it counts as No thanks.",
                 "look": "Look",
-                "decline": "No thanks"
+                "decline": "No thanks",
+                "next": "Look opens a trade table with {{name}}. You each choose what to put on it, and nothing moves until you both press Ready."
             },
             "pending": {
                 "heading": "Unfinished trades",
@@ -9657,6 +9657,23 @@
                     "yes": "Take them back",
                     "no": "Keep waiting"
                 }
+            },
+            "pane": {
+                "label": "{{item}}: what to put on the table",
+                "inBag": "{{count}} in your bag",
+                "locked": "Your side can't change right now."
+            },
+            "summary": {
+                "notReady": "Not ready",
+                "theirReady": "{{name}} is ready. Press Ready when you are",
+                "waiting": "You're ready, waiting for {{name}}",
+                "handingOver": "Both ready, handing over",
+                "done": "Done"
+            },
+            "readyLine": {
+                "sentence": "Pressing Ready agrees to give {{give}} and get {{get}} from {{name}}.",
+                "item": "{{count}} {{item}}",
+                "nothing": "nothing"
             }
         },
         "tradeSummary": {
