@@ -866,7 +866,7 @@ export class Home3dScene {
         // Reduce Motion turns the ambience off, as 2D does, rather than freezing it.
         this.syncAmbience();
         // And a watered bed's sparkle; its wet soil stays.
-        this.room.setGardenReducedMotion(on);
+        this.room.garden.setReducedMotion(on);
     }
 
     /** The ring's rock, the dig outline and the ambience, as drawn now. */
@@ -939,7 +939,7 @@ export class Home3dScene {
             sheet: key => this.options.particleSheet?.(key) ?? null,
             texture: sheet => this.textures.image(particleSheetPath(sheet)),
         });
-        room.setGardenReducedMotion(this.reducedMotion);
+        room.garden.setReducedMotion(this.reducedMotion);
         room.setSurfaceAnisotropy(this.surfaceAnisotropy());
         room.setShadowMapped(this.key.castShadow);
         this.standModels(room, layout);
@@ -1182,7 +1182,7 @@ export class Home3dScene {
         this.emoteParticles.sync(roomFrame?.effects);
         this.emoteParticles.step(nowMs, this.tint);
         // The watered beds' sparkles, tinted by the room's light as the ambience is.
-        this.room.stepGarden(nowMs, this.tint);
+        this.room.garden.step(nowMs, this.tint);
         // The ambience's frames, tinted by the room's light as 2D's overlay tints them.
         const flipbook = this.ambience?.flipbook;
         if (flipbook) {

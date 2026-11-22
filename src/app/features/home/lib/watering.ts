@@ -30,6 +30,8 @@ export const WATERING = {
     sparkleParticle: 'Screen_Sparkle_RSE',
     /** The sparkle's frames a second: well under the sheet's combat 30, so it twinkles rather than flickers. */
     sparkleFps: 5,
+    /** The span a bed's sparkle is started out of step within, ms (`wateredSparklePhaseMs`): a little over one loop of the sheet. */
+    sparklePhaseMs: 1000,
     /** The sparkle's opacity. */
     sparkleAlpha: 0.85,
     /** The sparkle's size, as a share of the bed's width capped at one cell (16 px, the sheet's own frame). */

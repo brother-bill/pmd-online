@@ -87,7 +87,7 @@ describe('the watered look (owner #4607)', () => {
         for (const [wet, dryHex] of [[CAMP_3D.bedSoil.wetFlower, CAMP_3D.bedSoil.flower], [CAMP_3D.bedSoil.wetCrop, CAMP_3D.bedSoil.crop]]) {
             for (const shift of [16, 8, 0]) expect((wet >> shift) & 255).toBeLessThan((dryHex >> shift) & 255);
         }
-        const spots = camp3dSparkleSpots(soil, field.worldPerPx, 800);
+        const spots = camp3dSparkleSpots(soil, field.worldPerPx);
         expect(spots.map(spot => spot.instanceId)).toEqual(['bloom', 'seed']);
         // Over the bed's footprint centre, risen off the ground, out of step by id.
         const centre = field.toWorld(FLAT_YARD_ORIGIN.x + CELL_PX / 2, FLAT_YARD_ORIGIN.y + 1.5 * CELL_PX);
@@ -96,7 +96,7 @@ describe('the watered look (owner #4607)', () => {
         expect(spots[0].y).toBeCloseTo(centre.y + WATERING.sparkleRisePx * field.worldPerPx);
         for (const spot of spots) {
             expect(spot.startedMs).toBeLessThanOrEqual(0);
-            expect(spot.startedMs).toBeGreaterThan(-800);
+            expect(spot.startedMs).toBeGreaterThan(-WATERING.sparklePhaseMs);
         }
     });
 
@@ -123,7 +123,7 @@ describe('the watered look (owner #4607)', () => {
         expect(marks.group.getObjectByName('camp-3d-damp')).toBeUndefined();
 
         await settle();
-        const flipbooks = marks.group.children.filter(child => child.name === 'camp-3d-sparkle');
+        const flipbooks = marks.group.getObjectsByProperty('name', 'camp-3d-sparkle');
         expect(flipbooks).toHaveLength(1);
         marks.step(1000);
         expect(marks.sparklesDrawn()).toBe(2);
@@ -137,7 +137,7 @@ describe('the watered look (owner #4607)', () => {
         expect(marks.sparklesDrawn()).toBe(0);
         expect(flipbooks[0].visible).toBe(false);
         // A redraw keeps the one flipbook.
-        expect(marks.group.children.filter(child => child.name === 'camp-3d-sparkle')).toHaveLength(1);
+        expect(marks.group.getObjectsByProperty('name', 'camp-3d-sparkle')).toHaveLength(1);
         marks.dispose();
     });
 
@@ -278,7 +278,7 @@ describe('camp3dBedSoil', () => {
         const centre = field.toWorld(FLAT_YARD_ORIGIN.x + CELL_PX / 2, FLAT_YARD_ORIGIN.y + 1.5 * CELL_PX);
         expect(bed.x).toBeCloseTo(centre.x);
         expect(bed.z).toBeCloseTo(centre.z);
-        const [sparkle] = camp3dSparkleSpots([bed], field.worldPerPx, 800);
+        const [sparkle] = camp3dSparkleSpots([bed], field.worldPerPx);
         expect(bed.y).toBeGreaterThan(centre.y);
         expect(bed.y).toBeLessThan(centre.y + CAMP_3D.view.shadowLift);
         expect(bed.y).toBeLessThan(sparkle.y);

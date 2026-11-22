@@ -577,11 +577,16 @@ export const CAMP_3D = {
      * 2026-11-19 again: +1 main at both, the tilled soil under every flower
      * and crop bed (`camp-3d-garden.ts`, one instanced draw, the case's two
      * beds), casting nothing and kept from GTAO. The ground's and the
-     * water's new detail is inside their own one draw each.
+     * water's new detail is inside their own one draw each. 2026-11-22
+     * (owner #4607): −1 main at both, the damp marks gone; a watered bed is
+     * its soil's wet colour (inside the soil's one draw) and a sparkle,
+     * ONE flipbook draw for every watered bed in the damp marks' place once
+     * the particle sheet is in. The case has no particle manifest, so it
+     * draws no sparkle; a flipbook casts nothing and is kept from GTAO.
      */
     drawBudget: {
-        full: { main: 75, shadow: 41, ao: 18 },
-        light: { main: 74, shadow: 0, ao: 0 },
+        full: { main: 74, shadow: 41, ao: 18 },
+        light: { main: 73, shadow: 0, ao: 0 },
     },
     /**
      * What the Forest's authored scenery adds to `drawBudget` once every

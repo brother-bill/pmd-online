@@ -9,11 +9,8 @@ import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { flowerLook } from '../../../../shared/lib/garden/garden';
 import { footprintSize, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
-import {
-    ParticleFlipbook,
-    type ParticleFlipbookSheet,
-    type ParticleFlipbookSpot,
-} from '../../../../shared/lib/three/particle-flipbook';
+import type { ParticleFlipbookSheet, ParticleFlipbookSpot } from '../../../../shared/lib/three/particle-flipbook';
+import { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-3d-ground';
 import type { CampHeightfield } from './camp-heightfield';
@@ -51,6 +48,8 @@ import type { CampHeightfield } from './camp-heightfield';
 /** One watered bed's sparkle, camp world units: its centre over the bed's footprint centre, and its loop's phase. */
 export interface Camp3dSparkleSpot extends ParticleFlipbookSpot {
     readonly instanceId: string;
+    /** The player's id for the sheet (`ParticleSheetPlayer`). */
+    readonly sheet: 'sparkle';
 }
 
 /** One radiant ring, camp world units: the bed's footprint centre on the ground. */
@@ -76,6 +75,8 @@ export interface Camp3dBedSoil {
     readonly crop: boolean;
     /** Watered on the garden's day: the wet colour of its kind. */
     readonly wet: boolean;
+    /** A radiant flower (`FlowerLook.radiant`, in its genes): a gold ring round its feet. */
+    readonly radiant: boolean;
 }
 
 /**
@@ -128,8 +129,11 @@ export function camp3dBedSoil(
         const footprint = footprintSize(def, item);
         const at = field.toWorld(origin.x + (item.x + footprint.w / 2) * CELL_PX, origin.y + (item.y + footprint.h / 2) * CELL_PX);
         const perCell = CELL_PX * field.worldPerPx;
-        const wet = !!day && flowerLook(item, day)?.damp === true;
-        out.push({ instanceId: item.instanceId, x: at.x, y: at.y + SOIL_LIFT, z: at.z, w: footprint.w * perCell, d: footprint.h * perCell, crop, wet });
+        const look = flowerLook(item, day ?? undefined);
+        out.push({
+            instanceId: item.instanceId, x: at.x, y: at.y + SOIL_LIFT, z: at.z, w: footprint.w * perCell, d: footprint.h * perCell,
+            crop, wet: !!day && look?.damp === true, radiant: look?.radiant === true,
+        });
     }
     return out;
 }
@@ -191,37 +195,32 @@ diffuseColor.a *= soilEdge;`);
     return material;
 }
 
-/** One loop of a sparkle sheet, ms, at `WATERING.sparkleFps`. */
-export function wateredSparkleLoopMs(sheet: Pick<ParticleFlipbookSheet, 'frames_per_row'> | null): number {
-    return sheet ? (Math.max(1, Math.floor(sheet.frames_per_row)) * 1000) / WATERING.sparkleFps : 1000;
-}
-
 /**
  * Every bed in `soil` that drank today, as its sparkle (THREE-free): the
  * quad's centre `WATERING.sparkleRisePx` over the bed's footprint centre, at
  * the ground's own scale, started out of step by its id
- * (`wateredSparklePhaseMs`) so a row of beds never twinkles as one.
+ * (`wateredSparklePhaseMs`, within `WATERING.sparklePhaseMs`) so a row of
+ * beds never twinkles as one.
  */
-export function camp3dSparkleSpots(
-    soil: readonly Camp3dBedSoil[],
-    worldPerPx: number,
-    loopMs: number,
-): Camp3dSparkleSpot[] {
+export function camp3dSparkleSpots(soil: readonly Camp3dBedSoil[], worldPerPx: number): Camp3dSparkleSpot[] {
     const rise = WATERING.sparkleRisePx * worldPerPx;
     return soil
         .filter(bed => bed.wet)
         .map(bed => ({
             instanceId: bed.instanceId,
+            sheet: 'sparkle' as const,
             x: bed.x,
             y: bed.y - SOIL_LIFT + rise,
             z: bed.z,
-            startedMs: -wateredSparklePhaseMs(bed.instanceId, loopMs),
+            startedMs: -wateredSparklePhaseMs(bed.instanceId, WATERING.sparklePhaseMs),
         }));
 }
 
 /**
- * Every radiant flower in `yard`, as a ring on the camp (THREE-free). No day
- * is needed: radiant is in the genes, not in today's water.
+ * Every radiant flower in `yard`, as a ring on the camp (THREE-free): its
+ * bed's soil (`camp3dBedSoil`), ringed `RADIANT_SCALE` of its width capped
+ * at one cell. No day is needed: radiant is in the genes, not in today's
+ * water.
  */
 export function camp3dRadiantMarks(
     yard: RoomLayout | null,
@@ -229,18 +228,13 @@ export function camp3dRadiantMarks(
     field: Camp3dGardenGround,
     defs: Home3dDefLookup = getFurnitureDef,
 ): Camp3dRadiantMark[] {
-    if (!yard) return [];
-    const out: Camp3dRadiantMark[] = [];
-    for (const item of yard.placed) {
-        const look = flowerLook(item);
-        const def = look?.radiant ? defs(item.furnitureId) : undefined;
-        if (!look || !def) continue;
-        const footprint = footprintSize(def, item);
-        const at = field.toWorld(origin.x + (item.x + footprint.w / 2) * CELL_PX, origin.y + (item.y + footprint.h / 2) * CELL_PX);
-        const px = Math.min(footprint.w * CELL_PX, CELL_PX) * RADIANT_SCALE;
-        out.push({ instanceId: item.instanceId, x: at.x, y: at.y + RING_LIFT, z: at.z, size: px * field.worldPerPx });
-    }
-    return out;
+    return radiantRings(camp3dBedSoil(yard, origin, field, null, defs), CELL_PX * field.worldPerPx);
+}
+
+function radiantRings(soil: readonly Camp3dBedSoil[], perCell: number): Camp3dRadiantMark[] {
+    return soil
+        .filter(bed => bed.radiant)
+        .map(bed => ({ instanceId: bed.instanceId, x: bed.x, y: bed.y - SOIL_LIFT + RING_LIFT, z: bed.z, size: Math.min(bed.w, perCell) * RADIANT_SCALE }));
 }
 
 /** What `sync` hands back: the facts to rebuild the props from, and the day their flowers wear. */
@@ -272,28 +266,37 @@ export class Camp3dGardenMarks {
     });
     /** World units a sheet px: one cell is `CELL_PX` of them, as in 2D. */
     private readonly worldPerPx: number;
-    /** The beds that drank today, as last drawn. */
-    private wetBeds = 0;
-    /** The watered beds' sparkles as last drawn, before Reduce Motion takes them off. */
+    /** The watered beds' sparkles as last drawn (one a bed that drank today), before Reduce Motion takes them off. */
     private sparkles: Camp3dSparkleSpot[] = [];
     private reducedMotion = false;
-    /** The sparkle's sheet, once the manifest has it, and its flipbook once the picture is in (null until then, or for good on a failed one). */
-    private sparkleBook: { readonly sheet: ParticleFlipbookSheet; flipbook: ParticleFlipbook | null } | null = null;
+    /** The sparkle's one looping flipbook; null with no source. */
+    private readonly sparkle: ParticleSheetPlayer | null;
     private disposed = false;
 
     /**
      * `cellWorld`: one placement cell, world units (the soil's furrows are
-     * counted a cell, and the sparkle is sized off it). `sparkle`: where its
-     * sheet comes from; absent, no sparkle ever plays.
+     * counted a cell, and the sparkle is sized off it). `source`: where the
+     * sparkle's sheet comes from; absent, no sparkle ever plays.
      */
-    constructor(cellWorld: number, private readonly sparkle?: Camp3dSparkleSource) {
+    constructor(cellWorld: number, source?: Camp3dSparkleSource) {
         this.soilMaterial = soilMaterial(cellWorld);
         this.worldPerPx = cellWorld / CELL_PX;
+        this.sparkle = source ? new ParticleSheetPlayer({
+            name: 'camp-3d-sparkles',
+            ...source,
+            meshName: () => 'camp-3d-sparkle',
+            worldPerPx: this.worldPerPx * WATERING.sparkleScale,
+            loop: true,
+            opacity: WATERING.sparkleAlpha,
+            fps: WATERING.sparkleFps,
+        }) : null;
+        // Over the soil and the rings, as 2D draws it over the bed.
+        if (this.sparkle) this.group.add(this.sparkle.group);
     }
 
     /** The beds that drank today (each wears the wet soil), for a spec and the probe. */
     markCount(): number {
-        return this.wetBeds;
+        return this.sparkles.length;
     }
 
     /** The sparkles handed to the flipbook now: one a watered bed, none under Reduce Motion. For a spec and the probe. */
@@ -303,7 +306,7 @@ export class Camp3dGardenMarks {
 
     /** How many sparkles drew on the last `step` (0 until the sheet's picture is in). */
     sparklesDrawn(): number {
-        return this.sparkleBook?.flipbook?.playing ?? 0;
+        return this.sparkle?.playing() ?? 0;
     }
 
     /** The beds standing on soil now, for a spec and the probe. */
@@ -333,74 +336,38 @@ export class Camp3dGardenMarks {
         this.clear();
         const soil = camp3dBedSoil(yard, origin, ground, day, defs);
         this.drawSoil(soil);
-        this.drawRings(camp3dRadiantMarks(yard, origin, ground, defs));
-        this.wetBeds = soil.filter(bed => bed.wet).length;
-        if (this.wetBeds > 0) this.ensureSparkle();
-        this.sparkles = camp3dSparkleSpots(soil, this.worldPerPx, wateredSparkleLoopMs(this.sparkleBook?.sheet ?? null));
+        this.drawRings(radiantRings(soil, CELL_PX * ground.worldPerPx));
+        this.sparkles = camp3dSparkleSpots(soil, this.worldPerPx);
+        // The sheet is asked for once a bed is wet (and fetched then), so a dry garden fetches nothing.
+        if (this.sparkles.length) this.sparkle?.sheet('sparkle', WATERING.sparkleParticle);
         this.handOutSparkles();
     }
 
     /** Reduce Motion, live: on, no sparkle plays (the wet soil stays); off, they play again. */
     setReducedMotion(on: boolean): void {
-        if (on === this.reducedMotion) return;
         this.reducedMotion = on;
         this.handOutSparkles();
     }
 
     /** Lay the sparkles' frames at `nowMs` (the view's frame clock), tinted by the view's light. Nothing drawn with none. */
     step(nowMs: number, tint?: THREE.ColorRepresentation): void {
-        const flipbook = this.sparkleBook?.flipbook;
-        if (this.disposed || !flipbook) return;
-        if (tint !== undefined) flipbook.setTint(tint);
-        flipbook.step(nowMs);
+        this.sparkle?.step(nowMs, tint);
     }
 
     dispose(): void {
         if (this.disposed) return;
         this.clear();
         this.disposed = true;
-        this.sparkleBook?.flipbook?.dispose();
-        this.sparkleBook = null;
-        this.sparkles = [];
+        this.sparkle?.dispose();
         this.ringGeometry.dispose();
         this.ringMaterial.dispose();
         this.soilGeometry.dispose();
         this.soilMaterial.dispose();
     }
 
-    /**
-     * The sparkle's book, asked of the manifest the first time a bed is wet
-     * and the manifest has the sheet, and its picture fetched then; asked
-     * again at the next draw while the manifest has none.
-     */
-    private ensureSparkle(): void {
-        if (this.sparkleBook || !this.sparkle) return;
-        const sheet = this.sparkle.sheet(WATERING.sparkleParticle);
-        if (!sheet) return;
-        const book: { readonly sheet: ParticleFlipbookSheet; flipbook: ParticleFlipbook | null } = { sheet, flipbook: null };
-        this.sparkleBook = book;
-        void this.sparkle.texture(sheet).then(
-            texture => {
-                if (this.disposed || this.sparkleBook !== book) return;
-                book.flipbook = new ParticleFlipbook(sheet, texture, {
-                    name: 'camp-3d-sparkle',
-                    worldPerPx: this.worldPerPx * WATERING.sparkleScale,
-                    loop: true,
-                    opacity: WATERING.sparkleAlpha,
-                    fps: WATERING.sparkleFps,
-                });
-                // Over the soil and the rings, as 2D draws it over the bed.
-                book.flipbook.mesh.renderOrder = 3;
-                this.group.add(book.flipbook.mesh);
-                this.handOutSparkles();
-            },
-            () => undefined,
-        );
-    }
-
     /** Hand the flipbook today's sparkles, or none under Reduce Motion. */
     private handOutSparkles(): void {
-        this.sparkleBook?.flipbook?.setSpots(this.reducedMotion ? [] : this.sparkles);
+        this.sparkle?.set(this.reducedMotion ? [] : this.sparkles);
     }
 
     private drawSoil(beds: readonly Camp3dBedSoil[]): void {
@@ -503,16 +470,6 @@ export class Camp3dGarden {
     /** The beds that drank today (each wears the wet soil), for a spec and the probe. */
     markCount(): number {
         return this.marks.markCount();
-    }
-
-    /** The watered beds' sparkles handed out now (none under Reduce Motion), for a spec and the probe. */
-    sparkleCount(): number {
-        return this.marks.sparkleCount();
-    }
-
-    /** How many sparkles drew on the last `step`. */
-    sparklesDrawn(): number {
-        return this.marks.sparklesDrawn();
     }
 
     /** Reduce Motion, live: no sparkle while it is on; the wet soil stays. */

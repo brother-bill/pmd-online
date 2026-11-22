@@ -158,6 +158,7 @@ describe('an indoor bed watered today (owner #4607)', () => {
             texture: async () => new THREE.DataTexture(new Uint8Array(4).fill(255), 1, 1),
         } : undefined);
     }
+    const sparkles = (room: Home3dRoom) => ({ listed: room.garden.sparkleCount(), drawn: room.garden.sparklesDrawn() });
     const wetColour = (room: Home3dRoom, index: number): number => {
         const colour = new THREE.Color();
         (room.group.getObjectByName('camp-3d-soil') as THREE.InstancedMesh).getColorAt(index, colour);
@@ -172,14 +173,14 @@ describe('an indoor bed watered today (owner #4607)', () => {
         expect(wetColour(room, 0)).toBe(new THREE.Color(CAMP_3D.bedSoil.wetFlower).getHex());
         expect(wetColour(room, 1)).toBe(new THREE.Color(CAMP_3D.bedSoil.flower).getHex());
         await tick();
-        room.stepGarden(250);
-        expect(room.gardenSparkles()).toEqual({ listed: 1, drawn: 1 });
+        room.garden.step(250);
+        expect(sparkles(room)).toEqual({ listed: 1, drawn: 1 });
         expect(room.group.getObjectByName('camp-3d-sparkle')?.visible).toBe(true);
         // The day rolls: dry soil and no sparkle.
         room.syncGarden(layout, '2026-11-23');
-        room.stepGarden(300);
+        room.garden.step(300);
         expect(room.gardenMarks().damp).toBe(0);
-        expect(room.gardenSparkles()).toEqual({ listed: 0, drawn: 0 });
+        expect(sparkles(room)).toEqual({ listed: 0, drawn: 0 });
         expect(wetColour(room, 0)).toBe(new THREE.Color(CAMP_3D.bedSoil.flower).getHex());
         room.dispose();
     });
@@ -187,16 +188,16 @@ describe('an indoor bed watered today (owner #4607)', () => {
     it('plays no sparkle under Reduce Motion, and keeps the wet soil', async () => {
         const layout: RoomLayout = { id: 'main', w: 8, h: 6, placed: [bed('wet', 0, watered('sprout'))] };
         const room = indoor(layout);
-        room.setGardenReducedMotion(true);
+        room.garden.setReducedMotion(true);
         room.syncGarden(layout, DAY);
         await tick();
-        room.stepGarden(250);
-        expect(room.gardenSparkles()).toEqual({ listed: 0, drawn: 0 });
+        room.garden.step(250);
+        expect(sparkles(room)).toEqual({ listed: 0, drawn: 0 });
         expect(room.gardenMarks().damp).toBe(1);
         expect(wetColour(room, 0)).toBe(new THREE.Color(CAMP_3D.bedSoil.wetFlower).getHex());
-        room.setGardenReducedMotion(false);
-        room.stepGarden(300);
-        expect(room.gardenSparkles()).toEqual({ listed: 1, drawn: 1 });
+        room.garden.setReducedMotion(false);
+        room.garden.step(300);
+        expect(sparkles(room)).toEqual({ listed: 1, drawn: 1 });
         room.dispose();
     });
 
@@ -204,9 +205,9 @@ describe('an indoor bed watered today (owner #4607)', () => {
         const layout: RoomLayout = { id: 'main', w: 8, h: 6, placed: [bed('wet', 0, watered('bloom'))] };
         const room = indoor(layout, false);
         room.syncGarden(layout, DAY);
-        room.stepGarden(250);
+        room.garden.step(250);
         expect(room.gardenMarks().damp).toBe(1);
-        expect(room.gardenSparkles()).toEqual({ listed: 1, drawn: 0 });
+        expect(sparkles(room)).toEqual({ listed: 1, drawn: 0 });
         room.dispose();
     });
 });

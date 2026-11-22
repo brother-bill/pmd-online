@@ -449,9 +449,10 @@ export class Home3dRoom {
     /**
      * The garden's marks on the floor (`syncGarden`): each bed's soil, wet
      * with a sparkle over it where it drank today, and a gold ring round a
-     * radiant one, as the camp draws them.
+     * radiant one, as the camp draws them. The scene sets its Reduce Motion
+     * and steps its sparkles each draw (`setReducedMotion`, `step`).
      */
-    private readonly garden: Camp3dGardenMarks;
+    readonly garden: Camp3dGardenMarks;
     /** A flower bed's petal tint, by instance id (`syncGarden`): its picture wears it until the model is in. */
     private readonly flowerTints = new Map<string, number>();
     /**
@@ -851,20 +852,6 @@ export class Home3dRoom {
         return { soil: this.garden.soilCount(), damp: this.garden.markCount(), radiant: this.garden.ringCount() };
     }
 
-    /** The watered beds' sparkles handed out now (none under Reduce Motion), and how many drew on the last `stepGarden`. */
-    gardenSparkles(): { readonly listed: number; readonly drawn: number } {
-        return { listed: this.garden.sparkleCount(), drawn: this.garden.sparklesDrawn() };
-    }
-
-    /** Reduce Motion, live: a watered bed's sparkle goes, its wet soil stays. */
-    setGardenReducedMotion(on: boolean): void {
-        if (!this.disposed) this.garden.setReducedMotion(on);
-    }
-
-    /** Lay the watered beds' sparkles at `nowMs`, tinted by the room's light. */
-    stepGarden(nowMs: number, tint?: THREE.ColorRepresentation): void {
-        if (!this.disposed) this.garden.step(nowMs, tint);
-    }
 
     /**
      * Stand a library clone as the editor's ghost of `spot`, exactly as this
