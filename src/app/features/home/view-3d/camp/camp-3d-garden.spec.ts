@@ -192,8 +192,6 @@ describe('Camp3dGarden', () => {
         expect(restage?.facts.yardOrigin).toEqual(FLAT_YARD_ORIGIN);
         expect(restage?.gardenDay).toBe(DAY);
         expect(garden.markCount()).toBe(1);
-        // The probe's one read says the same.
-        expect(garden.gardenMarks()).toEqual({ soil: garden.soilCount(), damp: 1, radiant: garden.ringCount() });
         // Once seen, the same yard asks for nothing.
         expect(garden.sync({ yard: wateredYard, day: DAY })).toBeNull();
         garden.dispose();

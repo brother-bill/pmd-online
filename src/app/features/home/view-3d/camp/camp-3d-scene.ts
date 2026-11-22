@@ -692,7 +692,8 @@ export class Camp3dScene {
 
     /** The garden's marks standing now: beds on soil, beds that drank today (wet soil and a sparkle), radiant rings. */
     gardenMarks(): { readonly soil: number; readonly damp: number; readonly radiant: number } {
-        return this.garden.gardenMarks();
+        const garden = this.garden;
+        return { soil: garden.soilCount(), damp: garden.markCount(), radiant: garden.ringCount() };
     }
 
     counts(): Camp3dCounts {

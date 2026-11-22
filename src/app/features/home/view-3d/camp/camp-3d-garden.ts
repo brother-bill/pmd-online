@@ -492,11 +492,6 @@ export class Camp3dGarden {
         return this.marks.ringCount();
     }
 
-    /** The three counts together, as the room's `Home3dRoom.gardenMarks` reports them (`__pmdTestApi.camp3d.gardenMarks`). */
-    gardenMarks(): { readonly soil: number; readonly damp: number; readonly radiant: number } {
-        return { soil: this.soilCount(), damp: this.markCount(), radiant: this.ringCount() };
-    }
-
     /**
      * The frame's garden. Null when nothing moved; otherwise the new facts
      * (the staging's, with this yard) and day, after the marks are redrawn.
