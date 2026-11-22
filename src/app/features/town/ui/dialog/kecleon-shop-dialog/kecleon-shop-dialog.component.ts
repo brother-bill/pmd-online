@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DOCUMENT,
     DestroyRef,
     ElementRef,
     Injector,
@@ -80,6 +81,8 @@ import { unlockedWildRows } from '../../../../../shared/lib/garden/garden';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { ShopRefreshService } from '../../../services/shop-refresh.service';
 import { WaresStockService } from '../../../services/wares-stock.service';
+import { waresDayLines, waresSeasonNameKey } from './wares-day';
+import type { WaresDayLines } from './wares-day';
 import {
     recordShopSale,
     shopSalesRecordOf,
@@ -297,6 +300,21 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
     template: `
         <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
+            <!-- Sudowoodo's day (#4598): the server's weekday set, the
+                 season's line on a seasonal day, and when the stock next
+                 changes. Only while the counter is open: a closed stall has
+                 no stock to describe. The wrapper stays outside the @if,
+                 since a node inside a control-flow block cannot reach the
+                 header slot; it is not drawn while it holds nothing. -->
+            <div class="wares-day" pmdDialogHeader [class.shown]="waresDay() !== null">
+                @if (waresDay(); as day) {
+                <p class="weekday">{{ day.weekday }}</p>
+                @if (day.season) {
+                <p class="season">{{ day.season }}</p>
+                }
+                <p class="next-stock">{{ day.nextStock }}</p>
+                }
+            </div>
             <p class="money" role="status" pmdDialogHeader>
                 💰 {{ money() }} Poké
                 <!-- The WHOLE bag in slots, not this counter's sell list:
@@ -519,6 +537,43 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
+            /* The day's three lines under the title. Screen space (a CDK
+               pane), so real px and a stated unitless line-height: zoom
+               re-resolves and re-rounds 'normal' at every used size. They
+               wrap as one row, so a phone spends two lines on them at most
+               and a desktop one. */
+            .wares-day {
+                display: none;
+            }
+
+            .wares-day.shown {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                column-gap: var(--ui-space-4, 8px);
+                row-gap: var(--ui-space-1, 2px);
+                margin: var(--ui-space-1, 2px) 0 0;
+            }
+
+            .wares-day p {
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+            }
+
+            .wares-day .weekday {
+                color: var(--pmd-gold);
+                font-size: calc(13px * var(--ui-font-scale, 1));
+            }
+
+            .wares-day .season {
+                color: var(--pmd-ok);
+            }
+
+            .wares-day .next-stock {
+                color: var(--pmd-info);
+            }
+
             .money {
                 margin: var(--ui-space-1) 0 var(--ui-space-3);
                 color: var(--pmd-gold-bright);
@@ -711,6 +766,7 @@ export class KecleonShopDialogComponent {
     private readonly trans = inject(TranslateService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly document = inject(DOCUMENT);
     protected readonly shopRefresh = inject(ShopRefreshService);
     private readonly daily = inject(DailyCycleService);
     private readonly waresStock = inject(WaresStockService);
@@ -793,6 +849,30 @@ export class KecleonShopDialogComponent {
     );
     /** Today's Wares stock as api-time answered it; null at a Kecleon counter or while closed. */
     private readonly serverStock = signal<WaresStockResponse | null>(null);
+    /**
+     * The Wares counter's day in words: the weekday set, the season's line
+     * and when the stock next changes (`wares-day.ts`). Null at a Kecleon
+     * counter, while loading and while closed, so none of the three lines
+     * is drawn then. The language is the page's (`<html lang>`, which
+     * follows the active pack), the zone the player's own.
+     */
+    protected readonly waresDay = computed<WaresDayLines | null>(() => {
+        const stock = this.serverStock();
+        if (!stock) return null;
+        return waresDayLines(stock, (key, params) => this.t(key, params), this.document.documentElement.lang);
+    });
+
+    /**
+     * The ids of the day's seasonal rows, for the words that say a row is
+     * the season's (its cell label and the Buy panel's sub line). Empty on
+     * a day with no season.
+     */
+    private readonly seasonalKeys = computed<ReadonlySet<string>>(() => {
+        const stock = this.serverStock();
+        if (!stock?.season) return new Set();
+        return new Set(stock.rows.filter(row => row.seasonal).map(row => row.itemKey));
+    });
+
     /**
      * False until the first roll lands. The day can take a round trip to
      * api-time, and an empty shelf meanwhile must not say "sold out".
@@ -1345,9 +1425,23 @@ export class KecleonShopDialogComponent {
         }
         // Marker + word, never colour alone (WCAG 1.4.1).
         if (row.stickyQty > 0) parts.push(`${this.stickyMark()} ×${row.stickyQty}`);
+        const season = this.seasonOf(row);
+        if (season) parts.push(season);
         const reason = this.reasonFor(row);
         if (reason) parts.push(reason);
         return parts.join(' · ');
+    }
+
+    /**
+     * Which season a Buy-side row belongs to, in words ("Seasonal:
+     * Halloween"), or '' for an everyday row. The Sell side never says it:
+     * a ware in the bag is the player's, whatever day it was bought on.
+     */
+    private seasonOf(row: ShopRow): string {
+        if (this.tab() === 'sell' || !this.seasonalKeys().has(row.key)) return '';
+        const season = this.serverStock()?.season;
+        if (!season) return '';
+        return this.t('story.shop.wares.seasonal_row', { season: this.t(waresSeasonNameKey(season.id)) });
     }
 
     /** The whole cell in words — what a screen reader hears on focus. */

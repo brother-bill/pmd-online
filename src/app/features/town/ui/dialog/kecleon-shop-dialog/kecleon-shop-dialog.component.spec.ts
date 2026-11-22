@@ -1695,6 +1695,110 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         },
     );
 
+    // ─── the day's heading (#4598) ───
+
+    const dayLine = (el: HTMLElement, line: 'weekday' | 'season' | 'next-stock'): string | null =>
+        el.querySelector(`.wares-day .${line}`)?.textContent?.trim() ?? null;
+
+    /** A week of game days, Monday first, none inside a listed season. */
+    const WEEK = [
+        ['2026-11-23', 'monday'],
+        ['2026-11-24', 'tuesday'],
+        ['2026-11-25', 'wednesday'],
+        ['2026-11-26', 'thursday'],
+        ['2026-11-27', 'friday'],
+        ['2026-11-28', 'saturday'],
+        ['2026-11-29', 'sunday'],
+    ] as const;
+
+    it.each(WEEK)("heads %s's counter with the %s set", async (day, weekday) => {
+        wares.load.mockImplementation(async () => ({ state: 'open', stock: waresStockFixture(day) }));
+        const el = await open();
+        expect(dayLine(el, 'weekday')).toBe(`story.shop.wares.weekday.${weekday}`);
+        // Under the title, in the header the frame projects.
+        const head = el.querySelector('.wares-day')!;
+        expect(head.hasAttribute('pmddialogheader')).toBe(true);
+        expect(el.querySelector('h2.title')!.nextElementSibling).toBe(head);
+    });
+
+    it('says when the stock changes, from nextRotationAt, and draws no season line on an everyday day', async () => {
+        const el = await open();
+        const line = dayLine(el, 'next-stock')!;
+        expect(line).toMatch(/^story\.shop\.wares\.next_stock \{"time":".+"\}$/);
+        const time = (JSON.parse(line.slice(line.indexOf('{'))) as { time: string }).time;
+        // In the page's language and the player's zone: the same instant,
+        // formatted here the way the dialog is documented to.
+        const expected = new Intl.DateTimeFormat(document.documentElement.lang || 'en', {
+            weekday: 'short',
+            hour: 'numeric',
+            minute: '2-digit',
+        }).format(new Date(STOCK.nextRotationAt));
+        expect(time).toBe(expected);
+        expect(STOCK.season).toBeNull();
+        expect(dayLine(el, 'season')).toBeNull();
+        // An everyday row says no season.
+        openShelf(el, 'Seating');
+        expect(labels(el)[0]).not.toContain('story.shop.wares.seasonal_row');
+    });
+
+    it('draws the season line, ending on season.endsDayKey, only when the stock has a season', async () => {
+        const seasonal = waresStockFixture(SERVER_DAY, { season: 'halloween' });
+        expect(seasonal.season).toEqual({ id: 'halloween', endsDayKey: '2026-10-31' });
+        wares.load.mockImplementation(async () => ({ state: 'open', stock: seasonal }));
+        const el = await open();
+        const until = new Intl.DateTimeFormat(document.documentElement.lang || 'en', {
+            month: 'short',
+            day: 'numeric',
+            timeZone: 'UTC',
+        }).format(new Date(Date.UTC(2026, 9, 31)));
+        expect(dayLine(el, 'season')).toBe(`story.shop.wares.season.halloween {"until":"${until}"}`);
+        expect(dayLine(el, 'weekday')).toBe('story.shop.wares.weekday.monday');
+        expect(dayLine(el, 'next-stock')).toContain('story.shop.wares.next_stock');
+    });
+
+    it("says which season a seasonal row is, on its cell label and the Buy panel's sub line", async () => {
+        const seasonal = waresStockFixture(SERVER_DAY, { season: 'halloween' });
+        expect(seasonal.rows.find(row => row.itemKey === 'wardrobe:witch-hat')?.seasonal).toBe(true);
+        wares.load.mockImplementation(async () => ({ state: 'open', stock: seasonal }));
+        const el = await open();
+        openShelf(el, 'Wardrobe');
+        const said = 'story.shop.wares.seasonal_row {"season":"story.shop.wares.season_name.halloween"}';
+        const witch = `story.wardrobe.${wardrobeWareAccessory('wardrobe:witch-hat')!.id}`;
+        const at = labels(el).findIndex(label => label.startsWith(`${witch}, `));
+        expect(at).toBeGreaterThanOrEqual(0);
+        expect(labels(el)[at]).toContain(said);
+        // Every other Wardrobe piece on the shelf today is an everyday one.
+        expect(labels(el).filter(label => label.includes(said))).toHaveLength(1);
+        el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[at].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(el.querySelector('.panel-sub')!.textContent).toContain(said);
+    });
+
+    it.each(['unreachable', 'refused', 'malformed'] as const)(
+        'draws none of the three lines while the counter is closed (%s)',
+        async reason => {
+            wares.load.mockImplementation(async () => ({ state: 'closed', reason }));
+            const el = await open();
+            expect(el.querySelector('.wares-day')!.classList.contains('shown')).toBe(false);
+            expect(el.querySelector('.wares-day')!.children).toHaveLength(0);
+        },
+    );
+
+    it('draws none of the three lines while the stock is loading', async () => {
+        wares.load.mockImplementation(() => new Promise<WaresStock>(() => undefined));
+        const el = await open();
+        expect(el.querySelector('.wares-day')!.classList.contains('shown')).toBe(false);
+        expect(el.querySelector('.wares-day')!.children).toHaveLength(0);
+    });
+
+    it('draws none of the three lines at a Kecleon counter', async () => {
+        TestBed.overrideProvider(DIALOG_DATA, { useValue: { kind: 'items' } });
+        const el = await open();
+        expect(el.querySelector('.wares-day')!.classList.contains('shown')).toBe(false);
+        expect(el.querySelector('.wares-day')!.children).toHaveLength(0);
+    });
+
     it('says the shelves are loading, Sell included, until the stock answers', async () => {
         let answer!: (stock: WaresStock) => void;
         wares.load.mockImplementation(() => new Promise<WaresStock>(resolve => (answer = resolve)));

@@ -7,6 +7,8 @@ import {
     FRIEND_ERROR_CODES,
     FRIEND_PLOT_ERROR_CODES,
     MARKET_ERROR_CODES,
+    WARES_SEASON_IDS,
+    WARES_WEEKDAYS,
     parseTranslationState,
     reconcileState,
     serializePack,
@@ -388,6 +390,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.emote.*': one(EMOTE_REGISTRY.map(emote => emote.id)),
     'story.emote.kind.*': one(members<EmoteKind>()(['anim', 'portrait', 'emoji'])),
     'story.market.refusal.*': one(MARKET_ERROR_CODES),
+    // Sudowoodo Wares' day (wares-day.ts, #4598): the server's weekday set,
+    // and every season the contract knows, listed or not in WARES_SEASONS
+    // yet, so a season added there already has its line and its name.
+    'story.shop.wares.weekday.*': one(WARES_WEEKDAYS),
+    'story.shop.wares.season.*': one(WARES_SEASON_IDS),
+    'story.shop.wares.season_name.*': one(WARES_SEASON_IDS),
     'story.friends.outcome.*': one(FRIENDS_OUTCOMES),
     'story.home.plots.outcome.*': one(FRIEND_PLOTS_OUTCOMES),
     'story.rhythm.grade.*': one(members<RhythmGrade>()(['s', 'a', 'b', 'c', 'd'])),
