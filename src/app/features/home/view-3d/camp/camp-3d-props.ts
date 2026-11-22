@@ -6,7 +6,6 @@ import type { WalkPickupFrame } from '../../services/walk-frame';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { dressingHasFire } from '../../config/camp-dressing.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
-import { WARES_STALL_MODEL, WARES_STALL_MODEL_DY } from '../../config/wares-stall';
 import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
 import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -14,7 +13,7 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import { MODEL_REGISTRY, pickupModelId, type ModelId } from '../../../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
-import { CAMP_3D_LOT_SIGN_MODEL, camp3dHouseModelIds, camp3dPieceModelId } from '../../lib/camp-model-ids';
+import { CAMP_3D_LOT_SIGN_MODEL, WARES_STALL_MODEL, camp3dHouseModelIds, camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
@@ -348,8 +347,6 @@ export interface Camp3dPropsCounts {
     readonly signLit: boolean;
     /** Friend-plot slot signs standing now (`syncLotSigns`). */
     readonly lotSigns: number;
-    /** Sudowoodo's stand stands as its model (`PlotFacts.wares`); false with no stall, or until (and unless) the model comes. */
-    readonly wares: boolean;
     /** Yard-piece placeholders standing unlit (`MeshBasicMaterial`), which the night cannot darken: always 0. */
     readonly unlitPieces: number;
     /** The house's placeholder is held out of the scene, waiting for its model. */
@@ -411,6 +408,12 @@ interface Camp3dPickup {
 /** A pickup's or the sign's blob: this share of its card's width across, and `CONTACT_DEPTH` of that deep. */
 const CONTACT_WIDTH = 0.7;
 const CONTACT_DEPTH = 0.6;
+
+/** The blob under a signpost's card: on its feet, `CONTACT_WIDTH` of its width across. */
+function signBlob(card: Pick<Home3dCard, 'x' | 'y' | 'z' | 'w'>): ContactBlob {
+    const w = card.w * CONTACT_WIDTH;
+    return { x: card.x, y: card.y + CAMP_3D.view.shadowLift, z: card.z, w, d: w * CONTACT_DEPTH };
+}
 
 /** Where a piece's picture is cut, in its texels' own alpha (the room's cut). */
 const PIECE_ALPHA_TEST = 0.5;
@@ -530,12 +533,12 @@ export class Camp3dProps {
     private readonly houseDoor: PlotPoint | null;
     private readonly signPoint: PlotPoint | null;
     private readonly lotSignPoints = new Map<number, PlotPoint>();
-    /** Where Sudowoodo stands behind his stall (`PlotFacts.wares`): a click on the stand walks up to him. */
-    private readonly waresPoint: PlotPoint | null;
-    /** Sudowoodo's stand as it stands: its model, or null until (and unless) it comes. */
-    private waresStanding: THREE.Object3D | null = null;
-    /** The blob under the stand's model, once it stands. */
-    private waresBlob: ContactBlob | null = null;
+    /**
+     * Sudowoodo's stand as it stands (`PlotFacts.wares`): its model, or null
+     * until (and unless) it comes. What the prompt outlines; a click on it
+     * walks up to him by the plot's own nearest walk-up (`clickTargetAt`).
+     */
+    wares: THREE.Object3D | null = null;
     /** The owner's yard, without the camp's dressing: the editor's room (`editorYard`). */
     private ownerYard: RoomLayout | null = null;
     /** The camp's own pieces (the campfire), stood on the yard's grid beside the owner's. */
@@ -599,7 +602,6 @@ export class Camp3dProps {
         this.houseDoor = facts.house ? { x: facts.house.door.x, y: facts.house.door.y } : null;
         this.signPoint = facts.sign ? { x: facts.sign.x, y: facts.sign.y } : null;
         for (const fact of facts.lotSigns ?? []) this.lotSignPoints.set(fact.slot, { x: fact.x, y: fact.y });
-        this.waresPoint = facts.wares ? { x: facts.wares.x, y: facts.wares.y } : null;
         this.setYard(facts.yard);
         for (const plan of this.yardPlans()) this.buildStand(plan, false);
         this.lamps = this.standingLamps();
@@ -639,25 +641,17 @@ export class Camp3dProps {
         }
 
         if (facts.sign) {
-            // Lit, as the trees and the models round it are: drawn at its
-            // picture's own brightness it glowed at night (owner 2026-11-05,
-            // the Snow).
             const sign = camp3dSignCard(facts.sign, field);
-            this.signMesh = home3dPieceMesh(sign, home3dLotSignArt(), textures, alive, { lit: true });
-            liftCardNormals(this.signMesh.geometry);
-            this.standCard(this.signMesh);
+            this.signMesh = this.signCard(sign);
             this.signMesh.name = 'camp-3d-sign';
-            this.cards.push(this.signMesh);
             this.group.add(this.signMesh);
             this.signStanding = this.signMesh;
-            const w = sign.w * CONTACT_WIDTH;
-            this.fixedBlobs.push({ x: sign.x, y: sign.y + CAMP_3D.view.shadowLift, z: sign.z, w, d: w * CONTACT_DEPTH });
+            this.fixedBlobs.push(signBlob(sign));
             // The crossroads model, as every slot's sign stands (operator
             // screenshots 2026-11-19: the road sign was the last flat
             // signpost); the card stands only if no model comes.
-            const feet = new THREE.Vector3(sign.x, sign.y, sign.z);
             void this.swapIn(CAMP_3D_LOT_SIGN_MODEL, this.signMesh, model => {
-                camp3dStandLotSignModel(model, feet, sign.h);
+                camp3dStandLotSignModel(model, sign, sign.h);
                 this.signStanding = model;
             }, undefined, true);
         }
@@ -667,65 +661,39 @@ export class Camp3dProps {
         // those the 2D camp stood by the time the facts were read stand now.
         for (const fact of facts.lotSigns ?? []) {
             const card = camp3dSignCard(fact, field, camp3dLotSignId(fact.slot));
-            const mesh = home3dPieceMesh(card, home3dLotSignArt(), textures, alive, { lit: true });
-            liftCardNormals(mesh.geometry);
-            this.standCard(mesh);
+            const mesh = this.signCard(card);
             mesh.name = card.instanceId;
             mesh.userData['lotSign'] = fact.slot;
-            this.cards.push(mesh);
             const post = new THREE.Group();
             post.name = `${card.instanceId}:post`;
             post.add(mesh);
-            const w = card.w * CONTACT_WIDTH;
-            const sign: Camp3dLotSign = { post, blob: { x: card.x, y: card.y + CAMP_3D.view.shadowLift, z: card.z, w, d: w * CONTACT_DEPTH } };
+            const sign: Camp3dLotSign = { post, blob: signBlob(card) };
             this.lotSigns.set(fact.slot, sign);
             if (fact.label !== null) this.group.add(post);
-            const feet = new THREE.Vector3(card.x, card.y, card.z);
             void this.swapIn(
-                CAMP_3D_LOT_SIGN_MODEL, mesh, model => camp3dStandLotSignModel(model, feet, card.h),
+                CAMP_3D_LOT_SIGN_MODEL, mesh, model => camp3dStandLotSignModel(model, card, card.h),
                 () => this.lotSigns.get(fact.slot) === sign, true, post,
             );
         }
-        if (facts.wares) this.standWares(facts.wares);
+        // Sudowoodo's stand (owner playtest 2026-11-21, `wares-stall.ts`): the
+        // operator's model, its front (+Z) to the camp's open front, on its
+        // point (in front of where he stands, so he is behind its counter),
+        // at its row's own size. Nothing stands in for
+        // it (no box, no card) while it loads or on a miss; it casts the
+        // sun's shadow as every model does. Kept this small on purpose: the
+        // chunk has no room (`CAMP_3D.maxGzipBytes`).
+        const wares = facts.wares;
+        if (wares) {
+            const feet = field.toWorld(wares.x, wares.y);
+            void this.swapIn(WARES_STALL_MODEL, new THREE.Object3D(), model => {
+                model.position.set(feet.x, feet.y, feet.z);
+                this.wares = model;
+            });
+        }
         this.layBlobs();
         this.group.add(this.shadows.group);
     }
 
-    /**
-     * Sudowoodo's stand (owner playtest 2026-11-21, `wares-stall.ts`): the
-     * operator's model, its front (+Z) to the camp's open front, its middle
-     * `WARES_STALL_MODEL_DY` px in front of where Sudowoodo stands, so he is
-     * behind the counter, and at its row's own size. Nothing stands in for
-     * it while it loads or on a miss (no box, no card): the keeper stands
-     * alone, the walk-up and the shop are the plot's either way. Its blob
-     * is laid once the model stands.
-     */
-    private standWares(at: PlotPoint): void {
-        const placeholder = new THREE.Object3D();
-        placeholder.name = 'camp-3d-wares';
-        this.group.add(placeholder);
-        const feet = this.field.toWorld(at.x, at.y + WARES_STALL_MODEL_DY);
-        void this.swapIn(WARES_STALL_MODEL, placeholder, model => {
-            model.position.set(feet.x, feet.y, feet.z);
-            model.rotation.set(0, 0, 0);
-            this.waresStanding = model;
-            const box = new THREE.Box3().setFromObject(model);
-            const size = box.getSize(new THREE.Vector3());
-            // A reload (a new video tier) stands the model again: one blob still.
-            const old = this.fixedBlobs.indexOf(this.waresBlob as ContactBlob);
-            if (old >= 0) this.fixedBlobs.splice(old, 1);
-            this.waresBlob = box.isEmpty() ? null
-                : { x: feet.x, y: feet.y + CAMP_3D.view.shadowLift, z: feet.z, w: size.x * CONTACT_WIDTH, d: Math.max(size.z, size.x * 0.3) };
-            if (this.waresBlob) this.fixedBlobs.push(this.waresBlob);
-            this.layBlobs();
-        }, undefined, true);
-    }
-
-    /** Sudowoodo's stand as it stands now (its model); null with none standing. */
-    waresObject(): THREE.Object3D | null {
-        const stand = this.waresStanding;
-        return !this.disposed && stand && inScene(stand, this.group) ? stand : null;
-    }
 
     /**
      * The yard moved under the open view (doc 77 §2.2, A3): the garden's
@@ -822,11 +790,7 @@ export class Camp3dProps {
         if (flower) this.dressFlower(mesh, flower);
         this.pieceKinds.set(mesh, piece.kind);
         mesh.userData['pieceKind'] = piece.kind;
-        if (piece.kind === 'card' || piece.kind === 'turnaround') {
-            liftCardNormals(mesh.geometry);
-            this.standCard(mesh);
-            this.cards.push(mesh);
-        }
+        if (piece.kind === 'card' || piece.kind === 'turnaround') this.faceCard(mesh);
         this.pieces.push(mesh);
         this.group.add(mesh);
         // A piece on a heading off the quarter-turns turns its blob with it (doc 73).
@@ -960,6 +924,25 @@ export class Camp3dProps {
         if (!(material instanceof THREE.MeshLambertMaterial)) return;
         if (this.options.rim) rimCard(material, this.options.rim, mesh.scale.x);
         standingCard(material, { coverage: !material.transparent });
+    }
+
+    /**
+     * A signpost's card, the road's or a slot's: lit, as the trees and the
+     * models round it are (drawn at its picture's own brightness it glowed
+     * at night, owner 2026-11-05, the Snow), stood as a card and turned with
+     * the view.
+     */
+    private signCard(card: Home3dCard): THREE.Mesh {
+        const mesh = home3dPieceMesh(card, home3dLotSignArt(), this.textures, () => !this.disposed, { lit: true });
+        this.faceCard(mesh);
+        return mesh;
+    }
+
+    /** A standing card (a yard piece's, a sign's, a pickup's): normals lifted, stood (`standCard`) and turned with the view (`faceView`). */
+    private faceCard(mesh: THREE.Mesh): void {
+        liftCardNormals(mesh.geometry);
+        this.standCard(mesh);
+        this.cards.push(mesh);
     }
 
     /** Every blob laid again: the fixed ones and each pickup's, on its feet. */
@@ -1255,11 +1238,9 @@ export class Camp3dProps {
             };
             card.userData['blob'] = entry;
             this.pickups.set(pickup.id, entry);
-            this.cards.push(card);
             this.group.add(card);
-            const feet = card.position.clone();
             this.swapIn(pickupModelId(pickup.itemId), card, standing => {
-                standing.position.copy(feet);
+                standing.position.copy(entry.feet);
                 entry.object = standing;
             }, () => this.pickups.get(pickup.id) === entry, true);
         }
@@ -1464,7 +1445,6 @@ export class Camp3dProps {
             sign: this.signMesh !== null,
             signLit: !!this.signMesh && !isUnlit(this.signMesh),
             lotSigns: this.standingLotSigns().length,
-            wares: this.waresObject() !== null,
             unlitPieces: pieces.filter(isUnlit).length,
             houseHeld: this.houseHeld(),
             pickups: this.pickups.size,
@@ -1488,8 +1468,7 @@ export class Camp3dProps {
     /**
      * What a ray from the lens hits first among the props, for the walk's
      * click (owner 2026-11-21): the house (its door), the road sign or a
-     * slot's sign (its foot), Sudowoodo's stand (where he stands behind it), a
- * ground pickup (where it lies) or a yard
+     * slot's sign (its foot), a ground pickup (where it lies) or a yard
      * piece (by instance id, with the point hit), each in plot px. Anything
      * else standing (the camp's own campfire) is the point hit. A card is
      * hit only where its picture is drawn (`home3dOpaqueAt`, for a cut
@@ -1524,7 +1503,6 @@ export class Camp3dProps {
         for (let node: THREE.Object3D | null = hit.object; node && node !== this.group; node = node.parent) {
             if (node === this.house && this.houseDoor) return { point: this.houseDoor, piece: null };
             if ((node === this.signStanding || node === this.signMesh) && this.signPoint) return { point: this.signPoint, piece: null };
-            if (node === this.waresStanding && this.waresPoint) return { point: this.waresPoint, piece: null };
             for (const [slot, sign] of this.lotSigns) {
                 const point = this.lotSignPoints.get(slot);
                 if (node === sign.post && point) return { point, piece: null };
@@ -1761,9 +1739,8 @@ export class Camp3dProps {
         const material = new THREE.MeshLambertMaterial({ color: standIn.colour, alphaTest: PIECE_ALPHA_TEST, side: THREE.DoubleSide });
         const geometry = new THREE.PlaneGeometry(1, 1);
         geometry.translate(0, 0.5, 0);
-        liftCardNormals(geometry);
         const mesh = new THREE.Mesh(geometry, material);
-        this.standCard(mesh);
+        this.faceCard(mesh);
         mesh.name = `camp-3d-pickup:${pickup.id}`;
         mesh.userData['pickup'] = pickup.id;
         mesh.userData['itemId'] = pickup.itemId;
@@ -1851,8 +1828,8 @@ function isStandingKind(kind: unknown): boolean {
     return isCardKind(kind) || kind === 'box';
 }
 
-/** Is `object` drawn under `root` (every parent up to it present and visible)? */
-function inScene(object: THREE.Object3D, root: THREE.Object3D): boolean {
+/** Is `object` drawn under `root` (every parent up to it present and visible)? The editor's test too. */
+export function inScene(object: THREE.Object3D, root: THREE.Object3D): boolean {
     for (let parent = object.parent; parent; parent = parent.parent) {
         if (parent === root) return true;
         if (!parent.visible) return false;

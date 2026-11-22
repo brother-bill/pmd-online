@@ -29,7 +29,7 @@ import { plotPropColliders } from './plot-prop-colliders';
  * is not the owner's yard and carries none of the camp's own pieces.
  */
 
-import { waresStallCollider, waresStallFor } from '../config/wares-stall';
+import { waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
 /** The structure on the door before it has a door: the drawn def, its sheets, and the def before the CDN's stand-in. */
 export interface CampHouse {
     readonly def: HouseDef;
@@ -50,7 +50,7 @@ export interface CampGround {
     readonly exits: readonly PlotExitFact[];
     /** The friend-plot slot signs, where the source reads them (the outdoor plot); absent, none. */
     readonly lotSigns?: readonly PlotLotSignFact[];
-    /** Sudowoodo's stall (`wares-stall.ts`) where it stands on this camp; absent or null, none. */
+    /** Where Sudowoodo's stand stands on this camp (`waresStandPoint`); absent or null, none. */
     readonly wares?: PlotPoint | null;
 }
 
@@ -100,6 +100,7 @@ export function campGround(terrain: Pick<TerrainDef, 'id' | 'descriptor'>, map: 
     if (!door) return undefined;
     const { descriptor } = terrain;
     const sign = map.stations.find(point => point.name === 'sign');
+    const stall = waresStallFor(terrain.id);
     return {
         terrainId: terrain.id,
         painting: { key: belowTextureKey(descriptor), image: descriptor.image ?? null, w: map.widthPx, h: map.heightPx },
@@ -107,7 +108,7 @@ export function campGround(terrain: Pick<TerrainDef, 'id' | 'descriptor'>, map: 
         sign: sign ? { x: sign.x, y: sign.y } : null,
         exits: campExitFacts(exitSigns(descriptor.exits, districtExitRects(descriptor, map), { width: map.widthPx, height: map.heightPx })),
         // The owner's own camp (the yard pane is only ever theirs): Sudowoodo's stall stands on it.
-        wares: waresStallFor(terrain.id),
+        wares: stall ? waresStandPoint(stall) : null,
     };
 }
 

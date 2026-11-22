@@ -263,7 +263,7 @@ import {
     showHouseFor,
 } from '../config/friend-plots';
 import type { FriendPlotKey } from '../config/friend-plots';
-import { WARES_KEEPER, WARES_STALL_ART, waresStallCollider, waresStallFor } from '../config/wares-stall';
+import { WARES_KEEPER, WARES_STALL_ART, waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
 import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
 
 /** How a dialog opens over the plot: the yard stays visible behind it. */
@@ -6833,7 +6833,7 @@ export class PlotScene extends DistrictScene {
             sign: this.anchors.sign ?? null,
             exits: campExitFacts(this.exitSignsHere),
             lotSigns: this.lotSignFacts(),
-            wares: this.anchors.wares ?? null,
+            wares: this.anchors.wares ? waresStandPoint(this.anchors.wares) : null,
         }, {
             origin: this.yardOrigin,
             size: this.yardSize(),

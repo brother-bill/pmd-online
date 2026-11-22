@@ -108,19 +108,14 @@ describe("Sudowoodo's stall stands somewhere you can shop at it (owner playtest 
         expect(Math.hypot(spawn.x - at.x, spawn.y - at.y), `${id}: on the spawn`).toBeGreaterThanOrEqual(40);
     });
 
-    it.each(CAMP_IDS)('%s: at least one walk-up radius from every other walk-up (Garden: its crowded arrival clearing)', id => {
+    it.each(CAMP_IDS)('%s: at least one walk-up radius from every other walk-up', id => {
         const at = WARES_STALLS[id];
-        // The Garden's arrival clearing is the one ground outside its yards,
-        // and it already holds the road sign and three friend-plot signs: its
-        // stall stands 24 px or more from each, and the test below still
-        // finds every one of them offered from somewhere a walker stands.
-        const spacing = id === 'garden' ? 24 : STATION_RADIUS;
         for (const other of targets(id)) {
             if (other.key === 'wares') continue;
             expect(
                 Math.hypot(other.x - at.x, other.y - at.y),
-                `${id}: the stall and '${other.key}' too close`,
-            ).toBeGreaterThanOrEqual(spacing);
+                `${id}: the stall and '${other.key}' inside one walk-up radius`,
+            ).toBeGreaterThanOrEqual(STATION_RADIUS);
         }
     });
 
@@ -147,17 +142,21 @@ describe("Sudowoodo's stall stands somewhere you can shop at it (owner playtest 
         }
     });
 
-    it('stands clear of every yard a base can have, the largest bought one too; Spring clear of all but its two largest', () => {
+    it('stands clear of every yard a base can have, the largest bought one too; Spring clear of all but its two largest, Garden of all but its largest', () => {
         for (const id of CAMP_IDS) {
             const box = waresStallBox(WARES_STALLS[id]);
             for (const yard of YARDS) {
                 // Spring's meadow IS its 13×13 and 15×15 yards (the pond's bank
                 // above, the trees either side): its stall stands in their corner,
                 // and the plot refuses the cells under it to the editor.
-                const allowed = id === 'spring' && yard.size.w >= 13 && yard.size.h >= 13;
+                // Garden's lawn path is too narrow past its 15×15: its top edge
+                // stands in that yard's last row.
+                const allowed = (id === 'spring' && yard.size.w >= 13 && yard.size.h >= 13) ||
+                    (id === 'garden' && yard.size.w >= 15 && yard.size.h >= 15);
                 if (!allowed) expect(overlaps(yardRect(id, yard.size), box), `${id}: the stall in the ${yard.name} yard`).toBe(false);
             }
         }
         expect(overlaps(yardRect('spring', { w: 13, h: 13 }), waresStallBox(WARES_STALLS.spring))).toBe(true);
+        expect(overlaps(yardRect('garden', { w: 15, h: 15 }), waresStallBox(WARES_STALLS.garden))).toBe(true);
     });
 });

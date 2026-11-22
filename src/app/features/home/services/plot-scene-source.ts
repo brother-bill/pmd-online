@@ -105,9 +105,10 @@ export interface PlotLotSignFrame {
  *    (`PlotLotSignFact`), with its words as the facts were read. Which of
  *    them stand, and what they say, follows the frame (`PlotFrame.lotSigns`).
  *    Absent or empty: none (a friend plot's lot view).
- *  - `wares`: where Sudowoodo stands behind his stall (`wares-stall.ts`),
- *    on the owner's own camp; the view stands the stall's model in front of
- *    him. Sudowoodo himself is a body in the frame (`PlotFrame.residents`).
+ *  - `wares`: where Sudowoodo's stand stands on the owner's own camp, its
+ *    model's middle, in front of where he stands (`waresStandPoint`, in
+ *    `wares-stall.ts`). Sudowoodo himself is a body in the frame
+ *    (`PlotFrame.residents`), behind it.
  *    Absent or null: no stall (a visit, a lot view).
  *
  * A LOCAL rendering contract: none of this is saved or sent, and it is
