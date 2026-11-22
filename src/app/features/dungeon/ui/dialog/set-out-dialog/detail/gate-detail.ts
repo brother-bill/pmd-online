@@ -82,6 +82,11 @@ export interface GateDetailInput {
     readonly sideTripOfAct?: number | null;
     /** The raid's week is already claimed (the raid row's own band says so too). */
     readonly raidClaimed: boolean;
+    /**
+     * A shut place's name when the game has already named it (an event is on
+     * it); null or unset keeps the heading "???", as its row does.
+     */
+    readonly shutName?: string | null;
 }
 
 /** Decorative tile glyphs, by `dungeon_select.info.label.*` key. */
@@ -169,7 +174,7 @@ export function gateDetail(input: GateDetailInput): GateDetail {
             return {
                 ...EMPTY,
                 kind: 'locked',
-                title: '???',
+                title: input.shutName ?? '???',
                 subtitle: '',
                 regionId: regionName(t, row.def.id)?.id ?? null,
                 kickers: [{ key: 'locked', text: t('set_out.detail.kicker.locked') }],
