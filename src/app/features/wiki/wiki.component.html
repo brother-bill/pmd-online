@@ -78,6 +78,24 @@
                         @if (topic.extraTable; as table) {
                             <ng-container [ngTemplateOutlet]="tableBlock" [ngTemplateOutletContext]="{ $implicit: table }"></ng-container>
                         }
+                        @if (topic.figure; as figure) {
+                            <div class="figure">
+                                @switch (figure.kind) {
+                                    @case ('planting-timelapse') {
+                                        <!-- The time-lapse's own captions are the game's, in the player's language. -->
+                                        <app-planting-timelapse [attr.lang]="journalLanguage()" />
+                                    }
+                                }
+                                <p class="figure-caption">{{ figure.caption }}</p>
+                                @if (embedded() && figure.journalAction) {
+                                    @switch (figure.kind) {
+                                        @case ('planting-timelapse') {
+                                            <app-wiki-planting-guide-button [label]="figure.journalAction" />
+                                        }
+                                    }
+                                }
+                            </div>
+                        }
                         @if (topic.links) {
                             <ul class="links">
                                 @for (link of topic.links; track link.href) {

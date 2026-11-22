@@ -28,7 +28,7 @@ interface SparkleArt {
  * the garden's own stage strips, the way the editor palette draws a bed
  * (`flowerEditorThumb`): the base strip's frame, and the white petals strip's
  * same frame multiplied by the bed's color and masked to its own pixels. The
- * watered frame adds the dark soil and the sheet the plot sparkles a watered
+ * watered frame adds the dark soil and the sheet the plot glints a watered
  * bloom with (`WATERING.sparkleParticle`, frame 0, held), or a small drawn
  * star where the particle manifest is not in yet.
  *

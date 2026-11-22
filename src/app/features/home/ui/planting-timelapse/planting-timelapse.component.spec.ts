@@ -5,7 +5,6 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { setReducedMotionOverride } from '../../../../shared/lib/motion/reduced-motion';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { PlantingTimelapseComponent } from './planting-timelapse.component';
-import { WATERING } from '../../lib/watering';
 
 /** Keys come back as themselves, with their params, so a caption names its hours. */
 const translation = {
@@ -93,13 +92,13 @@ describe('PlantingTimelapseComponent', () => {
     });
 
     it("glints with the plot's watered sheet, frame 0, when the particle manifest has it", () => {
-        sheet.mockReturnValue({ image: 'Screen_Sparkle_RSE.None.png', frames_per_row: 6, rows: 1 });
+        sheet.mockReturnValue({ image: 'Screen_Sparkle_RSE.None.png', frames_per_row: 21, rows: 1 });
         setReducedMotionOverride(true);
         const { el } = render();
         const glint = el.querySelector<HTMLElement>('.art.watered .glint')!;
-        expect(sheet).toHaveBeenCalledWith(WATERING.sparkleParticle);
+        expect(sheet).toHaveBeenCalledWith('Screen_Sparkle_RSE');
         expect(glint.style.backgroundImage).toContain('particle/Screen_Sparkle_RSE.None.png');
-        expect(glint.style.backgroundSize).toBe('600% 100%');
+        expect(glint.style.backgroundSize).toBe('2100% 100%');
     });
 
     it('pauses on its Pause button (aria-pressed), and plays on again', () => {
