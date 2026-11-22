@@ -86,7 +86,10 @@ A watered bloom, the one that breeds tonight, now shows as sparkle plus bloom.
   `ngx-ui/no-fixed-type` ones. The 25 `.ts` files this job touched lint with
   none. The eslint cache was cold in this fresh worktree, so this was a full
   pass (the `shared/**` rule in CLAUDE.md).
-- `pnpm run test` (the full suite) and `pnpm run lint:spelling` after this
-  note: results are in the job's final message.
+- `pnpm run test`: exit 0, 1596 files, 27,570 passed, 17 skipped. After
+  the last commit's two type-only import edits, `pnpm run test:dir
+  src/app/features/home` passed again (194 files, 6009 passed, 15 skipped)
+  and so did `typecheck`.
+- `pnpm run lint:spelling`, run after this note was written: exit 0.
 - Not run: e2e. A fleet job cannot launch Chromium. No e2e spec reads
   `garden-damp` or the glint.
