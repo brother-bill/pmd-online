@@ -13,10 +13,8 @@ import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardr
 import { parseZoneAmbienceSpec, type ZoneAmbienceLamp, type ZoneAmbiencePolygon, type ZoneAmbienceSpec, type ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
 import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
-import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
+import type { ColliderSpec, MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { pointInWaterPolygon, rasterWaterRegions } from '../../../../core/scenes/district-kit/ambience/water/water-regions';
-import { objectSheetFor } from '../district/district-props';
-import { colliderCovers, zoneLampFootprint, zoneLampLights } from './zone-lamps';
 
 // The beach and isle Friend Areas' sidecars (parent #4613): surf and sea as
 // water, lamps for the night and a mood, each held against the unchanged
@@ -173,10 +171,27 @@ function near(art: Art, x: number, y: number, radius: number, test: (p: number) 
     return false;
 }
 
-const frameOf = (sheet: string) => {
-    const key = objectSheetFor({ exists: (_category, name) => OBJECTS.sheets.some(row => row.key === name) }, sheet);
-    return key ? OBJECTS.sheets.find(row => row.key === key)! : null;
-};
+// ZoneLamps' rules, restated here on purpose: importing `zone-lamps` (or
+// `district-props`) at run time from another spec moves the light-map chunk,
+// and `zone-night.spec.ts`'s earcut spy is bound by whichever spec loads it
+// first (friend-area-zone-lamps handoff). `zone-lamps.spec.ts` pins the real
+// `objectSheetFor`, `colliderCovers`, `zoneLampFootprint` and `zoneLampLights`.
+/** `objectSheetFor`: the name as written, then its `.Flip`, then its `.None`. */
+const frameOf = (sheet: string) => [sheet, `${sheet}.Flip`, `${sheet}.None`]
+    .map(key => OBJECTS.sheets.find(row => row.key === key))
+    .find(row => row !== undefined) ?? null;
+/** `colliderCovers`: a foot inside (or on the edge of) a map collider adds no footprint. */
+const colliderCovers = (point: MapPoint, colliders: readonly ColliderSpec[]) => colliders.some(c => c.kind === 'rect'
+    ? point.x >= c.x && point.x <= c.x + c.w && point.y >= c.y && point.y <= c.y + c.h
+    : Math.hypot(point.x - c.cx, point.y - c.cy) <= c.r);
+/** `zoneLampFootprint`: a share of the frame's width, clamped, by the footprint height, centered on the foot. */
+function zoneLampFootprint(lamp: MapPoint, frameWidth: number): MapRect {
+    const { widthShare, minWidth, maxWidth, height } = BALANCE.zoneNight.lamps.footprint;
+    const w = Math.min(maxWidth, Math.max(minWidth, Math.round(frameWidth * widthShare)));
+    return { x: lamp.x - w / 2, y: lamp.y - height / 2, w, h: height };
+}
+/** `zoneLampLights`' two points: the head at the flame and the pool round the foot. */
+const lampLightPoints = (lamp: ZoneAmbienceLamp): MapPoint[] => [{ x: lamp.x + lamp.lightOffset.x, y: lamp.y + lamp.lightOffset.y }, { x: lamp.x, y: lamp.y }];
 
 describe.each(COAST)('$slug sidecar', coast => {
     const art = readArt(coast);
@@ -270,7 +285,7 @@ describe.each(COAST)('$slug sidecar', coast => {
             const frame = frameOf(lamp.sheet);
             expect(frame, `${lamp.id}: ${lamp.sheet}`).not.toBeNull();
             expect([frame!.rows, frame!.frames_per_row], `${lamp.id} is one frame`).toEqual([1, 1]);
-            for (const light of zoneLampLights(lamp, 1)) {
+            for (const light of lampLightPoints(lamp)) {
                 expect(light.x).toBeGreaterThanOrEqual(0);
                 expect(light.y).toBeGreaterThanOrEqual(0);
                 expect(light.x).toBeLessThanOrEqual(image.width);

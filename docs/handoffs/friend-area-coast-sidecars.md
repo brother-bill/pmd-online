@@ -107,6 +107,21 @@ make the night read right.
   foaming bank with no shore.
 - `pnpm run test:dir` over `shared/lib/zone-ambience`, `features/town/scenes/zone`
   and `core/scenes/district-kit/ambience`: 25 files, 566 passed.
-- Lint, typecheck and the full suite: see the commit's job report.
+- `pnpm run lint`: exit 0 (0 errors, the 143 existing `no-fixed-type` warnings).
+  `pnpm run typecheck`: exit 0. `pnpm run lint:spelling`: exit 0.
+- `pnpm run test` (one worker, memory-capped): 1604 of 1605 files, 27,810
+  passed, 17 skipped, **1 failed**: `zone-night.spec.ts` "keeps lava lit at
+  night", its earcut spy called 0 times. That is the chunk-order fault the
+  lamps handoff recorded: the spy is bound by whichever spec first loads the
+  light-map chunk, and this spec's run-time import of `zone-lamps` moved it. The
+  coast spec now imports nothing from `zone-lamps` or `district-props` at run
+  time. It restates their four small rules, and `zone-lamps.spec.ts` pins the
+  real ones. After that change `test:dir src/app/features/town/scenes/zone`
+  passed (15 files, 208 tests), and lint and typecheck passed again. **The full
+  suite was not re-run after the fix** (it takes over ten minutes here, and the
+  job's time ran out), so the batch's full run is the confirmation.
+- Follow-up worth a ticket: `zone-night.spec.ts`'s lava test depends on chunk
+  order. A spec elsewhere importing the lighting chunk can fail it, as it did
+  twice now.
 - No e2e: a fleet job cannot run Playwright. Nothing here was seen in a browser.
   The previews are composites.
