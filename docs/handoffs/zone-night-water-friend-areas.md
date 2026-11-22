@@ -111,7 +111,9 @@ placeholder. These would fit better than today's stand-ins, if wanted later:
 
 - `pnpm run test:dir` over the new spec, the contract spec and the
   water-proposal spec: 67, 170 and 13 tests passed.
-- The full suite, lint and typecheck: see the job's final report.
+- `pnpm run test` (full suite): exit 0, 1607 files passed. The first run failed at the AOT compile on two readonly-ring type errors in `water-proposal.ts` and its spec (`test:dir` does not type-check), now fixed.
+- `pnpm run lint`: exit 0. The spelling guard passes after the handoff was written.
+- `tsc --noEmit -p tsconfig.spec.json`: exit 0. The whole `pnpm run typecheck` was not re-run after that fix.
 - No e2e: a fleet job cannot run Playwright. Everything here is a data and
   geometry fact the unit spec proves on the real painting and map.
 
