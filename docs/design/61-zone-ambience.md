@@ -235,6 +235,53 @@ them from then on.
 - **Release:** the night destroys the lamps with itself (re-init, shutdown). The
   lamps also let go on the scene's own `shutdown` and `destroy`.
 
+### The beach and isle sidecars (2026-11-22)
+
+Six Friend Areas ship a sidecar with water, lamps and a mood:
+
+| Area | Mood | Water | Lamps |
+|---|---|---|---|
+| Shallow Beach | coastal | open sea (3 still, no foam), the surf on the sand (2 flowing landward, foam), three rock inlets (flowing, foam) | 2 tiki torches by the surf, 2 shell lamps by the huts |
+| Ice Floe Beach | alpine | the sea between the floes (5 still, foam on every floe) | a campfire, 2 crystal lamps |
+| Legendary Island | coastal | the horizon sea (2 still, no foam) and the cove under the bridge (2 still, foam); the crater is a lava `pool` | 3 stone lanterns: both shrines and the stair head |
+| Southern Island | coastal | the open sea (5 still, no foam, its two offshore banks included) and the shallows ring (2 still, foam) | a tiki torch on the sandbar, a shell lamp and a tiki torch on the plateau |
+| Final Island | coastal | none: the island floats over a transparent void, so `water` is `[]` | a campfire and 2 tiki torches at the path head |
+| Enclosed Island | coastal | the open sea with the whirlpool's froth ring (2 still, no foam) and the whirlpool round the basalt (3 still, foam) | 2 shell lamps flanking the causeway, a tiki torch on the summit |
+
+`zone-coast-real-zones.spec.ts` holds each one to its art: the painting's
+SHA-256 and size, a strict parse equal to the file, the mood (also through
+`zoneMoodFor`), water and lava owning only painted water and lava in that
+painting's own palette (with the coverage it reaches), foam only on regions
+whose whole shore meets painted ground, every region mounted by the real
+`WaterRenderer` inside the visit budget, lamp sheets in the objects manifest
+fixture, lamp feet and footprints on dry ground off every mask, and, for the
+roster's largest, smallest and widest walkers, every station and the square exit
+still reachable with the lamp footprints standing, each lamp in walking reach,
+and no walkable cell over water or lava.
+
+Rules these taught, for the next sidecar:
+
+- **A water region's bounds are at most 254 px wide.** The renderer bakes 16
+  frames side by side (`water.frameCount`, a 2 px gutter), and the strip must fit
+  `maxAtlasDimension` (4096). A wider region is skipped with `Atlas limit: <id>`,
+  so a sea wider than that is cut into strips that overlap by a few px.
+- **At most eight regions per visit** (`maxTextures`, one texture per region).
+- **Foam where the whole shore is painted ground.** A seam between two regions is
+  not a bank, so neighbors overlap rather than meet. A shallow bank out at sea
+  foams nowhere. A region whose edge runs under a palm canopy (Shallow Beach's
+  sea, Southern Island's deep sea) does not foam, or the foam would outline the
+  leaves.
+- **Read the painting, not the color.** On Legendary Island the sky and the cove
+  are the same blue (0,159,247). The cove is the part under the bridge, where the
+  bridge casts a shadow onto it.
+
+They were traced offline from the decoded painting. A painted-water palette per
+painting, with sparkles ringed by water folded in, was eroded by 2 px (4 px for
+Southern Island's open sea). Its pixel-edge rings were then simplified with
+Douglas-Peucker at a tolerance under that margin, with vertices on the painting's
+edge pinned, so no simplified edge leaves painted water. Pieces over the vertex,
+hole or atlas caps were split into strips.
+
 ## Parsing and coordinates
 
 Use `parseZoneAmbienceSpec(unknown, expectedSlug, actualImageDimensions)` before
