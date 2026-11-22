@@ -735,6 +735,13 @@ export class HomeEditorStore {
      * room under it and the walker held.
      */
     private doorEpoch = 0;
+    /**
+     * What the player's own close does next (`whenClosed`), once: the yard's
+     * Decorate walks them back out to where they stood (`decorate-return.ts`).
+     * `owner` is the scene that armed it, so a scene going away late drops
+     * only its own (`forgetWhenClosed`).
+     */
+    private closeReturn: { readonly then: () => void; readonly owner: object | null } | null = null;
     /** The blocked entry's line, said where the player pressed it (the dock), until the door changes. */
     private readonly _doorNotice = signal<{ key: string; params?: Record<string, string>; seq: number } | null>(null);
     readonly doorNotice = this._doorNotice.asReadonly();
@@ -751,7 +758,29 @@ export class HomeEditorStore {
         if (!sameHouseDoor(this._door(), door)) this._doorNotice.set(null);
         this._door.set(door);
         if (wasInside && !this.insideHouse()) this.doorEpoch++;
-        if (!this.insideHouse() && this._open()) this.close();
+        if (!this.insideHouse() && this._open()) {
+            // A door shut under the editor is the scene's own way out, never
+            // the player's close: whatever it leads to is that scene's.
+            this.closeReturn = null;
+            this.close();
+        }
+    }
+
+    /**
+     * The player's next close of the editor (Done, the last Back: `close`)
+     * runs `then` once it is put away, and only then. A door shut under the
+     * editor (`setHouseDoor`) drops it, as does `forgetWhenClosed`. The yard's
+     * Decorate arms it, so closing the editor walks the player back out to
+     * the spot they pressed it on (owner playtest 2026-11-21).
+     */
+    whenClosed(then: () => void, owner: object | null = null): void {
+        this.closeReturn = { then, owner };
+    }
+
+    /** Drop what `whenClosed` armed: `owner`'s only, or whatever is armed with no owner given. */
+    forgetWhenClosed(owner?: object): void {
+        if (owner !== undefined && this.closeReturn && this.closeReturn.owner !== owner) return;
+        this.closeReturn = null;
     }
 
     /** The door changes under an editor the caller puts away itself. The owner stays. */
@@ -832,6 +861,7 @@ export class HomeEditorStore {
             this._pieceMenu.set(null);
             this._free.set(false);
             this._open.set(false);
+            this.closeReturn = null;
             this.announce('story.home.editor.closed');
             return;
         }
@@ -844,6 +874,9 @@ export class HomeEditorStore {
         this.homes.markDirty();
         this.visits.notifyHomeChanged();
         this.announce('story.home.editor.closed');
+        const after = this.closeReturn;
+        this.closeReturn = null;
+        after?.then();
     }
 
     // ─── cursor and selection ───

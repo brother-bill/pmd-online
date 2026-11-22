@@ -667,13 +667,13 @@ describe('the outdoor plot and the camp 3D view', () => {
         function yardCampFixture(opts: { pilot?: readonly TerrainId[]; facts?: unknown } = {}) {
             const f = campFixture({ roomScene: true, pilot: opts.pilot });
             const detachYard = vi.fn();
-            const home3d = { attachYardCamp: vi.fn((_source: unknown) => detachYard) };
+            const home3d = { attachYardCamp: vi.fn((_source: unknown) => detachYard), isOpen: () => false };
             const yard = { id: 'yard', w: 5, h: 5, placed: [] };
             const state = { open: true, room: yard as { id: string; w: number; h: number; placed: unknown[] } | undefined, plotMode: false };
             const facts = 'facts' in opts ? opts.facts : { terrainId: 'forest', yard };
             Object.assign(f.scene, {
                 home3d,
-                editor: { open: () => state.open, room: () => state.room, plotMode: () => state.plotMode, tier: () => 1 },
+                editor: { open: () => state.open, room: () => state.room, plotMode: () => state.plotMode, tier: () => 1, forgetWhenClosed: vi.fn() },
                 visits: { readOnly: () => false },
                 viewTerrain: () => terrainFor('forest'),
                 lotView: () => null,
