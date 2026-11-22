@@ -1900,6 +1900,13 @@ export class TestApiService implements TestApiHookSink {
                 return true;
             },
             earnMoney: (amount: number) => this.save.earnMoney(amount),
+            /**
+             * Move carried Poké into Persian's vault, the bank's own Deposit
+             * (`SaveService.depositMoney`): false and no change when short.
+             * With `earnMoney`, how a spec arranges BANKED money for a vault
+             * spend (a deed, a yard upgrade) without the counter's clicks.
+             */
+            depositMoney: (amount: number) => this.save.depositMoney(amount),
             /** Whiscash Pond probes: drive and read the lake's bite and reel. */
             fishingState: () => ({
                 active: this.fishing.active(),
@@ -3240,6 +3247,24 @@ export class TestApiService implements TestApiHookSink {
                     debugBase?: () => unknown;
                 };
                 return scene?.debugBase?.() ?? null;
+            },
+
+            /**
+             * Which yard cells (grid coordinates, off the grid allowed) the
+             * plot's walker can stand on, feet on the cell's centre, on
+             * ground joined to where it stands, against the colliders the
+             * live scene built: the map's, the house's and every standing
+             * yard piece's (`PlotScene.debugYardWalkable`). One boolean a
+             * cell; null off the plot or before its walker stands.
+             *
+             *   __pmdTestApi.plotYardWalkable([{ x: -1, y: 4 }, { x: 0, y: 5 }])
+             *   // [true, false]: the ring is open, the well's own cell is not
+             */
+            plotYardWalkable: (cells: readonly { x: number; y: number }[]) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugYardWalkable?: (cells: readonly { x: number; y: number }[]) => boolean[] | null;
+                };
+                return scene?.debugYardWalkable?.(cells) ?? null;
             },
 
             /**

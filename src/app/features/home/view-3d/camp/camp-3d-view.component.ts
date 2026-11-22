@@ -1247,6 +1247,13 @@ export class Camp3dViewComponent implements OnInit {
                 dist: this.scene?.stageCamera.goal.dist ?? null,
                 prompt: this.promptChip()?.text ?? null,
                 counts: this.scene?.counts() ?? null,
+                /**
+                 * The facts the camp was built from (`PlotFacts`): its yard and
+                 * the grid's top-left among them, so a spec can hold a grown
+                 * yard's pieces to where they stood (#4606). One key: the
+                 * chunk is capped (`camp-3d-chunk.spec.ts`).
+                 */
+                facts: this.facts,
                 /** The road sign's foot, lifted half a cell, in CSS px on the canvas; null off screen or with no sign. */
                 signOnCanvas: this.signOnCanvas(),
                 /** True in editor mode (doc 77 §2.2): the docked editor's yard over the camp. */

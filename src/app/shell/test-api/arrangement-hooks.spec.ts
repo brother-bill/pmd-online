@@ -11,6 +11,8 @@ interface ArrangementHooks {
     restaurantTutorialSeconds(seconds: number): boolean;
     reenterScene(): Promise<boolean>;
     arrange<T>(work: () => Promise<T>): Promise<T>;
+    depositMoney(amount: number): Promise<boolean>;
+    plotYardWalkable(cells: readonly { x: number; y: number }[]): boolean[] | null;
 }
 
 const testWindow = window as unknown as { __pmdTestApi?: ArrangementHooks };
@@ -92,5 +94,26 @@ describe('__pmdTestApi.reenterScene', () => {
         expect(await install({ scenes: scenesOn({ rebuildDebugScene }) }).reenterScene()).toBe(true);
         expect(rebuildDebugScene).toHaveBeenCalledTimes(1);
         expect(await install({ scenes: scenesOn(undefined) }).reenterScene()).toBe(false);
+    });
+});
+
+describe('__pmdTestApi.depositMoney', () => {
+    it("is the bank's own Deposit, and answers its verdict", async () => {
+        const save = { depositMoney: vi.fn(async (amount: number) => amount <= 500) };
+        const api = install({ save });
+        expect(await api.depositMoney(500)).toBe(true);
+        expect(await api.depositMoney(900)).toBe(false);
+        expect(save.depositMoney.mock.calls).toEqual([[500], [900]]);
+    });
+});
+
+describe('__pmdTestApi.plotYardWalkable', () => {
+    it("asks the live plot about the cells, and is null off the plot", () => {
+        const debugYardWalkable = vi.fn(() => [true, false]);
+        const cells = [{ x: -1, y: 4 }, { x: 0, y: 5 }];
+        expect(install({ scenes: scenesOn({ debugYardWalkable }) }).plotYardWalkable(cells)).toEqual([true, false]);
+        expect(debugYardWalkable).toHaveBeenCalledWith(cells);
+        expect(install({ scenes: scenesOn({}) }).plotYardWalkable(cells)).toBeNull();
+        expect(install({ scenes: scenesOn({ debugYardWalkable: () => null }) }).plotYardWalkable(cells)).toBeNull();
     });
 });
