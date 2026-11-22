@@ -1,6 +1,8 @@
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef, rotatedFootprint } from '../../config/furniture-registry';
+import { YARD_PLOTS, yardHolds, yardPlotExteriorSlots } from '../../config/home/yard-plots.config';
+import type { YardPlot } from '../../config/home/yard-plots.config';
 import type { FurnitureDef, FurnitureLayer } from '../../config/furniture-registry';
 import type { SwatchRef } from '../../config/swatch-registry';
 import { headingToQuarterTurn, normalizeHeading } from '../grid/heading';
@@ -124,6 +126,50 @@ export function yardRadius(tier: number): number {
 export function exteriorSize(tier: number): { w: number; h: number } {
     const side = yardRadius(tier) * 2 + 1;
     return { w: side, h: side };
+}
+
+/**
+ * The yard's grid as it stands (#4606): the larger, side by side, of the
+ * tier's own `exteriorSize` and the saved yard room. A bought yard upgrade
+ * is recorded as nothing but the saved room's size, so this is the size the
+ * owner has; `exteriorSize(tier)` stays the tier's alone.
+ */
+export function yardShape(tier: number, saved?: Pick<RoomLayout, 'w' | 'h'> | null): { w: number; h: number } {
+    const own = exteriorSize(tier);
+    if (!saved) return own;
+    const side = (value: number, fallback: number): number =>
+        Number.isInteger(value) && value > 0 ? Math.max(value, fallback) : fallback;
+    return { w: side(saved.w, own.w), h: side(saved.h, own.h) };
+}
+
+/**
+ * The largest `YARD_PLOTS` row the yard holds, or none when it holds only
+ * the tier's default. Read from `yardShape`, so a tier whose own yard is
+ * already as big as a row owns that row with nothing bought.
+ */
+export function ownedYardPlot(tier: number, yard?: Pick<RoomLayout, 'w' | 'h'> | null): YardPlot | undefined {
+    const shape = yardShape(tier, yard);
+    let owned: YardPlot | undefined;
+    for (const plot of YARD_PLOTS) {
+        if (yardHolds(shape, plot)) owned = plot;
+    }
+    return owned;
+}
+
+/** The first row on sale that the yard does not hold yet, or none. */
+export function nextYardPlot(tier: number, yard?: Pick<RoomLayout, 'w' | 'h'> | null): YardPlot | undefined {
+    const shape = yardShape(tier, yard);
+    return YARD_PLOTS.find(plot => plot.offered && !yardHolds(shape, plot));
+}
+
+/**
+ * How many outdoor pieces the yard holds: the owned row's cap, and never
+ * less than the tier's own (`slotCap(tier, true)`).
+ */
+export function exteriorSlotCap(tier: number, yard?: Pick<RoomLayout, 'w' | 'h'> | null): number {
+    const owned = ownedYardPlot(tier, yard);
+    const tierCap = slotCap(tier, true);
+    return owned ? Math.max(tierCap, yardPlotExteriorSlots(owned.id)) : tierCap;
 }
 
 /** The cell the door stands on: the middle of the yard, whatever its size. */

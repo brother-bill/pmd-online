@@ -98,12 +98,14 @@ const CHOOSER_BESIDE_PROSE = new Set<string>([
 ]);
 
 /**
- * The sources of the sibling components a dialog imports that window rows
- * themselves: an embedded windowed list is the dialog's windowed list, and
- * its host has to tell the frame so all the same.
+ * The sources of the components a dialog imports from its own folder, or a
+ * folder under it, that window rows themselves: an embedded windowed list is
+ * the dialog's windowed list, and its host has to tell the frame so all the
+ * same. The Trade Post's counters are the folder-under-it case
+ * (`./stall-counter/stall-counter.component`).
  */
 function embeddedWindowedSources(file: string, source: string): string[] {
-    return [...source.matchAll(/from '\.\/([\w-]+\.component)'/g)]
+    return [...source.matchAll(/from '\.\/((?:[\w-]+\/)*[\w-]+\.component)'/g)]
         .map(match => readFileSync(join(dirname(file), `${match[1]}.ts`), 'utf8'))
         .filter(embedded => WINDOWS_ITS_ROWS.test(embedded));
 }
