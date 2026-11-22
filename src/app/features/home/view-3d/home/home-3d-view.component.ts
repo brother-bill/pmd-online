@@ -802,6 +802,7 @@ export class Home3dViewComponent {
             ground: ground && cut ? { kind: 'image', image: ground.image, region: cut.region } : null,
             house: houseArt,
             houseModels: house ? camp3dHouseModelIds(house) : [],
+            houseSetbacks: house?.modelSetbacks ?? {},
             sign: sign ? home3dLotSignArt() : null,
             onSupportFailure: () => this.supportFailure(),
             supports: (facts?.supports ?? []).map(tile => ({

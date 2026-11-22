@@ -1,5 +1,7 @@
 import type { HouseDef, HouseId } from '../../../shared/config/home/house-registry';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
+import { houseModelId } from '../../../shared/config/model-registry';
+import { houseModelSetbackWorld } from '../lib/house-model-footprint';
 
 /*
  * The yard's structure as a 3D view stands it: the room's yard pane
@@ -35,6 +37,14 @@ export interface Home3dYardHouse {
      * collides with exactly that ground. Absent, full size.
      */
     readonly modelScale?: number;
+    /**
+     * How far behind the door line each model slot the view may stand
+     * (`camp3dHouseModelIds`) sets its origin, world units at full size
+     * (`houseModelSetbackWorld`): its front on the door line. Measured in the
+     * main chunk, so the 3D chunks never carry the table. Absent for a slot
+     * with no measured row: it stands on the door as it came.
+     */
+    readonly modelSetbacks?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -48,9 +58,16 @@ export function home3dYardHouse(
     house: HouseDef, door: { readonly x: number; readonly y: number }, visual: ResolvedHouseVisual | null, intended?: HouseDef,
     modelScale = 1,
 ): Home3dYardHouse {
+    const slots = [intended && intended.id !== house.id ? intended.id : undefined, house.id]
+        .filter((id): id is HouseId => id !== undefined).map(houseModelId);
+    const modelSetbacks = Object.fromEntries(slots.flatMap(id => {
+        const setback = houseModelSetbackWorld(id);
+        return setback > 0 ? [[id, setback]] : [];
+    }));
     return {
         structure: house.id,
         ...(modelScale !== 1 ? { modelScale } : {}),
+        ...(Object.keys(modelSetbacks).length ? { modelSetbacks } : {}),
         ...(intended && intended.id !== house.id ? { intended: intended.id } : {}),
         sheet: house.sheet,
         w: house.art.w,

@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 
 import { FISHING_3D as F } from '../../../features/fishing/config/fishing-3d.config';
 import {
-    aimBillboardRim, billboardCornerDepth, billboardNudgeToClear, billboardTexelScale, PMD_BILLBOARD_CLEAR_MARGIN, PMD_BILLBOARD_DEPTH_NUDGE,
+    aimBillboardRim, billboardNudgeToClear, billboardTexelScale, PMD_BILLBOARD_CLEAR_MARGIN, PMD_BILLBOARD_DEPTH_NUDGE,
     PMD_BILLBOARD_SET_FRONT, PmdBillboard,
 } from './pmd-billboard';
+import { billboardCornerDepth } from './pmd-billboard-depth-twin';
 import { snappedFrameOrigin, texelToScreenPx } from './pmd-billboard-math';
 import { cardLight, cardLightOf, cardNormal, luminance } from './card-lighting';
 import type { PmdAnimationSheet, PmdSpriteSheet } from './pmd-sprite-sheets';
