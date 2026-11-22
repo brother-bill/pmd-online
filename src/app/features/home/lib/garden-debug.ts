@@ -1,7 +1,7 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { FLOWER_STAGE_LADDER } from '../../../shared/config/flower-genetics';
 import type { FlowerColour, FlowerStage } from '../../../shared/config/flower-genetics';
 import { asCrop, asFlower, dryDays } from '../../../shared/lib/garden/garden';
+import { HOUR_MS, bloomedAtMs, growMsFor, isGrowingStage, nextStageAtMs } from '../../../shared/lib/garden/garden-growth';
 import type { FlowerState } from '../../../shared/lib/garden/garden';
 import type { GardenEvent } from '../../../shared/types/records/garden';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
@@ -9,10 +9,11 @@ import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/pla
 /**
  * The garden as the F3 menu's Garden panel reads it (owner request
  * 2026-11-04: "dev controls … so I can see how it all progresses"). PURE:
- * the rows are worked out from a layout and a day key with the same rules
- * the day roll uses (`rollGarden`: one rung per watered day, a dry bloom
- * wilts on its `flowerWiltDays`th dry morning and dies on its
- * `flowerDeathDays`th), so the readout can never disagree with the roll.
+ * the rows are worked out from a layout, a day key and an instant with the
+ * same rules the garden uses (#4607: growth on the server clock,
+ * `garden-growth.ts`; a dry bloom wilts on its `flowerWiltDays`th dry
+ * morning and dies on its `flowerDeathDays`th), so the readout can never
+ * disagree with the garden.
  */
 
 /** One plant on the plot, as the panel lists it. */
@@ -28,39 +29,44 @@ export interface GardenReadoutRow {
     /** A flower's genotype (`rYW`); null for a crop. */
     readonly genes: string | null;
     readonly stage: FlowerStage;
-    /** Watered (or rained on) on the garden's day: it climbs a rung at the next roll. */
+    /** Watered (or rained on) on the garden's day: a growing bed has had its boost. */
     readonly wateredToday: boolean;
     /** Days since it last drank (`dryDays`). */
     readonly dryDays: number;
-    /** Watered days to its next rung; null at bloom (a bloom stays a bloom). */
-    readonly toNextStage: number | null;
-    /** Watered days to bloom (ripe, for a crop); 0 at bloom. */
-    readonly toBloom: number;
+    /** Hours of server time to its next rung; null at bloom or wilt, or before it is planted on a trusted clock. */
+    readonly toNextStageHours: number | null;
+    /** Hours to bloom (ripe, for a crop); 0 at bloom, null before it is planted on a trusted clock. */
+    readonly toBloomHours: number | null;
+    /** When it was planted on the server clock (epoch ms), or null while it waits for a trusted one. */
+    readonly plantedAt: number | null;
     /** What thirst does to it next, and in how many unwatered rolls; null when nothing can. */
     readonly thirst: { readonly kind: 'wilts' | 'dies'; readonly inDays: number } | null;
     readonly x: number;
     readonly y: number;
 }
 
-/** Every flower and crop bed in `rooms`, in room order then reading order. */
-export function gardenReadout(rooms: readonly RoomLayout[], dayKey: string | null): GardenReadoutRow[] {
+/** Every flower and crop bed in `rooms` at `nowMs`, in room order then reading order. */
+export function gardenReadout(rooms: readonly RoomLayout[], dayKey: string | null, nowMs: number): GardenReadoutRow[] {
     const out: GardenReadoutRow[] = [];
     for (const room of rooms) {
         const placed = [...room.placed].sort((a, b) => a.y - b.y || a.x - b.x);
         for (const item of placed) {
-            const row = readoutRow(room.id, item, dayKey);
+            const row = readoutRow(room.id, item, dayKey, nowMs);
             if (row) out.push(row);
         }
     }
     return out;
 }
 
-function readoutRow(roomId: string, item: PlacedItem, dayKey: string | null): GardenReadoutRow | null {
+function readoutRow(roomId: string, item: PlacedItem, dayKey: string | null, nowMs: number): GardenReadoutRow | null {
     const flower = asFlower(item);
     const crop = flower ? undefined : asCrop(item);
     const state = flower?.state ?? crop?.state;
     if (!state) return null;
-    const dry = dayKey ? dryDays(state, dayKey) : 0;
+    const growMs = growMsFor(item.furnitureId);
+    const dry = dayKey ? dryDays(state, dayKey, growMs) : 0;
+    const next = nextStageAtMs(state, growMs);
+    const bloomAt = bloomedAtMs(state, growMs);
     return {
         roomId,
         instanceId: item.instanceId,
@@ -72,19 +78,18 @@ function readoutRow(roomId: string, item: PlacedItem, dayKey: string | null): Ga
         stage: state.stage,
         wateredToday: !!dayKey && state.wateredDay === dayKey,
         dryDays: dry,
-        toNextStage: state.stage === 'bloom' ? null : 1,
-        toBloom: rungsToBloom(state.stage),
+        toNextStageHours: next === null ? null : hoursUntil(next, nowMs),
+        toBloomHours: !isGrowingStage(state.stage) ? 0 : bloomAt === null ? null : hoursUntil(bloomAt, nowMs),
+        plantedAt: state.plantedAt ?? null,
         thirst: flower ? thirstAhead(state, dry) : null,
         x: item.x,
         y: item.y,
     };
 }
 
-/** Watered days from `stage` to bloom: a wilted flower comes back as a bloom on one. */
-export function rungsToBloom(stage: FlowerStage): number {
-    if (stage === 'wilted') return 1;
-    const index = FLOWER_STAGE_LADDER.indexOf(stage);
-    return index < 0 ? FLOWER_STAGE_LADDER.length - 1 : FLOWER_STAGE_LADDER.length - 1 - index;
+/** Hours from `nowMs` to `atMs`, to a tenth, never negative (a past threshold settles at once). */
+function hoursUntil(atMs: number, nowMs: number): number {
+    return Math.max(0, Math.round(((atMs - nowMs) / HOUR_MS) * 10) / 10);
 }
 
 /**
@@ -145,21 +150,28 @@ export function gardenRollLines(report: GardenRollSummaryInput): string[] {
 }
 
 /**
- * Every flower and crop bed in `room` back to a fresh seed planted on
- * `dayKey`, unwatered — the panel's "Reset garden". Genes are KEPT: a
- * bred seedling stays the cross it was, so a reset replays growth without
- * erasing what breeding found. Weeds and every other piece are untouched,
- * a bed that is already today's dry seed is kept as the same object, and the
- * SAME room comes back when there is nothing to reset.
+ * Every flower and crop bed in `room` back to a fresh mound born on `dayKey`
+ * and planted at `plantedAtMs` (#4607; undefined on an untrusted clock, and
+ * then the first trusted settle plants it), unwatered — the panel's "Reset
+ * garden". Genes are KEPT: a bred seedling stays the cross it was, so a reset
+ * replays growth without erasing what breeding found. Weeds and every other
+ * piece are untouched, a bed that is already exactly that mound is kept as
+ * the same object, and the SAME room comes back when there is nothing to
+ * reset.
  */
-export function resetGardenRoom(room: RoomLayout, dayKey: string): RoomLayout {
+export function resetGardenRoom(room: RoomLayout, dayKey: string, plantedAtMs?: number): RoomLayout {
     let changed = false;
+    const planted = plantedAtMs === undefined || !Number.isFinite(plantedAtMs) ? undefined : Math.max(0, Math.round(plantedAtMs));
     const placed = room.placed.map(item => {
         const state = asFlower(item)?.state ?? asCrop(item)?.state;
         if (!state) return item;
-        if (state.stage === 'seed' && !state.wateredDay && state.birthDay === dayKey) return item;
+        if (
+            state.stage === 'seed' && !state.wateredDay && state.birthDay === dayKey &&
+            !state.boostMs && state.plantedAt === planted
+        ) return item;
         changed = true;
         const next: FlowerState = { genes: state.genes, stage: 'seed', birthDay: dayKey };
+        if (planted !== undefined) next.plantedAt = planted;
         return { ...item, state: next };
     });
     return changed ? { ...room, placed } : room;

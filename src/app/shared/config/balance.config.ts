@@ -4025,6 +4025,40 @@ export const BALANCE = {
     /** Refresh an open plot across the daily service's game-day boundary. */
     gardenDayCheckMs: 60_000,
     /**
+     * Growth on the server clock (owner playtest #4607: "should start out as
+     * a little dirt mound … grow to a flower after 1 day … real life server
+     * time (24 hours)"). The rules are `shared/lib/garden/garden-growth.ts`.
+     *
+     * A planted bed's growth is `(now - plantedAt + boostMs) / growMs`, where
+     * `growMs` is the row's `growHours` (`FlowerSpeciesRow`, `CropDef`) or
+     * `growHours` here. `stageAt` is where each rung starts: a seed (the dirt
+     * mound) below a third, a sprout below two thirds, a bud below 1, and a
+     * bloom (a ripe crop) at 1, so a 24-hour flower is a sprout at 8 hours,
+     * a bud at 16 and in bloom at 24.
+     *
+     * Watering is no longer required to grow; once a game day it takes
+     * `wateredBoostHours` off what is left (the can, rain, a Grass-type
+     * resident), and Compost takes `gardenV2.compostBoostHours`. A boost
+     * never carries growth past 1 on its own (`boostCeiling`).
+     *
+     * `plantedAtSlackMs` is how far ahead of now an inbound `plantedAt` may
+     * stand before the clamp pulls it back (a visitor's clock a little behind
+     * the owner's). The live timer that settles the next threshold
+     * (`GardenService.start`) waits at most `settleMaxDelayMs`, and tries a
+     * past-due bed it could not move (a morning not rolled yet) again after
+     * `settleRetryMs`.
+     * `debugGrowHours` is the F3 Garden panel's "Grow +6 h".
+     */
+    gardenGrowth: {
+        growHours: 24,
+        stageAt: { sprout: 1 / 3, bud: 2 / 3, bloom: 1 },
+        wateredBoostHours: 6,
+        plantedAtSlackMs: 5 * 60_000,
+        settleRetryMs: 60_000,
+        settleMaxDelayMs: 60 * 60_000,
+        debugGrowHours: 6,
+    },
+    /**
      * How big the "it drank today" mark is on a flower that is NOT a bloom,
      * as a fraction of the bloom's own glint (`drawWaterMark`).
      *
@@ -4126,9 +4160,11 @@ export const BALANCE = {
      */
     gardenV2: {
         /**
-         * Where a picked bloom's plant drops back to. A bud is a stem that
-         * opens again after ONE watered day, so picking costs a day of
-         * colour, never the plant. Moving a plant whole takes a Shovel.
+         * Where a picked bloom's plant drops back to: the START of this rung
+         * (`gardenGrowth.stageAt`), so a picked bud opens again after the
+         * last third of its growing time, about eight hours for a 24-hour
+         * flower. Picking costs some colour, never the plant. Moving a plant
+         * whole takes a Shovel.
          */
         pickRegrowStage: 'bud' as FlowerStage,
         /**
@@ -4199,8 +4235,12 @@ export const BALANCE = {
             fiberYield: 2,
             luckyCloverChance: 0.05,
         },
-        /** Rungs one Compost climbs at once. A flower takes one a day. */
-        compostStages: 1,
+        /**
+         * Growth one Compost adds (#4607), in hours taken off a growing
+         * flower's time to bloom (`boostMs`, under `gardenGrowth`'s bound).
+         * A flower takes one a day.
+         */
+        compostBoostHours: 8,
         /**
          * Residents who help (in character for Mystery Dungeon). A Grass-type
          * resident waters `grassWatersEach` thirsty flowers a night (driest

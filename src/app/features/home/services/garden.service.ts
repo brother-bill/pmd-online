@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
@@ -45,14 +45,26 @@ import {
     asCrop,
     harvestCrop,
     dayKeyAdd,
+    daysBetweenKeys,
     emptyGardenRecord,
     gardenDayKey,
     laterDayKey,
     rainedOn,
     recordBlooms,
     rollGarden,
+    settleGrowth,
     speciesComplete,
+    wateredState,
 } from '../../../shared/lib/garden/garden';
+import {
+    HOUR_MS,
+    growMsFor,
+    isGrowingStage,
+    nextGrowthStage,
+    nextStageAtMs,
+} from '../../../shared/lib/garden/garden-growth';
+import type { FlowerStage } from '../../../shared/config/flower-genetics';
+import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import type { GardenEvent } from '../../../shared/types/records/garden';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import { EXTERIOR_ID, validatePlacement } from '../../../shared/lib/home-layout/placement';
@@ -93,6 +105,21 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
  * trusted catches up every missed day exactly as it always did — nothing is
  * lost by being offline, only deferred. `debugAdvanceDay` is exempt: it is
  * `?debug` and the test API, and moving the day is what it is for.
+ *
+ * ## Growth runs on the server clock (#4607)
+ *
+ * A planted bed grows from a mound to bloom over its row's hours of SERVER
+ * time (`shared/lib/garden/garden-growth.ts`). The day roll settles growth at
+ * each day boundary it crosses; this service settles it at the trusted
+ * `ServerClock.now()` after every roll, so every entry point above (and every
+ * verb, which rolls first) sees today's stages, and `start()` arms a timer
+ * for the next threshold so a bed opens while the player watches. Same rule
+ * as the roll: an untrusted clock settles nothing, and a growing bed with no
+ * `plantedAt` (planted offline, or from a save before #4607) is given one at
+ * its first trusted settle, on the rung it stands on. The timer settles only
+ * when the garden's pointer is already today: a morning not yet rolled is
+ * the entry points' to roll and narrate, and settling past it first would
+ * let a boost the roll owes that morning (rain, a resident) land late.
  *
  * ## v2 verbs (doc 31 §2.4)
  *
@@ -175,6 +202,26 @@ export type GardenToolResult<T extends object = object> =
     | ({ ok: true; dayKey: string } & T)
     | { ok: false; reason: GardenToolRefusal };
 
+/** Where a bed stands on the server-time ladder (#4607), for the inspect card. */
+export interface GardenGrowthStatus {
+    stage: FlowerStage;
+    /** The rung it grows to next; null for a bloom (ripe crop) or a wilt. */
+    nextStage: FlowerStage | null;
+    /** When it gets there, in server epoch ms; null when it is not growing or not yet planted on a trusted clock. */
+    nextAtMs: number | null;
+    /** Watered (or rained on) on the garden's day. */
+    watered: boolean;
+}
+
+/** What one live settle did, in the roll report's own terms. */
+interface SettleReport {
+    events: GardenEvent[];
+    firstBlooms: { species: FlowerSpecies; colour: FlowerColour }[];
+    tickets: number;
+    completed: FlowerSpecies[];
+    firstRadiant: FlowerSpecies[];
+}
+
 /** The `?debug` weather override (`GardenService.debugRain`): the plot's own, always, or never. */
 export type GardenDebugRain = 'seeded' | 'rain' | 'dry';
 
@@ -207,6 +254,73 @@ export class GardenService {
     private readonly visits = inject(HomeVisitStore);
     private readonly residents = inject(HomeResidentsService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly injector = inject(Injector);
+    private readonly destroyRef = inject(DestroyRef);
+
+    /** The garden's day as the last roll left it, for `growthStatus`'s `watered`. */
+    private readonly lastDay = signal<string | null>(null);
+    private growthTimer: ReturnType<typeof setTimeout> | null = null;
+    private growthWatchStarted = false;
+
+    /**
+     * Arm the live growth settle (#4607): a timer for the next bed's next
+     * threshold, re-armed whenever the rooms, the clock's trust or a visit
+     * change. `AppComponent` calls this at boot beside `startVisitorWater`,
+     * so a bed opens on time wherever the owner stands. Idempotent.
+     */
+    start(): void {
+        if (this.growthWatchStarted) return;
+        this.growthWatchStarted = true;
+        effect(() => {
+            this.editor.rooms();
+            this.clock.trusted();
+            this.visits.readOnly();
+            untracked(() => this.armGrowthTimer());
+        }, { injector: this.injector });
+        this.destroyRef.onDestroy(() => this.clearGrowthTimer());
+    }
+
+    private clearGrowthTimer(): void {
+        if (this.growthTimer !== null) clearTimeout(this.growthTimer);
+        this.growthTimer = null;
+    }
+
+    /** Schedule the settle for the soonest threshold on the plot; nothing when nothing grows. */
+    private armGrowthTimer(retryMs?: number): void {
+        this.clearGrowthTimer();
+        if (!this.clock.trusted() || this.visits.readOnly()) return;
+        const nowMs = this.clock.now().getTime();
+        const next = soonestGrowthMs(this.editor.rooms(), nowMs);
+        if (next === null) return;
+        // `retryMs` is a past-due bed the last settle could not move (the
+        // morning is not rolled yet), tried again later, never in a loop.
+        const wait = retryMs ?? (next > nowMs ? next - nowMs + SETTLE_LATE_MS : 0);
+        this.growthTimer = setTimeout(() => {
+            this.growthTimer = null;
+            void this.settleOnTimer().catch(this.crashReports.reportRejection('GardenService.settleOnTimer'));
+        }, Math.min(BALANCE.gardenGrowth.settleMaxDelayMs, Math.max(0, wait)));
+    }
+
+    /** The timer's settle: only on a pointer that is already today (see the header). */
+    private async settleOnTimer(): Promise<void> {
+        const ran = await this.serial(async () => {
+            if (this.visits.readOnly() || !this.clock.trusted()) return false;
+            const stored = await this.garden();
+            if (stored.pendingRoll || !stored.rolledDay) return false;
+            const today = await this.reachableDay();
+            if (daysBetweenKeys(stored.rolledDay, today) > 0) return false;
+            await this.settleNow(stored.rolledDay);
+            return true;
+        });
+        const nowMs = this.clock.now().getTime();
+        const stillDue = soonestGrowthMs(this.editor.rooms(), nowMs);
+        this.armGrowthTimer(!ran || (stillDue !== null && stillDue <= nowMs) ? BALANCE.gardenGrowth.settleRetryMs : undefined);
+    }
+
+    /** The trusted server instant growth may move to, or null: an untrusted clock grows nothing. */
+    private growthNow(): number | null {
+        return this.clock.trusted() ? this.clock.now().getTime() : null;
+    }
 
     /**
      * A friend's water (v2): the visit store hears the party message and
@@ -325,8 +439,9 @@ export class GardenService {
     }
 
     /**
-     * Every flower and crop bed back to an unwatered seed planted today
-     * (`resetGardenRoom`: genes kept, weeds and the Ledger untouched), for
+     * Every flower and crop bed back to an unwatered mound planted NOW on the
+     * server clock (`resetGardenRoom`: genes kept, weeds and the Ledger
+     * untouched; untrusted, planted at the first trusted settle), for
      * replaying growth from the start. Returns how many beds were reset;
      * refuses (0) while visiting.
      */
@@ -334,8 +449,9 @@ export class GardenService {
         return this.serial(async () => {
             if (this.visits.readOnly()) return 0;
             const day = await this.today();
+            const now = this.growthNow() ?? undefined;
             const changed = this.editor.rooms()
-                .map(room => ({ before: room, after: resetGardenRoom(room, day) }))
+                .map(room => ({ before: room, after: resetGardenRoom(room, day, now) }))
                 .filter(pair => pair.after !== pair.before);
             if (changed.length === 0) return 0;
             await this.editor.applyRooms(changed.map(pair => pair.after));
@@ -346,6 +462,54 @@ export class GardenService {
         });
     }
 
+    /**
+     * The F3 Garden panel's "Grow +6 h" (#4607): every growing bed with a
+     * `plantedAt` is moved `hours` earlier, then the garden settles, as if
+     * that much server time had passed for the beds alone (the day pointer,
+     * wilting and breeding do not move). Owner-only: refuses (0) while
+     * visiting. Returns how many beds moved and what the settle did.
+     */
+    debugGrowHours(hours: number): Promise<{ shifted: number; report: GardenRollReport }> {
+        return this.serial(async () => {
+            if (this.visits.readOnly()) return { shifted: 0, report: NO_ROLL((await this.garden()).rolledDay ?? '') };
+            const shiftMs = Math.max(0, Math.round(hours * HOUR_MS));
+            let shifted = 0;
+            const rooms = this.editor.rooms().map(room => {
+                let moved = false;
+                const placed = room.placed.map(item => {
+                    const state = (asFlower(item) ?? asCrop(item))?.state;
+                    if (!state || !isGrowingStage(state.stage) || state.plantedAt === undefined) return item;
+                    moved = true;
+                    shifted++;
+                    return { ...item, state: { ...state, plantedAt: Math.max(0, state.plantedAt - shiftMs) } };
+                });
+                return moved ? { ...room, placed } : room;
+            });
+            if (shifted > 0) await this.editor.applyRooms(rooms);
+            return { shifted, report: await this.rollTo(await this.reachableDay()) };
+        });
+    }
+
+    /**
+     * Where a bed stands on the growth ladder (#4607), for the inspect card:
+     * its rung, the next one and when it arrives (server epoch ms), and
+     * whether it drank on the garden's day. Null for anything that is not a
+     * flower or a crop bed. Read-only and synchronous: the stage is the one
+     * last settled, which every entry point and the threshold timer keep
+     * current on a trusted clock.
+     */
+    growthStatus(item: PlacedItem): GardenGrowthStatus | null {
+        const state = (asFlower(item) ?? asCrop(item))?.state;
+        if (!state) return null;
+        const day = this.lastDay();
+        return {
+            stage: state.stage,
+            nextStage: nextGrowthStage(state.stage),
+            nextAtMs: nextStageAtMs(state, growMsFor(item.furnitureId)),
+            watered: !!day && state.wateredDay === day,
+        };
+    }
+
     harvest(roomId: string, instanceId: string): Promise<HarvestResult> {
         return this.serial(async () => {
             if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
@@ -353,7 +517,7 @@ export class GardenService {
             if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
             const rooms = this.editor.rooms();
             const room = rooms.find(r => r.id === roomId);
-            const harvested = room ? harvestCrop(room, instanceId) : null;
+            const harvested = room ? harvestCrop(room, instanceId, this.growthNow()) : null;
             if (!harvested) return { ok: false, reason: 'not-ripe' };
 
             const dayKey = report.dayKey;
@@ -409,8 +573,10 @@ export class GardenService {
         const targets = wateringTargets(room, instanceId, can.reach)
             .map(target => ({ target, state: (asFlower(target) ?? asCrop(target))!.state }))
             .filter(entry => entry.state.wateredDay !== dayKey);
+        // The stamp, and on a growing bed the watered boost (#4607).
+        const nowMs = this.growthNow();
         for (const { target, state } of targets) {
-            await this.editor.setFlowerState(roomId, target.instanceId, { ...state, wateredDay: dayKey });
+            await this.editor.setFlowerState(roomId, target.instanceId, wateredState(state, target.furnitureId, dayKey, nowMs));
         }
         // A can that does more than water leaves a mark for tonight's roll.
         if (can.breedBonus > 0 || can.radiant) {
@@ -447,7 +613,9 @@ export class GardenService {
             if (!flower) return { ok: false, reason: 'not-a-flower' };
             const dayKey = report.dayKey;
             if (flower.state.wateredDay !== dayKey) {
-                await this.editor.setFlowerState(roomId, instanceId, { ...flower.state, wateredDay: dayKey });
+                await this.editor.setFlowerState(
+                    roomId, instanceId, wateredState(flower.state, flower.item.furnitureId, dayKey, this.growthNow()),
+                );
             }
             const visitors = await this.records.mutateGarden(rec => {
                 const tended = withTendMark(sanitizeGardenRecord(rec).tended, instanceId, dayKey, mark => ({
@@ -493,7 +661,7 @@ export class GardenService {
             const report = await this.rollTo(await this.reachableDay());
             const rooms = this.editor.rooms();
             const room = rooms.find(r => r.id === roomId);
-            const picked = room ? pickBloom(room, instanceId) : ({ ok: false, reason: 'not-a-flower' } as const);
+            const picked = room ? pickBloom(room, instanceId, this.growthNow()) : ({ ok: false, reason: 'not-a-flower' } as const);
             if (!picked.ok) return picked;
             if (!getItemDef(picked.itemId)) return { ok: false, reason: 'unavailable' };
             await this.editor.applyRooms(rooms.map(r => (r.id === roomId ? picked.room : r)));
@@ -504,7 +672,7 @@ export class GardenService {
         });
     }
 
-    /** Spend one Compost to speed a seed, sprout or bud one stage, once a flower a day. */
+    /** Spend one Compost to take `compostBoostHours` off a growing flower (#4607), once a flower a day. */
     compost(roomId: string, instanceId: string): Promise<GardenToolResult<{ stage: string }>> {
         return this.serial(async () => {
             if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
@@ -516,7 +684,7 @@ export class GardenService {
             if (mark?.day === dayKey && mark.composted) return { ok: false, reason: 'already-composted' };
             const rooms = this.editor.rooms();
             const room = rooms.find(r => r.id === roomId);
-            const fed = room ? compostFlower(room, instanceId) : ({ ok: false, reason: 'not-a-flower' } as const);
+            const fed = room ? compostFlower(room, instanceId, this.growthNow()) : ({ ok: false, reason: 'not-a-flower' } as const);
             if (!fed.ok) return fed;
             if (!(await this.save.removeFromBag(COMPOST_ITEM_ID, 1))) return { ok: false, reason: 'no-compost' };
             await this.editor.applyRooms(rooms.map(r => (r.id === roomId ? fed.room : r)));
@@ -579,7 +747,7 @@ export class GardenService {
         });
     }
 
-    /** Plant seed bag `index` at `cell` in `roomId`, as an unwatered seed born today. */
+    /** Plant seed bag `index` at `cell` in `roomId`, as an unwatered mound born today and planted now (#4607). */
     plantSeedBag(index: number, roomId: string, cell: Cell): Promise<GardenToolResult> {
         return this.serial(async () => {
             if (this.visits.readOnly()) return { ok: false, reason: 'visiting' };
@@ -593,7 +761,7 @@ export class GardenService {
             let counter = 0;
             const id = (): string => `${seedBagPlacement(bag, cell, report.dayKey, '').furnitureId}-bag-${report.dayKey}-${counter}`;
             while (taken.has(id())) counter++;
-            const item = seedBagPlacement(bag, cell, report.dayKey, id());
+            const item = seedBagPlacement(bag, cell, report.dayKey, id(), this.growthNow() ?? undefined);
             const checked = validatePlacement({
                 room, tier: this.editor.tier(), placedInBucket: bucketCount(rooms, roomId),
                 blockedGround: roomId === EXTERIOR_ID ? this.editor.blockedGround() : undefined,
@@ -673,6 +841,67 @@ export class GardenService {
      * inconsistency nobody could debug from the screen.
      */
     private async rollTo(target: string): Promise<GardenRollReport> {
+        const report = await this.rollDays(target);
+        this.lastDay.set(report.dayKey);
+        const settled = await this.settleNow(report.dayKey);
+        if (!settled) return report;
+        // A flower that climbed counts as the garden having moved, so the
+        // plot says it (`roll.grew` / `roll.bloomed`). A crop raises no event
+        // and only redraws (the yard watches its room).
+        return {
+            ...report,
+            rolled: report.rolled || settled.events.length > 0,
+            events: [...report.events, ...settled.events],
+            firstBlooms: [...report.firstBlooms, ...settled.firstBlooms],
+            tickets: report.tickets + settled.tickets,
+            completed: [...report.completed, ...settled.completed],
+            firstRadiant: [...(report.firstRadiant ?? []), ...settled.firstRadiant],
+        };
+    }
+
+    /**
+     * Settle every bed at the trusted `now` (#4607), with `migrate`: a
+     * growing bed with no `plantedAt` is anchored where it stands. The Ledger
+     * first, then the layout, as the roll writes them: a crash between the
+     * two leaves a first bloom recorded and a bed one settle behind, and the
+     * next settle raises the same `bloomed` again, which `recordBlooms`
+     * ignores. Null when nothing moved, the clock is untrusted or a visit is
+     * on.
+     */
+    private async settleNow(dayKey: string): Promise<SettleReport | null> {
+        if (this.visits.readOnly()) return null;
+        const nowMs = this.growthNow();
+        if (nowMs === null) return null;
+        const first = settleRooms(this.editor.rooms(), nowMs);
+        if (!first) return null;
+        const blooms = first.events
+            .filter(event => event.kind === 'bloomed' && event.colour)
+            .map(event => ({ species: event.species, colour: event.colour!, dayKey, radiant: event.radiant === true }));
+        for (const event of first.events) event.dayKey = dayKey;
+        const update = blooms.length === 0
+            ? null
+            : await this.records.mutateGarden(rec => {
+                const ledger = recordBlooms(sanitizeGardenRecord(rec), blooms, dayKey);
+                return { rec: ledger.rec, result: ledger };
+            });
+        if (update && update.tickets > 0) await this.payTickets(update.tickets);
+        // The rooms as they stand after those awaits, settled at the same
+        // instant: an editor commit made meanwhile is kept, not overwritten.
+        if (!this.visits.readOnly()) {
+            const fresh = settleRooms(this.editor.rooms(), nowMs);
+            if (fresh) await this.editor.applyRooms(fresh.rooms);
+        }
+        return {
+            events: first.events,
+            firstBlooms: update?.firstBlooms ?? [],
+            tickets: update?.tickets ?? 0,
+            completed: update?.completed ?? [],
+            firstRadiant: update?.firstRadiant ?? [],
+        };
+    }
+
+    /** The day roll alone, for one target day (see `rollTo`, which settles after it). */
+    private async rollDays(target: string): Promise<GardenRollReport> {
         if (this.visits.readOnly()) return NO_ROLL(target);
 
         const stored = await this.garden();
@@ -771,7 +1000,7 @@ export class GardenService {
             }
         }
 
-        if (pending.dayKey < target) return this.rollTo(target);
+        if (pending.dayKey < target) return this.rollDays(target);
         return {
             rolled: true,
             dayKey: pending.dayKey,
@@ -848,6 +1077,12 @@ export class GardenService {
         /** v2: a radiant flower. */
         radiant: boolean;
         wateredDay: string | null;
+        /** #4607: the server instant it was planted at, in epoch ms (null until a trusted clock planted it). */
+        plantedAt: number | null;
+        /** #4607: growth watering and Compost took off, in ms. */
+        boostMs: number;
+        /** #4607: when it reaches its next rung, in server epoch ms; null when it is not growing. */
+        nextStageAt: number | null;
         x: number;
         y: number;
     }[] {
@@ -867,6 +1102,9 @@ export class GardenService {
                     stage: flower.state.stage,
                     radiant: isRadiantGenes(flower.state.genes),
                     wateredDay: flower.state.wateredDay ?? null,
+                    plantedAt: flower.state.plantedAt ?? null,
+                    boostMs: flower.state.boostMs ?? 0,
+                    nextStageAt: nextStageAtMs(flower.state, growMsFor(item.furnitureId)),
                     x: item.x,
                     y: item.y,
                 });
@@ -887,6 +1125,40 @@ export class GardenService {
  */
 function mintPlotSeed(): number {
     return freshSeed({ nonZero: 'one' });
+}
+
+/** The timer fires this long after a threshold, so the settle lands on the far side of it. */
+const SETTLE_LATE_MS = 50;
+
+/** Every room settled at `nowMs` with `migrate`, or null when nothing moved. */
+function settleRooms(rooms: readonly RoomLayout[], nowMs: number): { rooms: RoomLayout[]; events: GardenEvent[] } | null {
+    const events: GardenEvent[] = [];
+    let changed = false;
+    const out = rooms.map(room => {
+        const settled = settleGrowth(room, nowMs, { migrate: true });
+        if (settled.room !== room) changed = true;
+        events.push(...settled.events);
+        return settled.room;
+    });
+    return changed ? { rooms: out, events } : null;
+}
+
+/**
+ * The soonest instant a bed on the plot needs settling: its next threshold,
+ * or `nowMs` for a growing bed with no `plantedAt` yet (its trusted settle
+ * anchors it). Null when nothing is growing.
+ */
+function soonestGrowthMs(rooms: readonly RoomLayout[], nowMs: number): number | null {
+    let soonest: number | null = null;
+    for (const room of rooms) {
+        for (const item of room.placed) {
+            const state = (asFlower(item) ?? asCrop(item))?.state;
+            if (!state || !isGrowingStage(state.stage)) continue;
+            const at = state.plantedAt === undefined ? nowMs : nextStageAtMs(state, growMsFor(item.furnitureId));
+            if (at !== null && (soonest === null || at < soonest)) soonest = at;
+        }
+    }
+    return soonest;
 }
 
 /**

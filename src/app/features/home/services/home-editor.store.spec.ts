@@ -11,6 +11,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { EXTERIOR_ID, exteriorSize, roomDoor } from '../../../shared/lib/home-layout/placement';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
 import { SHOVEL_ITEM_ID } from '../../../shared/config/flower-genetics';
+import { ServerClock } from '../../../core/services/clock/server-clock.service';
 
 /**
  * An in-memory stand-in for the save layer with the SAME cap semantics the
@@ -2071,6 +2072,34 @@ describe('Free placement (doc 73 §6, H2)', () => {
             .find(room => room.id === EXTERIOR_ID)!;
         expect(yard.placed[0]).toMatchObject({ x: 1, y: 1, rot: 0 });
         expect(yard.placed[0]).not.toHaveProperty('heading');
+    });
+
+    it('plants a bought bed as a mound, unwatered, at the server clock\'s now (#4607)', async () => {
+        const { save, store } = setup(s => { stock(s, 'flowers_lavender_2'); stock(s, 'flowers_town_3'); });
+        const clock = TestBed.inject(ServerClock);
+        const now = Date.UTC(2026, 10, 22, 20);
+        clock.pin({ offsetMs: now - Date.now(), trusted: true });
+        await store.openEditor();
+        store.selectRoom(store.rooms().findIndex(room => room.id === EXTERIOR_ID));
+        store.setCursor({ x: 1, y: 1 });
+        store.select('flowers_lavender_2');
+        expect(await store.place()).toBe(true);
+        const yard = () => (save.home['rooms'] as { id: string; placed: Record<string, unknown>[] }[])
+            .find(room => room.id === EXTERIOR_ID)!;
+        const state = yard().placed[0]['state'] as Record<string, unknown>;
+        // Pink lavender's stock, a seed (the dirt mound), never a bloom.
+        expect(state).toMatchObject({ genes: '101', stage: 'seed' });
+        expect(state['wateredDay']).toBeUndefined();
+        expect(Math.abs((state['plantedAt'] as number) - now)).toBeLessThan(60_000);
+        // On an untrusted clock it is still a mound, planted at the first trusted settle.
+        clock.pin({ trusted: false });
+        store.setCursor({ x: 3, y: 1 });
+        store.select('flowers_town_3');
+        expect(await store.place()).toBe(true);
+        const offline = yard().placed[1]['state'] as Record<string, unknown>;
+        expect(offline).toMatchObject({ stage: 'seed' });
+        expect(offline['plantedAt']).toBeUndefined();
+        clock.unpin();
     });
 
     it('refuses to lift a flower without a Shovel, and lifts it whole with one (v2)', async () => {

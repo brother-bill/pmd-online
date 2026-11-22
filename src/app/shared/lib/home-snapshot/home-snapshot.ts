@@ -244,7 +244,10 @@ export function sanitizePlaced(value: unknown, room: { w: number; h: number }): 
     // anything that is not a flower is dropped entirely. A visitor SEES the
     // owner's stages (doc 31 §2.1's "visitors see stages") because the state
     // rides the snapshot — they simply cannot write one back (MP-1).
-    const state = sanitizeFlowerState(raw['state'], def.id);
+    // `plantedAt` and `boostMs` (#4607) ride through to the visitor, so a
+    // guest sees the stage the owner's bed has grown to; a `plantedAt` from
+    // the future is pulled back to a few minutes past this device's now.
+    const state = sanitizeFlowerState(raw['state'], def.id, Date.now());
     return {
         instanceId: str(raw['instanceId'], 64) || `${def.id}-0`,
         furnitureId: def.id,

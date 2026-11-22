@@ -62,8 +62,12 @@ export class AppComponent {
         // in the square, and they should still get the door opened.
         this.homeVisits.installHost();
         // …and a visitor's watering can on my flowers is granted from boot
-        // too, by the garden that installHost hands each request to.
-        inject(GardenService).startVisitorWater();
+        // too, by the garden that installHost hands each request to. The
+        // garden's growth timer starts beside it (#4607): a bed opens on the
+        // server clock wherever the owner stands.
+        const garden = inject(GardenService);
+        garden.startVisitorWater();
+        garden.start();
         // Cloud-save reconciliation (doc 09 §2). Injecting the host is what
         // constructs SyncService at boot — which is what makes the conflict
         // guard run on a SILENTLY restored session, not just on an

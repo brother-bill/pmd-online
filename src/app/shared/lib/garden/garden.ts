@@ -1,4 +1,11 @@
-import { hashString, mulberry32, parseDayKey } from '@singularity/pmd-contracts';
+import {
+    FLOWER_PLANTED_AT_MAX_MS,
+    gameDayKey,
+    gameDayStart,
+    hashString,
+    mulberry32,
+    parseDayKey,
+} from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import {
     FLOWER_COLOUR_TINT,
@@ -36,6 +43,16 @@ import type { PmdGardenRecord } from '../../types/records/garden';
 import type { GardenEvent, GardenTendMark } from '../../types/records/garden';
 import { NO_HELPERS, breedChance, luckyCharmBonus, seasonModifiers, startsRadiantChain, tendBonus } from './garden-tend';
 import type { GardenHelpers } from './garden-tend';
+import {
+    anchoredPlantedAt,
+    bloomedAtMs,
+    boostCeiling,
+    growMsFor,
+    isGrowingStage,
+    settleGrowthFields,
+    wateredBoostMs,
+    withBoost,
+} from './garden-growth';
 
 /**
  * The garden: genes, stages, watering and the day roll (design doc 31 §2.1,
@@ -72,16 +89,29 @@ import type { GardenHelpers } from './garden-tend';
  * decoration that silently turns into weeds while you are in a dungeon is a
  * punishment nobody agreed to. The one-day grace is the whole difference.
  *
+ * ## Growth runs on the server clock (#4607)
+ *
+ * A planted bed is a seed (a dirt mound) that grows over its row's
+ * `growHours` of SERVER time, `garden-growth.ts`'s rule: watering is no
+ * longer what grows it, only what speeds it (the can, rain and a Grass-type
+ * resident each take `wateredBoostHours` off, once a game day) and what
+ * keeps a bloom from wilting. The instant is always handed in: a boundary
+ * of the day roll (`gameDayStart`, so a catch-up is the same garden as daily
+ * visits) or the trusted `ServerClock.now()` the service settles at
+ * (`settleGrowth`). A bed with no `plantedAt` (planted on an untrusted
+ * clock, or growing in a save from before #4607) does not grow until its
+ * first trusted settle anchors it on the rung it stands on.
+ *
  * ## Crops (doc 58 §4.2, item 4)
  *
  * A crop bed (`CROPS`, crops.config.ts) is a bed that grows an ITEM. It rides
  * the flower's own state — `genes: '000'`, a stage, the water and birth
- * stamps — so the contract, the snapshot clamp and the editor carry it with
- * no change, and it climbs the same ladder on the same roll, rain included:
- * seed → sprout → bud → `bloom`, which for a crop means RIPE. Everything
- * else a flower does, a crop does not: it never pollinates, never wilts and
- * never turns to weeds, and `asFlower` refuses it, so neither the breeding
- * code nor the Ledger can ever see one. A dry crop just waits.
+ * stamps, `plantedAt` and `boostMs` — so the contract, the snapshot clamp and
+ * the editor carry it with no change, and it climbs the same ladder on the
+ * same clock, rain included: seed → sprout → bud → `bloom`, which for a crop
+ * means RIPE. Everything else a flower does, a crop does not: it never
+ * pollinates, never wilts and never turns to weeds, and `asFlower` refuses
+ * it, so neither the breeding code nor the Ledger can ever see one.
  */
 
 // ─── state on a placement ───
@@ -107,6 +137,15 @@ export interface FlowerState {
     wateredDay?: string;
     /** Garden day key it was planted or bred. */
     birthDay?: string;
+    /**
+     * Epoch ms on the server's clock it was planted at (#4607), or the start
+     * of the game day it was bred on. Absent on a bed planted on an untrusted
+     * clock, until its first trusted settle anchors it, and on every bloom
+     * from before #4607 (those never needed one).
+     */
+    plantedAt?: number;
+    /** Growth watering and Compost took off, in ms (`garden-growth.ts`'s bound). */
+    boostMs?: number;
 }
 
 /** A placement that is a flower, with its state resolved. */
@@ -118,14 +157,14 @@ export interface Flower {
 }
 
 /**
- * The state a NEWLY placed piece starts with, or undefined for anything that
- * is not a flower.
+ * The state a camp-seeded or starter bed starts with, or undefined for
+ * anything that is not a flower: already GROWN, a bloom watered on `dayKey`.
  *
- * A bought bed starts in BLOOM: it is sold as a bed of flowers, not as a
- * packet of seeds, and a player who buys one to decorate with should see the
- * thing they bought. Only a bred child starts as a `seed` — which is also the
- * only way the four-stage ladder is ever climbed, and the reason the ladder
- * exists (doc 31 §2.1: the stages are what watering is FOR).
+ * Only for beds the player did not plant: the camp's own beds
+ * (`plantedFlower` from `seedCampFlowers`), the F3 starter garden and the
+ * many 2D/3D spec fixtures that want a flower standing there. A bed the
+ * PLAYER plants is `sownBedState` (#4607): a mound that grows on the server
+ * clock. A crop is planted either way, so it starts as a seed here too.
  */
 export function initialFlowerState(
     furnitureId: string,
@@ -144,6 +183,34 @@ export function initialFlowerState(
         // flowers arrive healthy, and the first dry day is tomorrow.
         wateredDay: dayKey,
     };
+}
+
+/**
+ * The state a bed the PLAYER plants starts with (#4607), or undefined for
+ * anything that is neither a flower nor a crop: a `seed` (the dirt mound),
+ * unwatered, born on `dayKey`, with `plantedAt` the server instant it went
+ * in. A bought bed placed from the editor or storage, a crop bed and a
+ * replanted harvest all start here.
+ *
+ * `plantedAtMs` is undefined when the clock is not trusted: the bed is still
+ * a mound, and its first trusted settle gives it a `plantedAt` from then
+ * (`settleGrowth`), so a device clock never grows anything.
+ */
+export function sownBedState(
+    furnitureId: string,
+    plantedAtMs: number | undefined,
+    dayKey: string,
+): FlowerState | undefined {
+    const crop = !!cropOf(furnitureId);
+    if (!crop && !flowerSpeciesOf(furnitureId)) return undefined;
+    const state: FlowerState = {
+        genes: crop ? CROP_GENES : FLOWER_ROW_SEED_GENES[furnitureId] ?? '111',
+        stage: 'seed',
+        birthDay: dayKey,
+    };
+    const at = plantedAtOrUndefined(plantedAtMs);
+    if (at !== undefined) state.plantedAt = at;
+    return state;
 }
 
 /**
@@ -222,6 +289,7 @@ const CROP_STAGES = new Set<string>(FLOWER_STAGE_LADDER);
 export function sanitizeFlowerState(
     value: unknown,
     furnitureId: string,
+    nowMs?: number,
 ): FlowerState | null {
     const crop = !!cropOf(furnitureId);
     if (!crop && !flowerSpeciesOf(furnitureId)) return null;
@@ -243,7 +311,28 @@ export function sanitizeFlowerState(
     if (watered) out.wateredDay = watered;
     const birth = dayKeyOrUndefined(raw['birthDay']);
     if (birth) out.birthDay = birth;
+    // #4607's two numbers. `plantedAt` is the contract's integer instant, and
+    // with `nowMs` (a peer's layout) no more than a few minutes ahead of it:
+    // a bed planted "next year" would sit as a mound forever, and one a
+    // little ahead is a visitor's clock a little behind the owner's.
+    let planted = plantedAtOrUndefined(raw['plantedAt']);
+    if (planted !== undefined && nowMs !== undefined && Number.isFinite(nowMs)) {
+        planted = Math.min(planted, Math.max(0, Math.round(nowMs + BALANCE.gardenGrowth.plantedAtSlackMs)));
+    }
+    if (planted !== undefined) out.plantedAt = planted;
+    const boostRaw = raw['boostMs'];
+    if (typeof boostRaw === 'number' && Number.isFinite(boostRaw) && boostRaw > 0) {
+        // Never more growth than the bed takes in all: a boost alone stops at 1.
+        out.boostMs = Math.min(Math.trunc(boostRaw), boostCeiling({ stage }, 0, growMsFor(furnitureId)));
+    }
     return out;
+}
+
+/** A contract-shaped `plantedAt` (an integer instant a `Date` can hold), or undefined. */
+function plantedAtOrUndefined(value: unknown): number | undefined {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+    const ms = Math.trunc(value);
+    return ms >= 0 && ms <= FLOWER_PLANTED_AT_MAX_MS ? ms : undefined;
 }
 
 /**
@@ -489,10 +578,97 @@ export function advanceStage(stage: FlowerStage): FlowerStage {
  * has never been watered still ages — and from `today` itself when it has
  * neither, which reads as "planted just now" and is the only forgiving
  * direction for a missing field.
+ *
+ * With `growMs` (#4607), a bloom's or a wilt's count starts no earlier than
+ * the game day it opened (`openedDay`): growth no longer needs water, so a
+ * mound nobody watered opens with its birth day long behind it, and a bloom
+ * must not open already three days dry.
  */
-export function dryDays(state: FlowerState, today: string): number {
-    const since = state.wateredDay ?? state.birthDay;
+export function dryDays(state: FlowerState, today: string, growMs?: number): number {
+    let since = state.wateredDay ?? state.birthDay;
+    const opened = growMs === undefined ? undefined : openedDay(state, growMs);
+    if (opened && (!since || daysBetweenKeys(since, opened) > 0)) since = opened;
     return since ? Math.max(0, daysBetweenKeys(since, today)) : 0;
+}
+
+/**
+ * The game day a bloom (or a wilt) opened on, from its `plantedAt`
+ * (`bloomedAtMs`), or undefined: not open yet, or a bloom from before #4607,
+ * which never said.
+ */
+export function openedDay(state: FlowerState, growMs: number): string | undefined {
+    if (state.stage !== 'bloom' && state.stage !== 'wilted') return undefined;
+    const at = bloomedAtMs(state, growMs);
+    if (at === null || !Number.isFinite(at) || Math.abs(at) > FLOWER_PLANTED_AT_MAX_MS) return undefined;
+    return gameDayKey(new Date(at));
+}
+
+// ─── settling growth (#4607) ───
+
+export interface GrowthSettleResult {
+    /** The room after settling. The SAME object when nothing moved. */
+    room: RoomLayout;
+    /** A `grew` or `bloomed` per flower that climbed (a crop raises none, as on the roll). */
+    events: GardenEvent[];
+}
+
+export interface GrowthSettleOptions {
+    /**
+     * Give a growing bed with no `plantedAt` one, at the start of the rung it
+     * stands on (`anchoredPlantedAt`). The live settle on a TRUSTED clock
+     * does; the day roll's boundary settle never does, because a bed that
+     * was planted offline must not be anchored to a boundary in the past.
+     */
+    migrate?: boolean;
+}
+
+/**
+ * Settle every growing bed in `room` at `nowMs`: each climbs to the rung its
+ * growth has reached (`settleGrowthFields`), never down, and with `migrate`
+ * a bed with no `plantedAt` is anchored where it stands first. Blooms,
+ * wilts, weeds and every other piece are untouched.
+ *
+ * The caller vouches for `nowMs`: a trusted `ServerClock.now()`, or a day
+ * boundary of the roll. Nothing here reads a clock.
+ */
+export function settleGrowth(room: RoomLayout, nowMs: number, options: GrowthSettleOptions = {}): GrowthSettleResult {
+    const settled = settlePlaced(room.placed, nowMs, options.migrate === true);
+    return { room: settled.changed ? { ...room, placed: settled.placed } : room, events: settled.events };
+}
+
+function settlePlaced(
+    placed: PlacedItem[],
+    nowMs: number,
+    migrate: boolean,
+): { placed: PlacedItem[]; events: GardenEvent[]; changed: boolean } {
+    const events: GardenEvent[] = [];
+    let changed = false;
+    const out = placed.map(item => {
+        const flower = asFlower(item);
+        const state = flower?.state ?? asCrop(item)?.state;
+        if (!state || !isGrowingStage(state.stage)) return item;
+        const growMs = growMsFor(item.furnitureId);
+        let next = state;
+        if (next.plantedAt === undefined) {
+            if (!migrate) return item;
+            next = { ...next, plantedAt: anchoredPlantedAt(next.stage, nowMs, growMs) };
+        }
+        next = settleGrowthFields(next, nowMs, growMs);
+        if (next === state) return item;
+        changed = true;
+        if (flower && next.stage !== state.stage) {
+            events.push({
+                kind: next.stage === 'bloom' ? 'bloomed' : 'grew',
+                instanceId: item.instanceId,
+                species: flower.species,
+                colour: flower.colour,
+                stage: next.stage,
+                ...(next.stage === 'bloom' && isRadiantGenes(next.genes) ? { radiant: true } : {}),
+            });
+        }
+        return { ...item, state: next };
+    });
+    return { placed: changed ? out : placed, events, changed };
 }
 
 // ─── the day roll ───
@@ -546,22 +722,29 @@ export interface GardenRollOptions {
 /**
  * Roll the garden forward from `from` to `to`, one day boundary at a time.
  *
- * Each boundary is the doc's own sequence, in this order and no other:
+ * Each boundary is this sequence, in this order and no other:
  *
- *  1. **Who drank?** A flower watered on the day that is ENDING, or any
- *     flower at all if it rained that day.
- *  2. **Growth.** Every one of those climbs one stage (doc 31 §2.1: "one
- *     stage per watered day, none if unwatered").
- *  3. **Pollination.** Watered BLOOMS pair up and may drop a seed — resolved
- *     against the room as it was BEFORE this boundary's growth, so a flower
- *     that bloomed this morning does not also breed this morning. A bloom is
- *     a parent from the day AFTER it opens, which is what stops one watered
- *     seed from cascading into a full bed in four days.
- *  4. **Thirst.** Dryness is re-measured against the new day: three dry days
- *     wilts a bloom, four turns it into weeds.
+ *  1. **Who drank?** A bed watered on the day that is ENDING, or any bed at
+ *     all if it rained that day. Rain stamps the water and, on a growing
+ *     bed, adds the watered boost (#4607), once a game day like the can.
+ *  2. **Growth.** Every growing bed with a `plantedAt` is settled at the
+ *     boundary's instant (`gameDayStart` of the morning arrived at), on
+ *     `garden-growth.ts`'s server-time rule: watering no longer grows a bed,
+ *     it only speeds it. A bed with no `plantedAt` waits for the live,
+ *     trusted settle (`settleGrowth` with `migrate`).
+ *  3. **Pollination.** Watered BLOOMS pair up and may drop a seed. A bloom
+ *     is a parent from the day AFTER it opens: it must have been open since
+ *     the ending day began, so one that opened during it (settled just
+ *     above) waits a night, which is what stops one seed from cascading into
+ *     a full bed in a few days. A bred seed is planted at the start of its
+ *     birth day.
+ *  4. **Thirst.** A watered wilt comes back as a bloom, after pollination
+ *     so it is no parent tonight. Dryness is re-measured against the new
+ *     day, counted from no earlier than the day a bloom opened: three dry
+ *     days wilts a bloom, four turns it into weeds.
  *
- * A crop takes step 2 only (`growCrop`), and raises no event: a
- * `GardenEvent` names a flower species, and its `bloomed` feeds the Ledger.
+ * A crop takes steps 1 and 2 only, and raises no event: a `GardenEvent`
+ * names a flower species, and its `bloomed` feeds the Ledger.
  *
  * v2 (doc 31 §2.4) adds, each only when its option is passed, so a roll
  * without them is D4's draw for draw:
@@ -603,19 +786,38 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
         const next = step === boundaries - 1 ? target : dayKeyAdd(cursor, 1);
         const rain = options.rain ?? rainedOn(plotSeed, ending);
         if (rain) rainDays.push(ending);
+        // The boundary's own instant (#4607): 02:00 New York on the morning
+        // we arrive at. Growth is settled THERE, never at "now", which is
+        // what makes a catch-up the garden daily visits would have grown.
+        const atMs = dayStartMs(next);
+        // A parent must have been open the whole of the ending day.
+        const endingStart = dayStartMs(ending);
 
-        const drank = (state: FlowerState): boolean =>
-            (!state.birthDay || state.birthDay <= ending) && (rain || state.wateredDay === ending);
+        const planted = (state: FlowerState): boolean => !state.birthDay || state.birthDay <= ending;
+        const drank = (state: FlowerState): boolean => planted(state) && (rain || state.wateredDay === ending);
 
         // (0) v2: the Grass-type residents' round, before anyone drinks.
         const helpers = options.helpers ?? NO_HELPERS;
         if (!rain && helpers.waters > 0) {
-            const helped = residentsWater(placed, ending, helpers, drank);
+            const helped = residentsWater(placed, ending, helpers, drank, atMs);
             placed = helped.placed;
             events.push(...helped.events);
         }
 
-        // (3) before (2): the parents are the blooms that were already open.
+        // (1) the rain: every bed drinks, and a growing one is boosted the
+        // way the can would have boosted it. Rain waters a bed without
+        // anybody stamping it, so the stamp is written here as well: without
+        // it the flower would be three days dry the morning after a storm.
+        if (rain) placed = rainedBeds(placed, ending, atMs, planted);
+
+        // (2) growth, at the boundary.
+        if (atMs !== null) {
+            const settled = settlePlaced(placed, atMs, false);
+            placed = settled.placed;
+            events.push(...settled.events);
+        }
+
+        // (3) pollination, among blooms open since before the ending day.
         const bred = pollinate({
             placed,
             room: options.room,
@@ -623,6 +825,7 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
             plotSeed,
             dayKey: next,
             ending,
+            endingStart,
             drank,
             blockedGround: options.blockedGround,
             tended: options.tended,
@@ -633,39 +836,30 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
 
         const grown: PlacedItem[] = [];
         for (const item of placed) {
-            const crop = asCrop(item);
-            if (crop) {
-                grown.push(growCrop(crop, ending, drank));
-                continue;
-            }
             const flower = asFlower(item);
-            if (!flower || (flower.state.birthDay && flower.state.birthDay > ending)) {
+            if (!flower || !planted(flower.state)) {
                 grown.push(item);
                 continue;
             }
             let state = flower.state;
 
-            // (2) growth
-            if (drank(state)) {
-                const stage = advanceStage(state.stage);
-                // Rain waters a flower without anybody stamping it, so the
-                // stamp is written HERE as well: without it the flower would
-                // be three days dry the morning after a storm.
-                state = { ...state, stage, wateredDay: ending };
-                if (stage !== flower.state.stage) {
-                    events.push({
-                        kind: stage === 'bloom' ? 'bloomed' : 'grew',
-                        instanceId: item.instanceId,
-                        species: flower.species,
-                        colour: flower.colour,
-                        stage,
-                        ...(stage === 'bloom' && isRadiantGenes(state.genes) ? { radiant: true } : {}),
-                    });
-                }
+            // (4) a watered wilt comes back as the bloom it never stopped
+            // being (doc 31 §2.1 wilts "frame 0, desaturated" — the plant is
+            // intact). After pollination, so it is no parent tonight.
+            if (state.stage === 'wilted' && drank(state)) {
+                state = { ...state, stage: 'bloom', wateredDay: ending };
+                events.push({
+                    kind: 'bloomed',
+                    instanceId: item.instanceId,
+                    species: flower.species,
+                    colour: flower.colour,
+                    stage: 'bloom',
+                    ...(isRadiantGenes(state.genes) ? { radiant: true } : {}),
+                });
             }
 
-            // (4) thirst, against the day we are arriving at
-            const dry = dryDays(state, next);
+            // (5) thirst, against the day we are arriving at
+            const dry = dryDays(state, next, growMsFor(item.furnitureId));
             if (state.stage === 'wilted' && dry >= BALANCE.flowerDeathDays) {
                 events.push({
                     kind: 'died',
@@ -754,19 +948,33 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
 }
 
 /**
- * One crop across one boundary: a rung up if it drank, and nothing else.
- *
- * The water stamp is written for the same reason a flower's is — rain waters
- * without anybody stamping it — but no thirst follows from it: a crop has no
- * wilt and no weeds, so a dry crop is returned untouched and simply waits.
+ * Rain over one boundary: every bed planted by the ending day and not yet
+ * watered on it drinks — the stamp, and on a growing bed the watered boost at
+ * the boundary's instant, as the can gives it once a game day. A crop
+ * drinks the same way; it simply has no thirst to save it from.
  */
-function growCrop(crop: Crop, ending: string, drank: (state: FlowerState) => boolean): PlacedItem {
-    // `drank` also refuses a crop planted after this boundary.
-    if (!drank(crop.state)) return crop.item;
-    return {
-        ...crop.item,
-        state: { ...crop.state, stage: advanceStage(crop.state.stage), wateredDay: ending },
-    };
+function rainedBeds(
+    placed: PlacedItem[],
+    ending: string,
+    atMs: number | null,
+    planted: (state: FlowerState) => boolean,
+): PlacedItem[] {
+    return placed.map(item => {
+        const state = (asFlower(item) ?? asCrop(item))?.state;
+        if (!state || !planted(state) || state.wateredDay === ending) return item;
+        return { ...item, state: wateredState(state, item.furnitureId, ending, atMs) };
+    });
+}
+
+/**
+ * `state` watered on `dayKey` at `atMs` (#4607): the stamp, and a growing
+ * bed's `wateredBoostHours` within the boost's bound. With no instant (an
+ * untrusted clock) or no `plantedAt` yet, the stamp alone: the boost is
+ * growth, and only a trusted clock moves growth.
+ */
+export function wateredState(state: FlowerState, furnitureId: string, dayKey: string, atMs: number | null): FlowerState {
+    const stamped: FlowerState = { ...state, wateredDay: dayKey };
+    return atMs === null ? stamped : withBoost(stamped, wateredBoostMs(), atMs, growMsFor(furnitureId));
 }
 
 // ─── harvest ───
@@ -787,18 +995,21 @@ export interface CropHarvest {
  * Harvest a ripe crop: what it pays, and the room with the bed replanted.
  *
  * Null when the placement is missing, is not a crop or is not ripe — nothing
- * to harvest is not an error. The reset drops the water stamp (a fresh seed
- * waits for its first watering) and keeps the birth day. The daily cap and
+ * to harvest is not an error. The reset drops the water stamp and the boost
+ * (a fresh mound, planted at `nowMs`) and keeps the birth day. The daily cap and
  * the grant are the caller's (doc 58 §4.2: `home.harvest`, the grant
  * ledger); this is only the rule.
  */
-export function harvestCrop(room: RoomLayout, instanceId: string): CropHarvest | null {
+export function harvestCrop(room: RoomLayout, instanceId: string, nowMs: number | null = null): CropHarvest | null {
     const index = room.placed.findIndex(item => item.instanceId === instanceId);
     const crop = index >= 0 ? asCrop(room.placed[index]) : undefined;
     if (!crop || crop.state.stage !== CROP_RIPE_STAGE) return null;
 
+    // Replanted on the spot (#4607): a mound again, growing from `nowMs` (a
+    // trusted instant), or from its first trusted settle when there is none.
     const state: FlowerState = { genes: CROP_GENES, stage: 'seed' };
     if (crop.state.birthDay) state.birthDay = crop.state.birthDay;
+    if (nowMs !== null) state.plantedAt = Math.max(0, Math.round(nowMs));
     const placed = room.placed.map((item, at) => (at === index ? { ...item, state } : item));
     return { room: { ...room, placed }, itemId: CROPS[crop.crop].itemId, qty: CROP_YIELD[crop.crop] };
 }
@@ -814,6 +1025,8 @@ interface PollinateOptions {
     dayKey: string;
     /** The day that is ENDING: the day a tend mark must be for. */
     ending: string;
+    /** When the ending day began: a parent must have been open since (null: no gate). */
+    endingStart: number | null;
     drank: (state: FlowerState) => boolean;
     blockedGround?: ReadonlySet<string>;
     /** v2: tend marks, by instance id. */
@@ -844,12 +1057,20 @@ interface BredChild {
  * shift what the main stream picks.
  */
 function pollinate(options: PollinateOptions): BredChild[] {
-    const { placed, room, plotSeed, dayKey, drank, ending, tended } = options;
+    const { placed, room, plotSeed, dayKey, drank, ending, endingStart, tended } = options;
 
+    // A bloom is a parent from the day AFTER it opens: one that opened
+    // during the ending day (#4607 settles it at the boundary, just before
+    // this) waits a night, as one opened by the morning roll always did. A
+    // bloom from before #4607 never said when it opened, and is a parent.
+    const openAllDay = (flower: Flower): boolean => {
+        const at = bloomedAtMs(flower.state, growMsFor(flower.item.furnitureId));
+        return at === null || endingStart === null || at <= endingStart;
+    };
     const parents = placed
         .map(item => asFlower(item))
         .filter((flower): flower is Flower => !!flower)
-        .filter(flower => flower.state.stage === 'bloom' && drank(flower.state));
+        .filter(flower => flower.state.stage === 'bloom' && drank(flower.state) && openAllDay(flower));
     if (parents.length === 0) return [];
 
     const cap = roomSlotCap(options.tier, room);
@@ -921,13 +1142,37 @@ function pollinate(options: PollinateOptions): BredChild[] {
             y: cell.y,
             rot: 0,
             layer: 'floor',
-            state: { genes, stage: 'seed', birthDay: dayKey },
+            // Planted the instant its birth day began (#4607), so a reload's
+            // re-roll plants it at the same instant.
+            state: { genes, stage: 'seed', birthDay: dayKey, ...bredPlantedAt(dayKey) },
         };
         taken.add(cellKey(cell.x, cell.y));
         used++;
         out.push({ item, species, colour: flowerColour(species, genes), radiant: isRadiantGenes(genes) });
     }
     return out;
+}
+
+/** A bred seed's `plantedAt`: the start of its birth day, or nothing for a key that is not a date. */
+function bredPlantedAt(dayKey: string): { plantedAt?: number } {
+    const start = dayStartMs(dayKey);
+    return start === null ? {} : { plantedAt: start };
+}
+
+/**
+ * `gameDayStart(dayKey)` in epoch ms, or null, remembered: it bisects over
+ * the zone rules, and a catch-up roll asks for two a boundary. A pure
+ * function of its key, so one memo per worker is the same answer everywhere.
+ */
+const DAY_START_MEMO = new Map<string, number | null>();
+const DAY_START_MEMO_MAX = 1024;
+function dayStartMs(dayKey: string): number | null {
+    const known = DAY_START_MEMO.get(dayKey);
+    if (known !== undefined) return known;
+    const start = gameDayStart(dayKey)?.getTime() ?? null;
+    if (DAY_START_MEMO.size >= DAY_START_MEMO_MAX) DAY_START_MEMO.clear();
+    DAY_START_MEMO.set(dayKey, start);
+    return start;
 }
 
 // ─── v2: residents, weeds, honey ───
@@ -944,13 +1189,15 @@ function residentsWater(
     ending: string,
     helpers: GardenHelpers,
     drank: (state: FlowerState) => boolean,
+    atMs: number | null,
 ): { placed: PlacedItem[]; events: GardenEvent[] } {
+    const dry = (flower: Flower): number => dryDays(flower.state, ending, growMsFor(flower.item.furnitureId));
     const thirsty = placed
         .map(item => asFlower(item))
         .filter((flower): flower is Flower =>
             !!flower && (!flower.state.birthDay || flower.state.birthDay <= ending) && !drank(flower.state))
         .sort((a, b) =>
-            (dryDays(b.state, ending) - dryDays(a.state, ending)) ||
+            (dry(b) - dry(a)) ||
             (Number(b.state.stage === 'wilted') - Number(a.state.stage === 'wilted')) ||
             a.item.instanceId.localeCompare(b.item.instanceId))
         .slice(0, helpers.waters);
@@ -964,8 +1211,9 @@ function residentsWater(
         by: by.get(flower.item.instanceId),
     }));
     return {
+        // The resident's water is the can's: the stamp, and a growing bed's boost.
         placed: placed.map(item => by.has(item.instanceId)
-            ? { ...item, state: { ...asFlower(item)!.state, wateredDay: ending } }
+            ? { ...item, state: wateredState(asFlower(item)!.state, item.furnitureId, ending, atMs) }
             : item),
         events,
     };
@@ -1010,7 +1258,8 @@ function sproutWeeds(options: {
     const out: { item: PlacedItem; beside: FlowerSpecies; clover: boolean }[] = [];
     const neglected = options.placed
         .map(item => asFlower(item))
-        .filter((flower): flower is Flower => !!flower && dryDays(flower.state, options.dayKey) >= rules.neglectDays);
+        .filter((flower): flower is Flower =>
+            !!flower && dryDays(flower.state, options.dayKey, growMsFor(flower.item.furnitureId)) >= rules.neglectDays);
     for (const flower of neglected) {
         if (used >= cap || out.length >= rules.perRoomPerDay) break;
         const rng = mulberry32(hashString(`weeds:${options.plotSeed}:${options.dayKey}:${flower.item.instanceId}`));
