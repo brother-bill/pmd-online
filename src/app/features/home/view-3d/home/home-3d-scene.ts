@@ -35,7 +35,7 @@ import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-texture
 import { PMD_BILLBOARD_SET_FRONT, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { seatItemAt } from '../../lib/home-interact';
-import { PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/lib/three/pmd-model-library';
+import { MODEL_FILE, PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/lib/three/pmd-model-library';
 import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
@@ -766,8 +766,12 @@ export class Home3dScene {
             void room.reloadModels(this.modelSource).then(() => {
                 // Only the room still standing says what is in use: a room
                 // rebuilt meanwhile asked at the new tier already.
-                // The piece in hand's model is in use too.
-                if (!this.disposed && this.room === room) models.releaseUnused([...room.modelObjects(), ...this.cursor.ghostModelObjects()]);
+                // The piece in hand's model is in use too: the library clones in it, by their file.
+                const held: THREE.Object3D[] = [];
+                if (this.cursor.ghostKind === 'model') this.cursor.ghostObject?.traverse(node => {
+                    if (node.userData[MODEL_FILE] !== undefined) held.push(node);
+                });
+                if (!this.disposed && this.room === room) models.releaseUnused([...room.modelObjects(), ...held]);
             });
         }
     }

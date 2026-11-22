@@ -121,11 +121,11 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
 /**
  * What a spot stands as, its position left out: the editor's ghost moved
  * keeps its model (`Home3dGhostModel.key`), and anything that changes its
- * fit (its slot, size, heading, top, host or a bed's look) asks again.
+ * fit asks again: its slot (a bed's stage with it), its heading (its size
+ * and top follow from the slot and the heading), a host under it, a bed's tint.
  */
 export function home3dModelShapeKey(spot: Home3dModelSpot): string {
-    const flower = spot.flower ? `:${spot.flower.look.stage}:${spot.flower.look.tint}` : '';
-    return `${spot.modelId}:${spot.w}x${spot.d}:h${spot.heading}:${spot.maxH}:${spot.topH ?? ''}:${spot.on === undefined ? '' : 'on'}${flower}`;
+    return `${spot.modelId}:${spot.heading}:${spot.on !== undefined}:${spot.flower?.look.tint}`;
 }
 
 /** A flower bed's dressing (`Home3dModelSpot.flower`), or null for any other placement. */

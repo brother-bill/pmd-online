@@ -4,7 +4,6 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { contactShadowTexture } from '../../../../shared/lib/three/contact-shadows';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
-import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
 import type { PlacedItem } from '../../../../shared/lib/home-layout/placement';
 import type { Home3dImageArt } from './home-3d-art';
 import { home3dShell, type Home3dCells, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
@@ -263,14 +262,6 @@ export class Home3dCursor {
         return !this.ghost ? null : this.ghostCopies ? 'model' : 'picture';
     }
 
-    /** The library clones the ghost model stands as: what `PmdModelLibrary.releaseUnused` must keep. */
-    ghostModelObjects(): THREE.Object3D[] {
-        const out: THREE.Object3D[] = [];
-        if (this.ghostCopies) this.ghost?.traverse(node => {
-            if (node.userData[MODEL_FILE] !== undefined) out.push(node);
-        });
-        return out;
-    }
 
     /** The ghost's contact shadow, while it casts one — for a spec. */
     get ghostShadow(): THREE.Mesh | null {

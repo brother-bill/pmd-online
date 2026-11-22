@@ -1016,11 +1016,8 @@ export class Camp3dProps {
         const slot = yardModelSlot(yard, item, flower, defs, this.yardOrigin, this.field, piece.h);
         if (!slot) return null;
         const spot = slot.spot;
-        const key = JSON.stringify([
-            slot.id, slot.heading, slot.cells, slot.fitted ?? false,
-            spot ? [spot.w, spot.d, spot.maxH, spot.topH ?? null, spot.on !== undefined] : null,
-            flower ? [flower.stage, flower.tint] : null,
-        ]);
+        // Its slot (a bed's stage with it) and heading decide its size and top (`home3dModelShapeKey`).
+        const key = `${slot.id}:${slot.heading}:${spot?.on !== undefined}:${flower?.tint}`;
         const anchor = (at: { readonly x: number; readonly y: number; readonly z: number }) => new THREE.Vector3(at.x, at.y, at.z);
         const place = (standing: THREE.Object3D) => {
             // Where it stood off its slot when stood (a held top shrinks about its middle), kept as it moves.

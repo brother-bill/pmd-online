@@ -93,7 +93,6 @@ describe('the piece in hand in 3D is its model, never its 2D picture (owner play
         expect([material.transparent, material.opacity, material.depthWrite]).toEqual([false, 1, true]);
         expect(model.renderOrder).toBe(999);
         expect(model.castShadow).toBe(false);
-        expect(cursor.ghostModelObjects()).toEqual([model]);
         cursor.dispose();
     });
 
