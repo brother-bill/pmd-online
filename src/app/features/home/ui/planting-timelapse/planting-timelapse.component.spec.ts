@@ -92,14 +92,13 @@ describe('PlantingTimelapseComponent', () => {
     });
 
     it("glints with the plot's watered sheet, frame 0, when the particle manifest has it", () => {
-        // The plot's watered bed sparkles with `WATERING.sparkleParticle` (#1727).
-        sheet.mockReturnValue({ image: 'Screen_Sparkle_RSE.None.png', frames_per_row: 4, rows: 1 });
+        sheet.mockReturnValue({ image: 'Screen_Sparkle_RSE.None.png', frames_per_row: 21, rows: 1 });
         setReducedMotionOverride(true);
         const { el } = render();
         const glint = el.querySelector<HTMLElement>('.art.watered .glint')!;
         expect(sheet).toHaveBeenCalledWith('Screen_Sparkle_RSE');
         expect(glint.style.backgroundImage).toContain('particle/Screen_Sparkle_RSE.None.png');
-        expect(glint.style.backgroundSize).toBe('400% 100%');
+        expect(glint.style.backgroundSize).toBe('2100% 100%');
     });
 
     it('pauses on its Pause button (aria-pressed), and plays on again', () => {

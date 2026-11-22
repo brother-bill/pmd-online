@@ -96,7 +96,9 @@ booth." The house behind his square counter was drawn for Ampharos's guild.
   planting time-lapse read `WATERING.glintParticle`, which #1727 replaced
   with `sparkleParticle`. The time-lapse's own spec calls its glint "the
   plot's watered sheet", so it now cuts `WATERING.sparkleParticle` and its
-  spec expects `Screen_Sparkle_RSE` (4 frames).
+  spec expects `Screen_Sparkle_RSE` (4 frames). Main then fixed the same
+  break itself (#1732), and the fourth merge took main's two files as they
+  are, so this branch no longer changes the time-lapse.
 - After the merges: typecheck and lint green. The full unit suite: 1,599
   files passed, 2 failed (Trade Post, #1726's
   `market-counter.component.spec.ts` and the tab golden). Both depend on
