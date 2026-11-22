@@ -399,6 +399,101 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
 });
 
 
+/**
+ * The decorating HUD's two buttons (owner playtest 2026-11-21: "the done
+ * button should be bigger when decorating. The 2D view button should be
+ * moved/tinier"), at the four shapes the ticket names. With a piece in
+ * hand at the room's top-right cell, the piece toolbar is as near Done's
+ * corner as it gets: Done is the surface bar's large filled button, at
+ * least 48 px tall and never under the toolbar; "2D view" is a small icon
+ * in the docked editor's header row with ngx-ui's tooltip, away from Done.
+ * Then the real Done closes the editor. Its sizes in CSS are pinned by
+ * `home-3d-overlay.component.spec.ts` and `ui-scale.config.spec.ts`.
+ */
+const DECORATING_VIEWPORTS = [
+    { width: 2560, height: 1440 },
+    { width: 1280, height: 720 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+] as const;
+test('decorating in 3D: Done is the bar\'s large button, clear of the piece toolbar, and "2D view" a small icon with a tooltip away from it', async ({ game }, testInfo) => {
+    const { page } = game;
+    await game.skipWithoutAssets(['objects/Chair_Wood.None.png']);
+    await standInTheCabin(page);
+    await page.evaluate(() => (window as any).__pmdTestApi.addToBag('chair_wood', 1));
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.open())).toBe(true);
+    await page.getByRole('button', { name: '3D view', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Your home in 3D' });
+    await expect(dialog.getByRole('img', { name: /in three dimensions/ })).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);
+
+    // A piece in hand: the Bag shuts and the "Placing" bar stands over it.
+    await dialog.getByRole('button', { name: /^Wooden Chair,/ }).focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBe('chair_wood');
+    await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.cursor(7, 0));
+    const placing = dialog.getByRole('toolbar', { name: 'Placing Wooden Chair', exact: true });
+    const done = dialog.getByRole('button', { name: 'Done', exact: true });
+    const to2d = dialog.getByRole('button', { name: '2D view', exact: true });
+    await expect(done).toHaveCount(1);
+    await expect(to2d).toHaveCount(1);
+
+    for (const viewport of DECORATING_VIEWPORTS) {
+        const shape = `${viewport.width}x${viewport.height}`;
+        await page.setViewportSize(viewport);
+        await expect(placing, shape).toBeVisible();
+        await expect(done, shape).toBeInViewport({ ratio: 1 });
+        await expect(to2d, shape).toBeInViewport({ ratio: 1 });
+        // Settled: two equal reads of the bar's box, which a moving bar cannot give.
+        let last = '';
+        await expect.poll(async () => {
+            const box = JSON.stringify(await placing.boundingBox());
+            const same = box === last;
+            last = box;
+            return same;
+        }, { message: `the piece toolbar settles at ${shape}` }).toBe(true);
+        const [doneBox, to2dBox, barBox] = await Promise.all([done.boundingBox(), to2d.boundingBox(), placing.boundingBox()]);
+        const d = doneBox!, t = to2dBox!, b = barBox!;
+        // Done: the big one, the ticket's 48 px phone target, and filled.
+        expect(d.height, `Done's height at ${shape}`).toBeGreaterThanOrEqual(48 - 0.5);
+        expect(d.height, `Done is taller than "2D view" at ${shape}`).toBeGreaterThan(t.height);
+        expect(d.width * d.height, `Done is the bigger target at ${shape}`).toBeGreaterThan(2 * t.width * t.height);
+        await expect(done).toHaveAttribute('data-variant', 'primary');
+        await expect(to2d).toHaveAttribute('data-variant', 'secondary');
+        // Its keycap is the editor's own key, and it is a hint, not the name.
+        await expect(done).toHaveAttribute('aria-keyshortcuts', 'F');
+        await expect(done.locator('.glyph')).toHaveText('F');
+        // Never under the piece toolbar: the toolbar is clamped in the room,
+        // and Done is on the bar above it.
+        const overlaps = (p: typeof d, q: typeof d) =>
+            p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
+        expect(overlaps(d, b), `Done and the piece toolbar overlap at ${shape}`).toBe(false);
+        expect(b.y, `the piece toolbar stays below the bar at ${shape}`).toBeGreaterThanOrEqual(d.y + d.height - 0.5);
+        // "2D view": an icon (no words drawn), at least the 24 px target,
+        // and not beside Done.
+        await expect(to2d).toHaveText('');
+        await expect(to2d.locator('lib-icon[name="2d"] svg')).toBeVisible();
+        expect(Math.min(t.width, t.height), `"2D view"'s target at ${shape}`).toBeGreaterThanOrEqual(24 - 0.5);
+        const gap = Math.hypot((d.x + d.width / 2) - (t.x + t.width / 2), (d.y + d.height / 2) - (t.y + t.height / 2));
+        expect(gap, `"2D view" is away from Done at ${shape}`).toBeGreaterThan(Math.min(viewport.width, viewport.height) / 4);
+        await testInfo.attach(`decorating-${shape}`, { body: await page.screenshot(), contentType: 'image/png' });
+    }
+
+    // The tooltip: ngx-ui's, on hover, with the key in front of the words.
+    await page.setViewportSize(DECORATING_VIEWPORTS[0]);
+    await to2d.hover();
+    await expect(page.locator('.cdk-overlay-container lib-tooltip-content')).toHaveText('[J] 2D view');
+    // …at the HUD's magnified size, not the lib's flat 12 px (2560x1440 here).
+    expect(await page.locator('.cdk-overlay-container lib-tooltip-content').evaluate(el => parseFloat(getComputedStyle(el).fontSize)))
+        .toBeGreaterThanOrEqual(24);
+    await testInfo.attach('decorating-tooltip', { body: await page.screenshot(), contentType: 'image/png' });
+
+    // The real Done: the editor closes and the 3D surface goes with it.
+    await done.click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().open)).toBe(false);
+});
+
 test('walks with real arrow keys in 3D, collides with a placed table and crafts with E', async ({ game }) => {
     const { page } = game;
     await game.skipWithoutAssets();
@@ -523,7 +618,8 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
         expect(await distinctColours(page, shot)).toBeGreaterThan(32);
         await testInfo.attach(`${viewport.width}-camp-yard`, { body: shot, contentType: 'image/png' });
         await expect(dialog.getByRole('button', { name: '2D view', exact: true })).toBeInViewport();
-        await expect(palette.getByRole('button', { name: 'Done', exact: true })).toBeInViewport();
+        // Done is the surface's bar's, not the palette's (owner playtest 2026-11-21).
+        await expect(dialog.getByRole('button', { name: 'Done', exact: true })).toBeInViewport();
     }
 
     // ── By keyboard, landscape: take the pot from the docked palette with

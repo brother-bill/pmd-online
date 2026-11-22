@@ -78,8 +78,10 @@ const SURFACES: readonly Surface[] = [
     { name: 'home-editor', docCell: '`home-editor` palette', file: 'src/app/features/home/ui/home-editor/home-editor.component.ts', windows: true },
     // The Trade Post is a shell over five counters (2026-11-22), and each
     // counter that windows is its own surface: the source audit reads the
-    // file whose template holds the list. The Market's table and the Parcels
-    // desk are not windowed yet, so neither is listed.
+    // file whose template holds the list. The Market became the Kecleon
+    // shop's shelf of tiles the same day (an icon grid over its keyset page);
+    // the Parcels desk is not windowed yet, so it is not listed.
+    { name: 'market-counter', docCell: '`trade-post-dialog` › `market-counter`', file: 'src/app/features/town/ui/dialog/trade-post-dialog/market-counter/market-counter.component.ts', windows: true },
     { name: 'stall-counter', docCell: '`trade-post-dialog` › `stall-counter`', file: 'src/app/features/town/ui/dialog/trade-post-dialog/stall-counter/stall-counter.component.ts', windows: true },
     { name: 'vault-counter', docCell: '`trade-post-dialog` › `vault-counter`', file: 'src/app/features/town/ui/dialog/trade-post-dialog/vault-counter/vault-counter.component.ts', windows: true },
     { name: 'imports-counter', docCell: '`trade-post-dialog` › `imports-counter`', file: 'src/app/features/town/ui/dialog/trade-post-dialog/imports-counter/imports-counter.component.ts', windows: true },

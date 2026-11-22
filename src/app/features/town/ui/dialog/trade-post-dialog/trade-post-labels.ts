@@ -48,10 +48,20 @@ const PARCEL_STATUS_KEYS: Record<string, string> = {
  * would show everything and look like the filter had been ignored.
  */
 export function resolveItemId(text: string): string {
+    return matchItemId(text) ?? text.trim().toLowerCase();
+}
+
+/**
+ * The registered item a typed name or id names exactly, or null. What the
+ * Market's search asks first when the kind is Everything: a whole item name
+ * is an item filter, and anything else is taken for a species.
+ */
+export function matchItemId(text: string): string | null {
     const needle = text.trim().toLowerCase();
+    if (!needle) return null;
     if (ITEM_REGISTRY[needle]) return needle;
     const match = Object.values(ITEM_REGISTRY).find(item => item.name.toLowerCase() === needle);
-    return match?.id ?? needle;
+    return match?.id ?? null;
 }
 
 export function itemName(itemId: string): string {

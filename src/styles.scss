@@ -622,6 +622,22 @@ app-colosseum-placement {
     box-sizing: border-box;
 }
 
+// An ngx-ui tooltip on a HUD control (`libTooltipClass="pmd-hud-tooltip"`,
+// the decorating HUD's "2D view", owner playtest 2026-11-21). Its CDK pane
+// is screen space that nothing scales, so the lib's 0.75rem drew 12 CSS px
+// at every size, about a third of the row it labels on a 1440p monitor: one
+// font size magnified off --ui-magnification (the editor header row's 9px),
+// never under 12px, the box em off it, and the game font with its own line
+// box.
+.pmd-hud-tooltip lib-tooltip-content {
+    max-width: 20em;
+    padding: 0.3em 0.55em;
+    border-radius: 0.3em;
+    font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+    font-size: max(12px, calc(9px * var(--ui-magnification, 3)));
+    line-height: 1.25;
+}
+
 app-pmd-scroll-shell > [data-pmd-scroll-region] {
     grid-column: 1;
     grid-row: 1;

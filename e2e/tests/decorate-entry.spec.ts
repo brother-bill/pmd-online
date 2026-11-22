@@ -176,7 +176,9 @@ test('Decorate is reachable after every way through the base: yard, door, J, F, 
     // ── Done (owner playtest 2026-11-21: "when i leave the 3d editor when
     // outside, it puts me back in my house even though i was never in
     // there decorating"): back on the camp, on the spot, facing as before.
-    await page.locator('app-home-editor').getByRole('button', { name: 'Done' }).click();
+    // In 3D, Done is the surface bar's large button, not the docked editor's
+    // (owner playtest 2026-11-21); in 2D it is the editor's own.
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
     await waitInYard(page);
     expect(await standing(page), 'Done puts the player back where they pressed Decorate').toEqual(stood);
     expect((await editorState(page)).open).toBe(false);

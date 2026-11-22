@@ -272,6 +272,16 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
      * external-mode consumer pages its data by. Never the fallback.
      */
     readonly windowFit = output<number>();
+    /**
+     * A page turn was asked for past the first or the last window
+     * (PgUp/PgDn or the triggers through `PageOwnerService`, or a direct
+     * `pageBy`), in the direction it was asked for. Internal mode only: the
+     * grid has no window there to turn to, and a consumer whose list is one
+     * page of something larger (the Trade Post Market's keyset pages) turns
+     * THAT page instead, so the press is never dead. An arrow pushed past
+     * the end still goes to the dialog's walk, never here.
+     */
+    readonly pageEdge = output<1 | -1>();
 
     private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly documentRef = inject(DOCUMENT);
@@ -548,7 +558,10 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
         }
         const size = this.windowSize();
         const page = clampPage(this.pageIndex() + delta, this.total(), size);
-        if (page === this.pageIndex()) return;
+        if (page === this.pageIndex()) {
+            this.pageEdge.emit(delta);
+            return;
+        }
         // Down enters the next page at its FIRST row and Up backs into the
         // previous page at its LAST, so the cursor keeps travelling the way
         // the player pushed it — the one thing a page turn must not lose.

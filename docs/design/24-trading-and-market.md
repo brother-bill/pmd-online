@@ -742,6 +742,11 @@ than a toast.
 - Listings render as a `role="list"` of `role="listitem"` rows, not a
   `<table>` — sortable *controls* live in a toolbar with `aria-pressed` and
   a live-region announcement of the new order (1.3.1, 4.1.3).
+  *Shipped 2026-11-22 as the Kecleon shop's shelf*: the listings are an icon
+  grid (`role="grid"`, doc 29 §6c) of item tiles over the keyset page, with
+  a detail pane beside it, rather than a list of rows; kind and sort are
+  `libGameBtn` toggles with `aria-pressed` in one `libRovingToolbar`, and a
+  new order is said in the Post's live region.
 - Every row's state (active / sold / expired / frozen) is text, not color;
   the sold state also keeps the row's Buy button present but disabled with
   a reason (1.4.1, 3.3.1).

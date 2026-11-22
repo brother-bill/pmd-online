@@ -89,10 +89,10 @@ export class TradePostStore {
     readonly notice = signal('');
     readonly source = signal<MarketSource>('server');
     /**
-     * The frame's `[scroll]`. Each counter sets it when it opens: the three
-     * that window their rows say `'none'`, the Market's table and the Parcels
-     * desk keep the body scroll. `'body'` until one does, which is the Market,
-     * the tab the Post opens on.
+     * The frame's `[scroll]`. Each counter sets it when it opens: the four
+     * that window their rows (the Market's shelf among them) say `'none'`,
+     * and the Parcels desk keeps the body scroll. `'body'` until one does;
+     * the Market, the tab the Post opens on, sets `'none'` as it opens.
      */
     readonly scroll = signal<CounterScroll>('body');
     /**
