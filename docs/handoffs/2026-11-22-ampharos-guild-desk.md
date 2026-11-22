@@ -72,6 +72,14 @@ committed fixture from before this change, so the new
 differs from the live one only on those two numbers. FNV-1a 32: live
 `1fc7eb50`, new `c6f4f99f`.
 
+Re-checked after merging #1750 (Sudowoodo's stall left the square for the
+player's base): the list above is unchanged. #1750 asks for no edit to the
+live file. Its stall (`stations.wareshop`, `stall-back`, `stall-counter` and
+the collider [832,440,48,32]) stays in the contract and is dropped as the
+contract is read (`SQUARE_V5_RETIRED` in `square-v5-contract.ts`). The live
+file fetched again after the merge still differs from the committed fixture
+only on `stations.guild`.
+
 **Then re-run the atlas**, or the square ignores it. The atlas index records
 the contract's fingerprint (live `meta.contract` is `1fc7eb50`), and an atlas
 cut from another contract is not used. The square then loads its ~272 sheets
@@ -123,6 +131,22 @@ contract values, stations, `swappable` and the presence anchor both ways),
 `team-alakazam-cutscene.spec.ts` (the pointer, the compass sectors, a square
 with no desk), `guild-grounds-studio.spec.ts` (the counter's one keeper is
 the guild), `story-script-reader.component.spec.ts`.
+
+## Merged with main after #1750 (Sudowoodo leaves the square)
+
+#1750 and this branch both edited the square's station tables. The merge
+keeps both changes: there is no `wareshop` station in the square (and no
+stall object, box, lantern or prompt where it stood), and the guild is at
+(760,479) behind `counter-lampkeepers`. Resolved by hand:
+
+| File | Resolution |
+|---|---|
+| `square-stations.ts` | This branch's `SQUARE_GUILD_DOORSTEP` / `SQUARE_GUILD_CROSSROADS`, under main's "The counters in the square." heading (no count) |
+| `square-lighting.ts` | `OPEN_AIR_SQUARE_STATIONS` is `gate`, `board`, `plot`: no `wareshop` (main) and no `guild` (this branch) |
+| `hub-station-reach.spec.ts` | `acrossACounter` and the inside-the-obstacle-layer list have `guild` and no `wareshop` |
+| `square-v5-reach.spec.ts` | Both tests kept (Ampharos behind his counter; open ground where the stall stood), and `COUNTERS` has `counter-lampkeepers` serving `guild` and no `stall-counter` |
+
+`square-v4-layout.ts`'s comment no longer counts a hedge keeper.
 
 ## Behavior (decided)
 
