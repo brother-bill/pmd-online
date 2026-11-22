@@ -117,7 +117,7 @@ describe('The home in 3D — full view', () => {
         localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
     });
 
-    it('is a modal dialog named for the home, its bar the title alone — not a CDK pane', async () => {
+    it('is a modal dialog named for the home, its bar the title and Done — not a CDK pane', async () => {
         const { el } = await render();
         const root = el.querySelector<HTMLElement>('.home3d .full-view')!;
         expect(root.getAttribute('role')).toBe('dialog');
@@ -131,8 +131,10 @@ describe('The home in 3D — full view', () => {
         expect(intro.textContent?.trim()).toBe(enText('story.home.view3d.intro'));
         expect(intro.hidden).toBe(true);
         // No "2D view" on the bar (owner 2026-11-20: it was there AND in the
-        // editor); the quick-actions row holds the one toggle.
-        expect(el.querySelectorAll('.bar button')).toHaveLength(0);
+        // editor): its one button is Done (owner playtest 2026-11-21).
+        const buttons = el.querySelectorAll<HTMLButtonElement>('.bar button');
+        expect(buttons).toHaveLength(1);
+        expect(buttons[0].classList).toContain('done');
         expect(el.querySelector('app-pmd-dialog-frame')).toBeNull();
         expect(document.activeElement).toBe(root);
     });
@@ -311,24 +313,56 @@ describe('The home in 3D — full view', () => {
         expect(dialogs.claims).toHaveLength(0);
     });
 
-    it('has ONE 2D/3D toggle, the walk views\' own switch, in a named quick-actions row over the room (owner 2026-11-20)', async () => {
+    it('draws Done as the bar\'s large filled button, named by its words, its key in front of them, outside the room the piece toolbar is clamped in (owner playtest 2026-11-21)', async () => {
         const { el } = await render();
-        // Every control that switches the view: the shared toggle, the
-        // editor's own button and the old bar button.
-        const toggles = el.querySelectorAll('app-view-3d-toggle button, .view-3d, .to-2d');
-        expect(toggles).toHaveLength(1);
-        const row = el.querySelector<HTMLElement>('.room > .quick-actions')!;
-        expect(row.getAttribute('role')).toBe('group');
-        expect(row.getAttribute('aria-label')).toBe(enText('story.common.hudDock.label'));
-        const button = row.querySelector<HTMLButtonElement>('app-view-3d-toggle button')!;
-        expect(button).toBe(toggles[0]);
-        expect(button.type).toBe('button');
-        expect(button.hasAttribute('libgamebtn') || button.classList.contains('lib-game-btn')).toBe(true);
-        // Named by its words; the key it says in front of them is the toggle's own.
-        expect(button.getAttribute('aria-label')).toBe(enText('story.home.view3d.to-2d'));
-        const viewKey = TestBed.inject(InputBindingsService).keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
-        expect(button.getAttribute('aria-keyshortcuts')).toBe(viewKey.toUpperCase());
-        expect(button.textContent).toContain(enText('story.home.view3d.to-2d'));
+        const done = el.querySelector<HTMLButtonElement>('.bar > button.done')!;
+        expect(done).not.toBeNull();
+        expect(done.type).toBe('button');
+        expect(done.classList.contains('lib-game-btn') || done.hasAttribute('libgamebtn')).toBe(true);
+        // The filled call to action: the lib's primary, never the everyday secondary.
+        expect(done.getAttribute('data-variant')).toBe('primary');
+        expect(done.disabled).toBe(false);
+        // Named "Done": the keycap is aria-hidden, the art has an empty alt.
+        const bindings = TestBed.inject(InputBindingsService);
+        const editorKey = bindings.keysFor(INPUT_ACTIONS.HOME_EDITOR)[0].toUpperCase();
+        expect(done.querySelector('.glyph')?.getAttribute('aria-hidden')).toBe('true');
+        expect(done.querySelector('.glyph')?.textContent?.trim()).toBe(editorKey);
+        expect(done.querySelector('img')?.getAttribute('alt')).toBe('');
+        const words = [...done.childNodes]
+            .filter(node => node.nodeType === Node.TEXT_NODE)
+            .map(node => node.textContent ?? '').join('').trim();
+        expect(words).toBe(enText('story.home.editor.action.done'));
+        expect(done.getAttribute('aria-keyshortcuts')).toBe(editorKey);
+        // Not in the room: the piece toolbar's box is the room's.
+        expect(done.closest('.room')).toBeNull();
+        // No other view control on the surface itself: the docked editor's
+        // small "2D view" is the one toggle (home-editor.component.spec.ts).
+        expect(el.querySelectorAll('.quick-actions, app-view-3d-toggle')).toHaveLength(0);
+    });
+
+    it('sizes Done at least 48 real px tall, the title\'s size on screen through the zoom (owner playtest 2026-11-21)', () => {
+        const source = readFileSync(join(process.cwd(), 'src/app/features/home/ui/home-3d/home-3d-overlay.component.ts'), 'utf-8');
+        const rule = /\n {12}\.done \{([^}]*)\}/.exec(source)?.[1] ?? '';
+        expect(rule, 'the .done rule').not.toBe('');
+        expect(rule).toMatch(/min-height: calc\(48px \* var\(--ui-dialog-zoom-inv, 0\.3333\)\);/);
+        expect(rule).toMatch(/--lib-game-btn-min-height: calc\(48px \* var\(--ui-dialog-zoom-inv, 0\.3333\)\);/);
+        expect(rule).toMatch(/font-size: calc\(max\(var\(--pmd-hud-text-floor, 12px\), calc\(14px \* var\(--ui-magnification, 3\)\)\) \* var\(--ui-dialog-zoom-inv, 0\.3333\)\);/);
+        expect(rule).toMatch(/--lib-game-btn-line-height: 1\.25;/);
+    });
+
+    it('Done closes the editor, and is held while it saves', async () => {
+        const saving = signal(true);
+        const { fixture, el } = await render(undefined, () => {
+            Object.assign(TestBed.inject(HomeEditorStore), { saving: saving.asReadonly() });
+        });
+        const close = vi.spyOn(TestBed.inject(HomeEditorStore), 'close');
+        const done = el.querySelector<HTMLButtonElement>('.bar > button.done')!;
+        expect(done.disabled).toBe(true);
+        saving.set(false);
+        fixture.detectChanges();
+        expect(done.disabled).toBe(false);
+        done.click();
+        expect(close).toHaveBeenCalledOnce();
     });
 
     it('draws the piece toolbar over the room, clamped in the room less the docked palette, and hands the room focus back as it goes (#4474)', async () => {
@@ -377,13 +411,14 @@ describe('The home in 3D — full view', () => {
         expect(source).toContain(`.room.bag-open > app-home-piece-toolbar {\n                    bottom: max(${dock![1]}, ${dock![2]});`);
     });
 
-    it('"2D view" goes back to 2D through its own host, and remembers 2D', async () => {
+    it('"2D view" (its key here; its button is the docked editor\'s) goes back to 2D through its own host, and remembers 2D', async () => {
         const { el, home3d } = await render();
         const show2d = vi.spyOn(home3d, 'show2d');
         const pondClose = vi.spyOn(TestBed.inject(PondOverlayService), 'close');
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('3d');
 
-        el.querySelector<HTMLButtonElement>('.quick-actions app-view-3d-toggle button')!.click();
+        const viewKey = TestBed.inject(InputBindingsService).keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
+        el.querySelector('.full-view')!.dispatchEvent(new KeyboardEvent('keydown', { key: viewKey, bubbles: true, cancelable: true }));
         expect(show2d).toHaveBeenCalledTimes(1);
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
         expect(home3d.isOpen()).toBe(false);
