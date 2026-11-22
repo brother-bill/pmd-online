@@ -311,6 +311,11 @@ dungeon scene, which already tracked it privately for the round auto-pass.
 
 **Touch.** Portrait docks the bar below the canvas, over the control deck.
 Landscape docks it across the top, clear of the bottom corner controls.
+Where a scene fills the screen above the deck (the café and the town's three
+maps on a phone held upright, `PORTRAIT_FILL_SCENES`), the deck keeps only a
+band for the chat's 44px icon, so the chat rests as that icon there and opens
+over the deck. The footer's field never goes under 120px: Quick Chat folds to
+its icon first (polish pass 2026-11-22).
 The input remains native so the platform keyboard can open.
 
 **Announcements.** The labeled, keyboard-focusable transcript uses
