@@ -671,9 +671,15 @@ export const CAMP_3D = {
     /**
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
-     * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 179,188 B
-     * (2026-11-22: Sudowoodo's stand, the operator's model on its point and
+     * chain is its own lazy chunk, and so are the yard editor's layer
+     * (`camp-3d-editor.ts`, `Camp3dScene.loadEditor`) and the model loaders
+     * (GLTF and Draco, `PmdModelLibrary`'s dynamic imports). Measured
+     * 174,082 B (2026-11-22: the yard editor's layer, the room's cursor,
+     * picker and see-through, left the chunk for one of its own, which the
+     * camp asks for after its first drawn frame or at the editor's first
+     * call; 5,118 B under the 175 KB ceiling, held for the denser grass,
+     * #4614, and 2 B over the 170 KB step, so a shrink of 3 B or more
+     * re-records this at 170 KB); 179,188 B (2026-11-22: Sudowoodo's stand, the operator's model on its point and
      * the prompt's outline on it; paid for by sharing the props' and the
      * yard editor's one `inScene`, one builder for the signposts' cards and
      * blobs, the pickups' cards through the same, each slot sign's walk
