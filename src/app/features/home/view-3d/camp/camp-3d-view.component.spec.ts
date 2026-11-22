@@ -219,6 +219,37 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(shade.style.opacity).toBe('0');
         });
 
+        it("lands the road home's fade on black as the plot is left, though no frame it drew carried the last step (camp-3d-default e2e, 2026-11-22)", async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const shade = rig.el.querySelector<HTMLElement>('.screen-shade')!;
+            // The frame order Phaser gives the road: the view draws the fade
+            // up to its second-to-last step; the next step sets alpha 1 and
+            // emits FADE_OUT_COMPLETE, whose handler leaves the plot before
+            // the view draws again. Its next frame is null, and the cover
+            // the plot was left under is the camera's 1.
+            rig.frame.set(campFrame({ shade: { alpha: 0.97, color: 'rgb(0, 0, 0)' } }));
+            rig.draw();
+            expect(shade.style.opacity).toBe('0.97');
+            rig.frame.set(null);
+            rig.parting.set({ shade: { alpha: 1, color: 'rgb(0, 0, 0)' } });
+            rig.draw();
+            expect(shade.style.opacity).toBe('1');
+            rig.draw();
+            expect(shade.style.opacity).toBe('1');
+        });
+
+        it('with no frame and no cover to leave under, holds the shade where the last frame put it', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const shade = rig.el.querySelector<HTMLElement>('.screen-shade')!;
+            rig.frame.set(campFrame({ shade: { alpha: 0.4, color: 'rgb(0, 0, 0)' } }));
+            rig.draw();
+            rig.frame.set(null);
+            rig.draw();
+            expect(shade.style.opacity).toBe('0.4');
+        });
+
         it('words each standing slot sign over its top, and follows the 2D road as a slot sells (doc 76 P4)', async () => {
             const lotSigns = [
                 { slot: 0, x: 60, y: 200, label: 'For sale: plot 1' },

@@ -20,7 +20,9 @@ import { houseFault, roomWallFault, type ActorReach } from '../helpers/wall-clea
  * (`plot-prop-colliders.spec.ts`), the upright depth against walls for the
  * smallest, a medium and the largest sprite at every azimuth stop
  * (`pmd-billboard.spec.ts`), the side-wall clamp for each size
- * (`home-3d-actors.spec.ts`).
+ * (`home-3d-actors.spec.ts`), and every room of every house tier with the
+ * roster's narrowest and widest real frames at the room's whole zoom range
+ * (`home-3d-wall-clearance.spec.ts`).
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -81,9 +83,24 @@ test('in the room, the walker on the back wall and either side wall stays wholly
     const { page } = game;
     await game.skipWithoutAssets();
     await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.clear());
+    // The house is entered from the PLOT, at a tier with a room, as home-3d
+    // enters it: `openPlotHouse` asks the live scene to step through its door,
+    // so from the square (where the reset leaves every test) it is false
+    // forever, and at tier 0 the door opens onto the tent, which has no room.
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        await api.setHomeTier(1);
+        await api.openPlot();
+    });
+    await page.waitForFunction(
+        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && !!(window as any).__pmdTestApi.playerPos(),
+        undefined,
+        { timeout: 60_000 },
+    );
     await expect(async () => {
         expect(await page.evaluate(() => (window as any).__pmdTestApi.openPlotHouse())).toBe(true);
     }).toPass({ timeout: 60_000 });
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('HomeRoomScene');
     await page.waitForFunction(() => ((window as any).__pmdTestApi.home3d?.state()?.frames ?? 0) > 1, undefined, { timeout: 60_000 });
     await waitForPlayerControl(page);
     for (const keys of [['ArrowUp'], ['ArrowUp', 'ArrowLeft'], ['ArrowUp', 'ArrowRight']]) {

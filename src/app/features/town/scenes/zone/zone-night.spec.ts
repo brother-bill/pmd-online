@@ -13,17 +13,10 @@ import type { ZoneNightOptions } from './zone-night';
 import type { ZoneLampReport, ZoneLamps } from './zone-lamps';
 import type { LightSource } from '../../../../shared/lib/lighting/light-map';
 
-/** Earcut stand-in: records each call and fans the outline into triangles (holes are the map's maths, not this). */
-const earcut = vi.fn((data: number[], holes: number[] = []) => {
-    const outline = (holes[0] ?? data.length / 2);
-    const indices: number[] = [];
-    for (let i = 1; i + 1 < outline; i++) indices.push(0, i, i + 1);
-    return indices;
-});
-
-vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock({
-    Geom: { Polygon: { Earcut: (data: number[], holes?: number[]) => earcut(data, holes) } },
-}));
+// The startup mock's own Earcut (a real one, `PHASER_GEOM`), never a local
+// extension: the lighting chunk may already hold the startup mock when this
+// file runs, so a spy added here is not what `LightMapLayer` calls.
+vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 
 const NOON = 12 * 60;
 const MIDNIGHT = 23 * 60;
@@ -165,8 +158,19 @@ describe('ZoneNight', () => {
         expect(last).toBeGreaterThan(order.lastIndexOf('stamp'));
         expect(order[last + 1]).toBe('render');
         expect(rts.at(-1)!.draw).toHaveBeenCalledWith(graphics.at(-1));
-        // The caldera was cut around its hole: four outline vertices, the hole from index 4.
-        expect(earcut).toHaveBeenCalledWith(expect.any(Array), [4]);
+        // The caldera was cut around its hole: the triangles drawn cover the
+        // caldera less its island (60² − 20²) and the runnel (70 × 10), and
+        // none of them lies on the island.
+        const lava = graphics.at(-1)!;
+        expect(lava.fillPoints).not.toHaveBeenCalled();
+        const triangles = lava.fillTriangle.mock.calls as unknown as number[][];
+        const area = ([x1, y1, x2, y2, x3, y3]: number[]) => Math.abs((x2 - x1) * (y3 - y1) - (x3 - x1) * (y2 - y1)) / 2;
+        expect(triangles.reduce((sum, t) => sum + area(t), 0)).toBeCloseTo(60 * 60 - 20 * 20 + 70 * 10);
+        const onIsland = ([x1, y1, x2, y2, x3, y3]: number[]) => {
+            const [cx, cy] = [(x1 + x2 + x3) / 3, (y1 + y2 + y3) / 3];
+            return cx > 60 && cx < 80 && cy > 60 && cy < 80;
+        };
+        expect(triangles.filter(onIsland)).toEqual([]);
     });
 
     it('lights each lava region from its own size, and a pool on its pulse', () => {
@@ -275,9 +279,8 @@ describe('ZoneNight lamps (its ZoneLamps in the map)', () => {
 
     /**
      * A stand-in for `ZoneLamps` (the real one is `zone-lamps.spec.ts`'s and
-     * the scene wiring's): a type-only import keeps this file's chunk, and so
-     * the earcut spy `LightMapLayer` binds, as it was. It answers one lamp's
-     * head and pool at the dusk it was last stepped with.
+     * the scene wiring's), so this file loads no lamp code. It answers one
+     * lamp's head and pool at the dusk it was last stepped with.
      */
     function standIn(issues: string[] = []) {
         let dusk = 0;
