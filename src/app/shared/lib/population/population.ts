@@ -14,7 +14,7 @@ import { BALANCE } from '../../config/balance.config';
  *   api-time could not count them.
  *
  * `inTown` (seats held in Zosma) is not read: the Zosma row, where these
- * counts are shown, already says "Zosma 23/50".
+ * counts are shown, already says "23 online · of 50" for the world itself.
  */
 export interface Population {
     rescueTeams: number;

@@ -15,7 +15,7 @@ import type { WorldSessionState } from '../../../../multiplayer/services/party-s
 export type ZosmaRowView =
     /** No world configured (`environment.worldUrl` is ''), or the beta gate is shut for this player. */
     | { kind: 'hidden' }
-    /** Not in a world: "Zosma 23/50" and Join. `population` is null until the directory answers. */
+    /** Not in a world: "23 online · of 50" and Join. `population` is null until the directory answers. */
     | { kind: 'join'; worldId: string | null; name: string; population: number | null; capacity: number }
     | { kind: 'connecting'; name: string }
     /** In: the live count is the roster's, not the directory's. */
@@ -108,6 +108,17 @@ export function zosmaRowView(input: ZosmaRowInput): ZosmaRowView {
     const pick = autoWorld(directory);
     if (pick === null) return { kind: 'full', name: nameOf(null), next: null };
     return { kind: 'join', worldId: pick.id, name: pick.name, population: pick.population, capacity: pick.capacity };
+}
+
+/**
+ * How a world's head count is colored: muted when nobody is there, the
+ * accent while there is room, and "Full" at the cap.
+ */
+export type WorldCountTone = 'empty' | 'open' | 'full';
+
+export function worldCountTone(population: number, capacity: number): WorldCountTone {
+    if (population >= capacity) return 'full';
+    return population <= 0 ? 'empty' : 'open';
 }
 
 /**
