@@ -243,12 +243,8 @@ export interface Camp3dViewRig {
     readonly reported: ReturnType<typeof vi.fn>;
     /** `Camp3dWalkService.holdFirstFrame`: what the view's first frame was held on. */
     readonly holdFirstFrame: ReturnType<typeof vi.fn>;
-    /** `Camp3dWalkService.reportCameraYaw`: the camera azimuth the view hands the walker. */
-    readonly reportCameraYaw: ReturnType<typeof vi.fn>;
-    /** `Camp3dWalkService.reportFraming`: the camera's stop and distance after each frame, null on the way out. */
-    readonly reportFraming: ReturnType<typeof vi.fn>;
-    /** `Camp3dWalkService.takeResumeFraming`: the framing the walk view mounts on (`resumeFraming` in the options). */
-    readonly takeResumeFraming: ReturnType<typeof vi.fn>;
+    /** `Camp3dWalkService.reportCamera`: the camera the view hands the walker after each frame, null on its way out. */
+    readonly reportCamera: ReturnType<typeof vi.fn>;
     /** `Camp3dWalkService.tap`: a tap or click on the canvas, handed to the plot (doc 77 §6, W2). */
     readonly tap: ReturnType<typeof vi.fn>;
     /** `Camp3dWalkService.face`: the held right button's ground point, handed to the plot. */
@@ -297,8 +293,6 @@ export interface Camp3dViewOptions {
     readonly touch?: boolean;
     /** Editor mode's source (doc 77 §2.2); absent, the walk. */
     readonly editorSource?: PlotSceneSource;
-    /** The framing the walk service hands the view to mount on (the camp after the yard's Decorate); absent, none. */
-    readonly resumeFraming?: { readonly stop: number; readonly dist: number };
 }
 
 /** Configure TestBed and create the view (not yet rendered: call `settle`). */
@@ -308,17 +302,10 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     const attach = vi.fn(() => detach);
     const reported = vi.fn();
     const holdFirstFrame = vi.fn();
-    // The service echoes the last reported azimuth as its `inputYaw` while the view is open.
+    // The service echoes the last reported camera's azimuth as its `inputYaw` while the view is open.
     let cameraYaw = 0;
-    const reportCameraYaw = vi.fn((az: number) => { cameraYaw = az; });
+    const reportCamera = vi.fn((camera: { azimuth: number } | null) => { cameraYaw = camera?.azimuth ?? 0; });
     const inputYaw = () => cameraYaw;
-    const reportFraming = vi.fn();
-    let resume = options.resumeFraming ?? null;
-    const takeResumeFraming = vi.fn(() => {
-        const taken = resume;
-        resume = null;
-        return taken;
-    });
     const tap = vi.fn();
     const face = vi.fn();
     const ownStep = vi.fn();
@@ -361,7 +348,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: HomeEditorStore, useValue: editor },
             { provide: HomePieceToolbarService, useValue: toolbar },
             { provide: Home3dOverlayService, useValue: { sceneLot } },
-            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame, reportCameraYaw, reportFraming, takeResumeFraming, inputYaw, tap, face } },
+            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame, reportCamera, inputYaw, tap, face } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
@@ -395,9 +382,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         lost,
         detach,
         holdFirstFrame,
-        reportCameraYaw,
-        reportFraming,
-        takeResumeFraming,
+        reportCamera,
         tap,
         face,
         attach,

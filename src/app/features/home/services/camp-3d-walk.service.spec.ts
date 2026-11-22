@@ -12,6 +12,9 @@ import { Home3dOverlayService } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from './home-renderer-preference.service';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
+import { StageSetCamera } from '../../../shared/lib/three/stage-set-camera';
+import { STAGE_SET_CAMERA } from '../../../shared/config/stage-set-camera.config';
+import type { WalkCamera } from './camp-3d-walk.service';
 
 function facts(terrainId: TerrainId = 'forest'): PlotFacts {
     return {
@@ -22,6 +25,19 @@ function facts(terrainId: TerrainId = 'forest'): PlotFacts {
         house: null,
         sign: { x: 300, y: 200 },
     };
+}
+
+/** A view's camera as far as the walker's turn reads it: its azimuth. */
+function yawCamera(azimuth: number): WalkCamera {
+    return { ...new StageSetCamera({ reducedMotion: true }), azimuth } as unknown as WalkCamera;
+}
+
+/** A real camera on the shared numbers, at `stop` and `dist` (absent: its start). */
+function stageCamera(stop?: number, dist?: number): StageSetCamera {
+    const camera = new StageSetCamera({ reducedMotion: false, ...(dist !== undefined ? { startDistance: dist } : {}) });
+    while (stop !== undefined && camera.stop !== stop) camera.turn(stop > camera.stop ? 1 : -1);
+    camera.step(1, null);
+    return camera;
 }
 
 function source(terrainId: TerrainId = 'forest', frame: PlotFrame | null = null): PlotSceneSource {
@@ -464,19 +480,21 @@ describe('Camp3dWalkService (ticket #3303)', () => {
     it("hands the walker the open view's camera azimuth, and 0 whenever the view is down (doc 77 §6, W1)", () => {
         const { walk, preference, flush } = setup();
         // Nothing attached, nothing open: grid-aligned, whatever was reported.
-        walk.reportCameraYaw(0.4);
+        walk.reportCamera(yawCamera(0.4));
         expect(walk.inputYaw()).toBe(0);
         walk.attachSource(source());
         flush();
         expect(walk.isOpen()).toBe(true);
-        walk.reportCameraYaw(0.4);
+        walk.reportCamera(yawCamera(0.4));
         expect(walk.inputYaw()).toBe(0.4);
-        walk.reportCameraYaw(-0.4);
+        walk.reportCamera(yawCamera(-0.4));
         expect(walk.inputYaw()).toBe(-0.4);
-        // A broken report is no turn.
-        walk.reportCameraYaw(Number.NaN);
+        // A broken report is no turn, and so is none.
+        walk.reportCamera(yawCamera(Number.NaN));
         expect(walk.inputYaw()).toBe(0);
-        walk.reportCameraYaw(0.4);
+        walk.reportCamera(null);
+        expect(walk.inputYaw()).toBe(0);
+        walk.reportCamera(yawCamera(0.4));
         // The 2D camp: the view goes, and so does the turn.
         preference.setRenderer('2d');
         flush();
@@ -484,27 +502,45 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.inputYaw()).toBe(0);
     });
 
-    it('reports the open view\'s framing, and hands a resumed one to the next view once, dropped with the plot (owner 2026-11-21)', async () => {
+    it("keeps the open view's framing, and puts the next view's camera on a kept one at once, once; dropped with the plot (owner 2026-11-21)", async () => {
         const { walk, preference, flush } = setup();
-        walk.reportFraming({ stop: 2, dist: 9 });
+        const first = stageCamera(1, 9);
+        walk.reportCamera(first);
+        // Not drawn in 3D: nothing to keep.
         expect(walk.framing()).toBeNull();
         walk.attachSource(source());
         flush();
-        walk.reportFraming({ stop: 2, dist: 9 });
-        expect(walk.framing()).toEqual({ stop: 2, dist: 9 });
-        walk.reportFraming({ stop: Number.NaN, dist: 9 });
-        expect(walk.framing()).toBeNull();
-        walk.reportFraming({ stop: 1, dist: 7 });
-        preference.setRenderer('2d');
-        flush();
+        expect(walk.framing()).toEqual({ stop: 1, dist: 9 });
+        first.turn(1);
+        first.zoomTo(7);
+        expect(walk.framing()).toEqual({ stop: 2, dist: 7 });
+        walk.reportCamera(null);
         expect(walk.framing()).toBeNull();
 
-        walk.resumeFraming({ stop: 1, dist: 7 });
-        expect(walk.takeResumeFraming()).toEqual({ stop: 1, dist: 7 });
-        expect(walk.takeResumeFraming()).toBeNull();
-        walk.resumeFraming({ stop: 1, dist: 7 });
+        // The next view's first report takes the kept framing, snapped: no turn left to ease.
+        const kept = { stop: 2, dist: 7 };
+        walk.resumeFraming(kept);
+        const back = stageCamera();
+        walk.reportCamera(back);
+        expect(back.stop).toBe(2);
+        expect(back.goal.dist).toBe(7);
+        expect(back.azimuth).toBe(STAGE_SET_CAMERA.stops[2]);
+        expect(back.isTurning).toBe(false);
+        // Its later reports, and a later view, are left alone.
+        back.turn(-1);
+        walk.reportCamera(back);
+        expect(back.stop).toBe(1);
+        const later = stageCamera();
+        walk.reportCamera(later);
+        expect(later.stop).toBe(STAGE_SET_CAMERA.stops.indexOf(STAGE_SET_CAMERA.startAzimuth));
+
+        walk.resumeFraming(kept);
+        preference.setRenderer('2d');
+        flush();
         await walk.leavePlot();
-        expect(walk.takeResumeFraming()).toBeNull();
+        const after = stageCamera();
+        walk.reportCamera(after);
+        expect(after.stop).toBe(STAGE_SET_CAMERA.stops.indexOf(STAGE_SET_CAMERA.startAzimuth));
     });
 
     it('serves the facts and the frame the scene registered', () => {

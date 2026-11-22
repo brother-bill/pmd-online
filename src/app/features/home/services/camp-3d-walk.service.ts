@@ -11,6 +11,8 @@ import { Home3dOverlayService } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
 import type { PlotFacts, PlotFrame, PlotPoint, PlotSceneSource, PlotTap } from './plot-scene-source';
 import type { CampCameraFraming } from '../lib/decorate-return';
+import type { StageSetCamera } from '../../../shared/lib/three/stage-set-camera';
+import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 
 /**
  * The camp's frame vocabulary lives in `plot-scene-source.ts`, a types-only
@@ -64,6 +66,7 @@ export class Camp3dWalkService extends FullViewHost {
     private readonly preference = inject(CampRendererPreferenceService);
     private readonly device = inject(HOME_3D_DEVICE);
     private readonly pilot = inject(CAMP_3D_PILOT_TERRAINS);
+    private readonly ui = inject(UiSettingsService);
     private readonly source = signal<PlotSceneSource | null>(null);
     /** The device's answer, asked once per attach (the check makes a trial WebGL context). */
     private readonly capable = signal(false);
@@ -75,10 +78,8 @@ export class Camp3dWalkService extends FullViewHost {
     /** A view that never reports itself ready in time is a failure too. */
     private readonly deadline = new View3dMountDeadline(
         inject(VIEW_3D_MOUNT_DEADLINE_MS), () => this.fail('timeout'), inject(VIEW_3D_DEADLINE_TIMER));
-    /** The open view's camera azimuth, radians, as it last drew (`reportCameraYaw`). */
-    private cameraYaw = 0;
-    /** The open view's camera framing as it last drew (`reportFraming`); null with none open. */
-    private framingNow: CampCameraFraming | null = null;
+    /** The mounted walk view's camera, as it last drew (`reportCamera`); null with none. */
+    private camera: WalkCamera | null = null;
     /** The framing the next walk view mounts on (`resumeFraming`), once. */
     private resumeAt: CampCameraFraming | null = null;
     /** What the mounted view's first frame waits for before it counts as drawn (`holdFirstFrame`). */
@@ -256,31 +257,45 @@ export class Camp3dWalkService extends FullViewHost {
     }
 
     /**
-     * The mounted view, after each drawn frame: its camera's azimuth
-     * (`StageSetCamera.azimuth`, radians). It reports 0 on its way out.
+     * The mounted walk view, after each drawn frame: its camera
+     * (`StageSetCamera`), whose azimuth the walker's keys turn by
+     * (`inputYaw`) and whose framing the yard's Decorate keeps (`framing`).
+     * A view's first report is where a framing `resumeFraming` left takes
+     * effect, once. Null on its way out.
      */
-    reportCameraYaw(az: number): void {
-        this.cameraYaw = Number.isFinite(az) ? az : 0;
+    reportCamera(camera: WalkCamera | null): void {
+        if (camera && camera !== this.camera) {
+            const resume = this.takeResumeFraming();
+            if (resume) this.resumeOn(camera, resume);
+        }
+        this.camera = camera;
     }
 
     /**
-     * The mounted walk view, after each drawn frame: its camera's own
-     * framing (`StageSetCamera.stop` and its goal's distance). Null on its
-     * way out.
+     * Put `camera` on `framing` at once: its own turns and zoom, snapped as
+     * reduced motion snaps them, then its motion setting back. Under the
+     * arrival's curtain, so the first frame the player sees is already there.
      */
-    reportFraming(framing: CampCameraFraming | null): void {
-        this.framingNow = framing && Number.isFinite(framing.stop) && Number.isFinite(framing.dist) ? { ...framing } : null;
+    private resumeOn(camera: WalkCamera, framing: CampCameraFraming): void {
+        camera.setReducedMotion(true);
+        for (let turns = 0; camera.stop !== framing.stop && turns < 16; turns++) camera.turn(framing.stop > camera.stop ? 1 : -1);
+        camera.zoomTo(framing.dist);
+        camera.step(0, null);
+        camera.setReducedMotion(this.ui.reduceMotion());
     }
 
-    /** The open view's camera framing now, or null while the camp is not drawn in 3D. */
+    /** The open view's camera framing now (its stop and its goal's distance), or null while the camp is not drawn in 3D. */
     framing(): CampCameraFraming | null {
-        return untracked(this.isOpen) ? this.framingNow : null;
+        const camera = this.camera;
+        if (!camera || !untracked(this.isOpen)) return null;
+        const framing = { stop: camera.stop, dist: camera.goal.dist };
+        return Number.isFinite(framing.stop) && Number.isFinite(framing.dist) ? framing : null;
     }
 
     /**
      * The next walk view mounts on this framing rather than the camera's
      * start (the camp the yard's Decorate left, `decorate-return.ts`).
-     * Taken once by that view (`takeResumeFraming`), and dropped with the
+     * Taken once by that view (`reportCamera`), and dropped with the
      * plot (`leavePlot`) if no view mounts before then.
      */
     resumeFraming(framing: CampCameraFraming | null): void {
@@ -288,7 +303,7 @@ export class Camp3dWalkService extends FullViewHost {
     }
 
     /** The framing a walk view mounting now takes up, once; null for the camera's start. */
-    takeResumeFraming(): CampCameraFraming | null {
+    private takeResumeFraming(): CampCameraFraming | null {
         const framing = this.resumeAt;
         this.resumeAt = null;
         return framing;
@@ -301,7 +316,8 @@ export class Camp3dWalkService extends FullViewHost {
      * grid-aligned.
      */
     inputYaw(): number {
-        return untracked(this.isOpen) ? this.cameraYaw : 0;
+        const az = this.camera?.azimuth;
+        return untracked(this.isOpen) && az !== undefined && Number.isFinite(az) ? az : 0;
     }
 
     /**
@@ -333,6 +349,9 @@ export class Camp3dWalkService extends FullViewHost {
         this.interrupted.set(false);
     }
 }
+
+/** What the walk service reads and resumes of a walk view's `StageSetCamera`. */
+export type WalkCamera = Pick<StageSetCamera, 'azimuth' | 'stop' | 'goal' | 'turn' | 'zoomTo' | 'step' | 'setReducedMotion'>;
 
 /** Run `then` after `count` animation frames (at once where there is no `requestAnimationFrame`). */
 function afterFrames(count: number, then: () => void): void {
