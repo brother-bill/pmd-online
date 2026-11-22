@@ -309,9 +309,20 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
     await expect(pieceBar).toBeVisible();
     await expect(pieceBar.getByRole('button', { name: 'Lift', exact: true })).toBeFocused();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held), 'selecting is not lifting').toBeNull();
+    // The chair stands as its model before it is lifted…
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().modelled)).toContain(chair.instanceId);
     await page.keyboard.press('Enter');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBe('chair_wood');
-    await expect(dialog.getByRole('toolbar', { name: 'Placing Wooden Chair', exact: true })).toBeVisible();
+    const placing = dialog.getByRole('toolbar', { name: 'Placing Wooden Chair', exact: true });
+    await expect(placing).toBeVisible();
+    // …and in hand it is still that model, never its 2D picture (owner playtest 2026-11-21).
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().ghostKind)).toBe('model');
+    // Turned in hand by the toolbar's Rotate, it stays a model.
+    const heading = await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().heading);
+    await placing.getByRole('button', { name: 'Rotate', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().heading)).not.toBe(heading);
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().ghostKind)).toBe('model');
+    // Escape, focus still on the placing toolbar, puts it back where it stood, the 3D view still up.
     await page.keyboard.press('Escape');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBeNull();
     await expect(dialog).toBeVisible();
@@ -341,8 +352,9 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
         'the cell is covered at this viewport',
     ).toBe('CANVAS');
     await page.mouse.move(point.x, point.y);
-    // The piece in hand is drawn as a ghost card at the cursor.
+    // The piece in hand, taken from the bag, is drawn at the cursor as the table's model, not its card.
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().ghost)).toBe(true);
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().ghostKind)).toBe('model');
     await page.mouse.click(point.x, point.y);
     await expect.poll(() => placedPiece(page, 'table')).toMatchObject({ x: 1, y: 3 });
     const table = (await placedPiece(page, 'table'))!;
@@ -550,8 +562,9 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
         'the cell is covered at this viewport',
     ).toBe('CANVAS');
     await page.mouse.move(point.x, point.y);
-    // The piece in hand is drawn as a ghost at the cursor.
+    // The piece in hand is drawn at the cursor as the fence's model, as the camp stands it.
     await expect.poll(async () => (await camp3dState())?.editor?.drawn?.ghost).toBe(true);
+    await expect.poll(async () => (await camp3dState())?.editor?.drawn?.ghostKind).toBe('model');
     // The ghost stands on the cell under the pointer, and the camera holds
     // still for it: what a click lands on is what the player sees.
     await expect.poll(async () => (await camp3dState())?.editor?.cursor).toMatchObject({ x: 3, y: 4 });
