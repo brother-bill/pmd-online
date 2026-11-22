@@ -99,7 +99,7 @@ describe('native water polygon proposals', () => {
     describe('two-sided fit (fitPx)', () => {
         // A disc of water: a staircase shore that only-inward simplification cannot straighten.
         const disc = Array.from({ length: 24 }, (_, y) => Array.from({ length: 24 }, (_, x) => Math.hypot(x - 11.5, y - 11.5) <= 11 ? '#' : '.').join(''));
-        const contains = (x: number, y: number, ring: { x: number; y: number }[]) => {
+        const contains = (x: number, y: number, ring: readonly { x: number; y: number }[]) => {
             let hit = false;
             ring.forEach((a, i) => {
                 const b = ring[(i + 1) % ring.length];
