@@ -5497,6 +5497,44 @@
                     "bag-full": "Your seed bags are full. Plant one first.",
                     "no-seed-bag": "There is no seed bag to plant.",
                     "no-visitor": "Nobody is here to water it."
+                },
+                "guide": {
+                    "title": "Growing flowers",
+                    "intro": "You have a watering can! Here is how a flower bed grows.",
+                    "rule": {
+                        "plant": "Plant a seed and it starts as a little dirt mound.",
+                        "grow": "It blooms in about {{hours}} hours of real time, even while you are away.",
+                        "water": "Water it once a game day and it blooms {{hours}} hours sooner.",
+                        "watered": "Dark soil and a sparkle mean it has had its drink today.",
+                        "wilt": "A bloom left dry for {{days}} days wilts. Water it to bring it back."
+                    },
+                    "timelapse": {
+                        "label": "Time-lapse of a flower bed growing from a dirt mound to a watered bloom",
+                        "pause": "Pause"
+                    },
+                    "frame": {
+                        "seed": {
+                            "caption": "Dirt mound, hour {{hours}}",
+                            "description": "A little mound of dirt where the seed went in, {{hours}} hours after planting."
+                        },
+                        "sprout": {
+                            "caption": "Sprout, hour {{hours}}",
+                            "description": "A green sprout has come up out of the mound, {{hours}} hours after planting."
+                        },
+                        "bud": {
+                            "caption": "Bud, hour {{hours}}",
+                            "description": "The stem carries a closed bud, {{hours}} hours after planting."
+                        },
+                        "bloom": {
+                            "caption": "In bloom, hour {{hours}}",
+                            "description": "The flower is open and in full color, {{hours}} hours after planting."
+                        },
+                        "watered": {
+                            "caption": "Watered: {{hours}} hours sooner",
+                            "description": "The same flower watered: the soil under it is dark and a sparkle shows it drank today. Each day's watering takes {{hours}} hours off its growing."
+                        }
+                    },
+                    "more": "Read more in the Wiki"
                 }
             },
             "terrain": {
