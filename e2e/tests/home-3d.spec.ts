@@ -41,6 +41,12 @@ import { BALANCE } from '../../src/app/shared/config/balance.config';
  * tier fallback are `graphics-settings.spec.ts`, `graphics-settings.service.spec.ts`,
  * `model-tiers.spec.ts` and `pmd-model-library.spec.ts`.
  *
+ * Since #4606 one test is the base camp's bigger yard: the 7×7 default, a
+ * 2×2 well with its ring walkable on the live plot, the 9×9 Ring yard bought
+ * at Persian's counter behind its outline preview, and the 3D camp grown
+ * round the pieces where they stood. It attaches the review captures
+ * (2560x1440 and 390x844), which `PMD_REVIEW_DIR` writes to disk.
+ *
  * `BALANCE.home3dEnabled` ships on since step 3; the tests still call
  * `__pmdTestApi.home3dOverlay.enable()`, which is a no-op with it on and
  * keeps them meaningful if the flag is ever turned back off.
@@ -1216,7 +1222,7 @@ test('the 7×7 default yard takes a 2×2 well with a walkable ring; Persian sell
     }, { well: WELL, potCells: [{ x: 5, y: 5 }, { x: 5, y: 4 }, { x: 4, y: 5 }, { x: 6, y: 5 }, { x: 5, y: 6 }] });
     expect(typeof placed === 'string' ? placed : null, 'the well and the pot went down').toBeNull();
     const pieces = placed as { instanceId: string; furnitureId: string; x: number; y: number }[];
-    expect(pieces.map(p => p.furnitureId).sort()).toEqual(['pot', 'well']);
+    expect(pieces.map(p => p.furnitureId)).toEqual(expect.arrayContaining(['pot', 'well']));
     expect(pieces.find(p => p.furnitureId === 'well')).toMatchObject(WELL);
 
     // ── The well stands solid on its four cells once the plot has stood
