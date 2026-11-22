@@ -16,8 +16,8 @@ import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone
 import { zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
 import { rasterWaterRegions, type RasterWaterRegion } from '../../../../core/scenes/district-kit/ambience/water/water-regions';
 import { WaterRenderer, ZoneAmbienceBudget } from '../../../../core/scenes/district-kit/ambience/water/water-renderer';
-import { objectSheetFor } from '../district/district-props';
-import { colliderCovers, zoneLampFootprint } from './zone-lamps';
+import { objectSheetFor } from '../district/object-sheet';
+import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
 
 /**
  * The ten cave, ruin and glacier Friend Areas' ambience sidecars (parent

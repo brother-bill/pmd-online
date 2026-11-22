@@ -16,6 +16,7 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { objectSheetFor } from './object-sheet';
 import { HUB_STATION_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import { townsfolkFor } from '../../../../shared/config/town/townsfolk.config';
@@ -74,22 +75,6 @@ export function facingFor(dir: unknown): Direction8 {
         : 'down';
 }
 
-/**
- * The `objects/` manifest key for a Decorations entry.
- *
- * PMDO names the entity (`Flowers_Town_1`, `Stump_Chair`); the sheet family
- * suffixes it by how the art mirrors (`.Flip` for the ones with a flipped
- * twin, `.None` otherwise). Asked of the live manifest rather than tabled,
- * so a re-cut sheet that changes suffix costs no code change and an unknown
- * decoration costs nothing at all — no request, no 404, no console noise.
- */
-export function objectSheetFor(loader: Pick<SheetLoaderService, 'exists'>, name: string): string | null {
-    if (!name) return null;
-    for (const key of [name, `${name}.Flip`, `${name}.None`]) {
-        if (loader.exists('objects', key)) return key;
-    }
-    return null;
-}
 
 /** One mounted prop family, so a scene can tear its dressing down at once. */
 export interface DistrictPropSet {

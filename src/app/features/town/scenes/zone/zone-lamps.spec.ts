@@ -12,7 +12,8 @@ import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock
 import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
 import type { ZoneAmbienceLamp } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodAmbientAt } from '../../../../shared/lib/zone-ambience/zone-mood';
-import { ZoneLamps, colliderCovers, zoneLampFootprint, zoneLampLights } from './zone-lamps';
+import { ZoneLamps, zoneLampLights } from './zone-lamps';
+import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
 import type { ZoneLampsHost } from './zone-lamps';
 
 // The plain mock on purpose: no `LightMapLayer` here. Its module binds the

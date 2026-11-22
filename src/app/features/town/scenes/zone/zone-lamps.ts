@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import { registerDistrictArt } from '../../../../core/scenes/district-kit/district-lighting';
-import type { ColliderSpec, MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
+import type { ColliderSpec, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { stillFrameName } from '../../../dungeon/lib/sheets/animated-prop';
 import { LampSchedule } from '../../../../shared/lib/lighting/lamp-lights';
@@ -10,7 +10,8 @@ import type { LampLightState } from '../../../../shared/lib/lighting/lamp-lights
 import type { LightSource } from '../../../../shared/lib/lighting/light-map';
 import type { LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import type { ZoneAmbienceLamp } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
-import { objectSheetFor } from '../district/district-props';
+import { objectSheetFor } from '../district/object-sheet';
+import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
 
 /**
  * A Friend Area's placed lamps (parent #4613, item 2: "placed
@@ -84,19 +85,6 @@ interface MountedLamp {
 
 const hexColour = (colour: string): number => Number.parseInt(colour.slice(1), 16) & 0xffffff;
 
-/** Whether `point` is inside any of `colliders` (edges included). */
-export function colliderCovers(point: MapPoint, colliders: readonly ColliderSpec[]): boolean {
-    return colliders.some(c => c.kind === 'rect'
-        ? point.x >= c.x && point.x <= c.x + c.w && point.y >= c.y && point.y <= c.y + c.h
-        : Math.hypot(point.x - c.cx, point.y - c.cy) <= c.r);
-}
-
-/** A lamp's footprint: centred on its foot, its width a share of the art's (`frameWidth`), clamped. */
-export function zoneLampFootprint(lamp: Pick<ZoneAmbienceLamp, 'x' | 'y'>, frameWidth: number): MapRect {
-    const { widthShare, minWidth, maxWidth, height } = BALANCE.zoneNight.lamps.footprint;
-    const w = Math.min(maxWidth, Math.max(minWidth, Math.round(frameWidth * widthShare)));
-    return { x: lamp.x - w / 2, y: lamp.y - height / 2, w, h: height };
-}
 
 /** A lamp's two lights in the map at a level and a reach: its head at the flame, its pool round its foot. */
 export function zoneLampLights(lamp: ZoneAmbienceLamp, level: number, reach = 1): LightSource[] {

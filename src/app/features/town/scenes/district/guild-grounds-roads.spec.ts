@@ -8,7 +8,7 @@ import { readDistrictMap } from '../../../../core/scenes/district-kit/district-m
 import type { MapPoint, MapRect, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import { poiPropPoint, poiSolidRect, poiSolidRects, resolvePoiAnchor } from './district-poi';
 import type { DistrictPoi } from './district-poi';
-import { objectSheetFor } from './district-props';
+import { objectSheetFor } from './object-sheet';
 import { GUILD_GROUNDS_POIS } from './guild-grounds-pois';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 
