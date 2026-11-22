@@ -10,6 +10,7 @@ import {
     closeCamp3d,
     expectStripFrame,
     growTo,
+    holdWateringCan,
     inspectBed,
     openCamp3d,
     plantLavender,
@@ -176,9 +177,9 @@ test.describe('#4607 — planting, growth, the watered look, inspection and the 
         test.slow();
         await game.skipWithoutAssets([LAVENDER_STRIP_FILE]);
         await standOnForestPlot(page);
-        // The can, after arrival: the arrival is where the guide would ask
-        // (`maybeShowPlantingGuide`), and the guide is the test above's.
-        await page.evaluate(() => (window as any).__pmdTestApi.addToBag('watering_can', 1));
+        // The can, with the guide already seen: the guide is the test
+        // above's, and one left open over the plot swallows the interact key.
+        await holdWateringCan(page);
 
         // ── Planted: a dirt mound on the trusted clock.
         const bed = await plantLavender(page);
@@ -195,8 +196,10 @@ test.describe('#4607 — planting, growth, the watered look, inspection and the 
         let box: Locator = await inspectBed(page);
         await expect(box).toContainText(`${LAVENDER_NAME} ${growingLine(STAGE.seed, STATUS.next.sprout, 8)} ${STATUS['not-watered']}`);
         const options = box.locator('.choice-list').getByRole('button');
-        await expect(options.first()).toHaveText(EN.story.home.interact.verb.water);
-        await expect(options.last()).toHaveText(EN.story.home.garden.verb.leave);
+        // By accessible name: the focused row also carries the box's `▶`
+        // cursor, an aria-hidden span that `toHaveText` would read.
+        await expect(options.first()).toHaveAccessibleName(EN.story.home.interact.verb.water);
+        await expect(options.last()).toHaveAccessibleName(EN.story.home.garden.verb.leave);
 
         // ── Water, from that list, with the real can.
         await waterFromInspect(page, box, bed.instanceId);

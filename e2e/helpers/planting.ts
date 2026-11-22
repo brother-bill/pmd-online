@@ -91,6 +91,35 @@ export async function buyWateringCan(page: Page): Promise<Locator> {
     return shop;
 }
 
+/**
+ * `PLANTING_GUIDE_SEEN_FLAG` (`planting-guide.service.ts`), written out:
+ * importing the service would pull Angular into the Playwright process.
+ */
+const PLANTING_GUIDE_SEEN_FLAG = 'garden.planting-guide.seen';
+
+/**
+ * Put a Watering Can in the bag on the plot, with the planting guide
+ * already seen on this save.
+ *
+ * Not a bare `addToBag`: the arrival's story chain (`playHomeStory`) is
+ * still running when `standOnForestPlot` returns, and its last step asks
+ * `PlantingGuideService.maybeShow()`. A can that lands before that ask
+ * opens the guide over the plot, and an open dialog swallows the interact
+ * key (`homeInteract().swallowed`), so `inspectBed` waited on a press that
+ * could never land. That is the game working: a player who comes home with
+ * a can is shown the guide once. The guide is `buyWateringCan`'s journey,
+ * so here it is marked seen first, the way a save past it would be.
+ */
+export async function holdWateringCan(page: Page): Promise<void> {
+    await page.evaluate(async flag => {
+        const api = (window as any).__pmdTestApi;
+        await api.arrange(async () => {
+            await api.setStoryFlag(flag);
+            await api.addToBag('watering_can', 1);
+        });
+    }, PLANTING_GUIDE_SEEN_FLAG);
+}
+
 /** The planting guide's dialog (`PlantingGuideDialogComponent`), by its own element. */
 export function plantingGuide(page: Page): Locator {
     return page.locator('app-planting-guide-dialog');
