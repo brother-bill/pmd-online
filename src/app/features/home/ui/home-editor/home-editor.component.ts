@@ -256,6 +256,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                             [attr.aria-keyshortcuts]="view3dShortcut()"
                             [libTooltip]="to2dTooltip()"
                             libTooltipPosition="above"
+                            libTooltipClass="pmd-hud-tooltip"
                             (click)="toggle3d()">
                             <lib-icon name="2d" />
                         </button>

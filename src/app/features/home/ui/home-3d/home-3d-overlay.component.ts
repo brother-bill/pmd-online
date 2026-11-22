@@ -231,6 +231,7 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
             /* The key that leaves the editor, as a keycap in front of the
                words (the editor's Controls button draws its key the same way). */
             .done .glyph {
+                margin-inline-end: 0.3em;
                 padding: 0 0.3em;
                 border-radius: 0.2em;
                 box-shadow: 0 0 0 max(1px, 0.06em) currentColor;

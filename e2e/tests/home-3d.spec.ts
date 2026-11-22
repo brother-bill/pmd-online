@@ -480,8 +480,12 @@ test('decorating in 3D: Done is the bar\'s large button, clear of the piece tool
     }
 
     // The tooltip: ngx-ui's, on hover, with the key in front of the words.
+    await page.setViewportSize(DECORATING_VIEWPORTS[0]);
     await to2d.hover();
     await expect(page.locator('.cdk-overlay-container lib-tooltip-content')).toHaveText('[J] 2D view');
+    // …at the HUD's magnified size, not the lib's flat 12 px (2560x1440 here).
+    expect(await page.locator('.cdk-overlay-container lib-tooltip-content').evaluate(el => parseFloat(getComputedStyle(el).fontSize)))
+        .toBeGreaterThanOrEqual(24);
     await testInfo.attach('decorating-tooltip', { body: await page.screenshot(), contentType: 'image/png' });
 
     // The real Done: the editor closes and the 3D surface goes with it.
