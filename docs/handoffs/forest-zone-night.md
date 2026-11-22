@@ -132,8 +132,29 @@ switch the sidecar rows named here.
   restored.
 - `pnpm run test:dir src/app/shared/lib/zone-ambience`: green (the contract
   spec's shipped-sidecar round trip runs over all 21 files).
-- `pnpm run lint`, `pnpm run typecheck` and `pnpm run test` (the full unit
-  suite): see the PR body / commit message.
+- `pnpm run lint`: exit 0 (the 143 existing `no-fixed-type` warnings).
+  `pnpm run typecheck`: exit 0. `pnpm run lint:spelling`: clean.
+- `pnpm run test` (the full suite, one worker, memory-limited box): **exit 1,
+  6 failed, 27,835 passed, 17 skipped, 1605 files.**
+  - Five are 5 s timeouts on the loaded single worker:
+    `wild-recruit-acquisition-wiring` (2), `plot-prop-colliders` snow
+    yard (2) and `player-card` Edit look (1).
+  - One is **`zone-night.spec.ts`'s "keeps lava lit at night"** (its earcut spy
+    was never called). This is the fragility `friend-area-zone-lamps.md`
+    records: that spy works only when `zone-night.spec` is the first spec in
+    its worker to load `LightMapLayer`'s chunk. This change adds a spec that
+    imports `ZoneLamps` at run time, which probably moves that chunk. It is
+    likely caused by this branch and is NOT fixed. The job ran out of time for
+    another 25-minute suite.
+  - All four failing files, and the new spec, pass together under
+    `pnpm run test:dir` (505 tests). That runner does not reproduce the
+    builder's chunking.
+  - **Follow-up:** make that assertion independent of which mock binds
+    `LightMapLayer`'s Phaser. Give `phaserModuleMock()` a real
+    `Geom.Polygon.Earcut`, and have the lava test check the drawn triangles
+    (none over the island) instead of its own spy. The other option is for
+    `forest-zone-ambience.spec.ts` to drop the real `ZoneLamps` mount, which
+    would lose the footprint-exact reach check.
 - No e2e: a fleet job cannot run Playwright, and nothing changed in a
   browser-only seam. Seeing the lamps needs a visit after dusk in a
   browser. No capture was taken here. `ZoneScene.nightReport()` lists each
