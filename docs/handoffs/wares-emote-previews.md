@@ -83,7 +83,18 @@ the preview shows the glyph bubble the scene would show.
   `emote-portrait.spec.ts`. `pnpm run lint`, `pnpm exec eslint . --no-cache`
   (a shared exported type changed), `pnpm run typecheck`,
   `pnpm run validate:story-keys` and `pnpm run i18n:state -- --check` pass.
-  The full unit suite's result is in the job's final report.
+  The branch was rebased onto `main` after #1689 (the trade table on the
+  item shelf) and #1690 (`WaresStockService`) landed, with no conflicts.
+  On the rebased branch the full unit suite passed (1,571 files, 26,801
+  tests), and so did typecheck and `eslint . --no-cache`.
+- **Library skew, not this change:** #1690 imports Wares exports
+  (`WARES_ERRORS`, `waresStockForDayKey`, the generated `PmdWaresService`)
+  that exist in the superproject's `main` but not in the superproject
+  commit this worktree was checked out at. Against that older
+  `libs/pmd-contracts` and `libs/contracts`, typecheck fails in
+  `wares-stock.*` alone. The checks above ran with the superproject's
+  `main` libraries laid over the worktree for the run, then put back. The
+  pointer bump that follows the merge resolves it.
 - e2e: a second test in `e2e/tests/wares-shelves.spec.ts` (the file is
   serial now) opens the Emotes shelf on the live CDN, checks every cell is a
   preview and none a bare glyph, the kind label, the stage drawing the
