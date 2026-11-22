@@ -31,6 +31,16 @@ export type PlayerCardOpenedBy = 'pointer' | 'key';
  */
 export type PlayerCardFigureSource = (accessories: readonly string[]) => Promise<string | null>;
 
+/** How an opening starts, beyond who it is for. */
+export interface PlayerCardOpenOptions {
+    /**
+     * Open the player's own card with Edit look already open (Smeargle's
+     * look studio in the square, owner playtest 2026-11-21). Ignored on a
+     * peer's card, which has no Edit look.
+     */
+    editLook?: boolean;
+}
+
 function sameAnchor(a: PlayerCardAnchor | null, b: PlayerCardAnchor | null): boolean {
     if (a === b) return true;
     return !!a && !!b && a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
@@ -67,6 +77,14 @@ export class PlayerCardService {
     /** How the card up now was opened (`PlayerCardOpenedBy`). */
     readonly openedBy = this._openedBy.asReadonly();
 
+    private readonly _opensInLook = signal(false);
+    /**
+     * The card up now was asked to open in Edit look
+     * (`PlayerCardOpenOptions.editLook`); the card opens it once, for that
+     * opening, and the player can leave it with Done as from any other.
+     */
+    readonly opensInLook = this._opensInLook.asReadonly();
+
     private readonly _anchor = signal<PlayerCardAnchor | null>(null);
     /** Where the card stands, while one is up. */
     readonly anchor = computed(() => (this._target() ? this._anchor() : null));
@@ -88,11 +106,17 @@ export class PlayerCardService {
      * Put up the card for `target`, replacing any card already up. Returns
      * the opening's number, for `setFigure`, `setAnchor` and `close`.
      */
-    open(target: PlayerCardTarget, openedBy: PlayerCardOpenedBy = 'key', figure?: PlayerCardFigureSource): number {
+    open(
+        target: PlayerCardTarget,
+        openedBy: PlayerCardOpenedBy = 'key',
+        figure?: PlayerCardFigureSource,
+        options: PlayerCardOpenOptions = {},
+    ): number {
         const opening = this._opening() + 1;
         this._anchor.set(null);
         this._focused.set(false);
         this._openedBy.set(openedBy);
+        this._opensInLook.set(options.editLook === true && !!target.own);
         this._target.set(copyTarget(target));
         this._opening.set(opening);
         this.figureSource = figure ?? null;
@@ -143,6 +167,7 @@ export class PlayerCardService {
         this._target.set(null);
         this._anchor.set(null);
         this._focused.set(false);
+        this._opensInLook.set(false);
         this.figureSource = null;
         this.figureDraws++;
     }

@@ -1290,11 +1290,6 @@
                     "2": "Una vez intenté hacer largos en el foso del norte. Resulta que al pueblo le gusta el foso en calma.",
                     "3": "Chansey dice que un buen equipo pasa por el Registro antes de salir. Siempre quiero hacerlo y siempre se me pasa."
                 },
-                "smeargle": {
-                    "1": "Cada piedra y cada hoja de esta plaza es una pincelada, si miras con la atención suficiente.",
-                    "2": "Estoy pintando la casa de Xatu. No deja de devolverme la mirada. Distrae muchísimo.",
-                    "3": "Al atardecer toda la plaza se vuelve dorada. Vivo para esa hora."
-                },
                 "shroomish": {
                     "1": "Bajo estos setos se está fresquito y húmedo. Perfecto, la verdad. ¡Pero no me pises!",
                     "2": "El bosque al sur de aquí no se acaba nunca. Allí crecen cosas que no crecen en ningún otro sitio.",
@@ -1355,6 +1350,11 @@
                         "no": "Buena suerte."
                     },
                     "legacy": "Dijiste a alguien que te llamabas Anthony. Me enteré. No lo repetiremos."
+                },
+                "smeargle": {
+                    "1": "¡Acércate! Elige un estilo y yo te lo pinto. Firmado, Smeargle.",
+                    "2": "¿Un estilo nuevo? No te muevas. Tú eliges y yo hago el resto. Firmado, Smeargle.",
+                    "3": "La misma cara, colores nuevos. Elige lo que te quede bien. Firmado, Smeargle."
                 }
             },
             "poi": {
@@ -1397,6 +1397,9 @@
             "sleeper": {
                 "label": "{{name}} (dormido)",
                 "zzz": "zzZ…"
+            },
+            "studio": {
+                "prompt": "Estudio de imagen de {{name}}"
             }
         },
         "daily": {
@@ -4477,6 +4480,9 @@
             },
             "pond": {
                 "name": "Whiscash"
+            },
+            "studio": {
+                "name": "Smeargle"
             }
         },
         "chatter": {
@@ -4635,6 +4641,18 @@
             "sudowoodo-tree": {
                 "1": "…Frus, frus. Ha sido el viento. Aquí no hay más que un árbol normal que vende sillas.",
                 "2": "Todas las sillas de mi estante son de madera de verdad. Yo también. Pregunta a quien quieras, pero sin regadera."
+            },
+            "smeargle-brushstrokes": {
+                "1": "Cada piedra y cada hoja de esta plaza es una pincelada, si miras con la atención suficiente."
+            },
+            "smeargle-xatu": {
+                "1": "Estoy pintando la casa de Xatu. No deja de devolverme la mirada. Distrae muchísimo."
+            },
+            "smeargle-dusk": {
+                "1": "Al atardecer toda la plaza se vuelve dorada. Vivo para esa hora."
+            },
+            "smeargle-studio": {
+                "1": "¿Un estilo nuevo? Pasa por el mostrador. Pinto gratis. Firmado, Smeargle."
             }
         },
         "grant": {
