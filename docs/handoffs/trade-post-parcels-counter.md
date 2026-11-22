@@ -102,9 +102,9 @@ Fleet job 6665. Code:
 - The client still sends gifts only (an empty ask). The contract supports
   asks, and the inbox shows and accepts them.
 
-## Merged with main (#1726 to #1740)
+## Merged with main (#1726 to #1747)
 
-Main moved under this branch several times (#1726 to #1740), and each time
+Main moved under this branch several times (#1726 to #1747), and each time
 it was merged in, never rebased. Both sides' work is kept:
 
 - #1726 gave the Market, Your stall, the Vault and Kecleon Imports a rail
@@ -137,14 +137,25 @@ it was merged in, never rebased. Both sides' work is kept:
   origin/main, which lacks the `[libEmptyStateArt]` slot that #1726's
   Market test needs. For the runs below, `libs/ngx-ui` was checked out from
   the superproject's origin/main. It is not part of this pull request.
-- After the merge, from `apps/pmd-online`: `test:dir` on the trade-post
-  folder, `shared/components/cursor-list` (the sweep), `i18n-keys.spec.ts`
-  and `features/town/services` (the isolation spec) passed, 38 files and
-  703 tests. `pnpm run typecheck`, `pnpm run lint`,
+- After the last merge (main at `bdc10e5a7`, #1741), from
+  `apps/pmd-online`: `test:dir` on the trade-post folder,
+  `shared/components/cursor-list` (the sweep), `i18n-keys.spec.ts`,
+  `features/town/services` (the isolation spec) and `features/town/scenes`
+  passed, 147 files and 2,448 tests. `pnpm run typecheck` (run with
+  `NODE_OPTIONS=--max-old-space-size=6144`: its own 4 GiB heap ran out on
+  this worktree's cold cache, exit 134), `pnpm run lint`,
   `pnpm run validate:story-keys`, `pnpm run i18n:state -- --check` and
   `pnpm run lint:spelling` passed. The town AOT run passed with the 6 GiB
-  heap, 176 files and 3,039 tests (main alone: 3,025). Full
-  `pnpm run test` passed: 1,602 files, 27,689 tests (17 skipped).
+  heap, 178 files and 3,240 tests.
+- Full `pnpm run test`: 1,607 files and 28,008 tests passed (17 skipped).
+  One failed: `camp-3d-chunk.spec.ts`, the camp 3D chunk at 179,206 B
+  gzipped against its 175 KB (179,200 B) cap. origin/main (`bdc10e5a7`)
+  fails it with the same measure, so it came in with main's recent Friend
+  Area merges, not with this branch, and nothing here is in that chunk. The
+  spec forbids a cap above 175 KB, so it was left for its own ticket. An
+  earlier full run on this branch, before #1734 to #1747, passed whole
+  (1,607 files, 27,791 tests). In a run before that, four unrelated specs
+  hit the 5-second timeout under load, and passed when run again.
 
 ## Verification
 
