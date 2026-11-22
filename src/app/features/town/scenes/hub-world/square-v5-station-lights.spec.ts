@@ -166,13 +166,14 @@ describe('square v5 station lights: the art they are cut from and hung on', () =
         expect(v5GuildGlowLight({ x: 476, y: 340, alpha: 0.5 })[0]).toMatchObject({ x: 476, y: 340, level: 0.5 });
     });
 
-    it('reaches the plaza\'s north lamps out to the mouth, and only while the contract still puts them there', () => {
+    it('reaches the plaza\'s north lamps and the gate\'s out to their mouths, and only while the contract still puts them there', () => {
+        expect(SQUARE_V5_LAMP_REACH.map(row => row.id)).toEqual(['n-plaza-w', 'n-plaza-e', 'gate-n', 'gate-s']);
         for (const row of SQUARE_V5_LAMP_REACH) {
             const lamp = SQUARE_V5_NIGHT_LAMPS.find(candidate => candidate.id === row.id)!;
             expect(v5LampRadius(lamp)).toBe(row.radius);
             expect(v5LampRadius({ ...lamp, light: { x: lamp.light.x + 1, y: lamp.light.y } })).toBe(lamp.radius);
         }
-        const other = SQUARE_V5_NIGHT_LAMPS.find(lamp => lamp.id === 'gate-n')!;
+        const other = SQUARE_V5_NIGHT_LAMPS.find(lamp => lamp.id === 'e-guild-s')!;
         expect(v5LampRadius(other)).toBe(other.radius);
     });
 });
@@ -199,6 +200,14 @@ describe('square v5 at night: no counter keeper stands in the dark (the live con
             expect(lightLuma(lightMapAt(at.x, at.y, ambient, before)), `${at.x},${at.y}`).toBeLessThan(0.5);
             expect(lightLuma(lightMapAt(at.x, at.y, ambient, after)), `${at.x},${at.y}`).toBeGreaterThanOrEqual(0.6);
         }
+    });
+
+    it('lights the Dungeon Gate\'s mouth, where Set Out Exploring is drawn, between its two lamps (owner 2026-11-22)', () => {
+        // The middle of the gate's touch strip (`v4GateTrigger`: x 920..944, y 276..332).
+        const mouth = { x: 932, y: 304 };
+        const ambient = lightMapAmbient(NIGHT);
+        expect(lightLuma(lightMapAt(mouth.x, mouth.y, ambient, before))).toBeLessThan(0.5);
+        expect(lightLuma(lightMapAt(mouth.x, mouth.y, ambient, after))).toBeGreaterThanOrEqual(0.5);
     });
 
     it('lights warm: a lit keeper reads orange-gold over the night\'s blue', () => {

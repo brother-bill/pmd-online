@@ -1,4 +1,5 @@
 import { SQUARE_LIGHTING } from './square-lighting';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictDescriptor, DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
@@ -120,7 +121,18 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
     // the board and the updraft names the gate. Its legs are a collider
     // (`bulletin-board` in the map's obstacles), so it is read from the road
     // like a counter rather than walked through.
-    { key: 'board', anchor: 'board', x: 850, y: 292, labelKey: 'story.square.station.board' },
+    //
+    // Its prompt is sized to the board (owner playtest 2026-11-22: walking to
+    // the east edge said "press E" for the board, not the gate): 24 px round
+    // this point, not the map's 56 (`BALANCE.squarePromptReachPx`).
+    {
+        key: 'board',
+        anchor: 'board',
+        x: 850,
+        y: 292,
+        labelKey: 'story.square.station.board',
+        promptReachPx: BALANCE.squarePromptReachPx.board,
+    },
     // The loop's middle, and TWO brothers behind the north-west stall again
     // (owner playtest 2026-09-15): "The TM Kecleon store should also be next
     // to the Kecleon shop in its old position."
@@ -214,6 +226,8 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         // behind him. `hub-station-reach.spec.ts` measures both the pocket
         // and the fact that his post is standable ground.
         swappable: true,
+        // 96 px from the TM counter on v5: a 56 px zone reached over it.
+        promptReachPx: BALANCE.squarePromptReachPx.party,
     },
     // Chansey's Team Register, back on the east road (owner playtest
     // 2026-09-15): "It makes sense to move the Team Register chansey back to
@@ -251,6 +265,8 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         // Standing out on the crossroads with no counter in front of him, so
         // he is walked THROUGH rather than walked past — see `swappable`.
         swappable: true,
+        // 77 px from the daily visitor on v5: neither zone reaches the other.
+        promptReachPx: BALANCE.squarePromptReachPx.guild,
     },
     // Xatu's appraisal (doc 30 §1.3.4) — the counter that opens the deposit
     // boxes a team carries out of a dungeon. EoS keeps him at the Treasure

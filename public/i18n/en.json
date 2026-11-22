@@ -3200,6 +3200,11 @@
             },
             "studio": {
                 "prompt": "{{name}}'s Look Studio"
+            },
+            "gate": {
+                "place": "Set Out Exploring",
+                "prompt": "Set Out Exploring {{arrow}}",
+                "announce": "Set Out Exploring is here. Keep walking {{direction}} to choose a place."
             }
         },
         "daily": {
@@ -3476,10 +3481,8 @@
                 "fail": "That listing could not be taken down."
             },
             "withdraw": {
-                "action": "Withdraw {{good}} from the vault",
                 "confirm": {
-                    "title": "Withdraw from the vault?",
-                    "body": "{{good}} comes out of the Post for good. Once it is yours, it cannot go back in."
+                    "title": "Withdraw from the vault?"
                 },
                 "ok": {
                     "item": "{{good}} is in your bag.",
@@ -3495,8 +3498,61 @@
             },
             "vault": {
                 "locked": "Committed: listed or parceled",
-                "ready": "Ready to withdraw",
-                "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours. No trading until it is settled.\""
+                "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours. No trading until it is settled.\"",
+                "empty": "Your vault is empty. Goods reach it when you buy from Kecleon Imports or the Market, accept a parcel, or take down a listing (one that expires comes back too). Board missions, rescues and raids pay Post credit into the wallet. Your bag never goes in.",
+                "wallet": {
+                    "tile": "{{amount}} P",
+                    "detail": "Post wallet",
+                    "cell": "{{amount}} Poké in your Post wallet"
+                },
+                "detail": {
+                    "wallet": "Held in your Post wallet.",
+                    "item": "{{count}} in your vault.",
+                    "pokemon": "Held in your vault.",
+                    "cap": "Up to {{max}} in one withdrawal."
+                },
+                "about": {
+                    "poke": "Poké held at the Post: what your sales paid in and what a Market buy spends. It is not carried and not banked until you withdraw it.",
+                    "pokemon": "A Pokémon held at the Post, from the Guild Register."
+                },
+                "lands": {
+                    "item": "It goes into your bag. What does not fit, Kangaskhan stores for you.",
+                    "pokemon": "It joins your team and waits in storage.",
+                    "poke": "It goes into your bank account."
+                },
+                "withdraw": {
+                    "aria": "Withdraw {{good}}",
+                    "item": {
+                        "one": "Withdraw one",
+                        "oneAria": "Withdraw one {{name}}",
+                        "some": "Withdraw ×{{count}}",
+                        "someAria": "Withdraw {{count}} {{name}}",
+                        "all": "Withdraw all ×{{count}}",
+                        "allAria": "Withdraw all {{count}} {{name}}"
+                    },
+                    "poke": {
+                        "one": "Withdraw 1 P",
+                        "oneAria": "Withdraw 1 Poké",
+                        "some": "Withdraw {{count}} P",
+                        "someAria": "Withdraw {{count}} Poké",
+                        "all": "Withdraw all {{count}} P",
+                        "allAria": "Withdraw all {{count}} Poké"
+                    }
+                },
+                "poke": {
+                    "label": "How many Poké",
+                    "less": "One Poké fewer",
+                    "more": "One Poké more",
+                    "valuetext": "{{value}} Poké of {{max}}",
+                    "correct": {
+                        "invalid": "Not a whole number. It stays {{value}} Poké.",
+                        "below": "The least you can withdraw is {{min}} Poké. Set to {{value}}.",
+                        "above": "The most you can withdraw at once is {{max}} Poké. Set to {{value}}."
+                    }
+                },
+                "confirm": {
+                    "body": "{{good}} comes out of your Post vault. {{lands}} Once withdrawn, it cannot go back in."
+                }
             },
             "imports": {
                 "price": "They ask {{price}}P",
@@ -3621,7 +3677,14 @@
                 "listFee": "{{fee}} P listing fee from your Post wallet",
                 "whenSold": "{{net}} P when it sells",
                 "anyone": "Anyone at the Market",
-                "notListed": "Not listed"
+                "notListed": "Not listed",
+                "fromVault": "From your Post vault",
+                "intoBag": "Into your bag, or Kangaskhan storage",
+                "intoStorage": "Into your team’s storage",
+                "intoBank": "Into your bank account",
+                "pelipper": "Pelipper",
+                "withdrawn": "Withdrawn",
+                "notWithdrawn": "Not withdrawn"
             },
             "detail": {
                 "label": "About {{good}}",

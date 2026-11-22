@@ -147,6 +147,15 @@ describe('gateDetail', () => {
         expect(detail.kickers.map(k => k.text)).toEqual([enInstant('set_out.detail.kicker.locked')]);
     });
 
+    it('a shut door the game has named (an event is on it) is headed by its name, still locked', () => {
+        const row = dungeonRow(rowContext(false, false), TINY_WOODS, 0);
+        const detail = gateDetail({ t, row, info: null, storyHere: false, raidClaimed: false, shutName: 'Tiny Woods' });
+        expect(detail.kind).toBe('locked');
+        expect(detail.title).toBe('Tiny Woods');
+        expect(detail.tiles).toEqual([]);
+        expect(detail.lines[0]).toContain(row.lockLabel);
+    });
+
     it('a region row describes its group and says how to fold it', () => {
         const region = REGIONS[0];
         const row = regionRow(rowContext(false), region, true, true);
