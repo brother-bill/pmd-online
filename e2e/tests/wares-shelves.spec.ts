@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { closeDialog } from '../helpers/close-dialog';
+import { waresStockResponseFor } from '@singularity/pmd-contracts';
 import { closeWaresStock, routeWaresStock } from '../helpers/wares-stock';
 import EN from '../../public/i18n/en.json';
 
@@ -24,7 +25,13 @@ import EN from '../../public/i18n/en.json';
  *     there is a real purchase;
  *  2. it draws no Refresh: the stock is api-time's one list (#4598);
  *  3. with no stock to be had (a 503), the counter is closed on every tab,
- *     Sell included, and says so in one line.
+ *     Sell included, and says so in one line;
+ *  4. under the title, the server's weekday set ("Monday Items") and when
+ *     the stock changes, and on a seasonal day the season's line, none of
+ *     them at a closed counter. Which key each weekday and season reads,
+ *     and the formatting of both dates, are the unit specs'
+ *     (`wares-day.spec.ts`, and the dialog's "the day's heading" block);
+ *     this proves they reach a real pane from a real answer.
  *
  * Trimmed 2026-11-05 (owner-approved test audit). It used to visit all
  * fourteen shelves, clear a dungeon to watch the Wallpaper shelf re-stock,
@@ -93,6 +100,16 @@ const SHELVES = [
  */
 const NOT_SHOPPING: readonly string[] = ['Ground', 'Wardrobe', 'Emotes'];
 
+/** A line with one `{{param}}` hole, as a pattern its rendered text matches. */
+function withHole(line: string): RegExp {
+    const [before, after] = line.split(/\{\{\w+\}\}/);
+    const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`^${escape(before)}.+${escape(after ?? '')}$`);
+}
+
+/** Today's weekday set, as api-time (and the stub) names it. */
+const todaysWeekday = (): string => EN.story.shop.wares.weekday[waresStockResponseFor(new Date()).weekday];
+
 /** Open Sudowoodo's counter through the square's own walk-up handler, minus the walk. */
 async function openWares(page: Page): Promise<Locator> {
     const opened = await page.evaluate(() =>
@@ -129,6 +146,10 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
 
         // ─── (1) the shelves ───
         const dialog = await openWares(page);
+
+        // ─── (4) the day, under the title ───
+        await expect(dialog.locator('.wares-day .weekday')).toHaveText(todaysWeekday());
+        await expect(dialog.locator('.wares-day .next-stock')).toHaveText(withHole(EN.story.shop.wares.next_stock));
 
         const tabs = dialog.locator('.tab');
         await expect(tabs).toHaveText([...SHELVES, 'Sell']);
@@ -181,11 +202,17 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
         await expect(dialog).toHaveCount(0);
     });
 
-    test('draws no Refresh: the stock is api-time’s one list for every player', async ({ game }) => {
+    test('draws no Refresh: the stock is api-time’s one list for every player, and names its season', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
-        await routeWaresStock(page);
+        // A seasonal day, whatever today is: Halloween's line and rows on
+        // today's everyday stock.
+        await routeWaresStock(page, { season: 'halloween' });
         const dialog = await openWares(page);
+        const day = dialog.locator('.wares-day');
+        await expect(day.locator('.weekday')).toHaveText(todaysWeekday());
+        await expect(day.locator('.season')).toHaveText(withHole(EN.story.shop.wares.season.halloween));
+        await expect(day.locator('.next-stock')).toHaveText(withHole(EN.story.shop.wares.next_stock));
         // Open, with stock: the Ground shelf (built from the save, and on
         // sale only while the counter is open) has its two rows…
         await dialog.locator('.tab').nth(SHELVES.indexOf('Ground')).click();
@@ -206,6 +233,8 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
             const dialog = await openWares(page);
             const closed = EN.story.shop.wares.closed;
             await expect(dialog.locator('.notice')).toHaveText(closed);
+            // No stock, so no day to describe: none of the three lines.
+            await expect(dialog.locator('.wares-day p')).toHaveCount(0);
             const tabs = dialog.locator('.tab');
             await expect(tabs).toHaveText([...SHELVES, 'Sell']);
             // A shelf api-time stocks, one built from the save, and Sell.
