@@ -102,10 +102,10 @@ Fleet job 6665. Code:
 - The client still sends gifts only (an empty ask). The contract supports
   asks, and the inbox shows and accepts them.
 
-## Merged with main (#1726 to #1732)
+## Merged with main (#1726 to #1740)
 
-Main moved under this branch twice: first #1726 to #1731, then #1732. Both
-were merged in, never rebased. Both sides' work is kept:
+Main moved under this branch several times (#1726 to #1740), and each time
+it was merged in, never rebased. Both sides' work is kept:
 
 - #1726 gave the Market, Your stall, the Vault and Kecleon Imports a rail
   with `[hideSingle]="true"` (no pager while a shelf fits on one page). Its
@@ -117,14 +117,22 @@ were merged in, never rebased. Both sides' work is kept:
   (`UPDATE_GOLDENS=1`, `pnpm run i18n:state`), never hand-merged. Compared
   with main's golden, only `parcels` changed, and `parcels (a pick chosen)`
   became `parcels (send a parcel)`.
-- `zone-night.spec.ts` (#1729) failed in the town AOT run after the merge,
-  and passed on main and under `test:dir`. Its `vi.mock('phaser')` passed
-  `Geom.Polygon.Earcut` as a per-spec extra. With `isolate: false`, the
-  light map can already be loaded under an earlier spec's mock in the same
-  worker, and the merged specs changed which files share a worker. Fixed
-  the way `phaser.mock.ts` already asks: the stand-in is `PHASER_GEOM` in
-  the shared mock, and the spec spies on it. Only `ZoneNight` passes
-  full-bright regions, so no other spec takes the earcut path.
+- `zone-night.spec.ts` (#1729) failed in the town AOT run after the first
+  merge, though it passed on main and under `test:dir`. The light map could
+  already be loaded under an earlier spec's Phaser mock in the same worker,
+  so the spec's own `Geom.Polygon.Earcut` override never reached it, and the
+  merged specs changed which files share a worker. This branch first moved
+  an earcut stand-in into the shared mock (`14d5cdf45`). Main then fixed the
+  same thing in #1739, better: a real earcut as `PHASER_GEOM` in the
+  startup mock, and the spec asserts the cut by the triangles drawn.
+  `phaser.mock.ts` and `zone-night.spec.ts` therefore take main's side
+  exactly, and this branch's version of that fix is gone with the merge.
+  Nothing else read it.
+- #1736 also gave `render()` a fifth parameter (`providers`, for a phone
+  held sideways), as this branch had (`extras`, the friends list and the
+  session). Both are kept: `providers` stays fifth, as main's callers pass
+  it, `extras` is sixth, and the Parcels spec and `renderTab` pass `[]`
+  before it.
 - Environment: this checkout's superproject `libs/ngx-ui` predated its own
   origin/main, which lacks the `[libEmptyStateArt]` slot that #1726's
   Market test needs. For the runs below, `libs/ngx-ui` was checked out from

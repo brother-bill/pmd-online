@@ -113,6 +113,29 @@ export const BALANCE = {
             shoreline: { widthPx: 2, opacity: 0.3, phaseRateHz: 0.4, wavelengthPx: 12 },
             spray: { count: 16, lifetimeMs: 600, ratePerSecond: 12,
                 speedPxPerSecond: 12, gravityPxPerSecondSquared: 24, sizePx: 1, opacity: 0.25 },
+            /**
+             * Moonlight glints on still and flowing water (`water-glints.ts`,
+             * parent #4613). Each is a small plus of two bars drawn from
+             * Phaser's built-in `__WHITE` texture, ADD-blended in `colour` at
+             * `DISTRICT_LIGHTING_DEPTHS.emissive`, so it allocates no texture
+             * and no bytes. Its sprites are made at the hour's first emissive
+             * strength (dusk), never by day, and count two particles each.
+             * - About one per `pxPerGlint` of a region's water, `spacingPx`
+             *   apart, `attemptsPerGlint` hashed tries each, `maxGlints` a
+             *   renderer (Full). Light keeps every `lightEvery`th.
+             * - Each is lit for `duty` of its own period (between the two
+             *   `period*Seconds`), stepped to `frames` levels with arms up to
+             *   `armPx` (Light: `lightFrames`, `lightArmPx`).
+             * - Alpha is `opacity` times the level times the emissive
+             *   strength. Reduced motion holds each at its own level, at
+             *   least `restMin`, without twinkling.
+             */
+            glint: {
+                pxPerGlint: 700, maxGlints: 24, lightEvery: 3, spacingPx: 10, attemptsPerGlint: 24,
+                duty: 0.3, periodMinSeconds: 2.6, periodMaxSeconds: 4.8,
+                frames: 4, armPx: 2, lightFrames: 2, lightArmPx: 1,
+                opacity: 0.8, restMin: 0.4, colour: 0xdce8ff,
+            },
         },
         /**
          * A sidecar's `lava` (`LavaRenderer`, parent #4613 item 3). Each frame

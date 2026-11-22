@@ -1,3 +1,5 @@
+import { Earcut } from 'three/src/extras/Earcut.js';
+
 /**
  * The one `vi.mock('phaser', …)` factory for the whole suite.
  *
@@ -191,28 +193,21 @@ export const PHASER_TINT_MODES = {
 export const PHASER_BLEND_MODES = { NORMAL: 0, ADD: 1, MULTIPLY: 2 } as const;
 
 /**
- * Phaser's triangulator, as the light map's full-bright cut reads it
- * (`Phaser.Geom.Polygon.Earcut`, `light-map-layer.ts`). It is in the startup
- * mock rather than one spec's `extra` for the blend modes' reason above: the
- * light map can load through a shared chunk under an earlier spec's mock, and
- * a per-spec override then never reaches it. A town AOT run whose workers were
- * filled in another order failed `zone-night.spec.ts` that way (2026-11-22):
- * its `Geom` override never reached the light map, so the lava was cut by no
- * earcut at all. A stand-in that fans the OUTER ring into triangles (the holes
- * are the map's maths, not this), so a hole stays unlit. One object for every
- * mock in a worker: a spec watches it with
- * `vi.spyOn(PHASER_GEOM.Polygon, 'Earcut')`.
+ * `Phaser.Geom.Polygon.Earcut`, as a REAL triangulator: three's port of the
+ * same mapbox earcut Phaser vendors (`src/geom/polygon/Earcut.js`; Phaser's
+ * `exports` keep that path out of reach), same `(data, holeIndices, dim)`
+ * contract. `LightMapLayer` cuts a zone's lava around its islands with it.
+ *
+ * It lives in the startup mock, not in one spec's `extra`, for the reason
+ * the blend modes above do: the lighting chunk can be evaluated in a worker
+ * by an earlier spec file, against `phaser.setup.ts`'s mock, and then keeps
+ * that Phaser for every later file in the worker. `zone-night.spec.ts` once
+ * carried its own Earcut spy in a local `vi.mock`; in a full run (2026-11-22,
+ * a loaded box, 1 of ~27,750 failing) the layer had bound the startup mock
+ * with no Earcut, fell back to `fillPoints`, and the spy saw no call. Real,
+ * so a spec asserts the cut by what was drawn, never by a spy on this.
  */
-export const PHASER_GEOM = {
-    Polygon: {
-        Earcut(data: number[], holes: number[] = []): number[] {
-            const outline = holes[0] ?? data.length / 2;
-            const indices: number[] = [];
-            for (let i = 1; i + 1 < outline; i++) indices.push(0, i, i + 1);
-            return indices;
-        },
-    },
-};
+export const PHASER_GEOM = { Polygon: { Earcut: (data: number[], holes?: number[], dim?: number) => Earcut.triangulate(data, holes, dim) } } as const;
 
 /**
  * The stub module returned from `vi.mock('phaser', …)`.
