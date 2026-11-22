@@ -109,6 +109,7 @@ plus a spec.
 - `pnpm run lint`: passes.
 - `pnpm run test:dir src/app/features/home src/app/shell`: 221 files, 6,113
   passed.
-- `pnpm run test`: see the last line.
+- `pnpm run test`: 1,590 files, 27,270 passed, 17 skipped. The first run
+  failed only on `yard-purchase.recovery.spec.ts`, red on `main` too (above).
 - `pnpm run lint:spelling`: passes after this note.
 - e2e not run: Playwright refuses to run in a fleet job.
