@@ -1,0 +1,48 @@
+{
+    "version": 1,
+    "slug": "sky-blue-plains",
+    "painting": {
+        "width": 456,
+        "height": 336
+    },
+    "water": [],
+    "lamps": [
+        {
+            "id": "tree-west",
+            "sheet": "Lantern_Stone.None",
+            "x": 164,
+            "y": 228,
+            "lightOffset": {
+                "x": -1,
+                "y": -18
+            },
+            "radius": 44,
+            "color": "#ffe0a0"
+        },
+        {
+            "id": "tree-east",
+            "sheet": "Lantern_Stone.None",
+            "x": 248,
+            "y": 228,
+            "lightOffset": {
+                "x": -1,
+                "y": -18
+            },
+            "radius": 44,
+            "color": "#ffe0a0"
+        },
+        {
+            "id": "south-fire",
+            "sheet": "Campfire_Set.None",
+            "x": 228,
+            "y": 300,
+            "lightOffset": {
+                "x": 1,
+                "y": -21
+            },
+            "radius": 80,
+            "color": "#ff9a3c"
+        }
+    ],
+    "mood": "temperate"
+}

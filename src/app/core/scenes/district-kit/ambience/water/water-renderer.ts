@@ -1,17 +1,25 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceRenderer, ZoneAmbienceSpec, ZoneWaterRegion } from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
-import { parseZoneAmbienceSpec } from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import type {
+    ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceQuality, ZoneAmbienceRenderer, ZoneAmbienceSpec, ZoneWaterRegion,
+} from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import { parseZoneAmbienceSpec, zoneAmbienceQuality } from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { packWaterStrip, WATER_STRIP_GUTTER_PX } from '../../district-painted-water';
 import type { PixelBuffer } from '../../district-water-mask';
 import type { ZoneAmbiencePresentation } from '../../../../../shared/lib/zone-ambience/zone-ambience-presentation';
 import { clipZoneAmbienceSprite, projectZoneAmbiencePoint } from '../../../../../shared/lib/zone-ambience/zone-ambience-presentation';
-import { DISTRICT_DEPTHS } from '../../district-plumbing';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from '../../district-plumbing';
 import { bakeWaterFrame, waterFrameIndex, wrapWater } from './water-frame';
+import { glintArmLength, glintShape, glintsForQuality, placeRegionGlints, thinWaterGlints, waterGlintLevel } from './water-glints';
+import type { WaterGlintSpot } from './water-glints';
 import { iterateWaterRegions } from './water-regions';
 import type { RasterWaterRegion } from './water-regions';
 
 const limits = BALANCE.zoneAmbience.limits;
+const glintTuning = BALANCE.zoneAmbience.water.glint;
+/** Phaser's built-in solid white texture, 4x4 (`images.white`, which the game config leaves at its default). */
+export const WATER_GLINT_TEXTURE = '__WHITE';
+const WHITE_TEXTURE_PX = 4;
 /** Supply the SAME instance to every adapter in one visit, including future biome layers. */
 export class ZoneAmbienceBudget {
     private bytes = 0;
@@ -40,10 +48,14 @@ export interface WaterRendererOptions {
     presentation?: ZoneAmbiencePresentation;
     /** Explicit authoring override. Default shore foam includes island/hole boundaries. */
     excludeHoleFoam?: readonly string[];
+    /** The moonlight glints' depth; the presentation's, else `DISTRICT_LIGHTING_DEPTHS.emissive` (over the night's light map). */
+    glintDepth?: number;
 }
 interface CachedAtlas { key: string; bytes: number; refs: number }
 interface WaterLayer { sprite: Phaser.GameObjects.Sprite; region: ZoneWaterRegion; bytes: number; x: number; y: number; width: number; height: number }
 interface Spray { sprite: Phaser.GameObjects.Sprite; x: number; y: number; phase: number }
+/** A glint's plus: one bar across, one down, both from `WATER_GLINT_TEXTURE`. */
+interface Glint { spot: WaterGlintSpot; across: Phaser.GameObjects.Sprite; down: Phaser.GameObjects.Sprite; release: () => void }
 const caches = new WeakMap<object, WeakMap<object, Map<string, CachedAtlas>>>();
 let serial = 0;
 function paintingCache(registry: object, painting: object): Map<string, CachedAtlas> {
@@ -54,7 +66,15 @@ function paintingCache(registry: object, painting: object): Map<string, CachedAt
     return cache;
 }
 
-/** No tweens, gameplay RNG, injected services, per-frame uploads or bitmap masks. */
+/**
+ * No tweens, gameplay RNG, injected services, per-frame uploads or bitmap masks.
+ *
+ * At night still and flowing water also catches moonlight: sparse glints
+ * (`water-glints.ts`) placed inside each region's mask when the painting is
+ * read, their sprites made at the hour's first emissive strength and drawn
+ * over the light map with that strength. By day nothing of theirs exists, so
+ * the day look, the atlases and the budget are what they were.
+ */
 export class WaterRenderer implements ZoneAmbienceRenderer {
     readonly ready: Promise<boolean>;
     private dead = false;
@@ -65,6 +85,11 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
     private readonly issues: string[] = [];
     private readonly layers: WaterLayer[] = [];
     private readonly spray: Spray[] = [];
+    /** Full quality's glint spots, read once from the mask; Light draws a subset of them. */
+    private glintSpots: WaterGlintSpot[] = [];
+    private readonly glints: Glint[] = [];
+    /** The quality the glint sprites were made for; null until the first dusk (or after the region they sat on went). */
+    private glintQuality: ZoneAmbienceQuality | null = null;
     private readonly releases = new Set<() => void>();
     private readonly sleep = (): void => this.suspend();
     private readonly wake = (): void => this.resume();
@@ -104,10 +129,13 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
         }
         const cache = paintingCache(this.scene.textures, painting);
         const fingerprint = JSON.stringify([this.spec, this.options.excludeHoleFoam ?? [], BALANCE.zoneAmbience.water]);
+        const spots: WaterGlintSpot[] = [];
         for (const raster of iterateWaterRegions(this.spec, this.options.excludeHoleFoam)) {
             if (!this.valid()) return false;
             const bounds = raster.mask.bounds;
             if (!bounds) continue;
+            // The mask is dropped after this pass; the glints keep only their spots.
+            spots.push(...placeRegionGlints(pixels, raster, this.spec.slug));
             const width = BALANCE.zoneAmbience.water.frameCount * (bounds.w + WATER_STRIP_GUTTER_PX) - WATER_STRIP_GUTTER_PX;
             const height = bounds.h + (raster.region.kind === 'falling' && raster.region.spray ? BALANCE.zoneAmbience.water.spray.sizePx : 0);
             const bytes = width * height * limits.retainedBytesPerPixel;
@@ -165,12 +193,15 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
             sprite.once('destroy', () => {
                 const index = this.layers.indexOf(layer);
                 if (index >= 0) this.layers.splice(index, 1);
+                // A region that stops animating stops glinting too.
+                for (const glint of [...this.glints]) if (glint.spot.region === raster.region.id) this.destroyGlint(glint);
                 // Particles sharing this atlas must go before its last holder releases it.
                 for (const particle of [...this.spray]) if (particle.sprite.texture.key === held.key) particle.sprite.destroy();
                 release();
             });
             if (raster.region.kind === 'falling' && raster.region.spray) this.addSpray(raster, atlas.key);
         }
+        this.glintSpots = thinWaterGlints(spots, glintTuning.maxGlints);
         this.loaded = true;
         this.failed = this.layers.length === 0 && this.spec.water.length > 0;
         this.render();
@@ -236,6 +267,73 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
             this.present(particle.sprite, x, y, tuning.sizePx, tuning.sizePx, !reduced, 0.5);
             if (!this.dependencies.registerLighting) particle.sprite.setTint(frame.tint);
         }
+        this.renderGlints(frame.emissiveStrength, reduced);
+    }
+
+    /**
+     * Made at the first frame with any emissive strength, for the live
+     * quality, and remade when the quality moves. They do not register with
+     * the lighting or take its tint: moonlight is what they are.
+     */
+    private renderGlints(emission: number, reduced: boolean): void {
+        if (emission > 0) this.ensureGlints(zoneAmbienceQuality(this.dependencies));
+        if (!this.glints.length) return;
+        const { frames, armPx } = glintShape(this.glintQuality ?? 'full');
+        for (const glint of this.glints) {
+            const level = waterGlintLevel(glint.spot, this.elapsedMs, frames, reduced);
+            const alpha = Math.min(1, Math.max(0, glintTuning.opacity * level * emission));
+            const length = glintArmLength(level, armPx);
+            const shown = alpha > 0 && this.glintInView(glint.spot, armPx);
+            this.presentBar(glint.across, glint.spot, 1 + length * 2, 1, alpha, shown);
+            this.presentBar(glint.down, glint.spot, 1, 1 + length * 2, alpha, shown && length > 0);
+        }
+    }
+    private ensureGlints(quality: ZoneAmbienceQuality): void {
+        if (this.glintQuality === quality) return;
+        this.clearGlints();
+        this.glintQuality = quality;
+        const live = new Set(this.layers.map(layer => layer.region.id));
+        const spots = glintsForQuality(this.glintSpots, quality).filter(spot => live.has(spot.region));
+        if (!spots.length) return;
+        if (!this.scene.textures.exists(WATER_GLINT_TEXTURE)) { this.note('Water glints: no white texture'); return; }
+        const depth = this.options.glintDepth ?? this.options.presentation?.depth ?? DISTRICT_LIGHTING_DEPTHS.emissive;
+        const bar = (spot: WaterGlintSpot, axis: string) => this.scene.add.sprite(spot.x, spot.y, WATER_GLINT_TEXTURE)
+            .setOrigin(0.5, 0.5).setDepth(depth).setName(`${this.spec.slug}:water-glint:${spot.region}:${axis}`)
+            .setBlendMode('ADD').setTint(glintTuning.colour).setAlpha(0).setVisible(false);
+        for (const spot of spots) {
+            const reserved = this.options.budget.reserve(0, 0, 2);
+            if (!reserved) { this.note('Visit resource budget: water glints'); break; }
+            let released = false;
+            const release = () => { if (!released) { released = true; reserved(); this.releases.delete(release); } };
+            this.releases.add(release);
+            this.glints.push({ spot, across: bar(spot, 'across'), down: bar(spot, 'down'), release });
+        }
+    }
+    private destroyGlint(glint: Glint): void {
+        const index = this.glints.indexOf(glint);
+        if (index >= 0) this.glints.splice(index, 1);
+        glint.across.destroy(); glint.down.destroy(); glint.release();
+    }
+    private clearGlints(): void {
+        for (const glint of [...this.glints]) this.destroyGlint(glint);
+        this.glintQuality = null;
+    }
+    /** The whole plus at its longest, inside the presentation's crop; a glint is never drawn half cut. */
+    private glintInView(spot: WaterGlintSpot, armPx: number): boolean {
+        const crop = this.options.presentation?.crop;
+        if (!crop) return true;
+        return spot.x - armPx >= crop.x && spot.y - armPx >= crop.y &&
+            spot.x + armPx + 1 <= crop.x + crop.width && spot.y + armPx + 1 <= crop.y + crop.height;
+    }
+    /** A `width` by `height` native-pixel bar centered on the spot's pixel. */
+    private presentBar(sprite: Phaser.GameObjects.Sprite, spot: WaterGlintSpot, width: number, height: number, alpha: number, visible: boolean): void {
+        const scale = this.options.presentation?.scale ?? 1;
+        const point = projectZoneAmbiencePoint({ x: spot.x + 0.5, y: spot.y + 0.5 }, this.options.presentation);
+        sprite.setPosition(point.x, point.y).setScale(width / WHITE_TEXTURE_PX * scale, height / WHITE_TEXTURE_PX * scale)
+            .setAlpha(alpha).setVisible(visible);
+    }
+    private note(issue: string): void {
+        if (!this.issues.includes(issue)) this.issues.push(issue);
     }
     private present(sprite: Phaser.GameObjects.Sprite, x: number, y: number, width: number, height: number,
         visible: boolean, origin = 0): void {
@@ -248,6 +346,7 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
     suspend(): void { if (!this.dead) this.suspended = true; }
     resume(): void { if (this.valid()) { this.suspended = false; this.render(); } }
     private clearOwned(): void {
+        this.clearGlints();
         for (const particle of [...this.spray]) particle.sprite.destroy();
         for (const layer of [...this.layers]) layer.sprite.destroy();
         for (const release of [...this.releases]) release();
@@ -263,7 +362,7 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
     }
     diagnostics(): ZoneAmbienceDiagnostics {
         return { state: this.dead ? 'destroyed' : this.failed ? 'failed' : this.suspended ? 'suspended' : this.loaded ? 'ready' : 'loading',
-            regionCount: this.layers.length, particleCount: this.spray.length, textureCount: this.layers.length,
+            regionCount: this.layers.length, particleCount: this.spray.length + this.glints.length * 2, textureCount: this.layers.length,
             retainedBytes: this.layers.reduce((bytes, layer) => bytes + layer.bytes, 0), issues: [...this.issues] };
     }
 }

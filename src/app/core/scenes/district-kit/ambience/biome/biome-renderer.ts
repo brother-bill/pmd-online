@@ -4,14 +4,14 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { SheetLoaderService } from '../../../../services/sheet-loader/sheet-loader.service';
 import { sheetTextureKey } from '../../../../../shared/lib/rendering/sheet-manifest';
 import type { ZoneRegistryEntry } from '../../../../../shared/config/zones/zone-contract';
-import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceRenderer, ZoneAmbienceSpec } from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
-import { parseZoneAmbienceSpec } from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceQuality, ZoneAmbienceRenderer, ZoneAmbienceSpec } from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import { parseZoneAmbienceSpec, zoneAmbienceQuality } from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import type { ZoneAmbiencePresentation } from '../../../../../shared/lib/zone-ambience/zone-ambience-presentation';
 import { clipZoneAmbienceSprite, projectZoneAmbiencePoint } from '../../../../../shared/lib/zone-ambience/zone-ambience-presentation';
-import { DISTRICT_DEPTHS } from '../../district-plumbing';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from '../../district-plumbing';
 import type { ZoneAmbienceBudget } from '../water/index';
-import { selectBiome } from './biome-selection';
-import type { BiomeSelection, MoteKind } from './biome-selection';
+import { EMISSIVE_MOTES, NOCTURNAL_MOTES, selectBiome } from './biome-selection';
+import type { BiomeEffect, BiomeSelection, MoteKind } from './biome-selection';
 
 const tuning = BALANCE.zoneAmbience.biome;
 const limits = BALANCE.zoneAmbience.limits;
@@ -22,15 +22,31 @@ export interface BiomeRendererOptions {
     /** The visit owner's budget, shared with water. */
     budget: ZoneAmbienceBudget;
     alwaysDaytime?: () => boolean;
+    /** Leaves, snow, dust and sheets; the presentation's, else `DISTRICT_DEPTHS.animLayer` (under the night's light map). */
     depth?: number;
+    /** Embers and fireflies; the presentation's, else `DISTRICT_LIGHTING_DEPTHS.emissive` (over the night's light map). */
+    glowDepth?: number;
     presentation?: ZoneAmbiencePresentation;
 }
+interface Motion { readonly speedPxPerSecond: number; readonly directionX: number; readonly directionY: number }
+/** Each effect's drift; the rest (cave, relic, sea, sky, plains, swamp) keep the slow swamp drift they always had. */
+const MOTION: Partial<Record<BiomeEffect, Motion>> = {
+    forest: tuning.forest, ice: tuning.ice, desert: tuning.desert, volcano: tuning.volcano,
+    beach: tuning.beach, badlands: tuning.badlands, mountain: tuning.mountain, isle: tuning.isle,
+};
+const moteColours: Partial<Record<MoteKind, string>> = {
+    embers: `#${BALANCE.lighting.windows.topColour.toString(16).padStart(6, '0')}`,
+    fireflies: `#${BALANCE.lighting.windows.bottomColour.toString(16).padStart(6, '0')}`,
+    sand: `#${tuning.sandColour.toString(16).padStart(6, '0')}`,
+};
 interface Decoration {
     sprite: Phaser.GameObjects.Sprite;
     frames: readonly (string | number)[];
     width: number;
     height: number;
     phase: number;
+    /** Its place in its pool; on Light, only every `lightMoteStride`-th mote draws. */
+    slot: number;
     sheet: boolean;
     nocturnal: boolean;
     surface: boolean;
@@ -44,6 +60,8 @@ export class BiomeRenderer implements ZoneAmbienceRenderer {
     private suspended = false;
     private loaded = false;
     private failed = false;
+    /** Sheets wait for Full: a visit mounted on Light fetches none until the setting moves. */
+    private sheetState: 'idle' | 'deferred' | 'loading' | 'done' = 'idle';
     private elapsedMs = 0;
     private bytes = 0;
     private textures = 0;
@@ -93,31 +111,49 @@ export class BiomeRenderer implements ZoneAmbienceRenderer {
             // Motes provide the sheet-miss fallback for volcano/sea; other misses preserve the painting.
             if (this.selection.motes) this.addMotes(this.selection.motes);
             if (this.selection.surface && this.spec.water.length) this.addSurface(this.selection.surface);
-            for (const sheet of this.selection.sheets) {
-                if (!this.valid()) return false;
-                const entry = this.options.sheets.get('bg', sheet);
-                if (!entry) { this.issues.push(`Missing sheet: ${sheet}`); continue; }
-                const bytes = entry.width * entry.height * limits.retainedBytesPerPixel;
-                if (entry.width > limits.maxAtlasDimension || entry.height > limits.maxAtlasDimension ||
-                    entry.width * entry.height > limits.maxAtlasPixels) { this.issues.push(`Sheet limit: ${sheet}`); continue; }
-                const release = this.reserve(bytes, 1);
-                if (!release) continue;
-                let loaded = false;
-                try { loaded = await this.options.sheets.ensureLoaded(this.scene, 'bg', sheet, tuning.fps); }
-                catch { /* Missing decoration must not stop a visit. */ }
-                // This object belongs to ONE visit. Destroying it permanently invalidates every await.
-                if (!this.valid()) { release(); return false; }
-                const frames = this.options.sheets.frameNames('bg', sheet);
-                const key = sheetTextureKey('bg', sheet);
-                if (!loaded || !frames.length || !this.scene.textures.exists(key)) {
-                    release(); this.issues.push(`Missing sheet: ${sheet}`); continue;
-                }
-                const count = Math.max(1, Math.floor(Math.min(tuning.particleCount, tuning.ratePerSecond) / this.selection.sheets.length));
-                this.addPool(key, frames, entry.frame_width, entry.frame_height, count, true, false);
+            if (this.selection.sheets.length) {
+                if (zoneAmbienceQuality(this.dependencies) === 'light') this.sheetState = 'deferred';
+                else if (!await this.loadSheets()) return false;
             }
         }
         if (!this.valid()) return false;
         this.loaded = true; this.render(); return true;
+    }
+    /** Resolves false only when the visit ended under it; a sheet that fails is an issue, never a failure. */
+    private async loadSheets(): Promise<boolean> {
+        const selection = this.selection;
+        if (!selection) return true;
+        this.sheetState = 'loading';
+        for (const sheet of selection.sheets) {
+            if (!this.valid()) return false;
+            const entry = this.options.sheets.get('bg', sheet);
+            if (!entry) { this.issues.push(`Missing sheet: ${sheet}`); continue; }
+            const bytes = entry.width * entry.height * limits.retainedBytesPerPixel;
+            if (entry.width > limits.maxAtlasDimension || entry.height > limits.maxAtlasDimension ||
+                entry.width * entry.height > limits.maxAtlasPixels) { this.issues.push(`Sheet limit: ${sheet}`); continue; }
+            const release = this.reserve(bytes, 1);
+            if (!release) continue;
+            let loaded = false;
+            try { loaded = await this.options.sheets.ensureLoaded(this.scene, 'bg', sheet, tuning.fps); }
+            catch { /* Missing decoration must not stop a visit. */ }
+            // This object belongs to ONE visit. Destroying it permanently invalidates every await.
+            if (!this.valid()) { release(); return false; }
+            const frames = this.options.sheets.frameNames('bg', sheet);
+            const key = sheetTextureKey('bg', sheet);
+            if (!loaded || !frames.length || !this.scene.textures.exists(key)) {
+                release(); this.issues.push(`Missing sheet: ${sheet}`); continue;
+            }
+            const count = Math.max(1, Math.floor(Math.min(tuning.particleCount, tuning.ratePerSecond) / selection.sheets.length));
+            this.addPool(key, frames, entry.frame_width, entry.frame_height, count, true, false);
+        }
+        this.sheetState = 'done';
+        return this.valid();
+    }
+    /** The setting moved to Full on a visit mounted on Light: fetch the sheets now, once. */
+    private loadDeferredSheets(): void {
+        this.loadSheets().then(live => { if (live) this.render(); }).catch(() => {
+            this.sheetState = 'done'; this.issues.push('Biome sheet load failed');
+        });
     }
     private ownTexture(width: number, height: number,
         paint: (context: CanvasRenderingContext2D) => void): string | null {
@@ -142,7 +178,7 @@ export class BiomeRenderer implements ZoneAmbienceRenderer {
         // A 3x3 ring or dot is geometry, not a new art asset.
         const size = tuning.sizePx * 3;
         const key = this.ownTexture(size, size, context => {
-            context.fillStyle = kind === 'embers' ? `#${BALANCE.lighting.windows.topColour.toString(16)}` : kind === 'fireflies' ? `#${BALANCE.lighting.windows.bottomColour.toString(16)}` : PMD_INFO;
+            context.fillStyle = moteColours[kind] ?? PMD_INFO;
             context.fillRect(0, 0, size, size);
             for (const x of [0, size - tuning.sizePx]) for (const y of [0, size - tuning.sizePx]) {
                 context.clearRect(x, y, tuning.sizePx, tuning.sizePx);
@@ -151,17 +187,21 @@ export class BiomeRenderer implements ZoneAmbienceRenderer {
         });
         if (!key) return;
         const count = Math.min(tuning.particleCount, Math.ceil(tuning.ratePerSecond * tuning.lifetimeMs / 1000));
-        this.addPool(key, ['__BASE'], size, size, count, false, kind === 'fireflies', kind === 'fireflies' || kind === 'embers');
+        this.addPool(key, ['__BASE'], size, size, count, false, NOCTURNAL_MOTES.includes(kind), EMISSIVE_MOTES.includes(kind));
     }
     private addPool(key: string, frames: readonly (string | number)[], width: number, height: number,
         count: number, sheet: boolean, nocturnal: boolean, emissive = false): void {
+        // What gives light draws over the night's light map; everything else stays under it.
+        const depth = emissive
+            ? this.options.glowDepth ?? this.options.presentation?.depth ?? DISTRICT_LIGHTING_DEPTHS.emissive
+            : this.options.depth ?? this.options.presentation?.depth ?? DISTRICT_DEPTHS.animLayer;
         for (let i = 0; i < count; i++) {
             const release = this.reserve(0, 0, 1);
             if (!release) break;
             const sprite = this.scene.add.sprite(0, 0, key, frames[0]).setOrigin(0, 0)
-                .setDepth(this.options.depth ?? this.options.presentation?.depth ?? DISTRICT_DEPTHS.animLayer).setName(`${this.spec.slug}:biome:${key}`)
+                .setDepth(depth).setName(`${this.spec.slug}:biome:${key}`)
                 .setVisible(false).setAlpha(0);
-            this.hold({ sprite, frames, width, height, phase: i / count, sheet, nocturnal, surface: false }, release, emissive);
+            this.hold({ sprite, frames, width, height, phase: i / count, slot: i, sheet, nocturnal, surface: false }, release, emissive);
         }
     }
     private hold(decoration: Decoration, release: () => void, emissive = false): void {
@@ -210,7 +250,7 @@ export class BiomeRenderer implements ZoneAmbienceRenderer {
             .setDepth(this.options.depth ?? this.options.presentation?.depth ?? DISTRICT_DEPTHS.animLayer).setName(`${this.spec.slug}:biome:${kind}`)
             .setVisible(false).setAlpha(0);
         this.hold({ sprite, frames: Array.from({ length: count }, (_, i) => i), width, height,
-            phase: 0, sheet: false, nocturnal: false, surface: true }, () => { /* Texture held until teardown. */ });
+            phase: 0, slot: 0, sheet: false, nocturnal: false, surface: true }, () => { /* Texture held until teardown. */ });
     }
     update(deltaMs: number): void {
         if (!this.valid() || this.suspended || !this.loaded) return;
@@ -225,18 +265,22 @@ export class BiomeRenderer implements ZoneAmbienceRenderer {
         const { width, height } = this.spec.painting;
         const seconds = this.elapsedMs / 1000;
         const effect = this.selection?.effect;
-        const motion = effect === 'forest' ? tuning.forest : effect === 'ice' ? tuning.ice :
-            effect === 'desert' ? tuning.desert : effect === 'volcano' ? tuning.volcano : tuning.swamp;
+        const motion = (effect && MOTION[effect]) ?? tuning.swamp;
+        const quality = zoneAmbienceQuality(this.dependencies);
+        if (quality === 'full' && this.sheetState === 'deferred') this.loadDeferredSheets();
+        // Fireflies come out with the evening's lights, not at full dark.
+        const evening = this.options.alwaysDaytime?.() ? 0 : Math.max(0, Math.min(1, lighting.emissiveStrength || 0));
         for (const item of this.decorations) {
             const frame = reduced ? 0 : Math.floor(seconds * (item.surface ? tuning.phaseRateHz * item.frames.length : tuning.fps)) % item.frames.length;
             item.sprite.setFrame(item.frames[frame]);
-            const night = item.nocturnal ? this.options.alwaysDaytime?.() ? 0 : lighting.nightStrength : 1;
+            const night = item.nocturnal ? evening : 1;
+            const drawn = night > 0 && this.drawnAt(item, quality);
             const alpha = tuning.opacity * night / (item.sheet ? Math.min(tuning.particleCount, tuning.ratePerSecond) : 1);
-            item.sprite.setVisible(night > 0).setAlpha(reduced ? alpha / 2 : alpha);
+            item.sprite.setVisible(drawn).setAlpha(reduced ? alpha / 2 : alpha);
             if (!this.dependencies.registerLighting) item.sprite.setTint(lighting.tint);
             if (item.surface) {
                 if (!reduced && this.selection?.surface === 'pulse') item.sprite.setAlpha(alpha * (1 + Math.sin(seconds * tuning.phaseRateHz * Math.PI * 2)) / 2);
-                this.present(item, 0, 0, 1, night > 0);
+                this.present(item, 0, 0, 1, drawn);
                 continue;
             }
             const scale = tuning.sizePx / zoom;
@@ -245,8 +289,13 @@ export class BiomeRenderer implements ZoneAmbienceRenderer {
             const x = fraction(item.phase * goldenRatio + distance * motion.directionX / width) * width;
             const rising = this.selection?.motes === 'bubbles' ? -1 : motion.directionY;
             const y = fraction(item.phase + distance * rising / height) * height;
-            this.present(item, x, y, scale, night > 0);
+            this.present(item, x, y, scale, drawn);
         }
+    }
+    /** Light: no sheet overlay, and one mote in `lightMoteStride`. Surfaces are not particles and stay. */
+    private drawnAt(item: Decoration, quality: ZoneAmbienceQuality): boolean {
+        if (quality !== 'light' || item.surface) return true;
+        return !item.sheet && item.slot % tuning.lightMoteStride === 0;
     }
     private present(item: Decoration, x: number, y: number, scale: number, visible: boolean): void {
         const presentation = this.options.presentation;

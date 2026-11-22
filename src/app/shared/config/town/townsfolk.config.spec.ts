@@ -160,12 +160,20 @@ describe('townsfolk.config (#1887)', () => {
             // `Swap_Owner` → the `swap` anchor. A drawn placement whose role
             // IS a counter's anchor must send there; nothing else may send
             // anywhere. Today none qualifies: the two that would (`shop`,
-            // `tutor`) stand on the counter and are not drawn.
+            // `tutor`) stand on the counter and are not drawn, and the swap
+            // stall changed hands. It is Smeargle's Look Studio (`studio`,
+            // owner 2026-11-22), and Sableye, PMDO's swap keeper, stands
+            // beside it as a plain talker. A counter whose keeper is another
+            // species is no longer the PMDO owner's to send to.
             const role = (name: string) => /^(.+)_Owner$/.exec(name)?.[1]?.toLowerCase() ?? null;
+            const handedOver: string[] = [];
             for (const entry of MAPS) {
                 for (const npc of drawn(entry)) {
                     const row = townsfolkFor(entry.map, { name: npc.name, species: species(npc) });
-                    const counter = entry.stations.find(station => station.anchor === role(npc.name));
+                    const roleCounter = entry.stations.find(station => station.anchor === role(npc.name));
+                    const otherKeeper = !!roleCounter?.npcName && roleCounter.npcName.toLowerCase() !== species(npc).toLowerCase();
+                    if (roleCounter && otherKeeper) handedOver.push(`${entry.map}:${npc.name} → ${roleCounter.key}`);
+                    const counter = otherKeeper ? undefined : roleCounter;
                     const response = row?.response;
                     if (counter) {
                         expect(response, npc.name).toEqual({ kind: 'service', station: counter.key });
@@ -174,6 +182,7 @@ describe('townsfolk.config (#1887)', () => {
                     }
                 }
             }
+            expect(handedOver).toEqual(['north:Swap_Owner → studio']);
         });
 
         it('leaves a townsfolk as scenery only with the reason written down', () => {
