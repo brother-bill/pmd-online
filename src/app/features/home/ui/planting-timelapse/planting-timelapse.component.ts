@@ -5,7 +5,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { AssetService } from '../../../../core/services/asset.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { onReducedMotionChange, prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
-import { particleSheetPath } from '../../../../shared/lib/three/particle-flipbook';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { FLOWER_STRIP_FRAME_COUNT } from '../../lib/flower-strip';
 import {
@@ -299,7 +298,10 @@ export class PlantingTimelapseComponent {
         const sheet = this.particles.sheet(WATERING.glintParticle);
         if (!sheet || sheet.frames_per_row < 1 || sheet.rows < 1) return null;
         return {
-            image: this.cssUrl(particleSheetPath(sheet)),
+            // The sheet's CDN path, as `particleSheetPath` spells it. Not imported:
+            // `shared/lib/three` is reached only from lazy 3D features
+            // (`lakeside-chunk.spec.ts`), and this dialog is in the eager app.
+            image: this.cssUrl(`particle/${sheet.image}`),
             size: `${sheet.frames_per_row * 100}% ${sheet.rows * 100}%`,
         };
     }

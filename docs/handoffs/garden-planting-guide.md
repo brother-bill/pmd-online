@@ -67,5 +67,11 @@ transitions / time lapse and points to the wiki if more info is needed."
 
 From `apps/pmd-online`: `pnpm run lint` passed, `pnpm run typecheck`
 passed, `pnpm run validate:story-keys` passed, `pnpm run lint:spelling`
-passed, the `test:dir` runs listed in the commit passed, and `pnpm run
-test` ran once (result in the commit message).
+passed, and the scoped `test:dir` runs for `features/home/ui`,
+`features/home/services`, the Kecleon shop, `i18n-keys` and `app-seams`
+passed. The one full `pnpm run test` run (1596 files) failed a single test,
+`lakeside-chunk.spec.ts`: the time-lapse imported `particleSheetPath` from
+`shared/lib/three`, which only lazy 3D features may reach. The fix builds
+the `particle/<image>` path locally. That spec and the time-lapse spec pass
+after the fix, and lint and typecheck were run again and pass. The full
+suite was then run a second time (result in the second commit).
