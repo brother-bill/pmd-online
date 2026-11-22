@@ -55,7 +55,7 @@ export const SQUARE_V5_NIGHT_STATIONS: Readonly<Record<string, MapPoint>> = {
     bank: { x: 640, y: 262 },
     party: { x: 392, y: 266 },
     team: { x: 784, y: 262 },
-    guild: { x: 476, y: 340 },
+    guild: { x: 760, y: 479 },
     appraisal: { x: 648, y: 499 },
     wareshop: { x: 856, y: 454 },
     plot: { x: 60, y: 312 },

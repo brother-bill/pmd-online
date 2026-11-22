@@ -290,17 +290,18 @@ describe('the square keeps no second Smeargle', () => {
         expect(SQUARE_TOWNSFOLK.map(row => row.id)).not.toContain('smeargle');
     });
 
-    it("leaves the counter in front of the Ampharos house empty on v5 (the next ticket's keeper goes there)", () => {
+    it('puts Ampharos behind the counter in front of his house on v5, the only one there (owner 2026-11-22)', () => {
         const { contract } = parseSquareV5Contract(SQUARE_V5);
         const layout = squareV5Layout(contract!, path => path);
         const counter = contract!.objects.find(object => object.id === 'counter-lampkeepers')!;
         expect(counter).toMatchObject({ x: 731, y: 483, footY: 504 });
-        // Nobody stands between the house's foot row (472) and the counter's (504), along its width.
+        // No townsfolk stands between the house's foot row (472) and the counter's (504), along its width.
         const behind = layout.townsfolk(SQUARE_TOWNSFOLK).filter(row => row.x >= 728 && row.x <= 792 && row.y > 472 && row.y < 504);
         expect(behind).toEqual([]);
-        // …and no keeper either: the station table is untouched by this move.
-        for (const point of Object.values(layout.v5!.contract.stations)) {
-            expect(point.x >= 728 && point.x <= 792 && point.y > 472 && point.y < 504, JSON.stringify(point)).toBe(false);
-        }
+        // …and the one keeper there is the guild's, the house's own.
+        const keepers = Object.entries(layout.v5!.contract.stations).filter(
+            ([, point]) => point.x >= 728 && point.x <= 792 && point.y > 472 && point.y < 504,
+        );
+        expect(keepers).toEqual([['guild', { x: 760, y: 479 }]]);
     });
 });

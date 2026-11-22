@@ -15,7 +15,8 @@ import {
     playTwoSeats,
 } from './act4-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
-import { JIRACHI_STAGE_CLEARS } from './jirachi-week-cutscene';
+import { jirachiStageClears } from './jirachi-week-cutscene';
+import { SQUARE_GUILD_CROSSROADS } from './square-stations';
 
 /**
  * A4-0a "Two seats" and A4-1c "Hold it for me", staged on the square:
@@ -49,7 +50,11 @@ function sayingBox(said: string[], onLine?: (key: string) => void) {
 }
 
 /** One run on a square, with the camera, director, box and stage recorded. */
-async function recordedRun(square: SquareCase, play: Play, opts: { reducedMotion?: boolean; hero?: Record<string, unknown> } = {}) {
+async function recordedRun(
+    square: SquareCase,
+    play: Play,
+    opts: { reducedMotion?: boolean; hero?: Record<string, unknown>; npcAt?: (key: string) => StagePoint | null } = {},
+) {
     const said: string[] = [];
     const looks: Look[] = [];
     const lookAtLine = new Map<string, Look | undefined>();
@@ -122,6 +127,7 @@ async function recordedRun(square: SquareCase, play: Play, opts: { reducedMotion
         {
             script,
             reducedMotion: () => opts.reducedMotion ?? true,
+            ...(opts.npcAt ? { npcAt: opts.npcAt } : {}),
             say: sayingBox(said, key => {
                 line = key;
                 lookAtLine.set(key, looks.at(-1));
@@ -240,9 +246,21 @@ describe('A4-0a "Two seats", staged', () => {
         }
     });
 
-    it("steps Ampharos out of his rim post while it plays, and gives it back", async () => {
+    it('steps nobody out on the live contract: Ampharos is at his own house, off the stage (owner 2026-11-22)', async () => {
         const run = await recordedRun(LIVE, twoSeats);
-        expect(run.stationVisible).toEqual([...JIRACHI_STAGE_CLEARS.map(key => [key, false]), ...JIRACHI_STAGE_CLEARS.map(key => [key, true])]);
+        expect(run.stationVisible).toEqual([]);
+    });
+
+    it("steps Ampharos out of his rim post on a square that still stands him on the crossroads, and gives it back", async () => {
+        const run = await recordedRun(LIVE, twoSeats, { npcAt: key => (key === 'guild' ? { ...SQUARE_GUILD_CROSSROADS } : null) });
+        expect(run.stationVisible).toEqual([['guild', false], ['guild', true]]);
+    });
+
+    it('a keeper steps out only while he stands within the stage', () => {
+        const stone = LIVE.layout.jirachiStone;
+        expect(jirachiStageClears(stone, () => ({ ...SQUARE_GUILD_CROSSROADS }))).toEqual(['guild']);
+        expect(jirachiStageClears(stone, key => LIVE.layout.stations.find(row => row.key === key) ?? null)).toEqual([]);
+        expect(jirachiStageClears(stone, () => null)).toEqual([]);
     });
 
     it('strikes the set and gives everything back when the box fails mid-scene', async () => {
@@ -268,13 +286,15 @@ describe('A4-0a "Two seats", staged', () => {
                     },
                     setPlayerVisible: (visible: boolean) => void playerVisible.push(visible),
                     setStationNpcVisible: (key: string, visible: boolean) => void stationVisible.push([key, visible]),
+                    // A square that still stands Ampharos on the rim, so there is a keeper to give back.
+                    npcAt: (key: string) => (key === 'guild' ? { ...SQUARE_GUILD_CROSSROADS } : null),
                     restoreCamera,
                 },
             ),
         ).rejects.toThrow('box closed');
         expect(destroyed).toBe(1);
         expect(playerVisible.at(-1)).toBe(true);
-        expect(stationVisible.at(-1)?.[1]).toBe(true);
+        expect(stationVisible).toEqual([['guild', false], ['guild', true]]);
         expect(restoreCamera).toHaveBeenCalledOnce();
     });
 });
