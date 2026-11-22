@@ -19,6 +19,13 @@ import { closeDialog } from '../helpers/close-dialog';
  *     grid whose accessible name follows the tab (doc 29 §6c's rule kept
  *     while the tab count went from three to fourteen) — and a row bought
  *     there is a real purchase.
+ *  2. the Emotes shelf draws every emote as it will look over the player's
+ *     head, off the live CDN (owner playtest 2026-11-21): each cell is an
+ *     `app-emote-preview`, never a bare glyph; the Buy panel names the KIND
+ *     ("Emote"), stages the emote on the leader's own sprite and portrait,
+ *     and says in words what is bought and how it is used. Which art each
+ *     kind picks, and its fallback, is `emote-preview.component.spec.ts`;
+ *     this is the seam a unit spec cannot see: the real files loading.
  *
  * Trimmed 2026-11-05 (owner-approved test audit). It used to visit all
  * fourteen shelves, clear a dungeon to watch the Wallpaper shelf re-stock,
@@ -79,6 +86,9 @@ const SHELVES = [
 const NOT_SHOPPING: readonly string[] = ['Ground', 'Wardrobe', 'Emotes'];
 
 test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
+    // Two tests on one counter: one worker, one boot.
+    test.describe.configure({ mode: 'serial' });
+
     test('the counter is in the square, browses by shelf, and a row bought there is paid for', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
@@ -152,6 +162,57 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
             async () => (await (window as any).__pmdTestApi.getProfile()).money,
         );
         expect(moneyAfter, `${boughtName} cost nothing`).toBeLessThan(moneyBefore);
+
+        await closeDialog(dialog);
+        await expect(dialog).toHaveCount(0);
+    });
+
+    test('the Emotes shelf shows each emote as it will look, and says what it is', async ({ game }, testInfo) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await page.waitForFunction(() => !!(window as any).__pmdTestApi.hubStations(), {
+            timeout: 90_000,
+        });
+        const opened = await page.evaluate(() =>
+            (window as any).__pmdTestApi.openDistrictStation('wareshop'),
+        );
+        expect(opened, 'the square is not the live scene').toBe(true);
+        const dialog = page.locator('app-kecleon-shop-dialog');
+        await expect(dialog).toBeVisible();
+        await dialog.locator('.tab').nth(SHELVES.indexOf('Emotes')).click();
+        await expect(dialog.locator('ul.grid')).toHaveAttribute('aria-label', 'Emotes shelf');
+
+        // Every cell is the emote itself: a preview, never the bare glyph.
+        const wares = dialog.locator('.grid [role="gridcell"] button.icon');
+        await expect(wares.first()).toBeVisible();
+        const count = await wares.count();
+        expect(count).toBeGreaterThan(0);
+        await expect(dialog.locator('.grid app-emote-preview')).toHaveCount(count);
+        await expect(dialog.locator('.grid .art.glyph')).toHaveCount(0);
+
+        // The first cell is an animation emote (the shelf sorts anim.* first):
+        // its stage plays the leader's real sprite off the CDN.
+        await wares.first().click();
+        const panel = dialog.locator('.panel');
+        await expect(panel.locator('.panel-kind')).toHaveText('Emote');
+        const stage = panel.locator('app-emote-preview.stage');
+        await expect(stage).toHaveAttribute('data-emote-kind', 'anim');
+        await expect(stage).toHaveAttribute('data-emote-art', 'sprite', { timeout: 30_000 });
+        await expect(panel.locator('.panel-desc')).toContainText(/^An emote: your .+ performs “.+” right where it stands\./);
+        await expect(panel.locator('.panel-desc')).toContainText('emote wheel');
+        await testInfo.attach('emotes-shelf-anim', { body: await dialog.screenshot(), contentType: 'image/png' });
+
+        // A portrait emote, where the page shows one: the leader's own face
+        // in the bubble, not a species stand-in or an emoji.
+        const portraitCell = dialog.locator('.grid button.icon:has(app-emote-preview[data-emote-kind="portrait"])').first();
+        if ((await portraitCell.count()) > 0) {
+            await portraitCell.click();
+            await expect(stage).toHaveAttribute('data-emote-kind', 'portrait');
+            await expect(stage).toHaveAttribute('data-emote-art', 'portrait', { timeout: 30_000 });
+            await expect(stage.locator('.bubble img.portrait')).toBeVisible();
+            await expect(panel.locator('.panel-desc')).toContainText(/own portrait pops up in a speech bubble/);
+            await testInfo.attach('emotes-shelf-portrait', { body: await dialog.screenshot(), contentType: 'image/png' });
+        }
 
         await closeDialog(dialog);
         await expect(dialog).toHaveCount(0);

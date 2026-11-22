@@ -1,0 +1,114 @@
+import { TestBed } from '@angular/core/testing';
+import { EmotePreviewArtService } from './emote-preview-art.service';
+import { AssetService } from '../../../../core/services/asset.service';
+import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
+import { EMOTE_PARTICLE_SHEETS } from '../../../../shared/config/emotes/emote-registry';
+
+/**
+ * The preview's art comes off the same files the scenes draw: the
+ * speaker's coat and the first animation of the chain its manifest lists,
+ * the bubble's own face, and the particle strip by its manifest key.
+ */
+describe('EmotePreviewArtService', () => {
+    const anim = (name: string, frames: number) => ({
+        frame_width: 32,
+        frame_height: 48,
+        frame_count: frames,
+        durations: Array.from({ length: frames }, () => 4),
+        files: { Anim: { image: `${name}-Anim.png`, json: `${name}-Anim.json` } },
+    });
+    const MANIFEST = {
+        id: '0025',
+        name: 'Pikachu',
+        default_variant: '0000',
+        variants: {
+            '0000': {
+                metadata: { id: '0000', name: '0000', path: '0000' },
+                animations: { Idle: anim('Idle', 6), Rotate: anim('Rotate', 9), Hop: anim('Hop', 10) },
+            },
+            '0000/0001': {
+                metadata: { id: '0000/0001', name: 'Shiny', path: '0000/0001' },
+                animations: { Idle: anim('Idle', 6), Twirl: anim('Twirl', 8) },
+            },
+        },
+    };
+
+    let fetchMock: ReturnType<typeof vi.fn>;
+    let portraits: { getTraitsForVariant: ReturnType<typeof vi.fn>; buildImageUrl: ReturnType<typeof vi.fn> };
+    let service: EmotePreviewArtService;
+
+    beforeEach(() => {
+        fetchMock = vi.fn(async () => ({ ok: true, json: async () => MANIFEST }));
+        vi.stubGlobal('fetch', fetchMock);
+        portraits = {
+            getTraitsForVariant: vi.fn(async () => ({
+                variantId: '0000',
+                variant: { path: '0000', traits: ['Normal', 'Happy'] },
+            })),
+            buildImageUrl: vi.fn((id: string, _variant: unknown, trait: string) => `cdn/portraits/${id}/${trait}.png`),
+        };
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: AssetService, useValue: { getAssetUrl: (path: string) => `cdn/${path}` } },
+                { provide: PortraitLoaderService, useValue: portraits },
+            ],
+        });
+        service = TestBed.inject(EmotePreviewArtService);
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('takes the first animation of the chain the sprite has (the scene’s degrade)', async () => {
+        const found = await service.spriteStrip({ species: 'Pikachu' }, ['Dance', 'Twirl', 'Rotate', 'Idle']);
+        expect(found).toEqual({
+            animation: 'Rotate',
+            url: 'cdn/sprites/0025/0000/Rotate-Anim.png',
+            frameW: 32,
+            frameH: 48,
+            durations: Array.from({ length: 9 }, () => 4),
+        });
+        expect(fetchMock).toHaveBeenCalledWith('cdn/sprites/0025/manifest.json');
+    });
+
+    it('draws a shiny leader in its shiny coat', async () => {
+        const found = await service.spriteStrip({ species: 'Pikachu', shiny: true }, ['Dance', 'Twirl', 'Idle']);
+        expect(found?.animation).toBe('Twirl');
+        expect(found?.url).toBe('cdn/sprites/0025/0000/0001/Twirl-Anim.png');
+    });
+
+    it('fetches a manifest once for every preview of the same sprite', async () => {
+        await service.spriteStrip({ species: 'Pikachu' }, ['Idle']);
+        await service.spriteStrip({ species: 'Pikachu' }, ['Hop']);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers null, and asks again later, when the manifest does not load', async () => {
+        fetchMock.mockResolvedValueOnce({ ok: false, json: async () => null });
+        expect(await service.spriteStrip({ species: 'Pikachu' }, ['Idle'])).toBeNull();
+        expect(await service.spriteStrip({ species: 'Pikachu' }, ['Idle'])).not.toBeNull();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('answers null for a chain the sprite has none of', async () => {
+        expect(await service.spriteStrip({ species: 'Pikachu' }, ['Dance'])).toBeNull();
+    });
+
+    it('picks the bubble’s face: the emotion, else Normal', async () => {
+        expect(await service.portraitUrl({ species: 'Pikachu' }, 'Happy')).toBe('cdn/portraits/0025/Happy.png');
+        expect(await service.portraitUrl({ species: 'Pikachu' }, 'Teary-Eyed')).toBe('cdn/portraits/0025/Normal.png');
+    });
+
+    it('answers null for a species with no portraits', async () => {
+        portraits.getTraitsForVariant.mockResolvedValue({ variantId: '0000', variant: null });
+        expect(await service.portraitUrl({ species: 'Pikachu' }, 'Happy')).toBeNull();
+    });
+
+    it('builds every one of the nine particle strips, and nothing else', () => {
+        for (const sheet of EMOTE_PARTICLE_SHEETS) {
+            const strip = service.particle(sheet)!;
+            expect(strip.url, sheet).toBe(`cdn/particle/${sheet}.png`);
+            expect(strip.cycleMs, sheet).toBeGreaterThan(0);
+        }
+        expect(service.particle('Emote_Laugh.None')).toBeNull();
+    });
+});

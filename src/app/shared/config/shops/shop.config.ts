@@ -12,6 +12,7 @@ import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory, waresAccessories } from
 import type { AccessoryDefinition } from '../../lib/sprites/accessory-pose';
 import { ACCESSORY_SLOTS } from '../../lib/sprites/accessory-pose';
 import { shuffleInPlace } from '../../lib/util/rng';
+import { isFlowerRow } from '../flower-genetics';
 import type { ShopKind } from '../../types/records/shop-sales';
 
 /**
@@ -181,6 +182,38 @@ export function waresCategory(itemKey: string): WaresCategory | undefined {
     // shelf's whole point. The Crafting Table answers from its own row.
     if (scrollWareRecipe(itemKey) || WORKSHOP_STOCK.has(itemKey)) return 'workshop';
     return getFurnitureDef(itemKey)?.category;
+}
+
+/**
+ * What KIND of thing a counter's row is, as an i18n key under
+ * `story.shop.kind` (owner playtest 2026-11-21: the Wares shelf mixed
+ * emotes, furniture and cosmetics with nothing saying which was which).
+ * The Buy panel draws it over the name. Every row any counter can show has
+ * one: `shop.config.spec.ts` sweeps the Wares shelves and the item registry.
+ *
+ * Ordered like `waresCategory`: the rows that are not bag items first (an
+ * emote, a Wardrobe piece, a swatch, the ground, a recipe), then the
+ * workshop and garden stock, then the item registry's own category.
+ */
+export function wareKindKey(itemKey: string): string {
+    const kind = (name: string) => `story.shop.kind.${name}`;
+    if (getEmoteDef(itemKey)) return kind('emote');
+    if (wardrobeWareAccessory(itemKey)) return kind('cosmetic');
+    const swatch = getSwatchDef(itemKey);
+    if (swatch) return kind(swatch.section === 'wall' ? 'wallpaper' : 'flooring');
+    if (itemKey === TERRAIN_WARE_ID) return kind('land');
+    if (itemKey === CAMP_WARE_ID) return kind('camp');
+    if (scrollWareRecipe(itemKey)) return kind('recipe');
+    if (itemKey === WATERING_CAN_ID || GARDEN_CAN_IDS.includes(itemKey)) return kind('gardenTool');
+    const furniture = getFurnitureDef(itemKey);
+    if (furniture) {
+        if (furniture.station) return kind('station');
+        return kind(isFlowerRow(itemKey) ? 'flower' : 'furniture');
+    }
+    const item = ITEM_REGISTRY[itemKey];
+    if (!item) return kind('item');
+    if (item.megaStone) return kind('megaStone');
+    return kind(item.category);
 }
 
 const MIN_STOCK = 6;

@@ -42,6 +42,7 @@ import {
     swatchShelf,
     wardrobeShelf,
     wardrobeWareAccessory,
+    wareKindKey,
     waresCategory,
     workshopShelf,
 } from '../../../../../shared/config/shops/shop.config';
@@ -87,7 +88,10 @@ import { DailyCycleService } from '../../../../../core/services/daily-cycle/dail
 import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../../dungeon/lib/turn-system/iq-skills';
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
+import { EmotePreviewComponent } from '../../../../multiplayer/ui/emote-preview/emote-preview.component';
+import type { EmotePreviewSpeaker } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
@@ -270,6 +274,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
         PmdItemTileComponent,
         PmdItemTileFitDirective,
         PmdItemShelfComponent,
+        EmotePreviewComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
@@ -362,7 +367,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                 appPmdItemTile
                                 [name]="item.name"
                                 [iconId]="hasIcon(item.key) ? item.key : null"
-                                [glyph]="hasIcon(item.key) || previewFor(item.key) ? null : glyphFor(item.key)"
+                                [glyph]="hasIcon(item.key) || previewFor(item.key) || isEmote(item.key) ? null : glyphFor(item.key)"
                                 [qty]="item.showQty ? item.qty : null"
                                 [detail]="t('story.shop.grid.price', { price: item.price })"
                                 detailTone="price"
@@ -386,6 +391,12 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                         [attr.fill]="run.fill" />
                                     }
                                 </svg>
+                                } @else if (isEmote(item.key)) {
+                                <!-- An emote is drawn as it will look over
+                                     your head (app-emote-preview): never
+                                     its bare glyph, never a species
+                                     portrait standing in for it. -->
+                                <app-emote-preview class="art" [emoteId]="item.key" [speaker]="leader()" />
                                 } }
                             </button>
                         </span>
@@ -418,10 +429,24 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                             [attr.fill]="run.fill" />
                         }
                     </svg>
+                    } @else if (isEmote(row.key)) {
+                    <app-emote-preview class="art" [emoteId]="row.key" [speaker]="leader()" />
                     } @else {
                     {{ glyphFor(row.key) }}
                     }
                     }
+                </ng-container>
+                <!-- An emote's stage: your Pokémon with the emote playing
+                     over its head (or the move itself), the way the square
+                     will show it. -->
+                <ng-container ngProjectAs="[pmdShelfPreview]">
+                    @if (selected(); as row) { @if (isEmote(row.key)) {
+                    <app-emote-preview
+                        class="stage-preview"
+                        mode="stage"
+                        [emoteId]="row.key"
+                        [speaker]="leader()" />
+                    } }
                 </ng-container>
                 <ng-container ngProjectAs="[pmdShelfActions]">
                     @if (selected(); as row) {
@@ -619,6 +644,11 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 height: 100%;
             }
 
+            /* An emote's stage, projected under the Buy panel's name. */
+            .stage-preview {
+                flex: 1 1 auto;
+            }
+
             /* The Buy panel's button, projected into the shared shelf's
                panel (so styled here, where it is written). */
             .action {
@@ -690,6 +720,15 @@ export class KecleonShopDialogComponent {
     private readonly daily = inject(DailyCycleService);
 
     private readonly media = inject(PmdPointerMediaService);
+    private readonly inputDevice = inject(InputDeviceService);
+
+    /**
+     * Who emotes: the team leader, the walker the square draws. The emote
+     * shelf previews and describes every emote on THIS Pokémon, because a
+     * portrait emote shows its own face and an animation its own body.
+     * Null until the save answers (and on a save with no team yet).
+     */
+    protected readonly leader = signal<(EmotePreviewSpeaker & { name: string }) | null>(null);
     /**
      * A phone either way up: the Wares shelves scroll in one row there.
      * Where the Buy panel goes on a phone (under the shelf when it is held
@@ -1061,6 +1100,7 @@ export class KecleonShopDialogComponent {
             title: row.name,
             sub: this.cellDetail(row),
             description: this.describe(row.key),
+            kind: this.t(wareKindKey(row.key)),
         };
     });
 
@@ -1083,6 +1123,12 @@ export class KecleonShopDialogComponent {
         // Haggler IQ (doc 16): the team leader's skill sets the counter's mood
         void this.save.getLeader().then(leader => {
             if (!leader) return;
+            this.leader.set({
+                species: leader.species,
+                shiny: leader.shiny,
+                arrivedAs: leader.arrivedAs ?? null,
+                name: getPMDSpecies(leader.species)?.name ?? leader.species,
+            });
             const eggGroups = getPMDSpecies(leader.species)?.eggGroups ?? [];
             if (hagglerActiveFor(leader.iq, leader.dexNo, eggGroups)) {
                 this.hagglerDiscount.set(HAGGLER_DISCOUNT);
@@ -1234,8 +1280,7 @@ export class KecleonShopDialogComponent {
      * names the one you are standing on now.
      */
     protected describe(key: string): string {
-        const emote = getEmoteDef(key);
-        if (emote) return this.t(`story.emote.kind.${emote.kind}`);
+        if (getEmoteDef(key)) return this.describeEmote(key);
         const piece = wardrobeWareAccessory(key);
         if (piece) {
             return this.t('story.shop.wardrobe.info', { slot: this.t(wardrobeKey(piece.slot)) });
@@ -1250,6 +1295,36 @@ export class KecleonShopDialogComponent {
         }
         if (scrollWareRecipe(key)) return this.t('story.shop.workshop.scroll.info');
         return describeItem(key);
+    }
+
+    protected isEmote(key: string): boolean {
+        return !!getEmoteDef(key);
+    }
+
+    /**
+     * What an emote purchase IS, in words (owner playtest 2026-11-21): what
+     * your Pokémon will show, then that it is kept and where it is used.
+     * Says the same thing the stage preview shows, so a player who cannot
+     * see the preview is told everything it says.
+     */
+    private describeEmote(key: string): string {
+        const def = getEmoteDef(key)!;
+        const leader = this.leader();
+        const who = leader
+            ? this.t('story.shop.emote.who', { species: leader.name })
+            : this.t('story.shop.emote.whoAny');
+        const params = { who, emote: this.t(def.nameKey), glyph: def.glyph };
+        const what =
+            def.kind === 'portrait'
+                ? this.t('story.shop.emote.portrait', params)
+                : def.kind === 'anim'
+                  ? this.t('story.shop.emote.anim', params)
+                  : this.t(def.sheet ? 'story.shop.emote.emojiMark' : 'story.shop.emote.emoji', params);
+        // The wheel opens on V or a held LB (the touch deck's L pill is the
+        // same LB action), whatever the bindings: it is the wheel's own key.
+        const lb = this.inputDevice.padGlyph(LibGamepadButton.LB);
+        const keyName = this.inputDevice.choose('V', lb, lb);
+        return `${what} ${this.t('story.shop.emote.use', { key: keyName })}`;
     }
 
     /** Every way of reaching a cell ends here, so one cursor serves all three. */

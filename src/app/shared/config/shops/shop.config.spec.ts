@@ -13,6 +13,10 @@ import {
     wardrobeShelf,
     wardrobeWareAccessory,
     wardrobeWareId,
+    CAMP_WARE_ID,
+    TERRAIN_WARE_ID,
+    emoteShelf,
+    wareKindKey,
     waresCategory,
     workshopShelf,
 } from './shop.config';
@@ -25,6 +29,8 @@ import { ITEM_CONFIGS } from '../../types/dungeon-item-types';
 import { GARDEN_CAN_IDS, ITEM_REGISTRY, WATERING_CAN_ID } from '../item-registry';
 import { BALANCE } from '../balance.config';
 import { DUNGEON_REGISTRY } from '../dungeon-registry';
+import { SWATCH_LIST } from '../swatch-registry';
+import EN from '../../../../../public/i18n/en.json';
 
 describe('dailyShopStock', () => {
     it('is deterministic for a given date (same rotation for everyone)', () => {
@@ -490,5 +496,63 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
             }
         }
         for (const id of crafted) expect(wardrobeWareAccessory(wardrobeWareId(id)), id).toBeUndefined();
+    });
+});
+
+/**
+ * Every ware says what KIND of thing it is (owner playtest 2026-11-21): the
+ * Buy panel draws `wareKindKey` over the name, so every row any counter can
+ * show needs a key with an English row.
+ */
+describe('wareKindKey', () => {
+    const kinds = (EN as { story: { shop: { kind: Record<string, string> } } }).story.shop.kind;
+    const text = (key: string): string | undefined => kinds[key.replace('story.shop.kind.', '')];
+
+    it('names every ware a counter can show, in en.json', () => {
+        const allCleared = new Set(Object.keys(DUNGEON_REGISTRY));
+        const ids = [
+            ...Object.keys(ITEM_REGISTRY),
+            ...SWATCH_LIST.map(swatch => swatch.id),
+            ...emoteShelf(new Set()).map(entry => entry.itemKey),
+            ...waresAccessories().map(def => wardrobeWareId(def.id)),
+            ...CRAFT_RECIPES.map(recipe => scrollWareId(recipe.id)),
+            ...swatchShelf(allCleared).map(entry => entry.itemKey),
+            TERRAIN_WARE_ID,
+            CAMP_WARE_ID,
+        ];
+        for (const id of ids) {
+            const key = wareKindKey(id);
+            expect(key, id).toMatch(/^story\.shop\.kind\./);
+            expect(text(key), `${id} → ${key} has no English row`).toBeTruthy();
+        }
+    });
+
+    it.each([
+        ['emote', 'portrait.happy'],
+        ['emote', 'anim.bounce'],
+        ['emote', 'emoji.star'],
+        ['land', TERRAIN_WARE_ID],
+        ['camp', CAMP_WARE_ID],
+        ['gardenTool', WATERING_CAN_ID],
+        ['station', CRAFTING_TABLE_ID],
+        ['tool', WORKSHOP_TOOLS[0]],
+        ['material', WORKSHOP_MATERIALS[0]],
+        ['megaStone', 'abomasite'],
+        ['berry', 'oran_berry'],
+    ])('is %s for %s', (kind, id) => {
+        expect(wareKindKey(id)).toBe(`story.shop.kind.${kind}`);
+    });
+
+    it('tells a Wardrobe piece, a recipe, a swatch and a piece of furniture apart', () => {
+        const piece = waresAccessories()[0];
+        expect(wareKindKey(wardrobeWareId(piece.id))).toBe('story.shop.kind.cosmetic');
+        const scroll = CRAFT_RECIPES.find(recipe => recipe.learn === 'scroll')!;
+        expect(wareKindKey(scrollWareId(scroll.id))).toBe('story.shop.kind.recipe');
+        const wall = SWATCH_LIST.find(swatch => swatch.section === 'wall')!;
+        const floor = SWATCH_LIST.find(swatch => swatch.section !== 'wall')!;
+        expect(wareKindKey(wall.id)).toBe('story.shop.kind.wallpaper');
+        expect(wareKindKey(floor.id)).toBe('story.shop.kind.flooring');
+        const stool = Object.keys(ITEM_REGISTRY).find(id => getFurnitureDef(id) && !getFurnitureDef(id)!.station && waresCategory(id) === 'seating')!;
+        expect(wareKindKey(stool)).toBe('story.shop.kind.furniture');
     });
 });

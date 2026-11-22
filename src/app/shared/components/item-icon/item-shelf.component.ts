@@ -18,6 +18,12 @@ export interface ItemShelfDetail {
     readonly sub: string;
     /** What the item does. Said here and nowhere else in the dialog. */
     readonly description: string;
+    /**
+     * What KIND of thing it is ("Emote", "Furniture", "Cosmetic"), drawn
+     * above the name: a shelf that mixes kinds (the Wares counter) says
+     * which one the cursor is on. Absent draws nothing.
+     */
+    readonly kind?: string;
 }
 
 /**
@@ -39,8 +45,10 @@ export interface ItemShelfDetail {
  *   columns and the same tile width;
  * - the pane beside it (UNDER it on a tall, narrow screen,
  *   `PmdPointerMediaService.portraitDetail`) shows the CURSOR's pile: a large
- *   icon (`[pmdShelfArt]`), the name, the facts, the description, and the
- *   consumer's buttons (`[pmdShelfActions]`) with the key hint after them;
+ *   icon (`[pmdShelfArt]`), the kind and the name, the facts, an optional
+ *   larger preview (`[pmdShelfPreview]`, the Wares counter's emote stage),
+ *   the description, and the consumer's buttons (`[pmdShelfActions]`) with
+ *   the key hint after them;
  * - on a short screen (a phone held sideways, `shortScreen`) the pane drops
  *   its thumbnail and puts the buttons beside the name.
  *
@@ -105,10 +113,14 @@ export interface ItemShelfDetail {
                         <ng-content select="[pmdShelfArt]" />
                     </span>
                     <div class="panel-lines">
+                        @if (row.kind) {
+                        <p class="panel-kind">{{ row.kind }}</p>
+                        }
                         <h3 class="panel-title">{{ row.title }}</h3>
                         <p class="panel-sub">{{ row.sub }}</p>
                     </div>
                 </div>
+                <div class="panel-preview"><ng-content select="[pmdShelfPreview]" /></div>
                 <p class="panel-desc">{{ row.description }}</p>
                 <div class="panel-actions">
                     <ng-content select="[pmdShelfActions]" />
@@ -220,6 +232,11 @@ export interface ItemShelfDetail {
                 grid-area: desc;
             }
 
+            /* The full width of a compact pane, under its name row. */
+            .panel.compact .panel-preview {
+                grid-column: 1 / -1;
+            }
+
             .panel.compact .thumb {
                 display: none;
             }
@@ -248,6 +265,28 @@ export interface ItemShelfDetail {
 
             .panel-lines {
                 min-width: 0;
+            }
+
+            /* The preview, when the consumer projects one; nothing at all
+               when it does not. */
+            .panel-preview {
+                display: flex;
+                flex: 0 0 auto;
+            }
+
+            .panel-preview:empty {
+                display: none;
+            }
+
+            /* The kind, a small label over the name: words, so a shelf
+               of mixed kinds never relies on the icon alone to say which. */
+            .panel-kind {
+                margin: 0 0 var(--ui-space-1);
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: var(--pmd-gold);
             }
 
             .panel-title {
