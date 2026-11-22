@@ -678,27 +678,76 @@ keyed line until M-A has landed (`bankMoney` must survive sync).
 
 ### 6.3 The Trade Post dialog
 
-`TradePostDialogComponent`, `PmdDialogFrameComponent` chrome, a
-`role="tablist"` header exactly like the bulletin board's
-(`bulletin-board-dialog.component.ts`), five tabs:
+_Rewritten 2026-11-22 (#4601) to describe what shipped. The redesign's audit,
+its findings and the before/after screenshots are
+[`docs/review/trade-post-redesign/README.md`](../review/trade-post-redesign/README.md);
+the keyboard journey is `e2e/tests/trade-post.spec.ts`._
 
-| Tab | Contents |
+`TradePostDialogComponent` (`features/town/ui/dialog/trade-post-dialog/`) is
+the shell: the Kecleon shop's chrome (`PmdDialogFrameComponent`,
+`size="full"`), one `app-pmd-tab-strip` with five counters, and the state
+they share (`TradePostStore`). Each counter is its own component
+(`*-counter/`) that loads and acts for itself, and what it keeps between
+visits to its tab (the page, the query, a half-filled form) is its
+`*CounterState`, provided by the shell, so a tab switch drops nothing.
+Q and E (LB and RB on a pad) are the previous and next counter from
+anywhere in the dialog but a text field.
+
+**The header, on every counter.** The title, a **How the Post works**
+button, and the **wallet line**: "Post wallet: 1840 Poké · not carried, not
+banked", a `role="status"` line read once as the Post opens and again after
+every write, so the Market, whose own read never touches the vault, still
+shows what a purchase spends. Until the Post has answered it says "not known
+yet", never a balance it does not have. How the Post works is ngx-ui's
+`lib-game-popover` with the three rules the first-visit scene reads aloud
+(only goods the Post holds trade, your bag cannot; where goods come from;
+withdrawing is one way), so a player who skipped the scene still meets them.
+A frozen account gets Pelipper's line under the wallet, once.
+
+**Under the tabs.** The counter's subtitle (what it is for, which also
+describes the tab panel) and the **step header**, `app-pmd-trade-summary`:
+what you give, what you get, with whom, and where it stands (Review, Bought,
+Not sold, step 2 of 3). A counter fills it as a trade takes shape and the
+confirmation then says the same thing in one sentence.
+
+**Every counter is the shop's shelf.** `app-pmd-item-shelf` around an
+`appPmdIconGrid` of item tiles (an item's icon, name, stack badge and price;
+a Pokémon's portrait and "Name Lv n"), with the detail pane beside it (under
+it on a tall, narrow screen) for the cursor's good, and the shelf's rail as
+the one pager, hidden while everything fits on one page. Arrows, the d-pad
+and Tab move the cursor; Enter, Space, A or a tap opens the pane with focus
+on its first control; Escape or B goes back to the tile. Every shelf windows
+its rows, so the frame never scrolls. A closed row (sold, expired, taken
+back) is a dimmed tile with a marker and its state in words.
+
+| Counter | What shipped |
 |---|---|
-| **Market** | filter (kind / category / species), sort (price, newest, expiring), keyset pagination; row = sprite + name + qty + price + seller card; Buy → confirm with the total and "it will be in your Vault" |
-| **My Stall** | active listings with cancel; `stallSize` meter; **List** flow picks from the **Vault** (never the bag), qty, price with the §5 item 7 hint and live fee breakdown, confirm |
-| **Vault** | server goods by kind with provenance in words ("bought from <card>", "Post credit, 12 Sep board"); **Withdraw** per row; the wallet balance and a Withdraw-Poké action (gated on M-A). *Shipped 2026-11-22 as the shop's shelf*: the wallet is its own coin tile, then items and Pokémon; the pane says what the good is, How many (`lib-game-stepper`: one stack up to `maxListingQty`, or Poké up to `maxPrice`, typed digits corrected out loud), where it lands (the bag else Kangaskhan storage; the team's storage; the bank), and Withdraw one / ×n / all; the confirmation restates the amount and the destination and that nothing goes back in |
-| **Imports** | today's Kecleon Import stock with `qtyLeft`; Buy / Sell-to-stall; the reference prices every listing is measured against. *Shipped 2026-11-22 as the shop's shelf*: Buy from the brothers / Sell to the brothers as `aria-pressed` toggles, one shelf at a time; stock tiles with the asking price and the stock left (sold out in words), sell tiles for vault items only with the buyback; the pane puts both prices side by side, How many (`lib-game-stepper` bounded by `qtyLeft` or the stack, `maxListingQty` and, buying, what the Post wallet covers) and the total; both confirmations restate the total, the sell one the payout |
-| **Parcels** | inbox (accept/decline, offer and ask side by side), outbox (cancel), Compose (friend code or friends list → build offer/ask **from the Vault**). *Shipped 2026-11-22 as the shop's shelf*: Inbox / Sent / Send a parcel as `aria-pressed` toggles; a tile per parcel named for the other team (its team name from the friends list, else "Player n"), status and expiry date in words; the pane shows offer and ask side by side (`app-pmd-trade-summary`, from the player's side), with Accept and Decline or Take back, each confirming both sides and who with (accepting an ask says it leaves the vault). Sending is three steps: a vault good with How many (`lib-game-stepper`, one stack up to `maxListingQty`), a friend tile (team name and leader portrait) or "Someone else" with a typed Player ID, with the player's own Player ID shown, then a review in the step header (give the good, get "Nothing (a gift)", with the team) and a confirmed Send. The client sends gifts only (an empty ask); Pokémon on a side are counted ("n Pokémon"), since the contract carries only their uuids |
+| **Market** | Kind (Everything / Items / Pokémon) and sort (Newest / Price low to high / Price high to low / Expiring soon) as `aria-pressed` toggles in one `libRovingToolbar`; a labeled search under it, on every kind, run on Enter (a whole item name filters by item, anything else by species), with its hint under the field. A tile per listing; the pane says the seller, the total, the dates it was listed and expires, what the good is, and, when the wallet is short, what it holds. **Buy for n Poké** opens a confirmation that restates the trade: "Buy Oran Berry ×10 from Team Lanturn for 600 Poké from your Post wallet? That leaves 1240 Poké in the wallet, and Oran Berry ×10 lands in your Vault." A sold or expired listing keeps a disabled Buy with the reason above it. Keyset pages are one pager with the grid's windows: "Page 3" while the Post has another page, "Page 3 / 3" at its end. An empty Market stands Pelipper over the line and two buttons, Go to Kecleon Imports and Go to Your stall |
+| **Your stall** | A slots meter ("2 of 3 stall slots in use", `role="meter"`), and what to do when it is full. **Your listings** and **List something new** are two shelves behind `aria-pressed` toggles, one at a time. A listing tile says its status and its expiry date ("For sale · ends 11/29/2026"); the pane's Take down confirms what goes back to the Vault and that the fee is not refunded. List something new is a tile per Vault good, and its pane is the form, one step a line: How many (`lib-game-stepper`, bounded by the stack and `maxListingQty`), the Asking price each (an editable stepper bounded by `priceBoundsFor`, which corrects a typed price out loud), **Use Kecleon's price**, the listing fee (`listingFeeFor`) and what a sale pays after the sale tax (`saleTaxFor`), all live, then **List for nP**. Enter walks How many → price → List. The confirmation restates the listing, the fee, the tax, the proceeds and the expiry date |
+| **Vault** | The wallet is its own coin tile, then items and Pokémon; the pane says what the good is, How many (`lib-game-stepper`: one stack up to `maxListingQty`, or Poké up to `maxPrice`, typed digits corrected out loud), where it lands (the bag, else Kangaskhan storage; the team's storage; the bank), and Withdraw one / ×n / all. The confirmation restates the amount and the destination and that nothing goes back in |
+| **Kecleon Imports** | Buy from the brothers / Sell to the brothers as `aria-pressed` toggles, one shelf at a time; stock tiles with the asking price and the stock left (sold out in words), sell tiles for vault items only with the buyback; the pane puts both prices side by side, How many (`lib-game-stepper` bounded by `qtyLeft` or the stack, `maxListingQty` and, buying, what the Post wallet covers) and the total. Both confirmations restate the total, the sell one the payout |
+| **Parcels** | Inbox / Sent / Send a parcel as `aria-pressed` toggles. A tile per parcel is named for the other team (its team name from the friends list, else "Player n"), with its status and expiry date in words; the pane shows offer and ask side by side (`app-pmd-trade-summary`, from the player's side) with Accept and Decline, or Take back, each confirming both sides and who with (accepting an ask says what leaves the vault). Sending is three steps: a vault good with How many; **who**, a tile per friend (team name and leader portrait, from the friends list) or "Someone else" with a typed Player ID, with the player's own Player ID shown; then a review sentence and a confirmed Send. The Sent shelf then holds the parcel, named for the friend, with the good in its label and its pane |
 
-There is no wallet deposit anywhere in the game, and the UI says so once, in
-register, on the Vault tab: "Regulation 7-C, subsection one. The Post counts
-what the Post has *seen*. Your satchel has not been seen." Persian's bank
-stays a two-button dialog; the grudge writes itself ("He runs a *post
-office*. I run a *bank*. Only one of us takes deposits.").
+**Guests.** The Market and Kecleon Imports stay browsable, because their
+reads are public, with no write controls; the wallet line says there is none
+until you sign in. Your stall, the Vault and Parcels show one authored
+sign-in state with the one Sign in button, in place of the counter.
 
-Guests see every tab; every write button is replaced by the one sign-in
-affordance. Frozen accounts (§5 item 14) see the same on list/buy/lodge/
-import, with Pelipper's authored line for it.
+**Not shipped, and still open.**
+
+- The client sends gifts only: Send a parcel builds an offer and an empty
+  ask. The contract carries both sides and the Inbox shows an ask a parcel
+  arrives with, but nothing here composes one.
+- A Pokémon on a parcel side is counted ("1 Pokémon"), not named: the
+  contract carries register uuids only, and naming one is an api-time and
+  contract change.
+- The Market's filter has no item category, and its seller is a team name
+  (or "A quiet trader"), not a seller card.
+- The Vault does not say a good's provenance in words, and the "no deposit"
+  line ("Your satchel has not been seen") was not added; How the Post works
+  says the same rule plainly.
+- There is no two-player parcel test: the journey is one player against a
+  stubbed Post.
 
 ### 6.4 Errors, in register
 
@@ -739,39 +788,49 @@ than a toast.
 
 ## §8 Accessibility (WCAG 2.2 AA)
 
-- Listings render as a `role="list"` of `role="listitem"` rows, not a
-  `<table>` — sortable *controls* live in a toolbar with `aria-pressed` and
-  a live-region announcement of the new order (1.3.1, 4.1.3).
-  *Shipped 2026-11-22 as the Kecleon shop's shelf*: the listings are an icon
-  grid (`role="grid"`, doc 29 §6c) of item tiles over the keyset page, with
-  a detail pane beside it, rather than a list of rows; kind and sort are
-  `libGameBtn` toggles with `aria-pressed` in one `libRovingToolbar`, and a
-  new order is said in the Post's live region.
-- Every row's state (active / sold / expired / frozen) is text, not color;
-  the sold state also keeps the row's Buy button present but disabled with
-  a reason (1.4.1, 3.3.1).
-- Price inputs carry the bounds hint as `aria-describedby`; an out-of-bounds
-  value is announced and corrected, never silently clamped (3.3.3).
-  *Shipped 2026-11-22 on Your stall*: How many and the Asking price are
-  ngx-ui's `lib-game-stepper` (the price editable). The stepper owns its
-  field's `aria-describedby` for its correction line, a polite live region
-  that says what a typed price was changed to and why, so the bounds travel
-  in the spinbutton's `aria-valuemin`/`aria-valuemax` and its value text
-  ("750 Poké each, from 75 to 1500"), with the same hint visible under it.
-  The live fee and proceeds lines describe the List button. Your listings
-  and List something new are an item shelf each, one at a time behind two
-  `aria-pressed` toggles; a full stall keeps List present but disabled, with
-  what to do said above the toggles and in the pane, rather than hidden as
-  the limits table above first had it.
-- Confirm dialogs go through `DialogService.confirm()` and read the fee
-  breakdown in one sentence for screen readers (2.4.6).
-- Keyboard, gamepad (`LibGamepadService` action registration, the hub-menu
-  pattern) and touch all reach every tab, row, and control; the picker is the
-  storage dialog's, already audited (2.1.1).
-- Polling never steals focus; new rows are announced as a count ("3 new
-  listings") not inserted under the cursor (2.4.3).
-- Nothing here is timed; parcel and listing expiries are days, shown as
-  dates (2.2.1).
+_Rewritten 2026-11-22 (#4601) to describe what shipped._
+
+- **Listings are a grid of tiles, not a table.** Every counter's goods are an
+  icon grid (`role="grid"`, doc 29 §6c) with a detail pane, and each tile's
+  accessible name says the whole row: "Oran Berry ×10, 600 Poké, from Team
+  Lanturn". Kind, sort and every counter's modes are `libGameBtn` toggles with
+  `aria-pressed` in one `libRovingToolbar` (one tab stop), and a new sort
+  order is said in the Post's live region ("Sorted: Price low to high.")
+  (1.3.1, 4.1.3).
+- **State is text, not color.** A tile's status (For sale, Sold, Taken down,
+  Expired, Waiting) is in its name and on the tile, a closed tile also
+  carries a marker, and a sold or expired listing keeps its Buy, disabled,
+  with the reason above it in the pane (1.4.1, 3.3.1).
+- **Numbers are steppers that say what they did.** How many, the Asking
+  price and the Poké to withdraw are ngx-ui's `lib-game-stepper`
+  (`role="spinbutton"`: Up/Down, PageUp/PageDown by a big step, Home/End,
+  LT/RT on a pad). The bounds travel in `aria-valuemin`/`aria-valuemax` and
+  the value text ("151 Poké each, from 15 to 300"), with the same hint
+  visible under the field. A typed price outside the band is corrected and
+  the correction is said in the stepper's own live line ("The highest ask
+  the Post accepts is 300P. Set to 300P."), never clamped silently (3.3.3).
+- **The fee is on the form, before the confirmation.** The listing fee and
+  what a sale pays after tax are live lines under the price, and they
+  describe the List button (`aria-describedby`).
+- **Every write confirms, and the confirmation restates the trade.** All of
+  them go through `DialogService.confirm()` with `defaultTo: 'cancel'`, so a
+  press that reaches a prompt unread lands on Not now: Buy (the good, the
+  seller, the price, the wallet after it, the Vault), List (the good, each
+  and total, the fee, the tax, the proceeds, the expiry date), Take down,
+  Withdraw (the amount and where it lands), the brothers' buy and sell (the
+  total, the payout), and a parcel's Send, Accept, Decline and Take back
+  (both sides and who with) (2.4.6).
+- **Keyboard, pad and touch reach everything.** Arrows walk a shelf, Enter
+  or Space opens the pane on its first control, Escape goes back to the
+  tile, Q/E (LB/RB) change counter from anywhere but a text field, and a mouse passing over a
+  tile moves nothing, so the pointer can reach the pane's buttons. The
+  keyboard path through the wallet line, a Market buy, a stall listing and a
+  parcel to a friend is `e2e/tests/trade-post.spec.ts` (2.1.1).
+- **Polling never steals focus.** The 15 s poll refreshes the open counter
+  quietly and never clears a notice the player is reading. New rows are not
+  announced as a count ("3 new listings"); that is still open (2.4.3).
+- **Nothing is timed.** Listing and parcel expiries are days, shown as
+  dates on the tile and in the pane (2.2.1).
 
 ---
 
