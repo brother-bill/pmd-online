@@ -74,5 +74,19 @@ is in the objects manifest fixture. Nice to have, none of it blocking:
 - Planted faults: a star-flower light moved to dark seabed, and a Bountiful
   lamp moved onto the road home. Both failed the spec (glow, station
   distance, reach for all three bodies), and both were reverted.
-- `pnpm run test`: see the commit that adds this note.
+- `pnpm run test`: 1605 files, 27,769 passed, 17 skipped and 6 failed, in 5
+  files. None of them imports anything this change touched:
+  - Five were timeouts on a loaded box: `colosseum-army-receipt`,
+    `zone-registry` (the Explorers allowlist), `wardrobe-dialog` and two in
+    `story-script-reader`.
+  - The sixth was `zone-night.spec.ts`'s lava earcut spy. That spy is bound
+    by whichever spec first loads `LightMapLayer` in a worker
+    (`friend-area-zone-lamps.md`). The new spec never imports it (its graph
+    is the water and biome renderers, `zone-lamps` and `zone-mood`), but it
+    does change which files share a worker.
+
+  All five files pass when run on their own
+  (`pnpm run test:dir <the five files>`: 84 tests green). If the zone-night
+  one recurs on CI, the fix belongs to that spec's ordering hazard, not to
+  these sidecars.
 - No e2e: a fleet job cannot run Playwright.
