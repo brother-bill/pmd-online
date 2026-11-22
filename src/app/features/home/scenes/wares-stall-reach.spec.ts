@@ -129,6 +129,18 @@ describe("Sudowoodo's stall stands somewhere you can shop at it (owner playtest 
             const reach = mapReach(fixture, marker(id, 'spawn'), body, campSolidBoxes(id, marker(id, 'house')));
             expect(reach.standable(front), `${id}: the counter's front`).toBe(true);
             expect(reach.promptAt(front, all), `${id}: the prompt at the counter`).toBe('wares');
+            // …and never the road home's: its prompt stands at the walker's own
+            // point clamped into the trigger (`exitPromptPoint`), and the nearer wins.
+            for (const dy of [26, 30, 34]) {
+                for (const dx of [-8, 0, 8]) {
+                    const at = { x: WARES_STALLS[id].x + dx, y: WARES_STALLS[id].y + dy };
+                    const toExit = Math.hypot(
+                        Math.max(0, exit.x - at.x, at.x - (exit.x + exit.w)),
+                        Math.max(0, exit.y - at.y, at.y - (exit.y + exit.h)),
+                    );
+                    expect(toExit, `${id}: the road home's prompt beats the Wares at (${at.x},${at.y})`).toBeGreaterThan(Math.hypot(dx, dy));
+                }
+            }
             for (const target of all) {
                 expect(reach.approach(target).octants.length, `${id}: '${target.key}' walled off`).toBeGreaterThan(0);
                 expect(reach.promptSpot(target.key, all), `${id}: '${target.key}' never offered`).not.toBeNull();

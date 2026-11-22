@@ -75,7 +75,7 @@ async function drawn(page, count) {
     const open3d = await page.evaluate(() => window.__pmdTestApi.campRendererPreference.state().open);
     if (!open3d) await page.keyboard.press('j');
     await page.waitForFunction(() => (window.__pmdTestApi.camp3d?.state()?.frames ?? 0) > 2, undefined, { timeout: 300_000 });
-    await page.waitForFunction(() => window.__pmdTestApi.camp3d?.state()?.counts?.wares === true, undefined, { timeout: 120_000 })
+    await page.waitForFunction(() => (window.__pmdTestApi.camp3d?.state()?.models?.files ?? []).some(file => file.id === 'sudowoodo_stand'), undefined, { timeout: 120_000 })
         .catch(() => console.log('the stand model did not stand'));
     await page.mouse.move(W / 2, H / 2);
     for (let i = 0; i < Number(process.env.ZOOM ?? 3); i++) {
@@ -85,7 +85,7 @@ async function drawn(page, count) {
     await drawn(page, 30);
     const state = await page.evaluate(() => {
         const s = window.__pmdTestApi.camp3d.state();
-        return { wares: s.counts?.wares, actorsShown: s.counts?.actorsShown };
+        return { stand: (s.models?.files ?? []).find(file => file.id === 'sudowoodo_stand') ?? null, actorsShown: s.counts?.actorsShown };
     });
     console.log('camp3d', JSON.stringify(state));
     await page.screenshot({ path: path.join(OUT, `wares-${TERRAIN}-3d-${size}.png`), timeout: 280_000 });

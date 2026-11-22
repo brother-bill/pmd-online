@@ -31,7 +31,8 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  * clear of the map's colliders, the house, the road home and the spawn, at
  * least one walk-up radius from every other walk-up (the door, the road
  * sign, the pond, the friend-plot signs, the ground pickups), the ground in
- * front of the counter is standable and offers the Wares, every other
+ * front of the counter is standable and offers the Wares (never the road
+ * home's prompt, which names the nearest way out), every other
  * walk-up is still reachable and offered for the roster's largest and
  * smallest walkers, and the way home stays open.
  * `wares-stall-reach.spec.ts` holds every row to those rules.
@@ -58,9 +59,11 @@ export const WARES_STALLS: Readonly<Record<CampId, MapPoint>> = {
     // South of the yard, left of the road sign, facing the clearing's mouth.
     forest: { x: 284, y: 404 },
     // On the grass below the cliff road, where it arrives, beside the way home.
-    cliff: { x: 736, y: 248 },
-    // On the stone ring east of the yard, above the arrival.
-    cavestop: { x: 380, y: 264 },
+    cliff: { x: 728, y: 240 },
+    // On the stone ring's west side, across the yard from the arrival: the
+    // east side, between the yard and the wall, is the road home's own
+    // ground, and its prompt would name the way out at the counter.
+    cavestop: { x: 76, y: 304 },
     // Under the ice spires north of the arrival.
     snow: { x: 424, y: 136 },
     // On the grass above the sandy path west of the yard, facing it, by the river.
@@ -112,7 +115,7 @@ export function waresStallFor(terrain: TerrainId): MapPoint | null {
     // By the table itself, not the terrain registry: this module stays
     // types-only, so the camp's 3D chunk (which reads the model id and its
     // offset) carries none of the registry (`camp-3d-chunk.spec.ts`).
-    return Object.hasOwn(WARES_STALLS, terrain) ? WARES_STALLS[terrain] : null;
+    return terrain in WARES_STALLS ? WARES_STALLS[terrain] : null;
 }
 
 /** The stall's solid box at `at`, in map px. */
