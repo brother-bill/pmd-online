@@ -33,7 +33,7 @@ import { cafeFacadeStyle } from '../../../restaurant/lib/economy/restaurant-rewa
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { NorthStationKey } from './guild-grounds-stations';
-import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
+import { NORTH_DESCRIPTOR, NORTH_STATIONS, STUDIO_GREETINGS } from './guild-grounds-stations';
 import type { DistrictPoi } from './district-poi';
 import { GUILD_GROUNDS_POIS } from './guild-grounds-pois';
 import { TableProp } from '../../../../core/scenes/hub-props/table-prop';
@@ -413,6 +413,10 @@ export class GuildGroundsScene extends DistrictScene {
         if (station.key === 'dojo' && !this.dojoUnlocked) {
             return this.storyText('story.square.dojo.label.closed');
         }
+        // "Smeargle's Look Studio": the keeper's name in the player's language.
+        if (station.key === 'studio' && station.labelKey && station.npcName) {
+            return this.storyText(station.labelKey, { name: this.storyState.speciesName(station.npcName) });
+        }
         return super.stationPromptLabel(station);
     }
 
@@ -751,6 +755,11 @@ export class GuildGroundsScene extends DistrictScene {
                 this.openSimpleDialog(MoveRelearnerDialogComponent);
                 return;
             }
+            // Smeargle's Look Studio (owner 2026-11-22): his greeting, then
+            // the player's own card in Edit look.
+            case 'studio':
+                await this.visitLookStudio('studio', STUDIO_GREETINGS);
+                return;
             case 'quiz':
                 this.openQuizTent();
                 return;
@@ -1041,9 +1050,12 @@ export class GuildGroundsScene extends DistrictScene {
 
     // ─── ambient chatter (doc 20 §5) ───
 
-    /** The chat panel is a surface the town must not talk over. */
+    /**
+     * The chat panel is a surface the town must not talk over, and so is a
+     * player card: Smeargle does not talk over the look he is helping choose.
+     */
     protected override chatterBusy(): boolean {
-        return this.chat.panelOpen();
+        return this.chat.panelOpen() || this.playerCard.isOpen();
     }
 
     protected override onShutdown(): void {

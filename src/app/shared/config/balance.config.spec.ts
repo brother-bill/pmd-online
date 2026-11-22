@@ -34,7 +34,9 @@ describe('balance.config', () => {
         expect(biome.desert.effect).toBe('dust');
         expect(biome.swamp.effect).toBe('fireflies');
         expect(biome.volcano.effect).toBe('embers');
-        expect([biome.cave.effect, biome.plains.effect, biome.beach.effect]).toEqual(['none', 'none', 'none']);
+        expect([biome.cave.effect, biome.plains.effect]).toEqual(['none', 'none']);
+        expect([biome.beach.effect, biome.badlands.effect, biome.mountain.effect, biome.isle.effect]).toEqual(['sand', 'grit', 'clouds', 'petals']);
+        expect(biome.lightMoteStride).toBe(2);
     });
     it('bounds outdoor derived resources and keeps the civil keyframes ordered', () => {
         const lighting = BALANCE.lighting;
