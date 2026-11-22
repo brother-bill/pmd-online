@@ -326,20 +326,22 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(camera.stop).toBe(start);
         });
 
-        it("reports the azimuth it drew to the walker after each frame, and 0 on its way out (doc 77 §6, W1)", async () => {
+        it("reports the camera it drew to the walker after each frame, and none on its way out (doc 77 §6, W1)", async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
             const camera = rig.scene().stageCamera;
             rig.draw();
-            expect(rig.reportCameraYaw).toHaveBeenLastCalledWith(STAGE_SET_CAMERA.startAzimuth);
+            // The camera itself, so the walk reads its azimuth and the yard's Decorate its framing.
+            expect(rig.reportCamera).toHaveBeenLastCalledWith(camera);
+            expect(camera.azimuth).toBe(STAGE_SET_CAMERA.startAzimuth);
             camera.turn(1);
             // The pose the screen shows, not the goal: the turn lands on the next step.
             camera.step(1 / 60, null);
             rig.draw();
-            expect(rig.reportCameraYaw).toHaveBeenLastCalledWith(STAGE_SET_CAMERA.stops[start + 1]);
+            expect(rig.reportCamera).toHaveBeenLastCalledWith(camera);
             expect(camera.azimuth).toBe(STAGE_SET_CAMERA.stops[start + 1]);
             destroyCamp3dView(rig);
-            expect(rig.reportCameraYaw).toHaveBeenLastCalledWith(0);
+            expect(rig.reportCamera).toHaveBeenLastCalledWith(null);
             rig = undefined;
         });
 
@@ -732,6 +734,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             await rig.settle();
             const probe = api['camp3d'] as { state(): Record<string, unknown>; bench(ms: number): Promise<unknown> };
             expect(probe.state()).toMatchObject({ frames: 7, gpu: 'ANGLE (Test GPU)', terrain: 'forest', stop: start, inputYaw: STAGE_SET_CAMERA.stops[start], interrupted: false });
+            // The facts the camp was built from, its yard among them (#4606).
+            expect(probe.state()['facts']).toMatchObject({ terrainId: 'forest', yard: null, yardOrigin: { x: 96, y: 96 } });
             await expect(probe.bench(300)).resolves.toMatchObject({ drawCalls: 41, textures: 9, phaser: 'headless', preset: 'high', quality: 'full' });
             expect(rig.game.loop.sleep).not.toHaveBeenCalled();
             destroyCamp3dView(rig);

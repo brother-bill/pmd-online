@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
 import { Scenes } from '../../../shared/enums/scenes';
+import type { YardSpot } from '../lib/decorate-return';
+import { CELL_PX } from './interior-set';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
@@ -17,8 +19,12 @@ const scene = PlotScene.prototype as unknown as {
     publishYardDoor(): void;
     decorateFromYard(): Promise<void>;
     decorateIfWalkedIn(): void;
-    enterInterior(opts?: { door?: boolean; decorate?: boolean }): Promise<void>;
+    enterInterior(opts?: { door?: boolean; decorate?: YardSpot }): Promise<void>;
+    leaveInterior(opts?: { back?: YardSpot }): Promise<void>;
     onInit(data?: object): void;
+    onDistrictCreate(): Promise<void>;
+    shutDoorAfterReveal(stage: unknown): void;
+    settleReturnSpot(): void;
     roomDoor(edit?: { mayDecorate: boolean } | null): unknown;
 };
 
@@ -73,8 +79,9 @@ describe('the yard\'s Decorate walks in through the house\'s door', () => {
             dialogBusy: false,
             visitBusy: false,
             isUiCaptured: () => false,
-            player: { sprite: {}, inputLocked: false },
+            player: { sprite: { x: 412, y: 268 }, inputLocked: false, direction: 'up-left', heading: 140 },
             friendPlots: { lot: { set: vi.fn() } },
+            camp3dWalk: { framing: () => ({ stop: 2, dist: 9.5 }) },
             enterInterior: vi.fn(async function (this: { departing: boolean }) {
                 this.departing = true;
             }),
@@ -87,7 +94,10 @@ describe('the yard\'s Decorate walks in through the house\'s door', () => {
         const subject = pressable();
         await scene.decorateFromYard.call(subject);
         expect(subject.friendPlots.lot.set).toHaveBeenCalledWith(null);
-        expect(subject.enterInterior).toHaveBeenCalledExactlyOnceWith({ decorate: true });
+        // …with the spot it was pressed on, so the editor's close walks back to it.
+        expect(subject.enterInterior).toHaveBeenCalledExactlyOnceWith({
+            decorate: { x: 412, y: 268, facing: 'up-left', heading: 140, camera: { stop: 2, dist: 9.5 } },
+        });
         // Walked in: the yard's door is not put back up behind the player.
         expect(subject.editor.setHouseDoor).not.toHaveBeenCalled();
     });
@@ -101,7 +111,7 @@ describe('the yard\'s Decorate walks in through the house\'s door', () => {
     it('nothing while the walker is not the player\'s: a dialog, a line, a visit in flight, a walk already going', async () => {
         for (const over of [
             { dialogBusy: true }, { visitBusy: true }, { departing: true }, { isUiCaptured: () => true },
-            { player: { sprite: {}, inputLocked: true } }, { player: { inputLocked: false } },
+            { player: { sprite: { x: 0, y: 0 }, inputLocked: true } }, { player: { inputLocked: false } },
         ]) {
             const subject = pressable(over);
             await scene.decorateFromYard.call(subject);
@@ -127,8 +137,9 @@ describe('the yard\'s Decorate walks in through the house\'s door', () => {
                 await transition();
             }),
         });
-        await scene.enterInterior.call(subject, { decorate: true });
-        expect(transitionToLazy).toHaveBeenLastCalledWith(Scenes.HomeRoom, { decorate: 'yard' });
+        const back: YardSpot = { x: 412, y: 268, facing: 'left', heading: 90, camera: null };
+        await scene.enterInterior.call(subject, { decorate: back });
+        expect(transitionToLazy).toHaveBeenLastCalledWith(Scenes.HomeRoom, { decorate: 'yard', back });
         Object.assign(subject, { departing: false });
         await scene.enterInterior.call(subject);
         expect(transitionToLazy).toHaveBeenLastCalledWith(Scenes.HomeRoom, undefined);
@@ -137,17 +148,22 @@ describe('the yard\'s Decorate walks in through the house\'s door', () => {
 
 describe('the room opens on the Yard once, after a walk-in', () => {
     function arrived(data: object | undefined, over: Record<string, unknown> = {}) {
-        const editor = { insideHouse: () => true, openOnYard: vi.fn(async () => true) };
+        const editor = { insideHouse: () => true, openOnYard: vi.fn(async () => true), whenClosed: vi.fn() };
         const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
             roomScene: true,
+            interiorOpen: true,
+            departing: false,
+            scene: { isActive: () => true },
+            leaveInterior: vi.fn(async () => undefined),
             sceneService: { setCurrentScene: vi.fn() },
             crashReports: { reportRejection: () => () => undefined },
             editor,
             ...over,
-        }) as Record<string, unknown> & { editor: typeof editor };
+        }) as Record<string, unknown> & { editor: typeof editor; leaveInterior: ReturnType<typeof vi.fn> };
         scene.onInit.call(subject, data);
         return subject;
     }
+    const back: YardSpot = { x: 412, y: 268, facing: 'up', heading: 180, camera: { stop: 1, dist: 8 } };
 
     it('the room walked into by the yard\'s Decorate opens the editor on the Yard, once', () => {
         const subject = arrived({ decorate: 'yard' });
@@ -163,11 +179,177 @@ describe('the room opens on the Yard once, after a walk-in', () => {
         }
     });
 
-    it('a door that does not open by the time the room stands (a lot frozen on the way) opens nothing', () => {
-        const subject = arrived({ decorate: 'yard' });
+    it('a door that does not open by the time the room stands (a lot frozen on the way) opens nothing, and walks straight back out', () => {
+        const subject = arrived({ decorate: 'yard', back });
         subject.editor.insideHouse = () => false;
         scene.decorateIfWalkedIn.call(subject);
         expect(subject.editor.openOnYard).not.toHaveBeenCalled();
+        expect(subject.leaveInterior).toHaveBeenCalledExactlyOnceWith({ back });
+    });
+
+    it('the editor it opened walks the player back out to the spot when it closes, and only once', async () => {
+        const subject = arrived({ decorate: 'yard', back });
+        scene.decorateIfWalkedIn.call(subject);
+        await vi.waitFor(() => expect(subject.editor.whenClosed).toHaveBeenCalledOnce());
+        const [then, owner] = subject.editor.whenClosed.mock.calls[0] as [() => void, object];
+        expect(owner).toBe(subject);
+        // Still in the house while the editor is up.
+        expect(subject.leaveInterior).not.toHaveBeenCalled();
+        then();
+        then();
+        expect(subject.leaveInterior).toHaveBeenCalledExactlyOnceWith({ back });
+    });
+
+    it('an editor that did not open (a save in flight) walks the player straight back out', async () => {
+        const subject = arrived({ decorate: 'yard', back });
+        subject.editor.openOnYard = vi.fn(async () => false);
+        scene.decorateIfWalkedIn.call(subject);
+        await vi.waitFor(() => expect(subject.leaveInterior).toHaveBeenCalledExactlyOnceWith({ back }));
+        expect(subject.editor.whenClosed).not.toHaveBeenCalled();
+    });
+
+    it('Decorate pressed in the house, or a walk-in that carried no spot, stays in the house', async () => {
+        const opened = arrived(undefined);
+        await opened.editor.openOnYard();
+        expect(opened.leaveInterior).not.toHaveBeenCalled();
+        const spotless = arrived({ decorate: 'yard', back: { x: 'nowhere' } });
+        scene.decorateIfWalkedIn.call(spotless);
+        await vi.waitFor(() => expect(spotless.editor.openOnYard).toHaveBeenCalledOnce());
+        await Promise.resolve();
+        expect(spotless.editor.whenClosed).not.toHaveBeenCalled();
+        expect(spotless.leaveInterior).not.toHaveBeenCalled();
+    });
+
+    it('nothing walks out of a room already leaving, or a scene that is gone', () => {
+        for (const over of [{ departing: true }, { scene: { isActive: () => false } }, { interiorOpen: false }]) {
+            const subject = arrived({ decorate: 'yard', back }, over);
+            subject.editor.insideHouse = () => false;
+            scene.decorateIfWalkedIn.call(subject);
+            expect(subject.leaveInterior).not.toHaveBeenCalled();
+        }
+    });
+});
+
+describe('the walk back out goes under the curtain, onto the spot it was pressed on', () => {
+    function leaving(over: Record<string, unknown> = {}) {
+        const transitionTo = vi.fn(async () => undefined);
+        const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
+            roomScene: true,
+            departing: false,
+            player: { inputLocked: false },
+            scene: { isActive: () => true },
+            home3d: { isOpen: () => false },
+            home3dWalk: { isOpen: () => false, leaveRoom: vi.fn(async () => undefined) },
+            camp3dWalk: { isOpen: () => false },
+            editor: { setHouseDoor: vi.fn() },
+            coverBefore3dLeaves: vi.fn(async () => undefined),
+            leaveYardCamp: vi.fn(),
+            leaveLotCamp3d: vi.fn(async () => undefined),
+            transitionTo,
+            handoffInterior: vi.fn(async (_fade: unknown, preserve: () => void, transition: () => Promise<void>) => {
+                preserve();
+                await transition();
+            }),
+            ...over,
+        });
+        return subject as typeof subject & { coverBefore3dLeaves: ReturnType<typeof vi.fn> };
+    }
+    const back: YardSpot = { x: 412, y: 268, facing: 'up', heading: 180, camera: null };
+
+    it('the spot rides in the camp\'s scene data, and the curtain covers the room first even in 2D', async () => {
+        const subject = leaving();
+        await scene.leaveInterior.call(subject, { back });
+        expect(subject.coverBefore3dLeaves).toHaveBeenCalledWith(Scenes.Plot, true);
+        expect(subject.transitionTo).toHaveBeenLastCalledWith(Scenes.Plot, { from: 'room', back });
+    });
+
+    it('out by the door: no spot, and the curtain only over a 3D view (the docked editor\'s included)', async () => {
+        const subject = leaving();
+        await scene.leaveInterior.call(subject);
+        expect(subject.coverBefore3dLeaves).toHaveBeenLastCalledWith(Scenes.Plot, false);
+        expect(subject.transitionTo).toHaveBeenLastCalledWith(Scenes.Plot, { from: 'room' });
+        const docked = leaving({ home3d: { isOpen: () => true } });
+        await scene.leaveInterior.call(docked);
+        expect(docked.coverBefore3dLeaves).toHaveBeenLastCalledWith(Scenes.Plot, true);
+    });
+});
+
+describe('the camp stands the walker back on the spot', () => {
+    function camp(data: object, over: Record<string, unknown> = {}) {
+        const sprite = { x: 0, y: 0 };
+        const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
+            roomScene: false,
+            sceneService: { setCurrentScene: vi.fn() },
+            stagingTicket: () => ({}),
+            stillStaging: () => true,
+            resumeOutdoorLighting: vi.fn(),
+            editor: { loadForView: vi.fn(async () => undefined), room: () => ({ id: 'yard' }), open: () => false, selectRoom: vi.fn() },
+            refreshYardGeometry: vi.fn(),
+            friendPlots: { lot: Object.assign(() => null, { set: vi.fn() }) },
+            anchors: { door: { x: 400, y: 200 } },
+            houseVisuals: { stage: vi.fn() },
+            placeLeader: vi.fn((x: number, y: number) => Object.assign(sprite, { x, y })),
+            player: { face: vi.fn(), sprite },
+            camp3dWalk: { resumeFraming: vi.fn() },
+            createSignpost: vi.fn(),
+            arriveAtPlotSign: vi.fn(),
+            createStructure: vi.fn(async () => undefined),
+            physics: { overlap: vi.fn(() => false) },
+            propObstacles: {},
+            ...over,
+        });
+        scene.onInit.call(subject, data);
+        return subject as typeof subject & {
+            placeLeader: ReturnType<typeof vi.fn>;
+            player: { face: ReturnType<typeof vi.fn> };
+            camp3dWalk: { resumeFraming: ReturnType<typeof vi.fn> };
+            houseVisuals: { stage: ReturnType<typeof vi.fn> };
+            editor: { selectRoom: ReturnType<typeof vi.fn> };
+            physics: { overlap: ReturnType<typeof vi.fn> };
+        };
+    }
+    const back: YardSpot = { x: 412, y: 268, facing: 'up-left', heading: 140, camera: { stop: 2, dist: 9.5 } };
+
+    it('where they stood, facing as they were, the camera\'s framing handed on, the house shut and its own room next', async () => {
+        const subject = camp({ from: 'room', back });
+        Object.assign(subject, { arrivedFrom: 'room' });
+        await scene.onDistrictCreate.call(subject);
+        expect(subject.placeLeader).toHaveBeenCalledExactlyOnceWith(412, 268);
+        expect(subject.player.face).toHaveBeenCalledExactlyOnceWith('up-left', 140);
+        expect(subject.camp3dWalk.resumeFraming).toHaveBeenCalledExactlyOnceWith({ stop: 2, dist: 9.5 });
+        expect(subject.houseVisuals.stage).not.toHaveBeenCalled();
+        expect(subject.editor.selectRoom).toHaveBeenCalledWith(0);
+        // …and the door never shuts after the reveal: it never opened.
+        const once = vi.fn();
+        Object.assign(subject, { cameras: { main: { once } } });
+        scene.shutDoorAfterReveal.call(subject, {});
+        expect(once).not.toHaveBeenCalled();
+    });
+
+    it('out by the door as ever: at the door, facing down, the door staged open to shut', async () => {
+        const subject = camp({ from: 'room' });
+        Object.assign(subject, { arrivedFrom: 'room' });
+        await scene.onDistrictCreate.call(subject);
+        expect(subject.placeLeader).toHaveBeenCalledExactlyOnceWith(400, 200 + CELL_PX);
+        expect(subject.player.face).toHaveBeenCalledWith('down');
+        expect(subject.camp3dWalk.resumeFraming).not.toHaveBeenCalled();
+        expect(subject.houseVisuals.stage).toHaveBeenCalledWith('open');
+    });
+
+    it('a piece the editor stood on the spot: out at the door instead, checked once', () => {
+        const subject = camp({ from: 'room', back });
+        subject.physics.overlap.mockReturnValue(true);
+        scene.settleReturnSpot.call(subject);
+        scene.settleReturnSpot.call(subject);
+        expect(subject.placeLeader).toHaveBeenCalledExactlyOnceWith(400, 200 + CELL_PX);
+        expect(subject.player.face).toHaveBeenCalledExactlyOnceWith('down');
+        expect(subject.physics.overlap).toHaveBeenCalledOnce();
+    });
+
+    it('a clear spot stays where it is', () => {
+        const subject = camp({ from: 'room', back });
+        scene.settleReturnSpot.call(subject);
+        expect(subject.placeLeader).not.toHaveBeenCalled();
     });
 });
 

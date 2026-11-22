@@ -60,12 +60,17 @@ const panel = {
         /\.ground-menu\s*\{[^}]*width:\s*min\(\d+px,\s*calc\(var\(--ui-box-w, 1920px\) - (\d+)px\)\)/,
         'panel gutter',
     ),
-    border: number(
+    // The HUD panel's line (owner playtest 2026-11-22), a design px width.
+    border: number(STYLES, /--hud-panel-border:\s*(\d+)px solid/, 'HUD panel border width'),
+    titlePadRight: number(PANEL, /\n\.menu-title\s*\{[^}]*padding:\s*\d+px (\d+)px \d+px var\(--pmd-menu-inset\)/, 'title padding'),
+    // The shared left inset: the arrow's offset, its box (font-scaled), the gap.
+    cursorLeft: number(PANEL, /--pmd-menu-cursor-left:\s*(\d+)px/, 'cursor offset'),
+    cursorBox: number(PANEL, /--pmd-menu-cursor-box:\s*calc\((\d+)px \* var\(--ui-font-scale/, 'cursor box'),
+    cursorGap: number(
         PANEL,
-        /\.ground-menu\s*\{[^}]*border:\s*calc\((\d+)px \* var\(--ui-font-scale/,
-        'panel border',
+        /--pmd-menu-inset:\s*calc\(var\(--pmd-menu-cursor-left\) \+ var\(--pmd-menu-cursor-box\) \+ (\d+)px\)/,
+        'cursor gap',
     ),
-    titlePadX: number(PANEL, /\n\.menu-title\s*\{[^}]*padding:\s*\d+px (\d+)px/, 'title padding'),
     titleFont: number(PANEL, /\n\.menu-title\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'title font'),
     countedGap: number(PANEL, /\.menu-title\.counted\s*\{[^}]*gap:\s*(\d+)px/, 'title gap'),
     capacityFont: number(PANEL, /\.capacity\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'counter font'),
@@ -141,8 +146,8 @@ const CASES = CONTAINERS.flatMap(([w, h]) =>
     UI_SCALE_PREF_STEPS.map(pref => {
         const boxW = parseFloat(computeUiScaleVars(w, h, pref)['--ui-box-w']);
         const width = Math.min(panel.cap, boxW - panel.gutter);
-        // border-box: the 9-slice is inside the declared width.
-        const inner = width - 2 * panel.border * UI_DESIGN_FONT_SCALE;
+        // border-box: the frame's line is inside the declared width.
+        const inner = width - 2 * panel.border;
         return { label: `${w}x${h} @ ${pref}x`, boxW, width, inner };
     }),
 );
@@ -167,6 +172,37 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
         expect(MENU).not.toMatch(/app-pmd-cursor-rail\s*\{[^}]*padding/);
     });
 
+    it('starts the title, every row label and the info line on one inset (owner playtest 2026-11-22)', () => {
+        // The title, the bag's rows, the info line and lib-game-menu's rows
+        // all read the panel's one --pmd-menu-inset, and the blinking arrow
+        // sits in the gutter it leaves (its offset is the inset's own first
+        // term), so a label can never start right of the title again.
+        expect(PANEL).toMatch(/\.ground-menu\s*\{[^}]*border:\s*var\(--hud-panel-border\)/);
+        expect(PANEL).toMatch(/\n\.menu-title\s*\{[^}]*padding:\s*\d+px \d+px \d+px var\(--pmd-menu-inset\);/);
+        expect(PANEL).toMatch(/\n\.menu-item\s*\{[^}]*padding:\s*\d+px \d+px \d+px var\(--pmd-menu-inset\);/);
+        expect(PANEL).toMatch(/\n\.menu-info\s*\{[^}]*padding:\s*\d+px \d+px \d+px var\(--pmd-menu-inset\);/);
+        const rows = capture(PANEL, /\.ground-menu lib-game-menu\s*\{([^}]*)\}/, 'lib-game-menu tokens');
+        expect(rows).toMatch(/--lib-game-menu-item-padding:\s*\d+px \d+px \d+px var\(--pmd-menu-inset\);/);
+        expect(rows).toMatch(/--lib-game-menu-cursor-offset-left:\s*var\(--pmd-menu-cursor-left\);/);
+        expect(rows).toMatch(/--lib-game-menu-cursor-width:\s*var\(--pmd-menu-cursor-box\);/);
+        // No page of the ground menu restates a row padding of its own.
+        expect(MENU).not.toMatch(/--lib-game-menu-item-padding/);
+        expect(MENU).not.toMatch(/\.menu-(?:title|item|info)\s*\{[^}]*padding/);
+    });
+
+    it('gives the list pages and the bag one row height', () => {
+        // Under line-height: normal a label with a fallback glyph stood
+        // taller than its neighbors, and the bag's rows were twice the list
+        // pages' (owner playtest 2026-11-22).
+        expect(MENU).toMatch(/--lib-game-menu-item-min-height:\s*var\(--pmd-ground-row-h\);/);
+        expect(MENU).toMatch(/--lib-game-menu-item-line-height:\s*var\(--pmd-ground-row-line\);/);
+        expect(MENU).toMatch(/\.menu-scroll \.menu-item\s*\{[^}]*min-height:\s*var\(--pmd-ground-row-h\);[^}]*line-height:\s*var\(--pmd-ground-row-line\);/);
+        // The lib applies the token to its rows.
+        expect(read('../../libs/ngx-ui/src/lib/styles/components/_game-menu.scss')).toMatch(
+            /line-height:\s*var\(--lib-game-menu-item-line-height,\s*normal\)/,
+        );
+    });
+
     it('never wraps the title row or the page counter — it clips, at worst', () => {
         expect(PANEL).toMatch(/\.menu-title\.counted\s*\{[^}]*white-space:\s*nowrap/);
         expect(PANEL).toMatch(/\.capacity\s*\{[^}]*white-space:\s*nowrap/);
@@ -189,8 +225,9 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
                     textWidth(t(locale, titleKey), panel.titleFont * fs) +
                     panel.countedGap +
                     textWidth(capacity, panel.capacityFont * fs);
+                const titleInset = panel.cursorLeft + panel.cursorBox * fs + panel.cursorGap;
                 expect(row, `${t(locale, titleKey)} ${capacity}`).toBeLessThanOrEqual(
-                    inner - 2 * panel.titlePadX,
+                    inner - titleInset - panel.titlePadRight,
                 );
             }
         });

@@ -7201,7 +7201,36 @@
             "wares": {
                 "closed": "Sudowoodo’s stall is closed: the stock list can’t be reached. Try again later.",
                 "changed": "Sudowoodo: “Today’s stock just changed! Have another look before you buy.”",
-                "refused": "Sudowoodo: “I can’t sell you that one ({{code}}). Have another look at the shelf.”"
+                "refused": "Sudowoodo: “I can’t sell you that one ({{code}}). Have another look at the shelf.”",
+                "weekday": {
+                    "monday": "Monday Items",
+                    "tuesday": "Tuesday Items",
+                    "wednesday": "Wednesday Items",
+                    "thursday": "Thursday Items",
+                    "friday": "Friday Items",
+                    "saturday": "Saturday Items",
+                    "sunday": "Sunday Items"
+                },
+                "season": {
+                    "new-year": "New Year wares are in, until {{until}}",
+                    "valentines": "Valentine’s wares are in, until {{until}}",
+                    "spring": "Spring wares are in, until {{until}}",
+                    "summer": "Summer wares are in, until {{until}}",
+                    "halloween": "Halloween wares are in, until {{until}}",
+                    "harvest": "Harvest wares are in, until {{until}}",
+                    "winter-holidays": "Winter holiday wares are in, until {{until}}"
+                },
+                "season_name": {
+                    "new-year": "New Year",
+                    "valentines": "Valentine’s Day",
+                    "spring": "Spring",
+                    "summer": "Summer",
+                    "halloween": "Halloween",
+                    "harvest": "Harvest",
+                    "winter-holidays": "Winter Holidays"
+                },
+                "next_stock": "New stock at {{time}}",
+                "seasonal_row": "Seasonal: {{season}}"
             },
             "bagFull": "{{keeper}}: “Your bag is stuffed full! Make some room first.”",
             "keeper": {
@@ -9432,8 +9461,16 @@
             "menu": "Zosma",
             "row": {
                 "aria": "Zosma, the public world",
-                "count": "{{world}} {{population}}/{{capacity}}",
-                "in": "You are in {{world}} ({{population}}/{{capacity}})",
+                "gloss": "(shared online town)",
+                "you-are-in": "You're in",
+                "online": "online",
+                "capacity": "of {{capacity}}",
+                "full-tag": "Full",
+                "online-aria": {
+                    "one": "{{count}} player online, {{capacity}} at most",
+                    "other": "{{count}} players online, {{capacity}} at most"
+                },
+                "online-aria-full": "{{count}} players online, the town is full",
                 "connecting": "Joining {{world}}…",
                 "signed-out": "Sign in to join {{world}}",
                 "full": "{{world}} is full",
@@ -9447,14 +9484,7 @@
                 "retry": "Try again",
                 "roster": "Who's here",
                 "sign-in": "Sign in",
-                "stats": "Who's playing",
-                "about": {
-                    "summary": "What is Zosma?",
-                    "town": "Zosma is the shared online town. Join it to see other players' Pokémon around town, and they'll see yours.",
-                    "names": "Players you don't know see a random name like Brave Charizard #4821, never your team name. Say hi with emotes and chat, and mute & hide anyone you'd rather not see.",
-                    "safe": "Joining is safe and never changes your save. Your Pokémon, items, money and progress stay exactly as they are, and chat is never stored.",
-                    "leave": "You can leave anytime with Leave. You stay right where you are, and your party stays together."
-                }
+                "stats": "Who's playing"
             },
             "roster": {
                 "title": "Who's here",

@@ -19,8 +19,10 @@ import type { MenuOption } from '../menu-option.model';
  * The same request took the old green 9-slice off the caption (a HUD panel
  * now) and off the hub's Tab menu, and a second one the same day took it off
  * the personality quiz's question and answers ("the personality quiz should
- * also lose the old green border too"); the last block holds the stylesheets
- * to that.
+ * also lose the old green border too"). The owner's playtest of 2026-11-22
+ * took it off the main menu's options box and the dungeon's Action menu
+ * ("get rid of the green tacky looking old border"); the last block holds
+ * the stylesheets to all of that.
  */
 describe('the main menu caption', () => {
     const menu: MenuOption[] = [
@@ -127,7 +129,7 @@ describe('the main menu caption', () => {
     });
 });
 
-describe('the old green menu border on the main menu caption, the quiz and the hub Tab menu', () => {
+describe('the old green menu border, gone from the main menu, the quiz and both Tab menus', () => {
     const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
     const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
@@ -158,16 +160,22 @@ describe('the old green menu border on the main menu caption, the quiz and the h
         expect(question).not.toMatch(/border|padding|background|text-shadow|image-rendering/);
     });
 
-    it("frames the quiz's answers with the HUD panel, not the menus' 9-slice", () => {
-        const answers = rule(scss(), '.menu-overlay.dock-above .menu-overlay-menu');
-        expect(answers).toMatch(/--lib-game-menu-border-image:\s*none;/);
-        expect(answers).toMatch(/--lib-game-menu-bg:\s*var\(--hud-panel-bg\);/);
-        expect(answers).toMatch(/border:\s*var\(--hud-panel-border\);/);
-        expect(answers).toMatch(/border-radius:\s*8px;/);
-        expect(answers).not.toMatch(/(?:^|[;\s])border-image:/);
-        // The main menu's options box keeps the 9-slice (owner's call): the
-        // overlay still publishes it, and only the quiz dock turns it off.
-        expect(rule(scss(), '.menu-overlay-menu')).not.toMatch(/--lib-game-menu-border-image/);
+    it("frames the options box with the HUD panel, the main menu's and the quiz's answers alike", () => {
+        const options = rule(scss(), '.menu-overlay-menu');
+        expect(options).toMatch(/--lib-game-menu-border-image:\s*none;/);
+        expect(options).toMatch(/--lib-game-menu-bg:\s*var\(--hud-panel-bg\);/);
+        expect(options).toMatch(/border:\s*var\(--hud-panel-border\);/);
+        expect(options).toMatch(/border-radius:\s*8px;/);
+        expect(options).not.toMatch(/(?:^|[;\s])border-image:/);
+        // No dock or sheet brings a frame of its own back over it.
+        for (const selector of ['.menu-overlay.dock-above .menu-overlay-menu', '.menu-sheet .menu-overlay-menu']) {
+            const block = new RegExp(`(?:^|\\n)\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`)
+                .exec(withoutComments(scss()))?.[1] ?? '';
+            expect(block, selector).not.toMatch(/border|--lib-game-menu-bg/);
+        }
+        // ...and the overlay no longer publishes the 9-slice to the lib.
+        const overlay = read('src/app/shared/components/menu/menu-overlay/menu-overlay.component.ts');
+        expect(overlay).not.toMatch(/--lib-game-menu-border-image|borderState\$|borderImage/);
     });
 
     it('leaves no border-image on any quiz surface', () => {
@@ -196,21 +204,23 @@ describe('the old green menu border on the main menu caption, the quiz and the h
         }
     });
 
-    it("frames the hub's Tab menu with the HUD border, over the shared panel's 9-slice", () => {
+    it("frames both Tab menus (the hub's and the dungeon's Action menu) with the HUD border", () => {
+        const shared = rule(read('src/app/shared/components/overlays/pmd-menu-panel.scss'), '.ground-menu');
+        expect(shared).toMatch(/border:\s*var\(--hud-panel-border\);/);
+        expect(shared).toMatch(/border-radius:\s*8px;/);
+        expect(shared).not.toMatch(/border-image|--pmd-menu-border/);
         const hub = read('src/app/features/town/ui/hub-menu/hub-menu.component.ts');
-        const styles = /styles:\s*\[\s*`([\s\S]*?)`/.exec(hub)?.[1] ?? '';
-        const panel = rule(styles, '.ground-menu');
-        expect(panel).toMatch(/border:\s*var\(--hud-panel-border\);/);
-        expect(panel).toMatch(/border-image:\s*none;/);
-        // Opaque still (hub UI audit 2026-11-06): the town's canvas text read
-        // through the translucent fill.
-        expect(panel).toMatch(/background:\s*var\(--pmd-menu-panel-solid-bg\);/);
-        // The override only wins because inline styles follow styleUrls in
-        // Angular's compiled order, and the shared panel still carries the
-        // 9-slice the dungeon's ground menu wears.
+        const ground = read('src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts');
+        for (const [name, source] of [['hub', hub], ['ground', ground]] as const) {
+            const styles = /styles:\s*\[\s*`([\s\S]*?)`/.exec(source)?.[1] ?? '';
+            // Neither puts a frame of its own back over the shared one.
+            expect(withoutComments(styles), name).not.toMatch(/border-image|--pmd-menu-border/);
+        }
+        // Opaque still in town (hub UI audit 2026-11-06): the town's canvas
+        // text read through the translucent fill. The override only wins
+        // because inline styles follow styleUrls in Angular's compiled order.
+        const hubStyles = /styles:\s*\[\s*`([\s\S]*?)`/.exec(hub)?.[1] ?? '';
+        expect(rule(hubStyles, '.ground-menu')).toMatch(/background:\s*var\(--pmd-menu-panel-solid-bg\);/);
         expect(hub.indexOf('styleUrls:')).toBeLessThan(hub.indexOf('styles: ['));
-        expect(rule(read('src/app/shared/components/overlays/pmd-menu-panel.scss'), '.ground-menu')).toMatch(
-            /border-image:\s*var\(--pmd-menu-border\);/,
-        );
     });
 });

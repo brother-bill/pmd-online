@@ -7075,8 +7075,16 @@
             "menu": "Zosma",
             "row": {
                 "aria": "こうかい ワールド Zosma",
-                "count": "{{world}} {{population}}/{{capacity}}",
-                "in": "{{world}}に います（{{population}}/{{capacity}}）",
+                "gloss": "（みんなの オンラインの まち）",
+                "you-are-in": "はいっています",
+                "online": "にん オンライン",
+                "capacity": "さいだい {{capacity}}にん",
+                "full-tag": "まんいん",
+                "online-aria": {
+                    "one": "{{count}}にん オンライン、さいだい {{capacity}}にん",
+                    "other": "{{count}}にん オンライン、さいだい {{capacity}}にん"
+                },
+                "online-aria-full": "{{count}}にん オンライン、まんいんです",
                 "connecting": "{{world}}に はいっています…",
                 "signed-out": "{{world}}に はいるには サインインしてね",
                 "full": "{{world}}は まんいんです",
@@ -7090,14 +7098,7 @@
                 "retry": "もういちど",
                 "roster": "だれが いる？",
                 "sign-in": "サインイン",
-                "stats": "あそんでいる みんな",
-                "about": {
-                    "summary": "Zosmaって なに？",
-                    "town": "Zosmaは みんなで あそべる オンラインの まちです。はいると ほかの プレイヤーの ポケモンが まちに あらわれて、きみの ポケモンも みんなに みえます。",
-                    "names": "しらない ひとには Brave Charizard #4821 のような ランダムな なまえが みえて、チームの なまえは みえません。エモートや チャットで あいさつできて、みたくない ひとは ミュートして かくせます。",
-                    "safe": "はいっても あんしん。セーブは かわりません。ポケモン、どうぐ、おかね、すすみぐあいは そのままで、チャットは のこりません。",
-                    "leave": "「でる」で いつでも でられます。いまの ばしょに いたままで、パーティも そのままです。"
-                }
+                "stats": "あそんでいる みんな"
             },
             "roster": {
                 "title": "いま いる ひと",

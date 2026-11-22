@@ -1,12 +1,15 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
-import { openApp, playFromMenu } from '../helpers/boot';
+import { openApp, playFromMenu, waitForHub } from '../helpers/boot';
 import { openHubMenu, hubMenuRow } from '../helpers/hub-menu';
 import { controlsUnderDock } from '../helpers/hud-dock';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
 import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry';
 import { CAMP_3D } from '../../src/app/features/home/config/camp-3d.config';
+import { BALANCE } from '../../src/app/shared/config/balance.config';
 
 /**
  * The home editor's 2D/3D toggle (ticket #1583) — its browser seams: the
@@ -37,6 +40,12 @@ import { CAMP_3D } from '../../src/app/features/home/config/camp-3d.config';
  * Auto's own `software` row comes back on the reset); the presets, Auto and the
  * tier fallback are `graphics-settings.spec.ts`, `graphics-settings.service.spec.ts`,
  * `model-tiers.spec.ts` and `pmd-model-library.spec.ts`.
+ *
+ * Since #4606 one test is the base camp's bigger yard: the 7×7 default, a
+ * 2×2 well with its ring walkable on the live plot, the 9×9 Ring yard bought
+ * at Persian's counter behind its outline preview, and the 3D camp grown
+ * round the pieces where they stood. It attaches the review captures
+ * (2560x1440 and 390x844), which `PMD_REVIEW_DIR` writes to disk.
  *
  * `BALANCE.home3dEnabled` ships on since step 3; the tests still call
  * `__pmdTestApi.home3dOverlay.enable()`, which is a no-op with it on and
@@ -957,6 +966,15 @@ async function openCamp3d(page: Page, terrain = 'forest', name = /Forest Clearin
         { timeout: 60_000 },
     );
     await waitForPlayerControl(page);
+    return openCampView(page, name);
+}
+
+/**
+ * On a camp already standing (player in control), open its 3D view by the
+ * real key and wait for a second drawn frame: `openCamp3d`'s second half,
+ * for a test that arranged its own plot.
+ */
+async function openCampView(page: Page, name = /Forest Clearing in three dimensions/): Promise<{ gpu: string | null }> {
     // J is taken once the camp OFFERS 3D, as the journey checks first.
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state().offered)).toBe(true);
     await expect(page.locator('app-hud-dock').getByRole('button', { name: '3D view (preview)', exact: true })).toBeVisible();
@@ -1046,6 +1064,252 @@ test('Settings → Video swaps the open camp\'s model tier live, then Reset to A
     // Settings closes from its header X since the Close-only footers went (#3392).
     await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close', exact: true }).press('Enter');
     await expect(quality).toBeHidden();
+});
+
+/**
+ * The two sizes the review captures are taken at (#4606): the owner's
+ * desktop and a phone held upright.
+ */
+const YARD_REVIEW_VIEWPORTS = [
+    { name: '2560x1440', width: 2560, height: 1440 },
+    { name: '390x844', width: 390, height: 844 },
+] as const;
+
+/**
+ * Attach a capture to the report and, with `PMD_REVIEW_DIR` set, write it
+ * there too (`gate-event-panel.spec.ts`'s convention): how the operator's
+ * local run fills `docs/review/yard-plots/`. A green CI run uploads no
+ * report, only a failed one's evidence.
+ */
+async function reviewCapture(name: string, body: Buffer): Promise<void> {
+    await test.info().attach(name, { body, contentType: 'image/png' });
+    const dir = process.env['PMD_REVIEW_DIR'];
+    if (dir) {
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, `${name}.png`), body);
+    }
+}
+
+/** The twelve cells round a 2×2 piece whose top-left is (x, y): its ring, corners included. */
+function ringAround(x: number, y: number): { x: number; y: number }[] {
+    const ring: { x: number; y: number }[] = [];
+    for (let dy = -1; dy <= 2; dy++) {
+        for (let dx = -1; dx <= 2; dx++) {
+            if (dx >= 0 && dx <= 1 && dy >= 0 && dy <= 1) continue;
+            ring.push({ x: x + dx, y: y + dy });
+        }
+    }
+    return ring;
+}
+
+/** The yard cells a 2×2 piece whose top-left is (x, y) covers. */
+function footprintOf2x2(x: number, y: number): { x: number; y: number }[] {
+    return [{ x, y }, { x: x + 1, y }, { x, y: y + 1 }, { x: x + 1, y: y + 1 }];
+}
+
+/** `__pmdTestApi.plotYardWalkable`: one verdict a cell, against the live plot's colliders. */
+async function yardWalkable(page: Page, cells: readonly { x: number; y: number }[]): Promise<boolean[] | null> {
+    return page.evaluate(list => (window as any).__pmdTestApi.plotYardWalkable(list), cells);
+}
+
+/**
+ * The open camp at each review size: a frame drawn at that size (two past
+ * the resize, since the camp is paced), not blank, captured.
+ */
+async function captureCamp(page: Page, canvas: Locator, label: string): Promise<void> {
+    const frames = () => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state().frames ?? 0);
+    for (const viewport of YARD_REVIEW_VIEWPORTS) {
+        await page.setViewportSize(viewport);
+        const from = await frames();
+        await expect.poll(frames, { message: `the camp draws at ${viewport.name}`, timeout: 30_000 }).toBeGreaterThan(from + 1);
+        const shot = await canvasShot(page, canvas);
+        expect(await distinctColours(page, shot), `the camp at ${viewport.name} is not blank`).toBeGreaterThan(32);
+        await reviewCapture(`yard-plots-camp-${label}-${viewport.name}`, shot);
+    }
+}
+
+/**
+ * The base camp's bigger yard and its first upgrade (#4606), one journey:
+ * the default yard is 7×7, a 2×2 well goes down in it with every cell round
+ * it walkable, the leader buys the 9×9 Ring yard at Persian's counter with
+ * its outline preview on screen first, and back at the camp in 3D the yard
+ * is 9×9 with the well and a pot standing where they stood.
+ *
+ * Browser-only for the seams: the ring is judged against the colliders the
+ * live plot built (`__pmdTestApi.plotYardWalkable`), the preview is the
+ * counter's real layout at two real viewports, and "where it stood" is read
+ * off the yard the 3D camp was built from (`camp3d.state().facts`: its
+ * layout and grid origin, which `camp3dYardPieces` stands each piece by). The rest is unit specs': the 7×7 default and the
+ * well's ring on every camp (`terrain-station-reach.spec.ts`), the purchase
+ * and its recovery (`yard-purchase.recovery.spec.ts`), the counter's row,
+ * diagram and refusals (`persian-bank-dialog.component.spec.ts`,
+ * `yard-plot-preview.spec.ts`), and the grown yard's pieces and spots
+ * (`home-growth.spec.ts`, `camp-3d-props.spec.ts`).
+ *
+ * It attaches the review captures: the camp before and after, and the
+ * preview, each at 2560x1440 and 390x844 (`PMD_REVIEW_DIR` writes them out).
+ */
+test('the 7×7 default yard takes a 2×2 well with a walkable ring; Persian sells the 9×9 behind its outline; the 3D camp keeps every piece where it stood', async ({ game }) => {
+    // ×3 (270s), not the 90s: the camp opens in 3D twice on CI's software
+    // rasteriser, where a frame at 2560x1440 is seconds, for four captures,
+    // and the walk to Persian's counter and back is two road transitions.
+    // The camp is paced (`CAMP_PACE_FPS`) once its drawing is proven.
+    test.slow();
+    const { page } = game;
+    await game.skipWithoutAssets(['objects/House_Normal.None.png', 'objects/Well_Stone.None.png', 'objects/Pot.Flip.png']);
+    const price = BALANCE.yardPlots.ring.price;
+
+    // ── Arranged, loop asleep: the Forest, the cabin deed (tier 1), the
+    // Ring yard's price banked in Persian's vault by the bank's own Deposit,
+    // and a well and a pot in the bag.
+    const arranged = await page.evaluate(price => {
+        const api = (window as any).__pmdTestApi;
+        return api.arrange(async () => {
+            await api.pickTerrain('forest');
+            await api.setHomeTier(1);
+            await api.earnMoney(price);
+            const deposited = await api.depositMoney(price);
+            await api.addToBag('well', 1);
+            await api.addToBag('pot', 1);
+            return { deposited, bankMoney: (await api.getProfile()).bankMoney };
+        });
+    }, price);
+    expect(arranged).toEqual({ deposited: true, bankMoney: price });
+    await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
+    const onForestPlot = () => page.waitForFunction(() => {
+        const api = (window as any).__pmdTestApi;
+        const base = api.currentScene() === 'PlotScene' ? api.plotBase() : null;
+        return base?.houseDrawn && base.terrain === 'forest';
+    }, undefined, { timeout: 60_000 });
+    await onForestPlot();
+    await waitForPlayerControl(page);
+
+    // ── The default yard: 7×7, its middle cell the door's (`yardRadiusByTier`).
+    const yard7 = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+    expect([yard7.yard.w, yard7.yard.h]).toEqual([7, 7]);
+    expect(yard7.yard.origin.x + 3 * 16 + 8).toBe(yard7.door.x);
+    expect(yard7.yard.origin.y + 3 * 16 + 8).toBe(yard7.door.y);
+
+    // ── A 2×2 well at (0, 5), the cell `terrain-station-reach.spec.ts`
+    // finds on the Forest, and a pot right of the door's column, clear of
+    // the well's ring, both through the editor's own store.
+    const WELL = { x: 0, y: 5 };
+    const placed = await page.evaluate(async ({ well, potCells }) => {
+        const api = (window as any).__pmdTestApi;
+        const editor = api.homeEditor;
+        if (!(await editor.open())) return 'the editor refused to open';
+        editor.room(1);
+        editor.select('well');
+        editor.cursor(well.x, well.y);
+        if (!(await editor.place())) {
+            const refusal = `the well was refused: ${editor.state().announcement}`;
+            editor.close();
+            return refusal;
+        }
+        let refusal = 'no free cell for the pot';
+        for (const cell of potCells) {
+            editor.select('pot');
+            editor.cursor(cell.x, cell.y);
+            if (await editor.place()) {
+                refusal = '';
+                break;
+            }
+            refusal = editor.state().announcement ?? refusal;
+        }
+        const pieces = (editor.state().placed as any[]).map(p => ({ instanceId: p.instanceId as string, furnitureId: p.furnitureId as string, x: p.x as number, y: p.y as number }));
+        editor.close();
+        return refusal || pieces;
+    }, { well: WELL, potCells: [{ x: 5, y: 5 }, { x: 5, y: 4 }, { x: 4, y: 5 }, { x: 6, y: 5 }, { x: 5, y: 6 }] });
+    expect(typeof placed === 'string' ? placed : null, 'the well and the pot went down').toBeNull();
+    const pieces = placed as { instanceId: string; furnitureId: string; x: number; y: number }[];
+    expect(pieces.map(p => p.furnitureId)).toEqual(expect.arrayContaining(['pot', 'well']));
+    expect(pieces.find(p => p.furnitureId === 'well')).toMatchObject(WELL);
+
+    // ── The well stands solid on its four cells once the plot has stood
+    // its box, and every cell round it, the corners and the ground past
+    // the yard's edge included, is walkable from where the walker stands.
+    await expect.poll(() => yardWalkable(page, footprintOf2x2(WELL.x, WELL.y)), {
+        message: 'the well stands solid', timeout: 15_000,
+    }).toEqual([false, false, false, false]);
+    const ring7 = ringAround(WELL.x, WELL.y);
+    expect(await yardWalkable(page, ring7), `the ring round the well: ${JSON.stringify(ring7)}`).toEqual(ring7.map(() => true));
+
+    // ── The camp in 3D, before: a 7×7 yard, both pieces standing.
+    await openCampView(page);
+    const camp3dState = () => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state() ?? null);
+    expect(await page.evaluate(fps => (window as any).__pmdTestApi.camp3d.pace(fps), CAMP_PACE_FPS), 'the camp takes the pace').toBe(true);
+    /** The yard the camp was built from, and its grid's top-left (`camp3d.state().facts`). */
+    const campYard = async (): Promise<{ layout: any; origin: { x: number; y: number } }> => {
+        const facts = (await camp3dState())?.facts;
+        if (!facts?.yard) throw new Error(`the camp reports no yard: ${JSON.stringify(facts)}`);
+        return { layout: facts.yard, origin: facts.yardOrigin };
+    };
+    const before = await campYard();
+    expect([before.layout.w, before.layout.h]).toEqual([7, 7]);
+    const standing = (yard: any) => (yard.layout.placed as any[]).map(p => [p.instanceId, p.x, p.y]).sort();
+    expect(standing(before)).toEqual(pieces.map(p => [p.instanceId, p.x, p.y]).sort());
+    /** Where the camp stands each piece, plot px: its grid's top-left plus its cell (`camp3dYardPieces` lays it there). */
+    const spots = (yard: any) => new Map((yard.layout.placed as any[]).map(p => [p.instanceId as string, { x: yard.origin.x + p.x * 16, y: yard.origin.y + p.y * 16 }]));
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Forest Clearing in three dimensions/ });
+    await captureCamp(page, canvas, 'before');
+    await campTo2dByKey(page, canvas);
+
+    // ── The road home, then Persian's counter on the square: the station's
+    // real handler (`openDistrictStation`), the walk-up skipped.
+    await page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('exit:hub'));
+    await waitForHub(page);
+    await page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('bank'));
+    const bank = page.getByRole('dialog', { name: 'Persian Bank' });
+    await expect(bank).toBeVisible();
+    const yardRow = bank.getByRole('region', { name: 'Yard upgrades' });
+    const preview = yardRow.getByRole('img', { name: /Your yard now: 7 by 7 cells \(49 cells\)\. After this upgrade: 9 by 9 cells \(81 cells\)/ });
+    const buy = yardRow.getByRole('button', { name: /^Buy the Ring yard upgrade, 9 by 9 cells \(81 cells\), for / });
+    // The outline is on screen BEFORE the buy, at both sizes, with its sizes
+    // written out under it (color is never the only cue).
+    for (const viewport of YARD_REVIEW_VIEWPORTS) {
+        await page.setViewportSize(viewport);
+        await preview.scrollIntoViewIfNeeded();
+        await expect(preview, `the outline preview at ${viewport.name}`).toBeInViewport();
+        await expect(yardRow.getByText('Now: 7 by 7 (49 cells)', { exact: true })).toBeVisible();
+        await expect(yardRow.getByText('After: 9 by 9 (81 cells)', { exact: true })).toBeVisible();
+        await expect(buy).toBeVisible();
+        await reviewCapture(`yard-plots-preview-${viewport.name}`, await page.screenshot());
+    }
+    await buy.scrollIntoViewIfNeeded();
+    await buy.click();
+    await expect(bank.getByText(/Your yard is 9 by 9 cells now/)).toBeVisible();
+    // Paid from the vault, all of it.
+    expect((await page.evaluate(() => (window as any).__pmdTestApi.getProfile())).bankMoney).toBe(0);
+    await bank.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(bank).toBeHidden();
+
+    // ── Back at the camp: the yard is 9×9 round the same door, a cell more
+    // on every side, and in 2D the well's ring is still open.
+    await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
+    await onForestPlot();
+    await waitForPlayerControl(page);
+    const yard9 = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+    expect([yard9.yard.w, yard9.yard.h]).toEqual([9, 9]);
+    expect(yard9.door).toEqual(yard7.door);
+    expect(yard9.yard.origin).toEqual({ x: yard7.yard.origin.x - 16, y: yard7.yard.origin.y - 16 });
+    expect(yard9.yard.placed).toBe(pieces.length);
+    const ring9 = ringAround(WELL.x + 1, WELL.y + 1);
+    await expect.poll(() => yardWalkable(page, footprintOf2x2(WELL.x + 1, WELL.y + 1)), {
+        message: 'the well still stands solid', timeout: 15_000,
+    }).toEqual([false, false, false, false]);
+    expect(await yardWalkable(page, ring9), 'the ring round the well on the 9×9 yard').toEqual(ring9.map(() => true));
+
+    // ── …and in 3D: a 9×9 yard, every piece a cell right and down on the
+    // grown grid and standing on the very spot the camp stood it on before.
+    await openCampView(page);
+    expect(await page.evaluate(fps => (window as any).__pmdTestApi.camp3d.pace(fps), CAMP_PACE_FPS)).toBe(true);
+    const after = await campYard();
+    expect([after.layout.w, after.layout.h]).toEqual([9, 9]);
+    expect(after.origin).toEqual(yard9.yard.origin);
+    expect(standing(after)).toEqual(pieces.map(p => [p.instanceId, p.x + 1, p.y + 1]).sort());
+    expect(spots(after), 'every piece stands on the spot it stood on').toEqual(spots(before));
+    await captureCamp(page, canvas, 'after');
+    await campTo2dByKey(page, canvas);
 });
 
 test('walks the Cave Stop in 3D: its own biome drawn, its house solid by arrow keys, a pickup, and back to 2D', async ({ game }) => {

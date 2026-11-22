@@ -8,7 +8,17 @@ import { PmdPointerMediaService } from '../../../../../shared/components/hover-d
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
-import { KecleonShopDialogComponent } from './kecleon-shop-dialog.component';
+import {
+    KecleonShopDialogComponent,
+    formatNextStock,
+    formatSeasonEnd,
+    waresDayLines,
+    waresSeasonLineKey,
+    waresSeasonNameKey,
+    waresWeekdayKey,
+} from './kecleon-shop-dialog.component';
+import { WARES_SEASON_IDS, WARES_WEEKDAYS } from '@singularity/pmd-contracts';
+import EN from '../../../../../../../public/i18n/en.json';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
@@ -1697,6 +1707,110 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         },
     );
 
+    // ─── the day's heading (#4598) ───
+
+    const dayLine = (el: HTMLElement, line: 'weekday' | 'season' | 'next-stock'): string | null =>
+        el.querySelector(`.wares-day .${line}`)?.textContent?.trim() ?? null;
+
+    /** A week of game days, Monday first, none inside a listed season. */
+    const WEEK = [
+        ['2026-11-23', 'monday'],
+        ['2026-11-24', 'tuesday'],
+        ['2026-11-25', 'wednesday'],
+        ['2026-11-26', 'thursday'],
+        ['2026-11-27', 'friday'],
+        ['2026-11-28', 'saturday'],
+        ['2026-11-29', 'sunday'],
+    ] as const;
+
+    it.each(WEEK)("heads %s's counter with the %s set", async (day, weekday) => {
+        wares.load.mockImplementation(async () => ({ state: 'open', stock: waresStockFixture(day) }));
+        const el = await open();
+        expect(dayLine(el, 'weekday')).toBe(`story.shop.wares.weekday.${weekday}`);
+        // Under the title, in the header the frame projects.
+        const head = el.querySelector('.wares-day')!;
+        expect(head.hasAttribute('pmddialogheader')).toBe(true);
+        expect(el.querySelector('h2.title')!.nextElementSibling).toBe(head);
+    });
+
+    it('says when the stock changes, from nextRotationAt, and draws no season line on an everyday day', async () => {
+        const el = await open();
+        const line = dayLine(el, 'next-stock')!;
+        expect(line).toMatch(/^story\.shop\.wares\.next_stock \{"time":".+"\}$/);
+        const time = (JSON.parse(line.slice(line.indexOf('{'))) as { time: string }).time;
+        // In the page's language and the player's zone: the same instant,
+        // formatted here the way the dialog is documented to.
+        const expected = new Intl.DateTimeFormat(document.documentElement.lang || 'en', {
+            weekday: 'short',
+            hour: 'numeric',
+            minute: '2-digit',
+        }).format(new Date(STOCK.nextRotationAt));
+        expect(time).toBe(expected);
+        expect(STOCK.season).toBeNull();
+        expect(dayLine(el, 'season')).toBeNull();
+        // An everyday row says no season.
+        openShelf(el, 'Seating');
+        expect(labels(el)[0]).not.toContain('story.shop.wares.seasonal_row');
+    });
+
+    it('draws the season line, ending on season.endsDayKey, only when the stock has a season', async () => {
+        const seasonal = waresStockFixture(SERVER_DAY, { season: 'halloween' });
+        expect(seasonal.season).toEqual({ id: 'halloween', endsDayKey: '2026-10-31' });
+        wares.load.mockImplementation(async () => ({ state: 'open', stock: seasonal }));
+        const el = await open();
+        const until = new Intl.DateTimeFormat(document.documentElement.lang || 'en', {
+            month: 'short',
+            day: 'numeric',
+            timeZone: 'UTC',
+        }).format(new Date(Date.UTC(2026, 9, 31)));
+        expect(dayLine(el, 'season')).toBe(`story.shop.wares.season.halloween {"until":"${until}"}`);
+        expect(dayLine(el, 'weekday')).toBe('story.shop.wares.weekday.monday');
+        expect(dayLine(el, 'next-stock')).toContain('story.shop.wares.next_stock');
+    });
+
+    it("says which season a seasonal row is, on its cell label and the Buy panel's sub line", async () => {
+        const seasonal = waresStockFixture(SERVER_DAY, { season: 'halloween' });
+        expect(seasonal.rows.find(row => row.itemKey === 'wardrobe:witch-hat')?.seasonal).toBe(true);
+        wares.load.mockImplementation(async () => ({ state: 'open', stock: seasonal }));
+        const el = await open();
+        openShelf(el, 'Wardrobe');
+        const said = 'story.shop.wares.seasonal_row {"season":"story.shop.wares.season_name.halloween"}';
+        const witch = `story.wardrobe.${wardrobeWareAccessory('wardrobe:witch-hat')!.id}`;
+        const at = labels(el).findIndex(label => label.startsWith(`${witch}, `));
+        expect(at).toBeGreaterThanOrEqual(0);
+        expect(labels(el)[at]).toContain(said);
+        // Every other Wardrobe piece on the shelf today is an everyday one.
+        expect(labels(el).filter(label => label.includes(said))).toHaveLength(1);
+        el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[at].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(el.querySelector('.panel-sub')!.textContent).toContain(said);
+    });
+
+    it.each(['unreachable', 'refused', 'malformed'] as const)(
+        'draws none of the three lines while the counter is closed (%s)',
+        async reason => {
+            wares.load.mockImplementation(async () => ({ state: 'closed', reason }));
+            const el = await open();
+            expect(el.querySelector('.wares-day')!.classList.contains('shown')).toBe(false);
+            expect(el.querySelector('.wares-day')!.children).toHaveLength(0);
+        },
+    );
+
+    it('draws none of the three lines while the stock is loading', async () => {
+        wares.load.mockImplementation(() => new Promise<WaresStock>(() => undefined));
+        const el = await open();
+        expect(el.querySelector('.wares-day')!.classList.contains('shown')).toBe(false);
+        expect(el.querySelector('.wares-day')!.children).toHaveLength(0);
+    });
+
+    it('draws none of the three lines at a Kecleon counter', async () => {
+        TestBed.overrideProvider(DIALOG_DATA, { useValue: { kind: 'items' } });
+        const el = await open();
+        expect(el.querySelector('.wares-day')!.classList.contains('shown')).toBe(false);
+        expect(el.querySelector('.wares-day')!.children).toHaveLength(0);
+    });
+
     it('says the shelves are loading, Sell included, until the stock answers', async () => {
         let answer!: (stock: WaresStock) => void;
         wares.load.mockImplementation(() => new Promise<WaresStock>(resolve => (answer = resolve)));
@@ -1873,5 +1987,87 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
         expect(el.querySelector('.panel .panel-kind')!.textContent!.trim()).toBe('story.shop.kind.land');
         expect(el.querySelector('.panel app-emote-preview')).toBeNull();
         expect(el.querySelector('.panel .panel-preview')!.children).toHaveLength(0);
+    });
+});
+
+/** A translator that shows the key and its params, so a line says what it was built from. */
+const tr = (key: string, params?: Record<string, string | number>): string =>
+    params ? `${key} ${JSON.stringify(params)}` : key;
+
+/**
+ * Spaces as plain spaces: ICU puts a narrow no-break space before AM / PM in
+ * some versions and a plain one in others.
+ */
+const plain = (text: string | null): string | null => text?.replace(/\s/g, ' ') ?? null;
+
+/** The English pack's value at a dotted key. */
+function enRow(key: string): unknown {
+    return key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], EN);
+}
+
+describe('the Wares day lines (#4598)', () => {
+    const STOCK = {
+        weekday: 'monday' as const,
+        season: null,
+        // 02:00 in New York on Tuesday 24 November 2026 (EST, UTC-5).
+        nextRotationAt: '2026-11-24T07:00:00.000Z',
+    };
+
+    it('heads the counter with the weekday set, and the time the stock changes', () => {
+        const lines = waresDayLines(STOCK, tr, 'en', 'America/New_York');
+        expect(lines.weekday).toBe('story.shop.wares.weekday.monday');
+        expect(lines.season).toBeNull();
+        expect(plain(lines.nextStock)).toBe('story.shop.wares.next_stock {"time":"Tue 2:00 AM"}');
+    });
+
+    it("formats the time in the player's zone and the active language", () => {
+        expect(plain(formatNextStock(STOCK.nextRotationAt, 'en', 'Europe/London'))).toBe('Tue 7:00 AM');
+        expect(plain(formatNextStock(STOCK.nextRotationAt, 'en', 'Pacific/Honolulu'))).toBe('Mon 9:00 PM');
+        expect(formatNextStock(STOCK.nextRotationAt, 'ja', 'Asia/Tokyo')).toBe(
+            new Intl.DateTimeFormat('ja', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Tokyo' }).format(
+                new Date(STOCK.nextRotationAt),
+            ),
+        );
+        // Left out, the zone is the device's own.
+        expect(formatNextStock(STOCK.nextRotationAt, 'en')).toBe(
+            new Intl.DateTimeFormat('en', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(
+                new Date(STOCK.nextRotationAt),
+            ),
+        );
+    });
+
+    it('draws the season line only with a season, ending on its endsDayKey', () => {
+        const lines = waresDayLines({ ...STOCK, season: { id: 'halloween', endsDayKey: '2026-10-31' } }, tr, 'en');
+        expect(lines.season).toBe('story.shop.wares.season.halloween {"until":"Oct 31"}');
+    });
+
+    it('reads a season end as a date label, never moved by the zone', () => {
+        // The last day of winter-holidays is the 26th wherever the player is.
+        expect(formatSeasonEnd('2026-12-26', 'en')).toBe('Dec 26');
+        expect(formatSeasonEnd('2027-01-04', 'es')).toBe(
+            new Intl.DateTimeFormat('es', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
+                new Date(Date.UTC(2027, 0, 4)),
+            ),
+        );
+    });
+
+    it('hands back what it cannot read rather than an Invalid Date', () => {
+        expect(formatSeasonEnd('soon', 'en')).toBe('soon');
+        expect(formatNextStock('later', 'en')).toBe('later');
+    });
+
+    it('falls back to English for a language tag the runtime refuses', () => {
+        expect(formatSeasonEnd('2026-10-31', 'not a tag!')).toBe('Oct 31');
+    });
+
+    it('has an English row for every weekday and every season the contract knows', () => {
+        for (const weekday of WARES_WEEKDAYS) expect(typeof enRow(waresWeekdayKey(weekday)), weekday).toBe('string');
+        for (const id of WARES_SEASON_IDS) {
+            expect(enRow(waresSeasonLineKey(id)), id).toMatch(/\{\{until\}\}/);
+            expect(typeof enRow(waresSeasonNameKey(id)), id).toBe('string');
+        }
+        expect(enRow('story.shop.wares.next_stock')).toMatch(/\{\{time\}\}/);
+        expect(enRow('story.shop.wares.seasonal_row')).toMatch(/\{\{season\}\}/);
+        expect(enRow('story.shop.wares.weekday.monday')).toBe('Monday Items');
     });
 });

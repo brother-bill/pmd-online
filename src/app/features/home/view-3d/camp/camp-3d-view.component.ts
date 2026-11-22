@@ -685,7 +685,7 @@ export class Camp3dViewComponent implements OnInit {
             uninstallProbe();
             this.scene?.dispose();
             this.scene = null;
-            if (!this.editing()) this.walk.reportCameraYaw(0);
+            if (!this.editing()) this.walk.reportCamera(null);
             else this.toolbar.setAnchor(null);
             this.releasePhaser();
             this.unpage();
@@ -892,8 +892,9 @@ export class Camp3dViewComponent implements OnInit {
             this.timeCheckedMs = now;
             scene.setTimeOfDay(this.timeOfDay());
         }
-        // The walker's keys turn with the camera the screen shows (doc 77 §6, W1).
-        if (!this.editSource) this.walk.reportCameraYaw(scene.stageCamera.azimuth);
+        // The walker's keys turn with the camera the screen shows (doc 77 §6,
+        // W1), and the yard's Decorate keeps its framing (`decorate-return.ts`).
+        if (!this.editSource) this.walk.reportCamera(scene.stageCamera);
         const frame = this.editSource ? this.editSource.frame() : this.walk.plotFrame();
         this.directCamera(scene, frame);
         this.updateFrame(scene, frame);
@@ -1247,6 +1248,13 @@ export class Camp3dViewComponent implements OnInit {
                 dist: this.scene?.stageCamera.goal.dist ?? null,
                 prompt: this.promptChip()?.text ?? null,
                 counts: this.scene?.counts() ?? null,
+                /**
+                 * The facts the camp was built from (`PlotFacts`): its yard and
+                 * the grid's top-left among them, so a spec can hold a grown
+                 * yard's pieces to where they stood (#4606). One key: the
+                 * chunk is capped (`camp-3d-chunk.spec.ts`).
+                 */
+                facts: this.facts,
                 /** The road sign's foot, lifted half a cell, in CSS px on the canvas; null off screen or with no sign. */
                 signOnCanvas: this.signOnCanvas(),
                 /** True in editor mode (doc 77 §2.2): the docked editor's yard over the camp. */
