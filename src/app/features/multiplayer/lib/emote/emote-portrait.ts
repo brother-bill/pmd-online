@@ -71,6 +71,19 @@ export function emotePortraitKey(spriteId: string, emotion: string): string {
 }
 
 /**
+ * Which face a portrait emote shows for a species that lists `traits`: the
+ * row's emotion, else Normal, else whatever this species does have — a
+ * portrait of the wrong feeling beats no portrait at all. The bubble over
+ * the head and the Wares counter's preview both read it, so the shop shows
+ * the very face the emote will.
+ */
+export function emotePortraitTrait(traits: readonly string[], emotion: string): string | null {
+    if (traits.includes(emotion)) return emotion;
+    if (traits.includes(PORTRAIT_FALLBACK_EMOTION)) return PORTRAIT_FALLBACK_EMOTION;
+    return traits[0] ?? null;
+}
+
+/**
  * Load `emotion` for `spriteId` into the scene, returning its texture key.
  *
  * Degrades to `Normal` when the variant does not list the emotion — the
@@ -86,13 +99,7 @@ export async function loadEmotePortrait(
     try {
         const { variant } = await portraits.getTraitsForVariant(spriteId);
         if (!variant) return null;
-        const traits = variant.traits ?? [];
-        // The row's emotion, else Normal, else whatever this species does
-        // have — a portrait of the wrong feeling beats no portrait at all.
-        const trait =
-            (traits.includes(emotion) && emotion) ||
-            (traits.includes(PORTRAIT_FALLBACK_EMOTION) && PORTRAIT_FALLBACK_EMOTION) ||
-            traits[0];
+        const trait = emotePortraitTrait(variant.traits ?? [], emotion);
         if (!trait) return null;
 
         const key = emotePortraitKey(spriteId, trait);

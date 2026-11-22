@@ -7255,6 +7255,42 @@
             "keeper": {
                 "kecleon": "Kecleon",
                 "sudowoodo": "Sudowoodo"
+            },
+            "kind": {
+                "emote": "Emote",
+                "cosmetic": "Cosmetic",
+                "wallpaper": "Wallpaper",
+                "flooring": "Flooring",
+                "land": "Land",
+                "camp": "Friend Areas",
+                "recipe": "Recipe",
+                "station": "Crafting station",
+                "gardenTool": "Garden tool",
+                "flower": "Flower",
+                "furniture": "Furniture",
+                "tool": "Tool",
+                "material": "Material",
+                "food": "Food",
+                "berry": "Berry",
+                "seed": "Seed",
+                "orb": "Orb",
+                "drink": "Drink",
+                "held": "Held item",
+                "megaStone": "Mega Stone",
+                "tm": "TM",
+                "throwable": "Throwing item",
+                "key": "Key item",
+                "box": "Box",
+                "item": "Item"
+            },
+            "emote": {
+                "who": "your {{species}}",
+                "whoAny": "your Pokémon",
+                "portrait": "An emote: {{who}}’s own portrait pops up in a speech bubble over its head, making a {{emote}}. It is the face of whoever leads your team.",
+                "anim": "An emote: {{who}} performs “{{emote}}” right where it stands. Nothing pops up over its head: the move itself is the emote. A Pokémon without that exact move does the nearest one it has, as the preview shows.",
+                "emoji": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head.",
+                "emojiMark": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head, with the animated “{{emote}}” mark beside it.",
+                "use": "Yours for good once bought: it goes on a free slot of your emote wheel. Open the wheel with {{key}} and pick it to use it, in town, in Zosma or in a dungeon."
             }
         },
         "dungeon": {
@@ -7689,11 +7725,6 @@
                 "arrangePick": "Pick a slot",
                 "hintPicker": "Arrows to choose · Enter to set · Esc to go back",
                 "hintPickerPad": "D-pad to choose · Ⓐ to set · Ⓑ to go back"
-            },
-            "kind": {
-                "anim": "Your Pokémon acts it out.",
-                "portrait": "Your portrait pops up as a reaction.",
-                "emoji": "A little symbol pops over your head."
             }
         },
         "rhythm": {

@@ -5407,11 +5407,6 @@
                 "arrangePick": "Elige una ranura",
                 "hintPicker": "Flechas para elegir · Intro para asignar · Esc para volver",
                 "hintPickerPad": "Cruceta para elegir · Ⓐ para asignar · Ⓑ para volver"
-            },
-            "kind": {
-                "anim": "Tu Pokémon lo representa.",
-                "portrait": "Tu retrato aparece como reacción.",
-                "emoji": "Un pequeño símbolo sobre tu cabeza."
             }
         },
         "rhythm": {

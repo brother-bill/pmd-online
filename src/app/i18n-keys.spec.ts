@@ -53,7 +53,7 @@ import type { ColosseumSide, KitRarity } from './features/colosseum/lib/colosseu
 import { KIT_EVENT_EFFECTS, KIT_TEMPLATES, KIT_TYPE_ITEMS } from './features/colosseum/lib/colosseum-kit';
 import { CONSUMABLE_IDS } from './features/colosseum/lib/colosseum-consumables';
 import { DUNGEON_REGISTRY } from './shared/config/dungeon-registry';
-import { EMOTE_REGISTRY, type EmoteKind } from './shared/config/emotes/emote-registry';
+import { EMOTE_REGISTRY } from './shared/config/emotes/emote-registry';
 import { FLOWER_COLOURS, FLOWER_SPECIES } from './shared/config/flower-genetics';
 import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './shared/config/furniture-registry';
 import { HOME_TIERS } from './shared/config/home.config';
@@ -388,7 +388,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
         QUICK_CHAT_GROUPS.flatMap(group => group.phrases.map(phrase => `${group.id}.${phrase.id}`)),
     ),
     'story.emote.*': one(EMOTE_REGISTRY.map(emote => emote.id)),
-    'story.emote.kind.*': one(members<EmoteKind>()(['anim', 'portrait', 'emoji'])),
     'story.market.refusal.*': one(MARKET_ERROR_CODES),
     // Sudowoodo Wares' day (wares-day.ts, #4598): the server's weekday set,
     // and every season the contract knows, listed or not in WARES_SEASONS

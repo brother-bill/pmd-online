@@ -1,4 +1,5 @@
 import {
+    EMOTE_PARTICLE_FRAMES,
     EMOTE_PARTICLE_SHEETS,
     EMOTE_REGISTRY,
     EMOTE_SOURCE_BELTS,
@@ -131,6 +132,15 @@ describe('EMOTE_REGISTRY (doc 23 §11)', () => {
         it('name only sheets the CDN manifest carries', () => {
             for (const def of EMOTE_REGISTRY.filter(d => d.kind === 'emoji' && d.sheet)) {
                 expect(EMOTE_PARTICLE_SHEETS, def.id).toContain(def.sheet);
+            }
+        });
+
+        it('carries frame geometry for exactly the nine sheets (the shop preview reads it)', () => {
+            expect(Object.keys(EMOTE_PARTICLE_FRAMES).sort()).toEqual([...EMOTE_PARTICLE_SHEETS].sort());
+            for (const [sheet, frames] of Object.entries(EMOTE_PARTICLE_FRAMES)) {
+                expect(frames.frames, sheet).toBeGreaterThan(0);
+                expect(frames.frameW, sheet).toBeGreaterThan(0);
+                expect(frames.frameH, sheet).toBeGreaterThan(0);
             }
         });
 
