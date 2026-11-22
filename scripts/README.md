@@ -120,6 +120,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`probe-register-keys.cjs`](probe-register-keys.cjs) | A keyboard-only walk of the Team & Guild Register |
 | [`probe-pond-overlay.cjs`](probe-pond-overlay.cjs) | Whiscash Pond: every layer painted over the lake (pseudo-elements and `pointer-events: none` included) and the frame's straight vertical edges, per state; `PRESET` opens it at a Settings → Video preset and `BENCH_MS` prints the lake's frame bench |
 | [`probe-placeholder-ledger.cjs`](probe-placeholder-ledger.cjs) | The F3 asset gallery's placeholder tab |
+| [`capture-friend-areas.cjs`](capture-friend-areas.cjs) | Every one of the 57 Friend Areas at noon and midnight (`__pmdLighting.setHour`), at 2560×1440 and a 390×844 phone at DPR 3 in its own browser, with each area's requestAnimationFrame frame times (p50, p95, frames over 20 ms) in `frame-times.json` ([`docs/review/friend-area-lighting/`](../docs/review/friend-area-lighting/README.md)) |
 | [`capture-home-3d-perspective.cjs`](capture-home-3d-perspective.cjs) | Every standing furniture piece in the 3D editor, at both camera pitches |
 | [`capture-home-editor.cjs`](capture-home-editor.cjs) | The home editor in 2D and 3D, desktop and phone |
 | [`capture-home-yard.cjs`](capture-home-yard.cjs) | The home yard at noon and at night, in 2D and 3D |
