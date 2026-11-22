@@ -5,9 +5,9 @@ import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceRen
 import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import type { ZoneAmbiencePresentation } from '../../../../shared/lib/zone-ambience/zone-ambience-presentation';
 import type { PixelBuffer } from '../district-water-mask';
-import { WaterRenderer, ZoneAmbienceBudget } from './water';
+import { WaterRenderer, ZoneAmbienceBudget, waterAtlasClaim } from './water';
 import { BiomeRenderer } from './biome';
-import { LavaRenderer } from './lava';
+import { LavaRenderer, lavaAtlasClaim } from './lava';
 
 export interface DistrictAmbienceOptions {
     slug: string;
@@ -73,7 +73,10 @@ export class DistrictAmbience {
             this.failed = true; this.issues.push('Invalid ambience sidecar'); return false;
         }
         this.parsed = spec;
-        const budget = new ZoneAmbienceBudget();
+        // The sidecar's own atlases are claimed before any adapter mounts:
+        // the biome's motes reserve at once while the water still waits on the
+        // painting's pixels, and must not take what an authored region needs.
+        const budget = new ZoneAmbienceBudget(waterAtlasClaim(spec) + lavaAtlasClaim(spec));
         // Water and lava share the mount's one read of the painting. After
         // the mount, a lava rebuild (a video-setting change) reads afresh, so
         // the visit never holds the pixels.

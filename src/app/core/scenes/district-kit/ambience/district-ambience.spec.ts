@@ -5,6 +5,7 @@ import BG_MANIFEST from '../../../../../testing/fixtures/bg-manifest.json';
 import { UiSettingsService } from '../../../services/ui-settings/ui-settings.service';
 import { prefersReducedMotion, setReducedMotionOverride } from '../../../../shared/lib/motion/reduced-motion';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZoneAmbienceBudget } from './water';
 import { DistrictAmbience } from './district-ambience';
 import type { DistrictAmbienceArt, DistrictAmbienceOptions } from './district-ambience';
@@ -177,6 +178,24 @@ describe('district ambience composition', () => {
         expect(await h.owner.ready).toBe(false);
         expect(h.art.pixels).not.toHaveBeenCalled(); expect(h.sprites).toHaveLength(0);
         expect(h.events.eventNames()).toEqual([]);
+    });
+    it('mounts all eight authored regions beside a biome that reserves first (Rub-a-Dub River, 2026-11-22)', async () => {
+        // Eight 6x4 ponds fill the authored texture pool; the River group's fireflies
+        // reserve their mote while the water still waits on the painting.
+        const eight = { ...spec, water: Array.from({ length: BALANCE.zoneAmbience.limits.maxTextures }, (_, i) => ({
+            id: `pond-${i}`, kind: 'still', outline: [{ x: i * 8, y: 0 }, { x: i * 8 + 6, y: 0 }, { x: i * 8 + 6, y: 4 }, { x: i * 8, y: 4 }],
+        })) };
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => eight }));
+        const h = harness({ biome: { slug: spec.slug, source: 'rescue-team', group: 'River', tags: [] } });
+        let resolve!: (pixels: Awaited<ReturnType<DistrictAmbienceArt['pixels']>>) => void;
+        h.art.pixels = () => new Promise(r => { resolve = r; });
+        await vi.waitFor(() => expect(resolve).toBeDefined());
+        expect(h.owner.diagnostics().particleCount).toBeGreaterThan(0);
+        resolve({ ...spec.painting, data: new Uint8ClampedArray(spec.painting.width * spec.painting.height * 4) });
+        expect(await h.owner.ready).toBe(true);
+        expect(h.owner.diagnostics()).toMatchObject({ state: 'ready', regionCount: eight.water.length, issues: [] });
+        expect(h.owner.diagnostics().textureCount).toBe(eight.water.length + 1);
+        h.owner.destroy();
     });
     it('registers the lava renderer for a sidecar with lava, on the same budget and one read of the painting', async () => {
         const lava = { ...spec, lava: [{ id: 'flow', kind: 'flowing', direction: { x: 1, y: 0 }, speed: 4,
