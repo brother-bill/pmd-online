@@ -1239,12 +1239,12 @@ test('the 7×7 default yard takes a 2×2 well with a walkable ring; Persian sell
     const camp3dState = () => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state() ?? null);
     expect(await page.evaluate(fps => (window as any).__pmdTestApi.camp3d.pace(fps), CAMP_PACE_FPS), 'the camp takes the pace').toBe(true);
     /** The yard the camp was built from, and its grid's top-left (`camp3d.state().facts`). */
-    const campYard = async () => {
+    const campYard = async (): Promise<{ layout: any; origin: { x: number; y: number } }> => {
         const facts = (await camp3dState())?.facts;
-        return facts ? { layout: facts.yard, origin: facts.yardOrigin } : null;
+        if (!facts?.yard) throw new Error(`the camp reports no yard: ${JSON.stringify(facts)}`);
+        return { layout: facts.yard, origin: facts.yardOrigin };
     };
     const before = await campYard();
-    expect(before?.layout, 'the camp reports its yard').toBeTruthy();
     expect([before.layout.w, before.layout.h]).toEqual([7, 7]);
     const standing = (yard: any) => (yard.layout.placed as any[]).map(p => [p.instanceId, p.x, p.y]).sort();
     expect(standing(before)).toEqual(pieces.map(p => [p.instanceId, p.x, p.y]).sort());

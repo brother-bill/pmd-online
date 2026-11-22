@@ -1689,7 +1689,7 @@ describe('Camp3dProps — a yard grown round its pieces (#4606)', () => {
         props.dispose();
         // The spot each piece stands on, world units: the same on both yards.
         const field = campTestField();
-        const spots = (yard: RoomLayout, origin: typeof FLAT_YARD_ORIGIN) =>
+        const spots = (yard: RoomLayout, origin: { readonly x: number; readonly y: number }) =>
             camp3dYardPieces(yard, origin, field, { gardenDay: DAY, defs }).map(entry => [entry.piece.instanceId, entry.piece.x, entry.piece.z] as const);
         const was = spots(small, FLAT_YARD_ORIGIN);
         const now = spots(grown, grownOrigin);
