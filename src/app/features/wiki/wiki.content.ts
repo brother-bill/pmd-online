@@ -1,6 +1,6 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
-import { WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
+import { RAID_FLOORS, RAID_SCHEDULE, WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import {
     CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
@@ -15,6 +15,7 @@ import { ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../
 import { RANK_TIERS } from '../../shared/config/rank.config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { STORY_QUESTS } from '../story/config/story-quests';
+import { JIRACHI_WEEK_LENGTH } from '../story/lib/jirachi-week';
 import { TRAP_DEFS, TrapType, trapDisplayName, type TrapBand } from '../../shared/config/trap-table';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/status-engine';
@@ -897,6 +898,17 @@ const rarityWeights = (weights: Readonly<Record<KitRarity, number>>): string => 
         .join(', ');
 };
 
+/** The weekly raid's rotation, in order, from the schedule api-time and the game share. */
+const RAID_ROTATION_TABLE: WikiTable = {
+    caption: 'The raid rotation, one legendary a week, then round again',
+    headings: ['Week', 'Legendary', 'Looks like'],
+    rows: RAID_SCHEDULE.map((raid, i) => [
+        String(i + 1),
+        raid.boss,
+        DUNGEON_REGISTRY.find(d => d.id === raid.sourceDungeonId)?.displayName ?? raid.sourceDungeonId,
+    ]),
+};
+
 /**
  * The page. Add a section here; the nav and rendering need no change. Keep
  * ids stable, because `/wiki#id` links and the Journal open them.
@@ -934,6 +946,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Challenges and pastimes', links: [
                 section('exploring', 'The Pit, an endless descent, and the weekly raid.'),
+                section('events', 'Events: the weekly raid and Jirachi’s Week, and when each one ends.'),
                 section('dojo', 'The dojo’s belt ladder and friendly spars.'),
                 section('colosseum', 'Marowak’s Colosseum: build an army over a card of bouts.'),
                 section('pastimes', 'The Play Yard’s tables, the casino and Munchlax’s rock-paper-scissors.'),
@@ -975,6 +988,37 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Pokémon Square has the shops, storage, the bank, the board and the story. Roads lead to the Guild Grounds, the Landing and your plot.',
                 'The Charter records what the town has opened for you. Each place has a usual route and a slower one, so an unfinished story thread never locks you out.',
             ], table: TOWN_FEATURE_TABLE },
+        ],
+    },
+    {
+        id: 'events', title: 'Events: the weekly raid & Jirachi’s Week',
+        summary: 'The two things on a clock: a raid that changes every week, and a sleepy guest who stays for seven days.',
+        sources: [
+            'src/app/features/dungeon/config/gate-events.ts',
+            'src/app/features/dungeon/services/raid-schedule.service.ts',
+            'src/app/shared/config/raid-config.ts',
+            'src/app/features/story/lib/jirachi-week.ts',
+            'src/app/features/dungeon/ui/dialog/set-out-dialog/detail/event-panel.ts',
+        ],
+        topics: [
+            { title: 'Where to find them', paragraphs: [
+                'Set Out Exploring lists both on its Events tab. Select one and the detail says what it is, how long it has left in your own time, and what comes next.',
+                'Both run on the game day, which starts at 2:00 AM New York time for everyone. When you are offline the game uses your device’s clock until it can reach the server again.',
+            ] },
+            { title: 'The weekly raid', bullets: [
+                `A raid is a ${RAID_FLOORS}-floor dungeon dressed as another place, with a shiny legendary waiting at the bottom. It opens once you have cleared Tiny Woods.`,
+                'A raid week runs from Monday 2:00 AM to the next Monday 2:00 AM, New York time. Every player has the same legendary that week, so a party always faces the same boss. Then the next one in the rotation takes over.',
+                'Beat the boss and one member of the winning team who has not claimed this week’s raid takes the legendary home. Each player can claim once a week. After that you can still go in to help friends claim theirs.',
+                'Raid bosses are much tougher than story bosses and do not scale down to your team, so bring a strong team or friends.',
+            ], table: RAID_ROTATION_TABLE },
+            { title: 'Jirachi’s Week', paragraphs: [
+                'Early in Act 2, a song from the sea wakes Jirachi, a tiny Pokémon that grants wishes and sleeps for a thousand years at a time. It picks the crossroads stone in Pokémon Square for its nap, and it only stays awake for a week.',
+            ], bullets: [
+                `The week is ${JIRACHI_WEEK_LENGTH} short scenes, one per game day. Most play the first time you enter the square that day. Day 4 is the Lantern Festival at the Landing.`,
+                'Days never skip and never run out. If you are away for a while, the next day is waiting when you come back, and Jirachi tells you how long you took.',
+                `On day ${JIRACHI_WEEK_LENGTH} you walk Jirachi home through Wish Cave, with Jirachi along as a guest who heals the team. That day also waits until you have climbed Sky Tower.`,
+                'When the last day is done, Jirachi goes back to sleep and the story moves on. The week cannot be missed, so take your time.',
+            ] },
         ],
     },
     {

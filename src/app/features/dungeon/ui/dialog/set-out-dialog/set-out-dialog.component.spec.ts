@@ -25,6 +25,9 @@ import { enInstant, enText } from '../../../../../../testing/en-pack';
 import { WorldRosterDialogComponent } from '../../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { SetOutDialogComponent, setOutLayoutFor, type SetOutResult } from './set-out-dialog.component';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
+import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import type { JirachiWeekState } from '../../../../story/lib/jirachi-week';
 
 /**
  * Set Out Exploring, the Dungeon Gate (doc 69 §4; G1 shell, G2 detail, G8
@@ -45,7 +48,10 @@ import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-boar
  *   named, every footer card has its words, Enter names its place.
  */
 
-const transStub = { instant: (key: string, params?: Record<string, unknown>) => enInstant(key, params) };
+const transStub = {
+    instant: (key: string, params?: Record<string, unknown>) => enInstant(key, params),
+    getCurrentLang: () => 'en-US',
+};
 
 const CONFIRM = 'pmdDialogConfirm';
 const CANCEL = 'pmdDialogCancel';
@@ -71,6 +77,10 @@ describe('SetOutDialogComponent', () => {
     let missions: { id?: string; status: string; missionJson: unknown }[] = [];
     let storyBeats: Record<string, boolean> = {};
     let heldNudge: string | null = null;
+    /** Beats this save has NOT played (every other beat reads as played). */
+    let unplayed = new Set<string>();
+    let jirachiWeek: JirachiWeekState | null = null;
+    const openJournal = vi.fn(async (_section?: string) => undefined);
     const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
 
     beforeEach(() => {
@@ -82,6 +92,9 @@ describe('SetOutDialogComponent', () => {
         missions = [];
         storyBeats = {};
         heldNudge = null;
+        unplayed = new Set();
+        jirachiWeek = null;
+        openJournal.mockClear();
         localStorage.removeItem('pmd:gate-notices-only');
         outcomes.set(new Map());
         vi.spyOn(Date, 'now').mockImplementation(() => now);
@@ -137,7 +150,7 @@ describe('SetOutDialogComponent', () => {
                 {
                     provide: StoryStateService,
                     useValue: {
-                        hasBeat: async () => true,
+                        hasBeat: async (id: string) => !unplayed.has(id),
                         cast: async () => ({
                             current: { hero: { name: 'Piplup' }, partner: { name: 'Turtwig' } },
                         }),
@@ -146,7 +159,11 @@ describe('SetOutDialogComponent', () => {
                 },
                 {
                     provide: StoryDirectorService,
-                    useValue: { bossBeatAt: async () => null, clockHeldNudge: async () => heldNudge },
+                    useValue: {
+                        bossBeatAt: async () => null,
+                        clockHeldNudge: async () => heldNudge,
+                        jirachiWeek: async () => jirachiWeek,
+                    },
                 },
                 {
                     provide: RaidScheduleService,
@@ -164,6 +181,7 @@ describe('SetOutDialogComponent', () => {
                 },
                 { provide: PartyInviteService, useValue: { outcomes } },
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+                { provide: HANDBOOK, useValue: { openJournal } },
             ],
         });
         service = TestBed.inject(DialogService);
@@ -310,6 +328,113 @@ describe('SetOutDialogComponent', () => {
             expect(chip('event:raid')!.getAttribute('aria-pressed')).toBe('true');
             // "Has requests" does not apply here.
             expect(chip('requests')).toBeNull();
+        });
+
+        it('the raid explains its week, counts down to Monday 02:00 New York and names the next boss', async () => {
+            // Thursday 2026-11-05 10:30 EST on the server's clock.
+            vi.spyOn(ServerClock.prototype, 'now').mockReturnValue(new Date('2026-11-05T15:30:00Z'));
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            row(/kyogre/i).click();
+            await settle();
+            const panel = pane().querySelector<HTMLElement>('[data-set-out-event="raid"]')!;
+            expect(panel).not.toBeNull();
+            expect(panel.getAttribute('aria-labelledby')).toBe('set-out-event-heading');
+            expect(panel.querySelector('h4')!.textContent).toContain(enText('set_out.event_panel.raid.heading'));
+            expect(panel.querySelector('[data-set-out-event-status]')!.textContent).toContain('This week: Kyogre Raid');
+            // The week turns over on Monday 2026-11-09 at 02:00 EST.
+            const timer = panel.querySelector('[data-set-out-timer="raid-rotates"]')!;
+            expect(timer.querySelector('dt')!.textContent).toContain(enText('set_out.event_panel.raid.rotates'));
+            expect(timer.querySelector('time')!.getAttribute('datetime')).toBe('2026-11-09T07:00:00.000Z');
+            expect(timer.querySelector('.event-countdown')!.textContent).toContain('3d 15h 30m');
+            expect(panel.querySelector('[data-set-out-event-next]')!.textContent).toMatch(/^Next week: .+ Raid$/);
+            // The schedule's own source is the device's clock here, and the panel says so.
+            expect(panel.textContent).toContain(enText('set_out.event_panel.raid.offline'));
+            expect(panel.textContent).toContain(enText('set_out.event_panel.raid.week'));
+            // Nothing that ticks is announced.
+            expect(panel.querySelector('[aria-live]')).toBeNull();
+        });
+
+        it('Read more opens the handbook at the events section, over the gate', async () => {
+            const { closed } = await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            row(/kyogre/i).click();
+            await settle();
+            const wiki = pane().querySelector<HTMLButtonElement>('[data-set-out-event-wiki]')!;
+            expect(wiki.hasAttribute('libgamebtn')).toBe(true);
+            expect(wiki.getAttribute('aria-label')).toBe(
+                enInstant('set_out.event_panel.wiki_aria', { name: enText('set_out.event_panel.raid.heading') }),
+            );
+            wiki.click();
+            await settle();
+            expect(openJournal).toHaveBeenCalledWith('events');
+            expect(closed).not.toHaveBeenCalled();
+        });
+
+        it('the Pit and an ordinary place carry no event panel', async () => {
+            await open();
+            expect(pane().querySelector('[data-set-out-event]')).toBeNull();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            row(new RegExp(PIT_NAME, 'i')).click();
+            await settle();
+            expect(pane().querySelector('[data-set-out-event]')).toBeNull();
+        });
+
+        it('Jirachi’s Week on Wish Cave: why Jirachi is here, which day, and when the next day comes', async () => {
+            for (const day of [4, 5, 6, 7]) unplayed.add(`act2.jirachi-day-${day}`);
+            jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', finished: false, asleepOnStone: true, daysAway: 0 };
+            vi.spyOn(ServerClock.prototype, 'now').mockReturnValue(new Date('2026-11-05T15:30:00Z'));
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            // The week's row (Wish Cave, still shut in this save) is first, and the cursor opens on it.
+            expect(rowButtons()[0].getAttribute('data-kicker')).toBe('event');
+            const panel = pane().querySelector<HTMLElement>('[data-set-out-event="jirachi-week"]')!;
+            expect(panel).not.toBeNull();
+            expect(panel.querySelector('[data-set-out-event-status]')!.textContent).toContain('Day 3 of 7 played · 4 to go');
+            expect(panel.textContent).toContain(enText('set_out.event_panel.jirachi.what'));
+            expect(panel.textContent).toContain(enText('set_out.event_panel.jirachi.end'));
+            // Sky Tower is played in this save, so no Sky Tower note.
+            expect(panel.textContent).not.toContain('Sky Tower.');
+            // Today's day 3 has played: day 4 comes at Friday 02:00 EST, day 7 three game days on.
+            const next = panel.querySelector('[data-set-out-timer="next-day"]')!;
+            expect(next.querySelector('dt')!.textContent).toContain('Day 4 starts in');
+            expect(next.querySelector('time')!.getAttribute('datetime')).toBe('2026-11-06T07:00:00.000Z');
+            expect(next.querySelector('.event-countdown')!.textContent).toContain('15h 30m');
+            const last = panel.querySelector('[data-set-out-timer="last-day"]')!;
+            expect(last.querySelector('time')!.getAttribute('datetime')).toBe('2026-11-09T07:00:00.000Z');
+        });
+
+        it('on a phone, a shut Wish Cave still opens its detail page for the week, with Enter off', async () => {
+            for (const day of [4, 5, 6, 7]) unplayed.add(`act2.jirachi-day-${day}`);
+            jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', finished: false, asleepOnStone: true, daysAway: 0 };
+            const { ref } = await open();
+            ref.componentInstance!['layout'].set('narrow');
+            tab('set_out.tab.events.name').click();
+            await settle();
+            rowButtons()[0].click();
+            await settle();
+            expect(pane().querySelector('.gate')!.getAttribute('data-page')).toBe('detail');
+            expect(pane().querySelector('[data-set-out-event="jirachi-week"]')).not.toBeNull();
+            expect(enterButton().getAttribute('aria-disabled')).toBe('true');
+            // Back steps out to the list again.
+            backButton()!.click();
+            await settle();
+            expect(pane().querySelector('.gate')!.getAttribute('data-page')).toBe('list');
+        });
+
+        it('Jirachi’s Week waiting on Sky Tower: no countdown, the reason instead', async () => {
+            for (const id of ['act2.jirachi-day-7', 'act2.rayquaza']) unplayed.add(id);
+            jirachiWeek = { played: 6, next: 7, waiting: 'sky-tower', finished: false, asleepOnStone: true, daysAway: 0 };
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            const panel = pane().querySelector<HTMLElement>('[data-set-out-event="jirachi-week"]')!;
+            expect(panel.querySelector('[data-set-out-timer]')).toBeNull();
+            expect(panel.textContent).toContain(enInstant('set_out.event_panel.jirachi.sky_tower', { day: 7 }));
         });
 
         it('lays out by the pane width: the rail beside the list at 1080p and 1440p, a phone below', () => {
