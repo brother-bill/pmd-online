@@ -41,7 +41,7 @@
 
 - `pnpm run lint`, `pnpm run typecheck`: pass. `eslint --no-cache` on the changed files: pass.
 - `pnpm run test:dir src/app/features/town/services src/app/core/services/pmd-read`: 274 passed.
-- Full `pnpm run test`: see the final message.
+- Full `pnpm run test`: 1569 files, 26757 passed, 17 skipped, exit 0.
 
 ## Next
 
