@@ -10,8 +10,8 @@ import type { ZoneAmbienceLamp, ZoneAmbienceSpec, ZoneMood } from '../../../../s
 import { zoneMoodAmbientAt } from '../../../../shared/lib/zone-ambience/zone-mood';
 import { ZoneNight, zoneLavaLights, zoneLightLevel, zoneSidecarLights } from './zone-night';
 import type { ZoneNightOptions } from './zone-night';
-import { ZoneLamps } from './zone-lamps';
-import type { ZoneLampsHost } from './zone-lamps';
+import type { ZoneLampReport, ZoneLamps } from './zone-lamps';
+import type { LightSource } from '../../../../shared/lib/lighting/light-map';
 
 /** Earcut stand-in: records each call and fans the outline into triangles (holes are the map's maths, not this). */
 const earcut = vi.fn((data: number[], holes: number[] = []) => {
@@ -267,34 +267,36 @@ describe('ZoneNight', () => {
     });
 });
 
-describe('ZoneNight lamps (ZoneLamps in the map)', () => {
+describe('ZoneNight lamps (its ZoneLamps in the map)', () => {
     const POST: ZoneAmbienceLamp = {
         id: 'post', sheet: 'Garden_Lantern_Post.None', x: 30, y: 120, lightOffset: { x: 0, y: -30 }, radius: 40, color: '#ffcc66',
     };
     const LAMP_SPEC: ZoneAmbienceSpec = { ...SPEC, lava: [], lights: [], lamps: [POST], mood: 'temperate' };
 
-    /** The night over a spec with one lamp, its art drawn from a stand-in objects sheet. */
-    function mountWithLamps(setup: Setup & { sheet?: 'present' | 'absent' } = {}) {
-        const sprites: { destroy: ReturnType<typeof vi.fn> }[] = [];
-        const textures = new Set<string>();
+    /**
+     * A stand-in for `ZoneLamps` (the real one is `zone-lamps.spec.ts`'s and
+     * the scene wiring's): a type-only import keeps this file's chunk, and so
+     * the earcut spy `LightMapLayer` binds, as it was. It answers one lamp's
+     * head and pool at the dusk it was last stepped with.
+     */
+    function standIn(issues: string[] = []) {
+        let dusk = 0;
+        const lights = (): LightSource[] => dusk > 0.5 ? [
+            { id: 'lamp:post', x: 30, y: 90, radius: 40, colour: 0xffcc66, level: 1, strength: 0.92 },
+            { id: 'lamp:post:pool', x: 30, y: 120, radius: 24, colour: 0xffcc66, level: 1, strength: 0.6 },
+        ] : [];
+        const row = (): ZoneLampReport => ({ id: 'post', sheet: POST.sheet, state: 'mounted', solid: true, lit: dusk > 0.5, level: dusk > 0.5 ? 1 : 0, reach: 1 });
+        const lamps = {
+            update: vi.fn((duskMix: number) => { dusk = duskMix; }),
+            lights, issues: () => [...issues], report: () => [row()], destroy: vi.fn(),
+        };
+        return lamps;
+    }
+
+    function mountWithLamps(setup: Setup & { issues?: string[] } = {}) {
         const fake = fakeScene();
-        Object.assign((fake.scene as unknown as { add: object }).add, {
-            sprite: () => {
-                const sprite = { depth: 0, destroy: vi.fn(), setOrigin: () => sprite, setDepth: (depth: number) => Object.assign(sprite, { depth }), setName: () => sprite };
-                sprites.push(sprite);
-                return sprite;
-            },
-        });
-        Object.assign(fake.scene.textures, { exists: (key: string) => textures.has(key) });
-        const present = setup.sheet !== 'absent';
-        const loader = {
-            exists: (_c: string, key: string) => present && key === POST.sheet,
-            get: (_c: string, key: string) => (present && key === POST.sheet ? { key, frame_width: 24, frame_height: 39 } : undefined),
-            ensureLoaded: vi.fn(async (_s: unknown, c: string, key: string) => { textures.add(`${c}:${key}`); return true; }),
-            textureKey: (c: string, key: string) => `${c}:${key}`,
-        } as unknown as ZoneLampsHost['loader'];
-        const solids: { destroy: ReturnType<typeof vi.fn> }[] = [];
-        let lamps: ZoneLamps | undefined;
+        const lamps = standIn(setup.issues);
+        const mountLamps = vi.fn((_defs: readonly ZoneAmbienceLamp[]) => lamps as unknown as ZoneLamps);
         const state = { minute: setup.minute ?? MIDNIGHT, alwaysDaytime: setup.alwaysDaytime ?? false };
         const night = new ZoneNight(fake.scene, {
             painting: { width: 200, height: 160 },
@@ -303,58 +305,46 @@ describe('ZoneNight lamps (ZoneLamps in the map)', () => {
             frame: () => moodFrame('temperate', state.minute, state.alwaysDaytime),
             alwaysDaytime: () => state.alwaysDaytime,
             reducedMotion: () => setup.reducedMotion ?? false,
-            mountLamps: defs => (lamps = new ZoneLamps(fake.scene, defs, {
-                loader, colliders: () => [], alive: () => true,
-                addSolid: () => { const solid = { destroy: vi.fn() }; solids.push(solid); return solid; },
-            })),
+            mountLamps,
         });
         const tick = (time: number) => fake.events.emit('update', time, 16);
-        return { ...fake, night, state, tick, sprites, solids, lamps: () => lamps! };
+        return { ...fake, night, state, tick, lamps, mountLamps };
     }
 
-    it('stands the sidecar lamps up when it arrives, and lays each one head and pool in the map by night', async () => {
-        const { night, tick, sprites, solids, lamps } = mountWithLamps();
-        await lamps().ready;
+    it("mounts the sidecar's lamps once when it arrives, and lays their head and pool in the map by night", () => {
+        const { night, tick, lamps, mountLamps } = mountWithLamps();
         tick(5000);
+        tick(5100);
+        expect(mountLamps).toHaveBeenCalledOnce();
+        expect(mountLamps).toHaveBeenCalledWith([POST]);
+        expect(lamps.update).toHaveBeenLastCalledWith(1, 5100, false);
         const report = night.report();
-        expect(sprites).toHaveLength(1);
-        expect(solids).toHaveLength(1);
-        expect(report.lamps).toEqual([expect.objectContaining({ id: 'post', state: 'mounted', solid: true, lit: true })]);
+        expect(report.lamps).toEqual([expect.objectContaining({ id: 'post', lit: true })]);
         expect(report.lightMap.lit).toBe(2);
         const far = lightLuma(night.sample(195, 5));
         expect(lightLuma(night.sample(30, 90))).toBeGreaterThan(far + 0.3);
         expect(lightLuma(night.sample(30, 120))).toBeGreaterThan(far + 0.2);
     });
 
-    it('lets no lamp light in by day or under "Always daytime"', async () => {
-        const day = mountWithLamps({ minute: NOON });
-        await day.lamps().ready;
-        day.tick(5000);
-        expect(day.night.report().lightMap.lit).toBe(0);
-        expect(isWhite(day.night.sample(30, 90))).toBe(true);
-        const always = mountWithLamps({ alwaysDaytime: true });
-        await always.lamps().ready;
-        always.tick(5000);
-        expect(always.night.report().lamps[0]).toMatchObject({ lit: false, level: 0 });
-    });
-
-    it('reports a sheet the manifest lacks, and mounts nothing for it', async () => {
-        const { night, tick, sprites, solids, lamps } = mountWithLamps({ sheet: 'absent' });
-        await lamps().ready;
+    it('steps the lamps with no dusk under "Always daytime", and lays none of their light', () => {
+        const { night, tick, lamps } = mountWithLamps({ alwaysDaytime: true });
         tick(5000);
-        expect(sprites).toEqual([]);
-        expect(solids).toEqual([]);
+        expect(lamps.update).toHaveBeenLastCalledWith(0, 5000, false);
         expect(night.report().lightMap.lit).toBe(0);
-        expect(night.lampIssues()).toEqual(['Lamp sheet missing from the objects manifest: Garden_Lantern_Post.None (post)']);
+        expect(isWhite(night.sample(30, 90))).toBe(true);
     });
 
-    it('releases the lamps with itself', async () => {
-        const { night, sprites, solids, lamps, events } = mountWithLamps();
-        await lamps().ready;
+    it("hands on the lamps' issues", () => {
+        const { night } = mountWithLamps({ issues: ['Lamp sheet missing from the objects manifest: Nope.None (post)'] });
+        expect(night.lampIssues()).toEqual(['Lamp sheet missing from the objects manifest: Nope.None (post)']);
+    });
+
+    it('releases the lamps with itself, once', () => {
+        const { night, lamps } = mountWithLamps();
         night.destroy();
-        for (const sprite of sprites) expect(sprite.destroy).toHaveBeenCalledOnce();
-        for (const solid of solids) expect(solid.destroy).toHaveBeenCalledOnce();
-        expect(events.listenerCount('shutdown')).toBe(0);
+        night.destroy();
+        expect(lamps.destroy).toHaveBeenCalledOnce();
         expect(night.report().lamps).toEqual([]);
+        expect(night.lampIssues()).toEqual([]);
     });
 });
