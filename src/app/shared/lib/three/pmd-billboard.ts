@@ -148,17 +148,6 @@ export interface BillboardView {
      * wall behind the feet never cuts its head off. Absent, the flat card.
      */
     readonly upright?: THREE.Vector3;
-    /**
-     * The widest the drawn body may be, world units across, left reach plus
-     * right (`drawnHalfWidths`): a walled room's floor inside its clearance
-     * (`home3dRoomBodyWidth`, owner playtest 2026-11-21: "regardless of
-     * pokemon size, always keep them within the walls"). A body that would
-     * be wider at its integer scale is drawn one whole step smaller at a
-     * time until it fits, never below 1 px a texel: whole steps only, so the
-     * art stays square texels (D7).
-     * Absent, no cap.
-     */
-    readonly maxWidth?: number;
 }
 
 /** The set's front, which a stage set's camera always looks from (+Z, doc 73): the room's and the camp's upright depth. */
@@ -452,20 +441,13 @@ export class PmdBillboard {
             // three uploads with flipY, so image row 0 is v = 1.
             this.uniforms.uUvRect.value.set(rect.x / w, 1 - (rect.y + rect.h) / h, (rect.x + rect.w) / w, 1 - rect.y / h);
         }
-        const scale = billboardTexelScale(
+        this.uniforms.uPxPerTexel.value = billboardTexelScale(
             cam,
             this.uniforms.uAnchor.value,
             view.viewportPx.y,
             view.worldPerTexel,
         );
-        this.uniforms.uPxPerTexel.value = scale;
         this.uniforms.uViewport.value.copy(view.viewportPx);
-        if (view.maxWidth !== undefined) {
-            // The body's width is `scale` times one step's: the largest whole step that fits, never below 1.
-            const reach = this.drawnHalfWidths(cam);
-            const across = reach.left + reach.right;
-            if (across > view.maxWidth) this.uniforms.uPxPerTexel.value = Math.max(1, Math.floor((scale * view.maxWidth) / across));
-        }
         if (view.upright) this.uniforms.uUpright.value.set(view.upright.x, view.upright.y, view.upright.z, 1);
         else this.uniforms.uUpright.value.w = 0;
         this.uniforms.uTint.value.copy(view.tint);

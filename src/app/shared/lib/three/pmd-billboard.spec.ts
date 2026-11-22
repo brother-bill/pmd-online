@@ -532,33 +532,6 @@ describe('PmdBillboard upright depth (owner playtest 2026-11-21: the wall cut th
         billboard.dispose();
     });
 
-    it('steps its integer scale down, whole steps, until its body fits a width cap, and never below 1 (the room\'s walls)', () => {
-        const camera = setCamera(0, 9, new THREE.Vector3(0, 0.6, 0));
-        const viewport = new THREE.Vector2(1920, 1080);
-        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: 1 } });
-        billboard.setAnchor(feet);
-        const view = { camera, viewportPx: viewport, tint: new THREE.Color(1, 1, 1), worldPerTexel: 0.5 / 16 };
-        billboard.update(0, view);
-        const free = billboard.pxPerTexel;
-        const across = (reach: { left: number; right: number }) => reach.left + reach.right;
-        const step = across(billboard.drawnHalfWidths(camera)) / free;
-        expect(free).toBeGreaterThan(2);
-        // Room to spare: the scale stands.
-        billboard.update(0, { ...view, maxWidth: step * free + 1e-6 });
-        expect(billboard.pxPerTexel).toBe(free);
-        // A hair too narrow: one whole step smaller, and the body then fits.
-        billboard.update(0, { ...view, maxWidth: step * free - 1e-6 });
-        expect(billboard.pxPerTexel).toBe(free - 1);
-        expect(across(billboard.drawnHalfWidths(camera))).toBeLessThanOrEqual(step * free);
-        // Narrower than one texel a pixel: 1, the floor.
-        billboard.update(0, { ...view, maxWidth: step / 2 });
-        expect(billboard.pxPerTexel).toBe(1);
-        // Without a cap, back to its own scale.
-        billboard.update(0, view);
-        expect(billboard.pxPerTexel).toBe(free);
-        billboard.dispose();
-    });
-
     it('reaches as far either side as its widest opaque texels, at the size it is drawn', () => {
         const camera = setCamera(0, 9, new THREE.Vector3(0, 0.6, 0));
         const sheet = fakeSheet();

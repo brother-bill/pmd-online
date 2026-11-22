@@ -21,7 +21,7 @@ import {
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { resolveRoomEffects } from '../../lib/room-effects';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
-import { home3dActorInsideWalls, home3dActors, home3dRoomBodyWidth, type Home3dActor, type Home3dActorReach } from './home-3d-actors';
+import { home3dActorInsideWalls, home3dActors, home3dRoomBodyWidth, home3dUpdateWithin, type Home3dActor, type Home3dActorReach } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import type { Cell, PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
@@ -1136,7 +1136,8 @@ export class Home3dScene {
         billboard.clearDepthOf(this.seatOf(actor), this.camera);
         // Lit as a standing card is, by the room's own lights (its mood, the
         // key, a lamp's point light): the tint is theirs, never a second grade.
-        billboard.update(clock, {
+        // …and never wider than the floor between the side walls, so the clamp below can always hold it.
+        home3dUpdateWithin(billboard, clock, {
             camera: this.camera,
             viewportPx: this.stage.viewport,
             tint: WHITE,
@@ -1144,9 +1145,7 @@ export class Home3dScene {
             lights: this.lights,
             // Sorted upright, so the back wall never cuts a tall Pokémon's head (owner 2026-11-21).
             upright: PMD_BILLBOARD_SET_FRONT,
-            // …and never wider than the floor between the side walls, so the clamp below can always hold it.
-            ...(this.bodyWidth === null ? {} : { maxWidth: this.bodyWidth }),
-        });
+        }, this.bodyWidth, this.anchor);
         // …and its drawn body kept inside the side walls, whatever its size; a sitter stays on its seat.
         const x = actor.seated ? actor.anchor.x : home3dActorInsideWalls(actor.anchor.x, billboard.drawnHalfWidths(this.camera), this.room.shell);
         this.drawnX.set(actor.id, x);
