@@ -152,6 +152,35 @@ describe('WaresStockService (#4598)', () => {
             expect(stockReads()).toHaveLength(2);
         });
 
+        describe('reload, the closed counter\'s Try again', () => {
+            it('asks api-time again at once after a failed read, and opens on its answer', async () => {
+                answerOnce(OFFLINE);
+                expect((await wares.load()).state).toBe('closed');
+                // A plain load inside the shared read cache's window sends nothing…
+                expect((await wares.load()).state).toBe('closed');
+                expect(stockReads()).toHaveLength(1);
+                // …and reload does.
+                const stock = waresStockFixture(TODAY);
+                answer(ok(stock));
+                expect(await wares.reload()).toEqual({ state: 'open', stock });
+                expect(stockReads()).toHaveLength(2);
+            });
+
+            it('is closed again when the second read fails too', async () => {
+                answer({ status: 503, body: null });
+                expect((await wares.load()).state).toBe('closed');
+                expect(await wares.reload()).toEqual({ state: 'closed', reason: 'refused' });
+                expect(stockReads()).toHaveLength(2);
+            });
+
+            it('joins a load already in flight rather than sending a second request', async () => {
+                answer(ok(waresStockFixture(TODAY)));
+                const [first, second] = await Promise.all([wares.load(), wares.reload()]);
+                expect(second).toEqual(first);
+                expect(stockReads()).toHaveLength(1);
+            });
+        });
+
         describe('a stock whose day is over', () => {
             it('is never served from the cache: it re-reads, and is closed when that fails', async () => {
                 answerOnce(ok(waresStockFixture(TODAY)));

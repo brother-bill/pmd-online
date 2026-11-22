@@ -32,6 +32,7 @@ import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { DailyCycleService } from '../../../../../core/services/daily-cycle/daily-cycle.service';
 import {
     SHOP_PRICING,
+    WARES_CATEGORIES,
     WORKSHOP_STATIONS,
     dailyShopStock,
     scrollWareRecipe,
@@ -40,6 +41,7 @@ import {
     workshopShelf,
 } from '../../../../../shared/config/shops/shop.config';
 import { WaresStockService } from '../../../services/wares-stock.service';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import type { WaresCheckResult, WaresStock } from '../../../services/wares-stock.service';
 import { waresStockFixture } from '../../../../../../testing/wares-stock.fixture';
 import { PendingGrantStore } from '../../../../../core/services/grant/pending-grant.store';
@@ -88,6 +90,7 @@ const BAG = [
 function waresStockStub(day: string) {
     return {
         load: vi.fn(async (): Promise<WaresStock> => ({ state: 'open', stock: waresStockFixture(day) })),
+        reload: vi.fn(async (): Promise<WaresStock> => ({ state: 'open', stock: waresStockFixture(day) })),
         check: vi.fn(async (): Promise<WaresCheckResult> => 'ok'),
     };
 }
@@ -1434,8 +1437,9 @@ describe('KecleonShopDialogComponent — the bag counter (#1580)', () => {
 /**
  * Sudowoodo Wares on api-time's day stock (#4598): the furniture, Wardrobe
  * and scroll rows come from `WaresStockService.load()`, never a roll on the
- * device; there is no Refresh; a closed `load()` closes every tab, Sell
- * included; and a server row is sold only after `check()` says `'ok'`.
+ * device; there is no Refresh; a closed `load()` turns the shelves into one
+ * closed panel with Try again, while Sell still works; and a server row is
+ * sold only after `check()` says `'ok'`.
  *
  * The stock here is HAND-PICKED (a bench, one Wardrobe piece, one scroll),
  * not a day's roll, so "the shelf shows what the server sent" cannot pass by
@@ -1489,16 +1493,27 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
     }
     let save: WaresSave;
     let wares: ReturnType<typeof waresStockStub>;
+    /** Sudowoodo's portrait off a stand-in CDN: dex 0185's base face. */
+    const PORTRAIT_URL = 'portraits/0185/0000/Normal.png';
+    const portraits = {
+        getManifest: vi.fn(async (dexId: string) =>
+            dexId === '0185' ? { variants: { '0000': { traits: ['Normal'] } } } : null,
+        ),
+        preloadTraits: vi.fn(async () => undefined),
+        buildImageUrl: vi.fn(() => PORTRAIT_URL),
+    };
 
     beforeEach(async () => {
         save = new WaresSave();
         wares = waresStockStub(SERVER_DAY);
         wares.load.mockImplementation(async () => ({ state: 'open', stock: STOCK }));
+        wares.reload.mockImplementation(async () => ({ state: 'open', stock: STOCK }));
         await TestBed.configureTestingModule({
             imports: [KecleonShopDialogComponent],
             providers: [
                 { provide: DialogRef, useValue: { close: vi.fn() } },
                 { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
+                { provide: PortraitLoaderService, useValue: portraits },
                 {
                     provide: TranslateService,
                     useValue: {
@@ -1686,26 +1701,112 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         expect(wares.load).toHaveBeenCalledTimes(kind === 'wares' ? 1 : 0);
     });
 
+    const tabNames = (el: HTMLElement): string[] =>
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].map(b => b.textContent!.trim());
+    const retryButton = (el: HTMLElement): HTMLButtonElement | null =>
+        el.querySelector<HTMLButtonElement>('.closed-state button.closed-retry');
+    const CLOSED_TAB = 'story.shop.wares.closed_state.tab';
+    const CLOSED_LINE = 'story.shop.wares.closed_state.message';
+
     it.each(['unreachable', 'refused', 'malformed'] as const)(
-        'closes every tab, Sell included, when the stock is %s, and keeps its name',
+        'is one closed panel when the stock is %s: the line once, Try again, no shelves, no pager',
         async reason => {
             wares.load.mockImplementation(async () => ({ state: 'closed', reason }));
-            save.bag = [{ itemId: 'bench', qty: 1, stickyQty: 0 }];
             const el = await open();
             expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('Sudowoodo Wares');
-            expect(notice(el)).toContain('story.shop.wares.closed');
-            // Every shelf, the ones built from the save (Ground, Emotes,
-            // Workshop) as much as the server's, and the Sell side.
-            for (const shelf of ['Seating', 'Workshop', 'Ground', 'Wardrobe', 'Emotes', 'Sell']) {
-                openShelf(el, shelf);
-                expect(labels(el), shelf).toEqual([]);
-                expect(empty(el), shelf).toBe('story.shop.wares.closed');
-            }
+            // The shelves give way to ONE tab, plus Sell.
+            expect(tabNames(el)).toEqual([CLOSED_TAB, 'Sell']);
+            expect(el.querySelector('.tab[aria-selected="true"]')!.textContent!.trim()).toBe(CLOSED_TAB);
+            // The line, once, in the body; nothing in the footer.
+            const message = el.querySelector('.closed-state .closed-message')!;
+            expect(message.textContent!.trim()).toBe(CLOSED_LINE);
+            expect(message.getAttribute('role')).toBe('status');
+            expect(el.textContent!.split(CLOSED_LINE).length - 1).toBe(1);
+            // …and not the old footer line (`story.shop.wares.closed`) anywhere.
+            expect(el.textContent).not.toMatch(/story\.shop\.wares\.closed(?!_)/);
+            expect(el.querySelector('.notice')).toBeNull();
+            // No grid, so no empty cell and no "Page 1 / 1" under it.
+            expect(el.querySelector('.grid')).toBeNull();
+            expect(el.querySelector('app-pmd-cursor-rail')).toBeNull();
+            expect(el.querySelector('.cell.empty')).toBeNull();
+            // Try again is a real ngx-ui button.
+            const retry = retryButton(el)!;
+            expect(retry.textContent!.trim()).toBe('story.shop.wares.closed_state.retry');
+            expect(retry.hasAttribute('libgamebtn')).toBe(true);
+            expect(retry.disabled).toBe(false);
             expect(el.querySelector('.refresh')).toBeNull();
-            expect(save.removeFromBag).not.toHaveBeenCalled();
             expect(wares.check).not.toHaveBeenCalled();
         },
     );
+
+    it("draws Sudowoodo's portrait beside the closed line, and leaves it out when the CDN has none", async () => {
+        wares.load.mockImplementation(async () => ({ state: 'closed', reason: 'unreachable' }));
+        const el = await open();
+        const img = el.querySelector<HTMLImageElement>('.closed-state img.closed-portrait')!;
+        expect(img.getAttribute('src')).toBe(PORTRAIT_URL);
+        // Decoration: the line names him.
+        expect(img.getAttribute('alt')).toBe('');
+        expect(portraits.getManifest).toHaveBeenCalledWith('0185');
+
+        portraits.getManifest.mockResolvedValueOnce(null);
+        const bare = await open();
+        expect(bare.querySelector('.closed-state img')).toBeNull();
+        expect(retryButton(bare)).not.toBeNull();
+    });
+
+    it('still buys back at a closed stall: Sell needs no stock list', async () => {
+        wares.load.mockImplementation(async () => ({ state: 'closed', reason: 'refused' }));
+        save.bag = [{ itemId: 'bench', qty: 1, stickyQty: 0 }];
+        const el = await open();
+        openShelf(el, 'Sell');
+        expect(labels(el)).toHaveLength(1);
+        expect(labels(el)[0]).toMatch(/^Bench, /);
+        expect(el.querySelector('.closed-state')).toBeNull();
+        await buyFirst(el);
+        expect(save.removeFromBag).toHaveBeenCalledWith('bench', 1);
+        expect(save.earnMoney).toHaveBeenCalled();
+        expect(notice(el)).toContain('Sold Bench');
+        expect(wares.check).not.toHaveBeenCalled();
+        // And back to the closed panel.
+        openShelf(el, CLOSED_TAB);
+        expect(retryButton(el)).not.toBeNull();
+    });
+
+    it('Try again asks api-time afresh and, on an answer, brings every shelf back with focus on the first', async () => {
+        wares.load.mockImplementation(async () => ({ state: 'closed', reason: 'unreachable' }));
+        const el = await open();
+        retryButton(el)!.click();
+        await settle();
+        expect(wares.reload).toHaveBeenCalledOnce();
+        expect(tabNames(el)).toEqual([...WARES_CATEGORIES.map(c => c.label), 'Sell']);
+        expect(el.querySelector('.tab[aria-selected="true"]')!.textContent!.trim()).toBe('Seating');
+        expect(document.activeElement).toBe(el.querySelector('.tab[aria-selected="true"]'));
+        expect(el.querySelector('.closed-state')).toBeNull();
+        expect(labels(el)[0]).toMatch(/^Bench, /);
+        expect(el.querySelector('.wares-day')!.classList.contains('shown')).toBe(true);
+    });
+
+    it('Try again that fails too keeps the closed panel, its one line and its button', async () => {
+        wares.load.mockImplementation(async () => ({ state: 'closed', reason: 'unreachable' }));
+        let answer!: (stock: WaresStock) => void;
+        wares.reload.mockImplementation(() => new Promise<WaresStock>(resolve => (answer = resolve)));
+        const el = await open();
+        retryButton(el)!.click();
+        fixture.detectChanges();
+        // While it asks, the line says so and a second press joins the first.
+        expect(el.querySelector('.closed-message')!.textContent!.trim()).toBe(
+            'story.shop.wares.closed_state.retrying',
+        );
+        expect(retryButton(el)!.getAttribute('aria-busy')).toBe('true');
+        retryButton(el)!.click();
+        expect(wares.reload).toHaveBeenCalledOnce();
+        answer({ state: 'closed', reason: 'refused' });
+        await settle();
+        expect(tabNames(el)).toEqual([CLOSED_TAB, 'Sell']);
+        expect(el.querySelector('.closed-message')!.textContent!.trim()).toBe(CLOSED_LINE);
+        expect(retryButton(el)!.hasAttribute('aria-busy')).toBe(false);
+        expect(el.querySelector('.notice')).toBeNull();
+    });
 
     // ─── the day's heading (#4598) ───
 
