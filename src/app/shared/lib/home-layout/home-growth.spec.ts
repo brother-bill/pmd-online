@@ -44,7 +44,7 @@ describe('purchased floor growth', () => {
         const newOrigin = yardOrigin(door, 1, grown);
         expect({ x: newOrigin.x + CELL_PX, y: newOrigin.y + CELL_PX }).toEqual(oldOrigin);
         // Grown once, it stays: a second pass moves nothing.
-        expect(growHomeRooms(1, [cabin, grown])[1]).toEqual(grown);
+        expect(growHomeRooms(1, [cabin, { ...grown }])[1]).toEqual(grown);
     });
 
     it('does not clip an old rectangular yard and anchors it consistently for owner and visitor', () => {

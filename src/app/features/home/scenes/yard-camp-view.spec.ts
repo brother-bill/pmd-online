@@ -96,8 +96,9 @@ describe('yardCampFacts', () => {
         const world = (origin: { x: number; y: number }, items: readonly PlacedItem[]) =>
             items.map(item => ({ id: item.instanceId, x: origin.x + item.x * CELL_PX, y: origin.y + item.y * CELL_PX }));
         const square = yardCampFacts({ terrain: FOREST, map: MAP, tier: 1, yard: null, house: null })!;
-        expect(facts?.dressing.length).toBeGreaterThan(0);
-        expect(world(facts!.yardOrigin, facts!.dressing)).toEqual(world(square.yardOrigin, square.dressing));
+        const dressing = facts?.dressing ?? [];
+        expect(dressing.length).toBeGreaterThan(0);
+        expect(world(facts!.yardOrigin, dressing)).toEqual(world(square.yardOrigin, square.dressing ?? []));
     });
 
     it("lets the campfire yield to the owner's piece on its cells, as the outdoor plot does", () => {
