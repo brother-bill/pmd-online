@@ -17,6 +17,17 @@ can carry a `difference` (works, but not as in the main series or Explorers
 of Sky) and a `note` (not built, or only in part); the page labels each box
 where it appears. The `gaps` section is the short list of what is missing.
 
+## Figures
+
+A topic can carry a `figure`: a picture drawn from the game's own art,
+named by `kind` (`WikiFigure` in `wiki.models.ts`; `wiki.component.html`
+draws each kind). Today there is one, the planting guide's time-lapse on the
+`flowers` page (`PlantingTimelapseComponent` from `features/home`). Its
+`journalAction` is a button shown under it in the Journal only:
+`planting-guide-button/` opens the planting guide there. The public /wiki
+has no game behind it, so it shows the figure and never builds that button
+or the services behind it.
+
 ## Tables come from the game
 
 Most tables are built from the registries the game runs on: the type chart,
