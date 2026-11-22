@@ -3,6 +3,7 @@ import { HOME_TIER_COUNT } from '../home.config';
 import { exteriorSize } from '../../lib/home-layout/placement';
 import {
     YARD_PLOTS,
+    YARD_PLOT_LARGEST,
     YARD_PLOT_MAX_SIDE,
     yardHolds,
     yardPlotExteriorSlots,
@@ -40,6 +41,12 @@ describe('YARD_PLOTS (#4606)', () => {
             expect(yardHolds(plot, before), `${plot.id} holds ${before.id}`).toBe(true);
             expect(plot.w * plot.h, plot.id).toBeGreaterThan(before.w * before.h);
         }
+    });
+
+    it('names its largest row, which holds every other row and every tier\'s own yard', () => {
+        expect(YARD_PLOT_LARGEST).toEqual({ id: 'full', w: 15, h: 15, offered: expect.any(Boolean) });
+        for (const plot of YARD_PLOTS) expect(yardHolds(YARD_PLOT_LARGEST, plot), plot.id).toBe(true);
+        for (const tier of tiers) expect(yardHolds(YARD_PLOT_LARGEST, exteriorSize(tier)), `tier ${tier}`).toBe(true);
     });
 
     it('is bigger than any tier default it is sold over today', () => {

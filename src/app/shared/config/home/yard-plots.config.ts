@@ -39,6 +39,14 @@ export const YARD_PLOTS = [
 ] as const satisfies readonly YardPlotDef[];
 
 export type YardPlot = (typeof YARD_PLOTS)[number];
+
+/**
+ * The largest yard there can be: the last row, since each row contains the
+ * one before it, and at least every tier's own yard
+ * (`yard-plots.config.spec.ts`). The 3D camp's flat ground is this size
+ * round the door (`campYardSquare`).
+ */
+export const YARD_PLOT_LARGEST: YardPlot = YARD_PLOTS[YARD_PLOTS.length - 1];
 export type YardPlotId = YardPlot['id'];
 
 /** The largest side any yard row may have: one under the contract's 16. */

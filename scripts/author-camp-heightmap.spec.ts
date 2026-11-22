@@ -4,15 +4,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { inflateSync } from 'node:zlib';
-import { authorCampHeightmap, distanceFromLevel, edgeBand, encodeGrayPng, run } from './author-camp-heightmap.ts';
+import { authorCampHeightmap, distanceFromLevel, edgeBand, encodeGrayPng, reflattenCampYard, run } from './author-camp-heightmap.ts';
 import { campYardSquare, decodeCampHeightfield } from '../src/app/features/home/view-3d/camp/camp-heightfield.ts';
 import type { TiledMapJson } from '../src/app/core/scenes/district-kit/district-map.ts';
 import { CAMP_3D } from '../src/app/features/home/config/camp-3d.config.ts';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
+import { readGrayPng } from '../src/testing/gray-png.ts';
+import { YARD_PLOTS, YARD_PLOT_LARGEST } from '../src/app/shared/config/home/yard-plots.config.ts';
 
 const inflate = (data: Uint8Array) => new Uint8Array(inflateSync(data));
 
-/** A 400×400 camp: a tree band on the north edge, one prop mid-clearing, a house. */
+/** A 400×400 camp: a tree band on the north edge, one prop in the clearing's corner, a house. */
 function camp(): TiledMapJson {
     const rect = (id: number, x: number, y: number, width: number, height: number) =>
         ({ id, name: '', x, y, width, height, rotation: 0, visible: true });
@@ -20,7 +22,7 @@ function camp(): TiledMapJson {
         width: 50, height: 50, tilewidth: 8, tileheight: 8,
         layers: [
             { id: 1, type: 'imagelayer', name: 'Below Player', image: 'feature/district/test.png', x: 0, y: 0 },
-            { id: 2, type: 'objectgroup', name: 'obstacles', objects: [rect(1, 0, 0, 400, 64), rect(2, 40, 320, 24, 24)] },
+            { id: 2, type: 'objectgroup', name: 'obstacles', objects: [rect(1, 0, 0, 400, 64), rect(2, 8, 344, 24, 24)] },
             { id: 3, type: 'objectgroup', name: 'Stations', objects: [
                 { id: 3, name: 'house', x: 200, y: 200, point: true },
                 { id: 4, name: 'spawn', x: 200, y: 360, point: true },
@@ -70,8 +72,14 @@ test('the first pass raises the edge band into a bank, leaves props at ground le
     assert.ok(at(45, 0) - at(45, 12) > CAMP_3D.author.bankRise / 2, `bank ${at(45, 0)} over ground ${at(45, 12)}`);
     // The band's first texel in stays level with the ground beside it: no step at the walkable edge.
     assert.ok(Math.abs(at(45, 7) - at(45, 8)) <= 2, `edge ${at(45, 7)} vs ${at(45, 8)}`);
-    // The prop at (40..64, 320..344) is not a hill.
-    assert.ok(Math.abs(at(6, 41) - at(6, 46)) <= 6, `prop ${at(6, 41)} vs ${at(6, 46)}`);
+    // The prop at (8..32, 344..368) is not a hill: the ground under it is the ground with no prop there.
+    const bare = camp();
+    const obstacles = bare.layers.find(layer => layer.name === 'obstacles') as { objects: { id: number }[] };
+    obstacles.objects = obstacles.objects.filter(object => object.id !== 2);
+    const unpropped = authorCampHeightmap(bare).image;
+    for (const [i, j] of [[2, 44], [3, 45], [1, 43]]) {
+        assert.equal(at(i, j), unpropped.data[j * unpropped.w + i], `prop texel (${i},${j})`);
+    }
     // The whole largest yard square is the door's value.
     assert.notEqual(authored.doorValue, null);
     const square = campYardSquare({ x: 200, y: 200 });
@@ -115,6 +123,7 @@ test('the CLI writes a new PNG, refuses to overwrite one without --force, and ho
         writeFileSync(target, edited);
         assert.equal(run(['test'], { root, log }), 1);
         assert.match(lines.at(-1)!, /--force/);
+        assert.match(lines.at(-1)!, /--reflatten-yard/);
         assert.deepEqual(readFileSync(target), edited);
 
         assert.equal(run(['test', '--force'], { root, log }), 0);
@@ -128,6 +137,8 @@ test('the CLI writes a new PNG, refuses to overwrite one without --force, and ho
         assert.equal(run(['a', 'b'], { root, log }), 2);
         assert.equal(run(['missing'], { root, log }), 2);
         assert.match(lines.at(-1)!, /no map at/);
+        assert.equal(run(['test', '--reflatten-yard', '--force'], { root, log }), 2);
+        assert.equal(run(['test', '--flatten'], { root, log }), 2);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
@@ -139,4 +150,145 @@ test('the forest first pass is 63×69 with its yard flat at the door', () => {
     assert.equal(authored.image.w, 63);
     assert.equal(authored.image.h, 69);
     assert.deepEqual(authored.yard, campYardSquare({ x: 228, y: 204 }));
+});
+
+/** The 400×400 camp's first pass, with hand edits: a mound inside the square, a dip in its blend ring, a ridge far off. */
+function handEdited() {
+    const authored = authorCampHeightmap(camp());
+    const { w } = authored.image;
+    const data = new Uint8Array(authored.image.data);
+    const square = authored.yard!;
+    const texel = (px: number, py: number) => Math.floor(py / 8) * w + Math.floor(px / 8);
+    const mound = texel(square.x + 40, square.y + 40);
+    const ring = texel(square.x + square.w + 24, square.y + square.h / 2);
+    const far = texel(40, 380);
+    data[mound] = 200;
+    data[ring] = 10;
+    data[far] = 3;
+    return { image: { w, h: authored.image.h, data }, doorValue: authored.doorValue!, square, mound, ring, far };
+}
+
+test('--reflatten-yard flattens only the yard square and its blend, and keeps every other texel', () => {
+    const edited = handEdited();
+    const done = reflattenCampYard(edited.image, camp());
+    assert.deepEqual(done.yard, edited.square);
+    assert.equal(done.doorValue, edited.doorValue);
+    const field = decodeCampHeightfield(done.image);
+    const door = field.heightAt(200, 200);
+    const { square } = edited;
+    for (let y = square.y; y <= square.y + square.h; y += 2) {
+        for (let x = square.x; x <= square.x + square.w; x += 2) {
+            assert.equal(field.heightAt(x, y), door, `(${x},${y})`);
+        }
+    }
+    assert.equal(done.image.data[edited.mound], edited.doorValue, 'the mound is gone');
+    // The dip in the ring is pulled towards the yard, not replaced by the first pass's clearing.
+    const ringAfter = done.image.data[edited.ring];
+    assert.ok(ringAfter > 10 && ringAfter < edited.doorValue, `ring ${ringAfter}`);
+    // Past the blend, nothing moves: the far ridge and every texel the blend cannot reach.
+    assert.equal(done.image.data[edited.far], 3);
+    const { w } = done.image;
+    const reach = square.x - CAMP_3D.author.yardBlendPx;
+    let kept = 0;
+    for (let index = 0; index < done.image.data.length; index++) {
+        const cx = (index % w) * 8 + 4;
+        const cy = Math.floor(index / w) * 8 + 4;
+        const dx = Math.max(square.x - cx, 0, cx - (square.x + square.w));
+        const dy = Math.max(square.y - cy, 0, cy - (square.y + square.h));
+        if (Math.hypot(dx, dy) < CAMP_3D.author.yardBlendPx) continue;
+        assert.equal(done.image.data[index], edited.image.data[index], `texel ${index}`);
+        kept++;
+    }
+    // The 15×15 square and its blend cover most of this small camp; a quarter of it is past their reach.
+    assert.ok(kept > done.image.data.length / 4, `kept ${kept}, blend reaches x ${reach}`);
+    assert.ok(done.changedTexels >= 2);
+    // A second run keeps the square flat at the same height and every texel
+    // past the blend; only the blend ring softens again, towards the yard.
+    const again = reflattenCampYard(done.image, camp());
+    assert.equal(again.doorValue, done.doorValue);
+    for (let index = 0; index < done.image.data.length; index++) {
+        const before = done.image.data[index], after = again.image.data[index];
+        if (after === before) continue;
+        assert.ok(Math.abs(after - done.doorValue) < Math.abs(before - done.doorValue), `texel ${index}: ${before} -> ${after}`);
+    }
+    // The input is left alone.
+    assert.equal(edited.image.data[edited.mound], 200);
+});
+
+test('--reflatten-yard grows a smaller flat yard to the largest one, round the same door height', () => {
+    // A first pass whose square is only the tier's 13×13: what every committed PNG was before #4606.
+    const authored = authorCampHeightmap(camp());
+    assert.deepEqual([YARD_PLOT_LARGEST.w, YARD_PLOT_LARGEST.h], [15, 15]);
+    const data = new Uint8Array(authored.image.data);
+    const { w } = authored.image;
+    const square = authored.yard!;
+    // Lift the outer cell ring of the square off the door's value, as a 13×13 yard's blend left it.
+    for (let index = 0; index < data.length; index++) {
+        const cx = (index % w) * 8 + 4;
+        const cy = Math.floor(index / w) * 8 + 4;
+        const inner = cx >= square.x + 16 && cx <= square.x + square.w - 16 && cy >= square.y + 16 && cy <= square.y + square.h - 16;
+        const inSquare = cx >= square.x - 8 && cx <= square.x + square.w + 8 && cy >= square.y - 8 && cy <= square.y + square.h + 8;
+        if (inSquare && !inner) data[index] = Math.min(255, data[index] + 6);
+    }
+    const done = reflattenCampYard({ w, h: authored.image.h, data }, camp());
+    const field = decodeCampHeightfield(done.image);
+    for (let y = square.y; y <= square.y + square.h; y += 2) {
+        for (let x = square.x; x <= square.x + square.w; x += 2) {
+            assert.equal(field.heightAt(x, y), field.heightAt(200, 200), `(${x},${y})`);
+            assert.equal(field.slopeAt(x, y), 0, `(${x},${y})`);
+        }
+    }
+});
+
+test('--reflatten-yard refuses a map with no house and a PNG of the wrong size', () => {
+    const authored = authorCampHeightmap(camp());
+    const noHouse = camp();
+    noHouse.layers = noHouse.layers.filter(layer => layer.name !== 'Stations');
+    assert.throws(() => reflattenCampYard(authored.image, noHouse), /no house point/);
+    assert.throws(() => reflattenCampYard({ w: 2, h: 2, data: new Uint8Array(4) }, camp()), /2×2 texels, but the map needs 50×50/);
+});
+
+test('the CLI re-flattens the committed PNG in place, or to --out, and refuses a camp with no PNG', () => {
+    const root = mkdtempSync(join(tmpdir(), 'camp-heightmap-'));
+    try {
+        mkdirSync(join(root, 'public/maps/heightmaps'), { recursive: true });
+        writeFileSync(join(root, 'public/maps/test.json'), JSON.stringify(camp()));
+        const lines: string[] = [];
+        const log = (line: string) => lines.push(line);
+        const target = join(root, 'public/maps/heightmaps/test.png');
+
+        assert.equal(run(['test', '--reflatten-yard'], { root, log }), 1);
+        assert.match(lines.at(-1)!, /no heightmap at .* author it first/);
+
+        const edited = handEdited();
+        writeFileSync(target, encodeGrayPng(edited.image));
+        const before = readFileSync(target);
+        assert.equal(run(['test', '--reflatten-yard', '--out', 'elsewhere/out.png'], { root, log }), 0);
+        assert.deepEqual(readFileSync(target), before, '--out leaves the committed PNG alone');
+        const out = readGrayPng(join(root, 'elsewhere/out.png'));
+        assert.deepEqual(out.data, reflattenCampYard(edited.image, camp()).image.data);
+
+        assert.equal(run(['test', '--reflatten-yard'], { root, log }), 0);
+        assert.match(lines.at(-1)!, /flat at \d+; \d+ texels changed, the rest kept/);
+        assert.deepEqual(readGrayPng(target).data, out.data);
+
+        // An RGB PNG is not a heightmap.
+        writeFileSync(target, Buffer.from(encodeGrayPng({ w: 50, h: 50, data: new Uint8Array(2500) })).fill(2, 25, 26));
+        assert.equal(run(['test', '--reflatten-yard'], { root, log }), 1);
+        assert.match(lines.at(-1)!, /8-bit greyscale/);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('the largest yard square holds every yard size, centred on the same door cell', () => {
+    const door = { x: 228, y: 204 };
+    const square = campYardSquare(door);
+    assert.equal(square.w, 15 * 16);
+    assert.equal(square.h, 15 * 16);
+    for (const plot of YARD_PLOTS) {
+        const x = door.x - Math.floor(plot.w / 2) * 16 - 8;
+        const y = door.y - Math.floor(plot.h / 2) * 16 - 8;
+        assert.ok(x >= square.x && y >= square.y && x + plot.w * 16 <= square.x + square.w && y + plot.h * 16 <= square.y + square.h, plot.id);
+    }
 });

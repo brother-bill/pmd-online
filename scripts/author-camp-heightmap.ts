@@ -18,7 +18,14 @@
  *    ground level: they are props, not hills;
  *  - the yard, `campYardSquare` round the `house` point, FLAT at the
  *    door's height and blended into the ground over `yardBlendPx` past its
- *    edge, so a piece placed at the top tier never leans.
+ *    edge, so a piece placed on the largest yard never leans.
+ *
+ * `--reflatten-yard` is the second mode, for a PNG that exists and may be
+ * hand-edited (#4606, when the largest yard grew from 13×13 to 15×15). It
+ * reads the committed PNG, flattens ONLY the yard square (and the one texel
+ * ring that interpolates into it) at the door texel's own value, blends the
+ * texels within `yardBlendPx` of the square towards it, and leaves every
+ * other texel exactly as it was (`reflattenCampYard`).
  *
  * The PNG writer is `node:zlib` (deflate and CRC-32): there is no PNG
  * dependency in this workspace, and a heightmap is four chunks.
@@ -27,12 +34,15 @@
  *   pnpm run author:camp-heightmap forest            # refuses an existing PNG
  *   pnpm run author:camp-heightmap forest --force    # overwrites it
  *   pnpm run author:camp-heightmap forest --out /tmp/forest.png
+ *   pnpm run author:camp-heightmap forest --reflatten-yard   # in place
+ *   pnpm run author:camp-heightmap forest --reflatten-yard --out /tmp/forest.png
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 import { campYardSquare, type GrayImage } from '../src/app/features/home/view-3d/camp/camp-heightfield.ts';
+import { decodeGrayPng } from '../src/testing/gray-png.ts';
 import { readDistrictMap, type ColliderSpec, type MapPoint, type MapRect, type TiledMapJson } from '../src/app/core/scenes/district-kit/district-map.ts';
 import { CAMP_3D } from '../src/app/features/home/config/camp-3d.config.ts';
 
@@ -107,6 +117,78 @@ export function distanceFromLevel(level: Uint8Array, cols: number, rows: number)
     return distance;
 }
 
+/**
+ * Is a texel centre flat with the yard? A texel whose centre is within one
+ * texel of the square interpolates into it, so it is flat too: every px
+ * INSIDE the square then samples flat texels only.
+ */
+function flatOver(yard: MapRect, texelPx: number, point: MapPoint): boolean {
+    const flatRect = { x: yard.x - texelPx, y: yard.y - texelPx, w: yard.w + 2 * texelPx, h: yard.h + 2 * texelPx };
+    return distanceToRect(point, flatRect) === 0;
+}
+
+/**
+ * A texel's value with the yard blended in: the door's value over the flat
+ * square, fading back to `value` over `yardBlendPx` past its edge, and
+ * `value` itself beyond. Unrounded.
+ */
+function blendIntoYard(value: number, doorValue: number, yard: MapRect, point: MapPoint, config: AuthorConfig): number {
+    if (flatOver(yard, config.texelPx, point)) return doorValue;
+    const weight = Math.max(0, 1 - distanceToRect(point, yard) / config.author.yardBlendPx);
+    return value + (doorValue - value) * weight;
+}
+
+/** What `reflattenCampYard` did, for the summary and the spec. */
+export interface ReflattenedHeightmap {
+    readonly image: GrayImage;
+    /** The value the square is flat at: the door texel's, as the PNG had it. */
+    readonly doorValue: number;
+    readonly yard: MapRect;
+    /** How many texels changed value. */
+    readonly changedTexels: number;
+}
+
+/**
+ * Re-flatten the yard square into an existing heightmap, and nothing else
+ * (#4606). The square is `campYardSquare` round the map's `house` point;
+ * it is flat at the value of the texel under the door, which every earlier
+ * pass left flat, so the yard keeps the height it already had. Texels
+ * within `yardBlendPx` of the square blend towards it from their OWN value
+ * (a hand edit there is softened, never replaced by the first pass's
+ * clearing), and every texel past that keeps its byte. Run it once when
+ * the largest yard grows: a repeat run keeps the square and everything past
+ * the blend, and softens the blend ring a little further towards the yard.
+ * Throws on a map with no `house` point or an image whose size is not the
+ * map's.
+ */
+export function reflattenCampYard(image: GrayImage, map: TiledMapJson, config: AuthorConfig = CAMP_3D): ReflattenedHeightmap {
+    const data = readDistrictMap(map);
+    const { texelPx } = config;
+    const cols = Math.ceil(data.widthPx / texelPx);
+    const rows = Math.ceil(data.heightPx / texelPx);
+    if (image.w !== cols || image.h !== rows) {
+        throw new Error(`the heightmap is ${image.w}×${image.h} texels, but the map needs ${cols}×${rows}`);
+    }
+    if (image.data.length !== cols * rows) throw new Error(`heightmap ${cols}×${rows} needs ${cols * rows} bytes, got ${image.data.length}`);
+    const house = data.anchors.get('house');
+    if (!house) throw new Error('the map has no house point, so it has no yard to flatten');
+    const yard = campYardSquare(house);
+    const doorTexel = Math.min(rows - 1, Math.floor(house.y / texelPx)) * cols + Math.min(cols - 1, Math.floor(house.x / texelPx));
+    const doorValue = image.data[doorTexel];
+    const out = new Uint8Array(image.data);
+    let changedTexels = 0;
+    for (let index = 0; index < out.length; index++) {
+        const point = { x: (index % cols) * texelPx + texelPx / 2, y: Math.floor(index / cols) * texelPx + texelPx / 2 };
+        const before = out[index];
+        const after = Math.round(Math.min(255, Math.max(0, blendIntoYard(before, doorValue, yard, point, config))));
+        if (after !== before) {
+            out[index] = after;
+            changedTexels++;
+        }
+    }
+    return { image: { w: cols, h: rows, data: out }, doorValue, yard, changedTexels };
+}
+
 /** The first pass over a camp map. Pure: the same map and config give the same bytes. */
 export function authorCampHeightmap(map: TiledMapJson, config: AuthorConfig = CAMP_3D): AuthoredHeightmap {
     const data = readDistrictMap(map);
@@ -129,21 +211,13 @@ export function authorCampHeightmap(map: TiledMapJson, config: AuthorConfig = CA
     const house = data.anchors.get('house') ?? null;
     const yard = house ? campYardSquare(house) : null;
     const doorValue = house ? ground(house) : null;
-    // A texel whose centre is within one texel of the square interpolates
-    // into it, so it is flat too: every px INSIDE the square then samples
-    // flat texels only.
-    const flatRect = yard
-        ? { x: yard.x - texelPx, y: yard.y - texelPx, w: yard.w + 2 * texelPx, h: yard.h + 2 * texelPx }
-        : null;
-    const isFlat = (point: MapPoint): boolean => !!flatRect && distanceToRect(point, flatRect) === 0;
+    const isFlat = (point: MapPoint): boolean => !!yard && flatOver(yard, texelPx, point);
 
     // The level ground, before the bank: the clearing blended into the flat yard.
     const level = (point: MapPoint): number => {
         const value = ground(point);
         if (!yard || doorValue === null) return value;
-        if (isFlat(point)) return doorValue;
-        const weight = Math.max(0, 1 - distanceToRect(point, yard) / author.yardBlendPx);
-        return value + (doorValue - value) * weight;
+        return blendIntoYard(value, doorValue, yard, point, config);
     };
 
     const blocked = new Uint8Array(cols * rows);
@@ -227,12 +301,15 @@ export function run(argv: readonly string[], options: RunOptions = {}): number {
     const log = options.log ?? ((line: string) => console.log(line));
     const args = [...argv];
     const force = args.includes('--force');
+    const reflatten = args.includes('--reflatten-yard');
     const outIndex = args.indexOf('--out');
     const out = outIndex >= 0 ? args[outIndex + 1] : undefined;
     const positional = args.filter((arg, i) => !arg.startsWith('--') && (outIndex < 0 || i !== outIndex + 1));
     const camp = positional[0];
-    if (!camp || positional.length > 1 || (outIndex >= 0 && !out)) {
+    const unknown = args.filter(arg => arg.startsWith('--') && !['--force', '--out', '--reflatten-yard'].includes(arg));
+    if (!camp || positional.length > 1 || (outIndex >= 0 && !out) || unknown.length > 0 || (reflatten && force)) {
         log('usage: author:camp-heightmap <camp> [--force] [--out <png>]');
+        log('       author:camp-heightmap <camp> --reflatten-yard [--out <png>]');
         return 2;
     }
     const mapPath = resolve(root, 'public/maps', `${camp}.json`);
@@ -240,12 +317,14 @@ export function run(argv: readonly string[], options: RunOptions = {}): number {
         log(`no map at ${mapPath}`);
         return 2;
     }
-    const target = out ? resolve(root, out) : resolve(root, 'public/maps/heightmaps', `${camp}.png`);
+    const committed = resolve(root, 'public/maps/heightmaps', `${camp}.png`);
+    const target = out ? resolve(root, out) : committed;
+    const map = JSON.parse(readFileSync(mapPath, 'utf-8')) as TiledMapJson;
+    if (reflatten) return runReflatten(map, committed, target, log);
     if (existsSync(target) && !force) {
-        log(`${target} exists; it is hand-editable, so pass --force to overwrite it`);
+        log(`${target} exists; it is hand-editable, so pass --force to overwrite it, or --reflatten-yard to flatten only its yard`);
         return 1;
     }
-    const map = JSON.parse(readFileSync(mapPath, 'utf-8')) as TiledMapJson;
     const authored = authorCampHeightmap(map);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, encodeGrayPng(authored.image));
@@ -256,6 +335,26 @@ export function run(argv: readonly string[], options: RunOptions = {}): number {
     log(`  bank: ${authored.bankTexels} texels; yard: ${authored.yard
         ? `${authored.yard.w}×${authored.yard.h} px at (${authored.yard.x},${authored.yard.y}), flat at ${authored.doorValue}`
         : 'none (no house point)'}`);
+    return 0;
+}
+
+/** `--reflatten-yard`: the committed PNG in, its yard flattened, out to `target` (the same file unless `--out`). */
+function runReflatten(map: TiledMapJson, source: string, target: string, log: (line: string) => void): number {
+    if (!existsSync(source)) {
+        log(`no heightmap at ${source} to re-flatten; author it first (without --reflatten-yard)`);
+        return 1;
+    }
+    let done: ReflattenedHeightmap;
+    try {
+        done = reflattenCampYard(decodeGrayPng(new Uint8Array(readFileSync(source))), map);
+    } catch (error) {
+        log(`${source}: ${error instanceof Error ? error.message : String(error)}`);
+        return 1;
+    }
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, encodeGrayPng(done.image));
+    const { yard } = done;
+    log(`${target}: yard ${yard.w}×${yard.h} px at (${yard.x},${yard.y}) flat at ${done.doorValue}; ${done.changedTexels} texels changed, the rest kept`);
     return 0;
 }
 

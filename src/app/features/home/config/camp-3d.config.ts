@@ -118,19 +118,24 @@ export const CAMP_3D = {
     },
     /**
      * The yard editor over the camp (doc 77 §2.2 and §2.5, A2): the camera's
-     * distance while the editor's cursor is up, `distancePerSpan` world
-     * units of distance a world unit of the yard's larger side, held to
-     * `minDistance`..`maxDistance` (inside `camera`'s clamps). The top
-     * tier's 13-cell yard (6.5 units) comes out at about 10.4, which holds
-     * it beside a docked palette; a starter's 5 cells at the floor, 7, so
-     * the house and the yard's edge stay in the frame. Recentre comes back
-     * to it while the editor is up, and the walk's own distance comes back
-     * when it closes.
+     * distance while the editor's cursor is up (`camp3dEditorDistance`). It
+     * is the nearest distance that holds the whole yard about its centre,
+     * `frameMargin` clear of the framed area's edges (the canvas less the
+     * docked palette), at every one of `camera.stops`, so a turn never crops
+     * it. Where the frame is too narrow for the yard's width even at
+     * `maxDistance` (a phone held upright), it holds the yard's depth and the
+     * camera follows the cursor along it. Held to `minDistance`..`maxDistance`,
+     * inside `camera`'s clamps: a starter's 5 cells come out at the floor, 7,
+     * so the house and the yard's edge stay in the frame, and the 15×15 yard
+     * (#4606) at about 14.3 on a desktop beside the palette. Recentre comes
+     * back to it while the editor is up, the frame's resize or the palette's
+     * dock fits it again, and the walk's own distance comes back when it
+     * closes.
      */
     editor: {
-        distancePerSpan: 1.6,
         minDistance: 7,
-        maxDistance: 12,
+        maxDistance: 15,
+        frameMargin: 0.08,
     },
     /**
      * Keeping the lens out of the forest (owner playtest 2026-11-04: a turn
