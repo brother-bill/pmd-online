@@ -62,6 +62,8 @@ bytes. The README carries the per-region formula.
   this change.
 - `pnpm run typecheck`: exit 0. `pnpm run lint`: exit 0 (143 pre-existing
   warnings; type-only cycles at the ceiling, 111).
+- `pnpm run test`: exit 0, 1603 files, 27,681 passed and 17 skipped.
+- `pnpm exec eslint . --no-cache --quiet`: exit 0 (BALANCE's exported type changed).
 - No e2e: a fleet job cannot run Playwright.
 
 ## Follow-ups
