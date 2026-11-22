@@ -28,6 +28,8 @@ export function sameEmoteChips(a: readonly EmoteChip[], b: readonly EmoteChip[])
  * when it changes. Imperative on purpose: a fade changes on every frame it
  * runs, and a signal would cost the view a change-detection pass a frame.
  * With no shade the element is clear, and nothing is written again.
+ * A view feeds it through `applyFrame`, which holds the cover when there
+ * is no frame at all.
  */
 export class ScreenShade {
     private opacity = 0;
@@ -42,5 +44,22 @@ export class ScreenShade {
         if (opacity === this.opacity) return;
         this.opacity = opacity;
         element.style.opacity = String(opacity);
+    }
+
+    /**
+     * A drawn frame's shade, or with NO frame the shade as it stands: a
+     * view is told "nothing to draw" only on its way out, never to lift a
+     * fade. Leaving the camp by the road home faded the camera to black
+     * (the shade at 1), then `Camp3dWalkService.leavePlot` took the plot's
+     * source away at once and the view went a change detection later. The
+     * view drew in between, read no frame, cleared the shade, and the
+     * camp showed in full for that frame before the black came back (owner
+     * playtest 2026-11-21: "it flickers the base camp back in full view").
+     * So a missing frame leaves the cover where the last frame put it,
+     * and only a frame with no fade in it clears it.
+     */
+    applyFrame(element: HTMLElement, frame: { readonly shade?: WalkShadeFrame | null } | null | undefined): void {
+        if (!frame) return;
+        this.apply(element, frame.shade);
     }
 }

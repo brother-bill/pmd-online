@@ -1,8 +1,14 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { Scenes } from '../../../shared/enums/scenes';
-import { mapPreviewEntry, mapPreviewRoute } from '../../../shared/config/maps/map-preview-registry';
-import type { MapPreviewEntry, MapPreviewSceneKey } from '../../../shared/config/maps/map-preview-registry';
+import {
+    mapPreviewEntry,
+    mapPreviewPosition,
+    mapPreviewRoute,
+    mapPreviewStep,
+    previewableInGroup,
+} from '../../../shared/config/maps/map-preview-registry';
+import type { MapPreviewEntry, MapPreviewGroup, MapPreviewSceneKey } from '../../../shared/config/maps/map-preview-registry';
 import { DebugToolsService } from './debug-tools.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
@@ -50,7 +56,11 @@ export type MapPreviewRefusal = 'gate' | 'no-target' | 'no-scene' | 'origin' | '
  *    the preview end and the player arrive where they started.
  *
  * Previews chain: picking another map from the banner keeps the first
- * snapshot and the first origin.
+ * snapshot and the first origin. So does stepping (owner playtest
+ * 2026-11-21: "its annoying opening up the map browser and finding my spot
+ * in the list repeatedly"): {@link step} goes to the previous or next
+ * previewable map of the same group, and {@link switchGroup} to the map
+ * last previewed in another group, or its first.
  */
 @Injectable({ providedIn: 'root' })
 export class MapPreviewService {
@@ -64,6 +74,9 @@ export class MapPreviewService {
     private origin: MapPreviewSceneKey | null = null;
     private busy = false;
     private readonly _lastRestored = signal(false);
+    private readonly _lastEntryId = signal<string | null>(null);
+    /** The map last previewed in each group this page, for {@link switchGroup}. */
+    private readonly lastByGroup = new Map<MapPreviewGroup, string>();
 
     readonly active = this.state.active;
     /** The row on screen, while previewing. */
@@ -73,6 +86,16 @@ export class MapPreviewService {
     });
     /** Did the last Return have to put the save back? (A diagnostic: it should not.) */
     readonly lastRestored = this._lastRestored.asReadonly();
+    /**
+     * The map last previewed this page, on screen or not: where the map
+     * browser opens scrolled to and focused, after a Return too.
+     */
+    readonly lastEntryId = this._lastEntryId.asReadonly();
+    /** Where the map on screen stands in its group ("7 of 31"), while previewing. */
+    readonly position = computed(() => {
+        const id = this.state.entryId();
+        return id === null ? null : mapPreviewPosition(id);
+    });
 
     /** The developer gate (`DebugToolsService.canUseDevTools`). */
     available(): boolean {
@@ -110,11 +133,40 @@ export class MapPreviewService {
             // the plot stayed the current scene; `BaseScene.handingOff`).
             const terrain = route.scene === Scenes.Plot ? route.terrain : this.state.terrain();
             this.state.begin(entry.id, terrain);
+            this._lastEntryId.set(entry.id);
+            this.lastByGroup.set(entry.group, entry.id);
             await this.enter(current, route.scene, route.data);
             return null;
         } finally {
             this.busy = false;
         }
+    }
+
+    /**
+     * The previous (`-1`) or next (`1`) previewable map of the group on
+     * screen, wrapping at its ends. Null when nothing is previewed or the
+     * group holds one map; otherwise {@link preview}'s answer.
+     */
+    async step(delta: -1 | 1): Promise<MapPreviewRefusal | null> {
+        const id = this.state.entryId();
+        const next = id === null ? null : mapPreviewStep(id, delta);
+        if (!next) return null;
+        return this.preview(next);
+    }
+
+    /** The map to go to for `group`: the one last previewed in it this page, or its first. */
+    entryForGroup(group: MapPreviewGroup): MapPreviewEntry | null {
+        const last = this.lastByGroup.get(group);
+        const remembered = last === undefined ? undefined : mapPreviewEntry(last);
+        return remembered ?? previewableInGroup(group)[0] ?? null;
+    }
+
+    /** Preview {@link entryForGroup}`(group)`; 'no-target' for a group with nothing to preview. */
+    async switchGroup(group: MapPreviewGroup): Promise<MapPreviewRefusal | null> {
+        const entry = this.entryForGroup(group);
+        if (!entry) return 'no-target';
+        if (entry.id === this.state.entryId()) return null;
+        return this.preview(entry);
     }
 
     /**

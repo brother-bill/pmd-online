@@ -1,6 +1,7 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
-import { waitForPlayerControl } from '../helpers/walk';
+import { FLASH_LIMITS, flashAfterDark, recordFrames, type ShareBox } from '../helpers/frame-flash';
+import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 
 /**
  * The camp in 3D by default (owner 2026-11-05: "If specs detected are
@@ -10,7 +11,13 @@ import { waitForPlayerControl } from '../helpers/walk';
  *   onto the camp's first 3D frame with its house already standing (never
  *   the 2D house first), and a device without WebGL2 keeps the 2D camp;
  * - the road sign takes the camp's light, so it darkens with the night;
- * - a friend plot's show home is toured in the camp's own theme.
+ * - a friend plot's show home is toured in the camp's own theme;
+ * - the road home fades to black and STAYS black until the square comes
+ *   up, in 3D and in 2D (owner playtest 2026-11-21: the 3D camp flashed
+ *   back in full for a frame after the fade). Every frame on screen is
+ *   recorded (`helpers/frame-flash.ts`, CDP's screencast) and none after
+ *   the first black one may show a picture; in 3D the view's shade is
+ *   also logged on every write, which no dropped frame can hide.
  *
  * Snow throughout: it is the camp the owner saw the bright sign on. The
  * shared fixture stores 2D for every test (`resetGame`), so a test that is
@@ -212,4 +219,139 @@ test('a friend plot\'s show home is toured in the camp\'s own 3D theme', async (
     });
     expect(toured).toEqual({ terrain: 'snow', house: true, houseHeld: false, sign: true, snowflakes: expect.any(Boolean), plainView: false });
     await page.screenshot({ path: testInfo.outputPath('tour-snow-show-home.png') });
+});
+
+/** Where a road-home recording is judged: the half of the screen away from the road, off the HUD and the card's title. */
+function awayFromTheRoad(toward: 'ArrowRight' | 'ArrowLeft'): ShareBox {
+    return toward === 'ArrowRight'
+        ? { x0: 0.04, y0: 0.35, x1: 0.3, y1: 0.65 }
+        : { x0: 0.7, y0: 0.35, x1: 0.96, y1: 0.65 };
+}
+
+/**
+ * Walk out of the camp by the road home with every frame on screen
+ * recorded, from the first step until the square's curtain starts to lift
+ * (the square fading in is meant to light up). Returns the frames' bright
+ * shares in that span and, in 3D, every opacity the view's shade was
+ * written with (a MutationObserver, so no dropped frame can hide one).
+ */
+async function leaveByTheRoadRecorded(page: Page, testInfo: TestInfo, label: string) {
+    const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+    const hub: { x: number; y: number; w: number; h: number } = base.exits.hub;
+    expect(hub, 'the camp declares a way home').toBeTruthy();
+    const at = (await playerPos(page)) ?? base.spawn;
+    const toward = hub.x + hub.w / 2 > at.x ? 'ArrowRight' : 'ArrowLeft';
+    // The curtain lifting onto the square is the end of the span: only once
+    // it came down for the handoff, so an arrival's leftover card cannot end it.
+    await page.evaluate(() => {
+        const w = window as any;
+        const watch = { covered: false, revealAt: 0, shades: [] as string[], stop: () => undefined as void };
+        w.__roadHome = watch;
+        const shade = document.querySelector<HTMLElement>('app-camp-3d-view .screen-shade');
+        if (shade) {
+            const read = () => { watch.shades.push(shade.style.opacity || '0'); };
+            read();
+            const observer = new MutationObserver(read);
+            observer.observe(shade, { attributes: true, attributeFilter: ['style'] });
+            watch.stop = () => observer.disconnect();
+        }
+        const tick = () => {
+            const curtain = document.querySelector('app-scene-loading-curtain .curtain');
+            const lifting = !curtain || curtain.classList.contains('revealing');
+            if (!lifting) watch.covered = true;
+            if (watch.covered && lifting && w.__pmdTestApi.currentScene() === 'HubWorldScene') {
+                watch.revealAt = Date.now();
+                watch.stop();
+                return;
+            }
+            requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+    });
+    const recording = await recordFrames(page, awayFromTheRoad(toward));
+    let frames;
+    try {
+        await walkIntoExit(page, toward, 'HubWorldScene');
+        await page.waitForFunction(() => (window as any).__roadHome.revealAt > 0, undefined, { timeout: 60_000 });
+    } finally {
+        frames = await recording.stop();
+    }
+    const { revealAt, shades } = await page.evaluate(() => {
+        const watch = (window as any).__roadHome;
+        delete (window as any).__roadHome;
+        return { revealAt: watch.revealAt as number, shades: watch.shades as string[] };
+    });
+    const span = frames.samples.filter(sample => sample.at < revealAt);
+    const verdict = flashAfterDark(span);
+    const attach = async (name: string, index: number | null) => {
+        if (index === null) return;
+        const png = frames.pngs[frames.samples.indexOf(span[index])];
+        if (png) await testInfo.attach(`${label} ${name}`, { body: png, contentType: 'image/png' });
+    };
+    await attach('first black frame', verdict.firstDark);
+    await attach('lit frame after the black', verdict.flash);
+    testInfo.annotations.push({
+        type: `${label} road-home frames`,
+        description: JSON.stringify({ frames: span.length, firstDark: verdict.firstDark, flash: verdict.flash, bright: span.map(sample => +sample.bright.toFixed(3)) }),
+    });
+    return { span, verdict, shades };
+}
+
+/** The camp's painting by day, so the recorder would see the camp if it came back. */
+async function campByDay(page: Page): Promise<void> {
+    await page.evaluate(() => (window as any).__pmdLighting.setHour(12));
+}
+
+test.describe('the road home holds black from the fade to the square (owner playtest 2026-11-21)', () => {
+    test.afterEach(async ({ game }) => {
+        await game.page.evaluate(() => {
+            (window as any).__pmdLighting?.clear();
+            (window as any).__pmdTestApi.camp3d?.setTimeOfDay(null);
+        });
+    });
+
+    test('in 3D: no frame shows the camp after the fade reached black, and the shade never lifts', async ({ game }, testInfo) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.clear());
+        await arriveOnSnow(page);
+        await campDrawing(page);
+        await campByDay(page);
+        await page.evaluate(() => (window as any).__pmdTestApi.camp3d.setTimeOfDay('day'));
+        await framesPass(page, 3);
+        await page.waitForFunction(() => !document.querySelector('app-scene-loading-curtain .curtain'), undefined, { timeout: 30_000 });
+
+        const { span, verdict, shades } = await leaveByTheRoadRecorded(page, testInfo, '3d');
+        // The view's own cover: it reached black, and nothing wrote it lighter after.
+        const black = shades.indexOf('1');
+        expect(black, `the shade reached black: ${shades.join(' ')}`).toBeGreaterThanOrEqual(0);
+        expect(shades.slice(black).filter(opacity => Number(opacity) < 1), `the shade after black: ${shades.join(' ')}`).toEqual([]);
+        // What reached the screen.
+        expect(span.length, 'frames recorded from the walk to the square').toBeGreaterThan(3);
+        expect(verdict.firstDark, 'the road faded to black').not.toBeNull();
+        expect(Math.max(...span.slice(0, verdict.firstDark!).map(sample => sample.bright)), 'the camp was on screen before the black')
+            .toBeGreaterThan(FLASH_LIMITS.brightShare);
+        expect(verdict.flash, 'a frame lit up again after the black').toBeNull();
+        await waitForPlayerControl(page);
+    });
+
+    test('in 2D: no frame shows the camp after the fade reached black', async ({ game }, testInfo) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        // The reset stores 2D, which is this test's renderer.
+        await arriveOnSnow(page);
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ open: false });
+        await page.waitForFunction(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn, undefined, { timeout: 30_000 });
+        await campByDay(page);
+        await page.waitForFunction(() => !document.querySelector('app-scene-loading-curtain .curtain'), undefined, { timeout: 30_000 });
+        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cameraEffects())).toMatchObject({ fading: false, alpha: 1 });
+
+        const { span, verdict } = await leaveByTheRoadRecorded(page, testInfo, '2d');
+        expect(span.length, 'frames recorded from the walk to the square').toBeGreaterThan(3);
+        expect(verdict.firstDark, 'the road faded to black').not.toBeNull();
+        expect(Math.max(...span.slice(0, verdict.firstDark!).map(sample => sample.bright)), 'the camp was on screen before the black')
+            .toBeGreaterThan(FLASH_LIMITS.brightShare);
+        expect(verdict.flash, 'a frame lit up again after the black').toBeNull();
+        await waitForPlayerControl(page);
+    });
 });

@@ -5,10 +5,14 @@ import { BOSS_ARENAS } from './boss-arenas.config';
 import {
     MAP_PREVIEW_ENTRIES,
     MAP_PREVIEW_GROUPS,
+    MAP_PREVIEW_STEP_GROUPS,
     WALKABLE_NON_HOME_ZONES,
     filterMapPreviewEntries,
     mapPreviewEntry,
+    mapPreviewPosition,
     mapPreviewRoute,
+    mapPreviewStep,
+    previewableInGroup,
 } from './map-preview-registry';
 import { CAMPS, HOME_ZONE_IDS } from '../terrain-registry';
 import { ZONE_REGISTRY } from '../zones/zone-registry';
@@ -63,6 +67,11 @@ describe('map preview registry', () => {
         }
     });
 
+    it('lists the walkable Friend Areas as a group of their own', () => {
+        expect(previewableInGroup('friend').map(entry => entry.id)).toEqual(WALKABLE_NON_HOME_ZONES.map(slug => `friend:${slug}`));
+        expect(MAP_PREVIEW_ENTRIES.filter(entry => entry.group === 'other').some(entry => entry.target?.kind === 'zone')).toBe(false);
+    });
+
     it('has a boss row for every arena painting, previewed as a backdrop only', () => {
         const arenaSlugs = new Set(ZONE_REGISTRY.filter(zone => zone.kind === 'boss-arena').map(zone => zone.slug));
         for (const slug of Object.values(BOSS_ARENAS)) expect(arenaSlugs.has(slug!)).toBe(true);
@@ -110,5 +119,30 @@ describe('map preview registry', () => {
             .toEqual({ scene: Scenes.MapPreview, data: { image: 'feature/zone/mt-thunder.png' }, terrain: null });
         expect(mapPreviewRoute({ kind: 'scene', scene: Scenes.Club, data: { from: Scenes.DistrictNorth } }))
             .toEqual({ scene: Scenes.Club, data: { from: Scenes.DistrictNorth }, terrain: null });
+    });
+
+    describe('stepping (the preview banner, owner playtest 2026-11-21)', () => {
+        const camps = previewableInGroup('camps');
+
+        it('counts only previewable rows, in list order', () => {
+            expect(camps.every(entry => entry.group === 'camps' && entry.target)).toBe(true);
+            expect(camps.map(entry => entry.id)).not.toContain('camps:peak');
+            expect(mapPreviewPosition(camps[6].id)).toEqual({ group: 'camps', index: 6, count: camps.length });
+            expect(mapPreviewPosition('camps:peak')).toBeNull();
+            expect(mapPreviewPosition('nope')).toBeNull();
+        });
+
+        it('steps within the group and wraps at both ends', () => {
+            expect(mapPreviewStep(camps[0].id, 1)?.id).toBe(camps[1].id);
+            expect(mapPreviewStep(camps[1].id, -1)?.id).toBe(camps[0].id);
+            expect(mapPreviewStep(camps[0].id, -1)?.id).toBe(camps[camps.length - 1].id);
+            expect(mapPreviewStep(camps[camps.length - 1].id, 1)?.id).toBe(camps[0].id);
+            expect(mapPreviewStep('camps:peak', 1)).toBeNull();
+        });
+
+        it('offers every group with a previewable row as a category, and no other', () => {
+            expect(MAP_PREVIEW_STEP_GROUPS).toEqual(MAP_PREVIEW_GROUPS.filter(group => group !== 'quest'));
+            for (const group of MAP_PREVIEW_STEP_GROUPS) expect(previewableInGroup(group).length, group).toBeGreaterThan(0);
+        });
     });
 });
