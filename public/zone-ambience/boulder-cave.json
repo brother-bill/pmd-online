@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "slug": "boulder-cave",
+  "painting": { "width": 504, "height": 360 },
+  "water": [],
+  "lights": [
+    { "id": "glow-floor", "x": 252, "y": 324, "radius": 96, "color": "#f0e848", "strength": 0.65, "flicker": "pulse" },
+    { "id": "glow-west", "x": 82, "y": 188, "radius": 68, "color": "#f0e848", "strength": 0.6, "flicker": "pulse" },
+    { "id": "glow-east", "x": 421, "y": 188, "radius": 68, "color": "#f0e848", "strength": 0.6, "flicker": "pulse" },
+    { "id": "crystal-high-west", "x": 32, "y": 72, "radius": 22, "color": "#f8f888", "strength": 0.45, "flicker": "pulse" },
+    { "id": "crystal-high-east", "x": 471, "y": 72, "radius": 22, "color": "#f8f888", "strength": 0.45, "flicker": "pulse" },
+    { "id": "crystal-upper-west", "x": 84, "y": 102, "radius": 20, "color": "#f8f888", "strength": 0.45, "flicker": "pulse" },
+    { "id": "crystal-upper-east", "x": 419, "y": 102, "radius": 20, "color": "#f8f888", "strength": 0.45, "flicker": "pulse" },
+    { "id": "crystal-wall-west", "x": 36, "y": 118, "radius": 20, "color": "#f8f888", "strength": 0.45, "flicker": "pulse" },
+    { "id": "crystal-wall-east", "x": 467, "y": 118, "radius": 20, "color": "#f8f888", "strength": 0.45, "flicker": "pulse" },
+    { "id": "crystal-low-west", "x": 100, "y": 254, "radius": 20, "color": "#f8f888", "strength": 0.45, "flicker": "pulse" },
+    { "id": "crystal-low-east", "x": 403, "y": 254, "radius": 20, "color": "#f8f888", "strength": 0.45, "flicker": "pulse" },
+    { "id": "crystal-foot-west", "x": 60, "y": 326, "radius": 20, "color": "#f8f888", "strength": 0.45, "flicker": "pulse" },
+    { "id": "crystal-foot-east", "x": 443, "y": 326, "radius": 20, "color": "#f8f888", "strength": 0.45, "flicker": "pulse" }
+  ],
+  "lamps": [
+    { "id": "dais-west", "sheet": "Crafted_Iron_Lantern.None", "x": 186, "y": 108, "lightOffset": { "x": 5, "y": -15 }, "radius": 48, "color": "#ffc860" },
+    { "id": "dais-east", "sheet": "Crafted_Iron_Lantern.None", "x": 312, "y": 108, "lightOffset": { "x": 5, "y": -15 }, "radius": 48, "color": "#ffc860" }
+  ],
+  "mood": "underground"
+}

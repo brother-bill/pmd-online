@@ -286,8 +286,12 @@ function canonical(value: unknown): string {
 describe('shipped zone ambience sidecars', () => {
     const files = readdirSync('public/zone-ambience').filter(name => name.endsWith('.json')).sort();
 
-    it('ships the four friend areas and eight boss arenas this contract was widened over', () => {
-        expect(files).toHaveLength(12);
+    it('still ships the four friend areas and eight boss arenas this contract was widened over', () => {
+        // Sidecars added since (the cave, ruin and glacier Friend Areas, ...) are held by their own specs.
+        expect(files).toEqual(expect.arrayContaining([
+            'magma-cavern.json', 'mt-blaze.json', 'mt-faraway.json', 'mt-steel.json', 'mt-thunder.json', 'northern-range.json',
+            'peanut-swamp.json', 'rub-a-dub-river.json', 'sky-tower.json', 'stormy-sea.json', 'turtleshell-pond.json', 'waterfall-lake.json',
+        ]));
     });
 
     it.each(files)('%s still parses to exactly what it says', name => {

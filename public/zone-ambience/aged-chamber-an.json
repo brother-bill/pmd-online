@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "slug": "aged-chamber-an",
+  "painting": { "width": 480, "height": 312 },
+  "water": [],
+  "lights": [
+    { "id": "glyph", "x": 240, "y": 155, "radius": 84, "color": "#48b820", "strength": 0.6, "flicker": "pulse" },
+    { "id": "glyph-wall", "x": 240, "y": 66, "radius": 36, "color": "#48a028", "strength": 0.5, "flicker": "pulse" },
+    { "id": "glyph-line-west", "x": 160, "y": 152, "radius": 30, "color": "#48b820", "strength": 0.45, "flicker": "pulse" },
+    { "id": "glyph-line-east", "x": 320, "y": 152, "radius": 30, "color": "#48b820", "strength": 0.45, "flicker": "pulse" }
+  ],
+  "lamps": [
+    { "id": "dais-west", "sheet": "Spooky_Candelabra.None", "x": 146, "y": 122, "lightOffset": { "x": 0, "y": -27 }, "radius": 40, "color": "#ffb060" },
+    { "id": "dais-east", "sheet": "Spooky_Candelabra.None", "x": 334, "y": 122, "lightOffset": { "x": 0, "y": -27 }, "radius": 40, "color": "#ffb060" }
+  ],
+  "mood": "eerie"
+}

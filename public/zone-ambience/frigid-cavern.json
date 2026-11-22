@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "slug": "frigid-cavern",
+  "painting": { "width": 480, "height": 360 },
+  "water": [
+    {
+      "id": "ice-disc",
+      "kind": "still",
+      "outline": [{ "x": 315, "y": 174 }, { "x": 312, "y": 186 }, { "x": 305, "y": 197 }, { "x": 293, "y": 206 }, { "x": 278, "y": 213 }, { "x": 259, "y": 217 }, { "x": 240, "y": 219 }, { "x": 221, "y": 217 }, { "x": 203, "y": 213 }, { "x": 187, "y": 206 }, { "x": 175, "y": 197 }, { "x": 168, "y": 186 }, { "x": 165, "y": 174 }, { "x": 168, "y": 162 }, { "x": 175, "y": 152 }, { "x": 187, "y": 142 }, { "x": 202, "y": 135 }, { "x": 221, "y": 131 }, { "x": 240, "y": 129 }, { "x": 259, "y": 131 }, { "x": 278, "y": 135 }, { "x": 293, "y": 142 }, { "x": 305, "y": 151 }, { "x": 312, "y": 162 }],
+      "opacity": 0.18
+    }
+  ],
+  "lights": [
+    { "id": "snowflake", "x": 240, "y": 174, "radius": 84, "color": "#b0b8f0", "strength": 0.5, "flicker": "pulse" },
+    { "id": "glint-high-west", "x": 37, "y": 24, "radius": 18, "color": "#f0f8ff", "strength": 0.55, "flicker": "pulse" },
+    { "id": "glint-high-east", "x": 442, "y": 24, "radius": 18, "color": "#f0f8ff", "strength": 0.55, "flicker": "pulse" },
+    { "id": "glint-upper-west", "x": 120, "y": 48, "radius": 16, "color": "#f0f8ff", "strength": 0.5, "flicker": "pulse" },
+    { "id": "glint-upper-east", "x": 359, "y": 48, "radius": 16, "color": "#f0f8ff", "strength": 0.5, "flicker": "pulse" },
+    { "id": "glint-low-west", "x": 82, "y": 82, "radius": 16, "color": "#f0f8ff", "strength": 0.5, "flicker": "pulse" },
+    { "id": "glint-low-east", "x": 397, "y": 82, "radius": 16, "color": "#f0f8ff", "strength": 0.5, "flicker": "pulse" }
+  ],
+  "lamps": [
+    { "id": "disc-west", "sheet": "Crystal_Lamp.None", "x": 150, "y": 134, "lightOffset": { "x": 0, "y": -12 }, "radius": 44, "color": "#88d0f8" },
+    { "id": "disc-east", "sheet": "Crystal_Lamp.None", "x": 330, "y": 134, "lightOffset": { "x": 0, "y": -12 }, "radius": 44, "color": "#88d0f8" }
+  ],
+  "mood": "underground"
+}

@@ -235,6 +235,41 @@ them from then on.
 - **Release:** the night destroys the lamps with itself (re-init, shutdown). The
   lamps also let go on the scene's own `shutdown` and `destroy`.
 
+### Caves, ruins and glacier sidecars (2026-11-22)
+
+Ten Friend Areas ship a sidecar of mood, lights and lamps: the Caves (Echo,
+Dragon, Boulder, Cryptic), the Ruins (Decrepit Lab, Power Plant), the Relics
+(Ancient Ruins, both Aged Chambers) and the Glacier (Frigid Cavern).
+`zone-ambience-caves-ruins-glacier.spec.ts` holds every one to its painting.
+
+- **Mood:** `eerie` for the two Aged Chambers and Decrepit Lab, `underground`
+  for the other seven. It is authored in every file, because the tags would
+  pick otherwise for three of them: Power Plant and Ancient Ruins are tagged
+  `ruins` (eerie), and Frigid Cavern is tagged `ice` (alpine).
+- **Lights** sit on glows the art already paints: Echo Cave's ring and
+  stalactite tips, Dragon Cave's skylight and emerald floor, Boulder Cave's
+  yellow pools and crystal tips, Cryptic Cave's crystals and sparkles,
+  Decrepit Lab's lightning tanks, red dome and screens, Power Plant's turbine
+  ring, gauges and the cable's spark, Ancient Ruins' light shaft and sealed
+  doors, the chambers' floor and wall glyphs, and Frigid Cavern's inlaid
+  snowflake and painted glints. The spec checks that within half a light's
+  radius the painting carries a pixel within 64 (RGB distance) of the light's
+  color.
+- **Lamps** are objects art the manifest carries (`Crystal_Lamp`,
+  `Crafted_Iron_Lantern`, `Lantern_Stone`, `Tech_Lava_Lamp`,
+  `Spooky_Candelabra`, `Spooky_Ghost_Lamp`), each whole on the painting with
+  its lit point inside its own art. With every footprint `ZoneLamps` would
+  stand up, each roster body still walks from the spawn into every exit, and
+  no ground the spawn reached before is cut off. Decrepit Lab's two lava
+  lamps stand on the benches, so they add no footprint.
+- **Water and ice:** Echo Cave's four teal pools are `still` regions traced
+  from the painting's two pool colors with `proposeWater`. Frigid Cavern's
+  frozen disc is one `still` region at `opacity` 0.18, a faint sheen: the
+  contract has no ice kind, and the disc is walkable floor. No other area of
+  the ten paints water.
+- No file sets `biome`, so particles stay what the tags infer (snow in
+  Frigid Cavern, none elsewhere).
+
 ## Parsing and coordinates
 
 Use `parseZoneAmbienceSpec(unknown, expectedSlug, actualImageDimensions)` before

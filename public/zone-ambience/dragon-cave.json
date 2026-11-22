@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "slug": "dragon-cave",
+  "painting": { "width": 456, "height": 312 },
+  "water": [],
+  "lights": [
+    { "id": "skylight", "x": 236, "y": 28, "radius": 96, "color": "#d8f0d8", "strength": 0.55, "flicker": "steady" },
+    { "id": "heart-glow", "x": 227, "y": 220, "radius": 72, "color": "#20d858", "strength": 0.6, "flicker": "pulse" }
+  ],
+  "lamps": [
+    { "id": "lantern-west", "sheet": "Crafted_Iron_Lantern.None", "x": 166, "y": 178, "lightOffset": { "x": 5, "y": -15 }, "radius": 52, "color": "#ffc860" },
+    { "id": "lantern-east", "sheet": "Crafted_Iron_Lantern.None", "x": 290, "y": 178, "lightOffset": { "x": 5, "y": -15 }, "radius": 52, "color": "#ffc860" }
+  ],
+  "mood": "underground"
+}
