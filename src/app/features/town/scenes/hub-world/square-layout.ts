@@ -26,7 +26,7 @@ import {
     v4Stations,
 } from './square-v4-layout';
 import type { SquareV4Contract } from './square-v4-contract';
-import { contractTownsfolk, v5Colliders, v5Descriptor, v5Stations, v5TownsfolkSpots } from './square-v5-layout';
+import { contractTownsfolk, v5Colliders, v5Descriptor, v5Stations } from './square-v5-layout';
 import type { SquareV5Contract } from './square-v5-contract';
 import type { SquareV5Atlas } from './square-v5-atlas';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
@@ -225,9 +225,6 @@ export function squareV5Layout(
         id: 'v5',
         descriptor,
         hillPoint: ground.stations['hill'] ?? descriptor.spawnDefault,
-        // v4's cast, plus the spots the app gives townsfolk at a piece of
-        // v5's art (`v5TownsfolkSpots`: Smeargle behind his studio counter).
-        townsfolk: rows => contractTownsfolk(ground, rows, v4.presence, v5TownsfolkSpots(ground)),
         v5: { contract: ground, url, atlas },
     };
 }

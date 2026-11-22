@@ -43,5 +43,22 @@ all resources and listeners. An asynchronous pixel reader cannot mount art after
 its visit predicate becomes false. The adapter that captures that predicate must
 invalidate it on scene restart as well as shutdown.
 
+## Moonlight glints
+
+Still and flowing regions also catch moonlight at night (`water-glints.ts`,
+`BALANCE.zoneAmbience.water.glint`, doc 61 "Moonlight on the water"). The
+spots are placed once per mount from the region's own mask: hashed tries
+whose whole plus lies on that mask and on painted pixels, spaced apart, at
+most `maxGlints` a renderer. Each glint is two bars from Phaser's built-in
+`__WHITE` texture (`WATER_GLINT_TEXTURE`), ADD-blended at
+`DISTRICT_LIGHTING_DEPTHS.emissive` (`glintDepth` or the presentation's depth
+override it). The sprites are made at the first frame with any emissive
+strength and follow that strength, so by day the renderer's sprites, atlases,
+bytes and particles are what they were before glints. Reduced motion holds
+every glint steady at its own level. Light quality draws every `lightEvery`th
+glint with fewer steps and shorter arms. Glints use no texture of their own;
+each costs two particles of the visit budget. Removing a region's sprite
+removes its glints.
+
 This module does not mount water in the square or wire district scenes. The
 existing `mountPaintedWater` path and atlas packing remain unchanged.
