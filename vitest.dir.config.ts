@@ -128,7 +128,16 @@ function inlineComponentResources(source: string, file: string): string {
             node.expression.arguments[0] &&
             ts.isObjectLiteralExpression(node.expression.arguments[0])
         ) {
-            for (const prop of node.expression.arguments[0].properties) {
+            const props = node.expression.arguments[0].properties;
+            // A component with BOTH `styleUrl(s)` and `styles` (a shared
+            // sheet plus its own rules) gets one `styles` array holding both,
+            // as the AOT compiler gives it: two `styles` keys would leave JIT
+            // only the last one.
+            const inlineStyles = props.find(
+                (prop): prop is ts.PropertyAssignment =>
+                    ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name) && prop.name.text === 'styles',
+            );
+            for (const prop of props) {
                 if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
                 const span = { start: prop.getStart(sf), end: prop.getEnd() };
                 const init = prop.initializer;
@@ -142,7 +151,18 @@ function inlineComponentResources(source: string, file: string): string {
                         const path = resolve(dirname(file), url.text);
                         return [styleText(path, readFileSync(path, 'utf8'))];
                     });
-                    edits.push({ ...span, text: `styles: [${css.join(', ')}]` });
+                    if (inlineStyles && ts.isArrayLiteralExpression(inlineStyles.initializer)) {
+                        // The sheet's rules go first in the component's own
+                        // array, and this property (with its comma) goes.
+                        // (The edit takes the `[` itself, so it can never
+                        // share a start with the edit to the first rule.)
+                        const open = inlineStyles.initializer.getStart(sf);
+                        edits.push({ start: open, end: open + 1, text: `[${css.map((rule) => `${rule}, `).join('')}` });
+                        const comma = /^\s*,/.exec(source.slice(span.end))?.[0].length ?? 0;
+                        edits.push({ start: span.start, end: span.end + comma, text: '' });
+                    } else {
+                        edits.push({ ...span, text: `styles: [${css.join(', ')}]` });
+                    }
                 } else if (prop.name.text === 'styles') {
                     const items = ts.isArrayLiteralExpression(init) ? [...init.elements] : [init];
                     for (const item of items) {
