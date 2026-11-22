@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import {
+    LibEmptyStateComponent,
     LibGameButtonDirective,
     LibRovingToolbarDirective,
     LibRovingToolbarItemDirective,
@@ -21,9 +22,9 @@ import {
 import type { Listing } from '@singularity/pmd-contracts';
 import type { MarketKind, MarketSort } from '../../../../services/market.service';
 import { DialogService } from '../../../../../../core/services/dialog/dialog.service';
-import { PmdPageCueComponent, injectPageCue } from '../../../../../../shared/components/cursor-list/pmd-page-cue.component';
 import { PmdPagerDirective } from '../../../../../../shared/components/cursor-list/pmd-pager.directive';
 import { PmdCursorRailComponent } from '../../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
+import type { PmdCursorRailHost } from '../../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdIconGridDirective } from '../../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { ItemIconComponent } from '../../../../../../shared/components/item-icon/item-icon.component';
 import { PmdItemTileComponent } from '../../../../../../shared/components/item-icon/item-tile.component';
@@ -37,11 +38,12 @@ import type {
     TradeSummaryStatus,
 } from '../../../../../../shared/components/trade-summary/trade-summary.component';
 import { TRADE_SUMMARY_ITEM_GLYPH } from '../../../../../../shared/components/trade-summary/trade-summary.component';
+import { MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
 import { hasItemIcon } from '../../../../../../shared/lib/items/item-icon';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
 import { TradePostStore } from '../trade-post-store';
-import type { CounterLoader } from '../trade-post-store';
+import type { CounterLoader, PostTab } from '../trade-post-store';
 import { itemName, listingLabel, matchItemId, resolveItemId, statusLabel } from '../trade-post-labels';
 
 /** Filters, as literals so validate:story-keys can see every label key. */
@@ -71,6 +73,9 @@ const BLOCKED_MARKS: Readonly<Record<string, string>> = {
     cancelled: '✕',
     expired: '⌛',
 };
+
+/** The Post's keeper, whose portrait stands over an empty Market (doc 24 §5). */
+const PELIPPER = 'Pelipper';
 
 let nextId = 0;
 
@@ -115,22 +120,36 @@ export class MarketCounterState {
  *   or B in the pane comes back to the cell (`back`).
  * - A mouse passing over a cell moves nothing, so the pointer can reach Buy.
  *
- * ## Two pagers, one direction
+ * ## One pager: the grid's windows, then the Post's pages
  *
- * The grid windows the page in hand (`MARKET.pageSize` listings), with its
- * rail, and the keyset pager under it turns the Post's pages. A cursor
- * names the row you last saw, so the pager says which page you are on and
- * whether there is another, never "of N". LT/RT and PgUp/PgDn turn the
- * grid's window first; past its last window (or before its first) they turn
- * the Post's page (`pageEdge`), so a page input is never dead. `appPmdPager`
- * on the pager answers them while focus is on Prev or Next.
+ * The grid windows the page in hand (`MARKET.pageSize` listings), and the
+ * Post's keyset pages lie past its last window. ONE rail, the shop's, pages
+ * both (`pagerFor`, a rail host over the two): its chevrons, LT/RT and
+ * PgUp/PgDn turn the grid's window first, and past its last window (or
+ * before its first) the Post's page (`pageEdge`), so a page input is never
+ * dead. A cursor names the row you last saw, so while the Post has another
+ * page the rail says "Page 3", never "Page 3 / 4" (`openEnded`); at the
+ * Post's end it can count, and says "Page 3 / 3". One page, or none, and
+ * there is no rail at all (`hideSingle`). Until 2026-11-22 the grid's rail
+ * and a Prev/Next row for the Post stood one under the other, and an empty
+ * Market showed "Page 1 / 1" over "Previous · Page 1 · Next".
+ *
+ * ## An empty Market says where to go
+ *
+ * No listings: the shelf's place holds ngx-ui's empty state, centered, with
+ * Pelipper's portrait over the line. The unfiltered line names Kecleon
+ * Imports and Your stall, so two buttons go there (`store.openCounter`,
+ * focus landing in the new counter); a filtered one names the toolbar and
+ * the search, which are right above it.
  *
  * ## Filters and sort (doc 24 §8)
  *
  * Kind and sort are `libGameBtn` toggles with `aria-pressed` in ngx-ui's
  * `libRovingToolbar`, one tab stop for both groups; a new order is announced
- * in the Post's one live region. The search has a visible label and hint,
- * and works on every kind: with Everything, a whole item name filters by
+ * in the Post's one live region. The search has a visible label, and its
+ * hint is helper text UNDER the field at every width (it used to wrap under
+ * the label on a phone, a line away from the box it explains). It works on
+ * every kind: with Everything, a whole item name filters by
  * item and anything else by species. Any change to the query rewinds the
  * page trail, because every cursor was drawn against the old one.
  *
@@ -150,6 +169,7 @@ export class MarketCounterState {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        LibEmptyStateComponent,
         LibGameButtonDirective,
         LibRovingToolbarDirective,
         LibRovingToolbarItemDirective,
@@ -164,7 +184,6 @@ export class MarketCounterState {
         PmdItemShelfComponent,
         ItemIconComponent,
         PokemonIconComponent,
-        PmdPageCueComponent,
         PmdPagerDirective,
     ],
     template: `
@@ -199,23 +218,27 @@ export class MarketCounterState {
                 }
             </div>
         </div>
-        <!-- Outside the toolbar: a text field keeps its own arrows. -->
+        <!-- Outside the toolbar: a text field keeps its own arrows. The
+             hint is the field's helper text, in the field's own column, so
+             it stays under the box at every width. -->
         <div class="search">
-            <label class="control">
-                <span>{{ t('story.market.search.label') }}</span>
+            <label class="search-label" [for]="searchId">{{ t('story.market.search.label') }}</label>
+            <div class="search-field">
                 <input
                     type="search"
+                    [id]="searchId"
                     [value]="search()"
                     [attr.aria-describedby]="searchHintId"
                     (input)="setSearch($event)"
                     (keydown.enter)="reloadNow()" />
-            </label>
-            <p class="hint" [id]="searchHintId">{{ t('story.market.search.hint') }}</p>
+                <p class="hint" [id]="searchHintId">{{ t('story.market.search.hint') }}</p>
+            </div>
         </div>
 
         <!-- The shelf and its pane: the ONE item-shelf layout the Kecleon
              counters and Kangaskhan Storage share. -->
         <app-pmd-item-shelf class="market-shelf" [detail]="panelDetail()" (back)="returnToShelf()">
+            @if (listings().length > 0) {
             <ul
                 class="grid"
                 ngGrid
@@ -262,13 +285,40 @@ export class MarketCounterState {
                     </span>
                     }
                 </li>
-                } @empty {
-                <li class="grid-row" ngGridRow>
-                    <span class="cell empty" ngGridCell>{{ emptyMessage() }}</span>
-                </li>
                 }
             </ul>
-            <app-pmd-cursor-rail [list]="grid" />
+            <!-- The one pager: the grid's windows, then the Post's pages. -->
+            <app-pmd-cursor-rail [list]="pagerFor(grid)" [hideSingle]="true" />
+            } @else {
+            <!-- Nothing on this page: the line, centered where the shelf
+                 would be, under Pelipper. A page owner while it stands in
+                 for the grid, so LT/RT still back out of an emptied page. -->
+            <lib-empty-state
+                class="market-empty"
+                appPmdPager
+                [heading]="emptyMessage()"
+                (pmdPageTurn)="turnPost($event)">
+                <span libEmptyStateArt class="empty-art" aria-hidden="true">@if (pelipperArt(); as url) {<img [src]="url" alt="" />}</span>
+                <ng-container ngProjectAs="[libEmptyStateAction]">
+                    @if (!filtered()) {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        (click)="openCounter('imports')">
+                        {{ t('story.market.empty.toImports') }}
+                    </button>
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        (click)="openCounter('stall')">
+                        {{ t('story.market.empty.toStall') }}
+                    </button>
+                    }
+                </ng-container>
+            </lib-empty-state>
+            <!-- An emptied page past the first still pages back. -->
+            <app-pmd-cursor-rail [list]="pagerFor(null)" [hideSingle]="true" />
+            }
 
             <!-- The pane's art and its button: projected, so the slot
                  elements stay outside every @if. -->
@@ -299,39 +349,6 @@ export class MarketCounterState {
             </ng-container>
         </app-pmd-item-shelf>
 
-        <!-- Keyset paging (paging.ts): a cursor names the row you last
-             saw, so there is no row count to divide into a page total.
-             The pager states which page you are on and whether there is
-             another — never "of N", which the Post cannot know. -->
-        <div
-            class="pager"
-            appPmdPager
-            (pmdPageTurn)="turnPost($event)">
-            <app-pmd-page-cue side="prev" />
-            <button
-                type="button"
-                libGameBtn variant="secondary" class="action"
-                [disabled]="trail().length === 0"
-                [attr.aria-describedby]="pageCue() ? pageHintId : null"
-                (click)="turnPost(-1)">
-                {{ t('story.market.page.prev') }}
-            </button>
-            <span class="page-label">{{
-                t('story.market.page.current', { page: trail().length + 1 })
-            }}</span>
-            <button
-                type="button"
-                libGameBtn variant="secondary" class="action"
-                [disabled]="!nextCursor()"
-                [attr.aria-describedby]="pageCue() ? pageHintId : null"
-                (click)="turnPost(1)">
-                {{ t('story.market.page.next') }}
-            </button>
-            <app-pmd-page-cue side="next" />
-            @if (pageCue(); as cue) {
-            <span class="sr-only" [id]="pageHintId">{{ cue.hint }}</span>
-            }
-        </div>
     `,
     styleUrl: '../trade-post-counter.scss',
     styles: [
@@ -366,13 +383,44 @@ export class MarketCounterState {
                 padding: var(--ui-space-3, 6px) var(--ui-space-4, 8px);
             }
 
+            /* The label, then a column holding the field and its helper
+               text: the hint wraps inside that column, never under the
+               label, so it reads as the box's own line at every width. */
             .search {
                 display: flex;
                 flex: 0 0 auto;
-                flex-wrap: wrap;
-                align-items: center;
+                align-items: flex-start;
                 column-gap: var(--ui-space-4, 8px);
                 margin-bottom: var(--ui-space-3, 6px);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+            }
+
+            /* On the field's first line: the input's padding and border,
+               centered against the label's own line box. */
+            .search-label {
+                flex: 0 0 auto;
+                line-height: 1.2;
+                padding-block: 7px;
+            }
+
+            .search-field {
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-1, 2px);
+                flex: 0 1 28em;
+                min-width: 0;
+            }
+
+            .search-field input {
+                box-sizing: border-box;
+                width: 100%;
+                font: inherit;
+                line-height: 1.2;
+                background: rgba(255, 255, 255, 0.1);
+                color: inherit;
+                border: 1px solid rgba(255, 255, 255, 0.35);
+                border-radius: 3px;
+                padding: 6px;
             }
 
             .search .hint {
@@ -419,14 +467,44 @@ export class MarketCounterState {
                 padding: 0;
             }
 
-            /* The empty cell holds no widget, so it IS the focus target and
-               keeps the clearance floor. */
-            .cell.empty {
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
-                color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+            /* The empty state takes the shelf's whole box and centers in
+               it, rather than one line at the top-left over ~500px of
+               blank panel at 1440p. ngx-ui's tokens restated for the
+               Post's dark panel; its heading takes this font (the lib
+               reads --ui-body-large, which the game leaves unset). */
+            .market-empty {
+                flex: 1 1 0;
+                min-height: 0;
+                justify-content: center;
+                gap: var(--ui-space-4, 8px);
+                --ui-on-surface: rgba(255, 255, 255, 0.9);
+                --ui-on-surface-variant: rgba(255, 255, 255, 0.75);
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
+                max-width: 36em;
+                margin-inline: auto;
+            }
+
+            /* Pelipper's portrait, at the shelf's tile art size; nothing
+               while it loads, or if the CDN has none. */
+            .empty-art {
+                display: block;
+                width: calc(56px * var(--ui-font-scale, 1));
+                height: calc(56px * var(--ui-font-scale, 1));
+                flex: 0 0 auto;
+            }
+
+            .empty-art:empty {
+                display: none;
+            }
+
+            .empty-art img {
+                display: block;
+                width: 100%;
+                height: 100%;
+                image-rendering: pixelated;
+                border-radius: 4px;
+                box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
             }
 
             /* A portrait or an icon projected into a tile's art box or the
@@ -442,29 +520,6 @@ export class MarketCounterState {
                 padding: var(--ui-space-3, 6px) var(--ui-space-5, 10px);
             }
 
-            .page-label {
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
-                color: var(--pmd-info);
-            }
-
-            .pager {
-                display: flex;
-                flex: 0 0 auto;
-                gap: 8px;
-                align-items: center;
-                justify-content: center;
-                margin-top: 6px;
-            }
-
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-            }
         `,
     ],
 })
@@ -479,14 +534,12 @@ export class MarketCounterComponent {
 
     protected readonly kindFilters = KIND_FILTERS;
     protected readonly sorts = SORTS;
-    /** LT/RT or PgUp/PgDn beside the Market's Prev/Next; null on touch. */
-    protected readonly pageCue = injectPageCue();
 
     private readonly instance = nextId++;
     protected readonly kindLabelId = `pmd-market-kind-${this.instance}`;
     protected readonly sortLabelId = `pmd-market-sort-${this.instance}`;
+    protected readonly searchId = `pmd-market-search-${this.instance}`;
     protected readonly searchHintId = `pmd-market-search-hint-${this.instance}`;
-    protected readonly pageHintId = `pmd-market-page-hint-${this.instance}`;
 
     protected readonly signedIn = this.store.signedIn;
     protected readonly frozen = this.store.frozen;
@@ -510,6 +563,59 @@ export class MarketCounterComponent {
     /** The one icon grid: what it points at is what the pane shows. */
     private readonly grid = viewChild<PmdIconGridDirective<Listing>>('grid');
 
+    /**
+     * The ONE pager's host for each grid the shelf has drawn, and for none
+     * (see "One pager" above). Handed to the rail from the template, beside
+     * the grid, so the grid's inputs are bound before the rail reads it: a
+     * `viewChild` read here could see a grid `@if` had just created, before
+     * its required items arrived.
+     */
+    private readonly pagers = new WeakMap<object, PmdCursorRailHost>();
+    private readonly noGridPager = this.buildPager(null);
+
+    protected pagerFor(grid: PmdIconGridDirective<Listing> | null): PmdCursorRailHost {
+        if (!grid) return this.noGridPager;
+        let pager = this.pagers.get(grid);
+        if (!pager) {
+            pager = this.buildPager(grid);
+            this.pagers.set(grid, pager);
+        }
+        return pager;
+    }
+
+    /**
+     * The grid's windows of the page in hand, after the windows of every
+     * Post page before it, and open-ended while the Post has another page.
+     * With no grid (an emptied page) it is the Post's pages alone.
+     *
+     * Every Post page before this one is counted as the full
+     * `MARKET.pageSize` the client asked for, so the pages before the grid's
+     * own are `windowsPerPost` per trail step. A short page earlier on only
+     * makes the number run a little ahead; it is a place in the list, and
+     * the Post never offers a total to contradict it.
+     */
+    private buildPager(grid: PmdIconGridDirective<Listing> | null): PmdCursorRailHost {
+        const windowsPerPost = computed(() =>
+            grid ? Math.max(1, Math.ceil(MARKET.pageSize / grid.windowSize())) : 1,
+        );
+        const before = computed(() => this.trail().length * windowsPerPost());
+        return {
+            total: computed(() => this.trail().length * MARKET.pageSize + this.listings().length),
+            pageIndex: computed(() => before() + (grid?.pageIndex() ?? 0)),
+            pageCount: computed(() => before() + (grid?.pageCount() ?? 1) + (this.nextCursor() ? 1 : 0)),
+            atStart: computed(() => this.trail().length === 0 && (grid?.atStart() ?? true)),
+            atEnd: computed(() => !this.nextCursor() && (grid?.atEnd() ?? true)),
+            openEnded: computed(() => this.nextCursor() !== null),
+            // The grid's own: the rail writes its description's id there.
+            describedBy: grid?.describedBy ?? signal(''),
+            pageBy: direction => {
+                // The grid turns its window, or hands the edge to `pageEdge`.
+                if (grid) grid.pageBy(direction);
+                else void this.turnPost(direction);
+            },
+        };
+    }
+
     /** The cursor's listing, or null on an empty page (no pane at all). */
     protected readonly selected = computed<Listing | null>(() => {
         const rows = this.listings();
@@ -531,14 +637,16 @@ export class MarketCounterComponent {
         };
     });
 
+    /** A kind or a search narrows the page: the empty line names those, not other counters. */
+    protected readonly filtered = computed(() => this.kind() !== '' || this.search().trim() !== '');
+
     /** An empty page says what to do: where else to look, or how to widen the query. */
     protected readonly emptyMessage = computed(() =>
-        this.t(
-            this.kind() || this.search().trim()
-                ? 'story.market.empty.filtered'
-                : 'story.market.empty.market',
-        ),
+        this.t(this.filtered() ? 'story.market.empty.filtered' : 'story.market.empty.market'),
     );
+
+    /** Pelipper's portrait for the empty state, or null until (unless) it loads. */
+    protected readonly pelipperArt = computed(() => this.art.url(PELIPPER));
 
     private readonly load: CounterLoader = async current => {
         const trail = this.trail();
@@ -564,12 +672,19 @@ export class MarketCounterComponent {
             );
             // Never rejects: a lookup that fails resolves to no portrait.
             if (species.length > 0) void this.art.load(species);
+            else void this.art.load([{ species: PELIPPER }]);
         });
+
         this.destroyRef.onDestroy(() => this.store.detach(this.load));
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.store.t(key, params);
+    }
+
+    /** The empty Market's buttons: the counter its line names. */
+    protected openCounter(tab: PostTab): void {
+        this.store.openCounter(tab);
     }
 
     /**
@@ -716,8 +831,9 @@ export class MarketCounterComponent {
     // ─── sorting / paging / filters ───
 
     /**
-     * One Post page, forward or back: the pager's buttons, `appPmdPager`, and
-     * the grid's `pageEdge`. The cursor lands on the new page's first cell
+     * One Post page, forward or back: the grid's `pageEdge` (the rail's
+     * chevrons and the page keys past its last window), and the empty
+     * state's `appPmdPager`. The cursor lands on the new page's first cell
      * going forward and its last going back, so it keeps travelling the way
      * the player pushed it, and focus stays in the grid if it was there.
      */
