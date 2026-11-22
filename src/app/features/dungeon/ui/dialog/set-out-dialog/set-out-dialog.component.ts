@@ -41,7 +41,7 @@ import {
     routeBeats,
     type RouteActState,
 } from '../../../../story/lib/campaigns/campaign-route';
-import { JIRACHI_WEEK_LENGTH, jirachiDayBeat } from '../../../../story/lib/jirachi-week';
+import { JIRACHI_WEEK_LENGTH, jirachiDayBeat, type JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { availableStoryQuests, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
 import { rankForRp } from '../../../lib/progression';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
@@ -85,6 +85,9 @@ import {
 } from './gate-tabs';
 import { SetOutDetailComponent } from './detail/set-out-detail.component';
 import { dungeonBeatHomes, gateDetail, type GateDetail } from './detail/gate-detail';
+import { jirachiEventPanel, raidEventPanel, raidTitle, type EventPanel } from './detail/event-panel';
+import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
+import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
 import { actDetail, visitDetail } from './detail/route-detail';
 import { gateWildlife, type GateWildlife } from './detail/wildlife';
 import {
@@ -447,6 +450,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                         <span id="set-out-detail-label" class="sr-only">{{ t('set_out.detail.label') }}</span>
                         <app-set-out-detail
                             [detail]="detail()"
+                            [eventPanel]="eventPanel()"
                             [wildlife]="wildlife()"
                             [requests]="requests()"
                             [requestsShown]="requestsShown()"
@@ -455,6 +459,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                             [accepting]="acceptingStoryQuests()"
                             [storyNotice]="storyNotice()"
                             (takeStoryQuests)="acceptStoryQuests()"
+                            (openWiki)="openWiki($event)"
                             (openRequest)="openRequest($event)"
                             (visitRegion)="visit($event)"
                             (browseRegion)="browseRegion($event)" />
@@ -936,6 +941,7 @@ export class SetOutDialogComponent {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly crashReports = inject(CrashReportService);
     private readonly serverClock = inject(ServerClock);
+    private readonly handbook = inject(HANDBOOK);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
 
@@ -967,6 +973,15 @@ export class SetOutDialogComponent {
     private readonly playedBeats = signal<ReadonlySet<string>>(new Set());
     /** The last Jirachi day played, 0 before day 1 (the Events countdown, G6). */
     private readonly jirachiDay = signal(0);
+    /** The week as the director reads it (why the next day waits), for the event panel. */
+    private readonly jirachiWeek = signal<JirachiWeekState | null>(null);
+    /** Sky Tower's story is done: Jirachi's last day needs it. */
+    private readonly skyTowerDone = signal(false);
+    /**
+     * The clock's `now()`, re-read every second while the gate is open: the
+     * event panel's countdowns read it (and nothing else does).
+     */
+    private readonly now = signal(this.serverClock.now());
     private readonly expandedOverride = signal<Readonly<Record<string, boolean>>>({});
     protected readonly party = signal<PmdRosterEntry[]>([]);
     private readonly raidClaimed = signal(false);
@@ -1024,7 +1039,7 @@ export class SetOutDialogComponent {
     protected readonly specialsOpen = computed(() => this.progress.isCleared(SPECIALS_OPEN_AFTER));
 
     private readonly raidWeek = computed(() => this.raidSchedule.current() ?? this.raidSchedule.localWeek());
-    protected readonly raidName = computed(() => `${this.raidWeek().raid.boss} Raid`);
+    protected readonly raidName = computed(() => raidTitle(this.translate, this.raidWeek().raid));
 
     private readonly actStates = computed<ReadonlyMap<number, RouteActState>>(() => {
         const played = this.playedBeats();
@@ -1396,6 +1411,47 @@ export class SetOutDialogComponent {
         return null;
     });
 
+    /**
+     * The selected event explained (owner playtest 2026-11-21): the weekly
+     * raid, or Jirachi's Week on its place (Wish Cave, from any tab) while
+     * the week is on. Times read the server's clock (`ServerClock.now()`,
+     * the device's offline), the one both schedules run on, and are written
+     * in the player's own zone.
+     */
+    protected readonly eventPanel = computed<EventPanel | null>(() => {
+        const row = this.selected();
+        if (!row) return null;
+        const clock = { now: this.now(), lang: this.trans.getCurrentLang() };
+        if (row.kind === 'raid') {
+            const week = this.raidWeek();
+            return raidEventPanel({
+                t: this.translate,
+                clock,
+                weekKey: week.weekKey,
+                raid: week.raid,
+                source: week.source,
+                claimed: this.raidClaimed(),
+                lookOf: id => {
+                    const def = getDungeonById(id);
+                    return def ? this.nameOf(def) : id;
+                },
+            });
+        }
+        if (row.kind !== 'dungeon') return null;
+        const event = this.events().find(entry => entry.def.kind === 'jirachi-week' && entry.def.dungeonId === row.def.id);
+        if (!event) return null;
+        const week = this.jirachiWeek();
+        return jirachiEventPanel({
+            t: this.translate,
+            clock,
+            played: week?.played ?? this.jirachiDay(),
+            length: JIRACHI_WEEK_LENGTH,
+            // Unknown (the director has not answered): no countdown rather than a wrong one.
+            waiting: week ? week.waiting : 'act-not-started',
+            skyTowerDone: this.skyTowerDone(),
+        });
+    });
+
     /** Requests for the selected place (G4): only an open dungeon has them. */
     protected readonly requestsShown = computed(() => {
         const row = this.selected();
@@ -1491,7 +1547,12 @@ export class SetOutDialogComponent {
         void this.loadClockNudge();
         void this.loadRouteBeats();
         void this.loadBagSummary();
+        void this.loadJirachiWeek();
         void this.save.getParty().then(party => this.party.set(party));
+
+        // The event panel's countdowns: one read of the clock a second.
+        const tick = setInterval(() => this.now.set(this.serverClock.now()), 1000);
+        inject(DestroyRef).onDestroy(() => clearInterval(tick));
 
         // Escape and a backdrop tap step back to the list while a place is
         // chosen; `disableClose` stops the CDK closing the gate on them first.
@@ -1564,7 +1625,11 @@ export class SetOutDialogComponent {
             }
             return;
         }
-        if (row.kind === 'dungeon' && !row.unlocked) return;
+        // A shut place is not chosen, with one exception: on a phone the
+        // detail is a page of its own, and a shut place that carries an
+        // event panel (Wish Cave during Jirachi's Week) still opens it, to
+        // be read. Enter stays off there, since there is no place to enter.
+        if (row.kind === 'dungeon' && !row.unlocked && !(this.layout() === 'narrow' && this.eventPanel())) return;
         // A second press on the chosen row enters: the pad's and the
         // keyboard's two presses, with focus never leaving the row.
         // (`guardConfirm` keeps the press that chose from also entering.)
@@ -1695,6 +1760,11 @@ export class SetOutDialogComponent {
         const missionId = request.id.slice(request.id.indexOf(':') + 1);
         const ref = this.dialogs.openDialog(BULLETIN_BOARD_DIALOG, { data: { tab: request.boardTab, missionId } });
         ref.closed.subscribe(() => void this.refreshRequests());
+    }
+
+    /** The event panel's "Read more": the handbook, over the gate, at that section. */
+    protected openWiki(section: string): void {
+        this.handbook.openJournal(section).catch(this.crashReports.reportRejection('SetOutDialog.openWiki'));
     }
 
     /** Play Together: the party dialog, Chimecho's own (doc 69 §13 Q3). */
@@ -1913,6 +1983,21 @@ export class SetOutDialogComponent {
             this.jirachiDay.set(day);
         } catch {
             // No act states: every act reads as locked but the first, which is safe.
+        }
+    }
+
+    /**
+     * Jirachi's Week as the director reads it: which day, and why the next
+     * one waits (tomorrow's game day, or Sky Tower first). The event panel's
+     * countdowns need the why; the row's "Day N of 7" does not.
+     */
+    private async loadJirachiWeek(): Promise<void> {
+        try {
+            const [week, skyTower] = await Promise.all([this.director.jirachiWeek(), this.story.hasBeat('act2.rayquaza')]);
+            this.jirachiWeek.set(week);
+            this.skyTowerDone.set(skyTower);
+        } catch {
+            // The panel still explains the week; it only leaves the countdowns out.
         }
     }
 

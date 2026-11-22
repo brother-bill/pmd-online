@@ -1,0 +1,156 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Locator, Page } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
+import { openGateMap } from '../helpers/boot';
+
+/**
+ * Set Out Exploring's event panel (owner playtest 2026-11-21): the weekly
+ * raid and Jirachi's Week explain themselves in the gate's detail, with a
+ * countdown on the server's clock written in the player's own time, and the
+ * panel never pushes Enter off the screen.
+ *
+ * Browser-only because its subject is real layout at real viewports (the
+ * footer's Enter inside the window at 1280×720 and on a 390×844 phone, the
+ * phone's detail page) and the handbook opening over the gate. What the
+ * panel SAYS, and every countdown, is `event-panel.spec.ts` and the dialog's
+ * unit spec, on a pinned clock.
+ *
+ * Screenshots go into the report as attachments. With `PMD_REVIEW_DIR` set
+ * they are also written there (the review folder under `docs/review/`).
+ */
+
+test.describe.configure({ mode: 'serial' });
+
+const VIEWPORTS = [
+    { name: '2560x1440', width: 2560, height: 1440 },
+    { name: '1280x720', width: 1280, height: 720 },
+    { name: '390x844', width: 390, height: 844 },
+] as const;
+
+async function shot(page: Page, name: string): Promise<void> {
+    const body = await page.screenshot();
+    await test.info().attach(name, { body, contentType: 'image/png' });
+    const dir = process.env['PMD_REVIEW_DIR'];
+    if (dir) {
+        mkdirSync(dir, { recursive: true });
+        await page.screenshot({ path: join(dir, `${name}.png`) });
+    }
+}
+
+/** Enter is wholly inside the window: the panel scrolls in the detail, it never grows the pane. */
+async function expectInWindow(page: Page, target: Locator): Promise<void> {
+    const box = await target.boundingBox();
+    const size = page.viewportSize()!;
+    expect(box, 'Enter has a box').not.toBeNull();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(size.height);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
+}
+
+/** Opens the gate on its list, on the Events tab. */
+async function openEvents(page: Page): Promise<Locator> {
+    await openGateMap(page);
+    const gate = page.locator('app-set-out-dialog');
+    await gate.locator('[data-set-out-view="list"]').click();
+    await gate.getByRole('tab', { name: /events/i }).click();
+    return gate;
+}
+
+test.describe('the gate explains its events', () => {
+    test('the raid: its week, a countdown to Monday 02:00 New York, the next boss, at three sizes', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        // The raid opens after Tiny Woods; the Team Alakazam beat first, as
+        // `pit-mode` explains (`markCleared` would start it on the square).
+        await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            return api.arrange(async () => {
+                await api.setStoryFlag('team-alakazam-intro');
+                await api.markCleared('tiny-woods');
+            });
+        });
+        const original = page.viewportSize();
+        try {
+            const gate = await openEvents(page);
+            await gate.locator('.place-list button.place[data-kind="raid"]').click();
+            const panel = gate.locator('[data-set-out-event="raid"]');
+            await expect(panel).toBeVisible();
+            await expect(panel.locator('[data-set-out-event-status]')).toContainText(/This week: .+ Raid/);
+            await expect(panel.locator('[data-set-out-event-next]')).toContainText(/Next week: .+ Raid/);
+
+            // The rotation instant is a Monday at 02:00 in New York, whatever the box's zone.
+            const iso = await panel.locator('[data-set-out-timer="raid-rotates"] time').getAttribute('datetime');
+            const newYork = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/New_York',
+                weekday: 'short',
+                hour: 'numeric',
+                minute: '2-digit',
+            }).format(new Date(iso!));
+            expect(newYork).toBe('Mon 2:00 AM');
+            await expect(panel.locator('.event-countdown')).toHaveText(/\d+(d|h|m)/);
+
+            for (const viewport of VIEWPORTS) {
+                await page.setViewportSize({ width: viewport.width, height: viewport.height });
+                // The layout follows the pane's own size (a ResizeObserver): wait for the
+                // phone's detail page, or the wide layout's detail, to be the one showing.
+                const narrow = viewport.width < 600;
+                await expect(gate).toHaveAttribute('data-layout', narrow ? 'narrow' : 'wide');
+                await expect(panel).toBeVisible();
+                await expectInWindow(page, gate.locator('[data-set-out-enter]'));
+                await shot(page, `raid-${viewport.name}`);
+            }
+        } finally {
+            if (original) await page.setViewportSize(original);
+        }
+    });
+
+    test('Jirachi’s Week on Wish Cave, and Read more opens the handbook over the gate', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        // Days 1 to 3 played: the week is on, and day 4 (the Landing's) is the
+        // next, which the square only nudges, so nothing plays over the gate.
+        await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            return api.arrange(async () => {
+                await api.setStoryFlag('team-alakazam-intro');
+                await api.markCleared('tiny-woods');
+                for (const day of [1, 2, 3]) await api.markStoryBeat(`act2.jirachi-day-${day}`);
+            });
+        });
+        const original = page.viewportSize();
+        try {
+            const gate = await openEvents(page);
+            const row = gate.locator('.place-list button.place[data-kicker="event"]').first();
+            await row.focus();
+            const panel = gate.locator('[data-set-out-event="jirachi-week"]');
+            await expect(panel).toBeVisible();
+            await expect(panel.locator('[data-set-out-event-status]')).toContainText('Day 3 of 7');
+            await expect(panel).toContainText('Wish Cave');
+
+            for (const viewport of VIEWPORTS) {
+                await page.setViewportSize({ width: viewport.width, height: viewport.height });
+                await expect(gate).toHaveAttribute('data-layout', viewport.width < 600 ? 'narrow' : 'wide');
+                if (viewport.width < 600) {
+                    // On a phone the detail is its own page, reached by choosing the row.
+                    await row.click();
+                }
+                await expect(panel).toBeVisible();
+                await expectInWindow(page, gate.locator('[data-set-out-enter]'));
+                await shot(page, `jirachi-${viewport.name}`);
+            }
+
+            await panel.locator('[data-set-out-event-wiki]').click();
+            const journal = page.locator('app-journal-dialog');
+            await expect(journal).toBeVisible();
+            await expect(journal.locator('#events')).toBeAttached();
+            await page.keyboard.press('Escape');
+            await expect(journal).toBeHidden();
+            // The gate is still there under it.
+            await expect(gate).toBeVisible();
+        } finally {
+            if (original) await page.setViewportSize(original);
+        }
+    });
+});

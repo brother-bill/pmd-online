@@ -40,6 +40,7 @@ import { hopInBell } from '../colosseum/lib/colosseum-hop-in';
 import { FINAL_BOUT, ladderRowFor } from '../colosseum/lib/colosseum-opponents';
 import { prizeFor, runCeiling } from '../colosseum/lib/colosseum-army-run';
 import { colosseumTurnLimit } from '../colosseum/lib/colosseum-sim';
+import { EVENTS_WIKI_SECTION } from '../dungeon/ui/dialog/set-out-dialog/detail/event-panel';
 
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const cwd = (): string => nodeProcess?.cwd() ?? '';
@@ -94,8 +95,8 @@ describe('player wiki structure', () => {
 
     it('keeps the ids other code links to, and drops the questions and controls sections', () => {
         const ids = WIKI_SECTIONS.map(s => s.id);
-        // The Journal, the Colosseum HUD, the dungeon and the page chrome open these.
-        for (const id of ['battle', 'recruitment', 'multiplayer', 'colosseum', 'gaps', 'credits', 'flowers']) {
+        // The Journal, the Colosseum HUD, the dungeon, the gate's event panel and the page chrome open these.
+        for (const id of ['battle', 'recruitment', 'multiplayer', 'colosseum', 'gaps', 'credits', 'flowers', EVENTS_WIKI_SECTION]) {
             expect(ids, id).toContain(id);
         }
         expect(ids).not.toContain('questions');
