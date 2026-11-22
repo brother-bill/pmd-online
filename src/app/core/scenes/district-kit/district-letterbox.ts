@@ -25,8 +25,11 @@ import { addPaintingFrame } from './district-painting-frame';
  *   2. **Otherwise centre** — `centreShortBounds`: on an axis the map does
  *      not fill, the clamp holds it in the middle of the view, on a whole
  *      screen px, so the margin is split evenly and nothing scrolls.
- *   3. **Dress the margin** — `mountLetterboxBackdrop`: a dimmed mirror of
- *      the painting's own edge, fading into a matte, rather than raw black.
+ *   3. **Dress the margin** — `mountLetterboxBackdrop`: a mirror of
+ *      the painting's own edges and corners, lit by the same night as the
+ *      painting and fading into a matte, rather than raw black. A Friend
+ *      Area zooms until its painting fills the view (`devicePixelFitZoom`)
+ *      and needs it only past `BALANCE.zoneZoomCeiling`.
  *
  * Input needs nothing: Phaser's pointer → world goes through the same
  * camera matrix the render does, so a tap lands where it is drawn.
@@ -63,29 +66,43 @@ export function letterboxFitZoom(authoredZoom: number, view: Size, map: Size, ma
 /**
  * Friend Areas: painting px on whole DEVICE px (owner, #4613 item 1: "zooming
  * out the camera a little more in these areas because the image quality is
- * poor").
+ * poor"), and never a view past the painting (operator, 2026-11-22).
  *
  * A whole camera zoom puts a painting px on a whole number of GAME px, but
  * the canvas's backing store is the screen's device px
  * (`device-pixel-canvas.ts`), so what the eye sees is `zoom × renderScale`
  * device px per painting px. A 2560×1440 screen shows the 1920×1080 game at
- * ×1.333: zoom 4 is 5.33 device px, some columns 5 wide and some 6, and that
- * uneven nearest-neighbor pattern is the blur the owner saw. Zoom 3 there is
- * exactly 4.
+ * ×1.333: zoom 4 is 5.33 device px, some columns 5 wide and some 6.
  *
- * So a Friend Area visit (`DistrictDescriptor.wholeDevicePixelZoom`) takes
- * the LARGEST whole zoom from its authored one down to
- * `BALANCE.zoneZoomFloor` whose device px per painting px is whole on both
- * axes, and falls back to `letterboxFitZoom` where none is. Largest, so a
- * screen already whole at the authored zoom (any DPR-1 1920×1080) keeps it;
- * the floor, because below the town maps' zoom the walker and its prompts
- * shrink past what the rest of the game draws them at.
+ * #1681 let a Friend Area step DOWN to `BALANCE.zoneZoomFloor` for that, and
+ * at 2560×1440 zoom 3 left a 480×312 painting short of the view on both axes.
+ * The margin showed the dimmed mirror, unlit by the night, and flat matte
+ * corners: at night the screen read as rectangles with seams (operator
+ * screenshot, Volcanic Pit, 2026-11-22). So the rule is now, in order:
  *
- * No whole zoom under 4 covers a 312-tall painting in a 1080-tall game, so a
- * zoomed-out Friend Area shows a margin: centred (`centreShortBounds`) over
- * the dimmed mirror (`mountLetterboxBackdrop`), as a too-small home already
- * was, and never scrolled past.
+ *   1. **Fill the view.** The zoom is never below `coverZoom`, the smallest
+ *      whole zoom at which the painting covers the camera on both axes, up
+ *      to `BALANCE.zoneZoomCeiling` (5). At 2560×1440 the 480×312 Volcanic
+ *      Pit is drawn at 4 and fills the screen. A painting too narrow to fill
+ *      the width at 5 (a 456-wide one on a phone) keeps a centred side
+ *      margin, which the mirror continues, lit by the same night.
+ *   2. **Then whole device px.** Among the covering zooms from the authored
+ *      one down, the largest whose device px per painting px is whole on both
+ *      axes (`devicePixelZoom`); a map large enough to cover at 3 still
+ *      steps out to 3 on a 2560×1440 screen.
+ *   3. **Else** the authored zoom, or the covering zoom when that is larger.
  */
+export function coverZoom(view: Size, map: Size): number | null {
+    // `!(x > 0)` also refuses NaN / undefined (a camera double with no height).
+    if (!(map.width > 0 && map.height > 0 && view.width > 0 && view.height > 0)) return null;
+    // A hair of slack so 1920 / 480 = 4 is not lost to float error.
+    return Math.max(1, Math.ceil(view.width / map.width - 1e-9), Math.ceil(view.height / map.height - 1e-9));
+}
+
+/** Does a `map`-sized painting at `zoom` cover a `view`-sized camera on both axes? */
+export function mapCoversView(view: Size, map: Size, zoom: number): boolean {
+    return map.width * zoom >= view.width - 1e-6 && map.height * zoom >= view.height - 1e-6;
+}
 
 /**
  * How far a "whole" device-px step may drift across the camera, device px.
@@ -125,18 +142,23 @@ export function devicePixelZoom(view: Size, renderScale: RenderScale, max: numbe
 }
 
 /**
- * A Friend Area's base zoom: `devicePixelZoom` from the authored zoom down to
- * `BALANCE.zoneZoomFloor`, else today's `letterboxFitZoom`.
+ * A Friend Area's base zoom (the rule above `coverZoom`): never short of the
+ * view below `ceiling`, then the largest covering zoom from the authored one
+ * down to `BALANCE.zoneZoomFloor` that is whole in device px, else the
+ * authored zoom or the covering one, whichever is larger.
  */
 export function devicePixelFitZoom(
     authoredZoom: number,
     view: Size,
     map: Size,
-    maxBoost: number,
     renderScale: RenderScale,
+    ceiling: number = BALANCE.zoneZoomCeiling,
 ): number {
-    return devicePixelZoom(view, renderScale, authoredZoom, Math.min(authoredZoom, BALANCE.zoneZoomFloor))
-        ?? letterboxFitZoom(authoredZoom, view, map, maxBoost);
+    const cover = coverZoom(view, map);
+    if (cover === null) return authoredZoom;
+    if (cover > authoredZoom) return Math.min(cover, Math.max(authoredZoom, Math.floor(ceiling + 1e-9)));
+    const floor = Math.max(cover, Math.min(authoredZoom, BALANCE.zoneZoomFloor));
+    return devicePixelZoom(view, renderScale, authoredZoom, floor) ?? authoredZoom;
 }
 
 /**
@@ -152,7 +174,7 @@ export function outdoorFitZoom(
     renderScale: RenderScale,
 ): number {
     return descriptor.wholeDevicePixelZoom
-        ? devicePixelFitZoom(descriptor.zoom, view, map, BALANCE.outdoorFitMaxZoomBoost, renderScale)
+        ? devicePixelFitZoom(descriptor.zoom, view, map, renderScale)
         : letterboxFitZoom(descriptor.zoom, view, map, BALANCE.outdoorFitMaxZoomBoost);
 }
 
@@ -232,49 +254,88 @@ export function hasCentredBounds(camera: ClampingCamera): boolean {
 
 /**
  * The letterbox backdrop's look. The mirror is the painting's own edge, so a
- * forest's margin is dim trees and a beach's is dim sand — it reads as the
- * place continuing into the dark rather than a frame around it.
+ * forest's margin is trees and a beach's is sand, fading into the matte — it
+ * reads as the place continuing into the dark rather than a frame around it.
+ *
+ * The mirror is drawn at the painting's own brightness and lit by the same
+ * time of day (the caller registers it, `LetterboxBackdrop.mirrors`): the
+ * fade alone darkens it, from nothing at the map's edge. It used to be
+ * multiplied by a fixed 0x444450, which put a step from full brightness to a
+ * quarter of it on the map's edge and, at night, left the margin at its day
+ * tint: the bands and seams of the operator's 2026-11-22 screenshot.
  */
 export const LETTERBOX = {
     /** World px of the painting's edge mirrored into each margin. */
     bandPx: 160,
-    /** Multiplied into the mirror: about a quarter of the painting's brightness. */
-    tint: 0x444450,
     /** The far-out colour the mirror fades into (and the camera's clear colour). */
     matte: 0x0a0c14,
     /** Under the painting (`DISTRICT_DEPTHS.below` is 0). */
     depth: -10,
 } as const;
 
+/** Which side of the painting a band stands on; a corner is mirrored on both axes. */
+export type LetterboxSide = 'left' | 'right' | 'top' | 'bottom' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
 /** One mirrored band: which slice of the painting, and where its copy stands. */
 export interface LetterboxBand {
-    readonly side: 'left' | 'right' | 'top' | 'bottom';
+    readonly side: LetterboxSide;
     /** The slice of the painting, in its own px. */
     readonly frame: { x: number; y: number; w: number; h: number };
     /** The copy's top-left corner in world px (it is drawn flipped about the map edge). */
     readonly at: { x: number; y: number };
-    /** The fade overlay over the copy: world rect plus which edge is fully matte. */
+    /** The fade overlay over the copy: world rect, in its own px. */
     readonly fade: { x: number; y: number; w: number; h: number };
+    /** The fade's matte alpha at its corners (top-left, top-right, bottom-left, bottom-right): 0 against the map, 1 outside. */
+    readonly alphas: readonly [number, number, number, number];
+    /** Flipped left-right (a left, right or corner band) and top-bottom (a top, bottom or corner band). */
+    readonly flipX: boolean;
+    readonly flipY: boolean;
 }
 
-/** The four mirrored bands around a `map`-sized painting (pure, for specs). */
+/**
+ * The eight mirrored bands around a `map`-sized painting (pure, for specs):
+ * each edge, and each corner mirrored on both axes so the corner continues
+ * the two edge bands beside it instead of standing as a flat matte block
+ * with a hard edge against them (operator, 2026-11-22). Every shared edge
+ * fades the same way on both sides of it, so no seam shows at the join.
+ */
 export function letterboxBands(map: Size, bandPx: number = LETTERBOX.bandPx): LetterboxBand[] {
     const bw = Math.min(bandPx, Math.floor(map.width));
     const bh = Math.min(bandPx, Math.floor(map.height));
     if (bw <= 0 || bh <= 0) return [];
     const { width: w, height: h } = map;
+    const band = (
+        side: LetterboxSide, frame: LetterboxBand['frame'], at: LetterboxBand['at'],
+        alphas: LetterboxBand['alphas'], flipX: boolean, flipY: boolean,
+    ): LetterboxBand => ({ side, frame, at, fade: { x: at.x, y: at.y, w: frame.w, h: frame.h }, alphas, flipX, flipY });
     return [
-        { side: 'left', frame: { x: 0, y: 0, w: bw, h }, at: { x: -bw, y: 0 }, fade: { x: -bw, y: 0, w: bw, h } },
-        { side: 'right', frame: { x: w - bw, y: 0, w: bw, h }, at: { x: w, y: 0 }, fade: { x: w, y: 0, w: bw, h } },
-        { side: 'top', frame: { x: 0, y: 0, w, h: bh }, at: { x: 0, y: -bh }, fade: { x: 0, y: -bh, w, h: bh } },
-        { side: 'bottom', frame: { x: 0, y: h - bh, w, h: bh }, at: { x: 0, y: h }, fade: { x: 0, y: h, w, h: bh } },
+        band('left', { x: 0, y: 0, w: bw, h }, { x: -bw, y: 0 }, [1, 0, 1, 0], true, false),
+        band('right', { x: w - bw, y: 0, w: bw, h }, { x: w, y: 0 }, [0, 1, 0, 1], true, false),
+        band('top', { x: 0, y: 0, w, h: bh }, { x: 0, y: -bh }, [1, 1, 0, 0], false, true),
+        band('bottom', { x: 0, y: h - bh, w, h: bh }, { x: 0, y: h }, [0, 0, 1, 1], false, true),
+        band('top-left', { x: 0, y: 0, w: bw, h: bh }, { x: -bw, y: -bh }, [1, 1, 1, 0], true, true),
+        band('top-right', { x: w - bw, y: 0, w: bw, h: bh }, { x: w, y: -bh }, [1, 1, 0, 1], true, true),
+        band('bottom-left', { x: 0, y: h - bh, w: bw, h: bh }, { x: -bw, y: h }, [1, 0, 1, 1], true, true),
+        band('bottom-right', { x: w - bw, y: h - bh, w: bw, h: bh }, { x: w, y: h }, [0, 1, 1, 1], true, true),
     ];
 }
 
+/** What `mountLetterboxBackdrop` put up: everything, and the mirrored copies on their own. */
+export interface LetterboxBackdrop {
+    readonly objects: readonly Phaser.GameObjects.GameObject[];
+    /**
+     * The mirrored copies of the painting. The caller registers them with the
+     * time-of-day lighting as surfaces of the painting, so the margin darkens
+     * with the same night as the map it continues (operator, 2026-11-22: a
+     * mirror left at its day tint read as a lighter or darker strip).
+     */
+    readonly mirrors: readonly Phaser.GameObjects.Image[];
+}
+
 /**
- * Dress the area outside a painted map: each edge band mirrored outward,
- * dimmed, and faded to `LETTERBOX.matte`, which also becomes the camera's
- * clear colour for the corners and anything beyond the bands.
+ * Dress the area outside a painted map: each edge and corner band mirrored
+ * outward and faded to `LETTERBOX.matte`, which also becomes the
+ * camera's clear colour for anything beyond the bands.
  *
  * Mounted under the painting and entirely OUTSIDE the map rect, so on a map
  * that covers the camera it is never on screen (and the camera culls it).
@@ -284,36 +345,32 @@ export function mountLetterboxBackdrop(
     scene: Phaser.Scene,
     painting: Phaser.GameObjects.Image | undefined,
     map: Size,
-): Phaser.GameObjects.GameObject[] {
+): LetterboxBackdrop {
     scene.cameras.main.setBackgroundColor(LETTERBOX.matte);
+    const none: LetterboxBackdrop = { objects: [], mirrors: [] };
     const texture = painting?.texture;
-    if (!painting || !texture || texture.key === '__MISSING') return [];
+    if (!painting || !texture || texture.key === '__MISSING') return none;
     // The mirror slices the painting in its own px, so it needs the painting
     // drawn 1:1 over the map (every native map is; a scaled preview is not).
     if (painting.scaleX !== 1 || painting.scaleY !== 1 || painting.x !== 0 || painting.y !== 0 ||
-        painting.frame.realWidth !== map.width || painting.frame.realHeight !== map.height) return [];
-    const made: Phaser.GameObjects.GameObject[] = [];
+        painting.frame.realWidth !== map.width || painting.frame.realHeight !== map.height) return none;
+    const objects: Phaser.GameObjects.GameObject[] = [];
+    const mirrors: Phaser.GameObjects.Image[] = [];
     const fades = scene.add.graphics().setDepth(LETTERBOX.depth + 1);
-    made.push(fades);
+    objects.push(fades);
     const m = LETTERBOX.matte;
     for (const band of letterboxBands(map)) {
         const name = `letterbox:${band.side}:${band.frame.x},${band.frame.y},${band.frame.w},${band.frame.h}`;
         addPaintingFrame(texture, name, band.frame);
-        const horizontal = band.side === 'left' || band.side === 'right';
         const copy = scene.add.image(band.at.x, band.at.y, texture.key, name)
             .setOrigin(0, 0)
-            .setFlip(horizontal, !horizontal)
-            .setTint(LETTERBOX.tint)
+            .setFlip(band.flipX, band.flipY)
             .setDepth(LETTERBOX.depth);
-        made.push(copy);
-        // Alpha 0 against the map, 1 at the band's outer edge.
-        const [tl, tr, bl, br] =
-            band.side === 'left' ? [1, 0, 1, 0]
-                : band.side === 'right' ? [0, 1, 0, 1]
-                    : band.side === 'top' ? [1, 1, 0, 0]
-                        : [0, 0, 1, 1];
+        objects.push(copy);
+        mirrors.push(copy);
+        const [tl, tr, bl, br] = band.alphas;
         fades.fillGradientStyle(m, m, m, m, tl, tr, bl, br);
         fades.fillRect(band.fade.x, band.fade.y, band.fade.w, band.fade.h);
     }
-    return made;
+    return { objects, mirrors };
 }
