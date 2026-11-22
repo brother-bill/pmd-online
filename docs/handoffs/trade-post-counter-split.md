@@ -61,7 +61,7 @@ From `apps/pmd-online`:
 - `pnpm run test:dir src/app/features/town/services/market-save-isolation.spec.ts src/app/shared/components/cursor-list/retro-list-sweep.spec.ts src/app/shared/components/dialog/pmd-dialog-frame src/app/shared/config/ui-scale.config.spec.ts src/app/i18n-keys.spec.ts`: 12 files, 790 tests
 - `pnpm exec eslint . --no-cache`: 0 errors. It needs the 6 GiB heap `pnpm run lint` exports; with Node's default it died out of memory at 2 GiB
 - `pnpm run lint`, `pnpm run typecheck`, `pnpm run lint:spelling`: pass
-- `pnpm run test`: see the job's final message
+- `pnpm run test` (once, at the end): exit 0, 1575 test files passed, the AOT build included
 
 Not run: Playwright (a fleet job cannot) and `validate:story-keys` (no
 string changed).
