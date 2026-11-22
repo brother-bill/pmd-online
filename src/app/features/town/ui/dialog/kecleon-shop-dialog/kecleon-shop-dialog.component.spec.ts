@@ -47,7 +47,8 @@ import { WardrobeOwnershipService } from '../../../../../core/services/wardrobe/
 import type { PmdTownRecords } from '../../../../../core/services/database/database.service';
 import type { TownRecordsMutation } from '../../../../../core/services/save/save.service';
 import { rankForRp } from '../../../../dungeon/lib/progression';
-import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
+import { WATERING_CAN_ID, describeItem, getItemDef } from '../../../../../shared/config/item-registry';
+import { PlantingGuideService } from '../../../../home/services/planting-guide.service';
 
 /** The shop's day — what `DailyCycleService` would resolve. */
 const TODAY = '2026-09-27';
@@ -1906,5 +1907,114 @@ describe('the Wares day lines (#4598)', () => {
         expect(enRow('story.shop.wares.next_stock')).toMatch(/\{\{time\}\}/);
         expect(enRow('story.shop.wares.seasonal_row')).toMatch(/\{\{season\}\}/);
         expect(enRow('story.shop.wares.weekday.monday')).toBe('Monday Items');
+    });
+});
+
+/**
+ * The planting guide (#4607): buying a watering can at the Wares counter
+ * asks `PlantingGuideService.maybeShow` (which decides whether this save has
+ * seen it), once the press has put focus back on the shelf, so the guide
+ * stacks over the counter and closing it returns there.
+ */
+describe('KecleonShopDialogComponent — the planting guide after a watering can (#4607)', () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+    const DAY = '2026-10-05';
+    let bag: { itemId: string; qty: number; stickyQty: number }[];
+    let maybeShow: ReturnType<typeof vi.fn>;
+
+    beforeEach(async () => {
+        bag = [];
+        maybeShow = vi.fn(async () => true);
+        const town = { id: 'main' } as PmdTownRecords;
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
+                { provide: TranslateService, useValue: { instant: (key: string) => key } },
+                {
+                    provide: SaveService,
+                    useValue: {
+                        profileChanges: () => NEVER,
+                        getProfile: async () => ({ money: 5_000, rankPoints: 0 }),
+                        getLeader: async () => null,
+                        getBag: async () => bag,
+                        getStorage: async () => [],
+                        getHome: async () => ({ id: 'main', rooms: [] }),
+                        canAddToBag: async () => true,
+                        spendMoney: async () => true,
+                        addToBag: vi.fn(async (itemId: string, qty = 1) => {
+                            bag.push({ itemId, qty, stickyQty: 0 });
+                            return true;
+                        }),
+                        getTownRecords: async () => town,
+                        mutateTownRecords: async <T>(
+                            mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+                        ): Promise<T> => mutate(town).result,
+                    },
+                },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: DAY }) } },
+                { provide: WaresStockService, useValue: waresStockStub(DAY) },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: PendingGrantStore, useValue: {} },
+                { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
+                {
+                    provide: EmoteService,
+                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                },
+                { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
+                {
+                    provide: HomeTerrainService,
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                },
+                { provide: PlantingGuideService, useValue: { maybeShow } },
+            ],
+        }).compileComponents();
+    });
+    afterEach(() => fixture?.destroy());
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
+    async function openPlants(): Promise<HTMLElement> {
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        await settle();
+        const el = fixture.nativeElement as HTMLElement;
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'Plants')!.click();
+        fixture.detectChanges();
+        return el;
+    }
+
+    const cells = (el: HTMLElement): HTMLButtonElement[] => [
+        ...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button'),
+    ];
+
+    it('asks for the guide once a watering can is bought, after focus is back on the shelf', async () => {
+        const el = await openPlants();
+        const canName = ITEM_CONFIGS[WATERING_CAN_ID]?.name ?? getItemDef(WATERING_CAN_ID)!.name;
+        const at = cells(el).findIndex(cell => cell.getAttribute('aria-label')!.startsWith(canName));
+        expect(at, 'the Watering Can is on the Plants shelf').toBeGreaterThanOrEqual(0);
+        cells(el)[at].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(maybeShow).not.toHaveBeenCalled();
+
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+        await fixture.whenStable();
+
+        expect(bag.map(row => row.itemId)).toEqual([WATERING_CAN_ID]);
+        expect(maybeShow).toHaveBeenCalledOnce();
+        // The can left the shelf (the next tier is up), and focus went back
+        // to the shelf before the guide was asked for: that is where the
+        // CDK sends it when the guide closes.
+        expect(el.contains(document.activeElement)).toBe(true);
+        expect(el.querySelector('.panel')!.contains(document.activeElement)).toBe(false);
     });
 });

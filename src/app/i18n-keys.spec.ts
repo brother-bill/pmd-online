@@ -27,6 +27,7 @@ import type { FriendPlotsOutcomeCode } from './features/home/services/friend-plo
 import type { DeedRefusal } from './features/home/services/home-deeds.service';
 import type { GardenToolRefusal } from './features/home/services/garden.service';
 import { GARDEN_REFUSALS } from './features/home/lib/garden-verbs';
+import { PLANTING_TIMELAPSE_FRAME_IDS } from './features/home/lib/planting-timelapse';
 import {
     RESIDENT_LINES,
     RESIDENT_MOODS,
@@ -507,6 +508,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.home.terrain.*.name': one(FRIEND_AREA_SLUGS),
     'story.home.garden.species.*': one(FLOWER_SPECIES),
     'story.home.garden.colour.*': one(FLOWER_COLOURS),
+    // The planting guide's time-lapse (`PlantingTimelapseComponent`): one caption and one description a frame.
+    'story.home.garden.guide.frame.*.caption': one(PLANTING_TIMELAPSE_FRAME_IDS),
+    'story.home.garden.guide.frame.*.description': one(PLANTING_TIMELAPSE_FRAME_IDS),
     'story.home.visit.visibility.*': one(HOME_VISIBILITIES),
     'story.home.visit.visibility.set.*': one(HOME_VISIBILITIES),
     'story.home.residents.refused.*': one(
