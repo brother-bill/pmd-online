@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { AssetService } from '../../../../core/services/asset.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
-import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
+import type { PortraitVariant } from '../../../../shared/lib/portraits/portrait-loader.service';
+import { getPMDSpriteInfo, portraitVariantsFor } from '../../../../shared/lib/pokemon-data';
 import { pickSpriteVariant, spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariantSource } from '../../../../shared/lib/sprites/sprite-variant';
 import type { PokemonManifest } from '../../../../shared/types/sprite-manifest';
@@ -48,9 +49,9 @@ export type EmotePreviewSpeaker = SpriteVariantSource;
  *   animation of the chain the manifest lists: the same degrade
  *   `resolveEmoteAnimation` applies in the scene, so a Pikachu with no
  *   Dance previews the Rotate it will really do.
- * - The portrait is `PortraitLoaderService`'s default variant at
- *   `emotePortraitTrait`'s face, which is exactly what `loadEmotePortrait`
- *   puts in the bubble.
+ * - The portrait is the speaker's own, by dex number and coat, at
+ *   `emotePortraitTrait`'s face: the face `loadEmotePortrait` puts in the
+ *   bubble.
  * - A particle strip is `particle/<sheet>.png` with `EMOTE_PARTICLE_FRAMES`.
  *
  * Root-provided, and its only state is the manifest cache, keyed by sprite
@@ -96,15 +97,33 @@ export class EmotePreviewArtService {
         };
     }
 
-    /** The portrait the bubble shows for `emotion`, or null without one. */
+    /**
+     * The portrait the bubble shows for `emotion`, or null without one.
+     *
+     * Found by DEX NUMBER and coat (`portraitVariantsFor`, the lookup
+     * `loadSpeciesPortraitUrl` uses), never through the sprite id: that is
+     * '0000' for a species with no overworld sprites, and portrait 0000 is
+     * SpriteCollab's placeholder Bulbasaur. A shiny leader previews its
+     * shiny face, an arrival its arrived form. The face is
+     * `emotePortraitTrait`'s, the one `loadEmotePortrait` puts in the bubble.
+     */
     async portraitUrl(speaker: EmotePreviewSpeaker, emotion: string): Promise<string | null> {
+        const wanted = portraitVariantsFor(speaker.species, {
+            shiny: speaker.shiny,
+            arrivedAs: speaker.arrivedAs ?? null,
+        });
+        if (!wanted) return null;
         try {
-            const spriteId = this.spriteIdFor(speaker);
-            const { variant } = await this.portraits.getTraitsForVariant(spriteId);
+            const manifest = await this.portraits.getManifest(wanted.dexId);
+            if (!manifest) return null;
+            const variant = wanted.variants
+                // The CDN keys variants '0001/0001'; the loader also accepts '0001_0001'.
+                .map(key => manifest.variants[key] ?? manifest.variants[key.split('/').join('_')])
+                .find((found): found is PortraitVariant => (found?.traits?.length ?? 0) > 0);
             if (!variant) return null;
-            const trait = emotePortraitTrait(variant.traits ?? [], emotion);
+            const trait = emotePortraitTrait(variant.traits, emotion);
             if (!trait) return null;
-            return this.portraits.buildImageUrl(spriteId, variant, trait) || null;
+            return this.portraits.buildImageUrl(wanted.dexId, variant, trait) || null;
         } catch {
             return null;
         }

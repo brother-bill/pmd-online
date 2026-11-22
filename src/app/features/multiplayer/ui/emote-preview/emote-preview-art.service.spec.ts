@@ -34,18 +34,24 @@ describe('EmotePreviewArtService', () => {
     };
 
     let fetchMock: ReturnType<typeof vi.fn>;
-    let portraits: { getTraitsForVariant: ReturnType<typeof vi.fn>; buildImageUrl: ReturnType<typeof vi.fn> };
+    let portraits: { getManifest: ReturnType<typeof vi.fn>; buildImageUrl: ReturnType<typeof vi.fn> };
     let service: EmotePreviewArtService;
 
     beforeEach(() => {
         fetchMock = vi.fn(async () => ({ ok: true, json: async () => MANIFEST }));
         vi.stubGlobal('fetch', fetchMock);
         portraits = {
-            getTraitsForVariant: vi.fn(async () => ({
-                variantId: '0000',
-                variant: { path: '0000', traits: ['Normal', 'Happy'] },
+            getManifest: vi.fn(async (id: string) => ({
+                id,
+                default_variant: '0000',
+                variants: {
+                    '0000': { path: '0000', traits: ['Normal', 'Happy'] },
+                    '0000/0001': { path: '0000/0001', traits: ['Normal'] },
+                },
             })),
-            buildImageUrl: vi.fn((id: string, _variant: unknown, trait: string) => `cdn/portraits/${id}/${trait}.png`),
+            buildImageUrl: vi.fn(
+                (id: string, variant: { path: string }, trait: string) => `cdn/portraits/${id}/${variant.path}/${trait}.png`,
+            ),
         };
         TestBed.configureTestingModule({
             providers: [
@@ -94,13 +100,28 @@ describe('EmotePreviewArtService', () => {
     });
 
     it('picks the bubble’s face: the emotion, else Normal', async () => {
-        expect(await service.portraitUrl({ species: 'Pikachu' }, 'Happy')).toBe('cdn/portraits/0025/Happy.png');
-        expect(await service.portraitUrl({ species: 'Pikachu' }, 'Teary-Eyed')).toBe('cdn/portraits/0025/Normal.png');
+        expect(await service.portraitUrl({ species: 'Pikachu' }, 'Happy')).toBe('cdn/portraits/0025/0000/Happy.png');
+        expect(await service.portraitUrl({ species: 'Pikachu' }, 'Teary-Eyed')).toBe('cdn/portraits/0025/0000/Normal.png');
     });
 
-    it('answers null for a species with no portraits', async () => {
-        portraits.getTraitsForVariant.mockResolvedValue({ variantId: '0000', variant: null });
+    it('wears the speaker’s coat: a shiny leader previews its shiny face', async () => {
+        expect(await service.portraitUrl({ species: 'Pikachu', shiny: true }, 'Happy')).toBe(
+            'cdn/portraits/0025/0000/0001/Normal.png',
+        );
+    });
+
+    it('finds the face by dex number, never the sprite id (a sprite-less species is not portrait 0000)', async () => {
+        // Squawkabilly has no overworld sprites, so its sprite id is the
+        // Substitute's '0000'; its portrait is still its own, 0931.
+        await service.portraitUrl({ species: 'Squawkabilly' }, 'Happy');
+        expect(portraits.getManifest).toHaveBeenCalledWith('0931');
+        expect(portraits.getManifest).not.toHaveBeenCalledWith('0000');
+    });
+
+    it('answers null for a species with no portraits, or an unknown one', async () => {
+        portraits.getManifest.mockResolvedValue(null);
         expect(await service.portraitUrl({ species: 'Pikachu' }, 'Happy')).toBeNull();
+        expect(await service.portraitUrl({ species: 'Missingno' }, 'Happy')).toBeNull();
     });
 
     it('builds every one of the nine particle strips, and nothing else', () => {
