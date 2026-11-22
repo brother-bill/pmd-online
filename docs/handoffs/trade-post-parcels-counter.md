@@ -102,6 +102,42 @@ Fleet job 6665. Code:
 - The client still sends gifts only (an empty ask). The contract supports
   asks, and the inbox shows and accepts them.
 
+## Merged with main (#1726 to #1732)
+
+Main moved under this branch twice: first #1726 to #1731, then #1732. Both
+were merged in, never rebased. Both sides' work is kept:
+
+- #1726 gave the Market, Your stall, the Vault and Kecleon Imports a rail
+  with `[hideSingle]="true"` (no pager while a shelf fits on one page). Its
+  note said "Parcels has no pager", which was true before this branch.
+  Parcels is a shelf now, so its three rails (Inbox/Sent, the goods, the
+  recipients) take `hideSingle` too, and the five counters stay alike.
+- `src/testing/goldens/trade-post-tabs.golden.json` and
+  `i18n/translation-state.json` conflicted. Both were regenerated
+  (`UPDATE_GOLDENS=1`, `pnpm run i18n:state`), never hand-merged. Compared
+  with main's golden, only `parcels` changed, and `parcels (a pick chosen)`
+  became `parcels (send a parcel)`.
+- `zone-night.spec.ts` (#1729) failed in the town AOT run after the merge,
+  and passed on main and under `test:dir`. Its `vi.mock('phaser')` passed
+  `Geom.Polygon.Earcut` as a per-spec extra. With `isolate: false`, the
+  light map can already be loaded under an earlier spec's mock in the same
+  worker, and the merged specs changed which files share a worker. Fixed
+  the way `phaser.mock.ts` already asks: the stand-in is `PHASER_GEOM` in
+  the shared mock, and the spec spies on it. Only `ZoneNight` passes
+  full-bright regions, so no other spec takes the earcut path.
+- Environment: this checkout's superproject `libs/ngx-ui` predated its own
+  origin/main, which lacks the `[libEmptyStateArt]` slot that #1726's
+  Market test needs. For the runs below, `libs/ngx-ui` was checked out from
+  the superproject's origin/main. It is not part of this pull request.
+- After the merge, from `apps/pmd-online`: `test:dir` on the trade-post
+  folder, `shared/components/cursor-list` (the sweep), `i18n-keys.spec.ts`
+  and `features/town/services` (the isolation spec) passed, 38 files and
+  703 tests. `pnpm run typecheck`, `pnpm run lint`,
+  `pnpm run validate:story-keys`, `pnpm run i18n:state -- --check` and
+  `pnpm run lint:spelling` passed. The town AOT run passed with the 6 GiB
+  heap, 176 files and 3,039 tests (main alone: 3,025). Full
+  `pnpm run test` passed: 1,602 files, 27,689 tests (17 skipped).
+
 ## Verification
 
 From `apps/pmd-online`:
