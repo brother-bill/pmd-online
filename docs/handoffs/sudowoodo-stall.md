@@ -94,7 +94,7 @@ against all of it, and fitted the stand into the camp's 3D chunk.
   warnings only).
 - `pnpm run test:dir` over `features/home`, `features/town`, `shared`,
   `shell`, `core`, `src/testing` and `i18n-keys`: green.
-- `pnpm run test` (the full suite): see the job's report.
+- `pnpm run test` (the full suite): 1610 files, 28,017 passed, 17 skipped.
 - `pnpm run i18n:state -- --check`, `pnpm run validate:story-keys`,
   `pnpm run lint:spelling`: clean.
 - Screenshots: `docs/review/sudowoodo-stall/` (all seven camps in 3D, three
