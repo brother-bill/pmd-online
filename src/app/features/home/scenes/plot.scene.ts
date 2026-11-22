@@ -816,6 +816,8 @@ export class PlotScene extends DistrictScene {
      * Absent, a restage puts them on the room's front door.
      */
     private pendingRoomSpawn?: { cell: { x: number; y: number }; face?: 'up' | 'down' };
+    /** Bumped per inner-door walk: only the latest one's reveal gives the walker back (`walkThroughInnerDoor`). */
+    private innerDoorWalk = 0;
     /** Says which room an inner door led to (`walkThroughInnerDoor`): the canvas changing says nothing to a screen reader. */
     private readonly roomAnnouncer = inject(LiveAnnouncer);
 
@@ -5167,10 +5169,22 @@ export class PlotScene extends DistrictScene {
             if (this.scene.isActive()) {
                 this.pendingRoomSpawn = undefined;
                 this.departing = false;
-                this.player.inputLocked = false;
                 this.enterWalk();
-                if (curtain) void curtain.arrive(this.scene.key);
-                else this.cameras.main.fadeIn(BALANCE.homeRoomFadeMs, 0, 0, 0);
+                // The walker stays where the door put them until the room is
+                // on screen: the arrow that walked them in is still held
+                // when the room changes under the card, and unlocked here it
+                // walked them on, unseen, a cell past the door they came in
+                // by (home-back-room e2e, 2026-11-22). Once the card is up,
+                // a key still held walks on into the room, in sight.
+                const walk = ++this.innerDoorWalk;
+                const unlock = () => {
+                    if (this.scene.isActive() && walk === this.innerDoorWalk && !this.departing) this.player.inputLocked = false;
+                };
+                if (curtain) void curtain.arrive(this.scene.key).finally(unlock);
+                else {
+                    this.cameras.main.fadeIn(BALANCE.homeRoomFadeMs, 0, 0, 0);
+                    unlock();
+                }
             }
         }
     }
@@ -5259,7 +5273,14 @@ export class PlotScene extends DistrictScene {
         if (this.sitting && this.playerCollider) this.playerCollider.active = false;
         const walk = roomWalkBounds(room);
         this.physics.world.setBounds(walk.x, walk.y, walk.width, walk.height);
-        followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, roomCameraBounds(room));
+        // A room narrower or shorter than the view sits in its middle, as a
+        // small outdoor map does (`district-letterbox.ts`), not against the
+        // view's top-left corner: at zoom 8 on the 1920x1080 game the 12x8
+        // main room is 1536 px wide and the 8x6 back room (and the tier-1
+        // room, and the tent) 1024x896, on every screen, not just the e2e
+        // one. The margin stays the camera's black: no mirrored backdrop
+        // around the inside of a house.
+        followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, roomCameraBounds(room), { centreShortAxes: true });
         // A restage stands the walker on the front door, unless they came
         // through an inner door or back from the editor's other room
         // (`pendingRoomSpawn`, spent here).
