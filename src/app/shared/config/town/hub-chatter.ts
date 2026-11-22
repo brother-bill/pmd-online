@@ -31,10 +31,8 @@ import { PARTY_POST_HANDOVER_BEAT, PARTY_POST_RETURN_BEAT } from '../../lib/part
  * Who can speak. These ARE the town's station keys (`square-stations.ts` and
  * the two district tables), on purpose: the station key is the only NPC
  * identity the town already has, and it is what the presentation anchors a
- * bubble to. The one exception is `studio`, Smeargle's look studio in the
- * square: a townsfolk row (`square-pois.ts`, its `cast`) whose `[E]` does
- * more than talk, so his idle lines come out of his own head like a
- * keeper's (`HubWorldScene.squareChatterHost`). A cast member with no sprite standing on the map you are on (a
+ * bubble to (`studio` is Smeargle's Look Studio on the Guild Grounds'
+ * stall row). A cast member with no sprite standing on the map you are on (a
  * forgotten place, a station behind a gate, a keeper who moved districts in
  * doc 32 §3) is simply never eligible — see `ChatterState.present`.
  */
@@ -108,9 +106,10 @@ export const HUB_CAST: readonly HubCastDef[] = [
     { id: 'post', species: 'Pelipper', keyBase: 'story.cast.post' },
     { id: 'dojo', species: 'Marowak', keyBase: 'story.cast.dojo' },
     { id: 'pond', species: 'Whiscash', keyBase: 'story.cast.pond' },
-    // Smeargle the painter, at his look studio in the square (owner playtest
-    // 2026-11-21). Want: to paint dusk before it ends. Grudge: Xatu, who
-    // stares back while being painted (doc 60's character bible).
+    // Smeargle the painter, at his look studio (owner playtest 2026-11-21),
+    // on the Guild Grounds' stall row since 2026-11-22. Want: to paint dusk
+    // before it ends. Grudge: Xatu, who stares back while being painted
+    // (doc 60's character bible).
     { id: 'studio', species: 'Smeargle', keyBase: 'story.cast.studio' },
 ];
 
@@ -359,12 +358,12 @@ export function chatterSpeakerAt(def: ChatterDef, index: number): HubCastId {
  */
 export const HUB_CHATTER: readonly ChatterDef[] = [
     // ── (a) villagers about each other — the grudges, mined ──
-    // Smeargle at his look studio: the three lines he used to say when
-    // spoken to (owner playtest 2026-11-21: "he just stands there and says
-    // random things"; his `story.square.townsfolk.smeargle.*` keys are his
-    // studio greetings now),
-    // now said to nobody while he waits behind the counter, and one that
-    // says what the counter is for.
+    // Smeargle at his look studio on the Guild Grounds' stall row: the
+    // three lines he used to say when spoken to (owner playtest 2026-11-21:
+    // "he just stands there and says random things"; his greetings are
+    // `STUDIO_GREETINGS` now), said to nobody while he waits behind the
+    // counter, and one that says what the counter is for. They moved maps
+    // with him on 2026-11-22, so they talk about the Grounds, not the square.
     {
         id: 'smeargle-brushstrokes',
         speakers: ['studio'],

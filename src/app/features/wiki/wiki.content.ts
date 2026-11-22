@@ -1034,6 +1034,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'The town', bullets: [
                 'Pokémon Square has the shops, storage, the bank, the board and the story. Roads lead to the Guild Grounds, the Landing and your plot.',
+                'Smeargle’s Look Studio is on the Guild Grounds’ stall row, between the move tutor and Voltorb’s dome. Talk to Smeargle across the counter to open your own card in Edit look and change what your leader wears. It is free.',
                 'The Charter records what the town has opened for you. Each place has a usual route and a slower one, so an unfinished story thread never locks you out.',
             ], table: TOWN_FEATURE_TABLE },
         ],

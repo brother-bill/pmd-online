@@ -1,0 +1,48 @@
+{
+    "version": 1,
+    "slug": "wild-plains",
+    "painting": {
+        "width": 456,
+        "height": 336
+    },
+    "water": [],
+    "lamps": [
+        {
+            "id": "heap-fire",
+            "sheet": "Campfire_Set.None",
+            "x": 228,
+            "y": 274,
+            "lightOffset": {
+                "x": 1,
+                "y": -21
+            },
+            "radius": 80,
+            "color": "#ff9a3c"
+        },
+        {
+            "id": "post-west",
+            "sheet": "Garden_Lantern_Post.None",
+            "x": 128,
+            "y": 176,
+            "lightOffset": {
+                "x": 0,
+                "y": -26
+            },
+            "radius": 56,
+            "color": "#ffd27a"
+        },
+        {
+            "id": "post-east",
+            "sheet": "Garden_Lantern_Post.None",
+            "x": 328,
+            "y": 176,
+            "lightOffset": {
+                "x": 0,
+                "y": -26
+            },
+            "radius": 56,
+            "color": "#ffd27a"
+        }
+    ],
+    "mood": "temperate"
+}

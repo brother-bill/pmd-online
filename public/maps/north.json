@@ -2157,8 +2157,8 @@
     {
      "id": 3,
      "name": "Swap_Owner",
-     "x": 472,
-     "y": 528,
+     "x": 536,
+     "y": 576,
      "point": true,
      "rotation": 0,
      "visible": true,
@@ -2176,7 +2176,7 @@
       {
        "name": "dir",
        "type": "int",
-       "value": 0
+       "value": 2
       }
      ]
     },

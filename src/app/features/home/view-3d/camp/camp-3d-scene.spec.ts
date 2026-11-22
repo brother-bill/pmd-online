@@ -1359,6 +1359,8 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         expect(card).toBeDefined();
         expect(stages(three)).toEqual(['seed']);
         expect(wetBeds(three)).toBe(0);
+        // The probe's count (`camp3d.state().counts.damp`) says what is drawn.
+        expect(scene.counts().damp).toBe(0);
 
         // Watered and grown (a new room object, as the editor store writes it), and a second bed planted.
         const grown: RoomLayout = {
@@ -1380,6 +1382,7 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         expect(stages(three)).toEqual(['bloom', 'sprout']);
         expect(scene.counts().pieces).toBe(3);
         expect(wetBeds(three)).toBe(2);
+        expect(scene.counts().damp).toBe(2);
 
         // The same yard again asks for nothing; the next day dries the beds.
         const sprout = [...stagedObjects(three)].find(object => object.userData['flower'] === 'sprout');
@@ -1389,6 +1392,7 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         tick!(96);
         await scene.propsSettled();
         expect(wetBeds(three)).toBe(0);
+        expect(scene.counts().damp).toBe(0);
         // The watered sprout is drawn again (its look turned with the day); the card never was.
         expect(props?.getObjectByName(`home-3d-card:${stool.instanceId}`)).toBe(card);
         expect(three.getObjectByName('camp-3d-house')).toBe(house);

@@ -1,0 +1,75 @@
+{
+    "version": 1,
+    "slug": "deep-sea-current",
+    "painting": {
+        "width": 456,
+        "height": 312
+    },
+    "water": [],
+    "lights": [
+        {
+            "id": "pedestal",
+            "x": 228,
+            "y": 132,
+            "radius": 64,
+            "color": "#1888f8",
+            "strength": 0.7,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-west-lamp",
+            "x": 130,
+            "y": 130,
+            "radius": 36,
+            "color": "#1888f8",
+            "strength": 0.8,
+            "flicker": "steady"
+        },
+        {
+            "id": "north-east-lamp",
+            "x": 322,
+            "y": 130,
+            "radius": 36,
+            "color": "#1888f8",
+            "strength": 0.8,
+            "flicker": "steady"
+        },
+        {
+            "id": "south-west-lamp",
+            "x": 82,
+            "y": 226,
+            "radius": 36,
+            "color": "#1888f8",
+            "strength": 0.8,
+            "flicker": "steady"
+        },
+        {
+            "id": "south-east-lamp",
+            "x": 370,
+            "y": 226,
+            "radius": 36,
+            "color": "#1888f8",
+            "strength": 0.8,
+            "flicker": "steady"
+        },
+        {
+            "id": "south-west-current-band",
+            "x": 8,
+            "y": 294,
+            "radius": 56,
+            "color": "#40e8f8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "south-east-current-band",
+            "x": 448,
+            "y": 294,
+            "radius": 56,
+            "color": "#40e8f8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        }
+    ],
+    "mood": "underwater"
+}

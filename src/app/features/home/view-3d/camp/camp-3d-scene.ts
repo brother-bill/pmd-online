@@ -174,6 +174,8 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly snowflakes: number;
     /** The furniture lights now (`Camp3dLights`): the pool in the light count, the lights handed out, the glows drawn. */
     readonly lamps: Home3dLampState;
+    /** The beds that drank today, each on wet soil under a sparkle (`Camp3dGarden.markCount`, #4607). */
+    readonly damp: number;
 }
 
 /** The draw rate the frame cap holds: the lower of the player's cap and a probe's pace, 0 for neither. */
@@ -700,6 +702,7 @@ export class Camp3dScene {
             scenery: this.scenery.counts(),
             snowflakes: this.snowfall?.count ?? 0,
             lamps: this.lamps.state(),
+            damp: this.garden.markCount(),
         };
     }
 

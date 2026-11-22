@@ -1349,11 +1349,6 @@
                         "no": "Buena suerte."
                     },
                     "legacy": "Dijiste a alguien que te llamabas Anthony. Me enteré. No lo repetiremos."
-                },
-                "smeargle": {
-                    "1": "¡Acércate! Elige un estilo y yo te lo pinto. Firmado, Smeargle.",
-                    "2": "¿Un estilo nuevo? No te muevas. Tú eliges y yo hago el resto. Firmado, Smeargle.",
-                    "3": "La misma cara, colores nuevos. Elige lo que te quede bien. Firmado, Smeargle."
                 }
             },
             "poi": {
@@ -1396,9 +1391,6 @@
             "sleeper": {
                 "label": "{{name}} (dormido)",
                 "zzz": "zzZ…"
-            },
-            "studio": {
-                "prompt": "Estudio de imagen de {{name}}"
             },
             "gate": {
                 "place": "Salir a explorar",
@@ -4668,13 +4660,13 @@
                 "2": "Todas las sillas de mi estante son de madera de verdad. Yo también. Pregunta a quien quieras, pero sin regadera."
             },
             "smeargle-brushstrokes": {
-                "1": "Cada piedra y cada hoja de esta plaza es una pincelada, si miras con la atención suficiente."
+                "1": "Cada piedra y cada hoja de este recinto es una pincelada, si miras con la atención suficiente."
             },
             "smeargle-xatu": {
-                "1": "Estoy pintando la casa de Xatu. No deja de devolverme la mirada. Distrae muchísimo."
+                "1": "Estoy pintando de memoria la casa de Xatu. Hasta de memoria me devuelve la mirada. Distrae muchísimo."
             },
             "smeargle-dusk": {
-                "1": "Al atardecer toda la plaza se vuelve dorada. Vivo para esa hora."
+                "1": "Al atardecer toda la hilera de puestos se vuelve dorada. Vivo para esa hora."
             },
             "smeargle-studio": {
                 "1": "¿Un estilo nuevo? Pasa por el mostrador. Pinto gratis. Firmado, Smeargle."
@@ -5074,7 +5066,8 @@
                     "guildhall": "El Gremio",
                     "megashop": "Megapiedras",
                     "quiz": "Carpa del test",
-                    "dojo": "Dojo de Marowak"
+                    "dojo": "Dojo de Marowak",
+                    "studio": "Estudio de imagen de {{name}}"
                 },
                 "quiz": {
                     "retake": "¿Repetir el test de personalidad? El resultado se une a tu equipo como nuevo inicial: tu progreso nunca se reinicia.",
@@ -5117,6 +5110,13 @@
                         "1": "Un árbol frondoso se alza solo en medio del césped.",
                         "2": "Su sombra rodea el tronco a lo largo del día. Quien quiere una siesta la va siguiendo.",
                         "name": "Árbol de sombra"
+                    }
+                },
+                "studio": {
+                    "greeting": {
+                        "1": "¡Acércate! Elige un estilo y yo te lo pinto. Firmado, Smeargle.",
+                        "2": "¿Un estilo nuevo? No te muevas. Tú eliges y yo hago el resto. Firmado, Smeargle.",
+                        "3": "La misma cara, colores nuevos. Elige lo que te quede bien. Firmado, Smeargle."
                     }
                 }
             },

@@ -113,6 +113,29 @@ export const BALANCE = {
             shoreline: { widthPx: 2, opacity: 0.3, phaseRateHz: 0.4, wavelengthPx: 12 },
             spray: { count: 16, lifetimeMs: 600, ratePerSecond: 12,
                 speedPxPerSecond: 12, gravityPxPerSecondSquared: 24, sizePx: 1, opacity: 0.25 },
+            /**
+             * Moonlight glints on still and flowing water (`water-glints.ts`,
+             * parent #4613). Each is a small plus of two bars drawn from
+             * Phaser's built-in `__WHITE` texture, ADD-blended in `colour` at
+             * `DISTRICT_LIGHTING_DEPTHS.emissive`, so it allocates no texture
+             * and no bytes. Its sprites are made at the hour's first emissive
+             * strength (dusk), never by day, and count two particles each.
+             * - About one per `pxPerGlint` of a region's water, `spacingPx`
+             *   apart, `attemptsPerGlint` hashed tries each, `maxGlints` a
+             *   renderer (Full). Light keeps every `lightEvery`th.
+             * - Each is lit for `duty` of its own period (between the two
+             *   `period*Seconds`), stepped to `frames` levels with arms up to
+             *   `armPx` (Light: `lightFrames`, `lightArmPx`).
+             * - Alpha is `opacity` times the level times the emissive
+             *   strength. Reduced motion holds each at its own level, at
+             *   least `restMin`, without twinkling.
+             */
+            glint: {
+                pxPerGlint: 700, maxGlints: 24, lightEvery: 3, spacingPx: 10, attemptsPerGlint: 24,
+                duty: 0.3, periodMinSeconds: 2.6, periodMaxSeconds: 4.8,
+                frames: 4, armPx: 2, lightFrames: 2, lightArmPx: 1,
+                opacity: 0.8, restMin: 0.4, colour: 0xdce8ff,
+            },
         },
         /**
          * A sidecar's `lava` (`LavaRenderer`, parent #4613 item 3). Each frame
@@ -143,10 +166,20 @@ export const BALANCE = {
             falling: { speedPxPerSecond: 18, wavelengthPx: 32, churn: 0.45, churnWavelengthPx: 10 },
             glow: { sizePx: 32, lightSizePx: 16, opacity: 0.5, padPx: 16 },
         },
+        /**
+         * Biome particles (`BiomeRenderer`, parent #4613). Embers and
+         * fireflies give light, so they draw at
+         * `DISTRICT_LIGHTING_DEPTHS.emissive` over the night's light map;
+         * fireflies show from dusk on (the hour's emissive strength). On the
+         * Light video step (`ZoneAmbienceQuality`) one mote in
+         * `lightMoteStride` draws and no sheet overlay loads or draws.
+         * `sandColour` is the grit a beach or badlands wind carries.
+         */
         biome: {
             fps: 12, frameCount: 8, opacity: 0.25, particleCount: 24,
             lifetimeMs: 4000, ratePerSecond: 6, sizePx: 1,
             phaseRateHz: 0.2, wavelengthPx: 24,
+            lightMoteStride: 2, sandColour: 0xe8d2a0,
             forest: { effect: 'leaves', speedPxPerSecond: 6, directionX: 1, directionY: 1 },
             ice: { effect: 'snow', speedPxPerSecond: 8, directionX: 0.25, directionY: 1 },
             desert: { effect: 'dust', speedPxPerSecond: 10, directionX: 1, directionY: 0 },
@@ -154,7 +187,10 @@ export const BALANCE = {
             volcano: { effect: 'embers', speedPxPerSecond: 6, directionX: 0.25, directionY: -1 },
             cave: { effect: 'none', speedPxPerSecond: 0, directionX: 0, directionY: 0 },
             plains: { effect: 'none', speedPxPerSecond: 0, directionX: 0, directionY: 0 },
-            beach: { effect: 'none', speedPxPerSecond: 0, directionX: 0, directionY: 0 },
+            beach: { effect: 'sand', speedPxPerSecond: 8, directionX: 1, directionY: 0.1 },
+            badlands: { effect: 'grit', speedPxPerSecond: 10, directionX: 1, directionY: 0.15 },
+            mountain: { effect: 'clouds', speedPxPerSecond: 4, directionX: 1, directionY: 0 },
+            isle: { effect: 'petals', speedPxPerSecond: 5, directionX: 1, directionY: 0.5 },
         },
     },
     /**
