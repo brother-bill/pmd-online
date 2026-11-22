@@ -125,37 +125,30 @@ switch the sidecar rows named here.
 
 ## Verification
 
-- `pnpm run test:dir src/app/features/town/scenes/zone/forest-zone-ambience.spec.ts`:
-  118 passed. A mutation check moved Mist-Rise's east lamp into the narrow
-  meadow (344,212) and named a missing sheet. Six tests failed (sheet,
-  mount, placement, and reach for all three bodies), and the file was
-  restored.
-- `pnpm run test:dir src/app/shared/lib/zone-ambience`: green (the contract
-  spec's shipped-sidecar round trip runs over all 21 files).
+After merging origin/main (#1734, #1739, #1740, #1745, #1746, #1747 plains /
+badlands / desert sidecars, #1741 sea sidecars):
+
+- **Merge resolution.** `docs/design/61-zone-ambience.md` keeps both sides:
+  main's lava and water-glint sections, then the forest section.
+  `zone-ambience-contract.spec.ts` keeps the one "contained, not counted"
+  check, now listing the original twelve, the nine forests, the nine plains
+  family sidecars and the six seas. On main it was still `toHaveLength(12)`
+  over 21 files until #1741.
 - `pnpm run lint`: exit 0 (the 143 existing `no-fixed-type` warnings).
-  `pnpm run typecheck`: exit 0. `pnpm run lint:spelling`: clean.
-- `pnpm run test` (the full suite, one worker, memory-limited box): **exit 1,
-  6 failed, 27,835 passed, 17 skipped, 1605 files.**
-  - Five are 5 s timeouts on the loaded single worker:
-    `wild-recruit-acquisition-wiring` (2), `plot-prop-colliders` snow
-    yard (2) and `player-card` Edit look (1).
-  - One is **`zone-night.spec.ts`'s "keeps lava lit at night"** (its earcut spy
-    was never called). This is the fragility `friend-area-zone-lamps.md`
-    records: that spy works only when `zone-night.spec` is the first spec in
-    its worker to load `LightMapLayer`'s chunk. This change adds a spec that
-    imports `ZoneLamps` at run time, which probably moves that chunk. It is
-    likely caused by this branch and is NOT fixed. The job ran out of time for
-    another 25-minute suite.
-  - All four failing files, and the new spec, pass together under
-    `pnpm run test:dir` (505 tests). That runner does not reproduce the
-    builder's chunking.
-  - **Follow-up:** make that assertion independent of which mock binds
-    `LightMapLayer`'s Phaser. Give `phaserModuleMock()` a real
-    `Geom.Polygon.Earcut`, and have the lava test check the drawn triangles
-    (none over the island) instead of its own spy. The other option is for
-    `forest-zone-ambience.spec.ts` to drop the real `ZoneLamps` mount, which
-    would lose the footprint-exact reach check.
-- No e2e: a fleet job cannot run Playwright, and nothing changed in a
-  browser-only seam. Seeing the lamps needs a visit after dusk in a
-  browser. No capture was taken here. `ZoneScene.nightReport()` lists each
-  lamp's state and level on a live visit.
+- `pnpm run typecheck`: exit 0. It needs `NODE_OPTIONS=--max-old-space-size=6144`
+  on a cold worktree, where the script's 4 GiB ran out (exit 134).
+- `pnpm run test:dir src/app/features/town/scenes/zone src/app/shared/lib/zone-ambience`:
+  634 passed. A mutation check moved Mist-Rise's east lamp into the narrow
+  meadow and named a missing sheet: six tests failed (sheet, mount,
+  placement, and reach for all three bodies).
+- `pnpm run test`, the full suite on the final merge: **1 failed, 28,114
+  passed, 17 skipped** (1609 files).
+  - The one failure is `camp-3d-chunk.spec.ts`: the camp 3D chunk is 179,206 B
+    gzip against `CAMP_3D.maxGzipBytes` 179,200, which that spec also caps
+    at 175 KiB. This branch touches no runtime source, so the failure is
+    main's (the camp 3D work merged with #1734), not this change's.
+  - The zone-night earcut failure from the pre-merge run is gone: #1739 made
+    that test independent of which Phaser mock binds the lighting chunk.
+- No e2e: a fleet job cannot run Playwright. Seeing the lamps needs a visit
+  after dusk in a browser, and no capture was taken. `ZoneScene.nightReport()`
+  lists each lamp's state and level on a live visit.
