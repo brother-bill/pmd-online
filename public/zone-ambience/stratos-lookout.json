@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "slug": "stratos-lookout",
+  "painting": { "width": 320, "height": 312 },
+  "water": [],
+  "lamps": [
+    { "id": "walkway-west-lantern", "sheet": "Guild_Lantern.None", "x": 126, "y": 124, "lightOffset": { "x": 0, "y": -22 }, "radius": 56, "color": "#ffe2a0" },
+    { "id": "walkway-east-lantern", "sheet": "Guild_Lantern.None", "x": 194, "y": 124, "lightOffset": { "x": 0, "y": -22 }, "radius": 56, "color": "#ffe2a0" }
+  ],
+  "mood": "alpine"
+}

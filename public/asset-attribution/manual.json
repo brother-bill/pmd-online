@@ -10340,6 +10340,16 @@
       "sha256": "c51feb78586f1d88caf70ad7e28f1e1808ba663bea8d9c3f187e70a142c29782"
     },
     {
+      "path": "models/sudowoodo_stand.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Generated for this project by the operator on 2026-11-22 with Tripo3D, for Sudowoodo's stand on the base (owner playtest 2026-11-21: \"a 3d stand and sudowoodo standing behind\"): a low open wooden counter with pots, seed sacks and saplings on top, and two tall poles holding a string of leaf pennants and a hanging leaf sign; no roof and nothing behind the counter; a stylized game prop with a smooth hand-painted look. Not a model of any Pokémon or of a PMDO object. Tripo's terms give the output to the paying maker. Its front faces +Z, shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb, WebP textures); sha256 is the desktop tier's.",
+      "sha256": "3c623f4722b1e5e605cf2702fc821a28e71a8aaef9a7565007ee291508940880"
+    },
+    {
       "path": "models/hammock.glb",
       "kind": "model",
       "contributors": [],

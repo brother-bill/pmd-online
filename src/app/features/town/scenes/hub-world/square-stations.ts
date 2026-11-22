@@ -31,17 +31,19 @@ import type { ColumnEvent } from '../../../../shared/config/column-vfx.config';
 /**
  * The square's station keys.
  *
- * Thirteen, and none of them renamed: the ones that went north
+ * Twelve, and none of them renamed: the ones that went north
  * (`district/guild-grounds-stations.ts`) and the three that went south
  * (`district/landing-stations.ts`) kept their keys, their dialogs, their
  * gates and their chatter cast, because doc 32 §3 is a MOVE.
  *
- * `wareshop` is the one that came BACK, with a new keeper. H4 had sent
- * Kecleon's furniture counter west onto the plot, beside the homes; the
- * owner took the stall off the base entirely (2026-10-13) and handed the
- * same shop — every shelf, the stock, the prices, the Change of Ground — to
- * Sudowoodo, on the square's east side. Same key, so the chatter cast and
- * `openHubStation('wareshop')` carried over unchanged.
+ * `wareshop` came back to the square once and has left it again. H4 had
+ * sent Kecleon's furniture counter west onto the plot, beside the homes; the
+ * owner took that stall off the base (2026-10-13) and handed the same shop to
+ * Sudowoodo on the square's east side; and the owner's playtest of
+ * 2026-11-21 sent Sudowoodo and his stall out to the player's own base camp,
+ * on the ground the west road arrives on (`features/home/config/wares-stall.ts`).
+ * The shop is the plot's `wares` walk-up now; the live contract's leftovers
+ * for it are dropped as it is read (`SQUARE_V5_RETIRED`).
  *
  * `team` is back (owner playtest 2026-09-15, doc 32 §3): H2 sent Chansey's
  * register to the guild tree-hut door and the owner sent it home, because
@@ -60,7 +62,6 @@ export type SquareStationKey =
     | 'guild'
     | 'plot'
     | 'appraisal'
-    | 'wareshop'
     | 'visitor';
 
 /**
@@ -97,7 +98,7 @@ export const SQUARE_GUILD_DOORSTEP: MapPoint = { x: 752, y: 474 };
 export const SQUARE_GUILD_CROSSROADS: MapPoint = { x: 476, y: 340 };
 
 /**
- * The thirteen counters in the square.
+ * The counters in the square.
  *
  * Every coordinate was read off the live painting (`?debug` click logger,
  * then the art itself at 8× with a 10 px grid) and then held to the shipped
@@ -137,7 +138,7 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
     // of the path. More on the grass in front of the tree is fine." So it
     // stands on the grass strip between the east road and the big tree east
     // of Chansey's register, its back to the trunk, feet on the verge: 83px
-    // from the register, 67px from Sudowoodo, and 40px up and left of the
+    // from the register, 67px from where Sudowoodo stood until 2026-11-21, and 40px up and left of the
     // gate's point — the one pair under 64px, declared in
     // `hub-station-reach.spec.ts`, where the road in front of the board names
     // the board and the updraft names the gate. Its legs are a collider
@@ -333,27 +334,6 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         labelKey: 'story.square.station.appraisal',
         npcId: '0178',
         npcName: 'Xatu',
-    },
-    // Sudowoodo's Wares (owner 2026-10-13): the furniture and ground shop
-    // that was Kecleon's stall on the base, moved off the base and onto the
-    // square. A fake tree selling real wood furniture, so he stands where a
-    // tree would: at the east end of the hedge row along the south verge of
-    // the east road, in the gap the painting leaves between the last bush and
-    // the first fence post. That gap is too narrow for a walker, so like the
-    // counter keepers he is inside the obstacle layer (not `swappable`) and
-    // is served from the road in front of him, never from behind the hedge.
-    // 68px from the gate, the nearest station; the gate keeps all eight
-    // approach octants and every townsfolk keeps its ground
-    // (`square-pois.spec.ts`).
-    {
-        key: 'wareshop',
-        anchor: 'wareshop',
-        x: 820,
-        y: 352,
-        labelKey: 'story.square.station.wareshop',
-        npcId: '0185',
-        npcName: 'Sudowoodo',
-        cast: 'wareshop',
     },
     // The west road's signpost — a forgotten place until Persian hands the
     // deed over (doc 19). The prompt name comes from the feature's own subtree.

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "slug": "darkness-ridge",
+  "painting": { "width": 456, "height": 312 },
+  "water": [],
+  "lights": [
+    { "id": "clearing-glow", "x": 270, "y": 122, "radius": 72, "color": "#c8e0d0", "strength": 0.4, "flicker": "steady" },
+    { "id": "west-hollow", "x": 6, "y": 54, "radius": 40, "color": "#f8c8c0", "strength": 0.6, "flicker": "pulse" },
+    { "id": "east-hollow", "x": 450, "y": 54, "radius": 40, "color": "#f8c8c0", "strength": 0.6, "flicker": "pulse" },
+    { "id": "south-hollow", "x": 252, "y": 306, "radius": 40, "color": "#f8f0c8", "strength": 0.6, "flicker": "pulse" },
+    { "id": "west-crystal", "x": 216, "y": 186, "radius": 40, "color": "#60f0f0", "strength": 0.7, "flicker": "pulse" },
+    { "id": "east-crystal", "x": 308, "y": 234, "radius": 36, "color": "#60f0f0", "strength": 0.7, "flicker": "pulse" }
+  ],
+  "lamps": [
+    { "id": "west-ghost-lamp", "sheet": "Spooky_Ghost_Lamp.None", "x": 48, "y": 98, "lightOffset": { "x": -2, "y": -17 }, "radius": 44, "color": "#9cf0e0" },
+    { "id": "path-ghost-lamp", "sheet": "Spooky_Ghost_Lamp.None", "x": 236, "y": 156, "lightOffset": { "x": -2, "y": -17 }, "radius": 44, "color": "#9cf0e0" }
+  ],
+  "mood": "eerie"
+}

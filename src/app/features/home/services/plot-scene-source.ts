@@ -105,6 +105,11 @@ export interface PlotLotSignFrame {
  *    (`PlotLotSignFact`), with its words as the facts were read. Which of
  *    them stand, and what they say, follows the frame (`PlotFrame.lotSigns`).
  *    Absent or empty: none (a friend plot's lot view).
+ *  - `wares`: where Sudowoodo's stand stands on the owner's own camp, its
+ *    model's middle, in front of where he stands (`waresStandPoint`, in
+ *    `wares-stall.ts`). Sudowoodo himself is a body in the frame
+ *    (`PlotFrame.residents`), behind it.
+ *    Absent or null: no stall (a visit, a lot view).
  *
  * A LOCAL rendering contract: none of this is saved or sent, and it is
  * static for a staging — nothing in it ticks.
@@ -124,6 +129,7 @@ export interface PlotFacts {
     readonly dressing?: readonly PlacedItem[];
     readonly exits?: readonly PlotExitFact[];
     readonly lotSigns?: readonly PlotLotSignFact[];
+    readonly wares?: PlotPoint | null;
 }
 
 /**
@@ -150,7 +156,8 @@ export interface PlotGardenFrame {
  *    sprint while moving.
  *  - `ghosts`: the party-mates on THIS plot, filtered exactly as the plot's
  *    own ghosts are (`roomPeers`), each in its town coat.
- *  - `residents`: any residents the plot draws (none today; the room's).
+ *  - `residents`: the bodies the plot stands that are not ours: the room's
+ *    residents, and Sudowoodo behind his stall on the owner's camp.
  *  - `prompt`: the walk-up prompt, or null whenever the 2D prompt is hidden.
  *  - `chat`: the lines floating over the walker and the ghosts.
  *  - `pickups`: the ground pickups the 2D camp has drawn (step 6), each

@@ -40,7 +40,7 @@ export function v4GuildOnCrossroads(contract: Pick<SquareV4Contract, 'stations'>
 /**
  * The shipped stations, each stood where the contract says. Nobody on a
  * contract square is walked into (`swappable`): every keeper there is
- * served across a counter, a desk or a hedge, Ampharos behind his own at
+ * served across a counter or a desk, Ampharos behind his own at
  * the house drawn for him (owner 2026-11-22, `stations.guild` (760,479)).
  * The one exception is a contract that still stands the guild on the
  * crossroads (the live one, until its re-export is uploaded), which keeps

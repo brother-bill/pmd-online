@@ -6,6 +6,7 @@ import type { FriendPlotsRead } from '../services/friend-plots.service';
 import { CELL_PX } from './interior-set';
 import { FRIEND_PLOT_SIGNS, friendLotRoom, showHouseFor } from '../config/friend-plots';
 import { signal } from '@angular/core';
+import { WARES_STALLS } from '../config/wares-stall';
 
 /**
  * The plot scene's half of the friend plots (doc 22 §6.4, ticket #2018):
@@ -105,8 +106,16 @@ describe('friend-plot signs on the plot scene', () => {
     it('stands each slot\'s sign where the terrain\'s row in FRIEND_PLOT_SIGNS says', () => {
         const { scene } = subject();
         call(scene, 'onMapRead', map());
-        expect(Object.keys(scene.anchors).sort()).toEqual(['door', 'plot-0', 'plot-1', 'plot-2', 'sign']);
+        // …and Sudowoodo's stall, on the owner's own camp (`wares-stall.ts`).
+        expect(Object.keys(scene.anchors).sort()).toEqual(['door', 'plot-0', 'plot-1', 'plot-2', 'sign', 'wares']);
         expect([0, 1, 2].map(slot => scene.anchors[`plot-${slot}`])).toEqual(FOREST);
+        expect(scene.anchors['wares']).toEqual(WARES_STALLS.forest);
+    });
+
+    it("stands no stall on a visit: Sudowoodo's Wares are the owner's own camp's", () => {
+        const { scene } = subject({ kind: 'async', plotKey: 'async:328', teamName: 'Team 328', owner: card(328) });
+        call(scene, 'onMapRead', map());
+        expect(scene.anchors['wares']).toBeUndefined();
     });
 
     it('at home the road is mine; on an account visit it is the host\'s; a live or model visit has none', () => {
@@ -131,7 +140,7 @@ describe('friend-plot signs on the plot scene', () => {
         // Graded like the road sign, so it does not stand in daylight at night.
         expect(scene.registerLightingArt).toHaveBeenCalledWith({ sprite: images[0], kind: 'surface' });
         const keys = () => (call(scene, 'promptTargets') as { key: string }[]).map(target => target.key).sort();
-        expect(keys()).toEqual(['door', 'plot-0', 'plot-1', 'plot-2', 'sign']);
+        expect(keys()).toEqual(['door', 'plot-0', 'plot-1', 'plot-2', 'sign', 'wares']);
         expect(call(scene, 'promptLabel', 'plot-1')).toBe('story.home.plots.sign.for-sale|2');
 
         scene.friendPlots.plots.mockResolvedValueOnce(read(5));
@@ -475,6 +484,7 @@ describe('friend-plot signs on the plot scene', () => {
                 editor: { tier: () => 1, loadForView: async () => undefined },
                 refreshYardGeometry: vi.fn(),
                 createSignpost: vi.fn(),
+                createWaresStall: vi.fn(async () => undefined),
                 createStructure: vi.fn(async () => undefined),
             });
             await call(scene, 'onDistrictCreate');

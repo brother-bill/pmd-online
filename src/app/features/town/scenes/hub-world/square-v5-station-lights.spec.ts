@@ -67,8 +67,12 @@ function keeperLuma(lights: readonly LightSource[], station: string): number {
 
 const AMBIENT_LUMA = lightLuma(lightMapAt(0, 0, lightMapAmbient(NIGHT), []));
 
-/** Every station a keeper stands at (the gate is the road out; the plot a signpost, drawn over the map). */
-const KEEPERS = ['shop', 'tmshop', 'storage', 'bank', 'party', 'team', 'guild', 'appraisal', 'wareshop', 'board', 'visitor'];
+/**
+ * Every station a keeper stands at (the gate is the road out; the plot a
+ * signpost, drawn over the map). Sudowoodo is not one since his stall moved
+ * to the player's base (owner playtest 2026-11-21).
+ */
+const KEEPERS = ['shop', 'tmshop', 'storage', 'bank', 'party', 'team', 'guild', 'appraisal', 'board', 'visitor'];
 
 describe('square v5 station lights: the art they are cut from and hung on', () => {
     it('cuts both lanterns inside the lamp sheet, each with its flame inside the cut', () => {
@@ -198,8 +202,8 @@ describe('square v5 at night: no counter keeper stands in the dark (the live con
     const before = nightLights(CONTRACT, false);
     const after = nightLights(CONTRACT, true);
 
-    it('found the Kecleon brothers, Sudowoodo, the board, Ampharos and the visitor at the bare ambient, Xatu barely out of it', () => {
-        for (const station of ['shop', 'tmshop', 'wareshop', 'board', 'guild', 'visitor']) {
+    it('found the Kecleon brothers, the board, Ampharos and the visitor at the bare ambient, Xatu barely out of it', () => {
+        for (const station of ['shop', 'tmshop', 'board', 'guild', 'visitor']) {
             expect(keeperLuma(before, station), station).toBeCloseTo(AMBIENT_LUMA, 2);
         }
         expect(keeperLuma(before, 'appraisal')).toBeLessThan(0.5);

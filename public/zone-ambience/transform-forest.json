@@ -1,0 +1,18 @@
+{
+    "version": 1,
+    "slug": "transform-forest",
+    "painting": { "width": 460, "height": 309 },
+    "water": [],
+    "lights": [
+        { "id": "sprout-north-west", "x": 152, "y": 84, "radius": 24, "color": "#e8f4ff", "strength": 0.5, "flicker": "pulse" },
+        { "id": "sprout-north-east", "x": 305, "y": 84, "radius": 24, "color": "#e8f4ff", "strength": 0.5, "flicker": "pulse" },
+        { "id": "sprout-south-west", "x": 102, "y": 238, "radius": 24, "color": "#e8f4ff", "strength": 0.5, "flicker": "pulse" },
+        { "id": "sprout-south-east", "x": 356, "y": 238, "radius": 24, "color": "#e8f4ff", "strength": 0.5, "flicker": "pulse" }
+    ],
+    "lamps": [
+        { "id": "stone-west", "sheet": "Lantern_Stone.None", "x": 168, "y": 176, "lightOffset": { "x": -1, "y": -19 }, "radius": 52, "color": "#ffd890" },
+        { "id": "stone-east", "sheet": "Lantern_Stone.None", "x": 288, "y": 168, "lightOffset": { "x": -1, "y": -19 }, "radius": 52, "color": "#ffd890" },
+        { "id": "acorn-south", "sheet": "Cottage_Acorn_Lamp.None", "x": 168, "y": 292, "lightOffset": { "x": 0, "y": -10 }, "radius": 52, "color": "#ffd27a" }
+    ],
+    "mood": "forest"
+}

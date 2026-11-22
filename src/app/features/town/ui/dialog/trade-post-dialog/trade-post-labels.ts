@@ -1,4 +1,5 @@
 import type { Listing, ParcelSide, Withdrawal } from '@singularity/pmd-contracts';
+import type { TradeSummaryLine } from '../../../../../shared/components/trade-summary/trade-summary.component';
 import { getItemDef, ITEM_REGISTRY } from '../../../../../shared/config/item-registry';
 
 /**
@@ -110,6 +111,27 @@ export function sideLabel(labels: PostLabelContext, side: ParcelSide): string {
     }
     if (side.poke > 0) parts.push(labels.t('story.market.good.poke', { amount: side.poke }));
     return parts.length > 0 ? parts.join(' · ') : labels.t('story.market.parcels.side.empty');
+}
+
+/**
+ * A parcel side as the step header lists it: each item with its icon, the
+ * Pokémon COUNTED in one line (the contract carries their uuids and nothing
+ * else, so there is no species to draw), and the Poké with its coin.
+ */
+export function sideLines(labels: PostLabelContext, side: ParcelSide): TradeSummaryLine[] {
+    const lines: TradeSummaryLine[] = side.items.map(entry => ({
+        kind: 'item',
+        itemId: entry.itemId,
+        qty: entry.qty,
+    }));
+    if (side.pokemonIds.length > 0) {
+        lines.push({
+            kind: 'count',
+            label: labels.t('story.market.parcels.side.pokemon', { count: side.pokemonIds.length }),
+        });
+    }
+    if (side.poke > 0) lines.push({ kind: 'poke', amount: side.poke });
+    return lines;
 }
 
 export function statusLabel(labels: PostLabelContext, status: string): string {

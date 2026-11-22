@@ -17,7 +17,8 @@ export interface WaterProposalResult {
 
 const key = (p: Point) => `${p.x},${p.y}`;
 const cross = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-function area(ring: Point[]): number {
+/** Twice the signed area: positive for a traced outline, negative for a hole. */
+export function ringArea(ring: readonly Point[]): number {
     return ring.reduce((sum, p, i) => {
         const q = ring[(i + 1) % ring.length];
         return sum + p.x * q.y - q.x * p.y;
@@ -59,21 +60,14 @@ function simplify(ring: Point[], tolerance: number): Point[] {
     return nodes.map(node => node.p);
 }
 
-/** Pure proposal tool: uses the existing threshold/erosion/4-connectivity rules.
- * Invalid or oversized geometry is reported, never replaced with bounding boxes.
+/**
+ * The boundary rings of a pixel mask, at pixel corners: outlines wind
+ * positive and holes negative (`ringArea`). Directed pixel edges keep the mask
+ * on their right; at a diagonal junction the rightmost turn is taken, so
+ * separate boundary loops stay separate. Collinear points are removed.
+ * Shared by the water and lava proposals.
  */
-export function proposeWater(slug: string, image: PixelBuffer, options: WaterProposalOptions): WaterProposalResult {
-    const painting = { width: image.width, height: image.height };
-    const empty = { version: 1 as const, slug, painting, water: [] };
-    const invalid = (issue: string): WaterProposalResult => ({ proposal: null, selectedPixels: 0, componentCount: 0, issues: [issue] });
-    if (!parseZoneAmbienceSpec(empty, slug, painting) || image.data.length !== image.width * image.height * 4) return invalid('Unreadable or invalid native pixels/dimensions.');
-    const s = options.mask, tolerance = options.simplifyPx ?? 0;
-    if (!Number.isFinite(tolerance) || tolerance < 0 || !s.hue.every(Number.isFinite) || s.hue[0] < 0 || s.hue[1] > 360 || s.hue[0] > s.hue[1] ||
-        ![s.minSaturation, s.minLightness, s.maxLightness].every(n => Number.isFinite(n) && n >= 0 && n <= 1) || s.minLightness > s.maxLightness ||
-        !Number.isInteger(s.erode) || s.erode < 0 || s.erode > Math.max(image.width, image.height) || !Number.isInteger(s.minRegionPx) || s.minRegionPx < 1) return invalid('Invalid colour window, erosion, component size or simplification.');
-    const mask = extractWaterMask(image, s);
-    // Directed pixel edges keep water on their right. At a diagonal junction,
-    // take the rightmost turn, keeping separate boundary loops separate.
+export function traceMaskRings(width: number, height: number, on: (x: number, y: number) => boolean): Point[][] {
     interface Edge { a: Point; b: Point; dir: number; used: boolean }
     const edges: Edge[] = [], outgoing = new Map<string, Edge[]>();
     const add = (a: Point, b: Point, dir: number) => {
@@ -82,8 +76,8 @@ export function proposeWater(slug: string, image: PixelBuffer, options: WaterPro
         const list = outgoing.get(key(a)) ?? [];
         list.push(edge); outgoing.set(key(a), list);
     };
-    const wet = (x: number, y: number) => x >= 0 && y >= 0 && x < image.width && y < image.height && mask.data[y * image.width + x];
-    for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) {
+    const wet = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && on(x, y);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
         if (!wet(x, y)) continue;
         if (!wet(x, y - 1)) add({ x, y }, { x: x + 1, y }, 0);
         if (!wet(x + 1, y)) add({ x: x + 1, y }, { x: x + 1, y: y + 1 }, 1);
@@ -105,10 +99,27 @@ export function proposeWater(slug: string, image: PixelBuffer, options: WaterPro
         }
         rings.push(simplify(ring, 0));
     }
-    const outlines = rings.filter(r => area(r) > 0), holes = rings.filter(r => area(r) < 0);
+    return rings;
+}
+
+/** Pure proposal tool: uses the existing threshold/erosion/4-connectivity rules.
+ * Invalid or oversized geometry is reported, never replaced with bounding boxes.
+ */
+export function proposeWater(slug: string, image: PixelBuffer, options: WaterProposalOptions): WaterProposalResult {
+    const painting = { width: image.width, height: image.height };
+    const empty = { version: 1 as const, slug, painting, water: [] };
+    const invalid = (issue: string): WaterProposalResult => ({ proposal: null, selectedPixels: 0, componentCount: 0, issues: [issue] });
+    if (!parseZoneAmbienceSpec(empty, slug, painting) || image.data.length !== image.width * image.height * 4) return invalid('Unreadable or invalid native pixels/dimensions.');
+    const s = options.mask, tolerance = options.simplifyPx ?? 0;
+    if (!Number.isFinite(tolerance) || tolerance < 0 || !s.hue.every(Number.isFinite) || s.hue[0] < 0 || s.hue[1] > 360 || s.hue[0] > s.hue[1] ||
+        ![s.minSaturation, s.minLightness, s.maxLightness].every(n => Number.isFinite(n) && n >= 0 && n <= 1) || s.minLightness > s.maxLightness ||
+        !Number.isInteger(s.erode) || s.erode < 0 || s.erode > Math.max(image.width, image.height) || !Number.isInteger(s.minRegionPx) || s.minRegionPx < 1) return invalid('Invalid colour window, erosion, component size or simplification.');
+    const mask = extractWaterMask(image, s);
+    const rings = traceMaskRings(image.width, image.height, (x, y) => mask.data[y * image.width + x] !== 0);
+    const outlines = rings.filter(r => ringArea(r) > 0), holes = rings.filter(r => ringArea(r) < 0);
     const water: ZoneWaterRegion[] = [], issues: string[] = [];
     outlines.forEach((outline, i) => {
-        const owned = holes.filter(h => inside(h[0], outline) && !outlines.some(other => other !== outline && inside(h[0], other) && Math.abs(area(other)) < Math.abs(area(outline))));
+        const owned = holes.filter(h => inside(h[0], outline) && !outlines.some(other => other !== outline && inside(h[0], other) && Math.abs(ringArea(other)) < Math.abs(ringArea(outline))));
         const original: ZoneWaterRegion = { id: `water-${i + 1}`, kind: 'still', outline, ...(owned.length ? { holes: owned } : {}) };
         const simplified: ZoneWaterRegion = { ...original, outline: simplify(outline, tolerance), ...(owned.length ? { holes: owned.map(h => simplify(h, tolerance)) } : {}) };
         // Fall back to the exact boundary if simplification changes valid topology.

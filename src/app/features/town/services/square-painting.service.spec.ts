@@ -137,7 +137,7 @@ describe('its files and its contract', () => {
         vi.stubGlobal('fetch', fetchMock);
         const service = make();
         const [a, b] = await Promise.all([service.v5Contract(), service.v5Contract()]);
-        expect(a?.objects.map(object => object.id)).toEqual(['storage-body', 'storage-counter', 'stall-back', 'stall-counter', 'house-teal']);
+        expect(a?.objects.map(object => object.id)).toEqual(['storage-body', 'storage-counter', 'house-teal']);
         expect(b).toBe(a);
         // The contract once, and its atlas index beside it in the same breath.
         expect(asked(fetchMock)).toEqual([CONTRACT_URL, ATLAS_URL]);

@@ -18,7 +18,9 @@ describe('a whole contract', () => {
         expect(contract!.exits.gate).toEqual({ x: 908, y: 276, w: 36, h: 56 });
         expect(contract!.colliders).toHaveLength(3);
         expect(contract!.sleeper).toEqual({ species: '0143', x: 428, y: 470, facing: 'down' });
-        expect(Object.keys(contract!.stations).sort()).toEqual([...SQUARE_V4_STATION_KEYS].sort());
+        // Every station key, and Sudowoodo's point the export still carries: no longer
+        // a square station (his stall moved to the base), so read but never required.
+        expect(Object.keys(contract!.stations).sort()).toEqual([...SQUARE_V4_STATION_KEYS, 'wareshop'].sort());
     });
 
     it('the export\'s water palette is a note on frames it already baked: not played, not a problem', () => {
