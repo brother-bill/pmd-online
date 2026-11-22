@@ -43,7 +43,11 @@ import type { ColliderSpec, DistrictObject, MapPoint } from '../../../core/scene
  * boxes in (`terrain-station-reach.spec.ts`, `friend-plot-reach.spec.ts`).
  */
 
-/** The yard grid's top-left in world px, given the door and the tier. */
+/**
+ * The yard grid's top-left in world px, given the door and the tier: each
+ * axis centred on the door on its own, so a 13×9 yard (`yardShape`) and a
+ * square one share the doorway. The signature is the 3D view's too.
+ */
 export function yardOrigin(door: MapPoint, tier: number, size = exteriorSize(tier)): MapPoint {
     const centre = yardDoorCell(size);
     // The door point is the CENTRE of the middle cell, so the grid's top-left
@@ -126,7 +130,7 @@ function hitsColliders(
 }
 
 export interface YardGroundOptions {
-    /** Yard grid size in cells (square, odd-sided — `exteriorSize`). */
+    /** Yard grid size in cells: odd sides, square or not (`yardShape`: a bought 13×9 strip is the rectangle case). */
     size: { w: number; h: number };
     origin: MapPoint;
     door: MapPoint;

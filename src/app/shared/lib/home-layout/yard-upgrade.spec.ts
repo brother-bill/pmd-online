@@ -1,6 +1,6 @@
 import { PutHomeRequestSchema } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
-import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef } from '../../config/furniture-registry';
 import { HOME_TIER_COUNT } from '../../config/home.config';
 import { YARD_PLOTS, yardPlotExteriorSlots } from '../../config/home/yard-plots.config';
 import { growHomeRooms } from './home-growth';
@@ -10,8 +10,11 @@ import {
     exteriorSlotCap,
     nextYardPlot,
     ownedYardPlot,
+    roomSlotCap,
     roomsForTier,
+    savedSize,
     slotCap,
+    validatePlacement,
     yardDoorCell,
     yardShape,
 } from './placement';
@@ -41,14 +44,14 @@ describe('yardShape (#4606)', () => {
         expect(yardShape(1, { w: 9, h: 9 })).toEqual({ w: 9, h: 9 });
         expect(yardShape(1, { w: 13, h: 9 })).toEqual({ w: 13, h: 9 });
         // A pre-radius 8×4 yard keeps its width and gains the tier's depth.
-        expect(yardShape(1, { w: 8, h: 4 })).toEqual({ w: 8, h: 5 });
+        expect(yardShape(1, { w: 8, h: 4 })).toEqual({ w: 8, h: 7 });
         expect(yardShape(4, { w: 15, h: 9 })).toEqual({ w: 15, h: 13 });
     });
 
     it('ignores a side that is not a whole positive number', () => {
-        expect(yardShape(1, { w: Number.NaN, h: 9 })).toEqual({ w: 5, h: 9 });
-        expect(yardShape(1, { w: -9, h: 0 })).toEqual({ w: 5, h: 5 });
-        expect(yardShape(1, { w: 9.5, h: 9 })).toEqual({ w: 5, h: 9 });
+        expect(yardShape(1, { w: Number.NaN, h: 9 })).toEqual({ w: 7, h: 9 });
+        expect(yardShape(1, { w: -9, h: 0 })).toEqual({ w: 7, h: 7 });
+        expect(yardShape(1, { w: 9.5, h: 9 })).toEqual({ w: 7, h: 9 });
     });
 
     it('leaves exteriorSize meaning the tier\'s size alone', () => {
@@ -83,7 +86,7 @@ describe('ownedYardPlot and nextYardPlot (#4606)', () => {
     });
 
     it('counts a tier default that is already as big as a size as owning it', () => {
-        // Today's tier 4 yard is 13×13 (the 2D ticket changes the default).
+        // Tier 4's yard is 13×13: the 7×7 default (#4606) changed tiers 0-2 only.
         expect(exteriorSize(4)).toEqual({ w: 13, h: 13 });
         expect(ownedYardPlot(4)?.id).toBe('wide');
         expect(nextYardPlot(4)).toBeUndefined();
@@ -126,9 +129,32 @@ describe('exteriorSlotCap and slotCap (#4606)', () => {
         }
         expect(exteriorSlotCap(1, { w: 9, h: 9 })).toBe(8);
         expect(exteriorSlotCap(1, { w: 15, h: 15 })).toBe(20);
-        // Today's tier 4 default (13×13) already holds `wide`, so a bought
-        // `ring` reads as the larger size it sits inside.
+        // Tier 4's default (13×13) already holds `wide`, so a bought `ring`
+        // reads as the larger size it sits inside.
         expect(exteriorSlotCap(4, { w: 9, h: 9 })).toBe(yardPlotExteriorSlots('wide'));
+    });
+
+    it('gives a default yard the tier\'s cap at tiers 0-3, and tier 4 its 13×13 `wide` cap (#4606)', () => {
+        expect([0, 1, 2, 3, 4].map(tier => exteriorSlotCap(tier, exteriorSize(tier)))).toEqual([4, 4, 8, 8, 16]);
+    });
+
+    it('is what roomSlotCap answers for the yard, and the tier\'s indoors', () => {
+        for (const tier of tiers) {
+            for (const yard of [exteriorSize(tier), ...YARD_PLOTS]) {
+                expect(roomSlotCap(tier, { id: EXTERIOR_ID, w: yard.w, h: yard.h })).toBe(exteriorSlotCap(tier, yard));
+                expect(roomSlotCap(tier, { id: 'main', w: yard.w, h: yard.h })).toBe(slotCap(tier, false));
+            }
+        }
+    });
+
+    it('is the cap validatePlacement applies when its context names none', () => {
+        const flower = getFurnitureDef('flowers_town_3')!;
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [] };
+        const piece = { instanceId: 'f', furnitureId: flower.id, x: 0, y: 0, rot: 0 as const, layer: flower.layer };
+        // Tier 1 grants 4, a 9×9 `ring` yard 8.
+        expect(validatePlacement({ room: yard, tier: 1, placedInBucket: 7 }, piece)).toEqual({ ok: true });
+        expect(validatePlacement({ room: yard, tier: 1, placedInBucket: 8 }, piece)).toEqual({ ok: false, reason: 'slots-full' });
+        expect(validatePlacement({ room: yard, tier: 1, placedInBucket: 4, cap: 4 }, piece)).toEqual({ ok: false, reason: 'slots-full' });
     });
 
     it('rises with each size at the same tier', () => {
@@ -300,5 +326,17 @@ describe('the fullest home at the largest yard (#4606)', () => {
             const parsed = PutHomeRequestSchema.safeParse(home);
             expect(parsed.error?.issues ?? []).toEqual([]);
         }
+    });
+});
+
+describe('savedSize (#4606)', () => {
+    it('reads a saved room\'s sides off its raw record for yardShape', () => {
+        expect(savedSize(undefined)).toBeNull();
+        expect(savedSize(null)).toBeNull();
+        expect(savedSize({ id: 'yard', w: 13, h: 9 })).toEqual({ w: 13, h: 9 });
+        expect(yardShape(1, savedSize({ id: 'yard', w: 13, h: 9 }))).toEqual({ w: 13, h: 9 });
+        // A side that is not a number is ignored, not trusted.
+        expect(yardShape(1, savedSize({ id: 'yard', w: '13', h: 9 }))).toEqual({ w: 7, h: 9 });
+        expect(yardShape(1, savedSize({ id: 'yard' }))).toEqual(exteriorSize(1));
     });
 });

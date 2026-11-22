@@ -257,11 +257,11 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         // (that it DREW is polled above, with the rest of the staging).
         expect(base.house).toBe('house');
 
-        // The yard is the ground AROUND the door: radius 2 at tier 1, so a
-        // 5×5 grid whose middle cell is the door's.
-        expect([base.yard.w, base.yard.h]).toEqual([5, 5]);
-        expect(base.yard.origin.x + 2 * 16 + 8).toBe(base.door!.x);
-        expect(base.yard.origin.y + 2 * 16 + 8).toBe(base.door!.y);
+        // The yard is the ground AROUND the door: radius 3 at tier 1 (#4606),
+        // so a 7×7 grid whose middle cell is the door's.
+        expect([base.yard.w, base.yard.h]).toEqual([7, 7]);
+        expect(base.yard.origin.x + 3 * 16 + 8).toBe(base.door!.x);
+        expect(base.yard.origin.y + 3 * 16 + 8).toBe(base.door!.y);
 
         // ─── walk to the door ───
         // One axis at a time — a diagonal into a tree band wedges, and every
@@ -306,9 +306,10 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
             await api.homeEditor.open();
             api.homeEditor.room(1);
             api.homeEditor.select('flowerbed');
-            // The bottom-left of a 5×5 yard: clear of the house, which stands
-            // in the middle of its own garden.
-            api.homeEditor.cursor(0, 4);
+            // The ground a 5×5 yard's bottom-left cell was, (1,5) on the 7×7
+            // one (#4606): clear of the house, which stands in the middle of
+            // its own garden.
+            api.homeEditor.cursor(1, 5);
             const ok = await api.homeEditor.place();
             const state = api.homeEditor.state();
             api.homeEditor.close();

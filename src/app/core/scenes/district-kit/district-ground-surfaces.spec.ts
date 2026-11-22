@@ -7,7 +7,7 @@ import { GROUND_TIMBER, groundSurfaceTiles, groundSupportTiles, subtractGroundRe
 import { readGroundSurfaces } from './district-map';
 import { HOUSES } from '../../../shared/config/home/house-registry';
 import { blockedYardCells, yardOrigin } from '../../../features/home/scenes/base-ground';
-import { EXTERIOR_ID, exteriorSize, slotCap, validatePlacement, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, exteriorSize, exteriorSlotCap, slotCap, validatePlacement, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 const object = (x = 152, y = 184, width = 128, height = 144): TiledObjectLike => ({
     x, y, width, height, properties: [
@@ -117,13 +117,16 @@ describe('reference support placement across every house and tier', () => {
     const raw: ColliderSpec[] = [{ kind: 'rect', x: 0, y: 0, w: 480, h: 336 }];
     const colliders = supportedGroundColliders(raw, surfaces, [0]);
     for (const house of [...HOUSES, { ...HOUSES[1], id: 'future-house', footprint: { w: 7, h: 4 } }]) {
-        it(`${house.id} retains real placements with tier allowances 4/4/8/8/12`, () => {
+        // The tier's own table stays 4/4/8/8/12; tier 4's 13×13 default yard
+        // holds the `wide` row, whose cap is 16 (`exteriorSlotCap`, #4606).
+        it(`${house.id} retains real placements with yard allowances 4/4/8/8/16`, () => {
             for (let tier = 0; tier < 5; tier++) {
                 const size = exteriorSize(tier), origin = yardOrigin(door, tier);
                 const room: RoomLayout = { id: EXTERIOR_ID, ...size, placed: [] };
                 const blocked = blockedYardCells({ size, origin, door, house: { ...house, id: 'house' }, colliders, mapWidthPx: 480, mapHeightPx: 336 });
-                const cap = [4, 4, 8, 8, 12][tier];
-                expect(slotCap(tier, true)).toBe(cap);
+                const cap = [4, 4, 8, 8, 16][tier];
+                expect(slotCap(tier, true)).toBe([4, 4, 8, 8, 12][tier]);
+                expect(exteriorSlotCap(tier, size)).toBe(cap);
                 let placed = 0;
                 for (let y = 0; y < size.h && placed < cap; y++) for (let x = 0; x < size.w && placed < cap; x++) {
                     const candidate: PlacedItem = { instanceId: `native-${x}-${y}`, furnitureId: 'flowers_town_3', x, y, rot: 0, layer: 'floor' };
