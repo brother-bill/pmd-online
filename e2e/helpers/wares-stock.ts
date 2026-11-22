@@ -14,7 +14,7 @@ import { waresStockFixture } from '../../src/testing/wares-stock.fixture';
  * Sudowoodo Wares' two api-time routes, answered in the page (#4598).
  *
  * The counter's stock is the server's (`WaresStockService`): with no answer
- * the whole counter is closed, Ground shelf and Sell included. The e2e build
+ * every shelf is closed, Ground included, and only Sell trades. The e2e build
  * has no api-time behind `/api` (`scripts/e2e-serve.mjs` answers a GET it
  * does not serve with the app's own index.html, which the contract's schema
  * refuses), so a spec that shops at Sudowoodo routes the two calls here:

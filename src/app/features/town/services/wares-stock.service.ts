@@ -85,6 +85,19 @@ export class WaresStockService {
     }
 
     /**
+     * `load()`, asked of api-time again: the closed counter's Try again.
+     * A failed read is remembered by `PmdReadService` for a while (so a
+     * reopen does not hammer a server that is down), which would hand the
+     * press the same closed answer with no request sent; this drops that
+     * entry first. A shared 429 backoff still holds: a throttled player is
+     * not let past it by pressing harder. Never rejects.
+     */
+    reload(): Promise<WaresStock> {
+        if (!this.pending) this.reads.invalidate([STOCK_PATH]);
+        return this.load();
+    }
+
+    /**
      * Whether a purchase is in today's stock at this list price and quantity
      * (`buyPrice` before any Haggler discount). Writes nothing on the server.
      * A request the contract refuses is never sent (`'unreachable'`). A 409
