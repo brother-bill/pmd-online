@@ -90,4 +90,8 @@ From `apps/pmd-online/`: `test:dir` on `trade-post-dialog` (89 tests), the
 sweep, isolation and icon-grid specs (149), lint, typecheck,
 `validate:story-keys`, `i18n:state -- --check`, the town AOT `ng test
 --include` with the 6 GiB heap (172 files, 2885 tests), and `pnpm run test`.
-No e2e changed. A fleet job cannot run Playwright.
+The first full run failed one check, `dialog-focus-indicator.spec.ts`: the
+toolbar toggles' 4px top padding was less than the ring's 5px. Their padding
+is `--ui-space-3` (6px) now, as the shop's actions use, and the rerun
+passed: 1590 files, 27317 tests (17 skipped). No e2e changed. A fleet job
+cannot run Playwright.
