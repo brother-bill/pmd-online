@@ -102,5 +102,23 @@ or re-read the parse).
 From `apps/pmd-online/`:
 - `pnpm run test:dir src/app/features/town/scenes/zone/zone-ambience-mountains-sky.spec.ts src/app/shared/lib/zone-ambience`: 6 files, 341 tests green.
 - **Mutation check.** The Stratos lamps were moved into the middle of the walkway, as two iron lanterns at (148,160) and (172,160). The reach test then failed for all three bodies. The file was put back.
-- `pnpm run lint`, `pnpm run typecheck`, `pnpm run test` and `pnpm run lint:spelling`: see the job's final report.
+- `pnpm run lint`: exit 0 (the 143 existing `no-fixed-type` warnings). `pnpm run lint:spelling`: clean.
+- `pnpm run typecheck`: exit 0.
+- **`pnpm run test` did not finish.** On this box the memory cap gave it one
+  worker. It had done about 200 of the 1,605 files after 15 minutes and was
+  stopped, because it would have outrun the job's time limit.
+- **Every spec instead ran as `pnpm run test:dir src`** (the JIT runner, one
+  worker): 1,604 files passed, 1 failed. 27,796 tests passed and 17 were
+  skipped.
+  - The failure is `zone-night.spec.ts`, "keeps lava lit at night". Its earcut
+    spy was never called.
+  - This is the ordering fragility `friend-area-zone-lamps.md` records: the spy
+    binds to whichever spec first loads `LightMapLayer`'s chunk in the shared
+    worker.
+  - The new spec loads no `LightMapLayer`; only comments in its imports
+    mention one. Adding a file does move which files share a recycled fork.
+  - `VITEST_MAX_WORKERS=1 pnpm run test:dir src/app/features/town/scenes/zone`
+    (the new spec included): 15 files, 194 tests, all green.
+  - The deploy's `ng test` gate is the one that rules. If it trips there,
+    `zone-night.spec.ts`'s spy should bind per test rather than per chunk.
 - No e2e: a fleet job cannot run Playwright, and nothing here is browser wiring.
