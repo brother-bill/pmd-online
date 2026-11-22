@@ -63,8 +63,8 @@ until the other lands.
 From `apps/pmd-online`: `generate:market-items`, then `validate:market-items`
 (exit 0, "712 rules, 636 vault-eligible, 405 Wares rows"), `lint`,
 `typecheck`, `test:dir src/app/shared/config/shops` (38 passed), eslint
-`--no-cache` over the changed files, and the full `pnpm run test` (result in
-the job summary). From `libs/pmd-contracts`: `build`, `typecheck`, `test`
+`--no-cache` over the changed files, and the full `pnpm run test` (1568 files,
+28,645 tests passed, 17 skipped, exit 0). From `libs/pmd-contracts`: `build`, `typecheck`, `test`
 (348 passed, 0 failed in the main run). `validate:market-items` first needs
 `pnpm exec turbo run build --filter=@singularity/contracts` from the root,
 because the freshness check sees the regenerated source as newer than the
