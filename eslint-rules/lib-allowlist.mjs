@@ -154,13 +154,6 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        // The Trade Post's `.row.selected`, in the counters' shared sheet
-        // since the dialog was split into a shell and five counters (Sell
-        // and Parcels both mark a chosen pick; the rule is written once).
-        'src/app/features/town/ui/dialog/trade-post-dialog/trade-post-counter.scss': {
-            count: 1,
-            reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
-        },
         'src/app/shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component.ts': {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',

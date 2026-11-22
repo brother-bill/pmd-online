@@ -752,6 +752,17 @@ than a toast.
   a reason (1.4.1, 3.3.1).
 - Price inputs carry the bounds hint as `aria-describedby`; an out-of-bounds
   value is announced and corrected, never silently clamped (3.3.3).
+  *Shipped 2026-11-22 on Your stall*: How many and the Asking price are
+  ngx-ui's `lib-game-stepper` (the price editable). The stepper owns its
+  field's `aria-describedby` for its correction line, a polite live region
+  that says what a typed price was changed to and why, so the bounds travel
+  in the spinbutton's `aria-valuemin`/`aria-valuemax` and its value text
+  ("750 Poké each, from 75 to 1500"), with the same hint visible under it.
+  The live fee and proceeds lines describe the List button. Your listings
+  and List something new are an item shelf each, one at a time behind two
+  `aria-pressed` toggles; a full stall keeps List present but disabled, with
+  what to do said above the toggles and in the pane, rather than hidden as
+  the limits table above first had it.
 - Confirm dialogs go through `DialogService.confirm()` and read the fee
   breakdown in one sentence for screen readers (2.4.6).
 - Keyboard, gamepad (`LibGamepadService` action registration, the hub-menu

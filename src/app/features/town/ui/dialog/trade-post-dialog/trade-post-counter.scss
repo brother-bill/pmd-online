@@ -131,10 +131,6 @@
     white-space: nowrap;
 }
 
-.row.selected {
-    border-color: var(--pmd-gold-bright, #ffd54f);
-}
-
 .detail,
 .hint {
     font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
