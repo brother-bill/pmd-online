@@ -24,8 +24,10 @@ import EN from '../../public/i18n/en.json';
  *     while the tab count went from three to fourteen) — and a row bought
  *     there is a real purchase;
  *  2. it draws no Refresh: the stock is api-time's one list (#4598);
- *  3. with no stock to be had (a 503), the counter is closed on every tab,
- *     Sell included, and says so in one line;
+ *  3. with no stock to be had (a 503), the shelves are ONE closed tab
+ *     whose panel says so once (Sudowoodo's portrait, the line, Try again,
+ *     no pager and no footer line), Sell still buys back, and Try again
+ *     once api-time answers brings every shelf back;
  *  4. under the title, the server's weekday set ("Monday Items") and when
  *     the stock changes, and on a seasonal day the season's line, none of
  *     them at a closed counter. Which key each weekday and season reads,
@@ -231,30 +233,56 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
         await expect(dialog).toHaveCount(0);
     });
 
-    test('is closed on every tab, Sell included, when the stock cannot be had', async ({ game }) => {
+    test('is one closed panel with Try again when the stock cannot be had, and Sell still works', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
         await routeWaresStock(page);
         const reopen = await closeWaresStock(page);
+        let reopened = false;
         try {
             const dialog = await openWares(page);
-            const closed = EN.story.shop.wares.closed;
-            await expect(dialog.locator('.notice')).toHaveText(closed);
+            const closed = EN.story.shop.wares.closed_state;
+            const panel = dialog.locator('.closed-state');
+            // The line ONCE, in the body: never again in the footer.
+            await expect(panel.locator('.closed-message')).toHaveText(closed.message);
+            await expect(dialog.getByText(closed.message)).toHaveCount(1);
+            await expect(dialog.locator('.notice')).toHaveCount(0);
             // No stock, so no day to describe: none of the three lines.
             await expect(dialog.locator('.wares-day p')).toHaveCount(0);
+            // The shelves are one tab, beside Sell; no grid, so no pager.
             const tabs = dialog.locator('.tab');
-            await expect(tabs).toHaveText([...SHELVES, 'Sell']);
-            // A shelf api-time stocks, one built from the save, and Sell.
-            for (const shelf of ['Seating', 'Ground', 'Sell']) {
-                await tabs.nth([...SHELVES, 'Sell'].indexOf(shelf)).click();
-                await expect(dialog.locator('.cell.empty'), shelf).toHaveText(closed);
-                await expect(dialog.locator('.grid [role="gridcell"] button.icon'), shelf).toHaveCount(0);
-            }
+            await expect(tabs).toHaveText([closed.tab, 'Sell']);
+            await expect(dialog.locator('.grid')).toHaveCount(0);
+            await expect(dialog.locator('app-pmd-cursor-rail')).toHaveCount(0);
             await expect(dialog.locator('.refresh')).toHaveCount(0);
+
+            // Try again takes focus and draws the ring; pressed while
+            // api-time is still down, the panel stays.
+            const retry = panel.getByRole('button', { name: closed.retry });
+            await retry.focus();
+            await expect(retry).toBeFocused();
+            await retry.press('Enter');
+            await expect(panel.locator('.closed-message')).toHaveText(closed.message);
+            await expect(tabs).toHaveText([closed.tab, 'Sell']);
+
+            // Sell needs no stock list, so it still buys back.
+            await tabs.nth(1).click();
+            await expect(dialog.locator('ul.grid')).toHaveAttribute('aria-label', 'Items you can sell');
+            await expect(panel).toHaveCount(0);
+
+            // api-time back: Try again brings every shelf back.
+            await tabs.nth(0).click();
+            await reopen();
+            reopened = true;
+            await panel.getByRole('button', { name: closed.retry }).click();
+            await expect(tabs).toHaveText([...SHELVES, 'Sell']);
+            await expect(dialog.locator('.tab[aria-selected="true"]')).toBeFocused();
+            await expect(dialog.locator('.closed-state')).toHaveCount(0);
+            await expect(dialog.locator('.wares-day .weekday')).toHaveText(todaysWeekday());
             await closeDialog(dialog);
             await expect(dialog).toHaveCount(0);
         } finally {
-            await reopen();
+            if (!reopened) await reopen();
         }
     });
 

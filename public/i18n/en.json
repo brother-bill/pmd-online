@@ -7325,6 +7325,12 @@
             },
             "wares": {
                 "closed": "Sudowoodo’s stall is closed: the stock list can’t be reached. Try again later.",
+                "closed_state": {
+                    "tab": "Shelves",
+                    "message": "Sudowoodo’s stall is closed: the stock list can’t be reached right now. Selling still works.",
+                    "retry": "Try again",
+                    "retrying": "Sudowoodo is asking after the stock list…"
+                },
                 "changed": "Sudowoodo: “Today’s stock just changed! Have another look before you buy.”",
                 "refused": "Sudowoodo: “I can’t sell you that one ({{code}}). Have another look at the shelf.”",
                 "weekday": {
