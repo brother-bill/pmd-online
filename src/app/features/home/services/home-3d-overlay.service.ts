@@ -65,6 +65,12 @@ export interface Home3dYardFacts {
  */
 export interface Home3dSceneFacts {
     readonly style: HomeStyleId;
+    /**
+     * The house has a back room (owner playtest 2026-11-21), so its main
+     * room draws the door to it in the back wall (`backRoomDoor`). Read at
+     * the view's open; the door itself follows whichever room is drawn.
+     */
+    readonly backRoom?: boolean;
     /** Null while visiting (the yard pane is never shown) or without a yard. */
     readonly yard?: Home3dYardFacts | null;
     readonly residents: readonly Home3dResident[];

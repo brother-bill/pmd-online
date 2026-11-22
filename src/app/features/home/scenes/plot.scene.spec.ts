@@ -365,7 +365,7 @@ describe('the outdoor plot and the camp 3D view', () => {
          * a ground that walks straight to wherever it is asked (`route`), and
          * a leader seated `ago` ms back (null: standing), past the grace window by default.
          */
-        function tapFixture(opts: { seatedAgo?: number | null; visitor?: boolean; houseOpen?: boolean; roomScene?: boolean; uiCaptured?: boolean } = {}) {
+        function tapFixture(opts: { seatedAgo?: number | null; visitor?: boolean; houseOpen?: boolean; roomScene?: boolean; uiCaptured?: boolean; rooms?: readonly { id: string; w: number; h: number; placed: unknown[] }[]; shown?: { id: string; w: number; h: number; placed: unknown[] } } = {}) {
             const f = campFixture({ roomScene: opts.roomScene });
             const ago = opts.seatedAgo === undefined ? null : opts.seatedAgo;
             const sprite = { x: 100, y: 100 };
@@ -383,10 +383,10 @@ describe('the outdoor plot and the camp 3D view', () => {
                 player,
                 standUp,
                 sitting: ago === null ? undefined : { x: 0, y: 0, depth: 0, shadowDepth: 0, visible: true, at: Date.now() - ago },
-                visits: { readOnly: () => opts.visitor ?? false, operation: () => 0 },
+                visits: { readOnly: () => opts.visitor ?? false, operation: () => 0, snapshot: () => null },
                 interiorOpen: opts.houseOpen ?? false,
                 houseSet: opts.houseOpen ? {} : undefined,
-                viewRoom: () => room,
+                viewRoom: () => opts.shown ?? room,
                 lotView: () => null,
                 houseOrigin: { x: 0, y: 0 },
                 yardOrigin: YARD_ORIGIN,
@@ -394,7 +394,7 @@ describe('the outdoor plot and the camp 3D view', () => {
                 yardRoom: () => yard,
                 visitCursor: { x: 1, y: 1 },
                 isUiCaptured: () => opts.uiCaptured ?? false,
-                editor: { open: () => false },
+                editor: { open: () => false, rooms: () => opts.rooms ?? [room] },
                 stageGround: () => ({ route }),
                 clickTargetAt,
                 onClickWalkEnd,
@@ -525,6 +525,36 @@ describe('the outdoor plot and the camp 3D view', () => {
             expect(f.walk().destination).toEqual({ x: 3.5 * CELL, y: 5.5 * CELL });
             f.arriveAt({ x: 3.5 * CELL, y: 5.5 * CELL });
             expect(f.interact).toHaveBeenCalledOnce();
+        });
+
+        it('in the main room of a house with a back room, a tap on the back-wall door walks to its step and goes through it (owner playtest 2026-11-21)', () => {
+            const main = { id: 'main', w: 12, h: 8, placed: [] };
+            const back = { id: 'ext', w: 8, h: 6, placed: [] };
+            for (const cell of [{ x: 9, y: 0 }, { x: 9, y: 1 }]) {
+                const f = tapFixture({ houseOpen: true, roomScene: true, rooms: [main, back], shown: main });
+                const through = vi.fn(async () => undefined);
+                Object.assign(f.scene, { walkThroughInnerDoor: through, cursorCell: () => ({ x: 9, y: 1 }) });
+                roomSource(f).tap?.({ cell, point: { x: cell.x + 0.5, y: cell.y + 0.5 }, piece: null });
+                // To the step's middle, never into the wall.
+                expect(f.walk().destination).toEqual({ x: 9.5 * CELL, y: 1.5 * CELL });
+                expect(f.walk().targetKey).toBe('room-inner-door');
+                f.arriveAt({ x: 9.5 * CELL, y: 1.5 * CELL });
+                expect(through).toHaveBeenCalledOnce();
+                expect(f.interact).not.toHaveBeenCalled();
+            }
+        });
+
+        it('in the back room, a tap on its own door walks there and goes back through to the main room, never outside', () => {
+            const main = { id: 'main', w: 12, h: 8, placed: [] };
+            const back = { id: 'ext', w: 8, h: 6, placed: [] };
+            const f = tapFixture({ houseOpen: true, roomScene: true, rooms: [main, back], shown: back });
+            const through = vi.fn(async () => undefined);
+            Object.assign(f.scene, { walkThroughInnerDoor: through, cursorCell: () => ({ x: 3, y: 5 }) });
+            roomSource(f).tap?.({ cell: { x: 3, y: 5 }, point: { x: 3.5, y: 5.5 }, piece: null });
+            expect(f.walk().targetKey).toBe('room-inner-door');
+            f.arriveAt({ x: 3.5 * CELL, y: 5.5 * CELL });
+            expect(through).toHaveBeenCalledOnce();
+            expect(f.interact).not.toHaveBeenCalled();
         });
 
         it("in a room, a tap on a piece walks up to it and uses it, an owner's or a visitor's (a visitor may sit)", () => {
