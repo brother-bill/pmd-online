@@ -74,8 +74,8 @@ test('the first pass raises the edge band into a bank, leaves props at ground le
     assert.ok(Math.abs(at(45, 7) - at(45, 8)) <= 2, `edge ${at(45, 7)} vs ${at(45, 8)}`);
     // The prop at (8..32, 344..368) is not a hill: the ground under it is the ground with no prop there.
     const bare = camp();
-    const obstacles = bare.layers.find(layer => layer.name === 'obstacles') as { objects: { id: number }[] };
-    obstacles.objects = obstacles.objects.filter(object => object.id !== 2);
+    const obstacles = bare.layers.find(layer => layer.name === 'obstacles')!;
+    obstacles.objects = obstacles.objects!.filter(object => object.x !== 8);
     const unpropped = authorCampHeightmap(bare).image;
     for (const [i, j] of [[2, 44], [3, 45], [1, 43]]) {
         assert.equal(at(i, j), unpropped.data[j * unpropped.w + i], `prop texel (${i},${j})`);

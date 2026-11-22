@@ -69,9 +69,9 @@ describe('ownedYardPlot and nextYardPlot (#4606)', () => {
         expect(ownedYardPlot(1, { w: 13, h: 9 })?.id).toBe('farm-strip');
         expect(nextYardPlot(1, { w: 13, h: 9 })?.id).toBe('wide');
         expect(ownedYardPlot(1, { w: 13, h: 13 })?.id).toBe('wide');
-        // `full` is not on sale yet, so a `wide` yard has nothing next.
-        expect(nextYardPlot(1, { w: 13, h: 13 })).toBeUndefined();
-        // …but a yard that already holds it owns it.
+        // `full` is on sale since the 3D camp draws it (#4606), so a `wide` yard is offered it…
+        expect(nextYardPlot(1, { w: 13, h: 13 })?.id).toBe('full');
+        // …and a yard that holds it owns it, with nothing past it.
         expect(ownedYardPlot(1, { w: 15, h: 15 })?.id).toBe('full');
         expect(nextYardPlot(1, { w: 15, h: 15 })).toBeUndefined();
     });
@@ -86,7 +86,7 @@ describe('ownedYardPlot and nextYardPlot (#4606)', () => {
         // Today's tier 4 yard is 13×13 (the 2D ticket changes the default).
         expect(exteriorSize(4)).toEqual({ w: 13, h: 13 });
         expect(ownedYardPlot(4)?.id).toBe('wide');
-        expect(nextYardPlot(4)).toBeUndefined();
+        expect(nextYardPlot(4)?.id).toBe('full');
     });
 
     it('owns each size once grown to it, and is offered the next size on sale', () => {
