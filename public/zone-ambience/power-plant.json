@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "slug": "power-plant",
+  "painting": { "width": 480, "height": 312 },
+  "water": [],
+  "lights": [
+    { "id": "turbine-ring", "x": 240, "y": 112, "radius": 52, "color": "#c84860", "strength": 0.6, "flicker": "pulse" },
+    { "id": "gauge-left", "x": 337, "y": 88, "radius": 20, "color": "#f0b858", "strength": 0.6, "flicker": "steady" },
+    { "id": "gauge-right", "x": 350, "y": 88, "radius": 20, "color": "#f0b858", "strength": 0.6, "flicker": "steady" },
+    { "id": "cable-spark", "x": 316, "y": 220, "radius": 18, "color": "#d03010", "strength": 0.7, "flicker": "flame" }
+  ],
+  "lamps": [
+    { "id": "floor-north-west", "sheet": "Crafted_Iron_Lantern.None", "x": 132, "y": 118, "lightOffset": { "x": 5, "y": -15 }, "radius": 52, "color": "#ffc860" },
+    { "id": "floor-west", "sheet": "Crafted_Iron_Lantern.None", "x": 130, "y": 236, "lightOffset": { "x": 5, "y": -15 }, "radius": 52, "color": "#ffc860" }
+  ],
+  "mood": "underground"
+}

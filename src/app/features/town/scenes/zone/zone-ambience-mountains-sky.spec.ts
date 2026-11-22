@@ -31,8 +31,9 @@ import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest
 import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { parseZoneAmbienceSpec, type ZoneAmbienceLamp, type ZoneAmbienceSpec, type ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodAmbientAt, zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
-import { objectSheetFor } from '../district/district-props';
-import { ZoneLamps, colliderCovers, zoneLampFootprint, zoneLampLights, type ZoneLampsHost } from './zone-lamps';
+import { objectSheetFor } from '../district/object-sheet';
+import { ZoneLamps, zoneLampLights, type ZoneLampsHost } from './zone-lamps';
+import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
 
 // `ZoneLamps` draws through the plain mock, as `zone-lamps.spec.ts` does (and
 // for its reason: no `LightMapLayer` here; the map is read through
