@@ -76,7 +76,7 @@ function sheetOf(frame: FrameSize): PmdSpriteSheet {
 function leaderFeet(room: { w: number; h: number }, x: number, y: number): { x: number; z: number } {
     const frame: Home3dRoomFrame = {
         roomId: 'main',
-        leader: { species: 'Pikachu', x, y, dir: 'up', moving: false, running: false, sitting: false },
+        leader: { species: 'Pikachu', variant: {}, x, y, dir: 'up', moving: false, running: false, sitting: false },
         ghosts: [],
         residents: [],
         prompt: null,
