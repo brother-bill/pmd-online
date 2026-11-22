@@ -96,7 +96,8 @@ manifest. These are the pieces that would replace a stand-in:
 - `pnpm run test`, first run: 1,605 files, 27,809 passed, 2 failed. One was
   `zone-night`'s earcut spy (fixed above). The other was `camp-layout.spec.ts`'s
   beau-plains case, a 5 s timeout on a test that took 43 s on the loaded box.
-  It reads no sidecar. Second run: see the job's final report.
+  It reads no sidecar. Second run, after the module split: exit 0, 1,605
+  files, 27,811 passed, 17 skipped.
 - No e2e: a fleet job cannot run Playwright, and the night these files feed is
   covered by `zone-night.spec.ts`, `zone-lamps.spec.ts` and
   `zone-scene-night.spec.ts`.
