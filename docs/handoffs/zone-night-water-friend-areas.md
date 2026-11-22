@@ -123,6 +123,17 @@ merged. Three files conflicted:
 - `docs/design/61-zone-ambience.md`: both sides only added sections. Main's
   come first, then this one.
 
+## Repair after the publish check (job #6720)
+
+The runner refused to publish because `pnpm run typecheck` exited 2 on the
+branch. Main's cave, ruin and glacier PR (25af6a9fe) had moved
+`colliderCovers` and `zoneLampFootprint` out of `zone-lamps.ts` into
+`zone-lamp-footprint.ts`. `zone-lamps.ts` still imports them, but no longer
+exports them, and `zone-night-real-zones.spec.ts` imported them from there.
+After a rebase on that main, the spec now imports them from
+`zone-lamp-footprint.ts`, as the sibling family specs do. Nothing else
+changed.
+
 ## Verification
 
 All on the rebased branch:
@@ -136,7 +147,7 @@ All on the rebased branch:
 - `pnpm run test:dir` over `features/town/scenes`, `shared/lib/zone-ambience`
   and `core/scenes/district-kit`: 144 files and 3092 tests passed, main's new
   family specs among them.
-- `pnpm run test` (full suite): exit 0, 1616 files passed, on one worker (the memory cap).
+- `pnpm run test` (full suite): exit 0, 1617 files passed after the repair rebase, on one worker (the memory cap).
 - No e2e: a fleet job cannot run Playwright. Everything here is a data and
   geometry fact the unit spec proves on the real painting and map.
 
