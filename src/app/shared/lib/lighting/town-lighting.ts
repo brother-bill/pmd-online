@@ -5,7 +5,7 @@ import { acquireDuskTexture, acquireGlowTexture, acquireShadowTexture, acquireWi
 import type { BakedTexture, ShadowTexture } from './lighting-textures';
 import type {
     AuthoredNight, BuildingShadow, CornerTints, LightingFrame, LightingProfile, LightingRegistration, LightingRenderer,
-    LightingSprite, LightingTarget, Point, TextureLease,
+    LightingSprite, LightingSurfaceDraw, LightingTarget, Point, TextureLease,
 } from './lighting.types';
 import { castShadowVector, sunShadowStrength } from './soft-shadow';
 
@@ -254,6 +254,14 @@ export class TownLighting implements LightingRenderer {
             },
             destroy,
         };
+    }
+    /** Every live surface's day draw and its night twin, in registration order (a probe's read). */
+    surfaceDraws(): LightingSurfaceDraw[] {
+        return [...this.targets].filter(state => state.target.kind === 'surface' && !state.dead)
+            .map(state => {
+                const night = state.dusk ?? state.night;
+                return night ? { day: state.target.sprite, night } : { day: state.target.sprite };
+            });
     }
     private use(state: TargetState, lease: TextureLease<BakedTexture>, accept: (resource: BakedTexture) => void): void {
         state.release.push(() => lease.release());

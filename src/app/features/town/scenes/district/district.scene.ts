@@ -17,7 +17,7 @@ import {
 } from '../../../../shared/lib/rendering/district-texture-budget';
 import { DistrictLighting, DistrictLightingVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
-import type { LightingFrame, LightingProfile, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
+import type { LightingFrame, LightingProfile, LightingSurfaceDraw, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { setPokemonBaseTint } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
@@ -738,6 +738,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected outdoorLightingReady(): Promise<void> {
         return this.districtLighting?.ready() ?? Promise.resolve();
     }
+    /**
+     * The lit surfaces as drawn now, each day draw with its night twin
+     * (`__pmdTestApi.timeOfDayLayer`, `shell/test-api/time-of-day-observation.ts`).
+     */
+    timeOfDayDraws(): LightingSurfaceDraw[] {
+        return this.districtLighting?.surfaceDraws() ?? [];
+    }
     /** The town's light right now, for a scene that only borrows its mood (a room). */
     protected outdoorLightingFrame(): LightingFrame {
         return lightingAtTime(this.lightingClock.now(), this.lightingClock.profile(this.descriptor.lighting ?? {}));
@@ -845,7 +852,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                     view => outdoorFitZoom(descriptor, view, map, renderScaleOf(game)));
             }
             if (this.letterboxesSmallMap()) {
-                mountLetterboxBackdrop(this, mounted.art.below, { width: this.map.widthPx, height: this.map.heightPx });
+                const backdrop = mountLetterboxBackdrop(this, mounted.art.below, { width: this.map.widthPx, height: this.map.heightPx });
+                // The margin is the painting continued, so it takes the
+                // painting's night (operator 2026-11-22: an unlit mirror read
+                // as a lighter or darker strip with a seam at the map's edge).
+                for (const mirror of backdrop.mirrors) lighting?.register({ sprite: mirror, kind: 'surface' });
             }
             lighting?.mount(mounted.art);
             if (this.descriptor.ambience) this.mountDistrictAmbience(this.descriptor.ambience);
