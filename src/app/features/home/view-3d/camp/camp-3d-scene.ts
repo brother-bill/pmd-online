@@ -41,7 +41,8 @@ import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
 import type { Home3dActorReach } from '../home/home-3d-actors';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
-import { Camp3dEditor, type Camp3dEditorDrawn, type Camp3dPlotRect } from './camp-3d-editor';
+import type { Camp3dEditor, Camp3dEditorDrawn, Camp3dPlotRect } from './camp-3d-editor';
+import type * as Camp3dEditorChunk from './camp-3d-editor';
 import { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import { CampGrass } from './camp-3d-grass';
@@ -367,6 +368,20 @@ export class Camp3dScene {
      * which therefore draws exactly as it did.
      */
     private editor: Camp3dEditor | null = null;
+    /**
+     * The editor layer's module, once it is here. It is a lazy chunk of its
+     * own (`camp-3d-chunk.spec.ts`): the walk's first paint does not need
+     * it, so the camp asks for it after its first drawn frame, or at the
+     * editor's first call if that comes sooner (the docked editor's door).
+     * A spec hands in its own, already loaded.
+     */
+    protected editorChunk: typeof Camp3dEditorChunk | null = null;
+    private editorLoading = false;
+    /**
+     * What the editor was asked for before its chunk landed: the last
+     * cursor and highlight, applied when it does. Null when nothing was.
+     */
+    private editorAsked: { cursor: Home3dCursorState | null; highlight: string | null } | null = null;
     /**
      * The hover outline (`home3dOutlineTarget`, the room's rule): the
      * editor's highlighted yard piece while its cursor is up, the walk-up
@@ -745,8 +760,12 @@ export class Camp3dScene {
      */
     setCursor(state: Home3dCursorState | null, holdFollow = false): void {
         this.followHeld = holdFollow;
-        if (this.disposed || (!state && !this.editor)) return;
+        if (this.disposed || (!state && !this.editor && !this.editorAsked)) return;
         const editor = this.editorLayer();
+        if (!editor) {
+            this.editorAsked = { cursor: state, highlight: this.editorAsked?.highlight ?? null };
+            return;
+        }
         const was = editor.active;
         editor.setCursor(state);
         if (!was && editor.active) {
@@ -761,8 +780,10 @@ export class Camp3dScene {
 
     /** The selection highlight: one yard piece, by instance id, or none (`Home3dRoom.setHighlight`'s rule). */
     setHighlight(instanceId: string | null): void {
-        if (this.disposed || (instanceId === null && !this.editor)) return;
-        this.editorLayer().setHighlight(instanceId);
+        if (this.disposed || (instanceId === null && !this.editor && !this.editorAsked)) return;
+        const editor = this.editorLayer();
+        if (editor) editor.setHighlight(instanceId);
+        else this.editorAsked = { cursor: this.editorAsked?.cursor ?? null, highlight: instanceId };
     }
 
     /**
@@ -772,7 +793,7 @@ export class Camp3dScene {
      * or on a camp with no yard.
      */
     pick(rect: Home3dViewRect, clientX: number, clientY: number, mode: PlacementMode = 'snap'): Cell | null {
-        return this.disposed ? null : this.editorLayer().pick(rect, clientX, clientY, mode);
+        return this.disposed ? null : this.editorLayer()?.pick(rect, clientX, clientY, mode) ?? null;
     }
 
     /**
@@ -815,17 +836,17 @@ export class Camp3dScene {
 
     /** Where Free placement aims a piece from a client point (`home3dFreePoint`'s offset). */
     pickFree(rect: Home3dViewRect, clientX: number, clientY: number): Cell | null {
-        return this.disposed ? null : this.editorLayer().pickFree(rect, clientX, clientY);
+        return this.disposed ? null : this.editorLayer()?.pickFree(rect, clientX, clientY) ?? null;
     }
 
     /** The standing yard piece under a client point, at its anchor cell; else `pick`'s cell, with no piece. */
     pickPiece(rect: Home3dViewRect, clientX: number, clientY: number, mode: PlacementMode = 'snap'): Home3dPick | null {
-        return this.disposed ? null : this.editorLayer().pickPiece(rect, clientX, clientY, mode);
+        return this.disposed ? null : this.editorLayer()?.pickPiece(rect, clientX, clientY, mode) ?? null;
     }
 
     /** Where a yard cell's centre is on screen, client px: for the e2e seam's real click. Null with no yard. */
     cellToClient(rect: Home3dViewRect, cell: Cell): { x: number; y: number } | null {
-        return this.disposed ? null : this.editorLayer().cellToClient(rect, cell);
+        return this.disposed ? null : this.editorLayer()?.cellToClient(rect, cell) ?? null;
     }
 
     /**
@@ -834,7 +855,7 @@ export class Camp3dScene {
      * camera as it drew last. Null behind the lens, or with no yard.
      */
     yardToCanvas(point: THREE.Vector3Like, width: number, height: number): { x: number; y: number } | null {
-        return this.disposed ? null : this.editorLayer().yardToCanvas(point, width, height);
+        return this.disposed ? null : this.editorLayer()?.yardToCanvas(point, width, height) ?? null;
     }
 
     /**
@@ -1167,9 +1188,15 @@ export class Camp3dScene {
         );
     }
 
-    /** The editor's layer, built on its first call. */
-    private editorLayer(): Camp3dEditor {
-        this.editor ??= new Camp3dEditor({
+    /** The editor's layer, built on its first call; null until its chunk is here (`ensureEditor`). */
+    private editorLayer(): Camp3dEditor | null {
+        if (this.editor) return this.editor;
+        const chunk = this.editorChunk;
+        if (!chunk) {
+            this.ensureEditor();
+            return null;
+        }
+        this.editor = new chunk.Camp3dEditor({
             scene: this.scene,
             camera: this.camera,
             field: this.field,
@@ -1180,6 +1207,35 @@ export class Camp3dScene {
             defs: this.options.defs,
         });
         return this.editor;
+    }
+
+    /** The editor layer's own lazy chunk; a spec hands in its own (`editorChunk`). */
+    protected loadEditor(): Promise<typeof Camp3dEditorChunk> {
+        return import('./camp-3d-editor');
+    }
+
+    /**
+     * Load the editor's chunk once, and apply what was asked of it meanwhile.
+     * Until it lands, or if it never does, the camp draws no cursor and
+     * every pick is null; the next ask tries again.
+     */
+    private ensureEditor(): void {
+        if (this.editorChunk || this.editorLoading || this.disposed) return;
+        this.editorLoading = true;
+        this.loadEditor().then(
+            chunk => {
+                this.editorLoading = false;
+                this.editorChunk = chunk;
+                const asked = this.editorAsked;
+                this.editorAsked = null;
+                if (this.disposed || !asked) return;
+                if (asked.cursor) this.setCursor(asked.cursor, this.followHeld);
+                if (asked.highlight !== null) this.setHighlight(asked.highlight);
+            },
+            () => {
+                this.editorLoading = false;
+            },
+        );
     }
 
     /** Fit the yard (`camp3dEditorDistance`) in the area the dock leaves, as the room's view fits on each new frame. */
@@ -1348,6 +1404,8 @@ export class Camp3dScene {
         if (this.post && this.postActive) this.post.render(dt);
         else this.renderer.render(this.scene, this.camera);
         this.frames += 1;
+        // The first paint is drawn: now the yard editor's chunk, so Decorate opens at once.
+        if (this.frames === 1) this.ensureEditor();
         if (this.benches.size > 0) {
             const heap = heapBytes();
             for (const sample of this.benches.values()) {
