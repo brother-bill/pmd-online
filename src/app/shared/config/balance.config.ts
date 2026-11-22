@@ -3647,6 +3647,26 @@ export const BALANCE = {
      */
     yardRadiusByTier: [2, 2, 3, 4, 6],
     /**
+     * Yard upgrades (#4606), keyed by `YARD_PLOTS` id
+     * (`shared/config/home/yard-plots.config.ts`).
+     *
+     * - `price`: Poké at the counter. They climb from just over Change of
+     *   Ground (`terrainRepickPrice`, 5000) to just under the last deed
+     *   (`homeLoanTier4`, 45000): more ground is a long-game sink, never the
+     *   thing a player saves up for instead of the next tier.
+     * - `exteriorSlots`: the outdoor pieces a yard of that size holds. They
+     *   rise with each size, and `exteriorSlotCap` never lets one fall below
+     *   the tier's own `homeExteriorSlotsByTier`.
+     *
+     * No key here ends in `ByTier`: these are per size, not per house tier.
+     */
+    yardPlots: {
+        ring: { price: 8000, exteriorSlots: 8 },
+        'farm-strip': { price: 14000, exteriorSlots: 12 },
+        wide: { price: 24000, exteriorSlots: 16 },
+        full: { price: 38000, exteriorSlots: 20 },
+    },
+    /**
      * The pilot camp's prop colliders (ticket #3303 step 3,
      * `plot-prop-colliders.ts`), on the terrains `PLOT_PROP_COLLIDER_TERRAINS`
      * lists. One simulation, so the 2D and 3D views bump into the same boxes.

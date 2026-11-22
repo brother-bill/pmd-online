@@ -155,10 +155,14 @@ export interface HomeSnapshot {
  */
 export const MAX_SNAPSHOT_ROOMS = 3;
 
-/** The largest interior cap any tier grants — the wire never allows more. */
+/**
+ * The largest cap any tier or bought yard size grants (#4606) — the wire
+ * never allows more.
+ */
 export const MAX_PLACED_PER_ROOM = Math.max(
     ...BALANCE.homeSlotsByTier,
     ...BALANCE.homeExteriorSlotsByTier,
+    ...Object.values(BALANCE.yardPlots).map(plot => plot.exteriorSlots),
 );
 
 export const MAX_SNAPSHOT_RESIDENTS = Math.max(...BALANCE.homeResidentsByTier);
