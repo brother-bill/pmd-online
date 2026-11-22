@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RANK_TIER_RP, stallSlotsForTier } from '@singularity/pmd-contracts';
-import type { VaultPokemon } from '@singularity/pmd-contracts';
+import type { VaultPokemon, VaultResponse } from '@singularity/pmd-contracts';
 import { MarketService } from '../../../services/market.service';
 import type { MarketRefusal } from '../../../services/market.service';
 import type { WithdrawalDelivery } from '../../../services/vault-withdrawal.service';
@@ -23,15 +23,24 @@ describe('TradePostStore', () => {
     let store: TradePostStore;
     const refusal = signal<MarketRefusal | null>(null);
     let rankPoints = 0;
+    const market = {
+        signedIn: true,
+        refusal,
+        vault: async (): Promise<{ data: VaultResponse; source: 'server' | 'local' }> => ({
+            data: emptyVault,
+            source: 'server',
+        }),
+    };
 
     beforeEach(() => {
         refusal.set(null);
         rankPoints = 0;
+        market.signedIn = true;
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
                 TradePostStore,
-                { provide: MarketService, useValue: { signedIn: true, refusal } },
+                { provide: MarketService, useValue: market },
                 { provide: SaveService, useValue: { getProfile: async () => ({ rankPoints }) } },
                 { provide: StoryStateService, useValue: { speciesName: (s: string) => s.toUpperCase() } },
                 { provide: TranslationService, useValue: transStub },
@@ -173,9 +182,67 @@ describe('TradePostStore', () => {
         expect(store.stallCap()).toBe(10);
     });
 
-    it('opens on the body scroll, the Market’s, with no summary line yet', () => {
+    it('opens on the body scroll, the Market’s, with no step header yet', () => {
         expect(store.scroll()).toBe('body');
-        expect(store.summary()).toBe('');
+        expect(store.summary()).toBeNull();
+    });
+
+    describe('the header’s Post wallet', () => {
+        /** A vault read the spec answers by hand. */
+        function heldVault() {
+            const reads: ((answer: { data: VaultResponse; source: 'server' | 'local' }) => void)[] = [];
+            market.vault = () => new Promise(done => reads.push(done));
+            return reads;
+        }
+
+        it('is unknown until a vault read is answered by the server', async () => {
+            expect(store.postWallet()).toBeNull();
+            market.vault = async () => ({ data: { ...emptyVault, wallet: 420, frozen: true }, source: 'server' });
+            await store.loadWallet();
+            expect(store.postWallet()).toBe(420);
+            expect(store.frozen()).toBe(true);
+        });
+
+        it('never states a balance an unreachable Post answered with', async () => {
+            market.vault = async () => ({ data: { ...emptyVault, wallet: 420 }, source: 'server' });
+            await store.loadWallet();
+            // Offline, the read falls back to an empty vault: 0 Poké that the
+            // player does not actually have.
+            market.vault = async () => ({ data: emptyVault, source: 'local' });
+            await store.loadWallet();
+            expect(store.postWallet()).toBe(420);
+        });
+
+        it('lets only the latest read land', async () => {
+            const reads = heldVault();
+            const older = store.loadWallet();
+            const newer = store.loadWallet();
+            reads[1]({ data: { ...emptyVault, wallet: 30 }, source: 'server' });
+            reads[0]({ data: { ...emptyVault, wallet: 999 }, source: 'server' });
+            await Promise.all([older, newer]);
+            expect(store.postWallet()).toBe(30);
+        });
+
+        it('reads nothing for a guest, who has no Post wallet', async () => {
+            market.signedIn = false;
+            const reads = heldVault();
+            await store.loadWallet();
+            expect(reads).toHaveLength(0);
+            expect(store.postWallet()).toBeNull();
+        });
+
+        it('is read again after every write, beside the counter’s own refresh', async () => {
+            const { loader, reads } = heldLoader();
+            const first = store.attach(loader);
+            reads[0].resolve();
+            await first;
+            market.vault = async () => ({ data: { ...emptyVault, wallet: 75 }, source: 'server' });
+            const wrote = store.afterWrite();
+            reads[1].resolve();
+            await wrote;
+            expect(reads[1].applied).toBe(true);
+            expect(store.postWallet()).toBe(75);
+        });
     });
 
     describe('refusal lines', () => {

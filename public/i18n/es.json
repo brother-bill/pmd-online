@@ -1568,8 +1568,10 @@
             },
             "reference": "Importaciones Kecleon pide {{price}}P.",
             "guest": {
-                "signin": "Inicia sesión desde el menú principal para comerciar en la Oficina.",
-                "hint": "Aquí solo se comercia con mercancía registrada: iniciar sesión es lo que permite a Pelipper registrar algo a tu nombre."
+                "hint": "Aquí solo se comercia con mercancía registrada: iniciar sesión es lo que permite a Pelipper registrar algo a tu nombre.",
+                "heading": "Este mostrador requiere una cuenta",
+                "body": "Tu cámara, tu puesto y tus paquetes se guardan en tu cuenta.",
+                "action": "Iniciar sesión"
             },
             "action": {
                 "buy": "Comprar",
@@ -1583,9 +1585,9 @@
             },
             "tabs": {
                 "market": "Mercado",
-                "stall": "Vender",
+                "stall": "Tu puesto",
                 "vault": "Cámara",
-                "imports": "Importaciones",
+                "imports": "Importaciones Kecleon",
                 "parcels": "Paquetes"
             },
             "column": {
@@ -1774,6 +1776,27 @@
                 "rate-limited": "La Oficina está recibiendo demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
                 "unknown": "La Oficina lo ha rechazado. No ha cambiado nada de manos.",
                 "unknownDev": "La Oficina lo ha rechazado ({{code}}). No ha cambiado nada de manos."
+            },
+            "wallet": {
+                "line": "Monedero de la Oficina: {{amount}} Pokés",
+                "apart": "ni encima ni en el banco",
+                "unknown": "Monedero de la Oficina: aún sin datos",
+                "guest": "Monedero de la Oficina: ninguno hasta que inicies sesión"
+            },
+            "how": {
+                "1": "Solo se comercia con lo que guarda la Oficina. Tu bolsa no.",
+                "2": "La mercancía llega de Importaciones Kecleon, el Mercado, los paquetes y los créditos del tablón, los rescates y las incursiones.",
+                "3": "Sacar es solo de ida: lo que sale de la Oficina no vuelve a entrar.",
+                "button": "Cómo funciona la Oficina",
+                "title": "Cómo funciona la Oficina",
+                "close": "Entendido"
+            },
+            "subtitle": {
+                "market": "Compra lo que otros equipos han puesto a la venta. Se paga con tu monedero de la Oficina.",
+                "stall": "Pon a la venta mercancía de tu cámara para otros equipos y retira lo que no se ha vendido.",
+                "vault": "Todo lo que la Oficina te guarda. Sácalo a tu bolsa o a tus Pokés.",
+                "imports": "Compra el género del día para tu cámara o vende a los hermanos objetos de tu cámara.",
+                "parcels": "Envía mercancía a otro equipo y responde a los paquetes que te lleguen."
             }
         },
         "dojo": {

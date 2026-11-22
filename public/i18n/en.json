@@ -3368,8 +3368,10 @@
             },
             "reference": "Kecleon Imports asks {{price}}P.",
             "guest": {
-                "signin": "Sign in from the main menu to trade at the Post.",
-                "hint": "Only registered goods trade here. Signing in is what lets Pelipper register anything to you."
+                "hint": "Only registered goods trade here. Signing in is what lets Pelipper register anything to you.",
+                "heading": "This counter needs an account",
+                "body": "Your vault, your stall and your parcels are kept under your account.",
+                "action": "Sign in"
             },
             "action": {
                 "buy": "Buy",
@@ -3383,9 +3385,9 @@
             },
             "tabs": {
                 "market": "Market",
-                "stall": "Sell",
+                "stall": "Your stall",
                 "vault": "Vault",
-                "imports": "Imports",
+                "imports": "Kecleon Imports",
                 "parcels": "Parcels"
             },
             "column": {
@@ -3574,6 +3576,27 @@
                 "rate-limited": "The Post is receiving too many requests. Wait a moment and try again.",
                 "unknown": "The Post refused that. Nothing changed hands.",
                 "unknownDev": "The Post refused that ({{code}}). Nothing changed hands."
+            },
+            "wallet": {
+                "line": "Post wallet: {{amount}} Poké",
+                "apart": "not carried, not banked",
+                "unknown": "Post wallet: not known yet",
+                "guest": "Post wallet: none until you sign in"
+            },
+            "how": {
+                "1": "Only goods the Post holds can trade. Your bag can't.",
+                "2": "Goods arrive from Kecleon Imports, the Market, parcels, and board, rescue and raid credit.",
+                "3": "Withdraw is one way: what leaves the Post never goes back in.",
+                "button": "How the Post works",
+                "title": "How the Post works",
+                "close": "Got it"
+            },
+            "subtitle": {
+                "market": "Buy what other teams have listed. It's paid from your Post wallet.",
+                "stall": "List goods from your vault for other teams, and take down what hasn't sold.",
+                "vault": "Everything the Post holds for you. Withdraw it to your bag or your Poké.",
+                "imports": "Buy today's stock into your vault, or sell vault items back to the brothers.",
+                "parcels": "Send goods to another team, and answer the parcels sent to you."
             }
         },
         "dojo": {

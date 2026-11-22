@@ -118,7 +118,8 @@ describe('Trade Post: the Vault counter', () => {
 
     describe('cursor windowing', () => {
         async function openTab(label: string) {
-            const fixture = await render(marketStub());
+            // A signed-in player: a guest gets the sign-in state on this tab.
+            const fixture = await render(marketStub({ signedIn: true }));
             const element = fixture.nativeElement as HTMLElement;
             [...element.querySelectorAll<HTMLButtonElement>('.tab')]
                 .find(tab => tab.textContent!.trim() === enText(label))!

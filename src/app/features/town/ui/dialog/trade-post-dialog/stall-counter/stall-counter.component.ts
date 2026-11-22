@@ -327,7 +327,7 @@ export class StallCounterComponent {
                 : this.store.failLine('story.market.list.fail'),
         );
         this.listRowKey.set(null);
-        await this.store.reload(true);
+        await this.store.afterWrite();
     }
 
     protected async cancelListing(listing: Listing): Promise<void> {
@@ -349,6 +349,6 @@ export class StallCounterComponent {
                 ? this.t('story.market.cancel.ok')
                 : this.store.failLine('story.market.cancel.fail'),
         );
-        await this.store.reload(true);
+        await this.store.afterWrite();
     }
 }

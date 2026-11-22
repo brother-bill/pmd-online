@@ -8,6 +8,11 @@ import type { MarketRefusal, MarketSource } from '../../../services/market.servi
 import type { WithdrawalDelivery } from '../../../services/vault-withdrawal.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
+import type {
+    TradeSummaryLine,
+    TradeSummaryStatus,
+    TradeSummaryStep,
+} from '../../../../../shared/components/trade-summary/trade-summary.component';
 import { pickLabel } from './trade-post-labels';
 import type { PostLabelContext, VaultPick } from './trade-post-labels';
 
@@ -44,6 +49,21 @@ export type CounterLoader = (current: () => boolean) => Promise<boolean>;
 export type CounterScroll = 'none' | 'body';
 
 /**
+ * A counter's step header: the inputs of `app-pmd-trade-summary`, which the
+ * shell renders under the tabs. Only `status` is required; a side left out
+ * reads the summary's own empty line.
+ */
+export interface TradePostSummary {
+    readonly give?: readonly TradeSummaryLine[];
+    readonly get?: readonly TradeSummaryLine[];
+    readonly with?: string | null;
+    readonly status: TradeSummaryStatus;
+    readonly step?: TradeSummaryStep | null;
+    readonly emptyGive?: string | null;
+    readonly emptyGet?: string | null;
+}
+
+/**
  * What the Trade Post's shell and its five counters share (doc 24 §5–§8):
  * the Vault the pickers read, where the last answer came from, the footer's
  * notice, and the one version counter that keeps an older read from landing
@@ -76,10 +96,22 @@ export class TradePostStore {
      */
     readonly scroll = signal<CounterScroll>('body');
     /**
-     * The step header's line, for the shell's redesign. Nothing sets or
-     * reads it yet.
+     * The step header the shell draws under the tabs (`app-pmd-trade-summary`).
+     * A counter that has one sets it when it opens; `null`, the default and
+     * what every tab switch puts back, draws nothing, so the counters adopt
+     * the header one at a time.
      */
-    readonly summary = signal('');
+    readonly summary = signal<TradePostSummary | null>(null);
+
+    /**
+     * The Post wallet as the header says it: the balance from the last vault
+     * read the SERVER answered (`loadWallet`), or `null` while there has been
+     * none. Kept apart from `wallet`, which every counter's own read sets,
+     * because an unreachable Post answers that read with an empty vault, and
+     * a header that then said "0 Poké" would be stating a balance it does not
+     * know.
+     */
+    readonly postWallet = signal<number | null>(null);
 
     /**
      * Live, not a snapshot. A `signal(this.market.signedIn)` read once at
@@ -141,6 +173,7 @@ export class TradePostStore {
     });
 
     private reloadVersion = 0;
+    private walletReads = 0;
     private busy = false;
     private loader: CounterLoader | null = null;
     private settleFirstLoad!: (loaded: Promise<void>) => void;
@@ -165,6 +198,30 @@ export class TradePostStore {
     async loadStallCap(): Promise<void> {
         const profile = await this.save.getProfile();
         this.stallCap.set(stallSlotsForTier(rankForRp(profile.rankPoints).tier));
+    }
+
+    /**
+     * Read the vault for the header's wallet and the frozen flag. The shell
+     * calls it once as the Post opens (and again when a session turns up
+     * later), and `afterWrite` after every write, so the Market, whose own
+     * read never touches the vault, still shows the balance a purchase
+     * spends. Only a server answer is applied, and only the latest one.
+     */
+    async loadWallet(): Promise<void> {
+        if (!this.signedIn()) return;
+        const read = ++this.walletReads;
+        const { data, source } = await this.market.vault();
+        if (read !== this.walletReads || source !== 'server') return;
+        this.postWallet.set(data.wallet);
+        this.frozen.set(data.frozen);
+    }
+
+    /**
+     * After a write (a buy, a listing, a withdrawal, a parcel): the counter's
+     * own quiet refresh, and the header's wallet beside it.
+     */
+    async afterWrite(): Promise<void> {
+        await Promise.all([this.reload(true), this.loadWallet()]);
     }
 
     /** A counter opens: its loader becomes the one every refresh runs, and runs now. */

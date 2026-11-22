@@ -417,12 +417,12 @@ export class MarketCounterComponent {
         const bought = await this.market.buy(listing.id);
         if (!bought) {
             this.store.notice.set(this.store.failLine('story.market.buy.fail'));
-            await this.store.reload(true);
+            await this.store.afterWrite();
             return;
         }
         // A bought good lands in MY Vault; withdrawing it is a separate,
         // deliberate act on the Vault tab (doc 24 §5 one-way door).
         this.store.notice.set(this.t('story.market.buy.ok', { good: this.listingLabel(listing) }));
-        await this.store.reload(true);
+        await this.store.afterWrite();
     }
 }

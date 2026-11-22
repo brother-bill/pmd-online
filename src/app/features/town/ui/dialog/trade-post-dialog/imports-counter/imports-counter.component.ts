@@ -67,13 +67,15 @@ export class ImportsCounterState {
                                 : t('story.market.imports.soldout')
                         }}
                     </span>
+                    <!-- A guest browses the stock (a public read) and gets no
+                         Buy: the shell's header says why, and its account
+                         tabs carry the one Sign in. -->
+                    @if (signedIn()) {
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action"
-                        [class.inert]="!signedIn() || frozen() || offer.qtyLeft === 0"
-                        [attr.aria-disabled]="
-                            !signedIn() || frozen() || offer.qtyLeft === 0 ? 'true' : null
-                        "
+                        [class.inert]="frozen() || offer.qtyLeft === 0"
+                        [attr.aria-disabled]="frozen() || offer.qtyLeft === 0 ? 'true' : null"
                         [attr.aria-label]="
                             t('story.market.imports.buy.action', {
                                 good: itemName(offer.itemId),
@@ -87,6 +89,7 @@ export class ImportsCounterState {
                         (click)="buyImport(offer)">
                         {{ t('story.market.action.import') }}
                     </button>
+                    }
                 </li>
                 } @empty {
                 <li class="row empty-row">{{ t('story.square.post.kecleon.2') }}</li>
@@ -94,6 +97,8 @@ export class ImportsCounterState {
             </ul>
             <app-pmd-cursor-rail [list]="importList" />
         </div>
+        <!-- Selling back reads the player's own vault: an account's. -->
+        @if (signedIn()) {
         <h3 class="section">{{ t('story.market.imports.sell.heading') }}</h3>
         <div class="pane">
             <ul
@@ -128,6 +133,7 @@ export class ImportsCounterState {
             </ul>
             <app-pmd-cursor-rail [list]="sellList" />
         </div>
+        }
     `,
     styleUrl: '../trade-post-counter.scss',
 })
@@ -199,7 +205,7 @@ export class ImportsCounterComponent {
                 ? this.t('story.market.imports.buy.ok', { good: this.itemName(offer.itemId) })
                 : this.store.failLine('story.market.imports.fail'),
         );
-        await this.store.reload(true);
+        await this.store.afterWrite();
     }
 
     protected async sellImport(row: VaultPick): Promise<void> {
@@ -222,6 +228,6 @@ export class ImportsCounterComponent {
                 ? this.t('story.market.imports.sell.ok', { good: this.pickLabel(row) })
                 : this.store.failLine('story.market.imports.fail'),
         );
-        await this.store.reload(true);
+        await this.store.afterWrite();
     }
 }

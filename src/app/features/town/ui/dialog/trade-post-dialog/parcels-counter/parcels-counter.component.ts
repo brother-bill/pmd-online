@@ -248,7 +248,7 @@ export class ParcelsCounterComponent {
                 : this.store.failLine('story.market.parcels.fail'),
         );
         this.parcelRowKey.set(null);
-        await this.store.reload(true);
+        await this.store.afterWrite();
     }
 
     protected async acceptParcel(parcel: Parcel): Promise<void> {
@@ -258,7 +258,7 @@ export class ParcelsCounterComponent {
                 ? this.t('story.market.parcels.accepted')
                 : this.store.failLine('story.market.parcels.fail'),
         );
-        await this.store.reload(true);
+        await this.store.afterWrite();
     }
 
     protected async declineParcel(parcel: Parcel): Promise<void> {
@@ -268,7 +268,7 @@ export class ParcelsCounterComponent {
                 ? this.t('story.market.parcels.declined')
                 : this.store.failLine('story.market.parcels.fail'),
         );
-        await this.store.reload(true);
+        await this.store.afterWrite();
     }
 
     protected async cancelParcel(parcel: Parcel): Promise<void> {
@@ -278,6 +278,6 @@ export class ParcelsCounterComponent {
                 ? this.t('story.market.parcels.cancelled')
                 : this.store.failLine('story.market.parcels.fail'),
         );
-        await this.store.reload(true);
+        await this.store.afterWrite();
     }
 }
