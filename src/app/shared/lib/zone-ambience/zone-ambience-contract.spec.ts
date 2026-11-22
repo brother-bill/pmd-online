@@ -295,6 +295,7 @@ describe('shipped zone ambience sidecars', () => {
             'flyaway-forest', 'overgrown-forest', 'energetic-forest',
             'beau-plains', 'sky-blue-plains', 'wild-plains', 'sacred-field', 'safari', 'thunder-meadow',
             'ravaged-field', 'magnetic-quarry', 'furnace-desert',
+            'bountiful-sea', 'serene-sea', 'treasure-sea', 'deep-sea-current', 'deep-sea-floor', 'seafloor-cave',
         ].map(slug => `${slug}.json`)));
     });
 
