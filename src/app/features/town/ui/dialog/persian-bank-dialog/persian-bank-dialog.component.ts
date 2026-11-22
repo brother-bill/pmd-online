@@ -5,6 +5,14 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { HomeDeedsService, deedRefusalKey } from '../../../../home/services/home-deeds.service';
+import {
+    HomeYardPlotsService,
+    yardPlotNameKey,
+    yardPlotRefusalKey,
+} from '../../../../home/services/home-yard-plots.service';
+import type { YardPlotOffer, YardPlotStanding } from '../../../../home/services/home-yard-plots.service';
+import { yardPlotPreview } from './yard-plot-preview';
+import type { YardPlotPreview } from './yard-plot-preview';
 import type { DeedOffer } from '../../../../home/services/home-deeds.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
@@ -128,6 +136,80 @@ import { DOCUMENT } from '@angular/common';
                     </li>
                     }
                 </ul>
+            </section>
+            }
+
+            <!-- Yard upgrades (#4606): one size on sale at a time, past the
+                 cabin deed, paid from the vault like a deed. The diagram is
+                 static and decorative to a screen reader beyond its one
+                 label: the same sizes are written out under it. -->
+            @if (yard(); as standing) {
+            <section class="yard" aria-labelledby="yard-title">
+                <h3 class="deeds-title" id="yard-title">{{ t('story.home.yard.title') }}</h3>
+                @if (standing.next; as offer) {
+                <ul class="deed-list">
+                    <li class="deed">
+                        <span class="deed-name">
+                            <span class="deed-label">{{ t(plotName(offer)) }}</span>
+                        </span>
+                        <span class="price">{{ formatPrice(offer.price) }}</span>
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary" class="buy yard-buy"
+                            [disabled]="buying()"
+                            [attr.aria-label]="yardBuyLabel(offer)"
+                            (click)="buyYard(offer)">
+                            {{ t('story.home.deed.buy') }}
+                        </button>
+                    </li>
+                </ul>
+                @if (preview(); as diagram) {
+                <figure class="yard-figure">
+                    <svg
+                        class="yard-preview"
+                        role="img"
+                        [attr.aria-label]="diagram.label"
+                        [attr.viewBox]="diagram.viewBox"
+                        [style.width.px]="diagram.w * 9"
+                        [style.height.px]="diagram.h * 9">
+                        @for (cell of diagram.cells; track cell.key) {
+                        <rect
+                            class="cell"
+                            [class.owned]="cell.owned"
+                            [attr.x]="cell.x + 0.08"
+                            [attr.y]="cell.y + 0.08"
+                            width="0.84"
+                            height="0.84" />
+                        }
+                        <rect
+                            class="outline-current"
+                            [attr.x]="diagram.current.x"
+                            [attr.y]="diagram.current.y"
+                            [attr.width]="diagram.current.w"
+                            [attr.height]="diagram.current.h" />
+                        <rect
+                            class="outline-next"
+                            x="0"
+                            y="0"
+                            [attr.width]="diagram.w"
+                            [attr.height]="diagram.h" />
+                        <rect
+                            class="house"
+                            [attr.x]="diagram.house.x + 0.12"
+                            [attr.y]="diagram.house.y + 0.12"
+                            width="0.76"
+                            height="0.76" />
+                    </svg>
+                    <figcaption class="yard-sizes">
+                        <span class="legend legend-current">{{ diagram.nowText }}</span>
+                        <span class="legend legend-next">{{ diagram.nextText }}</span>
+                        <span class="legend legend-house">{{ t('story.home.yard.legend.house') }}</span>
+                    </figcaption>
+                </figure>
+                }
+                } @else {
+                <p class="yard-maxed">{{ t('story.home.yard.maxed', sizeParams(standing.current)) }}</p>
+                }
             </section>
             }
 
@@ -289,6 +371,89 @@ import { DOCUMENT } from '@angular/common';
                 color: rgba(255, 255, 255, 0.9);
             }
 
+            .yard {
+                margin-top: 10px;
+                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                padding-top: 8px;
+            }
+
+            .yard-figure {
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-5, 12px);
+                margin: var(--ui-space-3, 6px) 0 0;
+            }
+
+            .yard-preview {
+                flex: none;
+                display: block;
+            }
+
+            .yard-preview .cell {
+                fill: rgba(255, 255, 255, 0.12);
+            }
+
+            .yard-preview .cell.owned {
+                fill: rgba(255, 255, 255, 0.32);
+            }
+
+            .yard-preview .outline-current,
+            .yard-preview .outline-next {
+                fill: none;
+                stroke-width: 0.2;
+            }
+
+            .yard-preview .outline-current {
+                stroke: var(--pmd-info);
+                stroke-dasharray: 0.5 0.3;
+            }
+
+            .yard-preview .outline-next {
+                stroke: var(--pmd-gold);
+            }
+
+            .yard-preview .house {
+                fill: var(--pmd-gold-bright);
+            }
+
+            .yard-sizes {
+                display: flex;
+                flex-direction: column;
+                gap: var(--ui-space-2, 4px);
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+            }
+
+            /* The legend's swatches say which line is which in the picture;
+               the words say it on their own, so color is never the only cue. */
+            .legend::before {
+                content: '';
+                display: inline-block;
+                width: 0.9em;
+                height: 0.9em;
+                margin-right: 0.4em;
+                vertical-align: -0.1em;
+                box-sizing: border-box;
+            }
+
+            .legend-current::before {
+                border: 2px dashed var(--pmd-info);
+            }
+
+            .legend-next::before {
+                border: 2px solid var(--pmd-gold);
+            }
+
+            .legend-house::before {
+                background: var(--pmd-gold-bright);
+            }
+
+            .yard-maxed {
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+            }
+
             /* Inside the "i" bubble, which is portaled out of the pane:
                the sizes there are styles.scss's lib-info-tip-overlay ones. */
             .tip-locked {
@@ -306,6 +471,7 @@ export class PersianBankDialogComponent {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly deedsService = inject(HomeDeedsService);
+    private readonly yardPlots = inject(HomeYardPlotsService);
     private readonly homes = inject(HomeService);
     protected readonly buying = signal(false);
     private readonly terrains = inject(HomeTerrainService);
@@ -315,6 +481,25 @@ export class PersianBankDialogComponent {
     private readonly document = inject(DOCUMENT);
 
     protected readonly deeds = signal<DeedOffer[]>([]);
+    protected readonly yard = signal<YardPlotStanding | null>(null);
+    /** The current outline against the one on offer, around the house cell. */
+    protected readonly preview = computed<(YardPlotPreview & { label: string; nowText: string; nextText: string }) | null>(() => {
+        const standing = this.yard();
+        const next = standing?.next;
+        if (!standing || !next) return null;
+        const diagram = yardPlotPreview(standing.current, next.plot);
+        const now = this.sizeParams(standing.current);
+        const after = this.sizeParams(next.plot);
+        return {
+            ...diagram,
+            label: this.t('story.home.yard.preview-label', {
+                w: now['w'], h: now['h'], cells: now['cells'],
+                nw: after['w'], nh: after['h'], ncells: after['cells'],
+            }),
+            nowText: this.t('story.home.yard.legend.current', now),
+            nextText: this.t('story.home.yard.legend.next', after),
+        };
+    });
     protected readonly money = signal(0);
     protected readonly banked = signal(0);
     private readonly amountRaw = signal('100');
@@ -375,6 +560,42 @@ export class PersianBankDialogComponent {
         }
     }
 
+    /** Buy the yard size on offer; Persian says the line either way (#4606). */
+    protected async buyYard(offer: YardPlotOffer): Promise<void> {
+        if (this.buying()) return;
+        this.buying.set(true);
+        try {
+            const result = await this.yardPlots.buy(offer.plot.id);
+            this.notice.set(
+                result.ok
+                    ? this.t('story.home.yard.bought', this.sizeParams(result.plot))
+                    : this.t(yardPlotRefusalKey(result.reason)),
+            );
+            await this.refresh();
+        } catch {
+            this.notice.set(this.t('story.home.yard.save-failed'));
+        } finally {
+            this.buying.set(false);
+        }
+    }
+
+    protected plotName(offer: YardPlotOffer): string {
+        return yardPlotNameKey(offer.plot.id);
+    }
+
+    protected yardBuyLabel(offer: YardPlotOffer): string {
+        return this.t('story.home.yard.buy-label', {
+            item: this.t(yardPlotNameKey(offer.plot.id)),
+            price: String(offer.price),
+            ...this.sizeParams(offer.plot),
+        });
+    }
+
+    /** `w`, `h` and the cell count, as strings, for a size's lines. */
+    protected sizeParams(size: { w: number; h: number }): Record<string, string> {
+        return { w: String(size.w), h: String(size.h), cells: this.formatNumber(size.w * size.h) };
+    }
+
     protected benefit(offer: DeedOffer): string {
         const rooms = roomsForTier(offer.def.tier);
         const size = offer.def.id === 'yard' ? exteriorSize(offer.def.tier) : rooms[rooms.length - 1];
@@ -424,8 +645,16 @@ export class PersianBankDialogComponent {
 
     /** "3,500 P", grouped the way the active pack's language writes numbers. */
     protected priceText(offer: DeedOffer): string {
+        return this.formatPrice(offer.price);
+    }
+
+    protected formatPrice(price: number): string {
+        return `${this.formatNumber(price)} P`;
+    }
+
+    private formatNumber(value: number): string {
         const lang = this.document.documentElement.lang || 'en';
-        return `${offer.price.toLocaleString(lang)} P`;
+        return value.toLocaleString(lang);
     }
 
     /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
@@ -440,5 +669,13 @@ export class PersianBankDialogComponent {
         this.money.set(profile.money);
         this.banked.set(profile.bankMoney ?? 0);
         this.deeds.set(await this.deedsService.offers());
+        // The yard row is the counter's last line: a failed read hides it
+        // and leaves the vault and the deeds standing.
+        try {
+            this.yard.set(await this.yardPlots.standing());
+        } catch (error) {
+            this.yard.set(null);
+            this.crashReports.reportRejection('persian-bank/yard-standing')(error);
+        }
     }
 }
