@@ -1,0 +1,36 @@
+{
+    "version": 1,
+    "slug": "magnetic-quarry",
+    "painting": {
+        "width": 480,
+        "height": 240
+    },
+    "water": [],
+    "lamps": [
+        {
+            "id": "mouth-west",
+            "sheet": "Crafted_Iron_Lantern.None",
+            "x": 196,
+            "y": 214,
+            "lightOffset": {
+                "x": 4,
+                "y": -14
+            },
+            "radius": 52,
+            "color": "#ffc870"
+        },
+        {
+            "id": "mouth-east",
+            "sheet": "Crafted_Iron_Lantern.None",
+            "x": 284,
+            "y": 214,
+            "lightOffset": {
+                "x": 4,
+                "y": -14
+            },
+            "radius": 52,
+            "color": "#ffc870"
+        }
+    ],
+    "mood": "arid"
+}
