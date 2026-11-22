@@ -11,6 +11,8 @@ import { readGroundSurfaces } from '../../../../core/scenes/district-kit/distric
 import { DistrictAmbience, readAmbiencePixels } from '../../../../core/scenes/district-kit/ambience/district-ambience';
 import type { DistrictAmbienceOptions } from '../../../../core/scenes/district-kit/ambience/district-ambience';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
+import { ambienceQualityOfPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import type { DistrictWorldArt } from '../../../../core/scenes/district-kit/district-descriptor';
 import {
     districtTextureLedger, districtTexturePrefixes, formatTextureSweep, sweepDistrictTextures, textureRows,
@@ -669,6 +671,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private readonly lightingVisit = new DistrictLightingVisit();
     private districtLighting?: DistrictLighting;
     protected readonly ambienceSettings = inject(UiSettingsService);
+    /** Video settings: Low and the software row draw the zone ambience Light. */
+    private readonly ambienceGraphics = inject(GraphicsSettingsService);
     private districtAmbience?: DistrictAmbience;
 
     /** Initialise the settings bridge, then retain its untouched OS fallback. */
@@ -699,6 +703,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             isVisitValid: alive, reducedMotion: this.effectiveReducedMotion,
             lightingFrame: () => this.outdoorLightingFrame(),
             registerLighting: this.districtLighting ? target => this.registerLightingArt(target)! : undefined,
+            quality: () => ambienceQualityOfPreset(this.ambienceGraphics.preset()),
         }, {
             paintingKey: belowTextureKey(this.descriptor),
             painting: { width: painting.frame.realWidth, height: painting.frame.realHeight },

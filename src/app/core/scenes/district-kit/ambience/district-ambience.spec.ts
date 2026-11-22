@@ -177,4 +177,27 @@ describe('district ambience composition', () => {
         expect(h.art.pixels).not.toHaveBeenCalled(); expect(h.sprites).toHaveLength(0);
         expect(h.events.eventNames()).toEqual([]);
     });
+    it('exposes the one parse it mounted from, and null before, when invalid and after destroy', async () => {
+        const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ...spec, mood: 'eerie' }) });
+        vi.stubGlobal('fetch', fetcher);
+        const h = harness();
+        expect(h.owner.spec()).toBeNull();
+        await h.owner.ready;
+        expect(h.owner.spec()).toEqual({ ...spec, mood: 'eerie' });
+        expect(h.owner.spec()).toBe(h.owner.spec());
+        expect(fetcher).toHaveBeenCalledOnce();
+        h.owner.destroy();
+        expect(h.owner.spec()).toBeNull();
+
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ...spec, mood: 'gloomy' }) }));
+        const invalid = harness();
+        expect(await invalid.owner.ready).toBe(false);
+        expect(invalid.owner.spec()).toBeNull();
+        invalid.owner.destroy();
+
+        const bare = harness({ sidecarUrl: undefined });
+        await bare.owner.ready;
+        expect(bare.owner.spec()).toEqual({ version: 1, slug: spec.slug, painting: spec.painting, water: [] });
+        bare.owner.destroy();
+    });
 });

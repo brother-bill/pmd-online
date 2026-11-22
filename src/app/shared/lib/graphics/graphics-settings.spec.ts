@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GRAPHICS } from '../../config/graphics.config';
 import {
-    DEFAULT_GRAPHICS_LIMITS, GRAPHICS_MODES, GRAPHICS_PRESET_ORDER, GraphicsFpsWatchdog, GraphicsFrameCap, GraphicsFrameProbe,
+    ambienceQualityOfPreset, DEFAULT_GRAPHICS_LIMITS, GRAPHICS_MODES, GRAPHICS_PRESET_ORDER, GraphicsFpsWatchdog, GraphicsFrameCap, GraphicsFrameProbe,
     detectGraphicsDevice, graphicsPixelRatio, graphicsPreset, guessGraphicsPreset, isGraphicsMode, isGraphicsPreset,
     isSoftwareGraphicsDevice, parseGraphicsLimits, parseGraphicsSettings, probeGraphicsPreset, readGpuRenderer, stepDownGraphicsPreset,
     tierForTextureSize, withGraphicsControl,
@@ -12,6 +12,17 @@ import {
  * The video settings (#3531): the camp vertical slice's preset table, value
  * for value, and Auto's guess and probe.
  */
+
+describe('ambienceQualityOfPreset: the 2D zone ambience\'s two steps', () => {
+    it.each([['software', 'light'], ['low', 'light'], ['medium', 'full'], ['high', 'full'], ['ultra', 'full'], [null, 'full']] as const)(
+        '%s draws %s', (preset, quality) => expect(ambienceQualityOfPreset(preset)).toBe(quality));
+
+    it('covers every preset the table has', () => {
+        for (const preset of Object.keys(GRAPHICS.presets) as (keyof typeof GRAPHICS.presets)[]) {
+            expect(['full', 'light']).toContain(ambienceQualityOfPreset(preset));
+        }
+    });
+});
 
 describe('graphics presets', () => {
     it('are the slice\'s table', () => {

@@ -83,6 +83,98 @@ desert, beach, cave, plains; no match means no particles. Defaults map those to 
 fireflies, leaves, dust, none, none, none respectively. Neither rates nor particle
 counts are authored in JSON.
 
+## Lava, lights, lamps and mood (version 1, optional)
+
+Four optional root fields were added on 2026-11-22 (parent #4613). The version
+stays **1**: each field is optional and absent means "none", so every sidecar
+shipped before them (four friend areas, eight boss arenas) parses to exactly
+what it says, which `zone-ambience-contract.spec.ts` asserts file by file. A
+version 2 would buy nothing: a client older than these fields refuses an unknown
+field and an unknown version alike. The parser stays strict, so a field it does
+not name still rejects the whole file. Absent fields stay absent in the parse,
+and a field authored as `[]` comes back as `[]`.
+
+```json
+{
+  "version": 1,
+  "slug": "example-crater",
+  "painting": { "width": 320, "height": 240 },
+  "water": [],
+  "lava": [
+    { "id": "caldera", "kind": "pool", "outline": [{"x":40,"y":120},{"x":160,"y":120},{"x":160,"y":200},{"x":40,"y":200}],
+      "pulse": 2.5, "glow": 0.8 },
+    { "id": "runnel", "kind": "flowing", "outline": [{"x":160,"y":150},{"x":300,"y":150},{"x":300,"y":170},{"x":160,"y":170}],
+      "direction": {"x":1,"y":0}, "speed": 6 },
+    { "id": "cascade", "kind": "falling", "outline": [{"x":200,"y":20},{"x":230,"y":20},{"x":230,"y":110},{"x":200,"y":110}],
+      "height": 80, "footBand": [{"x":200,"y":100},{"x":230,"y":100},{"x":230,"y":110},{"x":200,"y":110}] }
+  ],
+  "lights": [
+    { "id": "brazier", "x": 60, "y": 90, "radius": 40, "color": "#ff9a3c", "strength": 0.9, "flicker": "flame" }
+  ],
+  "lamps": [
+    { "id": "gate-post", "sheet": "Garden_Lantern_Post.None", "x": 120, "y": 230,
+      "lightOffset": {"x":0,"y":-28}, "radius": 48, "color": "#ffe0a0" }
+  ],
+  "mood": "volcanic"
+}
+```
+
+- **`lava`** regions are validated exactly like water: the same `id` rule, simple
+  open rings, holes strictly inside and disjoint, and the same foot-band rules
+  for a fall. Water and lava share one id space, `maxRegions` counts both lists
+  together, and `maxTotalVertices` counts every ring of both. Kinds:
+  - `pool`: an optional `pulse`, the seconds one glow pulse takes (> 0).
+  - `flowing`: `direction` and `speed`, as water's.
+  - `falling`: `height` and `footBand`, as water's, with no `spray`.
+
+  Every kind takes an optional `glow` in [0, 1]. `shoreFoam` and `opacity` are
+  water's and reject on lava. When `pulse` or `glow` is absent the renderer
+  picks a default; that default belongs to the lava ticket, not this contract.
+- **`lights`** are glows painted into the art (a torch, a crystal, a lit window):
+  `id`, `x`, `y` in painting px (inside `[0,width] × [0,height]`), `radius`
+  (> 0, at most `maxPaintingDimension`), `color` as `#rrggbb`, `strength` in
+  (0, 1] and `flicker`, one of `flame`, `steady` or `pulse`. Every field is
+  required. At most `maxLights`.
+- **`lamps`** are lamp PROPS the night stands on the painting: `id`, `sheet` (an
+  objects-manifest key such as `Garden_Lantern_Post.None`, format-checked here
+  as `Name_Parts` plus an optional `.Suffix`; whether the sheet exists is the
+  renderer's question), the foot `x`/`y`, `lightOffset` from the foot to the
+  light (up is negative y; the lit point must also be on the painting),
+  `radius` and `color`. At most `maxLamps`. Lights and lamps share one id space.
+  A light and a region may share an id.
+- **`mood`** names the night's grade family: `temperate`, `forest`, `volcanic`,
+  `arid`, `coastal`, `underwater`, `alpine`, `underground` or `eerie`. When it is
+  absent, `zoneMoodFor(row, spec)` (`zone-mood.ts`) picks one: the sidecar's
+  `biome` override if any (the boss arenas carry only the `arena` tag), then the
+  row's habitat tags by priority (sea, volcano, cave, ice, mountain, sky,
+  desert, badlands, swamp, ruins, beach, island, forest, then plains, pond,
+  lake, river and camp as temperate), then `temperate`. The grades themselves
+  belong to the night ticket.
+
+Colors stay strings in the parse, so a file round-trips unchanged. The limits
+are `BALANCE.zoneAmbience.limits.maxLights` (24) and `.maxLamps` (16); the
+config is the source of truth, not these recorded values.
+
+### Runtime pieces beside the sidecar
+
+- `ZoneAmbienceDependencies.quality?: () => 'full' | 'light'`. Read it with
+  `zoneAmbienceQuality(dependencies)`, which gives `full` when it is absent, so
+  the boss-arena callers are unchanged. `DistrictScene.mountDistrictAmbience`
+  supplies it live from `GraphicsSettingsService.preset()` through
+  `ambienceQualityOfPreset`. Low and the software row are `light`. Medium, High,
+  Ultra and Custom are `full`: Custom's rows are 3D levers, and tuning them
+  does not ask the painting to thin out.
+- `DistrictAmbience.spec()` returns the sidecar as parsed for this visit. It is
+  null before the parse, when the parse failed, and after `destroy`. A map with
+  no sidecar URL gets the empty spec its painting implies. The night and the
+  lamps read this, never a second fetch.
+- `DISTRICT_LIGHTING_DEPTHS.lightMap` (`stationLabel - 0.5`, the band
+  `SQUARE_V5_LIGHT_MAP_DEPTH` already used, which is now defined as it) is over
+  everything the world draws. `DISTRICT_LIGHTING_DEPTHS.emissive`
+  (`stationLabel - 0.25`) is above the light map for what gives light (lava's
+  glow, a lamp's flame), and still under the world's UI: signposts, prompts,
+  names and bubbles.
+
 ## Parsing and coordinates
 
 Use `parseZoneAmbienceSpec(unknown, expectedSlug, actualImageDimensions)` before
@@ -122,11 +214,13 @@ move it to the intersection origin. With identity there is no clipping, includin
 for sprites extending beyond the painting.
 
 The v1 unknown-fields policy is strict rejection at every object level, including
-points and discriminated region fields. Unknown kinds, versions, non-finite
-numbers, invalid geometry and duplicate ids also reject the entire file. The
+points and discriminated region fields, lights and lamps. Unknown kinds,
+versions, moods, flickers, non-finite numbers, invalid geometry and duplicate ids
+also reject the entire file. The
 parser returns a fresh copy or `null`; it never returns partial success. The
-current bounds are 32 regions, 64 vertices per polygon, eight holes per region,
-and 512 total vertices including holes and foot bands. Painting dimensions are
+current bounds are 32 regions (water and lava together), 64 vertices per polygon,
+eight holes per region, 512 total vertices including holes and foot bands of both,
+24 lights and 16 lamps. Painting dimensions are
 capped at 4096 per axis and 4,194,304 pixels. The source of truth for limits is
 `BALANCE.zoneAmbience.limits`, not these recorded values.
 
