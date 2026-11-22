@@ -432,6 +432,24 @@ Diagnostics returns a fresh snapshot and copied issues array, covering lifecycle
 state, mounted region/particle/texture counts and retained bytes. Never expose
 an emitter or mutable renderer collection through diagnostics.
 
+### The shipped volcano sidecars (2026-11-22)
+
+Volcanic Pit, Crater and Scorched Plains ship `lava`, `lights` and `mood:
+volcanic` (`zone-volcano-lava.spec.ts` holds them to the paintings):
+
+| Zone | Lava | Lights | Full atlas |
+|---|---|---|---|
+| Volcanic Pit | six `falling` falls (foot band = the splash), the sea as six `pool` strips (`pulse` 4, `glow` 0.6) | none: the sea lights every walkable point | 16.7 MB |
+| Crater | fifteen small `pool` vents and pools. The red-hot rings are walkable ground, not lava | `rings` (pulse), one glow per edge pool | 0.7 MB |
+| Scorched Plains | the eight molten stump tops, as `pool` | `plain-heat` (pulse), the two edge embers | 0.4 MB |
+
+None ships a `flowing` region: none of the three paints a lava river. None ships
+a lamp, since no reachable spot is dark. The rules the spec holds: masks own at least
+97% of the painted molten pixels, and at most 3% of what they own is anything
+else. At full night every point a walker reaches reads at least 0.3 luma under
+the lava's and the sidecar's lights, and each authored light is needed for
+that. The walk is the map's, and no reachable foot stands on a lava mask.
+
 ## Downstream authoring workflow
 
 1. Select the existing zone slug and inspect its native painting dimensions.
@@ -450,6 +468,23 @@ an emitter or mutable renderer collection through diagnostics.
    registry generation, shared wire-contract edit, migration or OpenAPI step is
    required. Renderer tests should cover visit invalidation, suspension during
    loading, allocation failure, copied diagnostics and repeated destruction.
+
+## Lava palette proposal (`lava-proposal.ts`)
+
+`proposeLava(slug, PixelBuffer, { palette, traces })` is lava's counterpart, and
+pure like water's. Lava is painted in a few flat colors, so it reads EXACT
+palette entries, not an HSL window. Each trace names a clip box, a kind and that
+kind's fields, and optionally its own palette. Every 4-connected piece in the
+clip becomes one region (`id`, `id-2`, … largest first), with rock islands cut
+as holes. Specks under `minHolePx`, holes past the region cap and diagonal
+pinches are filled, so the rings never touch themselves. `enclosedBy` fills
+what the palette and those colors enclose, for a molten top whose heart shares
+the ground's colors. Rings are simplified with Douglas-Peucker at the smallest
+tolerance in `LAVA_TOLERANCES_PX` (from `minTolerancePx`) that fits the vertex
+cap and parses. A fall's foot band is the outline below `footY`. What cannot be
+traced is an issue, never a box. The three volcano traces are
+`volcano-lava-traces.ts`, and the spec asserts that they reproduce the shipped
+`lava` exactly.
 
 ## Color-mask proposal/export tool
 
