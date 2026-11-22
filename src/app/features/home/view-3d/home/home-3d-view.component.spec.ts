@@ -244,6 +244,21 @@ describe('Home3dViewComponent mount notification', () => {
         expect(component.promptChip()).toMatchObject({ text: '[E] Chest' });
     });
 
+    it("walking, a draw with no room frame keeps the camera's black: a door out never shows the room again", async () => {
+        const { fixture } = view(true);
+        await render(fixture);
+        const component = fixture.componentInstance as unknown as { updateWalkFrame(frame: Home3dRoomFrame | null): void };
+        const shade = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.screen-shade')!;
+        const leader = { species: 'Pikachu', variant: {}, x: 32, y: 48, dir: 'down' as const, moving: false, running: false, sitting: false };
+        const clear: Home3dRoomFrame = { roomId: 'main', leader, residents: [], ghosts: [], prompt: null };
+        component.updateWalkFrame({ ...clear, shade: { alpha: 1, color: 'rgb(0, 0, 0)' } });
+        expect(shade.style.opacity).toBe('1');
+        component.updateWalkFrame(null);
+        expect(shade.style.opacity).toBe('1');
+        component.updateWalkFrame(clear);
+        expect(shade.style.opacity).toBe('0');
+    });
+
     it('applies Settings → Video live: a new preset, Custom row or cap reaches the room while it is up', async () => {
         const graphics = TestBed.inject(GraphicsSettingsService);
         graphics.setMode('high');
