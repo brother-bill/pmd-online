@@ -5,6 +5,7 @@ import {
     listingLabel,
     parcelStatusLabel,
     pickLabel,
+    matchItemId,
     resolveItemId,
     sideLabel,
     statusLabel,
@@ -44,6 +45,13 @@ describe('Trade Post labels', () => {
 
         it('sends an unknown name as typed, so the empty answer is honest', () => {
             expect(resolveItemId('Not An Item')).toBe('not an item');
+        });
+
+        it('says whether the text names an item at all (the Everything search)', () => {
+            expect(matchItemId('Reviver Seed')).toBe('reviver_seed');
+            expect(matchItemId('reviver_seed')).toBe('reviver_seed');
+            expect(matchItemId('eevee')).toBeNull();
+            expect(matchItemId('   ')).toBeNull();
         });
     });
 

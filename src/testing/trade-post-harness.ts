@@ -11,6 +11,7 @@ import { VaultWithdrawalService } from '../app/features/town/services/vault-with
 import type { WithdrawalDelivery } from '../app/features/town/services/vault-withdrawal.service';
 import { DialogService } from '../app/core/services/dialog/dialog.service';
 import { StoryStateService } from '../app/features/story/services/story-state.service';
+import { PortraitLoaderService } from '../app/shared/lib/portraits/portrait-loader.service';
 import { EN_PACK, enText } from './en-pack';
 
 /**
@@ -140,6 +141,19 @@ export async function render(
                     claimInput: () => () => undefined,
                     drivesInput: () => true,
                     inputPane: () => document.body,
+                    // The Market's icon grid hands an arrow past its edge
+                    // to the dialog's walk.
+                    walkFocus: () => undefined,
+                },
+            },
+            // The Market's Pokémon tiles look their portraits up; no CDN
+            // here, so every species has none (the tile's "?").
+            {
+                provide: PortraitLoaderService,
+                useValue: {
+                    getManifest: async () => null,
+                    preloadTraits: async () => undefined,
+                    buildImageUrl: () => '',
                 },
             },
             { provide: StoryStateService, useValue: { speciesName: (s: string) => s } },
