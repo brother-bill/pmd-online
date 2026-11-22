@@ -1671,38 +1671,35 @@ describe('Camp3dProps — the room\'s heights and seats in the yard (owner playt
     });
 });
 
-describe('Camp3dProps.ownerYardStanding — the probe\'s yard (#4606)', () => {
-    it('reports the yard\'s size, origin and each owner piece\'s cell and spot, and a grown yard keeps every spot', async () => {
+describe('Camp3dProps — a yard grown round its pieces (#4606)', () => {
+    it('reports the grown yard to the probe, and stands every piece on the spot it stood on', async () => {
         const well = item('well', 0, 5);
         const pot = item('pot', 5, 5);
-        const dressing = [{ ...item('table', 0, 0), instanceId: 'camp-table' }];
         const small: RoomLayout = { id: EXTERIOR_ID, w: 7, h: 7, placed: [well, pot] };
         // The same yard bought up to 9×9: a cell more round every side, so
         // every piece is a cell right and down on a grid whose top-left moved
         // a cell up and left (`growHomeRooms`).
         const grown: RoomLayout = { id: EXTERIOR_ID, w: 9, h: 9, placed: small.placed.map(each => ({ ...each, x: each.x + 1, y: each.y + 1 })) };
         const grownOrigin = { x: FLAT_YARD_ORIGIN.x - CELL_PX, y: FLAT_YARD_ORIGIN.y - CELL_PX };
-        const before = new Camp3dProps(facts({ yard: small, dressing }), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
-        const after = new Camp3dProps(facts({ yard: grown, yardOrigin: grownOrigin, dressing }), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
+        // What the probe reads (`Camp3dScene.yardStanding`), the dressing left out.
+        const dressing = [{ ...item('table', 0, 0), instanceId: 'camp-table' }];
+        const props = new Camp3dProps(facts({ yard: grown, yardOrigin: grownOrigin, dressing }), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
         await settle();
-        const was = before.ownerYardStanding()!;
-        const now = after.ownerYardStanding()!;
-        expect([was.w, was.h, was.origin]).toEqual([7, 7, FLAT_YARD_ORIGIN]);
-        expect([now.w, now.h, now.origin]).toEqual([9, 9, grownOrigin]);
-        // The dressing is the camp's, never the owner's.
-        expect(was.pieces.map(piece => [piece.instanceId, piece.x, piece.y])).toEqual([[well.instanceId, 0, 5], [pot.instanceId, 5, 5]]);
-        expect(now.pieces.map(piece => [piece.instanceId, piece.x, piece.y])).toEqual([[well.instanceId, 1, 6], [pot.instanceId, 6, 6]]);
-        for (const [index, piece] of now.pieces.entries()) {
-            expect(piece.world.x).toBeCloseTo(was.pieces[index].world.x, 9);
-            expect(piece.world.z).toBeCloseTo(was.pieces[index].world.z, 9);
+        expect(props.editorYard()).toEqual({ layout: grown, origin: grownOrigin });
+        props.dispose();
+        // The spot each piece stands on, world units: the same on both yards.
+        const field = campTestField();
+        const spots = (yard: RoomLayout, origin: typeof FLAT_YARD_ORIGIN) =>
+            camp3dYardPieces(yard, origin, field, { gardenDay: DAY, defs }).map(entry => [entry.piece.instanceId, entry.piece.x, entry.piece.z] as const);
+        const was = spots(small, FLAT_YARD_ORIGIN);
+        const now = spots(grown, grownOrigin);
+        expect(now.map(([id]) => id)).toEqual(was.map(([id]) => id));
+        expect(was.map(([id]) => id)).toEqual([well.instanceId, pot.instanceId]);
+        for (const [index, [, x, z]] of now.entries()) {
+            expect(x).toBeCloseTo(was[index][1], 9);
+            expect(z).toBeCloseTo(was[index][2], 9);
         }
         // A spot is the piece's own: the two stand apart.
-        expect(was.pieces[1].world.x - was.pieces[0].world.x).toBeGreaterThan(0);
-        before.dispose();
-        after.dispose();
-        expect(before.ownerYardStanding()).toBeNull();
-        const none = new Camp3dProps(facts({ yard: null }), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
-        expect(none.ownerYardStanding()).toBeNull();
-        none.dispose();
+        expect(was[1][1] - was[0][1]).toBeGreaterThan(0);
     });
 });

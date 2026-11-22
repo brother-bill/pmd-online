@@ -1131,9 +1131,9 @@ async function captureCamp(page: Page, canvas: Locator, label: string): Promise<
  *
  * Browser-only for the seams: the ring is judged against the colliders the
  * live plot built (`__pmdTestApi.plotYardWalkable`), the preview is the
- * counter's real layout at two real viewports, and "where it stood" is the
- * 3D camp's own record of where it stood each piece
- * (`camp3d.state().yard`). The rest is unit specs': the 7×7 default and the
+ * counter's real layout at two real viewports, and "where it stood" is read
+ * off the yard the 3D camp stood its pieces from (`camp3d.state().yard`:
+ * its layout and grid origin). The rest is unit specs': the 7×7 default and the
  * well's ring on every camp (`terrain-station-reach.spec.ts`), the purchase
  * and its recovery (`yard-purchase.recovery.spec.ts`), the counter's row,
  * diagram and refusals (`persian-bank-dialog.component.spec.ts`,
@@ -1233,10 +1233,12 @@ test('the 7×7 default yard takes a 2×2 well with a walkable ring; Persian sell
     const camp3dState = () => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state() ?? null);
     expect(await page.evaluate(fps => (window as any).__pmdTestApi.camp3d.pace(fps), CAMP_PACE_FPS), 'the camp takes the pace').toBe(true);
     const before = (await camp3dState())?.yard;
-    expect(before, 'the camp reports its yard').toBeTruthy();
-    expect([before.w, before.h]).toEqual([7, 7]);
-    const standing = (yard: any) => (yard.pieces as any[]).map(p => [p.instanceId, p.x, p.y]).sort();
+    expect(before?.layout, 'the camp reports its yard').toBeTruthy();
+    expect([before.layout.w, before.layout.h]).toEqual([7, 7]);
+    const standing = (yard: any) => (yard.layout.placed as any[]).map(p => [p.instanceId, p.x, p.y]).sort();
     expect(standing(before)).toEqual(pieces.map(p => [p.instanceId, p.x, p.y]).sort());
+    /** Where the camp stands each piece, plot px: its grid's top-left plus its cell (`camp3dYardPieces` lays it there). */
+    const spots = (yard: any) => new Map((yard.layout.placed as any[]).map(p => [p.instanceId as string, { x: yard.origin.x + p.x * 16, y: yard.origin.y + p.y * 16 }]));
     const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Forest Clearing in three dimensions/ });
     await captureCamp(page, canvas, 'before');
     await campTo2dByKey(page, canvas);
@@ -1291,15 +1293,10 @@ test('the 7×7 default yard takes a 2×2 well with a walkable ring; Persian sell
     await openCampView(page);
     expect(await page.evaluate(fps => (window as any).__pmdTestApi.camp3d.pace(fps), CAMP_PACE_FPS)).toBe(true);
     const after = (await camp3dState())?.yard;
-    expect([after.w, after.h]).toEqual([9, 9]);
+    expect([after.layout.w, after.layout.h]).toEqual([9, 9]);
+    expect(after.origin).toEqual(yard9.yard.origin);
     expect(standing(after)).toEqual(pieces.map(p => [p.instanceId, p.x + 1, p.y + 1]).sort());
-    for (const piece of before.pieces as any[]) {
-        const now = (after.pieces as any[]).find(p => p.instanceId === piece.instanceId);
-        const name = pieces.find(p => p.instanceId === piece.instanceId)?.furnitureId;
-        expect(now, `the ${name} still stands`).toBeTruthy();
-        expect(now.world.x, `the ${name}'s spot, x`).toBeCloseTo(piece.world.x, 6);
-        expect(now.world.z, `the ${name}'s spot, z`).toBeCloseTo(piece.world.z, 6);
-    }
+    expect(spots(after), 'every piece stands on the spot it stood on').toEqual(spots(before));
     await captureCamp(page, canvas, 'after');
     await campTo2dByKey(page, canvas);
 });
