@@ -24,7 +24,7 @@ function harness(options: Partial<DistrictAmbienceOptions> = {}) {
         remove: vi.fn((key: string) => keys.delete(key)),
         createCanvas: vi.fn((key: string) => {
             keys.add(key);
-            return { add: vi.fn(), refresh: vi.fn(), getContext: () => ({
+            return { add: vi.fn(), refresh: vi.fn(), setFilter: vi.fn(), getContext: () => ({
                 createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
                 putImageData: vi.fn(), fillRect: vi.fn(), clearRect: vi.fn(), fillStyle: '',
             }) };
@@ -50,6 +50,7 @@ function sprite() {
         setOrigin: vi.fn(() => item), setDepth: vi.fn((_depth: number) => item), setName: vi.fn(() => item),
         setScale: vi.fn((_scale: number) => item), setCrop: vi.fn(() => item), setFrame: vi.fn(() => item), setPosition: vi.fn(() => item), setAlpha: vi.fn(() => item),
         setVisible: vi.fn((visible: boolean) => { item.visible = visible; return item; }), setTint: vi.fn(() => item),
+        setBlendMode: vi.fn((_mode: string) => item),
         once: events.once.bind(events), destroy: vi.fn(() => events.emit('destroy')),
     };
     return item;
@@ -176,6 +177,31 @@ describe('district ambience composition', () => {
         expect(await h.owner.ready).toBe(false);
         expect(h.art.pixels).not.toHaveBeenCalled(); expect(h.sprites).toHaveLength(0);
         expect(h.events.eventNames()).toEqual([]);
+    });
+    it('registers the lava renderer for a sidecar with lava, on the same budget and one read of the painting', async () => {
+        const lava = { ...spec, lava: [{ id: 'flow', kind: 'flowing', direction: { x: 1, y: 0 }, speed: 4,
+            outline: [{ x: 16, y: 16 }, { x: 40, y: 16 }, { x: 40, y: 24 }, { x: 16, y: 24 }] }] };
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => lava }));
+        const reservations = vi.spyOn(ZoneAmbienceBudget.prototype, 'reserve');
+        const h = harness();
+        expect(await h.owner.ready).toBe(true);
+        // Water, biome and lava each tick once.
+        expect(h.events.listenerCount('update')).toBe(3);
+        expect(new Set(reservations.mock.contexts).size).toBe(1);
+        expect(h.art.pixels).toHaveBeenCalledOnce();
+        // The pond and the flow; the lava's halo is an ADD sprite.
+        expect(h.owner.diagnostics()).toMatchObject({ regionCount: 2, state: 'ready' });
+        expect(h.sprites.filter(item => item.setBlendMode.mock.calls.some(([mode]) => mode === 'ADD'))).toHaveLength(1);
+        h.owner.destroy();
+        expect(h.events.eventNames()).toEqual([]);
+        expect(h.owner.diagnostics()).toMatchObject({ state: 'destroyed', retainedBytes: 0, textureCount: 0 });
+
+        // No lava, no lava renderer.
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ...spec, lava: [] }) }));
+        const none = harness();
+        await none.owner.ready;
+        expect(none.events.listenerCount('update')).toBe(2);
+        none.owner.destroy();
     });
     it('exposes the one parse it mounted from, and null before, when invalid and after destroy', async () => {
         const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ...spec, mood: 'eerie' }) });

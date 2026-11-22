@@ -1,3 +1,5 @@
+import { Earcut } from 'three/src/extras/Earcut.js';
+
 /**
  * The one `vi.mock('phaser', …)` factory for the whole suite.
  *
@@ -191,6 +193,23 @@ export const PHASER_TINT_MODES = {
 export const PHASER_BLEND_MODES = { NORMAL: 0, ADD: 1, MULTIPLY: 2 } as const;
 
 /**
+ * `Phaser.Geom.Polygon.Earcut`, as a REAL triangulator: three's port of the
+ * same mapbox earcut Phaser vendors (`src/geom/polygon/Earcut.js`; Phaser's
+ * `exports` keep that path out of reach), same `(data, holeIndices, dim)`
+ * contract. `LightMapLayer` cuts a zone's lava around its islands with it.
+ *
+ * It lives in the startup mock, not in one spec's `extra`, for the reason
+ * the blend modes above do: the lighting chunk can be evaluated in a worker
+ * by an earlier spec file, against `phaser.setup.ts`'s mock, and then keeps
+ * that Phaser for every later file in the worker. `zone-night.spec.ts` once
+ * carried its own Earcut spy in a local `vi.mock`; in a full run (2026-11-22,
+ * a loaded box, 1 of ~27,750 failing) the layer had bound the startup mock
+ * with no Earcut, fell back to `fillPoints`, and the spy saw no call. Real,
+ * so a spec asserts the cut by what was drawn, never by a spy on this.
+ */
+export const PHASER_GEOM = { Polygon: { Earcut: (data: number[], holes?: number[], dim?: number) => Earcut.triangulate(data, holes, dim) } } as const;
+
+/**
  * The stub module returned from `vi.mock('phaser', …)`.
  *
  * Carries both the named and `default` shapes because production code uses
@@ -205,6 +224,7 @@ export function phaserModuleMock(extra: Record<string, unknown> = {}): Record<st
         Input: PHASER_INPUT,
         TintModes: PHASER_TINT_MODES,
         BlendModes: PHASER_BLEND_MODES,
+        Geom: PHASER_GEOM,
         ...PHASER_EVENTS,
         ...extra,
     };

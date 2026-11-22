@@ -235,6 +235,60 @@ them from then on.
 - **Release:** the night destroys the lamps with itself (re-init, shutdown). The
   lamps also let go on the scene's own `shutdown` and `destroy`.
 
+### Lava surfaces (`LavaRenderer`, 2026-11-22)
+
+`DistrictAmbience` registers a `LavaRenderer` when the sidecar has `lava`, on the
+visit's shared budget and the mount's one read of the painting (README:
+`features/town/scenes/district/ambience/lava/README.md`).
+
+- **Surfaces** are strips baked from the painting's own pixels inside each mask,
+  as water's are: a `pool` pulses toward its own hottest painted color, a
+  `flowing` region's crust slides along `direction` (two cross-faded copies, no
+  seam), and a `falling` one slides down while its foot band churns. Frame 0 is
+  the painting exactly. They sit in the painting's band (`DISTRICT_DEPTHS.below +
+  1`), take no town tint, and the night's light map keeps them full-bright.
+- **Halos** are one soft disc texture stretched over each region, ADD at
+  `DISTRICT_LIGHTING_DEPTHS.emissive`. Their alpha follows the frame's
+  `emissiveStrength` (0 by day) and a pulse or a flame flicker.
+- **Defaults** for an absent `pulse` or `glow` are the night's:
+  `BALANCE.zoneNight.lava.pulseSeconds` and `.glow`.
+- **Reduced motion** holds frame 0 and a steady halo. **Light** quality bakes
+  half the frames (6, not 12) and a quarter-size halo texture, and holds the
+  halo steady. A live switch rebuilds the textures from a fresh read.
+- **Budget:** two textures whatever the region count (one atlas row per region,
+  plus the halo). Retained bytes are the two textures' area × 8.
+
+### Moonlight on the water (`WaterRenderer` glints, 2026-11-22)
+
+At night still and flowing water catches moonlight: sparse glints over the
+water masks (`core/scenes/district-kit/ambience/water/water-glints.ts`, tuning
+`BALANCE.zoneAmbience.water.glint`). The water shimmer underneath is unchanged
+and is still graded dark by the light map or the town tint.
+
+- **Placement** is read once from each region's own mask when the painting is
+  read: about one glint per 700 px of water, at hashed spots (`hashString` of
+  zone, region and `glint`, never the gameplay RNG), each kept only when its
+  whole plus (two pixels each way) lies on that region's mask and on painted
+  pixels, at least 10 px from the region's other glints. Falls get none (they
+  have streaks and spray). 24 at most a renderer, taken evenly through the
+  regions.
+- **Drawing:** each glint is two bars (across and down) from Phaser's built-in
+  `__WHITE` texture, ADD in a pale moon blue at
+  `DISTRICT_LIGHTING_DEPTHS.emissive`, over the night's light map. They take no
+  town tint and register no lighting.
+- **Night only:** the sprites are made at the first frame whose
+  `emissiveStrength` is above 0 (dusk), never by day, and their alpha is the
+  glint's level × `opacity` × that strength, so they rise with the evening and
+  are gone by morning. "Always daytime" gives none.
+- **Twinkle:** each glint is lit for 30% of its own 2.6-4.8 s period, one
+  sine hump stepped to 4 levels (arms 0-2 px). **Reduced motion** keeps the
+  glints but holds each at its own steady level (at least 0.4), so nothing
+  blinks. **Light** quality draws every third glint (8, not 24) in 2 steps with
+  1 px arms, and a live switch remakes only the glint sprites.
+- **Budget:** no texture and no bytes. Each glint is 2 sprites counted
+  against the visit's `maxParticles` (128): 48 on Full, 16 on Light, from dusk.
+  A refusal leaves the water running and records an issue.
+
 ## Parsing and coordinates
 
 Use `parseZoneAmbienceSpec(unknown, expectedSlug, actualImageDimensions)` before

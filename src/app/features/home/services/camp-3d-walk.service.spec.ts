@@ -348,6 +348,50 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.plotFrame()).toBeNull();
     });
 
+    it("keeps the camera's cover as the plot is left, the fade's last step included, until a source attaches again", async () => {
+        const { walk } = setup();
+        // Phaser's fade-out: alpha 0.97 on the last frame the view drew, then
+        // 1 and FADE_OUT_COMPLETE in one step, whose handler leaves the plot.
+        let alpha = 0.97;
+        walk.attachSource({ ...source(), shade: () => ({ alpha, color: 'rgb(0, 0, 0)' }) });
+        expect(walk.partingFrame()).toBeNull();
+        alpha = 1;
+        // Not awaited: the view would still be drawing (a mounted one is the next test's).
+        void walk.leavePlot();
+        expect(walk.plotFrame()).toBeNull();
+        expect(walk.partingFrame()).toEqual({ shade: { alpha: 1, color: 'rgb(0, 0, 0)' } });
+        // The shutdown's second leave, with the source already gone, keeps it.
+        void walk.leavePlot();
+        expect(walk.partingFrame()).toEqual({ shade: { alpha: 1, color: 'rgb(0, 0, 0)' } });
+        // The next camp starts with nothing over it.
+        walk.attachSource(source());
+        expect(walk.partingFrame()).toBeNull();
+        // A camp left with nothing over it (or a source with no camera) leaves no cover.
+        void walk.leavePlot();
+        expect(walk.partingFrame()).toBeNull();
+        walk.attachSource({ ...source(), shade: () => null });
+        void walk.leavePlot();
+        expect(walk.partingFrame()).toBeNull();
+        await Promise.resolve();
+    });
+
+    it('drops the parting cover once the view that was left has unmounted, so the next view (the docked editor) never mounts under it', async () => {
+        localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
+        const { walk, flush } = setup();
+        walk.attachSource({ ...source(), shade: () => ({ alpha: 1, color: 'rgb(0, 0, 0)' }) });
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        const detach = walk.attach();
+        const leaving = walk.leavePlot();
+        flush();
+        await Promise.resolve();
+        // The view still draws: it lays the black.
+        expect(walk.partingFrame()).toEqual({ shade: { alpha: 1, color: 'rgb(0, 0, 0)' } });
+        detach();
+        await leaving;
+        expect(walk.partingFrame()).toBeNull();
+    });
+
     it('offers the camp in 3D exactly when the toggle would act: a pilot camp, a capable device, the switch on, the editor shut', () => {
         const { walk, overlay, editorOpen, flush } = setup();
         expect(walk.offered()).toBe(false);
