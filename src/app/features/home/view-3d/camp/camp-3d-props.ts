@@ -370,6 +370,8 @@ export interface Camp3dPropsCounts {
 interface Camp3dLotSign {
     readonly post: THREE.Group;
     readonly blob: ContactBlob;
+    /** Where a click on it walks the walker: the sign's foot, as the facts place it (the plot's own anchor). */
+    readonly point: PlotPoint;
 }
 
 /** A yard piece as `yardPlans` reads it off the yard: what it draws from, and the key a restage compares. */
@@ -527,12 +529,11 @@ export class Camp3dProps {
     private signStanding: THREE.Object3D | null = null;
     /**
      * Where a click on each walk-up the props stand sends the walker, plot
-     * px (`walkHit`): the house's door, the road sign's foot and each slot
-     * sign's, as the facts place them (the plot's own anchors).
+     * px (`walkHit`): the house's door and the road sign's foot, as the facts
+     * place them (the plot's own anchors); each slot sign's is on its entry.
      */
     private readonly houseDoor: PlotPoint | null;
     private readonly signPoint: PlotPoint | null;
-    private readonly lotSignPoints = new Map<number, PlotPoint>();
     /**
      * Sudowoodo's stand as it stands (`PlotFacts.wares`): its model, or null
      * until (and unless) it comes. What the prompt outlines; a click on it
@@ -601,7 +602,6 @@ export class Camp3dProps {
         this.yardOrigin = facts.yardOrigin;
         this.houseDoor = facts.house ? { x: facts.house.door.x, y: facts.house.door.y } : null;
         this.signPoint = facts.sign ? { x: facts.sign.x, y: facts.sign.y } : null;
-        for (const fact of facts.lotSigns ?? []) this.lotSignPoints.set(fact.slot, { x: fact.x, y: fact.y });
         this.setYard(facts.yard);
         for (const plan of this.yardPlans()) this.buildStand(plan, false);
         this.lamps = this.standingLamps();
@@ -667,7 +667,7 @@ export class Camp3dProps {
             const post = new THREE.Group();
             post.name = `${card.instanceId}:post`;
             post.add(mesh);
-            const sign: Camp3dLotSign = { post, blob: signBlob(card) };
+            const sign: Camp3dLotSign = { post, blob: signBlob(card), point: { x: fact.x, y: fact.y } };
             this.lotSigns.set(fact.slot, sign);
             if (fact.label !== null) this.group.add(post);
             void this.swapIn(
@@ -1503,10 +1503,7 @@ export class Camp3dProps {
         for (let node: THREE.Object3D | null = hit.object; node && node !== this.group; node = node.parent) {
             if (node === this.house && this.houseDoor) return { point: this.houseDoor, piece: null };
             if ((node === this.signStanding || node === this.signMesh) && this.signPoint) return { point: this.signPoint, piece: null };
-            for (const [slot, sign] of this.lotSigns) {
-                const point = this.lotSignPoints.get(slot);
-                if (node === sign.post && point) return { point, piece: null };
-            }
+            for (const { post, point } of this.lotSigns.values()) if (node === post) return { point, piece: null };
             for (const pickup of this.pickups.values()) {
                 if (node === pickup.object) return { point: plot(pickup.feet), piece: null };
             }
