@@ -57,9 +57,9 @@ and a before image for each fixed one, is `docs/review/friend-area-collision/`
 
 ## Verification
 
-- `pnpm run test:dir src/app/features/home src/app/core/scenes src/testing
-  src/app/shared/config src/app/features/town`: green after the
-  `CORE_GAPS` edit (see the final run in the commit).
+- `pnpm run lint` (0 errors), `pnpm run typecheck` (all five projects) and
+  `pnpm run test` (1569 files, 29,008 tests passed, 17 skipped) are green,
+  as is `pnpm run lint:spelling` after this note was written.
 - The witness table was checked against the OLD maps too: every recut map
   fails at least one of its witnesses on its old layer (Volcanic Pit fails
   four: both lava seas as solid, the causeway and the dais as ground).
