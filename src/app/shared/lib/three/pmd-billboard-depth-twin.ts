@@ -42,10 +42,11 @@ export function billboardCornerDepth(
     const across = sight.dot(upright);
     if (across >= -1e-4) return depth;
     const reach = twinHit.copy(nudged).sub(eye).dot(upright) / across;
-    if (reach <= 0) return depth;
     const hit = twinHit.copy(eye).addScaledVector(sight, reach);
+    const w = hit.clone().applyMatrix4(camera.matrixWorldInverse).z;
+    if (w >= 0) return depth;
     const ndc = hit.project(camera).z;
-    depth = Math.max(Math.min(depth, ndc), -0.9999);
+    depth = Math.max(Math.min(depth, ndc), -1);
     return depth;
 }
 

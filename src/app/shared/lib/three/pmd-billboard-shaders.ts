@@ -31,6 +31,11 @@
  * The spike's second, world-space mode was the comparison D7 was judged by
  * and is gone with the decision.
  */
+// (GLSL notes, kept out of the shipped string:)
+// Where this corner stands in the world: the anchor, plus its offset on
+// screen at the anchor's depth along the camera's right and up (the card
+// stands in the view plane there). The sun's shadow map and the upright
+// depth both read it.
 export const BILLBOARD_VERTEX = /* glsl */ `
 #include <common>
 #include <shadowmap_pars_vertex>
@@ -54,10 +59,6 @@ void main() {
     vec3 toCam = normalize(cameraPosition - uAnchor);
     vec3 nudged = uAnchor + toCam * uDepthNudge;
     vec4 depthClip = projectionMatrix * viewMatrix * vec4(nudged, 1.0);
-    // Where this corner stands in the world: the anchor, plus its offset on
-    // screen at the anchor's depth along the camera's right and up (the card
-    // stands in the view plane there). The sun's shadow map and the upright
-    // depth both read it.
     float cardWorldPerPx = 2.0 * clip.w / (projectionMatrix[1][1] * uViewport.y);
     vec3 cardRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 cardUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
@@ -67,9 +68,8 @@ void main() {
     vec3 ray = cardPoint - cameraPosition;
     float rn = dot(ray, uUpright.xyz);
     if (uUpright.w > 0.5 && rn < -1e-4) {
-        float k = dot(nudged - cameraPosition, uUpright.xyz) / rn;
-        vec4 hit = projectionMatrix * viewMatrix * vec4(cameraPosition + ray * k, 1.0);
-        if (k > 0.0 && hit.w > 0.0) depthNdc = max(min(depthNdc, hit.z / hit.w), -0.9999);
+        vec4 hit = projectionMatrix * viewMatrix * vec4(cameraPosition + ray * (dot(nudged - cameraPosition, uUpright.xyz) / rn), 1.0);
+        if (hit.w > 0.0) depthNdc = max(min(depthNdc, hit.z / hit.w), -1.0);
     }
     gl_Position = vec4((p / uViewport * 2.0 - 1.0) * depthClip.w, depthNdc * depthClip.w, depthClip.w);
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -103,6 +103,9 @@ void main() {
  * ACES straight to the screen, or linear into a post chain whose output
  * pass tone-maps and encodes, with no flag to keep in step.
  */
+// (GLSL notes, kept out of the shipped string:)
+// The display colours, written out as linear so the colour-space chunk
+// hands them to the screen unchanged.
 export const BILLBOARD_FRAGMENT = /* glsl */ `
 #include <common>
 #include <packing>
@@ -131,8 +134,6 @@ void main() {
     vec3 albedo = sRGBTransferEOTF(vec4(c.rgb * uTint, 1.0)).rgb;
     vec3 col = albedo * (uLight + uSunLight * sunShade) + uRim * open;
 #else
-    // The display colours, written out as linear so the colour-space chunk
-    // hands them to the screen unchanged.
     vec3 col = sRGBTransferEOTF(vec4(c.rgb * uTint + uRim * open, 1.0)).rgb;
 #endif
     gl_FragColor = vec4(col, 1.0);

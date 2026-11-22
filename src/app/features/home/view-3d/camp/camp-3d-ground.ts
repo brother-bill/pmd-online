@@ -92,6 +92,8 @@ vSurface = aSurface;
 vGroundXZ = (modelMatrix * vec4(transformed, 1.0)).xz;
 `;
 
+// (GLSL notes, kept out of the shipped string:)
+// The fine grain's lattice turned off the yard's grid, so its cells never line up with the cells.
 const FRAGMENT_PARS = /* glsl */ `
 varying vec3 vDirtColour;
 varying vec4 vSurface;
@@ -101,7 +103,6 @@ uniform vec2 uGroundGrain;
 uniform float uGroundJitter;
 uniform float uGroundBump;
 ${CAMP_GROUND_NOISE_GLSL}
-// The fine grain's lattice turned off the yard's grid, so its cells never line up with the cells.
 const mat2 CG_TURN = mat2(0.8, -0.6, 0.6, 0.8);
 float cgFine(vec2 p) {
     return campGroundNoise(CG_TURN * (p * uGroundGrain.y) + 13.7);
@@ -109,15 +110,17 @@ float cgFine(vec2 p) {
 `;
 
 /** In place of three's `color_fragment`: the two colours mixed by the crisp dirt, and the grain. */
+// (GLSL notes, kept out of the shipped string:)
+// Outside the branch: a derivative in non-uniform control flow is undefined.
+// Past the fade nothing is left of the detail, so the far hills skip its noise.
+// Grass warms a little where its grain is high: a dry tip, not a new colour.
 const FRAGMENT_COLOUR = /* glsl */ `
 float cgNear = 1.0 - smoothstep(uGroundFade.x, uGroundFade.y, length(vViewPosition));
 vec2 cgP = vGroundXZ;
 float cgDirt = vSurface.x;
-// Outside the branch: a derivative in non-uniform control flow is undefined.
 float cgSoft = max(fwidth(cgDirt) * 1.5, 0.04);
 float cgN1 = 0.5;
 float cgN2 = 0.5;
-// Past the fade nothing is left of the detail, so the far hills skip its noise.
 if (cgNear > 0.0) {
     cgN1 = campGroundNoise(cgP * uGroundGrain.x);
     cgN2 = cgFine(cgP);
@@ -135,7 +138,6 @@ if (cgNear > 0.0) {
         + vSurface.z * (cgN2 - 0.5) * 0.08
         - vSurface.w * smoothstep(0.35, 0.75, cgN1) * 0.14;
     cgColour *= 1.0 + cgTone * cgNear;
-    // Grass warms a little where its grain is high: a dry tip, not a new colour.
     cgColour.r *= 1.0 + cgGrass * (cgN1 - 0.5) * 0.08 * cgNear;
 }
 diffuseColor.rgb *= cgColour;
