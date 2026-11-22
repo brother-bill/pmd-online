@@ -31,6 +31,7 @@ import { CampResidents, type CampResidentReport } from './camp-residents';
 import type { ZoneSceneData } from '../../../../core/scenes/district-kit/zone-scene-data';
 import type { DistrictAmbience } from '../../../../core/scenes/district-kit/ambience/district-ambience';
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
+import type { Rgb } from '../../../../shared/lib/lighting/light-map';
 import type { ZoneAmbienceDiagnostics, ZoneAmbienceLamp, ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodAmbientAt, zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
 import { ZoneNight, type ZoneNightReport } from './zone-night';
@@ -404,6 +405,11 @@ export class ZoneScene extends DistrictScene {
     /** What the proof's test hook reads: the mood, the ambient, each light's level and the map's report. Null off a night. */
     nightReport(): ZoneNightReport | null {
         return this.night?.report() ?? null;
+    }
+
+    /** What the night's light map holds at painting `x, y` now (white is the art as painted); null off a night. */
+    nightSample(x: number, y: number): Rgb | null {
+        return this.night?.sample(x, y) ?? null;
     }
 
     protected override districtPois(): readonly DistrictPoi[] {

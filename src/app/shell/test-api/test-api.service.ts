@@ -20,6 +20,7 @@ import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import { StadiumSpriteDiagnostics, evictStadiumTestSprites, stadiumSpeciesLoads } from './stadium-sprite-diagnostics';
 import { liveZoneWaterTextures, observeZoneWater } from './zone-water-observation';
 import { observeTimeOfDay } from './time-of-day-observation';
+import { observeZoneNight } from './zone-night-observation';
 import { PokemonLoaderService } from '../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../shared/lib/rendering/phaser-park';
@@ -2200,6 +2201,14 @@ export class TestApiService implements TestApiHookSink {
             /** Copied water/painting/lighting facts for the live zone; null anywhere else. */
             zoneAmbience: () => (isDevMode() || environment.debugHooks)
                 ? observeZoneWater(this.scenes.getCurrentScene()) : null,
+            /**
+             * The live Friend Area's night (`ZoneScene.nightReport`): its mood,
+             * ambient, each light's level, the lava held full-bright and each
+             * lava surface's frame, plus what the light map holds at `points`
+             * (painting px). Null off a zone's night.
+             */
+            zoneNight: (points?: readonly { x: number; y: number }[]) => (isDevMode() || environment.debugHooks)
+                ? observeZoneNight(this.scenes.getCurrentScene(), points) : null,
             /**
              * The live outdoor scene's time-of-day layer: the camera's view and
              * bounds, and each lit surface's day draw and night twin with the

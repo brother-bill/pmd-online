@@ -97,6 +97,9 @@ describe('ZoneScene night wiring', () => {
         scene.mountNight();
         const report = scene.nightReport()!;
         expect(report.mood).toBe('volcanic');
+        // The light map at a point (`__pmdTestApi.zoneNight`'s samples). The fake
+        // renderer draws no map, so it reads as painted; the e2e reads the colour.
+        expect(scene.nightSample(10, 10)).toEqual({ r: 1, g: 1, b: 1 });
         expect(report.ambient).toBe(BALANCE.zoneNight.moods.volcanic.night);
         expect(report.lightMap).toMatchObject({ width: 320, height: 240 });
         expect(events.listenerCount('update')).toBe(1);
@@ -105,6 +108,7 @@ describe('ZoneScene night wiring', () => {
         expect(events.listenerCount('update')).toBe(1);
         scene.shutdown();
         expect(scene.nightReport()).toBeNull();
+        expect(scene.nightSample(10, 10)).toBeNull();
         expect(events.listenerCount('update')).toBe(0);
     });
 
