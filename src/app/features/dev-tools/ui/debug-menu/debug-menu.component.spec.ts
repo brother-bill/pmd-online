@@ -18,7 +18,7 @@ import { ProgressionService } from '../../../story/services/progression.service'
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { StoryStateService } from '../../../story/services/story-state.service';
-import { DebugMenuComponent, HUB_TOGGLES } from './debug-menu.component';
+import { DEV_HUB_DEFAULT_WIDTH, DEV_HUB_WIDTHS, DEV_HUB_WIDTH_KEY, DebugMenuComponent, HUB_TOGGLES } from './debug-menu.component';
 import { DEV_TOOL_TOGGLES, type DevToolToggle } from '../../../../core/services/dev-state/dev-tool-toggles';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { SaveSlotsService } from '../../../settings/services/save-slots.service';
@@ -58,17 +58,28 @@ function productionBuild(debugHooks: boolean): void {
 function fakeTools(gateOpen: boolean) {
     const gate = signal(gateOpen);
     const hub = signal(false);
+    const minimized = signal(false);
     const toggles = signal<Partial<Record<DevToolToggle, boolean>>>({});
     const tools = {
         gate,
         canUseDevTools: () => gate(),
         hubOpen: computed(() => hub() && gate()),
+        hubMinimized: computed(() => minimized() && gate()),
         openHub: () => {
             if (!gate()) return false;
+            minimized.set(false);
             hub.set(true);
             return true;
         },
-        closeHub: () => hub.set(false),
+        closeHub: () => {
+            hub.set(false);
+            minimized.set(false);
+        },
+        minimizeHub: () => {
+            if (!hub()) return;
+            hub.set(false);
+            minimized.set(true);
+        },
         toggleHub: () => (hub() ? (hub.set(false), true) : tools.openHub()),
         stored: (id: DevToolToggle) => toggles()[id] === true,
         isOn: (id: DevToolToggle) => gate() && toggles()[id] === true,
@@ -186,6 +197,61 @@ describe('the Dev tools hub: who gets it', () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F3' }));
         fixture.detectChanges();
         expect(el.querySelector('.debug-panel')).toBeNull();
+    });
+});
+
+describe('the Dev tools hub: width, minimize and close (owner playtest 2026-11-21)', () => {
+    const cols = (el: HTMLElement) => (el as HTMLElement).style.getPropertyValue('--dev-hub-cols');
+
+    it('opens wide by default, and a width preset is pressed, applied and remembered', async () => {
+        const { fixture, el } = await openMenu(true);
+        expect(DEV_HUB_DEFAULT_WIDTH).toBe('wide');
+        expect(cols(el)).toBe(String(DEV_HUB_WIDTHS.wide));
+        expect(DEV_HUB_WIDTHS.narrow).toBeGreaterThan(19);
+        const wide = el.querySelector<HTMLButtonElement>('[data-testid="dev-tools-width-wide"]')!;
+        expect(wide.getAttribute('aria-pressed')).toBe('true');
+        el.querySelector<HTMLButtonElement>('[data-testid="dev-tools-width-wider"]')!.click();
+        fixture.detectChanges();
+        expect(cols(el)).toBe(String(DEV_HUB_WIDTHS.wider));
+        expect(wide.getAttribute('aria-pressed')).toBe('false');
+        expect(localStorage.getItem(DEV_HUB_WIDTH_KEY)).toBe('wider');
+    });
+
+    it('reads a remembered width, and ignores a stored value it does not know', async () => {
+        localStorage.setItem(DEV_HUB_WIDTH_KEY, 'narrow');
+        expect(cols((await openMenu(true)).el)).toBe(String(DEV_HUB_WIDTHS.narrow));
+        TestBed.resetTestingModule();
+        localStorage.setItem(DEV_HUB_WIDTH_KEY, 'enormous');
+        expect(cols((await openMenu(true)).el)).toBe(String(DEV_HUB_WIDTHS.wide));
+    });
+
+    it('minimizes to a tab that hands the keys back, and the tab opens the hub again', async () => {
+        const { fixture, el, tools } = await openMenu(true);
+        expect(el.querySelector('[data-testid="dev-tools-tab"]')).toBeNull();
+        el.querySelector<HTMLButtonElement>('[data-testid="dev-tools-minimize"]')!.click();
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-panel')).toBeNull();
+        expect(tools.hubOpen()).toBe(false);
+        const tab = el.querySelector<HTMLButtonElement>('[data-testid="dev-tools-tab"]');
+        expect(tab?.textContent?.trim()).toBe('devTools.restore');
+        expect(tab?.hasAttribute('libgamebtn')).toBe(true);
+        tab!.click();
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-panel')).not.toBeNull();
+        expect(el.querySelector('[data-testid="dev-tools-tab"]')).toBeNull();
+    });
+
+    it('F3 opens the hub from its tab, and Close takes the tab away too', async () => {
+        const { fixture, el, tools } = await openMenu(true);
+        tools.minimizeHub();
+        fixture.detectChanges();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F3' }));
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-panel')).not.toBeNull();
+        el.querySelector<HTMLButtonElement>('[data-testid="dev-tools-close"]')!.click();
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-panel')).toBeNull();
+        expect(el.querySelector('[data-testid="dev-tools-tab"]')).toBeNull();
     });
 });
 
