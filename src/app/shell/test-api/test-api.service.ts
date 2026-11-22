@@ -287,8 +287,10 @@ const HUB_STATION_DIALOGS: Record<
     tmshop: { component: KecleonShopDialogComponent, data: { kind: 'tms' } },
     megashop: { component: KecleonShopDialogComponent, data: { kind: 'megas' } },
     // Sudowoodo's Wares (doc 22 §5.2 / doc 31 §4 D1; the Kecleon cousin's
-    // until the owner's 2026-10-13 move) — category shelves, so a probe
-    // opens it to assert the tab strip, not just a buy.
+    // until the owner's 2026-10-13 move, on the square until his stall moved
+    // to the player's base on 2026-11-21: the plot's `wares` walk-up) —
+    // category shelves, so a probe opens it to assert the tab strip, not
+    // just a buy.
     wareshop: { component: KecleonShopDialogComponent, data: { kind: 'wares' } },
     storage: { component: StorageDialogComponent },
     team: { component: TeamManagementDialogComponent },

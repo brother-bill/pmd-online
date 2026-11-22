@@ -59,9 +59,11 @@ test(`${JOURNEY}: the Ground picker offers the seven camps and saves one, which 
         });
     });
     // The Ground shelf is on sale only while Sudowoodo's counter is open,
-    // and it is open only with api-time's day stock (#4598).
+    // and it is open only with api-time's day stock (#4598). His dialog
+    // alone: his stall is on the base since 2026-11-21 (`wares-shelves.spec.ts`
+    // walks up to it), and this journey stands in the square.
     await routeWaresStock(page);
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('wareshop'))).toBe(true);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('wareshop'))).toBe(true);
     const wares = page.locator('app-kecleon-shop-dialog');
     await wares.getByRole('tab', { name: 'Ground', exact: true }).click();
     await wares.getByRole('button', { name: /^Change of Ground,/ }).click();

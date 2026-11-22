@@ -672,7 +672,15 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 179,190 B
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 179,188 B
+     * (2026-11-22: Sudowoodo's stand, the operator's model on its point and
+     * the prompt's outline on it; paid for by sharing the props' and the
+     * yard editor's one `inScene`, one builder for the signposts' cards and
+     * blobs, the pickups' cards through the same, each slot sign's walk
+     * point on its own entry rather than a map beside it, and no counts
+     * field for the stand. `main` measured 179,206 B just before it, over
+     * this ceiling, so this pays that back too; the next growth here has to
+     * pay for itself again); 179,190 B
      * (2026-11-22, #4606: the yard editor's camera fits the yard through the
      * projection, `camp3dEditorDistance`, and fits again on a new frame;
      * paid for by measuring without three's license banner, which the

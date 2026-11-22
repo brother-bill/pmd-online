@@ -66,14 +66,10 @@ describe('the v5 square', () => {
         expect(monDepth({ y: keeper.y })).toBeLessThan(DISTRICT_DEPTHS.above);
     });
 
-    it("Sudowoodo stands between his stall's back and its counter: 2 px from the counter's row is enough", () => {
-        const back = contract().objects.find(object => object.id === 'stall-back')!;
-        const counter = contract().objects.find(object => object.id === 'stall-counter')!;
-        const keeper = layout.stations.find(station => station.key === 'wareshop')!;
-        expect(keeper).toMatchObject({ x: 856, y: 454 });
-        // Feet at 470: over the awning and posts (449), under the counter (472).
-        expect(monDepth({ y: keeper.y })).toBeGreaterThan(v5ObjectDepth(back));
-        expect(v5ObjectDepth(counter)).toBeGreaterThan(monDepth({ y: keeper.y }));
+    it("Sudowoodo's stall is gone from the square: no keeper, no back, no counter (his stall moved to the base)", () => {
+        expect(contract().objects.map(object => object.id)).not.toContain('stall-back');
+        expect(contract().objects.map(object => object.id)).not.toContain('stall-counter');
+        expect(layout.stations.map(station => station.key)).not.toContain('wareshop');
     });
 
     it('objects sort against walkers by the pixel: feet on the row or below in front, a pixel above behind', () => {

@@ -45,8 +45,10 @@ import {
  *              choice (doc 19 §7).
  *
  * A fifth, `wares` (Kecleon's furniture stall), stood here until the owner
- * took it off the base (2026-10-13): the shop is Sudowoodo's on the square
- * now, and the points were deleted from all seven maps.
+ * took it off the base (2026-10-13) and the points were deleted from all
+ * seven maps. The shop came back to the base with Sudowoodo on 2026-11-21,
+ * but not onto the maps: `features/home/config/wares-stall.ts` holds one
+ * point per camp.
  *
  * ## Why the exit is not PMDO's own rect
  *

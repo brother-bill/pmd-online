@@ -102,7 +102,8 @@ describe('pickSquareLayout: v5 for everyone, the shipped square as the fallback'
         // and the Kecleon brothers' pixel (`v5Stations`).
         expect(layout.v5?.contract).toEqual({ ...CONTRACT, colliders: v5Colliders(CONTRACT), stations: v5Stations(CONTRACT) });
         expect(layout.descriptor.image).toBe(url('base.png'));
-        expect(layout.stations.find(station => station.key === 'wareshop')).toMatchObject({ x: 856, y: 454 });
+        // The contract still carries Sudowoodo's point; his stall moved to the base (`SQUARE_V5_RETIRED`).
+        expect(layout.stations.map(station => station.key)).not.toContain('wareshop');
         expect(load).toHaveBeenCalledWith(layout);
         expect(markAvailability).toHaveBeenCalledWith(true);
     });

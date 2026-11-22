@@ -24,8 +24,9 @@ import type { LightSource } from '../../../../shared/lib/lighting/light-map';
  *   own lamp post (`SQUARE_V5_LANTERN_SHEET`, the post the Guild Grounds'
  *   lamps are cut from too), cut off its post in two shapes. `bracket` is the
  *   arm and the lantern under it, hung from a post's side: the Kecleon
- *   stall's fence posts (one each side, hanging over the counter's two ends),
- *   Sudowoodo's awning post and the bulletin board's post. `sconce` is the
+ *   stall's fence posts (one each side, hanging over the counter's two ends)
+ *   and the bulletin board's post. (Sudowoodo's awning post had one until
+ *   his stall moved to the player's base, owner playtest 2026-11-21.) `sconce` is the
  *   lantern on its hook, flat on a wall: one each side of the three counter
  *   houses' doors (Chansey's, Persian's, the party post's). Each is a lamp:
  *   it lights through the same `LampLightLayer` (its own seeded moment in
@@ -116,7 +117,6 @@ export interface SquareV5Spill {
 }
 
 const KECLEON_YARD: SquareV5LightAnchor = { id: 'yard-256-248', x: 255, y: 247, footY: 260 };
-const WARES_COUNTER: SquareV5LightAnchor = { id: 'stall-counter', x: 831, y: 448, footY: 472 };
 const BOARD: SquareV5LightAnchor = { id: 'board', x: 839, y: 244, footY: 279 };
 const DOME_COUNTER: SquareV5LightAnchor = { id: 'dome-counter', x: 604, y: 471, footY: 524 };
 const DOME: SquareV5LightAnchor = { id: 'dome-body', x: 597, y: 362, footY: 472 };
@@ -167,9 +167,6 @@ function doorLanterns(door: CounterDoor): SquareV5Lantern[] {
  * on rows 233–236, and its lantern hangs over the counter's end, rows
  * 239–248, either side of the brothers (who stand at x 284 and 300).
  *
- * Sudowoodo's stall: the left awning post is x 833–837 under the awning's
- * edge (row 436); the lantern hangs in under the awning, beside the wares.
- *
  * The bulletin board: its right post is x 877–883 under the thatch (its eave
  * row 258); the lantern hangs outside it, toward the gate road it is read
  * from.
@@ -184,7 +181,6 @@ export const SQUARE_V5_LANTERNS: readonly SquareV5Lantern[] = [
     { id: 'kecleon-w', station: 'shop', object: KECLEON_YARD, cut: 'bracket', flip: false, x: 264, y: 233, radius: 44 },
     { id: 'kecleon-e', station: 'tmshop', object: KECLEON_YARD, cut: 'bracket', flip: true, x: 310, y: 233, radius: 44 },
     ...COUNTER_DOORS.flatMap(doorLanterns),
-    { id: 'wares-w', station: 'wareshop', object: WARES_COUNTER, cut: 'bracket', flip: false, x: 838, y: 435, radius: 44 },
     { id: 'board-e', station: 'board', object: BOARD, cut: 'bracket', flip: false, x: 884, y: 258, radius: 52 },
     { id: 'xatu-w', station: 'appraisal', object: DOME_COUNTER, cut: 'bracket', flip: false, x: 621, y: 496, radius: 44 },
     { id: 'xatu-e', station: 'appraisal', object: DOME_COUNTER, cut: 'bracket', flip: true, x: 666, y: 496, radius: 44 },
@@ -194,7 +190,8 @@ export const SQUARE_V5_LANTERNS: readonly SquareV5Lantern[] = [
 /**
  * The spills: the Kecleon stall onto the carpet of path in front of its
  * counter, each counter house onto its doorstep and the counter in front of
- * it, and Sudowoodo's stall onto the road where it is served from.
+ * it. (Sudowoodo's stall threw one onto the east road until it moved to the
+ * player's base, 2026-11-21.)
  */
 export const SQUARE_V5_SPILLS: readonly SquareV5Spill[] = [
     { id: 'kecleon-front', station: 'shop', object: KECLEON_YARD, x: 292, y: 266, radius: 46, lanterns: ['kecleon-w', 'kecleon-e'] },
@@ -207,7 +204,6 @@ export const SQUARE_V5_SPILLS: readonly SquareV5Spill[] = [
         radius: 38,
         lanterns: [`${door.name}-door-w`, `${door.name}-door-e`],
     })),
-    { id: 'wares-front', station: 'wareshop', object: WARES_COUNTER, x: 856, y: 482, radius: 34, lanterns: ['wares-w'] },
     { id: 'xatu-front', station: 'appraisal', object: DOME_COUNTER, x: 648, y: 530, radius: 40, lanterns: ['xatu-w', 'xatu-e'] },
 ];
 

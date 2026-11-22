@@ -29,6 +29,7 @@ import { plotPropColliders } from './plot-prop-colliders';
  * is not the owner's yard and carries none of the camp's own pieces.
  */
 
+import { waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
 /** The structure on the door before it has a door: the drawn def, its sheets, and the def before the CDN's stand-in. */
 export interface CampHouse {
     readonly def: HouseDef;
@@ -49,6 +50,8 @@ export interface CampGround {
     readonly exits: readonly PlotExitFact[];
     /** The friend-plot slot signs, where the source reads them (the outdoor plot); absent, none. */
     readonly lotSigns?: readonly PlotLotSignFact[];
+    /** Where Sudowoodo's stand stands on this camp (`waresStandPoint`); absent or null, none. */
+    readonly wares?: PlotPoint | null;
 }
 
 /** The yard on that ground: where its grid stands, its size, its room (null before a first piece) and the camp's own pieces that stand. */
@@ -81,6 +84,7 @@ export function campPlotFacts(ground: CampGround, yard: CampYard, house: CampHou
         sign: ground.sign ? { ...ground.sign } : null,
         exits: ground.exits.map(exit => ({ dir: exit.dir, trigger: { ...exit.trigger }, path: { ...exit.path } })),
         ...(ground.lotSigns ? { lotSigns: ground.lotSigns.map(sign => ({ ...sign })) } : {}),
+        ...(ground.wares ? { wares: { ...ground.wares } } : {}),
     };
 }
 
@@ -96,12 +100,15 @@ export function campGround(terrain: Pick<TerrainDef, 'id' | 'descriptor'>, map: 
     if (!door) return undefined;
     const { descriptor } = terrain;
     const sign = map.stations.find(point => point.name === 'sign');
+    const stall = waresStallFor(terrain.id);
     return {
         terrainId: terrain.id,
         painting: { key: belowTextureKey(descriptor), image: descriptor.image ?? null, w: map.widthPx, h: map.heightPx },
         door,
         sign: sign ? { x: sign.x, y: sign.y } : null,
         exits: campExitFacts(exitSigns(descriptor.exits, districtExitRects(descriptor, map), { width: map.widthPx, height: map.heightPx })),
+        // The owner's own camp (the yard pane is only ever theirs): Sudowoodo's stall stands on it.
+        wares: stall ? waresStandPoint(stall) : null,
     };
 }
 
@@ -134,12 +141,15 @@ export function standingCampDressing(input: {
         if (station.name === 'sign' || (station.name === 'pond' && terrain.water)) stations.push({ x: station.x, y: station.y });
     }
     stations.push(...friendPlotSigns(terrain.id).map(point => ({ ...point })));
+    // Sudowoodo's stall, a walk-up and solid, as the outdoor plot has it on the owner's camp.
+    const wares = waresStallFor(terrain.id);
+    if (wares) stations.push({ ...wares });
     const props = plotPropColliders({
         door: input.door,
         house: input.house,
         placed: input.placed,
         origin: input.origin,
-        map: { colliders: map.colliders, widthPx: map.widthPx, heightPx: map.heightPx },
+        map: { colliders: wares ? [...map.colliders, waresStallCollider(wares)] : map.colliders, widthPx: map.widthPx, heightPx: map.heightPx },
         spawn: map.anchors.get('spawn') ?? arrivalPoint(terrain.descriptor, map).spawn,
         stations,
         exit: districtExitRects(terrain.descriptor, map).get('hub'),

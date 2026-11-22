@@ -1,0 +1,104 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Subject } from 'rxjs';
+import { PlotScene } from './plot.scene';
+import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
+import { WARES_KEEPER, WARES_STALLS, WARES_STALL_ART, waresStallBox } from '../config/wares-stall';
+
+/**
+ * The plot scene's half of Sudowoodo's stall (owner playtest 2026-11-21):
+ * what the walk-up says and opens, what the camp draws and makes solid, and
+ * what it hands the 3D view. Where each camp's stall stands is
+ * `wares-stall-reach.spec.ts`'s.
+ */
+type Methods = Record<string, (...args: unknown[]) => unknown>;
+const methods = PlotScene.prototype as unknown as Methods;
+const call = (subject: object, name: string, ...args: unknown[]) => methods[name].call(subject, ...args);
+
+const AT = WARES_STALLS.forest;
+
+function subject(fields: Record<string, unknown> = {}) {
+    const closed = new Subject<unknown>();
+    const images: { key: string; x: number; y: number; depth: number; destroy: ReturnType<typeof vi.fn> }[] = [];
+    const base = {
+        anchors: { door: { x: 228, y: 204 }, wares: { ...AT } } as Record<string, { x: number; y: number } | undefined>,
+        yardOrigin: { x: 140, y: 116 },
+        map: { colliders: [{ kind: 'rect', x: 0, y: 0, w: 8, h: 8 }], widthPx: 504, heightPx: 552 },
+        storyText: (key: string) => key,
+        dialogService: { openDialog: vi.fn(() => ({ closed })) },
+        dialogBusy: false,
+        textures: { exists: () => true },
+        add: {
+            image: (x: number, y: number, key: string) => {
+                const image = {
+                    key, x, y, depth: 0, destroy: vi.fn(),
+                    setOrigin() { return image; },
+                    setDepth(depth: number) { image.depth = depth; return image; },
+                };
+                images.push(image);
+                return image;
+            },
+        },
+        registerLightingArt: vi.fn(),
+        pokemonLoader: { loadPokemon: vi.fn(async () => null) },
+        stageOwns: () => true,
+    };
+    const scene = Object.assign(Object.create(PlotScene.prototype) as object, base, fields) as typeof base & Record<string, unknown>;
+    return { scene, images, closed };
+}
+
+describe("Sudowoodo's stall on the plot scene", () => {
+    it('names his Wares at the walk-up, and opens the shop by its key with the Wares counter', () => {
+        const { scene, closed } = subject();
+        expect(call(scene, 'promptLabel', 'wares')).toBe('story.home.plot.wares.label');
+        expect(call(scene, 'openAnchor', 'wares')).toBe(true);
+        expect(scene.dialogService.openDialog).toHaveBeenCalledWith(SHOP_DIALOG, expect.objectContaining({ data: { kind: 'wares' } }));
+        // The walker holds still while the counter is open, and is let go when it closes.
+        expect(scene.dialogBusy).toBe(true);
+        closed.next(undefined);
+    });
+
+    it('opens nothing where no stall stands (a visit, a home zone)', () => {
+        const { scene } = subject({ anchors: { door: { x: 228, y: 204 } } });
+        expect(call(scene, 'openAnchor', 'wares')).toBe(false);
+        expect(scene.dialogService.openDialog).not.toHaveBeenCalled();
+    });
+
+    it("draws the square's stall sheets on the point, awning behind the keeper, counter in front of him and of a walker behind it", async () => {
+        const { scene, images } = subject();
+        await call(scene, 'createWaresStall', { generation: 0, owner: 0 });
+        expect(images.map(image => [image.x, image.y])).toEqual([
+            [AT.x + WARES_STALL_ART.back.dx, AT.y + WARES_STALL_ART.back.dy],
+            [AT.x + WARES_STALL_ART.counter.dx, AT.y + WARES_STALL_ART.counter.dy],
+        ]);
+        const [back, counter] = images;
+        expect(counter.depth).toBeGreaterThan(back.depth);
+        // Graded with the dusk like every other piece of the camp.
+        expect(scene.registerLightingArt).toHaveBeenCalledWith({ sprite: back, kind: 'surface' });
+        // His atlas is asked for with the station set, never a full variant.
+        expect(scene.pokemonLoader.loadPokemon).toHaveBeenCalledWith(scene, expect.any(String), 'Sudowoodo', { animations: ['Idle'] });
+    });
+
+    it('draws nothing where no stall stands', async () => {
+        const { scene, images } = subject({ anchors: {} });
+        await call(scene, 'createWaresStall', { generation: 0, owner: 0 });
+        expect(images).toEqual([]);
+        expect(scene.pokemonLoader.loadPokemon).not.toHaveBeenCalled();
+    });
+
+    it("makes the stall's box solid ground: in the camp's colliders while it stands, never otherwise", () => {
+        const { scene } = subject();
+        expect(call(scene, 'campColliders')).toContainEqual({ kind: 'rect', ...waresStallBox(AT) });
+        const bare = subject({ anchors: {} }).scene;
+        expect(call(bare, 'campColliders')).toBe(bare.map.colliders);
+    });
+
+    it('hands the 3D view Sudowoodo as a body behind his counter once his sprite stands, idle and facing the road', () => {
+        const { scene } = subject({
+            waresStall: { keeper: { sprite: { x: AT.x, y: AT.y, scene: {} }, shadow: {} } },
+        });
+        expect(call(scene, 'waresKeeperFrames')).toEqual([
+            expect.objectContaining({ id: WARES_KEEPER.id, species: 'Sudowoodo', x: AT.x, y: AT.y, dir: 'down', moving: false }),
+        ]);
+        expect(call(subject().scene, 'waresKeeperFrames')).toEqual([]);
+    });
+});

@@ -64,7 +64,8 @@ describe('HubWorldScene: which square an entry stands on', () => {
         expect(double.descriptor).toBe(double.layout.descriptor);
         expect(double.stations).toEqual(V5.stations);
         expect(double.hillPoint).toEqual(V5.hillPoint);
-        expect(double.stations.find(station => station.key === 'wareshop')).toMatchObject({ x: 856, y: 454 });
+        // Sudowoodo's point is in the contract and not on the square: his stall moved to the base.
+        expect(double.stations.find(station => station.key === 'wareshop')).toBeUndefined();
         expect(cacheV4Map).toHaveBeenCalledTimes(1);
         expect(loadV5Objects).toHaveBeenCalledTimes(1);
         expect(markAvailability).toHaveBeenCalledWith(true);
