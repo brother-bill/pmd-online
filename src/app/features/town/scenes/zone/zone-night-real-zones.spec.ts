@@ -164,7 +164,7 @@ async function mountedDiagnostics(art: Painting) {
     return { ready, diagnostics };
 }
 
-/** Cells a body centred there would overlap `rect` with. */
+/** Cells a body centered there would overlap `rect` with. */
 function cellsOver(grid: ReachGrid, rect: MapRect, halfWidth: number, halfHeight: number): number[] {
     const out: number[] = [];
     for (let cell = 0; cell < grid.open.length; cell++) {

@@ -707,7 +707,7 @@ It adds no runtime water/biome budget or gameplay RNG stream.
    issues as a claim that every selected component was included.
    `fitPx` (2026-11-22) is the two-sided cut for a curved shore, which keeps
    most of its staircase corners under `simplifyPx`: Douglas-Peucker on every
-   ring, kept only when every pixel centre the fitted region covers is selected
+   ring, kept only when every pixel center the fitted region covers is selected
    water in the UN-eroded window. Pair it with an erosion at least as large
    (`erode: 3, fitPx: 3`), which leaves the margin the fit cuts into. A fit
    that leaves the water or changes topology falls back to `simplifyPx`. Mind

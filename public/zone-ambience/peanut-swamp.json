@@ -1150,7 +1150,7 @@
     "lights": [
       { "id": "cattail-north-west", "x": 133, "y": 72, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
       { "id": "cattail-north-east", "x": 314, "y": 80, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
-      { "id": "cattail-north-centre", "x": 166, "y": 104, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
+      { "id": "cattail-north-center", "x": 166, "y": 104, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
       { "id": "cattail-east", "x": 379, "y": 206, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
       { "id": "cattail-west", "x": 25, "y": 242, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
       { "id": "cattail-south-east", "x": 385, "y": 305, "radius": 26, "color": "#fff0a0", "strength": 0.55, "flicker": "pulse" },
