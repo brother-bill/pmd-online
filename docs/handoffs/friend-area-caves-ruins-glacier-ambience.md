@@ -20,6 +20,8 @@ ZoneNight and ZoneLamps work already on `main` reads these files as they are.
 | **new** `public/zone-ambience/aged-chamber-o.json` | eerie; the violet floor glyph, its stem and the wall glyph; two `Spooky_Ghost_Lamp`s on the dais |
 | **new** `public/zone-ambience/frigid-cavern.json` | underground; the inlaid snowflake and six painted glints; two `Crystal_Lamp`s beside the disc; the disc as an `ice-disc` still region at opacity 0.18 |
 | **new** `features/town/scenes/zone/zone-ambience-caves-ruins-glacier.spec.ts` | Every painting checked against its manifest SHA-256 and size. Strict parse equal to the file; the authored mood is what `zoneMoodFor` answers; at least one light; each light over its painted color. Each lamp is on single-frame art in `objects-manifest.json`, whole on the painting, with its head inside its art, and its footprint off water. Reach: for the roster's three bodies, every exit is still walked into and no ground the spawn reached is cut off. Echo Cave's pools own pool pixels (purity over 98%, coverage 89%). The frozen disc covers the snowflake and stops inside the rim. Both mount within the visit budget |
+| **new** `features/town/scenes/zone/zone-lamp-footprint.ts` | `colliderCovers` and `zoneLampFootprint`, moved out of `zone-lamps.ts` (which imports them) |
+| **new** `features/town/scenes/district/object-sheet.ts` | `objectSheetFor`, moved out of `district-props.ts`; its six importers import it from here |
 | `shared/lib/zone-ambience/zone-ambience-contract.spec.ts` | The shipped-file test checks that the original twelve are still present, not that there are exactly twelve |
 | `docs/design/61-zone-ambience.md` | New section "Caves, ruins and glacier sidecars" |
 
@@ -48,6 +50,12 @@ ZoneNight and ZoneLamps work already on `main` reads these files as they are.
 - **East lanterns are not mirrored.** `Crafted_Iron_Lantern` hangs to the right
   on both sides, because `ZoneLamps` draws no flip and the manifest has no
   `.Flip` for it (see the art list).
+- **Lamp geometry and `objectSheetFor` got modules of their own.** The first
+  full run failed `zone-night.spec.ts`'s lava test: its earcut spy saw no call.
+  The new spec had imported `zone-lamps.ts` and `district-props.ts` at run
+  time, and both pull in the district lighting chunk. That moved
+  `LightMapLayer`'s chunk, the same hazard the lamps handoff reports. The spec
+  now imports only the two light modules.
 - **No `biome` override.** Particles stay as the tags infer them: snow in
   Frigid Cavern, none in the other nine.
 
@@ -83,7 +91,12 @@ manifest. These are the pieces that would replace a stand-in:
 - The new spec: 87 tests green. Two mutations fail it as they should (a light
   moved 60 px off its glow, and a lamp put in the middle of Cryptic Cave's
   walkway).
-- Lint, typecheck and the full unit suite: see the job's final report.
+- `pnpm run lint` and `pnpm run typecheck`: exit 0 (143 existing
+  `no-fixed-type` warnings).
+- `pnpm run test`, first run: 1,605 files, 27,809 passed, 2 failed. One was
+  `zone-night`'s earcut spy (fixed above). The other was `camp-layout.spec.ts`'s
+  beau-plains case, a 5 s timeout on a test that took 43 s on the loaded box.
+  It reads no sidecar. Second run: see the job's final report.
 - No e2e: a fleet job cannot run Playwright, and the night these files feed is
   covered by `zone-night.spec.ts`, `zone-lamps.spec.ts` and
   `zone-scene-night.spec.ts`.
