@@ -7,8 +7,9 @@ import type { LightMapRegion, LightSource, Rgb } from '../../../../shared/lib/li
 import { LightMapLayer } from '../../../../shared/lib/lighting/light-map-layer';
 import type { LightMapReport } from '../../../../shared/lib/lighting/light-map-layer';
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
+import type { ZoneLampReport, ZoneLamps } from './zone-lamps';
 import type {
-    ZoneAmbienceLight, ZoneAmbienceSpec, ZoneLavaRegion, ZoneLightFlicker, ZoneMood, ZonePaintingDimensions,
+    ZoneAmbienceLamp, ZoneAmbienceLight, ZoneAmbienceSpec, ZoneLavaRegion, ZoneLightFlicker, ZoneMood, ZonePaintingDimensions,
 } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 
 /** One light the zone's night lays on its map, before its level: a sidecar light or a lava region's glow. */
@@ -39,6 +40,8 @@ export interface ZoneNightReport {
     readonly lights: readonly { readonly id: string; readonly source: 'light' | 'lava'; readonly level: number }[];
     /** The lava regions held full-bright, by id. */
     readonly lava: readonly string[];
+    /** The sidecar's placed lamps (`ZoneLamps`), at their schedule's level; empty before the sidecar or with none. */
+    readonly lamps: readonly ZoneLampReport[];
     readonly lightMap: LightMapReport;
 }
 
@@ -60,6 +63,13 @@ export interface ZoneNightOptions {
     alwaysDaytime(): boolean;
     /** Reduced motion: every light steady. */
     reducedMotion(): boolean;
+    /**
+     * Stand the sidecar's `lamps` up (`ZoneLamps`: the props, their
+     * colliders, their schedule), once, when the sidecar arrives with any.
+     * The night owns what this returns: it steps it, lays its lights in the
+     * map and destroys it with itself. Absent: the lamps are not drawn.
+     */
+    mountLamps?(lamps: readonly ZoneAmbienceLamp[]): ZoneLamps;
 }
 
 const hexColour = (colour: string): number => Number.parseInt(colour.slice(1), 16) & 0xffffff;
@@ -129,7 +139,8 @@ export function zoneLightLevel(light: ZoneNightLight, timeMs: number, reducedMot
  * tint, `zoneMoodAmbientAt`), so the night reads as night: a dark, hued
  * ambient, not the darkened, faded copy of the painting the town tint gave
  * it. Its lights are the sidecar's `lights` and one glow per `lava` region,
- * let in by the evening (`presentLights`). The lava outlines themselves are
+ * let in by the evening (`presentLights`), and each placed lamp's head and
+ * pool (`ZoneLamps`, at its `LampSchedule` level). The lava outlines themselves are
  * held full-bright, so lava keeps its own colour at night.
  *
  * Known and accepted: the map is drawn over the actors too, so a walker
@@ -141,6 +152,7 @@ export class ZoneNight {
     private lightMap: LightMapLayer;
     private lights: readonly ZoneNightLight[] = [];
     private lava: readonly string[] = [];
+    private lamps?: ZoneLamps;
     private present: readonly LightSource[] = [];
     private ambient = 0xffffff;
     private presence = 0;
@@ -174,6 +186,7 @@ export class ZoneNight {
         const lava = spec.lava ?? [];
         this.lights = [...zoneSidecarLights(spec.lights ?? []), ...zoneLavaLights(lava)];
         this.lava = lava.map(region => region.id);
+        if (spec.lamps?.length && this.opts.mountLamps) this.lamps = this.opts.mountLamps(spec.lamps);
         if (lava.length > 0) {
             this.lightMap.destroy();
             this.lightMap = this.buildMap(zoneLavaRegions(lava));
@@ -188,16 +201,27 @@ export class ZoneNight {
         const reduced = this.opts.reducedMotion();
         this.ambient = day ? 0xffffff : frame.tint & 0xffffff;
         this.presence = day ? 0 : nightLightPresence(frame.duskMix);
-        this.present = day ? [] : presentLights(this.lights.map(light => ({
-            id: light.id, x: light.x, y: light.y, radius: light.radius, colour: light.colour,
-            strength: light.strength, level: zoneLightLevel(light, time, reduced),
-        })), frame.duskMix);
+        // The lamps keep their schedule under "Always daytime" too: out, as by day.
+        this.lamps?.update(day ? 0 : frame.duskMix, time, reduced);
+        // The sidecar's lights first (the report reads them by index), then each lamp's head and pool.
+        this.present = day ? [] : presentLights([
+            ...this.lights.map(light => ({
+                id: light.id, x: light.x, y: light.y, radius: light.radius, colour: light.colour,
+                strength: light.strength, level: zoneLightLevel(light, time, reduced),
+            })),
+            ...(this.lamps?.lights() ?? []),
+        ], frame.duskMix);
         this.lightMap.update(this.ambient, this.present, time);
     }
 
     /** What the light map holds at painting `x, y` now. */
     sample(x: number, y: number): Rgb {
         return this.lightMap.sample(x, y);
+    }
+
+    /** What went wrong standing the lamps up (a sheet the manifest lacks, an atlas that would not load). */
+    lampIssues(): string[] {
+        return this.lamps?.issues() ?? [];
     }
 
     report(): ZoneNightReport {
@@ -209,6 +233,7 @@ export class ZoneNight {
                 id: light.id, source: light.source, level: this.present[index]?.level ?? 0,
             })),
             lava: [...this.lava],
+            lamps: this.lamps?.report() ?? [],
             lightMap: this.lightMap.report(),
         };
     }
@@ -219,6 +244,8 @@ export class ZoneNight {
         this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.tick);
         this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.destroy);
         this.scene.events.off(Phaser.Scenes.Events.DESTROY, this.destroy);
+        this.lamps?.destroy();
+        this.lamps = undefined;
         this.lightMap.destroy();
     };
 }

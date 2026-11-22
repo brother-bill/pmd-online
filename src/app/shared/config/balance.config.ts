@@ -179,6 +179,24 @@ export const BALANCE = {
         },
         /** A sidecar light's `pulse` flicker: its period and depth. */
         lightPulse: { seconds: 3.2, amount: 0.12 },
+        /**
+         * A sidecar lamp (`ZoneLamps`, parent #4613): the prop the night
+         * stands on the painting, lit by `LampSchedule` on `lampLights`.
+         * Two lights in the map a lamp: its HEAD at the flame (`lightOffset`
+         * from the foot), the sidecar's radius and colour at the square
+         * lamps' strength, and a POOL on the ground round its foot, a
+         * `radiusScale` share of that radius at `strength`, so the ground a
+         * player walks up to the lamp on is lit and not only the air round
+         * its flame. Both breathe with the flame's reach. On walkable ground
+         * a lamp gets a `footprint` collider round its foot: `widthShare` of
+         * its frame's width (held to `minWidth`..`maxWidth`) by `height`,
+         * centred on the foot as the Guild Grounds' 16×8 posts are.
+         */
+        lamps: {
+            headStrength: 0.92,
+            pool: { radiusScale: 0.6, strength: 0.6 },
+            footprint: { widthShare: 0.5, minWidth: 8, maxWidth: 24, height: 8 },
+        },
     },
     /** Outdoor lighting: local civil minutes; no simulated gameplay clock. */
     lighting: {

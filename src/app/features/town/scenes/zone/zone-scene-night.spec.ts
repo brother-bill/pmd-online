@@ -107,4 +107,32 @@ describe('ZoneScene night wiring', () => {
         expect(scene.nightReport()).toBeNull();
         expect(events.listenerCount('update')).toBe(0);
     });
+
+    it("stands the sidecar's lamps through the night, and adds a missing sheet to the ambience diagnostics", () => {
+        const { scene, setSpec } = harness(newYorkTime(2026, 9, 4, 22));
+        const base = { state: 'ready', regionCount: 0, particleCount: 0, textureCount: 0, retainedBytes: 0, issues: ['earlier'] };
+        const lampSheets = {
+            isReady: vi.fn(() => false), initFromCache: vi.fn(), exists: () => false, get: () => undefined,
+            ensureLoaded: vi.fn(async () => false), textureKey: (c: string, k: string) => `${c}:${k}`,
+        };
+        Object.assign(scene, {
+            descriptor: { ...zoneDescriptor(volcanic), lighting: { lightMap: true } },
+            lampSheets, districtAmbience: { diagnostics: () => base, destroy: vi.fn() },
+            map: { widthPx: 320, heightPx: 240, colliders: [] },
+            scene: { isActive: () => true },
+        });
+        setSpec({
+            version: 1, slug: volcanic.slug, painting: { width: 320, height: 240 }, water: [],
+            lamps: [{ id: 'gone', sheet: 'Not_A_Lamp.None', x: 40, y: 40, lightOffset: { x: 0, y: -10 }, radius: 30, color: '#ffaa44' }],
+        });
+        expect(scene.ambienceDiagnostics()).toEqual(base);
+        scene.mountNight();
+        // The objects manifest is read from the cache the preload filled.
+        expect(lampSheets.initFromCache).toHaveBeenCalledWith(scene, ['objects']);
+        expect(scene.nightReport()!.lamps).toEqual([expect.objectContaining({ id: 'gone', state: 'missing', solid: false })]);
+        expect(scene.ambienceDiagnostics()!.issues).toEqual(['earlier', 'Lamp sheet missing from the objects manifest: Not_A_Lamp.None (gone)']);
+        // Shutdown lets the night and its lamps go; the ambience goes with the base scene.
+        scene.shutdown();
+        expect(scene.nightReport()).toBeNull();
+    });
 });

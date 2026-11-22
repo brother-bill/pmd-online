@@ -1138,10 +1138,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * Guild Grounds' Colosseum). It joins the obstacle group, so the
      * walker's existing collider bumps into it and it goes with the visit.
      * A runtime solid must also reach `station-reach.ts` as `extra` in the
-     * spec that proves its map is still walkable.
+     * spec that proves its map is still walkable. Returns the collider (to
+     * take it down before the visit ends: a Friend Area's lamp whose sheet
+     * failed to load), or undefined with no obstacle group.
      */
-    protected addSolidRect(rect: MapRect): void {
-        if (!this.obstacles) return;
+    protected addSolidRect(rect: MapRect): Phaser.GameObjects.Rectangle | undefined {
+        if (!this.obstacles) return undefined;
         const collider = this.add.rectangle(
             rect.x + rect.w / 2,
             rect.y + rect.h / 2,
@@ -1152,6 +1154,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         );
         this.physics.add.existing(collider, true);
         this.obstacles.add(collider);
+        return collider;
     }
 
     /**

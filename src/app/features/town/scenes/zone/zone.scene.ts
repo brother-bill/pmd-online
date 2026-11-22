@@ -31,9 +31,11 @@ import { CampResidents, type CampResidentReport } from './camp-residents';
 import type { ZoneSceneData } from '../../../../core/scenes/district-kit/zone-scene-data';
 import type { DistrictAmbience } from '../../../../core/scenes/district-kit/ambience/district-ambience';
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
-import type { ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import type { ZoneAmbienceDiagnostics, ZoneAmbienceLamp, ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodAmbientAt, zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
 import { ZoneNight, type ZoneNightReport } from './zone-night';
+import { ZoneLamps } from './zone-lamps';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 
 /** The walk-up key of a camp resident; not an interactable (no `npc:` kind). */
 const RESIDENT_KEY = 'camp-resident:';
@@ -46,6 +48,8 @@ export class ZoneScene extends DistrictScene {
     private visitId = 0;
     private readonly campsService = inject(CampsService);
     private readonly campSync = inject(SyncService);
+    /** The objects sheets a sidecar's lamps are drawn from (`ZoneLamps`). */
+    private readonly lampSheets = inject(SheetLoaderService);
     /** The Friend Area this visit is, or null for a plain zone visit. */
     private camp: FriendAreaSlug | null = null;
     private residents?: CampResidents;
@@ -88,7 +92,11 @@ export class ZoneScene extends DistrictScene {
         return Promise.resolve({ ...friendAreaDescriptor(this.row, this.camp !== null), lighting: { lightMap: true } });
     }
 
-    protected override onDistrictPreload(): void { this.preloadAmbienceSheets(); }
+    protected override onDistrictPreload(): void {
+        this.preloadAmbienceSheets();
+        // A sidecar's lamps name their art in the objects manifest.
+        this.lampSheets.preloadManifests(this, ['objects']);
+    }
 
     protected override onMapRead(map: DistrictMapData): void {
         // Every authored exit goes home unless the descriptor explicitly routes it.
@@ -356,6 +364,7 @@ export class ZoneScene extends DistrictScene {
         if (!lighting?.lightMap) return;
         const painting = this.worldArt.below;
         const ambience = this.ambience;
+        const visit = this.visitId;
         this.night = new ZoneNight(this, {
             painting: painting
                 ? { width: painting.frame.realWidth, height: painting.frame.realHeight }
@@ -365,7 +374,26 @@ export class ZoneScene extends DistrictScene {
             frame: () => this.outdoorLightingFrame(),
             alwaysDaytime: () => this.lightingClock.profile(lighting).alwaysDaytime === true,
             reducedMotion: () => this.effectiveReducedMotion(),
+            mountLamps: lamps => this.mountZoneLamps(lamps, visit),
         });
+    }
+
+    /** The sidecar's lamps on this visit's painting: their props, their footprints and their schedule (`ZoneLamps`). */
+    private mountZoneLamps(lamps: readonly ZoneAmbienceLamp[], visit: number): ZoneLamps {
+        if (!this.lampSheets.isReady('objects')) this.lampSheets.initFromCache(this, ['objects']);
+        return new ZoneLamps(this, lamps, {
+            loader: this.lampSheets,
+            colliders: () => this.map.colliders,
+            addSolid: rect => this.addSolidRect(rect),
+            alive: () => this.scene.isActive() && this.visitId === visit,
+        });
+    }
+
+    /** The ambience's own diagnostics, with what went wrong standing the lamps up. */
+    override ambienceDiagnostics(): ZoneAmbienceDiagnostics | undefined {
+        const base = super.ambienceDiagnostics();
+        const lamps = this.night?.lampIssues() ?? [];
+        return base && lamps.length > 0 ? { ...base, issues: [...base.issues, ...lamps] } : base;
     }
 
     private clearZoneNight(): void {
