@@ -37,6 +37,7 @@ export type NorthStationKey =
     | 'guildhall'
     | 'megashop'
     | 'relearner'
+    | 'studio'
     | 'quiz'
     | 'dojo'
     | 'yard'
@@ -50,7 +51,7 @@ export type NorthStationKey =
     | 'colosseum';
 
 /**
- * The Guild Grounds' stations (nine rows — the Play Yard is a notice plus its
+ * The Guild Grounds' stations (the Play Yard is a notice plus its
  * three tables, and the guild tree-hut is a door with no keeper).
  *
  * Coordinates were picked by flooding the shipped obstacle layer from the
@@ -121,6 +122,35 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         // his shadow (~6px under the sprite's y) under the counter's top
         // (y 528–538), the counter (x 336–383, y 528–547) drawn over his feet.
         behindCounter: { keeperDy: -9, front: { x: 336, y: 528, w: 48, h: 20 } },
+    },
+    // Smeargle's Look Studio (owner 2026-11-22), on PMDO's own `swap`
+    // marker: the swap stall, the tutor stall's twin 112 px east, which
+    // stood empty with Sableye in front of it ("a counter this game does
+    // not have"). It moved here from the square, where Smeargle stood
+    // behind the counter of a house drawn for Ampharos's guild
+    // (`docs/handoffs/2026-11-22-smeargle-building.md`). `[E]` across the
+    // counter is one greeting and then the player's own card, open in Edit
+    // look (`DistrictScene.visitLookStudio`).
+    //
+    // A COUNTER, Electivire's shape: the counter's outline runs x 448..495,
+    // y 528..547, and the obstacle layer already blocks y 528..544 there,
+    // so the marker is inside it, the player is served from the road
+    // below, and `swappable` is absent. 112 px from the relearner. Sableye,
+    // PMDO's swap keeper, now stands on the road beside the row
+    // (`north.json`'s NPCs layer), saying what he always said.
+    {
+        key: 'studio',
+        anchor: 'swap',
+        x: 472,
+        y: 536,
+        labelKey: 'story.district.north.station.studio',
+        npcId: '0235',
+        npcName: 'Smeargle',
+        cast: 'studio',
+        // Behind the counter, as Electivire stands behind his twin: his
+        // shadow under the counter's top (y 528–538), the counter (x
+        // 448–495, y 528–547) drawn over his feet.
+        behindCounter: { keeperDy: -9, front: { x: 448, y: 528, w: 48, h: 20 } },
     },
     // Intake, by the guild tree — the first thing a new arrival walks past.
     {
@@ -466,6 +496,18 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         // On the open road: a walk-up would otherwise walk through him.
         swappable: true,
     },
+];
+
+/**
+ * Smeargle's greetings at the look studio (`studio`), the next one each time
+ * he is spoken to in a visit (`DistrictScene.visitLookStudio`). Each one ends
+ * in his signature, and each one is the whole talk: the player's own card,
+ * open in Edit look, follows it.
+ */
+export const STUDIO_GREETINGS: readonly string[] = [
+    'story.district.north.studio.greeting.1',
+    'story.district.north.studio.greeting.2',
+    'story.district.north.studio.greeting.3',
 ];
 
 /**

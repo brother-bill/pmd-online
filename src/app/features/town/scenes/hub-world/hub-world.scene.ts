@@ -26,7 +26,6 @@ import { IDENTITY_PRESENCE } from './square-presence';
 import type { SquareLayout } from './square-layout';
 import {
     SQUARE_MAILBOX_KEY,
-    SQUARE_STUDIO_KEY,
     SQUARE_TOWNSFOLK,
     poiInteractable,
     sameTownsfolkLook,
@@ -250,10 +249,6 @@ import { AmbientAnimLayer } from '../../lib/ambient/ambient-anim-layer';
 import type { AmbientAnimReport } from '../../lib/ambient/ambient-anim-layer';
 import type { RustleBody } from '../../lib/ambient/ambient-anims';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
-import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
-import { overheadStackFor } from '../../../multiplayer/lib/chat/overhead-stack';
-import { castWithinEarshot } from '../district/district-chatter';
-import type { ChatterHost } from '../district/district-chatter';
 import { WORLD_TEXT_RESIZED } from '../../../../shared/lib/canvas-text/canvas-text';
 import {
     makeWorldTextReadable,
@@ -887,7 +882,7 @@ export class HubWorldScene extends DistrictScene {
         this.installStationInput();
         this.installColumnChannel();
         this.installVfxChannels();
-        this.mountChatter(this.squareChatterHost(), text =>
+        this.mountChatter(this.stationChatterHost(), text =>
             createSpeechBubble(this, text, {
                 zoom: this.cameras.main?.zoom ?? HUB_DESCRIPTOR.zoom,
                 textSizeWorldPx: 8,
@@ -1318,71 +1313,10 @@ export class HubWorldScene extends DistrictScene {
             this.jirachiSleeper.answer();
             return Promise.resolve(true);
         }
-        if (key === SQUARE_STUDIO_KEY) return this.visitStudio(key);
         if (key !== SQUARE_MAILBOX_KEY || !this.gifts.signedIn()) return super.interactWith(key);
         if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
         void this.openGifts({ mode: 'mailbox' });
         return Promise.resolve(true);
-    }
-
-    /**
-     * Smeargle's look studio (owner playtest 2026-11-21): his greeting,
-     * played as any townsfolk's talk is (gated, the walker held, Smeargle
-     * turned to the leader and back), and then the player's own card over
-     * their walker, open in Edit look. A `key` opening whatever pressed it,
-     * so focus moves into the card: the player came here to choose a look.
-     * A greeting that did not play (a dialog up, a cutscene) opens nothing,
-     * and nor does one the visit ended under or one another surface took
-     * input after (the Tab menu, chat).
-     */
-    private async visitStudio(key: string): Promise<boolean> {
-        const visit = this.hubVisitId;
-        const played = await super.interactWith(key);
-        if (!played || !this.scene.isActive() || visit !== this.hubVisitId) return played;
-        // The story box only SCHEDULES its close when a line ends (a
-        // macrotask, so a scene's next line can reuse it), and while it is
-        // open the card is refused. The greeting is the whole talk: shut it.
-        if (!this.dialogBusy && !this.cutsceneActive) this.storySay.close();
-        if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return played;
-        this.openOwnCard('key', { editLook: true });
-        return played;
-    }
-
-    /**
-     * The square's ambient chatter (doc 20 §5): the keepers'
-     * (`stationChatterHost`), plus every townsfolk row that has a cast id
-     * (`SquareTownsfolk.cast`: Smeargle at his studio), whose lines hang
-     * over their own head. Quiet while a player card is up, too: Smeargle
-     * does not talk over the look he is helping choose.
-     */
-    private squareChatterHost(): ChatterHost {
-        const stations = this.stationChatterHost();
-        const townsfolkSprite = (castId: string) => {
-            const row = this.townsfolkRows.find(r => r.cast === castId);
-            const body = row ? this.interactables.bodyOf(interactableKey('npc', HUB_DESCRIPTOR.key, row.id)) : undefined;
-            return body?.sprite.active && body.sprite.visible ? body.sprite : null;
-        };
-        return {
-            ...stations,
-            speakerAt: castId => {
-                const sprite = townsfolkSprite(castId);
-                return sprite ? chatBubbleAnchor(sprite) : stations.speakerAt(castId);
-            },
-            stackFor: castId => {
-                const sprite = townsfolkSprite(castId);
-                return sprite ? overheadStackFor(sprite) : (stations.stackFor?.(castId) ?? null);
-            },
-            castInEarshot: () => {
-                const present = stations.castInEarshot();
-                const townsfolk = this.townsfolkRows.flatMap((row): [string, { sprite: Phaser.GameObjects.Sprite }][] => {
-                    const sprite = row.cast ? townsfolkSprite(row.cast) : null;
-                    return row.cast && sprite ? [[row.cast, { sprite }]] : [];
-                });
-                for (const cast of castWithinEarshot(this.player?.sprite, townsfolk)) present.add(cast);
-                return present;
-            },
-            busy: () => stations.busy() || this.playerCard.isOpen(),
-        };
     }
 
     /** The gifts dialog, holding the square's input until it closes. */

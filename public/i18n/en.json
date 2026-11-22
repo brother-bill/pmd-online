@@ -3144,11 +3144,6 @@
                         "no": "Best of luck."
                     },
                     "legacy": "You told somebody your name was Anthony. I heard. We're not doing that again."
-                },
-                "smeargle": {
-                    "1": "Step up! Pick a look, and I'll paint it on. Signed, Smeargle.",
-                    "2": "A new look? Hold still. You choose, I do the rest. Signed, Smeargle.",
-                    "3": "Same face, new colors. Choose what suits you. Signed, Smeargle."
                 }
             },
             "poi": {
@@ -3197,9 +3192,6 @@
                 "hint": "A well? In my square? There is no well. There is a gray patch of cobbles past the crossroads stone, down in the corner, that I have been meaning to have looked at. …I should have it looked at.",
                 "open": "The Old Well, in the corner past the crossroads stone. Water rights filed under W. The water is very cold and very deep, and it is mine. Well. The town's. Mostly mine.",
                 "notice": "NOTICE: The Old Well past the crossroads stone has been entered in the Charter. Water rights are filed with the bank, under W. Please do not wish into it. (Signed, Persian.)"
-            },
-            "studio": {
-                "prompt": "{{name}}'s Look Studio"
             }
         },
         "daily": {
@@ -7017,13 +7009,13 @@
                 "1": "That bird has sat on Tyranitar for three days. I am considering charging it rent."
             },
             "smeargle-brushstrokes": {
-                "1": "Every stone and every leaf in this square is a brushstroke, if you look closely enough."
+                "1": "Every stone and every leaf on these grounds is a brushstroke, if you look closely enough."
             },
             "smeargle-xatu": {
-                "1": "I'm painting Xatu's house. It keeps staring back at me. Very distracting."
+                "1": "I'm painting Xatu's house from memory. Even from memory, it stares back at me. Very distracting."
             },
             "smeargle-dusk": {
-                "1": "At dusk the whole square turns gold. That's the hour I live for."
+                "1": "At dusk the whole stall row turns gold. That's the hour I live for."
             },
             "smeargle-studio": {
                 "1": "New look? Come to the counter. I paint for free. Signed, Smeargle."
@@ -7499,7 +7491,8 @@
                     "guildhall": "The Guild",
                     "megashop": "Mega Stones",
                     "quiz": "Quiz Tent",
-                    "dojo": "Marowak Dojo"
+                    "dojo": "Marowak Dojo",
+                    "studio": "{{name}}'s Look Studio"
                 },
                 "quiz": {
                     "retake": "Retake the personality quiz? The result joins your roster as a new starter. Your progress is never reset.",
@@ -7542,6 +7535,13 @@
                         "1": "A broad tree stands alone in the middle of the lawn.",
                         "2": "Its shade creeps around the trunk as the day goes on. Whoever wants a nap follows it.",
                         "name": "Shade Tree"
+                    }
+                },
+                "studio": {
+                    "greeting": {
+                        "1": "Step up! Pick a look, and I'll paint it on. Signed, Smeargle.",
+                        "2": "A new look? Hold still. You choose, I do the rest. Signed, Smeargle.",
+                        "3": "Same face, new colors. Choose what suits you. Signed, Smeargle."
                     }
                 }
             },
