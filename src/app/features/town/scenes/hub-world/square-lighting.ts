@@ -202,6 +202,17 @@ export class SquareGuildLight {
         this.tick();
     }
 
+    /**
+     * Where the guildmaster's light is now and how much of him shows, or
+     * null while nobody carries it (no keeper, hidden, faded out). v5 lays
+     * it into its light map (`v5GuildGlowLight`), which owns the night
+     * there and draws no emissive bloom.
+     */
+    light(): { x: number; y: number; alpha: number } | null {
+        if (this.dead || !this.anchor.visible || !(this.anchor.alpha > 0)) return null;
+        return { x: this.anchor.x, y: this.anchor.y, alpha: this.anchor.alpha };
+    }
+
     private watch(sprite: LightingSprite): void {
         if (this.watched.has(sprite)) return;
         this.watched.add(sprite);
