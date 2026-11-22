@@ -1,6 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs/operators';
 import {
     LibGameMenuComponent,
     type LibGameMenuOption,
@@ -20,16 +18,12 @@ import { TouchDeviceService } from '../../../../core/services/touch-device/touch
     template: `
         <div
             class="menu-overlay"
-            [class.dock-above]="dock() === 'above-description'"
-            [style.--lib-game-menu-border-image]="borderImage()">
+            [class.dock-above]="dock() === 'above-description'">
             <!-- On a portrait phone the default dock is a sheet in the band
                  under the canvas (PmdBandSheetDirective), out of the strip
-                 it was squeezed into. It is out of .menu-overlay there too,
-                 so it carries the border image itself. -->
+                 it was squeezed into. -->
             <ng-template [appPmdBandSheet]="sheet()">
-            <div class="dock"
-                [class.menu-sheet]="sheet()"
-                [style.--lib-game-menu-border-image]="sheet() ? borderImage() : null">
+            <div class="dock" [class.menu-sheet]="sheet()">
                 <!-- The menu's own flex item. It is what YIELDS when the
                      design box is too short to hold both panels (a portrait
                      phone: 461 design px), so the description can never be
@@ -113,11 +107,6 @@ export class MenuOverlayComponent {
 
     readonly activeDescription = computed(
         () => this.menuOptions()[this.activeIndex()]?.description ?? '',
-    );
-
-    readonly borderImage = toSignal(
-        this.assetLoader.borderState$.pipe(map(state => state.style ?? 'none')),
-        { initialValue: 'none' },
     );
 
     constructor() {
