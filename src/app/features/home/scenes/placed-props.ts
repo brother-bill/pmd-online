@@ -1,6 +1,6 @@
 import { boxViewKey, floorTopExtension } from '../../../shared/lib/home-draw/box-views';
 import { ensureBoxViewTextures, ensureFloorTopTexture } from './box-view-textures';
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
@@ -19,7 +19,6 @@ import {
     turnaroundRegionName,
     type RoomOrigin,
 } from '../../../shared/lib/home-draw/furniture-draw';
-import { BALANCE } from '../../../shared/config/balance.config';
 import { flowerLook } from '../../../shared/lib/garden/garden';
 import type { FlowerLook } from '../../../shared/lib/garden/garden';
 import {
@@ -43,6 +42,7 @@ import {
     flowerSwayMotion,
 } from '../lib/flower-strip-sway';
 import type { FlowerStripSway } from './flower-strip-sway';
+import { WATERING, wateredSparkleFrame } from '../lib/watering';
 
 /**
  * Draw ONE placed piece (design doc 31 §2.3, ticket D2).
@@ -113,22 +113,31 @@ export interface PlacedPropOptions {
     labelDepth: number;
     /**
      * The garden's current day key (doc 31 §2.1, D4). Absent means "the roll
-     * has not been read yet", which draws every flower at its stage with no
-     * glint — the right picture for a scene that does not yet know what day
-     * the garden thinks it is.
+     * has not been read yet", which draws every flower at its stage, none
+     * watered — the right picture for a scene that does not yet know what
+     * day the garden thinks it is.
      */
     gardenDay?: string;
     /**
-     * `Aqua_Ring` frame 0, for the watered-bloom glint. Null until the sheet
-     * has loaded (or forever, if the CDN does not have it): nothing is gated
-     * on it, a flower without it is simply a flower.
+     * The watered bed's sparkle (`WATERING.sparkleParticle`), loaded by the
+     * scene (`PlotScene.loadSparkleArt`). Null until the sheet has loaded (or
+     * forever, if the CDN does not have it): nothing is gated on it, and the
+     * wet soil still says the bed drank.
      */
-    glintArt?: { texture: string; frame: string } | null;
+    sparkleArt?: SparkleArt | null;
     /**
      * The scene's flower sway driver. Absent: a strip bed draws still, as
      * it did before the sway (a spec, a scene with no update to drive it).
      */
     flowerSway?: FlowerStripSway;
+}
+
+/** A loaded sparkle sheet: its texture, a frame to size it by, its looping animation's key and how many frames that loop has. */
+export interface SparkleArt {
+    texture: string;
+    frame: string;
+    anim: string;
+    frames: number;
 }
 
 /**
@@ -201,7 +210,8 @@ export function drawPlacedItem(
     // visitor has to see the bed the owner sees.
     // A flower is the same animated strip with three facts laid over it
     // (doc 31 §2.1, D4): how far along it is (size), what colour its genotype
-    // says it wears (tint), and whether it drank today (the glint). All three
+    // says it wears (tint), and whether it drank today (wet soil and a
+    // sparkle). All three
     // come out of `flowerLook`, which is pure — this file only paints them.
     const look = flowerLook(item, options.gardenDay);
 
@@ -242,7 +252,7 @@ export function drawPlacedItem(
         // it. Sprite destruction releases the registration on every redraw.
         registerDistrictArt(scene, placedPropLighting(def, sprite, box));
         out.push(sprite);
-        if (look?.damp) out.push(...drawWaterMark(options, box, depth, look.glint));
+        if (look?.damp) out.push(...drawWateredBed(options, item, box, depth));
         if (look?.radiant) {
             out.push(drawRadiantSparkle(scene, radiantSparkleSpot(box), depth));
         }
@@ -333,14 +343,14 @@ export function drawPlacedItem(
     // A flower whose animated strip has not loaded draws as a labelled box —
     // and it is still a flower, so it still has to say whether it drank. The
     // cue is the STATE's, not the art's.
-    if (look?.damp) out.push(...drawWaterMark(options, box, depth, look.glint));
+    if (look?.damp) out.push(...drawWateredBed(options, item, box, depth));
     return out;
 }
 
 /**
  * One flower drawn from its stage strips: the base frame, the tinted petals
- * frame over it (seed and sprout have none), the water mark, and the radiant
- * sparkle. Both frames share one feet-anchored box (`flowerStripBox`), so the
+ * frame over it (seed and sprout have none), the watered look (wet soil
+ * under, a sparkle over), and the radiant star. Both frames share one feet-anchored box (`flowerStripBox`), so the
  * petals land on the stem they were drawn for.
  *
  * With a sway driver, a bed that sways (not a seed, not a wilt) draws both
@@ -394,7 +404,7 @@ function drawFlowerStrip(
     if (petals) layer(strip.petals, petalsSway, look.tint, depth + 0.0005);
     if (sway && swayImages.length) sway.add(swayImages, stage, flowerSwayMotion(item), box.x);
     const markBox = { x: box.x, y: box.y, w: box.size, h: box.size, feet: box.feet };
-    if (look.damp) out.push(...drawWaterMark(options, markBox, depth, look.glint));
+    if (look.damp) out.push(...drawWateredBed(options, item, markBox, depth));
     if (look.radiant) out.push(drawRadiantSparkle(scene, radiantSparkleSpot(markBox), depth));
     return out;
 }
@@ -433,70 +443,61 @@ const RADIANT_SPARKLE_EDGE = 0x8a5a12;
 const RADIANT_MARK_NAME = 'garden-radiant';
 
 /**
- * The "this one drank today" mark, in its two sizes.
+ * The "this one drank today" look (owner #4607: "cant tell if a plant is
+ * watered or not"), the same at every stage, seed to wilt:
  *
- * On a BLOOM it is doc 31 §2.1's glint — "a watered flower carries
- * `Aqua_Ring` frame 0 as a glint until the day rolls" — frame 0 and held
- * there, not the 21-frame animation, which is a combat effect and would have
- * a yard of watered flowers pulsing like a boss room. A still frame at low
- * alpha over the piece's feet reads as "damp" and costs one sprite. Being
- * still is also what makes it safe under `prefers-reduced-motion`: there is
- * no motion to suppress.
+ *  - **Wet soil**: a dark patch lying at the bed's feet, UNDER the plant, so
+ *    the strip art itself is never tinted. Always drawn, Reduce Motion or
+ *    not, and with no art to wait for: the state is visible even where the
+ *    CDN is not. Named `garden-damp`, the probe handle
+ *    (`__pmdTestApi.sceneSprites('garden-damp')`).
+ *  - **A sparkle**: `WATERING.sparkleParticle` looping gently over the bed,
+ *    started out of step by the bed's id so a row of beds never twinkles as
+ *    one. Named `garden-sparkle`. None under Reduce Motion, where the wet
+ *    soil alone says it, and none until the sheet has loaded.
  *
- * On a SEED, SPROUT, BUD or WILT it is the small disc, deliberately a
- * different and quieter mark. The doc reserves the glint for a bloom because
- * a bloom that glints will BREED tonight, and that is worth its own cue — but
- * "have I watered this one already" is the question a player with a can and
- * twelve beds actually has, and until 2026-09-20 two thirds of a growing
- * garden answered it with nothing at all. Two marks, two facts; neither is
- * carried by colour alone, because the distinction a player has to make is
- * present-versus-absent, not blue-versus-green (WCAG 1.4.1).
- *
- * The bloom's art is the `particle/` sheet's, resolved by the scene; with
- * none loaded it falls back to the same disc, so the STATE is always visible
- * even where the CDN is not.
+ * A watered bloom (the one that breeds tonight) is sparkle plus bloom. The
+ * radiant flower's gold star (`drawRadiantSparkle`) stays a still shape, so
+ * the two never look alike. Neither part is carried by colour alone: the
+ * question is present-versus-absent (WCAG 1.4.1).
  */
-function drawWaterMark(
+function drawWateredBed(
     options: PlacedPropOptions,
-    box: { x: number; y: number; w: number; h: number; feet: number },
+    item: PlacedItem,
+    box: { x: number; y: number; w: number; feet: number },
     depth: number,
-    bloom: boolean,
 ): Phaser.GameObjects.GameObject[] {
     const { scene } = options;
-    const size = Math.min(box.w, CELL_PX) * (bloom ? 1 : BALANCE.flowerDampMarkScale);
-    const y = box.y - box.feet - size * 0.35;
-    const art = bloom ? options.glintArt : null;
-    if (art && scene.textures.exists(art.texture)) {
-        return [
-            scene.add
-                .image(box.x, y, art.texture, art.frame)
-                .setOrigin(0.5)
-                .setDisplaySize(size, size)
-                .setAlpha(0.55)
-                .setBlendMode(Phaser.BlendModes.ADD)
-                .setName(WATER_MARK_NAME)
-                .setDepth(depth + 0.001),
-        ];
-    }
-    return [
+    const width = Math.min(box.w, CELL_PX);
+    const feetY = box.y - box.feet;
+    const soilW = width * WATERING.wetSoilWidth;
+    const soilH = soilW * WATERING.wetSoilDepth;
+    const out: Phaser.GameObjects.GameObject[] = [
         scene.add
-            .ellipse(box.x, y, size * 0.5, size * 0.3, 0x8fd8ff, 0.45)
-            .setName(WATER_MARK_NAME)
-            .setDepth(depth + 0.001),
+            .ellipse(box.x, feetY - soilH * 0.15, soilW, soilH, WATERING.wetSoilColour, WATERING.wetSoilAlpha)
+            .setName(WET_SOIL_NAME)
+            // Under the plant, over its drop shadow (depth - 0.002).
+            .setDepth(depth - 0.001),
     ];
+    const art = options.sparkleArt;
+    if (options.reducedMotion || !art || !scene.textures.exists(art.texture)) return out;
+    const size = width * WATERING.sparkleScale;
+    const sparkle = scene.add
+        .sprite(box.x, feetY - WATERING.sparkleRisePx, art.texture, art.frame)
+        .setOrigin(0.5)
+        .setDisplaySize(size, size)
+        .setAlpha(WATERING.sparkleAlpha)
+        .setName(SPARKLE_NAME)
+        .setDepth(depth + 0.001);
+    sparkle.play({ key: art.anim, repeat: -1, frameRate: WATERING.sparkleFps, startFrame: wateredSparkleFrame(item.instanceId, art.frames) });
+    out.push(sparkle);
+    return out;
 }
 
-/**
- * The mark's probe handle (`__pmdTestApi.sceneSprites('garden-damp')`).
- *
- * `sceneSprites` matches a display object by texture key OR by `name`, and
- * the fallback disc is an `Ellipse` with no texture at all — so without a
- * name there is no way for a spec, or for the person checking the feature by
- * hand, to ask "is the cue on screen" about the two thirds of a garden that
- * are not blooms. Named on BOTH branches, because which one drew is an
- * accident of whether the CDN had the sheet.
- */
-const WATER_MARK_NAME = 'garden-damp';
+/** The wet soil's probe handle: an `Ellipse` has no texture, so `sceneSprites` finds it by name. */
+const WET_SOIL_NAME = 'garden-damp';
+/** The sparkle's probe handle. */
+const SPARKLE_NAME = 'garden-sparkle';
 
 /** Centre and size of a piece's footprint, in world px (the primitive box). */
 function footprintRect(

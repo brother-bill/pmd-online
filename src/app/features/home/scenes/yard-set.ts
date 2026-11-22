@@ -7,7 +7,7 @@ import {
     type RoomOrigin,
 } from '../../../shared/lib/home-draw/furniture-draw';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
-import { drawPlacedItem, type ShadowArt } from './placed-props';
+import { drawPlacedItem, type ShadowArt, type SparkleArt } from './placed-props';
 import type { FlowerStripSway } from './flower-strip-sway';
 
 /**
@@ -53,14 +53,14 @@ export interface YardSetOptions {
     reducedMotion?: boolean;
     shadow?: ShadowArt | null;
     /**
-     * The garden's day key and the glint art (doc 31 §2.1, D4) — read at
+     * The garden's day key and the watered bed's sparkle art (doc 31 §2.1, D4; owner #4607) — read at
      * every draw through a callback rather than captured once, because the
      * day pointer moves under a yard that is already on screen (the roll runs
      * when the scene comes up, and again when the player sleeps) and a
-     * captured value would leave yesterday's glints lit.
+     * captured value would leave yesterday's beds watered.
      */
     gardenDay?: () => string | undefined;
-    glintArt?: () => { texture: string; frame: string } | null;
+    sparkleArt?: () => SparkleArt | null;
     /** The scene's flower sway driver (`flower-strip-sway.ts`); absent, beds stand still. */
     flowerSway?: FlowerStripSway;
 }
@@ -184,7 +184,7 @@ export function buildYardSet(options: YardSetOptions): YardSet {
                     propKey: options.propKey,
                     labelDepth: YARD_LABEL_DEPTH,
                     gardenDay: options.gardenDay?.(),
-                    glintArt: options.glintArt?.(),
+                    sparkleArt: options.sparkleArt?.(),
                     flowerSway: options.flowerSway,
                 }),
             );

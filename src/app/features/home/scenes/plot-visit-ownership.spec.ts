@@ -122,7 +122,7 @@ function plot() {
         destroyGhosts: vi.fn(),
         fadeOut: vi.fn(async () => undefined),
         loadShadowArt: vi.fn(async () => undefined),
-        loadGlintArt: vi.fn(async () => undefined),
+        loadSparkleArt: vi.fn(async () => undefined),
         rollGardenDay: vi.fn(async () => undefined),
         seedCampFlowers: vi.fn(async () => undefined),
         loadAnimatedProps: vi.fn(() => yard.promise),

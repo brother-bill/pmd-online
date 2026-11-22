@@ -323,7 +323,7 @@ describe('placed yard artwork participates in outdoor lighting', () => {
         set.destroy();
     });
 
-    it.each([false, true])('preserves flower tint and alpha, excluding the watering cue (glint: %s)', glint => {
+    it.each([false, true])('preserves flower tint and alpha, excluding the watering cue (sparkle: %s)', sparkle => {
         const { added, visit, draw, events } = lightingYard();
         const lighting = visit();
         const day = '2026-10-03';
@@ -331,7 +331,7 @@ describe('placed yard artwork participates in outdoor lighting', () => {
         const look = flowerLook(flower, day)!;
         const set = draw(yard([flower]), {
             gardenDay: () => day,
-            glintArt: () => glint ? { texture: 'water-glint', frame: '__BASE' } : null,
+            sparkleArt: () => sparkle ? { texture: 'water-sparkle', frame: '__BASE', anim: 'particle:water-sparkle:down', frames: 4 } : null,
             animatedProp: () => ({ texture: 'flowers', stillFrame: '__BASE', rowFrames: ['__BASE'],
                 anim: null, frames: 2, spec: { fps: 6, loop: true } }),
         });

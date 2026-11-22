@@ -126,7 +126,9 @@ let nextId = 0;
  *
  * `app-pmd-item-shelf`, the Kecleon counters' layout: an `appPmdIconGrid` +
  * `appPmdItemTileFit` grid of tiles with its rail, and the detail pane beside
- * it (under it on a portrait phone). The tiles, in order:
+ * it (under it on a portrait phone). The rail is the shelf's one pager, and
+ * there is none while the shelf fits on one page (`hideSingle`). The tiles,
+ * in order:
  *
  * - **The wallet**, its own tile: the coin and "250 P", while the Post holds
  *   any Poké for the team.
@@ -238,7 +240,7 @@ let nextId = 0;
                 </li>
                 }
             </ul>
-            <app-pmd-cursor-rail [list]="vaultGrid" />
+            <app-pmd-cursor-rail [list]="vaultGrid" [hideSingle]="true" />
 
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selected(); as row) {

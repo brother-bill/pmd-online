@@ -203,7 +203,7 @@ import type { WalkDigFrame, WalkEffectKind, WalkPromptTarget } from '../services
 import { walkFrameAnimation } from '../services/walk-frame';
 import { bellSwayAngle, bellSwayMs } from '../lib/bell-sway';
 import type { YardSet } from './yard-set';
-import type { ShadowArt } from './placed-props';
+import type { ShadowArt, SparkleArt } from './placed-props';
 import { SHADOW_SHEET, WALL_FACE_PX, worldToTile } from '../../../shared/lib/home-draw/furniture-draw';
 import { stillFrameName } from '../../dungeon/lib/sheets/animated-prop';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
@@ -667,12 +667,12 @@ export class PlotScene extends DistrictScene {
     /**
      * The garden's day pointer as of the last roll — what the flowers are
      * drawn against, and what a watering stamps. Undefined until the roll has
-     * run, which is a state the renderer handles (no glints) rather than a
+     * run, which is a state the renderer handles (nothing watered) rather than a
      * state anything waits on.
      */
     private gardenDay?: string;
-    /** `Aqua_Ring` frame 0 for the watered glint; null until the sheet lands. */
-    private glintArt: { texture: string; frame: string } | null = null;
+    /** The watered bed's looping sparkle (`WATERING.sparkleParticle`); null until the sheet lands. */
+    private sparkleArt: SparkleArt | null = null;
     /**
      * The strip beds' sway (`flower-strip-sway.ts`): one for the scene's
      * life, so a bake made on one visit serves the next. Its rows leave it
@@ -1037,7 +1037,7 @@ export class PlotScene extends DistrictScene {
         // whatever manifest a previous scene happened to leave in the
         // service — and `resolveParticleKey` answers `null` rather than
         // throwing, so the room's ambience, the watering drops and the
-        // `Aqua_Ring` glint all rendered NOTHING, silently, depending on
+        // watered bed's sparkle all rendered NOTHING, silently, depending on
         // which scene you reached the plot from. Watering that plays no
         // splash is watering that looks like a dead key.
         this.particles.preloadManifest(this);
@@ -1516,7 +1516,7 @@ export class PlotScene extends DistrictScene {
         // y-sorting (`updateYardWalkerDepth`) needs the leader to exist.
         await this.loadShadowArt();
         if (!this.stillStaging(stage)) return;
-        await this.loadGlintArt();
+        await this.loadSparkleArt();
         if (!this.stillStaging(stage)) return;
         // The base class reveals the map AFTER this ready hook returns.
         this.shutDoorAfterReveal(stage);
@@ -2286,24 +2286,27 @@ export class PlotScene extends DistrictScene {
     // ─── the garden (doc 31 §2.1, D4) ───
 
     /**
-     * `Aqua_Ring` frame 0 — the watered-bloom glint.
-     *
-     * Frame 0 of a 21-frame combat sheet, held: the doc asks for a glint, not
-     * for a healing ring pulsing over a flowerbed. Asked of the live
-     * `particle/` manifest, so a build whose CDN lacks the sheet requests
-     * nothing at all and `placed-props.ts` draws its own small disc instead.
+     * The watered bed's sparkle (owner #4607): `WATERING.sparkleParticle`,
+     * looped gently over every bed that drank today (`placed-props.ts`).
+     * Asked of the live `particle/` manifest, so a build whose CDN lacks the
+     * sheet requests nothing at all, and a watered bed still shows its wet
+     * soil. The loader cuts the sheet's frames and builds its row's
+     * animation (`ParticleLoaderService.animKey`); the bed loops that.
      */
-    private async loadGlintArt(): Promise<void> {
+    private async loadSparkleArt(): Promise<void> {
         const visit = this.stagingGeneration;
-        if (this.glintArt) return;
-        const key = this.particles.resolveParticleKey(WATERING.glintParticle);
-        if (!key) return;
+        if (this.sparkleArt) return;
+        const sheet = this.particles.sheet(WATERING.sparkleParticle);
+        if (!sheet) return;
+        const key = sheet.key;
         if (!(await this.particles.ensureLoadedSafe(this, key))) return;
         if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
         if (!this.textures.exists(key)) return;
+        const anim = this.particles.animKey(key, sheet.row_directions[0] ?? 'row0');
+        if (!this.anims.exists(anim)) return;
         const frames = this.textures.get(key).getFrameNames();
         if (frames.length === 0) return;
-        this.glintArt = { texture: key, frame: frames[0] };
+        this.sparkleArt = { texture: key, frame: frames[0], anim, frames: Math.max(1, sheet.frames_per_row) };
     }
 
     /**
@@ -2677,7 +2680,8 @@ export class PlotScene extends DistrictScene {
      * was waiting for, and this is the thing it was waiting for.
      *
      * The sequence is the doc's: `Water_Spout_Drop` three times, then
-     * `Water_Spout_Splash`, then the state is written and the glint appears.
+     * `Water_Spout_Splash`, then the state is written and the bed turns wet
+     * and sparkles.
      * The VFX runs before the write rather than after, because the write is
      * what redraws the yard — a splash that played over the redraw would be
      * hidden behind the new sprite half the time.
@@ -2710,7 +2714,7 @@ export class PlotScene extends DistrictScene {
                 return;
             }
             this.gardenDay = result.dayKey;
-            // Redraw for the glint (and for a wilted flower's colour coming
+            // Redraw for the wet soil and sparkle (and for a wilted flower's colour coming
             // back at the next roll, which the player has now earned).
             this.refreshInterior();
             await this.refreshYard();
@@ -2830,7 +2834,7 @@ export class PlotScene extends DistrictScene {
             reducedMotion: this.prefersReducedMotion,
             shadow: this.shadowArt,
             gardenDay: () => this.gardenDay,
-            glintArt: () => this.glintArt,
+            sparkleArt: () => this.sparkleArt,
             flowerSway: this.flowerSway,
         });
     }
@@ -5351,7 +5355,7 @@ export class PlotScene extends DistrictScene {
             reducedMotion: this.prefersReducedMotion,
             shadow: this.shadowArt,
             gardenDay: () => this.gardenDay,
-            glintArt: () => this.glintArt,
+            sparkleArt: () => this.sparkleArt,
             flowerSway: this.flowerSway,
             yardGround: () => this.yardGroundArt(this.viewRoom() ?? room),
             houseVisuals: this.houseVisuals,
