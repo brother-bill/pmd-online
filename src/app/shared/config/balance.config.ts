@@ -3887,16 +3887,6 @@ export const BALANCE = {
     /** Swatches sell back for a fraction of their price (registry ratio). */
     swatchSellPrice: 60,
     /**
-     * Kecleon Wares daily rotation: 6 entries, +1 per 2 rank tiers, cap 12.
-     *
-     * Was 4 / cap 10 while the catalogue held ~98 rows. The 2026-10-04
-     * collection more than doubled it (~220), so at the old size a given
-     * piece came round less than half as often; two more a day keeps the
-     * counter feeling stocked without showing the whole catalogue in a week.
-     * The counter is a paged grid, so the extra entries need no layout.
-     */
-    wareStockSize: { min: 6, max: 12, perRankTiers: 2 },
-    /**
      * Furniture price bands by piece size (doc 22 §9). Sell-back is the
      * registry's usual ~1/4 ratio, applied in the furniture registry.
      */
@@ -3945,20 +3935,6 @@ export const BALANCE = {
          * throwables' handful, so the price on the cell is the price paid.
          */
         workshopBundle: 10,
-        /**
-         * Recipe scrolls on the shelf a day. A ROTATION over every scroll
-         * recipe, like the Wardrobe shelf's, so each one is on the shelf at
-         * least once a cycle and none can be starved by an unlucky seed —
-         * which makes the shelf the scroll source every scroll recipe has.
-         * Five, not three, since the crafted furniture and wardrobe pieces
-         * (doc 53 §10) more than doubled the catalogue. Crafting v2 (doc 53
-         * §15) took the book to 198 scroll recipes, so a cycle is now about
-         * forty days. Eight was tried and overflowed the Workshop shelf's
-         * first page (twelve cells in `kecleon-shop-dialog.component.spec.ts`:
-         * the table, three tools, three bundles and five scrolls), so raising
-         * it waits on that shelf paging.
-         */
-        workshopScrolls: 5,
         /**
          * What a recipe scroll costs. A scroll is not an item: buying one
          * teaches the recipe and nothing enters the bag (doc 53 §3.3).
@@ -4501,14 +4477,6 @@ export const BALANCE = {
         plain: 450,
         fancy: 1200,
     },
-    /**
-     * How many of each slot's pieces the Wardrobe shelf shows a day (and per
-     * paid refresh). Per slot, not one pool, so the 25 hats do not crowd the
-     * 10 face pieces off the shelf. It is also each slot's rotation length
-     * (`wardrobeShelf`): at 3/2/2 every hat is on the shelf at least once in
-     * nine days, every face piece in five and every neck piece in seven.
-     */
-    wardrobeShelf: { hat: 3, face: 2, neck: 2 },
     /**
      * How long an `anim` emote holds before the sprite returns to idle.
      * `playGhostEmote`'s move flourish holds 900 ms and is the gesture this

@@ -19,6 +19,10 @@ interface ShopRefreshRecord {
  *
  * State is stored in `pmdTownRecords.shopRefreshes` as an opaque field so the
  * server never reads it and shape changes cost nothing to ship.
+ *
+ * Only the three Kecleon counters refresh. Sudowoodo's Wares are api-time's
+ * day stock (`WaresStockService`, #4598): one list for every player, which a
+ * device cannot re-roll, so every method here refuses `'wares'`.
  */
 @Injectable({ providedIn: 'root' })
 export class ShopRefreshService {
@@ -35,23 +39,30 @@ export class ShopRefreshService {
         return Math.round(base * Math.pow(multiplier, refreshCountSoFar));
     }
 
+    /** Whether this counter has a Refresh at all: never the Wares. */
+    refreshable(kind: ShopKind): boolean {
+        return kind !== 'wares';
+    }
+
     /**
-     * Whether a refresh is allowed. Checks against the daily cap.
+     * Whether a refresh is allowed: a counter that refreshes, under the
+     * daily cap.
      */
-    canRefresh(refreshCountSoFar: number): boolean {
-        return refreshCountSoFar < BALANCE.shopRefresh.maxRefreshesPerDay;
+    canRefresh(kind: ShopKind, refreshCountSoFar: number): boolean {
+        return this.refreshable(kind) && refreshCountSoFar < BALANCE.shopRefresh.maxRefreshesPerDay;
     }
 
     /**
      * Get the current refresh count for a shop kind today.
-     * Returns 0 if no refreshes have been recorded.
+     * Returns 0 if no refreshes have been recorded, and always for the Wares
+     * (a count an older build recorded there re-rolls nothing).
      */
     getRefreshCountToday(
         record: ShopRefreshRecord | undefined,
         kind: ShopKind,
         dayKey: string,
     ): number {
-        if (!record) return 0;
+        if (!record || !this.refreshable(kind)) return 0;
         if (record.dateUtc !== dayKey) return 0;
         return record.counts[kind] ?? 0;
     }
@@ -60,13 +71,15 @@ export class ShopRefreshService {
      * Increment the refresh count for a shop kind. Called after a successful
      * refresh purchase. Returns the NEW record. A record for a LATER day than
      * `dayKey` (a dialog left open across midnight) is returned untouched
-     * rather than rewound.
+     * rather than rewound. The Wares record nothing: the record comes back
+     * as it was (an empty one for `dayKey` when there was none).
      */
     recordRefresh(
         record: ShopRefreshRecord | undefined,
         kind: ShopKind,
         dayKey: string,
     ): ShopRefreshRecord {
+        if (!this.refreshable(kind)) return record ?? { dateUtc: dayKey, counts: {} };
         if (record && record.dateUtc > dayKey) return record;
         if (!record || record.dateUtc !== dayKey) {
             return {

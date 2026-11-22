@@ -96,7 +96,11 @@ const NECK_DIRECTIONS: AccessoryDefinition['directions'] = {
 // names its recipe in `earnedBy`, so the shelf skips it and the wardrobe says
 // which station makes it.
 
-/** What grants a Wares piece (`earnedBy`), and the shelf `wardrobeShelf` rolls from. */
+/**
+ * What grants a Wares piece (`earnedBy`): the Wardrobe catalogue that
+ * `scripts/generate-market-items.ts` emits into pmd-contracts' `WARES_CATALOG`,
+ * which api-time rolls the day's Wardrobe shelf from (#4598).
+ */
 export const WARDROBE_WARES = 'wares';
 
 interface WaresOptions {

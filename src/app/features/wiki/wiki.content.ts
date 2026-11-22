@@ -1,6 +1,6 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
-import { RAID_FLOORS, RAID_SCHEDULE, WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
+import { RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT, isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import {
     CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
@@ -1437,7 +1437,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: CRAFT_STATION_TABLE },
             { title: 'Recipes', paragraphs: [
                 `There are ${CRAFT_RECIPES.length} recipes. You know ${STARTER_RECIPES.length} from the start: ${listAnd(STARTER_RECIPES)}. A recipe scroll teaches each of the rest.`,
-                `The Workshop shelf sells ${BALANCE.crafting.workshopScrolls} scrolls a day at ${BALANCE.crafting.scrollPrice} Poké each, the same for every player.`,
+                `The Workshop shelf sells ${WARES_CONFIG.scrollsPerDay} scrolls a day at ${BALANCE.crafting.scrollPrice} Poké each, the same for every player.`,
             ] },
             { title: 'Materials', paragraphs: [
                 `Every clear brings home materials from what that place is made of: wood from a forest, ore from a cave, sand from a desert. It also has a ${percent(BALANCE.crafting.haul.scrollChance)} chance to teach you a recipe. The Pit gives none.`,

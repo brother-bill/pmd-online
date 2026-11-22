@@ -1,5 +1,8 @@
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { closeDialog } from '../helpers/close-dialog';
+import { closeWaresStock, routeWaresStock } from '../helpers/wares-stock';
+import EN from '../../public/i18n/en.json';
 
 /**
  * Sudowoodo Wares: the counter on the square, its shelves, and a real
@@ -18,7 +21,10 @@ import { closeDialog } from '../helpers/close-dialog';
  *  1. the counter really does browse by shelf — every shelf's tab, one icon
  *     grid whose accessible name follows the tab (doc 29 §6c's rule kept
  *     while the tab count went from three to fourteen) — and a row bought
- *     there is a real purchase.
+ *     there is a real purchase;
+ *  2. it draws no Refresh: the stock is api-time's one list (#4598);
+ *  3. with no stock to be had (a 503), the counter is closed on every tab,
+ *     Sell included, and says so in one line.
  *
  * Trimmed 2026-11-05 (owner-approved test audit). It used to visit all
  * fourteen shelves, clear a dungeon to watch the Wallpaper shelf re-stock,
@@ -35,10 +41,19 @@ import { closeDialog } from '../helpers/close-dialog';
  * the same handler the E key reaches from Sudowoodo's prompt, and the walk to
  * him is the unit spec's.
  *
- * WHY THE PURCHASE IS NOT A NAMED PIECE. The Wares stock is a date-seeded
- * roll of four to ten rows out of eighty-eight (`dailyShopStock`, doc 08 §3),
- * so no named piece is reliably on the shelf today. So the buy is "the first
- * stocked shelf's first row", asserted against the shelf's own meaning.
+ * THE STOCK IS STUBBED, AS TODAY'S. The Wares stock is api-time's
+ * (`GET /pmd/wares`, #4598), and the e2e build has no api-time, so
+ * `routeWaresStock` answers it and the purchase check with pmd-contracts'
+ * own builders for today's game day. The unit spec
+ * (`kecleon-shop-dialog.component.spec.ts`, "Sudowoodo Wares on api-time's
+ * stock") holds each check verdict and closed reason; this holds the seam: a
+ * real request, a real answer, a real purchase.
+ *
+ * WHY THE PURCHASE IS NOT A NAMED PIECE. Today's stock is a date-seeded
+ * roll of six to twelve furniture rows out of the catalogue (pmd-contracts'
+ * `waresStockForDayKey`), so no named piece is reliably on the shelf today.
+ * So the buy is "the first stocked shelf's first row", asserted against the
+ * shelf's own meaning.
  *
  * Requires the asset CDN; skips itself when it is unreachable, like the rest
  * of the canvas suite.
@@ -78,10 +93,25 @@ const SHELVES = [
  */
 const NOT_SHOPPING: readonly string[] = ['Ground', 'Wardrobe', 'Emotes'];
 
+/** Open Sudowoodo's counter through the square's own walk-up handler, minus the walk. */
+async function openWares(page: Page): Promise<Locator> {
+    const opened = await page.evaluate(() =>
+        (window as any).__pmdTestApi.openDistrictStation('wareshop'),
+    );
+    expect(opened, 'the square is not the live scene').toBe(true);
+    const dialog = page.locator('app-kecleon-shop-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('h2.title')).toHaveText('Sudowoodo Wares');
+    return dialog;
+}
+
+test.describe.configure({ mode: 'serial' });
+
 test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
     test('the counter is in the square, browses by shelf, and a row bought there is paid for', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
+        await routeWaresStock(page);
 
         // Enough Poké for any shelf. Written with Phaser's loop asleep
         // (`arrange`).
@@ -98,14 +128,7 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
         expect(square.stations.map((s: { key: string }) => s.key)).toContain('wareshop');
 
         // ─── (1) the shelves ───
-        // The square's own walk-up handler, minus the walk.
-        const opened = await page.evaluate(() =>
-            (window as any).__pmdTestApi.openDistrictStation('wareshop'),
-        );
-        expect(opened, 'the square is not the live scene').toBe(true);
-        const dialog = page.locator('app-kecleon-shop-dialog');
-        await expect(dialog).toBeVisible();
-        await expect(dialog.locator('h2.title')).toHaveText('Sudowoodo Wares');
+        const dialog = await openWares(page);
 
         const tabs = dialog.locator('.tab');
         await expect(tabs).toHaveText([...SHELVES, 'Sell']);
@@ -121,7 +144,8 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
         // follows each tab, which is what a screen reader is told changed.
         // By INDEX, not by text: a tab's textContent carries the template's
         // own whitespace, so an anchored /^Seating$/ never matches it. The
-        // roll is 4–10 rows, so SOME bag shelf has something every day.
+        // day's furniture is 6–12 rows, so SOME bag shelf has something
+        // every day.
         const wares = dialog.locator('.grid [role="gridcell"] button.icon');
         let stocked = -1;
         for (const [i, shelf] of SHELVES.entries()) {
@@ -155,5 +179,46 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
 
         await closeDialog(dialog);
         await expect(dialog).toHaveCount(0);
+    });
+
+    test('draws no Refresh: the stock is api-time’s one list for every player', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await routeWaresStock(page);
+        const dialog = await openWares(page);
+        // Open, with stock: the Ground shelf (built from the save, and on
+        // sale only while the counter is open) has its two rows…
+        await dialog.locator('.tab').nth(SHELVES.indexOf('Ground')).click();
+        await expect(dialog.locator('.grid [role="gridcell"] button.icon')).toHaveCount(2);
+        // …and nothing anywhere in the dialog refreshes them.
+        await expect(dialog.locator('.refresh')).toHaveCount(0);
+        await expect(dialog.getByRole('button', { name: /refresh/i })).toHaveCount(0);
+        await closeDialog(dialog);
+        await expect(dialog).toHaveCount(0);
+    });
+
+    test('is closed on every tab, Sell included, when the stock cannot be had', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await routeWaresStock(page);
+        const reopen = await closeWaresStock(page);
+        try {
+            const dialog = await openWares(page);
+            const closed = EN.story.shop.wares.closed;
+            await expect(dialog.locator('.notice')).toHaveText(closed);
+            const tabs = dialog.locator('.tab');
+            await expect(tabs).toHaveText([...SHELVES, 'Sell']);
+            // A shelf api-time stocks, one built from the save, and Sell.
+            for (const shelf of ['Seating', 'Ground', 'Sell']) {
+                await tabs.nth([...SHELVES, 'Sell'].indexOf(shelf)).click();
+                await expect(dialog.locator('.cell.empty'), shelf).toHaveText(closed);
+                await expect(dialog.locator('.grid [role="gridcell"] button.icon'), shelf).toHaveCount(0);
+            }
+            await expect(dialog.locator('.refresh')).toHaveCount(0);
+            await closeDialog(dialog);
+            await expect(dialog).toHaveCount(0);
+        } finally {
+            await reopen();
+        }
     });
 });
