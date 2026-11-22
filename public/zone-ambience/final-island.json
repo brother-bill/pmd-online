@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "slug": "final-island",
+  "painting": { "width": 450, "height": 312 },
+  "water": [],
+  "lamps": [
+    { "id": "campfire", "sheet": "Campfire", "x": 150, "y": 112, "lightOffset": { "x": 0, "y": -12 }, "radius": 64, "color": "#ff9a3c" },
+    { "id": "torch-path-west", "sheet": "Beach_Tiki_Torch.None", "x": 188, "y": 176, "lightOffset": { "x": 0, "y": -34 }, "radius": 56, "color": "#ffb060" },
+    { "id": "torch-path-east", "sheet": "Beach_Tiki_Torch.None", "x": 240, "y": 176, "lightOffset": { "x": 0, "y": -34 }, "radius": 56, "color": "#ffb060" }
+  ],
+  "mood": "coastal"
+}
