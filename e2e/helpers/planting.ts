@@ -238,9 +238,15 @@ export function camp3dState(page: Page): Promise<{ frames: number } | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state() ?? null);
 }
 
-/** The camp's 3D garden marks (`camp3d.gardenMarks`), or null with no view up. */
-export function camp3dGardenMarks(page: Page): Promise<{ soil: number; damp: number; radiant: number } | null> {
-    return page.evaluate(() => (window as any).__pmdTestApi.camp3d?.gardenMarks?.() ?? null);
+/**
+ * How many beds the camp's 3D view draws as watered today (wet soil under a
+ * sparkle): `camp3d.state().counts.damp`, `Camp3dGarden.markCount`. Null
+ * with no view up. A count on the probe's existing `counts`, not a method
+ * of its own, because the camp's lazy chunk sits at its 175 KB hard cap
+ * (`camp-3d-chunk.spec.ts`).
+ */
+export function camp3dDampBeds(page: Page): Promise<number | null> {
+    return page.evaluate(() => ((window as any).__pmdTestApi.camp3d?.state()?.counts?.damp ?? null) as number | null);
 }
 
 /** The dock's 3D switch: the camp's offer in 2D, its "2D view" while 3D is up. */

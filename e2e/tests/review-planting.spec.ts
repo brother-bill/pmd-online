@@ -6,7 +6,7 @@ import { closeDialog } from '../helpers/close-dialog';
 import {
     LAVENDER_STRIP_FILE,
     buyWateringCan,
-    camp3dGardenMarks,
+    camp3dDampBeds,
     closeCamp3d,
     expectStripFrame,
     growTo,
@@ -111,7 +111,7 @@ test.describe('#4607 review screenshots — planting and growth', () => {
 
                 // The same bed in the camp's 3D view.
                 const canvas = await openCamp3d(page);
-                await expect.poll(() => camp3dGardenMarks(page), { timeout: 30_000 }).toMatchObject({ damp: 1 });
+                await expect.poll(() => camp3dDampBeds(page), { timeout: 30_000 }).toBe(1);
                 await shot(page, 'watered-3d');
                 await closeCamp3d(page, canvas);
 

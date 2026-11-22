@@ -6,7 +6,7 @@ import {
     HOUR_MS,
     LAVENDER_STRIP_FILE,
     buyWateringCan,
-    camp3dGardenMarks,
+    camp3dDampBeds,
     closeCamp3d,
     expectStripFrame,
     growTo,
@@ -220,8 +220,8 @@ test.describe('#4607 — planting, growth, the watered look, inspection and the 
         // ── The camp in 3D draws the same wet bed.
         const canvas = await openCamp3d(page);
         await expect
-            .poll(() => camp3dGardenMarks(page), { message: 'the 3D camp drew no wet bed', timeout: 30_000 })
-            .toMatchObject({ soil: 1, damp: 1, radiant: 0 });
+            .poll(() => camp3dDampBeds(page), { message: 'the 3D camp drew no wet bed', timeout: 30_000 })
+            .toBe(1);
         await closeCamp3d(page, canvas);
 
         // ── Growth on the server clock: +8 h a sprout, +24 h a bloom.
