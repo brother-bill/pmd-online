@@ -255,6 +255,10 @@ describe('the lane every mounted station has (doc 32 §6)', () => {
         // claims the same straight lane in from the north gate. It arrived on
         // a branch this census predates; the row is the census noticing.
         relearner: ['N'],
+        // Smeargle's Look Studio (2026-11-22) is the swap stall, the
+        // relearner's twin 112px east on the same frontage: the same
+        // straight lane in from the north gate.
+        studio: ['N'],
         quiz: ['S'],
         dojo: ['S'],
         yard: ['S'],
