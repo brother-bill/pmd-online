@@ -240,6 +240,32 @@ describe('PmdIconGridDirective', () => {
         expect(grid().pageIndex()).toBe(1);
     });
 
+    /**
+     * A page turn past the last window (or before the first) is the
+     * consumer's to spend: the Trade Post Market holds one keyset page of
+     * the Post in this grid and turns to the next one there. An ARROW past
+     * the end is still the dialog walk's (above), never this.
+     */
+    it('reports a page turn past either end as pageEdge, and turns nothing', () => {
+        const edges: (1 | -1)[] = [];
+        const sub = grid().pageEdge.subscribe(direction => edges.push(direction));
+        grid().pageBy(-1);
+        expect(edges).toEqual([-1]);
+        grid().pageBy(1);
+        sync();
+        expect(edges).toEqual([-1]);
+        expect(grid().pageIndex()).toBe(1);
+        grid().pageBy(1);
+        expect(edges).toEqual([-1, 1]);
+        expect(grid().pageIndex()).toBe(1);
+        const tail = iconCells()[iconCells().length - 1];
+        tail.querySelector<HTMLButtonElement>('button')!.focus();
+        vi.spyOn(TestBed.inject(DialogService), 'walkFocus');
+        press(tail, 'ArrowRight');
+        expect(edges).toEqual([-1, 1]);
+        sub.unsubscribe();
+    });
+
     it('hands a clamped arrow back to the dialog walk when there is no page', () => {
         const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus');
         const first = iconCells()[0];
