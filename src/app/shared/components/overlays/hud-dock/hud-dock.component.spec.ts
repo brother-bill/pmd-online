@@ -4,7 +4,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { HudDockComponent, hudDockEndInlineReach, hudDockReach } from './hud-dock.component';
+import { HudDockComponent, hudDockClearance, hudDockEndInlineReach, hudDockReach } from './hud-dock.component';
 import { HudDockItemDirective } from './hud-dock-item.directive';
 import { HUD_DOCK_BLOCK_SIZE_VAR, HUD_DOCK_INLINE_SIZE_VAR, HudDockService, hudBarInlineStart } from './hud-dock.service';
 
@@ -224,6 +224,24 @@ describe('hudDockReach — the reserve a design-space panel takes', () => {
     it('is nothing when the dock sits outside the canvas (a portrait phone)', () => {
         // The canvas strip is 390x219; the dock is under it, over the deck.
         expect(hudDockReach({ top: 289, bottom: 352 }, { top: 0, bottom: 219 })).toBe(0);
+    });
+});
+
+describe('hudDockClearance — what a panel outside the dock stands clear of', () => {
+    const box = { top: 0, bottom: 1440 };
+
+    it('takes the taller of the two bottom corners on a desktop', () => {
+        // The end row ("2D view") and the start lane (the chat's log), both 12px off the bottom.
+        expect(hudDockClearance([{ top: 1360, bottom: 1428 }, { top: 1345, bottom: 1428 }], box)).toEqual({ bottom: 95, top: 0 });
+    });
+
+    it('counts a row anchored at the top toward the top (touch landscape)', () => {
+        expect(hudDockClearance([{ top: 12, bottom: 63.4 }], { top: 0, bottom: 390 })).toEqual({ bottom: 0, top: 64 });
+    });
+
+    it('counts nothing outside the box (a portrait phone) and nothing with no height', () => {
+        expect(hudDockClearance([{ top: 291, bottom: 343 }], { top: 0, bottom: 219 })).toEqual({ bottom: 0, top: 0 });
+        expect(hudDockClearance([{ top: 1428, bottom: 1428 }], box)).toEqual({ bottom: 0, top: 0 });
     });
 });
 

@@ -17,6 +17,8 @@ import {
     HUD_DOCK_START_BLOCK_SIZE_VAR,
     HUD_DOCK_START_INLINE_SIZE_VAR,
     HudDockService,
+    NO_DOCK_CLEARANCE,
+    type HudDockClearance,
 } from './hud-dock.service';
 
 /** The part of a DOMRect the reach arithmetic reads. */
@@ -55,6 +57,25 @@ export function hudDockReach(dock: Box, box: Box): number {
     const overlap = Math.min(dock.bottom, box.bottom) - Math.max(dock.top, box.top);
     if (overlap <= 0) return 0;
     return Math.ceil(Math.min(box.bottom - dock.top, dock.bottom - box.top));
+}
+
+/**
+ * How far the dock's parts reach in from the canvas box's bottom and top
+ * edges, in CSS px (`HudDockService.clearance`). Each part counts toward the
+ * edge it is nearer, as `hudDockReach` measures it; a part with no height or
+ * outside the box counts toward neither.
+ */
+export function hudDockClearance(parts: readonly Box[], box: Box): HudDockClearance {
+    let bottom = 0;
+    let top = 0;
+    for (const part of parts) {
+        if (part.bottom <= part.top) continue;
+        const overlap = Math.min(part.bottom, box.bottom) - Math.max(part.top, box.top);
+        if (overlap <= 0) continue;
+        if (box.bottom - part.bottom <= part.top - box.top) bottom = Math.max(bottom, Math.ceil(box.bottom - part.top));
+        else top = Math.max(top, Math.ceil(part.bottom - box.top));
+    }
+    return bottom === 0 && top === 0 ? NO_DOCK_CLEARANCE : { bottom, top };
 }
 
 /**
@@ -245,6 +266,7 @@ export class HudDockComponent {
                 host.parentElement?.style.removeProperty(HUD_DOCK_START_INLINE_SIZE_VAR);
                 this.dock.blockSize.set(0);
                 this.dock.bounds.set(null);
+                this.dock.clearance.set(NO_DOCK_CLEARANCE);
             });
         });
 
@@ -278,6 +300,15 @@ export class HudDockComponent {
         const startInline = laneRect ? hudDockInlineReach(laneRect, boxRect) : 0;
         box.style.setProperty(HUD_DOCK_START_BLOCK_SIZE_VAR, `${startBlock}px`);
         box.style.setProperty(HUD_DOCK_START_INLINE_SIZE_VAR, `${startInline}px`);
+        // The end row is the host's own box (in the touch layouts the start
+        // lane is in its flow, so inside it too); the desktop start lane is
+        // out of flow and measured on its own.
+        const parts: Box[] = [];
+        if (this.dock.endItems().length > 0) parts.push(own);
+        if (laneRect) parts.push(laneRect);
+        const clearance = hudDockClearance(parts, boxRect);
+        const had = this.dock.clearance();
+        if (had.bottom !== clearance.bottom || had.top !== clearance.top) this.dock.clearance.set(clearance);
     }
 
     /** The end row's inline reach: its items are `display: contents`, so it is their children's boxes. */
