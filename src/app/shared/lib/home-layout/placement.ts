@@ -1,6 +1,8 @@
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef, rotatedFootprint } from '../../config/furniture-registry';
+import { YARD_PLOTS, yardHolds, yardPlotExteriorSlots } from '../../config/home/yard-plots.config';
+import type { YardPlot } from '../../config/home/yard-plots.config';
 import type { FurnitureDef, FurnitureLayer } from '../../config/furniture-registry';
 import type { SwatchRef } from '../../config/swatch-registry';
 import { headingToQuarterTurn, normalizeHeading } from '../grid/heading';
@@ -124,6 +126,60 @@ export function yardRadius(tier: number): number {
 export function exteriorSize(tier: number): { w: number; h: number } {
     const side = yardRadius(tier) * 2 + 1;
     return { w: side, h: side };
+}
+
+/**
+ * The yard's grid as it stands (#4606): the larger, side by side, of the
+ * tier's own `exteriorSize` and the saved yard room. A bought yard upgrade
+ * is recorded as nothing but the saved room's size, so this is the size the
+ * owner has; `exteriorSize(tier)` stays the tier's alone.
+ */
+export function yardShape(tier: number, saved?: Pick<RoomLayout, 'w' | 'h'> | null): { w: number; h: number } {
+    const own = exteriorSize(tier);
+    if (!saved) return own;
+    const side = (value: number, fallback: number): number =>
+        Number.isInteger(value) && value > 0 ? Math.max(value, fallback) : fallback;
+    return { w: side(saved.w, own.w), h: side(saved.h, own.h) };
+}
+
+/**
+ * A saved room's `w`×`h` off its raw record, for `yardShape`: a side that is
+ * not a number reads as NaN, which `yardShape` ignores. No record, no size.
+ */
+export function savedSize(raw: Readonly<Record<string, unknown>> | null | undefined): { w: number; h: number } | null {
+    if (!raw) return null;
+    const side = (value: unknown): number => (typeof value === 'number' ? value : Number.NaN);
+    return { w: side(raw['w']), h: side(raw['h']) };
+}
+
+/**
+ * The largest `YARD_PLOTS` row the yard holds, or none when it holds only
+ * the tier's default. Read from `yardShape`, so a tier whose own yard is
+ * already as big as a row owns that row with nothing bought.
+ */
+export function ownedYardPlot(tier: number, yard?: Pick<RoomLayout, 'w' | 'h'> | null): YardPlot | undefined {
+    const shape = yardShape(tier, yard);
+    let owned: YardPlot | undefined;
+    for (const plot of YARD_PLOTS) {
+        if (yardHolds(shape, plot)) owned = plot;
+    }
+    return owned;
+}
+
+/** The first row on sale that the yard does not hold yet, or none. */
+export function nextYardPlot(tier: number, yard?: Pick<RoomLayout, 'w' | 'h'> | null): YardPlot | undefined {
+    const shape = yardShape(tier, yard);
+    return YARD_PLOTS.find(plot => plot.offered && !yardHolds(shape, plot));
+}
+
+/**
+ * How many outdoor pieces the yard holds: the owned row's cap, and never
+ * less than the tier's own (`slotCap(tier, true)`).
+ */
+export function exteriorSlotCap(tier: number, yard?: Pick<RoomLayout, 'w' | 'h'> | null): number {
+    const owned = ownedYardPlot(tier, yard);
+    const tierCap = slotCap(tier, true);
+    return owned ? Math.max(tierCap, yardPlotExteriorSlots(owned.id)) : tierCap;
 }
 
 /** The cell the door stands on: the middle of the yard, whatever its size. */
@@ -393,6 +449,15 @@ export function slotCap(tier: number, exterior: boolean): number {
     return table[clampHomeTier(tier)];
 }
 
+/**
+ * A room's own bucket cap: the yard's is `exteriorSlotCap` over the yard as
+ * it stands (a bought size raises it, #4606), every interior room's the
+ * tier's. What `validatePlacement` applies when its context names no `cap`.
+ */
+export function roomSlotCap(tier: number, room: Pick<RoomLayout, 'id' | 'w' | 'h'>): number {
+    return room.id === EXTERIOR_ID ? exteriorSlotCap(tier, room) : slotCap(tier, false);
+}
+
 export interface PlacementContext {
     room: RoomLayout;
     /** Owned home tier — drives the slot cap. */
@@ -407,7 +472,8 @@ export interface PlacementContext {
     /**
      * The bucket's cap when it is not the tier's: a friend plot holds
      * `FRIEND_PLOT_CONFIG.maxPlacedPerPlot` whatever the host's tier is
-     * (doc 22 §6.4). Absent means `slotCap(tier, exterior)`, as always.
+     * (doc 22 §6.4). Absent means the room's own (`roomSlotCap`): the
+     * tier's indoors, `exteriorSlotCap` over the yard's size outdoors.
      */
     cap?: number;
     /**
@@ -516,7 +582,7 @@ export function validatePlacement(
 
     // (6) the tier's slot cap — moving an existing piece does not add one
     const adding = movingInstanceId ? 0 : 1;
-    if (ctx.placedInBucket + adding > (ctx.cap ?? slotCap(ctx.tier, exterior))) return no('slots-full');
+    if (ctx.placedInBucket + adding > (ctx.cap ?? roomSlotCap(ctx.tier, room))) return no('slots-full');
 
     // (7) the door path. The yard has no door to seal, and only pieces that
     //     STAND on the floor can seal one.

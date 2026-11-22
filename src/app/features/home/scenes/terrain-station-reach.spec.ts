@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
-import { INTENT_FACING, STATION_RADIUS, campSolidBoxes, mapReach } from '../../../../testing/station-reach';
+import { DEFAULT_BODY, INTENT_FACING, STATION_RADIUS, campSolidBoxes, mapReach } from '../../../../testing/station-reach';
 import type { PromptTarget } from '../../../../testing/station-reach';
 import { terrainObstacles } from '../../../../testing/home-zone-maps';
 import { rosterBodies } from '../../../../testing/sprite-frames';
@@ -11,8 +11,13 @@ import { TERRAINS } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { getHouse } from '../../../shared/config/home/house-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
-import { exteriorSize } from '../../../shared/lib/home-layout/placement';
-import { blockedYardCells, yardOrigin } from './base-ground';
+import { EXTERIOR_ID, exteriorSize, validatePlacement } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { YARD_SWEEP, inYardRect, overlapsYardRect, yardRect } from '../../../../testing/yard-sizes';
+import { campDressingItems } from '../config/camp-dressing.config';
+import { blockedYardCells, footprintYardCells, yardOrigin } from './base-ground';
+import { yardPieceBox } from './plot-prop-colliders';
 
 /**
  * Can you walk to your own front door? (design doc 33 §3, W5a.)
@@ -195,6 +200,119 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
             ).toBeGreaterThanOrEqual(BALANCE.homeExteriorSlotsByTier[1]);
         },
     );
+
+    it.each(TERRAINS.map(terrain => [terrain.id] as const))(
+        '%s: the arrival, the road home and the road sign stand off the yard at every size it can be',
+        id => {
+            // Each tier's default and every `YARD_PLOTS` row, offered or not
+            // (#4606). A yard is ground the owner builds on, so the spot the
+            // west road puts a player down on, the trigger that takes them
+            // home and the visiting signpost all stay off it, however far
+            // the yard is bought up.
+            const door = marker(id, 'house');
+            const spawn = marker(id, 'spawn');
+            const sign = marker(id, 'sign');
+            const exit = terrainObstacles(id).exits!.find(rect => rect.name === 'hub')!;
+            for (const size of YARD_SWEEP) {
+                const rect = yardRect(door, size);
+                expect(inYardRect(rect, spawn), `${id}: the arrival on the ${size.label} yard`).toBe(false);
+                expect(overlapsYardRect(rect, exit), `${id}: the road home on the ${size.label} yard`).toBe(false);
+                expect(inYardRect(rect, sign), `${id}: the road sign on the ${size.label} yard`).toBe(false);
+            }
+        },
+    );
+
+    /**
+     * Camps whose ground past the house is narrower than a 2×2 piece and a
+     * cell either side, with why. On these the piece must still fit, and
+     * standing it may cut no ground off: every cell round it a walker could
+     * reach before, it still reaches.
+     */
+    const NARROW_YARDS: Partial<Record<TerrainId, string>> = {
+        garden: 'the path past the house is three cells wide (x 176 to 232, edged by the map\'s 8px colliders)',
+    };
+
+    it.each(TERRAINS.map(terrain => [terrain.id] as const))(
+        '%s: a 2×2 outdoor piece fits the default yard with every cell around it walkable from the door',
+        id => {
+            // The 7×7 default (#4606) exists so a first yard can hold a real
+            // piece, not only flower cells: a 2×2 solid one, refused nothing
+            // by the yard's rules, with the ring of cells round it ground a
+            // walker reaches from the door, the piece standing. The ring may
+            // run off the grid: the ground round a yard is walked on too.
+            const fixture = terrainObstacles(id);
+            const door = marker(id, 'house');
+            const porch = { x: door.x, y: door.y + CELL_PX };
+            const size = exteriorSize(1);
+            const origin = yardOrigin(door, 1, size);
+            const blocked = blockedYardCells({
+                size, origin, door, house: getHouse('house')!,
+                colliders: fixture.colliders, mapWidthPx: fixture.mapWidth, mapHeightPx: fixture.mapHeight,
+            });
+            for (const cell of footprintYardCells(campDressingItems(id, size))) blocked.add(cell);
+            const def = getFurnitureDef('well')!;
+            expect([def.footprint.w, def.footprint.h, def.outdoors, def.walkable ?? false]).toEqual([2, 2, true, false]);
+            const room: RoomLayout = { id: EXTERIOR_ID, ...size, placed: [] };
+            // The sprite position that puts the walker's body on a cell's centre.
+            const centre = (x: number, y: number) => ({
+                x: origin.x + (x + 0.5) * CELL_PX - DEFAULT_BODY.dx,
+                y: origin.y + (y + 0.5) * CELL_PX - DEFAULT_BODY.dy,
+            });
+            // Flooded from the arrival, so "from the door" is the porch below it in the same flood.
+            const before = mapReach(fixture, marker(id, 'spawn'), undefined, campSolidBoxes(id, door));
+            const narrow = NARROW_YARDS[id];
+            let fits: { x: number; y: number } | null = null;
+            for (let y = 0; y < size.h - 1 && !fits; y++) {
+                for (let x = 0; x < size.w - 1 && !fits; x++) {
+                    const piece: PlacedItem = { instanceId: 'well-0', furnitureId: def.id, x, y, rot: 0, layer: def.layer };
+                    if (!validatePlacement({ room, tier: 1, placedInBucket: 0, blockedGround: blocked }, piece).ok) continue;
+                    // The box a standing piece is on a solid-prop camp (`yardPieceBox`), stood on every camp.
+                    const box = yardPieceBox(piece, origin)!;
+                    const reach = mapReach(fixture, marker(id, 'spawn'), undefined, [...campSolidBoxes(id, door), box]);
+                    if (!reach.standable(porch)) continue;
+                    const ring: { x: number; y: number }[] = [];
+                    for (let dy = -1; dy <= 2; dy++) {
+                        for (let dx = -1; dx <= 2; dx++) {
+                            if (dx >= 0 && dx <= 1 && dy >= 0 && dy <= 1) continue;
+                            ring.push(centre(x + dx, y + dy));
+                        }
+                    }
+                    const open = narrow
+                        ? ring.every(at => !before.standable(at) || reach.standable(at)) && ring.some(at => reach.standable(at))
+                        : ring.every(at => reach.standable(at));
+                    if (open) fits = { x, y };
+                }
+            }
+            expect(fits, `${id}: no cell of the ${size.w}×${size.h} yard takes a 2×2 piece a walker can go round` +
+                (narrow ? ` (narrow: ${narrow})` : '')).not.toBeNull();
+        },
+    );
+
+    it('lists a narrow yard only where the strict ring really cannot fit', () => {
+        // An exception that stops being needed is one to delete: a camp on
+        // NARROW_YARDS must have no cell whose whole ring is open ground.
+        for (const id of Object.keys(NARROW_YARDS) as TerrainId[]) {
+            const fixture = terrainObstacles(id);
+            const door = marker(id, 'house');
+            const size = exteriorSize(1);
+            const origin = yardOrigin(door, 1, size);
+            const reach = mapReach(fixture, marker(id, 'spawn'), undefined, campSolidBoxes(id, door));
+            const open = (x: number, y: number) => reach.standable({
+                x: origin.x + (x + 0.5) * CELL_PX - DEFAULT_BODY.dx,
+                y: origin.y + (y + 0.5) * CELL_PX - DEFAULT_BODY.dy,
+            });
+            // Four open cells side by side on one row is the least a 2×2 piece and its ring need.
+            let widest = 0;
+            for (let y = -1; y <= size.h; y++) {
+                let run = 0;
+                for (let x = -1; x <= size.w; x++) {
+                    run = open(x, y) ? run + 1 : 0;
+                    widest = Math.max(widest, run);
+                }
+            }
+            expect(widest, id).toBeLessThan(4);
+        }
+    });
 
     describe.each(
         rosterBodies(FRAMES as SpriteFrameSizes).map(body => [body.label, body] as const),

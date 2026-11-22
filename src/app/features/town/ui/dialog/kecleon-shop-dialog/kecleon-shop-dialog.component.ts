@@ -40,12 +40,14 @@ import {
     WORKSHOP_TOOLS,
     scrollWareRecipe,
     swatchShelf,
-    wardrobeShelf,
     wardrobeWareAccessory,
     wareKindKey,
     waresCategory,
+    waresStockShelves,
     workshopShelf,
 } from '../../../../../shared/config/shops/shop.config';
+import type { WaresStockShelves } from '../../../../../shared/config/shops/shop.config';
+import type { WaresStockResponse } from '@singularity/pmd-contracts';
 import { WardrobeOwnershipService } from '../../../../../core/services/wardrobe/wardrobe-ownership.service';
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
 import { accessoryPreview } from '../../../../../shared/lib/wardrobe/accessory-preview';
@@ -78,6 +80,7 @@ import {
 import { unlockedWildRows } from '../../../../../shared/lib/garden/garden';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { ShopRefreshService } from '../../../services/shop-refresh.service';
+import { WaresStockService } from '../../../services/wares-stock.service';
 import {
     recordShopSale,
     shopSalesRecordOf,
@@ -255,6 +258,26 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
  * Wares used to badge a piece with no art (doc 31 §7, W4: a ✎ marker plus
  * words). Every furniture row has art since `floor_tiles` got its sheet on
  * 2026-11-18, so the badge went with the last placeholder row.
+ *
+ * ## The Wares' day stock is api-time's (#4598)
+ *
+ * The furniture rows, the Wardrobe pieces and the Workshop's recipe scrolls
+ * come from `WaresStockService.load()`, the server's one list for every
+ * player; nothing here rolls them. What the player owns, knows or bought
+ * today comes off AFTER that roll (`waresStockShelves`, the sales ledger at
+ * refresh index 0). The shelves built from the save (swatches, emotes, the
+ * garden, the Workshop's stations, tools and materials, the Ground row) stay
+ * the client's, but they are on sale only while the counter is open.
+ *
+ * - There is no Refresh at the Wares: a device cannot re-roll a list the
+ *   server holds every purchase to. Reopening shows the same rows, less what
+ *   was sold.
+ * - No stock, no counter: when `load()` comes back closed (offline, refused,
+ *   or an answer this build cannot trust), every tab, Sell included, says
+ *   the stall is closed in one line, and nothing is bought or sold. Never a
+ *   list this device made up.
+ * - A row of the server's stock is checked (`check()`) before any Poké
+ *   moves, and only an 'ok' grants and books it.
  */
 @Component({
     selector: 'app-kecleon-shop-dialog',
@@ -470,8 +493,10 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                      has ~331 of them to spend (doc 29 §6c). No info line:
                      the Buy panel is where a ware's details are. -->
                 <!-- Leaving is the frame's X (and B, and Escape). The Mega
-                     counter has no Refresh, so it draws no empty row. -->
-                @if (kind !== 'megas') {
+                     counter has no Refresh, so it draws no empty row; nor
+                     do Sudowoodo's Wares, whose stock is api-time's one list
+                     for every player (#4598). -->
+                @if (shopRefresh.refreshable(kind) && kind !== 'megas') {
                 <div class="foot-row">
                     <!-- Never disabled and never removed: at the daily cap
                          it says so, and pressing it gets Kecleon's own
@@ -718,6 +743,7 @@ export class KecleonShopDialogComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     protected readonly shopRefresh = inject(ShopRefreshService);
     private readonly daily = inject(DailyCycleService);
+    private readonly waresStock = inject(WaresStockService);
 
     private readonly media = inject(PmdPointerMediaService);
     private readonly inputDevice = inject(InputDeviceService);
@@ -789,14 +815,23 @@ export class KecleonShopDialogComponent {
     protected readonly refreshCount = signal(0);
     protected readonly nextRefreshCost = signal(0);
     /**
-     * The game day the shelf on screen was rolled for — `DailyCycleService`'s
-     * key, so api-time's clock whenever it answers. A sale is booked against
+     * The game day the shelf on screen is for: at a Kecleon counter
+     * `DailyCycleService`'s key, so api-time's clock whenever it answers; at
+     * the Wares the `dayKey` of api-time's stock. A sale is booked against
      * THIS day and the refresh index below, not whatever the clock says by
      * the time the purchase lands.
      */
     private day = '';
-    /** `day`, as a signal, for the one shelf that is rolled in a computed. */
-    private readonly shelfDay = signal('');
+    /**
+     * Whether the counter trades. A Kecleon counter always does. The Wares
+     * are `'loading'` until api-time's stock answers, then `'open'` with it
+     * or `'closed'` without it, and closed means every tab, Sell included.
+     */
+    protected readonly counter = signal<'loading' | 'open' | 'closed'>(
+        this.kind === 'wares' ? 'loading' : 'open',
+    );
+    /** Today's Wares stock as api-time answered it; null at a Kecleon counter or while closed. */
+    private readonly serverStock = signal<WaresStockResponse | null>(null);
     /**
      * False until the first roll lands. The day can take a round trip to
      * api-time, and an empty shelf meanwhile must not say "sold out".
@@ -866,16 +901,22 @@ export class KecleonShopDialogComponent {
     );
 
     /**
-     * The Wardrobe shelf (2026-10-04): the day's roll of accessories, less
-     * what this player already owns. Off the ownership service's `owned`
-     * signal, so a purchase takes its own row off with no refresh, and off
-     * the refresh count, so a paid refresh re-rolls it with the furniture.
+     * api-time's stock as shelf entries, less the Wardrobe pieces this player
+     * owns and the recipes they know. Off the ownership service's `owned` and
+     * the crafting service's `known` signals, so a purchase takes its own row
+     * off with no reload. Null until the stock answers (and while closed).
      */
-    protected readonly wardrobeRows = computed(() =>
-        this.kind === 'wares' && this.shelfDay()
-            ? wardrobeShelf(this.shelfDay(), this.wardrobe.owned(), this.refreshCount())
-            : [],
-    );
+    private readonly serverShelves = computed<WaresStockShelves | null>(() => {
+        const stock = this.serverStock();
+        if (!stock) return null;
+        return waresStockShelves(stock.rows, {
+            ownedAccessories: this.wardrobe.owned(),
+            knownRecipes: this.crafting.known(),
+        });
+    });
+
+    /** The Wardrobe shelf (2026-10-04): the server's pieces for today, less what this player owns. */
+    protected readonly wardrobeRows = computed(() => this.serverShelves()?.wardrobe ?? []);
 
     /** Haggler IQ (doc 16): 0.2 while the team leader has it unlocked. */
     private readonly hagglerDiscount = signal(0);
@@ -906,21 +947,18 @@ export class KecleonShopDialogComponent {
 
     /**
      * The workshop shelf (doc 53 §2.3): the stations and the basic tools
-     * until you own them, the bulk materials, and the day's recipe
-     * scrolls you do not know yet. Off the known set's signal, so a scroll
-     * bought takes its own row off, and off the refresh count, so a paid
-     * refresh re-rolls the scrolls with the furniture.
+     * until you own them and the bulk materials, all built from the save,
+     * then the server's recipe scrolls for today that you do not know yet
+     * (`serverShelves`, so a scroll bought takes its own row off).
      */
     protected readonly workshop = computed<ShopStockEntry[]>(() => {
         const owned = this.workshopOwned();
-        if (this.kind !== 'wares' || !this.shelfDay() || !owned) return [];
-        return workshopShelf({
-            dateUtc: this.shelfDay(),
-            ownedStations: owned.stations,
-            ownedTools: owned.tools,
-            known: this.crafting.known(),
-            refreshCount: this.refreshCount(),
-        });
+        const server = this.serverShelves();
+        if (this.kind !== 'wares' || !owned || !server) return [];
+        return [
+            ...workshopShelf({ ownedStations: owned.stations, ownedTools: owned.tools }),
+            ...server.scrolls,
+        ];
     });
 
     /**
@@ -933,9 +971,10 @@ export class KecleonShopDialogComponent {
 
     /**
      * Everything this counter will sell today, before the tab filter: the
-     * daily roll plus — at the Wares counter — the swatch shelf, which is not
-     * a roll at all. One list, so a tab is a FILTER rather than a third
-     * source, and `act()` has one place to look a cell's id up.
+     * day's stock plus — at the Wares counter — the shelves built from the
+     * save, the swatch shelf among them, which are not a roll at all. One
+     * list, so a tab is a FILTER rather than a third source, and `act()` has
+     * one place to look a cell's id up.
      */
     protected readonly buyable = computed<ShopStockEntry[]>(() => [
         ...this.pricedStock(),
@@ -949,6 +988,9 @@ export class KecleonShopDialogComponent {
 
     /** The current tab's cells, in the one shape the icon grid renders. */
     protected readonly rows = computed<ShopRow[]>(() => {
+        // A Wares counter that is not open has nothing on any tab, Sell
+        // included: the empty cell says why (`emptyMessage`).
+        if (this.counter() !== 'open') return [];
         if (this.tab() === 'sell') {
             return this.pricedBag().map(row => ({
                 key: row.itemId,
@@ -1012,6 +1054,8 @@ export class KecleonShopDialogComponent {
 
     protected readonly emptyMessage = computed(() => {
         const tab = this.tab();
+        if (this.counter() === 'closed') return this.t('story.shop.wares.closed');
+        if (this.counter() === 'loading') return this.say('story.shop.loading');
         if (tab === 'sell') return this.emptyBagMessage;
         if (!this.stockLoaded()) return this.say('story.shop.loading');
         // The swatch shelves say WHY they are empty — it is never the roll
@@ -1115,11 +1159,16 @@ export class KecleonShopDialogComponent {
     });
 
     constructor() {
-        // Stock quality/size scales with team rank tier (doc 08 §3)
-        void this.save.getProfile().then(profile => {
-            const tier = rankForRp(profile.rankPoints).tier;
-            void this.reloadStock(tier);
-        });
+        if (this.kind === 'wares') {
+            // api-time's day stock: no rank term, one list for everyone.
+            void this.reloadWares();
+        } else {
+            // Stock quality/size scales with team rank tier (doc 08 §3)
+            void this.save.getProfile().then(profile => {
+                const tier = rankForRp(profile.rankPoints).tier;
+                void this.reloadStock(tier);
+            });
+        }
         // Haggler IQ (doc 16): the team leader's skill sets the counter's mood
         void this.save.getLeader().then(leader => {
             if (!leader) return;
@@ -1132,14 +1181,18 @@ export class KecleonShopDialogComponent {
             const eggGroups = getPMDSpecies(leader.species)?.eggGroups ?? [];
             if (hagglerActiveFor(leader.iq, leader.dexNo, eggGroups)) {
                 this.hagglerDiscount.set(HAGGLER_DISCOUNT);
-                this.notice.set(`${this.keeper()}: “A sharp-eyed haggler! Special prices, friend!”`);
+                // A closed stall's line stays the one the notice says.
+                if (this.counter() !== 'closed') {
+                    this.notice.set(`${this.keeper()}: “A sharp-eyed haggler! Special prices, friend!”`);
+                }
             }
         });
         void this.refresh();
     }
 
     /**
-     * The day's roll, less what this counter has already sold today.
+     * A Kecleon counter's day roll, less what this counter has already sold
+     * today.
      *
      * The roll alone is a pure function of the day, so re-rolling it on every
      * open handed back the full quantities: close the dialog, reopen it, and
@@ -1148,6 +1201,8 @@ export class KecleonShopDialogComponent {
      * stick, across a reopen, a refresh and a cloud restore alike.
      */
     private async reloadStock(rankTier: number): Promise<void> {
+        const kind = this.kind;
+        if (kind === 'wares') return this.reloadWares();
         const { dayKey } = await this.daily.resolve();
         let refreshRec = undefined;
         let salesRec = undefined;
@@ -1158,18 +1213,96 @@ export class KecleonShopDialogComponent {
         } catch {
             // getTownRecords might not be available in test context; use defaults
         }
-        const count = this.shopRefresh.getRefreshCountToday(refreshRec, this.kind, dayKey);
+        const count = this.shopRefresh.getRefreshCountToday(refreshRec, kind, dayKey);
         this.day = dayKey;
-        this.shelfDay.set(dayKey);
         this.refreshCount.set(count);
         this.nextRefreshCost.set(this.shopRefresh.getCostForNextRefresh(count));
         this.stock.set(
             withSalesApplied(
-                dailyShopStock(dayKey, rankTier, this.kind, count),
-                soldThrough(salesRec, dayKey, this.kind, count),
+                dailyShopStock(dayKey, rankTier, kind, count),
+                soldThrough(salesRec, dayKey, kind, count),
             ),
         );
         this.stockLoaded.set(true);
+    }
+
+    /**
+     * Sudowoodo's day: api-time's stock, less what this counter sold on that
+     * stock's day (always refresh index 0: the Wares never refresh), or the
+     * whole counter closed when there is no stock to be had. Never rolled
+     * here, and never a list from before when `load()` says closed.
+     */
+    private async reloadWares(): Promise<void> {
+        const answer = await this.waresStock.load();
+        if (this.destroyRef.destroyed) return;
+        if (answer.state === 'closed') {
+            this.serverStock.set(null);
+            this.stock.set([]);
+            this.counter.set('closed');
+            this.notice.set(this.t('story.shop.wares.closed'));
+            this.stockLoaded.set(true);
+            return;
+        }
+        const { stock } = answer;
+        let salesRec = undefined;
+        try {
+            salesRec = shopSalesRecordOf((await this.save.getTownRecords())?.shopSales);
+        } catch {
+            // getTownRecords might not be available in test context; use defaults
+        }
+        if (this.destroyRef.destroyed) return;
+        const { furniture } = waresStockShelves(stock.rows, {
+            ownedAccessories: new Set(),
+            knownRecipes: new Set(),
+        });
+        this.day = stock.dayKey;
+        this.refreshCount.set(0);
+        this.stock.set(withSalesApplied(furniture, soldThrough(salesRec, stock.dayKey, 'wares', 0)));
+        this.serverStock.set(stock);
+        this.counter.set('open');
+        this.stockLoaded.set(true);
+    }
+
+    /**
+     * Whether api-time still sells this row of its stock at its list price
+     * (`WaresStockService.check`), asked before any Poké moves. Only `'ok'`
+     * sells. A row the save built (a swatch, an emote, a station) is not the
+     * server's and needs no check. Says why on every refusal:
+     *
+     * - `'stale-day'`: the stock rotated under the open dialog, so it is
+     *   reloaded and the notice says it changed;
+     * - `'unreachable'`: the closed stall's line;
+     * - any other code: a line naming it.
+     */
+    private async serverAllows(entry: ShopStockEntry): Promise<boolean> {
+        const stock = this.serverStock();
+        const row = stock?.rows.find(candidate => candidate.itemKey === entry.itemKey);
+        if (!stock || !row) return true;
+        // Short of Poké is the keeper's own refusal, and asks nothing of api-time.
+        if (entry.buyPrice > this.money()) {
+            this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
+            return false;
+        }
+        const verdict = await this.waresStock.check({
+            dayKey: stock.dayKey,
+            itemKey: row.itemKey,
+            qty: 1,
+            // The list price, before any Haggler discount (the contract's rule).
+            buyPrice: row.buyPrice,
+        });
+        if (verdict === 'ok') return true;
+        if (this.destroyRef.destroyed) return false;
+        if (verdict === 'stale-day') {
+            await this.reloadWares();
+            if (this.counter() === 'open') this.notice.set(this.t('story.shop.wares.changed'));
+            return false;
+        }
+        this.notice.set(
+            verdict === 'unreachable'
+                ? this.t('story.shop.wares.closed')
+                : this.t('story.shop.wares.refused', { code: verdict }),
+        );
+        return false;
     }
 
     // ─── the grid ───
@@ -1402,6 +1535,11 @@ export class KecleonShopDialogComponent {
      */
     protected async act(row: ShopRow): Promise<void> {
         if (this.acting) return;
+        // Nothing trades at a closed stall, whichever route the press took.
+        if (this.counter() !== 'open') {
+            if (this.counter() === 'closed') this.notice.set(this.t('story.shop.wares.closed'));
+            return;
+        }
         this.acting = true;
         const fromPanel = this.panelHoldsFocus();
         try {
@@ -1477,15 +1615,18 @@ export class KecleonShopDialogComponent {
                 return;
             }
         }
+        // A furniture row is the server's stock: asked before the till.
+        if (!(await this.serverAllows(entry))) return;
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
             this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
             return;
         }
         await this.save.addToBag(entry.itemKey, bundle);
-        // Only the daily ROLL is ledgered. The garden, workshop, swatch,
-        // emote and ground shelves are not rolls — each takes itself off the
-        // shelf by what the player owns — so a sale there has nothing to book.
+        // Only the day's STOCK is ledgered (a Kecleon roll, or the Wares'
+        // furniture from api-time). The garden, workshop, swatch, emote and
+        // ground shelves are not stock — each takes itself off the shelf by
+        // what the player owns — so a sale there has nothing to book.
         if (this.stock().some(r => r.itemKey === entry.itemKey)) {
             await this.bookSale(entry.itemKey);
         }
@@ -1544,6 +1685,7 @@ export class KecleonShopDialogComponent {
     private async buyAccessory(entry: ShopStockEntry): Promise<void> {
         const def = wardrobeWareAccessory(entry.itemKey);
         if (!def || this.wardrobe.owned().has(def.id)) return;
+        if (!(await this.serverAllows(entry))) return;
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
             this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
@@ -1562,6 +1704,7 @@ export class KecleonShopDialogComponent {
     private async buyScroll(entry: ShopStockEntry): Promise<void> {
         const recipe = scrollWareRecipe(entry.itemKey);
         if (!recipe || this.crafting.known().has(recipe.id)) return;
+        if (!(await this.serverAllows(entry))) return;
         const paid = await this.save.spendMoney(entry.buyPrice);
         if (!paid) {
             this.notice.set(`${this.keeper()}: “You're a little short on Poké, friend!”`);
@@ -1650,9 +1793,11 @@ export class KecleonShopDialogComponent {
     }
 
     /**
-     * Refresh the shop's daily rotation, getting a new random roll for today.
-     * Costs Poké and is limited to a daily cap
+     * Refresh a Kecleon counter's daily rotation, getting a new random roll
+     * for today. Costs Poké and is limited to a daily cap
      * (`BALANCE.shopRefresh.maxRefreshesPerDay`). Cost escalates exponentially.
+     * The Wares have no Refresh (no button, and `ShopRefreshService` refuses
+     * them): their stock is api-time's.
      *
      * The new roll is NOT a restock: `reloadStock` takes off everything this
      * counter sold today in any earlier roll too, so a ware bought out this
@@ -1663,7 +1808,7 @@ export class KecleonShopDialogComponent {
         const cost = this.nextRefreshCost();
 
         // Check if refresh is allowed
-        if (!this.shopRefresh.canRefresh(count)) {
+        if (!this.shopRefresh.canRefresh(this.kind, count)) {
             this.notice.set(this.say('story.shop.refresh.spent'));
             return;
         }

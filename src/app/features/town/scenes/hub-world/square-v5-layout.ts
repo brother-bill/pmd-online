@@ -6,9 +6,9 @@ import { rosterTownsfolk } from './square-roster';
 import type { RosterGround } from './square-roster';
 import type { SquareV4Contract } from './square-v4-contract';
 import { v4Descriptor, v4JirachiStone } from './square-v4-layout';
-import type { SquareV5Contract, SquareV5Object, SquareV5Plant, SquareV5Window } from './square-v5-contract';
+import type { SquareV5Ambient, SquareV5Contract, SquareV5Object, SquareV5Plant, SquareV5Window } from './square-v5-contract';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
-import { ACTOR_TIE_BREAK, DISTRICT_DEPTHS, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
+import { ACTOR_TIE_BREAK, DISTRICT_LIGHTING_DEPTHS, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { LightSource } from '../../../../shared/lib/lighting/light-map';
@@ -48,9 +48,10 @@ export const SQUARE_V5_MAP_KEY = 'square-v5:contract-map';
  * list, and a cast spawned after the night drew over it: Team Charm stood
  * daytime-bright among townsfolk in the dark (owner 2026-11-06). Anything a
  * script places between `above` and `stationLabel` is world, so the map takes
- * the whole band.
+ * the whole band. It is `DISTRICT_LIGHTING_DEPTHS.lightMap`, the band every
+ * zone's night light map shares.
  */
-export const SQUARE_V5_LIGHT_MAP_DEPTH = DISTRICT_DEPTHS.stationLabel - 0.5;
+export const SQUARE_V5_LIGHT_MAP_DEPTH = DISTRICT_LIGHTING_DEPTHS.lightMap;
 
 /**
  * How far under a walker on its own foot row an object sorts. A walker's
@@ -229,19 +230,70 @@ export function contractRosterGround(contract: SquareV4Contract): RosterGround {
 }
 
 /**
+ * A townsfolk the app stands at a spot of its own on v5, because the spot
+ * belongs to a piece of the art (`object`, as the contract places it: the
+ * spot holds only while that object is still there). The contract names no
+ * `ambient` spots, so without one a townsfolk lands where the presence map
+ * carries their shipped spot, nudged to free ground (`rosterTownsfolk`),
+ * which can never be behind a counter: a counter is a collider.
+ */
+export interface SquareV5TownsfolkSpot {
+    /** The townsfolk row's id (`SQUARE_TOWNSFOLK`). */
+    readonly id: string;
+    readonly object: Pick<SquareV5Object, 'id' | 'x' | 'y' | 'footY'>;
+    readonly at: MapPoint;
+    readonly facing: SquareTownsfolk['facing'];
+}
+
+/**
+ * Owner playtest 2026-11-21: Smeargle stood in FRONT of the counter before
+ * the south-east round house (`counter-lampkeepers`, 58×22 at (731,483),
+ * opaque x 732..787 and rows 484..503), "he just stands there and says
+ * random things". He keeps it as his look studio now (`square-pois.ts`),
+ * from behind it: on the counter's centre line (x 760) and 5 px above its
+ * top edge (row 484), facing the plaza, the way Persian stands behind the
+ * bank's counter (y 262 over its top at 267). His feet are inside the
+ * counter's collider ([728,480,64,24]), so nobody walks round to him; the
+ * counter's foot row (504) draws it over his legs, and the round house
+ * (foot row 472) draws behind him.
+ *
+ * No station or keeper stood at this counter, and no design doc gives it a
+ * feature: the export's ids name the house after Ampharos's guild, whose
+ * desk stays out on the crossroads (`guild` in `SQUARE_STATIONS`).
+ */
+export const SQUARE_V5_TOWNSFOLK_SPOTS: readonly SquareV5TownsfolkSpot[] = [
+    {
+        id: 'smeargle',
+        object: { id: 'counter-lampkeepers', x: 731, y: 483, footY: 504 },
+        at: { x: 760, y: 479 },
+        facing: 'down',
+    },
+];
+
+/** The `SQUARE_V5_TOWNSFOLK_SPOTS` whose object is still where the spot expects it. */
+export function v5TownsfolkSpots(contract: Pick<SquareV5Contract, 'objects'>): SquareV5Ambient[] {
+    return SQUARE_V5_TOWNSFOLK_SPOTS.filter(({ object }) =>
+        contract.objects.some(o => o.id === object.id && o.x === object.x && o.y === object.y && o.footY === object.footY),
+    ).map(({ id, at, facing }) => ({ id, x: at.x, y: at.y, facing }));
+}
+
+/**
  * The townsfolk on a contract square: v5's `ambient` spots, or v4's
- * `stations.<id>`, where the art names one; everyone else carried over from
- * the shipped square (`rosterTownsfolk`).
+ * `stations.<id>`, where the art names one, then the app's own (`extra`,
+ * v5's `v5TownsfolkSpots`) for a row the art names nothing for; everyone
+ * else carried over from the shipped square (`rosterTownsfolk`).
  */
 export function contractTownsfolk(
     contract: SquareV4Contract & { ambient?: SquareV5Contract['ambient'] },
     rows: readonly SquareTownsfolk[],
     presence: SquarePresenceMap,
+    extra: readonly SquareV5Ambient[] = [],
 ): SquareTownsfolk[] {
     const ids = new Set(rows.map(row => row.id));
     const placed: Record<string, MapPoint & { facing?: SquareTownsfolk['facing'] }> = {};
     for (const [id, point] of Object.entries(contract.stations)) if (ids.has(id)) placed[id] = point;
     for (const spot of contract.ambient ?? []) if (ids.has(spot.id)) placed[spot.id] = spot;
+    for (const spot of extra) if (ids.has(spot.id) && !placed[spot.id]) placed[spot.id] = spot;
     return rosterTownsfolk(rows, contractRosterGround(contract), presence, placed);
 }
 

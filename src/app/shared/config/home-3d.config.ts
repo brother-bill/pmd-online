@@ -53,7 +53,8 @@ export const HOME_3D = {
      * The cursor (WCAG 2.4.11, 1.4.11): a floor outline 2 CSS px wide in
      * white, inside a 2 px black band, so it holds against a light floor
      * and a dark one alike — and a refused cell crosses it out, so the
-     * verdict is never colour alone. `ghostOpacity` is the held piece's card.
+     * verdict is never colour alone. `ghostOpacity` is the held piece's
+     * see-through (its model, or its card where the view has no model).
      *
      * With a piece in hand the outline is FILLED, as the 2D editor's is
      * (`plot.scene.ts`, the same two colours): solid green where it fits, red
@@ -366,7 +367,9 @@ export const HOME_3D = {
      * left 47 B under 159. 164 KB since the hover outline (2026-11-20,
      * `ObjectOutline`: a hull and a cut-out ring shader, ~2.9 KB gzip of
      * its own): 166,512 B after, the walk-up target and the in-place model
-     * fade with it.
+     * fade with it. 165 KB since the piece in hand stands as its model
+     * (owner playtest 2026-11-21, `Home3dGhostModel`): 167,925 B before,
+     * 11 B under 164, and 168,656 B after.
      */
-    maxGzipBytes: 164 * 1024,
+    maxGzipBytes: 165 * 1024,
 } as const;

@@ -138,20 +138,39 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
     });
 
     it('the Trade Post dialog lists and parcels from the VAULT, never from the bag or roster', () => {
-        const dialog = FILES.find(f => f.name.endsWith('trade-post-dialog.component.ts'));
-        expect(dialog).toBeDefined();
-        // Its only picker source is market.vault() → vaultRows
-        expect(dialog!.source).toMatch(/this\.market\.vault\(\)/);
-        expect(dialog!.source).not.toMatch(/getBag\s*\(/);
-        expect(dialog!.source).not.toMatch(/getStorage\s*\(/);
-        expect(dialog!.source).not.toMatch(/getRoster\s*\(/);
-        expect(dialog!.source).not.toMatch(/getParty\s*\(/);
+        // The dialog is a folder: a shell, its store, its labels and five
+        // counters. The rule holds for the folder as a whole, so a counter
+        // added later is audited without anyone listing it here.
+        const folder = 'features/town/ui/dialog/trade-post-dialog/';
+        const files = FILES.filter(f => f.name.startsWith(folder));
+        expect(files.map(f => f.name.slice(folder.length)).sort()).toEqual(
+            expect.arrayContaining([
+                'trade-post-dialog.component.ts',
+                'trade-post-store.ts',
+                'trade-post-labels.ts',
+                'market-counter/market-counter.component.ts',
+                'stall-counter/stall-counter.component.ts',
+                'vault-counter/vault-counter.component.ts',
+                'imports-counter/imports-counter.component.ts',
+                'parcels-counter/parcels-counter.component.ts',
+            ]),
+        );
+        const source = files.map(f => f.source).join('\n');
+        // Its only picker source is market.vault() → vaultPicks / vaultRows
+        expect(source).toMatch(/this\.market\.vault\(\)/);
+        expect(source).not.toMatch(/getBag\s*\(/);
+        expect(source).not.toMatch(/getStorage\s*\(/);
+        expect(source).not.toMatch(/getRoster\s*\(/);
+        expect(source).not.toMatch(/getParty\s*\(/);
         // Its one SaveService call is the rank lookup that sizes the stall —
         // the inbound door is VaultWithdrawalService's, audited below.
-        const saveCalls = [...dialog!.source.matchAll(/this\.save\.([A-Za-z]+)\(/g)].map(
-            m => m[1],
-        );
+        const saveCalls = [...source.matchAll(/this\.save\.([A-Za-z]+)\(/g)].map(m => m[1]);
         expect([...new Set(saveCalls)].sort()).toEqual(['getProfile']);
+        // …and nothing in the folder reaches the save some other way: the
+        // store is the one file that injects SaveService at all.
+        expect(files.filter(f => /\bSaveService\b/.test(f.source)).map(f => f.name)).toEqual([
+            `${folder}trade-post-store.ts`,
+        ]);
     });
 
     it('the withdrawal door is the ONE place a market answer meets a save write, and it only writes inward', () => {

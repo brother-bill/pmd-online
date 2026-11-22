@@ -66,6 +66,9 @@ const own = [FEATURE_DIR, HOME_DIR, THREE_LIB_DIR];
 esbuild.build({
     entryPoints: [ENTRY], bundle: true, write: false, minify: true, treeShaking: true, metafile: true,
     format: 'esm', target: 'es2022', platform: 'browser', logLevel: 'silent',
+    // The production build extracts licenses (Angular's extractLicenses, on by default) into
+    // 3rdpartylicenses.txt, so three's banner is not in the chunk it ships.
+    legalComments: 'none',
     tsconfig: join(APP_ROOT, 'tsconfig.app.json'),
     plugins: [{ name: 'main-chunk-is-external', setup(build) {
         build.onResolve({ filter: /.*/ }, args => {

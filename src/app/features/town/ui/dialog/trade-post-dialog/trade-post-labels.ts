@@ -1,0 +1,125 @@
+import type { Listing, ParcelSide, Withdrawal } from '@singularity/pmd-contracts';
+import { getItemDef, ITEM_REGISTRY } from '../../../../../shared/config/item-registry';
+
+/**
+ * The Trade Post's labels: the words for a listing, a vault pick, a parcel
+ * side, a status and a withdrawal. Pure, so every counter and the shell say
+ * a good the same way: the strings come through `labels.t` and a species'
+ * name through `labels.speciesName`, which is all of the world these read.
+ */
+
+/** What a label needs from outside: the translation and the species' names. */
+export interface PostLabelContext {
+    t(key: string, params?: Record<string, string | number>): string;
+    speciesName(species: string): string;
+}
+
+/**
+ * One picker row, whether it came from `vault.items` or `vault.pokemon`. The
+ * pickers on three tabs offer the same rows, so the two arrays are flattened
+ * into one shape once rather than branched at every call site.
+ */
+export type VaultPick =
+    | { key: string; kind: 'item'; itemId: string; qty: number }
+    | { key: string; kind: 'pokemon'; pokemonId: string; species: string; level: number | null };
+
+/** `LISTING_STATUSES`, each with the line the Post says out loud. */
+const STATUS_KEYS: Record<string, string> = {
+    active: 'story.market.status.active',
+    sold: 'story.market.status.sold',
+    cancelled: 'story.market.status.cancelled',
+    expired: 'story.market.status.expired',
+};
+
+/** `PARCEL_STATUSES`, likewise. */
+const PARCEL_STATUS_KEYS: Record<string, string> = {
+    pending: 'story.market.parcels.status.pending',
+    accepted: 'story.market.parcels.status.accepted',
+    declined: 'story.market.parcels.status.declined',
+    cancelled: 'story.market.parcels.status.cancelled',
+    expired: 'story.market.parcels.status.expired',
+};
+
+/**
+ * The typed filter is an EXACT id on the wire (`MarketQuerySchema` has no
+ * free-text field — doc 24 §5 item 18), so a player's "Reviver Seed" is
+ * resolved to `reviver_seed` here. An unresolvable name is sent as typed:
+ * an empty result is the honest answer, and quietly dropping the filter
+ * would show everything and look like the filter had been ignored.
+ */
+export function resolveItemId(text: string): string {
+    const needle = text.trim().toLowerCase();
+    if (ITEM_REGISTRY[needle]) return needle;
+    const match = Object.values(ITEM_REGISTRY).find(item => item.name.toLowerCase() === needle);
+    return match?.id ?? needle;
+}
+
+export function itemName(itemId: string): string {
+    return getItemDef(itemId)?.name ?? itemId;
+}
+
+/**
+ * A registered Pokémon's level lives in the mirror the client pushes at
+ * sync (doc 28 §4), so a row the server minted and nobody has played yet
+ * genuinely has no level to quote — it gets the species-only line rather
+ * than an invented "Lv1".
+ */
+export function pokemonLabel(labels: PostLabelContext, species: string, level: number | null): string {
+    const name = labels.speciesName(species);
+    return level === null
+        ? labels.t('story.market.good.species', { name })
+        : labels.t('story.market.good.pokemon', { name, level });
+}
+
+export function listingLabel(labels: PostLabelContext, listing: Listing): string {
+    if (listing.kind === 'pokemon' && listing.pokemon) {
+        return pokemonLabel(labels, listing.pokemon.species, listing.pokemon.mirror?.level ?? null);
+    }
+    return labels.t('story.market.good.item', {
+        name: itemName(listing.itemId ?? ''),
+        qty: listing.qty,
+    });
+}
+
+export function pickLabel(labels: PostLabelContext, row: VaultPick): string {
+    return row.kind === 'item'
+        ? labels.t('story.market.good.item', { name: itemName(row.itemId), qty: row.qty })
+        : pokemonLabel(labels, row.species, row.level);
+}
+
+/**
+ * Both sides of a parcel are vault ids and quantities — a Pokémon side
+ * carries uuids and nothing else, so it is counted rather than named.
+ */
+export function sideLabel(labels: PostLabelContext, side: ParcelSide): string {
+    const parts = side.items.map(entry =>
+        labels.t('story.market.good.item', { name: itemName(entry.itemId), qty: entry.qty }),
+    );
+    if (side.pokemonIds.length > 0) {
+        parts.push(labels.t('story.market.parcels.side.pokemon', { count: side.pokemonIds.length }));
+    }
+    if (side.poke > 0) parts.push(labels.t('story.market.good.poke', { amount: side.poke }));
+    return parts.length > 0 ? parts.join(' · ') : labels.t('story.market.parcels.side.empty');
+}
+
+export function statusLabel(labels: PostLabelContext, status: string): string {
+    return labels.t(STATUS_KEYS[status] ?? 'story.market.status.active');
+}
+
+export function parcelStatusLabel(labels: PostLabelContext, status: string): string {
+    return labels.t(PARCEL_STATUS_KEYS[status] ?? 'story.market.parcels.status.pending');
+}
+
+export function withdrawalLabel(labels: PostLabelContext, payload: Withdrawal['payload']): string {
+    switch (payload.kind) {
+        case 'item':
+            return labels.t('story.market.good.item', {
+                name: itemName(payload.itemId),
+                qty: payload.qty,
+            });
+        case 'pokemon':
+            return pokemonLabel(labels, payload.pokemon.species, payload.pokemon.mirror?.level ?? null);
+        case 'poke':
+            return labels.t('story.market.good.poke', { amount: payload.poke });
+    }
+}

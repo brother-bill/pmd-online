@@ -741,7 +741,7 @@ export class Camp3dScene {
         editor.setCursor(state);
         if (!was && editor.active) {
             this.walkDistance = this.stageCamera.goal.dist;
-            this.stageCamera.fitTo(this.editorDistance());
+            this.fitEditor();
         } else if (was && !editor.active) {
             this.stageCamera.fitTo(CAMP_3D.camera.startDistance);
             if (this.walkDistance !== null) this.stageCamera.zoomTo(this.walkDistance);
@@ -1171,12 +1171,9 @@ export class Camp3dScene {
         return this.editor;
     }
 
-    /** The camera's distance while the editor is up: the yard's larger side by `CAMP_3D.editor`'s rule. */
-    private editorDistance(): number {
-        const { distancePerSpan, minDistance, maxDistance } = CAMP_3D.editor;
-        const yard = this.editor?.yard();
-        const span = yard ? Math.max(yard.w, yard.h) * HOME_3D.cellWorld : 0;
-        return Math.min(maxDistance, Math.max(minDistance, span * distancePerSpan));
+    /** Fit the yard (`camp3dEditorDistance`) in the area the dock leaves, as the room's view fits on each new frame. */
+    private fitEditor(): void {
+        this.stageCamera.fitTo(camp3dEditorDistance(this.editor!.yard() ?? { w: 0, h: 0 }, this.camera.aspect * (1 - this.inset)));
     }
 
     /** The projection: the canvas's aspect, the lens shifted left by half the dock inset (`Home3dScene`'s). */
@@ -1185,6 +1182,8 @@ export class Camp3dScene {
         if (this.inset > 0) this.camera.setViewOffset(width, height, (width * this.inset) / 2, 0, width, height);
         else this.camera.clearViewOffset();
         this.camera.updateProjectionMatrix();
+        // A new frame fits the yard again while the editor is up.
+        if (this.editor?.active) this.fitEditor();
     }
 
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */
@@ -1394,7 +1393,41 @@ function castShadows(props: Camp3dProps): void {
 }
 
 /**
- * The flat yard square on the plot: the largest tier's yard round the
+ * The camera's distance while the yard editor is up (`CAMP_3D.editor`): the
+ * nearest that holds the yard's four ground corners about its centre, the
+ * margin clear, at every camera stop, in a framed area of `aspect` (the
+ * canvas less the docked palette), held to the editor's clamps. Where even
+ * the farthest cannot hold the yard's width (a phone held upright), the
+ * camera follows the cursor along it.
+ *
+ * Closed form, not a search: with the lens `dist` from the pivot at the
+ * stop's azimuth and the camp's pitch, a ground point `along` the view (+
+ * towards the lens) and `across` it lies `pivotRise · cos + dist − along ·
+ * sin` deep and `pivotRise · sin + along · cos` below the centre, so the
+ * distance that puts it on the frame's edge is linear in what it must clear.
+ * `camp-3d-scene.spec.ts` checks the answer through the camera itself.
+ */
+export function camp3dEditorDistance(yard: { readonly w: number; readonly h: number }, aspect: number): number {
+    const { minDistance, maxDistance } = CAMP_3D.editor;
+    const { pitch, stops } = CAMP_3D.camera;
+    const { cameraFovDeg, pivotRise } = CAMP_3D.view;
+    const reach = Math.tan((cameraFovDeg * Math.PI) / 360) * (1 - HOME_3D.frameMargin);
+    const half = HOME_3D.cellWorld / 2;
+    let fit = 0;
+    for (const az of stops) {
+        for (const x of [yard.w * half, -yard.w * half]) {
+            for (const z of [yard.h * half, -yard.h * half]) {
+                const along = x * Math.sin(az) + z * Math.cos(az);
+                const clear = Math.max(Math.abs(pivotRise * Math.sin(pitch) + along * Math.cos(pitch)), Math.abs(x * Math.cos(az) - z * Math.sin(az)) / aspect);
+                fit = Math.max(fit, clear / reach + (along * Math.sin(pitch) - pivotRise * Math.cos(pitch)));
+            }
+        }
+    }
+    return Math.min(maxDistance, Math.max(minDistance, fit));
+}
+
+/**
+ * The flat yard square on the plot: the largest yard there can be round the
  * house's door (`campYardSquare`), else the yard the facts hold, else none.
  */
 function campYardSquareOf(facts: PlotFacts): Camp3dPlotRect | null {

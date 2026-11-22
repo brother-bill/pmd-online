@@ -17,7 +17,7 @@ import {
     reachableFrom,
     roomBlocked,
     roomDoor,
-    slotCap,
+    roomSlotCap,
     surfaceHostAt,
     surfaceSlotsFree,
     surfaceSlotsOf,
@@ -148,7 +148,8 @@ const legacy = (() => {
             if (slotsFree(room, host, movingInstanceId) <= 0) return no('surface-full');
         }
         const adding = movingInstanceId ? 0 : 1;
-        if (ctx.placedInBucket + adding > (ctx.cap ?? slotCap(ctx.tier, exterior))) return no('slots-full');
+        // The cap is today's rule (`roomSlotCap`: a yard's size can raise its cap, #4606), not doc 73's subject.
+        if (ctx.placedInBucket + adding > (ctx.cap ?? roomSlotCap(ctx.tier, room))) return no('slots-full');
         if (!exterior && !def.walkable && def.layer !== 'surface' && def.layer !== 'wall') {
             if (!doorPath(room, candidate, movingInstanceId)) return no('blocks-door');
         }

@@ -223,13 +223,17 @@ describe('the house model fits the camp it stands on (owner 2026-11-21)', () => 
     };
 
     it('stands full size wherever the full model keeps every route open', () => {
-        for (const house of HOUSES) expect(scaleOf('forest', house), house.id).toBe(1);
+        // Spring's road sign stood just behind the house until it moved off
+        // the 15×15 yard (#4606); with it gone the full model fits there too.
+        for (const id of ['forest', 'spring'] as const) {
+            for (const house of HOUSES) expect(scaleOf(id, house), `${id} ${house.id}`).toBe(1);
+        }
     });
 
     it('stands smaller on a camp where full size would cut a route, never below the last rung, and keeps its box', () => {
         const rungs = BALANCE.plotPropColliders.houseFitScales;
-        // The Garden's one path runs past the house; Spring's sign stands just behind it.
-        for (const id of ['garden', 'spring'] as const) {
+        // The Garden's one path runs past the house.
+        for (const id of ['garden'] as const) {
             const scales = HOUSES.map(house => scaleOf(id, house));
             expect(Math.min(...scales), id).toBeLessThan(1);
             for (const scale of scales) {

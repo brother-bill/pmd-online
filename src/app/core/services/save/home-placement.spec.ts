@@ -133,7 +133,7 @@ describe('SaveService — furniture transfer', () => {
         release();
         await failed;
         // The read upgrades the legacy room list after compensation finishes.
-        expect((await reload).rooms).toEqual([ROOM, { id: 'yard', w: 5, h: 5, placed: [] }]);
+        expect((await reload).rooms).toEqual([ROOM, { id: 'yard', w: 7, h: 7, placed: [] }]);
     });
 });
 
@@ -232,7 +232,7 @@ describe('reconciliation identity integrity with the real save and journal', () 
         const eviction = { ...PLACED, x: 99, ...(kind === 'missing' ? { instanceId: undefined } : {}) };
         collections.pmdHome.rows[0]['rooms'] = [
             { ...ROOM, placed: kind === 'kept' ? [PLACED, eviction] : [eviction] },
-            { id: 'yard', w: 5, h: 5, placed: [] },
+            { id: 'yard', w: 7, h: 7, placed: [] },
             ...(kind === 'unrelated' ? [{ id: 'future', w: 8, h: 6, placed: [PLACED] }] : []),
         ];
         const before = snapshot();

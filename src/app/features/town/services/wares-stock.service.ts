@@ -42,8 +42,13 @@ export type WaresStock =
  */
 export type WaresCheckResult = 'ok' | WaresErrorCode | 'unreachable';
 
-/** The read's key in `PmdReadService`: the path it requests. */
-const STOCK_PATH = '/pmd/wares';
+/**
+ * The read's key in `PmdReadService`: the path it requests. Exported for the
+ * test API's reset, which drops it so one e2e test's closed counter is never
+ * the next one's.
+ */
+export const WARES_STOCK_PATH = '/pmd/wares';
+const STOCK_PATH = WARES_STOCK_PATH;
 
 /**
  * Sudowoodo Wares' day, from api-time (#4598).

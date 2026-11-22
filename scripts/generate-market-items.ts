@@ -32,17 +32,15 @@
  * recipe registry, so the candidates it rolls from are emitted here, appended
  * after the trade rules. One row per thing the counter can roll:
  *
- *     furniture  every id `isWaresRollCandidate` accepts (the very test
- *                `dailyShopStock(_, _, 'wares')` filters with: an
- *                ITEM_REGISTRY furniture row with shopWeight > 0, not a mega
- *                stone, not `isCraftGated('furniture', id)`)
+ *     furniture  every id `isWaresRollCandidate` accepts (an ITEM_REGISTRY
+ *                furniture row with shopWeight > 0, not a mega stone, not
+ *                `isCraftGated('furniture', id)`)
  *                id = item id, shelf = the furniture def's category,
  *                buyPrice / sellPrice / shopWeight = the ItemDef's
  *     wardrobe   `waresAccessories()` minus `isCraftGated('accessory', id)`
- *                (the `wardrobeShelf` catalogue)
  *                id = wardrobeWareId(def.id), shelf 'wardrobe', slot = def.slot,
  *                buyPrice = wardrobePrice(def), sellPrice 0, shopWeight 1
- *     scroll     CRAFT_RECIPES with learn 'scroll' (the `workshopShelf` pool)
+ *     scroll     CRAFT_RECIPES with learn 'scroll'
  *                id = scrollWareId(recipe.id), shelf 'workshop',
  *                buyPrice = BALANCE.crafting.scrollPrice, sellPrice 0,
  *                shopWeight 1

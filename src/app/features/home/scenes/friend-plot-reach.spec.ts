@@ -8,8 +8,7 @@ import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { TERRAINS } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
-import { exteriorSize } from '../../../shared/lib/home-layout/placement';
-import { yardOrigin } from './base-ground';
+import { YARD_SWEEP, inYardRect, yardRect } from '../../../../testing/yard-sizes';
 import { FRIEND_PLOT_SIGNS, FRIEND_PLOT_SLOTS, friendPlotKey } from '../config/friend-plots';
 
 /**
@@ -20,7 +19,10 @@ import { FRIEND_PLOT_SIGNS, FRIEND_PLOT_SLOTS, friendPlotKey } from '../config/f
  * shipped collision and still stand on it, by the rules that file's header
  * lists. The flood is `terrain-station-reach.spec.ts`'s, from the arrival
  * spawn, for the default walker and for the roster's largest and smallest,
- * with the house's foot box in on a pilot camp (`campSolidBoxes`).
+ * with the house's foot box in on a pilot camp (`campSolidBoxes`), and
+ * every sign and the spot below it are held off the yard at every size it
+ * can stand at (`YARD_SWEEP`: each tier's default and every `YARD_PLOTS`
+ * row, #4606).
  */
 
 function marker(id: TerrainId, name: string): { x: number; y: number } {
@@ -93,19 +95,22 @@ describe('friend-plot signs stand somewhere you can read them (doc 22 §6.4)', (
         },
     );
 
-    it('stands outside the base yard at tier 1 on every terrain', () => {
-        // Bigger yards are allowed to reach a sign on the tightest maps (the
-        // pieces stand on cells, the sign is scenery), but the starting yard
-        // never is: a fresh base must not open with a sign on its own ground.
-        for (const terrain of TERRAINS) {
-            const door = marker(terrain.id, 'house');
-            const size = exteriorSize(1);
-            const origin = yardOrigin(door, 1);
-            for (const [slot, sign] of FRIEND_PLOT_SIGNS[terrain.id].entries()) {
-                const inside = sign.x >= origin.x && sign.x < origin.x + size.w * CELL_PX &&
-                    sign.y >= origin.y && sign.y < origin.y + size.h * CELL_PX;
-                expect(inside, `${terrain.id} slot ${slot} in the tier-1 yard`).toBe(false);
+    it.each(TERRAINS.map(terrain => [terrain.id] as const))(
+        '%s: every sign and its arrival spot stand off the yard at every size it can be',
+        id => {
+            // Every house tier's default and every `YARD_PLOTS` row, offered
+            // or not (#4606): a yard bought up to 15×15 is still the owner's
+            // ground, so a sign on it, or a deed holder arriving onto it,
+            // would be standing on somebody's garden.
+            const door = marker(id, 'house');
+            for (const size of YARD_SWEEP) {
+                const rect = yardRect(door, size);
+                for (const [slot, sign] of FRIEND_PLOT_SIGNS[id].entries()) {
+                    expect(inYardRect(rect, sign), `${id} slot ${slot} on the ${size.label} yard`).toBe(false);
+                    expect(inYardRect(rect, { x: sign.x, y: sign.y + CELL_PX }), `${id} slot ${slot} arrival on the ${size.label} yard`)
+                        .toBe(false);
+                }
             }
-        }
-    });
+        },
+    );
 });

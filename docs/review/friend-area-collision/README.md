@@ -28,7 +28,7 @@ painting's own colors, and re-runnable (`pnpm run repaint:zone-collision`).
 
 | Map | Before | After |
 |---|---|---|
-| **volcanic-pit** | Inverted. The orange lava sea and its crust were open; the dark rock floor was solid. | Recut from the painting: the dark red rock floor, the stone causeway and Groudon's dais are open; the lava sea, the lavafalls, the boulders and the dais's spikes are solid. |
+| **volcanic-pit** | Inverted. The orange lava sea and its crust were open; the dark rock floor was solid. | Recut from the painting: the dark red rock floor, the stone causeway and Groudon's dais are open; the lava sea, the lavafalls, the boulders and the dais's spikes are solid. The dais's four glowing red seams (`800818`, `900000`, painted nowhere else) are dais too since 2026-11-22: each had closed an 8px cell in the middle of the stone. |
 | flyaway-forest | Only a thin strip of the great stump's top was open (8%). | The stump's rings west of the road home are open (16%); the small raised stump stays solid, like a house. |
 | frigid-cavern | Only a band through the middle of the snow floor was open. | The snow floor west and east of the snowflake is open; the ice cliffs, icicles and ice rocks stay solid. |
 | thunder-meadow | Only a cross through the meadow was open. | The meadow either side of the dead tree is open; the fissure, the boulders, the cliff fringe and the two raised mesas stay solid. |
@@ -74,3 +74,9 @@ open ground and reaches every exit. A new zone map fails it until it brings
 its own row. `e2e/tests/friend-area-collision.spec.ts` walks Volcanic Pit in
 a browser: along the rock floor, up the causeway onto the dais, and parks at
 the dais's edge short of the lava.
+
+The causeway is 32px of stone between two rows of the dais's spikes (x 224
+to 256, y 248 to 272), so the walker's 16px feet box climbs it only from
+x 232 to 248. The unit spec pins those columns (`Volcanic Pit: the causeway
+climbs onto the dais`), and the browser walk squares the walker onto that
+line before it climbs.

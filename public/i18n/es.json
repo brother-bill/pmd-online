@@ -1290,11 +1290,6 @@
                     "2": "Una vez intenté hacer largos en el foso del norte. Resulta que al pueblo le gusta el foso en calma.",
                     "3": "Chansey dice que un buen equipo pasa por el Registro antes de salir. Siempre quiero hacerlo y siempre se me pasa."
                 },
-                "smeargle": {
-                    "1": "Cada piedra y cada hoja de esta plaza es una pincelada, si miras con la atención suficiente.",
-                    "2": "Estoy pintando la casa de Xatu. No deja de devolverme la mirada. Distrae muchísimo.",
-                    "3": "Al atardecer toda la plaza se vuelve dorada. Vivo para esa hora."
-                },
                 "shroomish": {
                     "1": "Bajo estos setos se está fresquito y húmedo. Perfecto, la verdad. ¡Pero no me pises!",
                     "2": "El bosque al sur de aquí no se acaba nunca. Allí crecen cosas que no crecen en ningún otro sitio.",
@@ -1355,6 +1350,11 @@
                         "no": "Buena suerte."
                     },
                     "legacy": "Dijiste a alguien que te llamabas Anthony. Me enteré. No lo repetiremos."
+                },
+                "smeargle": {
+                    "1": "¡Acércate! Elige un estilo y yo te lo pinto. Firmado, Smeargle.",
+                    "2": "¿Un estilo nuevo? No te muevas. Tú eliges y yo hago el resto. Firmado, Smeargle.",
+                    "3": "La misma cara, colores nuevos. Elige lo que te quede bien. Firmado, Smeargle."
                 }
             },
             "poi": {
@@ -1397,6 +1397,9 @@
             "sleeper": {
                 "label": "{{name}} (dormido)",
                 "zzz": "zzZ…"
+            },
+            "studio": {
+                "prompt": "Estudio de imagen de {{name}}"
             }
         },
         "daily": {
@@ -1568,8 +1571,10 @@
             },
             "reference": "Importaciones Kecleon pide {{price}}P.",
             "guest": {
-                "signin": "Inicia sesión desde el menú principal para comerciar en la Oficina.",
-                "hint": "Aquí solo se comercia con mercancía registrada: iniciar sesión es lo que permite a Pelipper registrar algo a tu nombre."
+                "hint": "Aquí solo se comercia con mercancía registrada: iniciar sesión es lo que permite a Pelipper registrar algo a tu nombre.",
+                "heading": "Este mostrador requiere una cuenta",
+                "body": "Tu cámara, tu puesto y tus paquetes se guardan en tu cuenta.",
+                "action": "Iniciar sesión"
             },
             "action": {
                 "buy": "Comprar",
@@ -1583,9 +1588,9 @@
             },
             "tabs": {
                 "market": "Mercado",
-                "stall": "Vender",
+                "stall": "Tu puesto",
                 "vault": "Cámara",
-                "imports": "Importaciones",
+                "imports": "Importaciones Kecleon",
                 "parcels": "Paquetes"
             },
             "column": {
@@ -1774,6 +1779,27 @@
                 "rate-limited": "La Oficina está recibiendo demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
                 "unknown": "La Oficina lo ha rechazado. No ha cambiado nada de manos.",
                 "unknownDev": "La Oficina lo ha rechazado ({{code}}). No ha cambiado nada de manos."
+            },
+            "wallet": {
+                "line": "Monedero de la Oficina: {{amount}} Pokés",
+                "apart": "ni encima ni en el banco",
+                "unknown": "Monedero de la Oficina: aún sin datos",
+                "guest": "Monedero de la Oficina: ninguno hasta que inicies sesión"
+            },
+            "how": {
+                "1": "Solo se comercia con lo que guarda la Oficina. Tu bolsa no.",
+                "2": "La mercancía llega de Importaciones Kecleon, el Mercado, los paquetes y los créditos del tablón, los rescates y las incursiones.",
+                "3": "Sacar es solo de ida: lo que sale de la Oficina no vuelve a entrar.",
+                "button": "Cómo funciona la Oficina",
+                "title": "Cómo funciona la Oficina",
+                "close": "Entendido"
+            },
+            "subtitle": {
+                "market": "Compra lo que otros equipos han puesto a la venta. Se paga con tu monedero de la Oficina.",
+                "stall": "Pon a la venta mercancía de tu cámara para otros equipos y retira lo que no se ha vendido.",
+                "vault": "Todo lo que la Oficina te guarda. Sácalo a tu bolsa o a tus Pokés.",
+                "imports": "Compra el género del día para tu cámara o vende a los hermanos objetos de tu cámara.",
+                "parcels": "Envía mercancía a otro equipo y responde a los paquetes que te lleguen."
             }
         },
         "dojo": {
@@ -3666,6 +3692,30 @@
                     "controls": "Camina con las flechas o con W, A, S, D. Usa {{interact}} para interactuar, {{turnLeft}} y {{turnRight}} para girar la cámara, y {{view}} para volver a 2D.",
                     "editor-controls": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{turnLeft}} y {{turnRight}} giran la cámara. {{controls}} muestra todos los controles."
                 }
+            },
+            "yard": {
+                "title": "Ampliar el patio",
+                "plot": {
+                    "ring": "Patio anillo",
+                    "farm-strip": "Franja de huerto",
+                    "wide": "Patio amplio",
+                    "full": "Patio completo"
+                },
+                "buy-label": "Comprar la ampliación {{item}}, {{w}} por {{h}} casillas ({{cells}} casillas), por {{price}} Poké",
+                "preview-label": "Tu patio ahora: {{w}} por {{h}} casillas ({{cells}} casillas). Tras la ampliación: {{nw}} por {{nh}} casillas ({{ncells}} casillas), alrededor de tu casa.",
+                "legend": {
+                    "current": "Ahora: {{w}} por {{h}} ({{cells}} casillas)",
+                    "next": "Después: {{w}} por {{h}} ({{cells}} casillas)",
+                    "house": "Tu casa"
+                },
+                "maxed": "Tu patio mide {{w}} por {{h}} casillas ({{cells}} casillas), lo más grande que vende Persian.",
+                "bought": "Persian: «Hecho, querido. Tu patio ya mide {{w}} por {{h}} casillas. Fíjate bien dónde va la valla».",
+                "save-failed": "No se pudo guardar la ampliación del patio. Tus Poké han vuelto a la cámara. Inténtalo de nuevo.",
+                "refused": {
+                    "no-next-plot": "Persian: «Ese terreno ya es tuyo, querido. Mira lo que me queda».",
+                    "needs-cabin": "Persian: «Una tienda de campaña no tiene patio que ampliar, querido. Vuelve cuando tengas la escritura de la cabaña».",
+                    "not-enough-banked": "Persian: «La cámara, querido, no tus bolsillos. El terreno se compra con dinero que no se puede perder en una cueva»."
+                }
             }
         },
         "fishing": {
@@ -4477,6 +4527,9 @@
             },
             "pond": {
                 "name": "Whiscash"
+            },
+            "studio": {
+                "name": "Smeargle"
             }
         },
         "chatter": {
@@ -4635,6 +4688,18 @@
             "sudowoodo-tree": {
                 "1": "…Frus, frus. Ha sido el viento. Aquí no hay más que un árbol normal que vende sillas.",
                 "2": "Todas las sillas de mi estante son de madera de verdad. Yo también. Pregunta a quien quieras, pero sin regadera."
+            },
+            "smeargle-brushstrokes": {
+                "1": "Cada piedra y cada hoja de esta plaza es una pincelada, si miras con la atención suficiente."
+            },
+            "smeargle-xatu": {
+                "1": "Estoy pintando la casa de Xatu. No deja de devolverme la mirada. Distrae muchísimo."
+            },
+            "smeargle-dusk": {
+                "1": "Al atardecer toda la plaza se vuelve dorada. Vivo para esa hora."
+            },
+            "smeargle-studio": {
+                "1": "¿Un estilo nuevo? Pasa por el mostrador. Pinto gratis. Firmado, Smeargle."
             }
         },
         "grant": {

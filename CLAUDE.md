@@ -113,7 +113,9 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   template, a service, a `templateUrl` `.html`) failed the SAME tests under
   both runners (2, 76 and 1). `<dir>` is a vitest path filter, so one spec
   file works too (`ng test --include <file>` does not, see below), and any
-  vitest flag passes through (`-t <name>`, `--reporter verbose`).
+  vitest flag passes through (`-t <name>`, `--reporter verbose`). The script
+  specs are node's runner, not vitest: `test:dir scripts` runs them all and
+  `test:dir scripts/<name>.spec.ts` one of them.
   - It is the builder's test run rebuilt by hand: same `globals`,
     `isolate: false`, jsdom, resolve conditions, tsconfig source aliases,
     `useDefineForClassFields: false`, and setup order. `angular.json`'s

@@ -11,6 +11,8 @@ import { readGroundSurfaces } from '../../../../core/scenes/district-kit/distric
 import { DistrictAmbience, readAmbiencePixels } from '../../../../core/scenes/district-kit/ambience/district-ambience';
 import type { DistrictAmbienceOptions } from '../../../../core/scenes/district-kit/ambience/district-ambience';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
+import { ambienceQualityOfPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import type { DistrictWorldArt } from '../../../../core/scenes/district-kit/district-descriptor';
 import {
     districtTextureLedger, districtTexturePrefixes, formatTextureSweep, sweepDistrictTextures, textureRows,
@@ -145,7 +147,7 @@ import { renderScaleOf } from '../../../../shared/lib/canvas-text/device-pixel-c
 import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
 import { PeerGhostLayer, drawnGhostBox } from './peer-ghosts';
 import type { GhostBox } from './peer-ghosts';
-import { PlayerCardService, type PlayerCardOpenedBy } from '../../services/player-card/player-card.service';
+import { PlayerCardService, type PlayerCardOpenedBy, type PlayerCardOpenOptions } from '../../services/player-card/player-card.service';
 import { ownCardTargetOf, playerCardTargetOf } from '../../services/player-card/player-card-target';
 import { snapshotFigure } from '../../../../shared/lib/pokemon-sprite/figure-snapshot';
 import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
@@ -669,6 +671,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private readonly lightingVisit = new DistrictLightingVisit();
     private districtLighting?: DistrictLighting;
     protected readonly ambienceSettings = inject(UiSettingsService);
+    /** Video settings: Low and the software row draw the zone ambience Light. */
+    private readonly ambienceGraphics = inject(GraphicsSettingsService);
     private districtAmbience?: DistrictAmbience;
 
     /** Initialise the settings bridge, then retain its untouched OS fallback. */
@@ -699,6 +703,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             isVisitValid: alive, reducedMotion: this.effectiveReducedMotion,
             lightingFrame: () => this.outdoorLightingFrame(),
             registerLighting: this.districtLighting ? target => this.registerLightingArt(target)! : undefined,
+            quality: () => ambienceQualityOfPreset(this.ambienceGraphics.preset()),
         }, {
             paintingKey: belowTextureKey(this.descriptor),
             painting: { width: painting.frame.realWidth, height: painting.frame.realHeight },
@@ -2755,18 +2760,18 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * will be; a newer ask, another card opening, the UI taking input or the
      * map shutting down in the meantime drops the waiting one.
      */
-    protected openOwnCard(openedBy: PlayerCardOpenedBy = 'key'): boolean {
+    protected openOwnCard(openedBy: PlayerCardOpenedBy = 'key', options: PlayerCardOpenOptions = {}): boolean {
         if (!this.leader || !this.player?.sprite || !this.ownCardEnabled()) return false;
         this.clickWalk.cancel();
         const ask = ++this.ownCardAsk;
         const refreshing = this.leaderRefresh;
-        if (!refreshing) return this.putUpOwnCard(openedBy);
+        if (!refreshing) return this.putUpOwnCard(openedBy, options);
         const player = this.player;
         const opening = this.playerCard.opening();
         void this.leaderSettled(refreshing).then(() => {
             if (ask !== this.ownCardAsk || this.player !== player || !this.scene.isActive()) return;
             if (this.playerCard.opening() !== opening || this.ownCardBlocked()) return;
-            this.putUpOwnCard(openedBy);
+            this.putUpOwnCard(openedBy, options);
         });
         return true;
     }
@@ -2794,7 +2799,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /** `openOwnCard`'s card, for the leader as it stands now. */
-    private putUpOwnCard(openedBy: PlayerCardOpenedBy): boolean {
+    private putUpOwnCard(openedBy: PlayerCardOpenedBy, options: PlayerCardOpenOptions): boolean {
         const leader = this.leader;
         if (!leader || !this.player?.sprite || !this.ownCardEnabled()) return false;
         const target = ownCardTargetOf(this.session.localPresence(), {
@@ -2803,8 +2808,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             shiny: leader.shiny === true,
         });
         const variant = spriteVariantFor(leader);
-        const opening = this.playerCard.open(target, openedBy, accessories =>
-            snapshotFigure(this, this.pokemonLoader, { species: leader.species, variant, accessories }),
+        const opening = this.playerCard.open(
+            target,
+            openedBy,
+            accessories => snapshotFigure(this, this.pokemonLoader, { species: leader.species, variant, accessories }),
+            options,
         );
         this.peerCard = { opening, peerId: target.peerId, own: { rosterId: leader.id } };
         this.publishPeerCardAnchor();

@@ -3399,8 +3399,10 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Orb_Red.None',
     }),
     // Spooky
-    // Seasonal by theme, not by calendar: no season system exists, so the
-    // Spooky and Winter sets roll every day like the rest of the catalogue.
+    // Seasonal by calendar since #4598: api-time's Wares stock keeps every
+    // piece named in pmd-contracts' `WARES_SEASONS` out of the everyday roll
+    // and puts the whole set on the shelf inside its window (the Spooky set
+    // in October, the Winter set in December).
     prop('spooky_candelabra', 'Spooky_Candelabra.None', {
         art: { w: 16, h: 22 },
         footprint: { w: 1, h: 1 },

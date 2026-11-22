@@ -3084,11 +3084,6 @@
                     "2": "I tried swimming laps in the moat up north once. Turns out the town likes its moat calm.",
                     "3": "Chansey says a good team checks in at the Register before heading out. I keep meaning to."
                 },
-                "smeargle": {
-                    "1": "Every stone and every leaf in this square is a brushstroke, if you look closely enough.",
-                    "2": "I'm painting Xatu's house. It keeps staring back at me. Very distracting.",
-                    "3": "At dusk the whole square turns gold. That's the hour I live for."
-                },
                 "shroomish": {
                     "1": "It's cool and damp under these hedges. Perfect, really. Just don't step on me!",
                     "2": "The forest south of here goes on and on. Things grow in there that don't grow anywhere else.",
@@ -3149,6 +3144,11 @@
                         "no": "Best of luck."
                     },
                     "legacy": "You told somebody your name was Anthony. I heard. We're not doing that again."
+                },
+                "smeargle": {
+                    "1": "Step up! Pick a look, and I'll paint it on. Signed, Smeargle.",
+                    "2": "A new look? Hold still. You choose, I do the rest. Signed, Smeargle.",
+                    "3": "Same face, new colors. Choose what suits you. Signed, Smeargle."
                 }
             },
             "poi": {
@@ -3197,6 +3197,9 @@
                 "hint": "A well? In my square? There is no well. There is a gray patch of cobbles past the crossroads stone, down in the corner, that I have been meaning to have looked at. …I should have it looked at.",
                 "open": "The Old Well, in the corner past the crossroads stone. Water rights filed under W. The water is very cold and very deep, and it is mine. Well. The town's. Mostly mine.",
                 "notice": "NOTICE: The Old Well past the crossroads stone has been entered in the Charter. Water rights are filed with the bank, under W. Please do not wish into it. (Signed, Persian.)"
+            },
+            "studio": {
+                "prompt": "{{name}}'s Look Studio"
             }
         },
         "daily": {
@@ -3368,8 +3371,10 @@
             },
             "reference": "Kecleon Imports asks {{price}}P.",
             "guest": {
-                "signin": "Sign in from the main menu to trade at the Post.",
-                "hint": "Only registered goods trade here. Signing in is what lets Pelipper register anything to you."
+                "hint": "Only registered goods trade here. Signing in is what lets Pelipper register anything to you.",
+                "heading": "This counter needs an account",
+                "body": "Your vault, your stall and your parcels are kept under your account.",
+                "action": "Sign in"
             },
             "action": {
                 "buy": "Buy",
@@ -3383,9 +3388,9 @@
             },
             "tabs": {
                 "market": "Market",
-                "stall": "Sell",
+                "stall": "Your stall",
                 "vault": "Vault",
-                "imports": "Imports",
+                "imports": "Kecleon Imports",
                 "parcels": "Parcels"
             },
             "column": {
@@ -3574,6 +3579,27 @@
                 "rate-limited": "The Post is receiving too many requests. Wait a moment and try again.",
                 "unknown": "The Post refused that. Nothing changed hands.",
                 "unknownDev": "The Post refused that ({{code}}). Nothing changed hands."
+            },
+            "wallet": {
+                "line": "Post wallet: {{amount}} Poké",
+                "apart": "not carried, not banked",
+                "unknown": "Post wallet: not known yet",
+                "guest": "Post wallet: none until you sign in"
+            },
+            "how": {
+                "1": "Only goods the Post holds can trade. Your bag can't.",
+                "2": "Goods arrive from Kecleon Imports, the Market, parcels, and board, rescue and raid credit.",
+                "3": "Withdraw is one way: what leaves the Post never goes back in.",
+                "button": "How the Post works",
+                "title": "How the Post works",
+                "close": "Got it"
+            },
+            "subtitle": {
+                "market": "Buy what other teams have listed. It's paid from your Post wallet.",
+                "stall": "List goods from your vault for other teams, and take down what hasn't sold.",
+                "vault": "Everything the Post holds for you. Withdraw it to your bag or your Poké.",
+                "imports": "Buy today's stock into your vault, or sell vault items back to the brothers.",
+                "parcels": "Send goods to another team, and answer the parcels sent to you."
             }
         },
         "dojo": {
@@ -5662,6 +5688,30 @@
                     "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, {{turnLeft}} and {{turnRight}} to turn the camera, and {{view}} to return to 2D.",
                     "editor-controls": "Aim with {{aim}} or W A S D; {{place}} places. {{turnLeft}} and {{turnRight}} turn the camera. {{controls}} lists every control."
                 }
+            },
+            "yard": {
+                "title": "Yard upgrades",
+                "plot": {
+                    "ring": "Ring yard",
+                    "farm-strip": "Farm strip",
+                    "wide": "Wide yard",
+                    "full": "Full yard"
+                },
+                "buy-label": "Buy the {{item}} upgrade, {{w}} by {{h}} cells ({{cells}} cells), for {{price}} Poké",
+                "preview-label": "Your yard now: {{w}} by {{h}} cells ({{cells}} cells). After this upgrade: {{nw}} by {{nh}} cells ({{ncells}} cells), around your house.",
+                "legend": {
+                    "current": "Now: {{w}} by {{h}} ({{cells}} cells)",
+                    "next": "After: {{w}} by {{h}} ({{cells}} cells)",
+                    "house": "Your house"
+                },
+                "maxed": "Your yard is {{w}} by {{h}} cells ({{cells}} cells), as large as Persian sells.",
+                "bought": "Persian: “Done, dear. Your yard is {{w}} by {{h}} cells now. Do mind where the fence goes.”",
+                "save-failed": "The yard upgrade could not be saved. Your Poké are back in the vault. Please try again.",
+                "refused": {
+                    "no-next-plot": "Persian: “That ground is already yours, dear. Have a look at what I have left.”",
+                    "needs-cabin": "Persian: “A tent has no yard to grow, dear. Come back once you hold the cabin deed.”",
+                    "not-enough-banked": "Persian: “The vault, dear, not your pockets. Ground is bought with money that cannot be dropped in a cave.”"
+                }
             }
         },
         "fishing": {
@@ -6641,6 +6691,9 @@
             },
             "pond": {
                 "name": "Whiscash"
+            },
+            "studio": {
+                "name": "Smeargle"
             }
         },
         "chatter": {
@@ -6837,6 +6890,18 @@
             },
             "act4-persian-stone": {
                 "1": "That bird has sat on Tyranitar for three days. I am considering charging it rent."
+            },
+            "smeargle-brushstrokes": {
+                "1": "Every stone and every leaf in this square is a brushstroke, if you look closely enough."
+            },
+            "smeargle-xatu": {
+                "1": "I'm painting Xatu's house. It keeps staring back at me. Very distracting."
+            },
+            "smeargle-dusk": {
+                "1": "At dusk the whole square turns gold. That's the hour I live for."
+            },
+            "smeargle-studio": {
+                "1": "New look? Come to the counter. I paint for free. Signed, Smeargle."
             }
         },
         "grant": {
@@ -7132,6 +7197,11 @@
                     "info": "A recipe scroll. Buying it teaches you the recipe for good, and it never takes a bag slot. Make it at the station the recipe names.",
                     "bought": "Learned the {{name}}! It is in the crafting list at its station."
                 }
+            },
+            "wares": {
+                "closed": "Sudowoodo’s stall is closed: the stock list can’t be reached. Try again later.",
+                "changed": "Sudowoodo: “Today’s stock just changed! Have another look before you buy.”",
+                "refused": "Sudowoodo: “I can’t sell you that one ({{code}}). Have another look at the shelf.”"
             },
             "bagFull": "{{keeper}}: “Your bag is stuffed full! Make some room first.”",
             "keeper": {
