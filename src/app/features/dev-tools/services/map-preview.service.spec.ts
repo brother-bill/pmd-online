@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { Scenes } from '../../../shared/enums/scenes';
-import { mapPreviewEntry } from '../../../shared/config/maps/map-preview-registry';
+import { mapPreviewEntry, previewableInGroup } from '../../../shared/config/maps/map-preview-registry';
 import type { MapPreviewEntry } from '../../../shared/config/maps/map-preview-registry';
 import { DebugToolsService } from './debug-tools.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
@@ -149,6 +149,50 @@ describe('MapPreviewService', () => {
         expect((read().profile as unknown as { money: number }).money).toBe(100);
         expect(calls.slice(-2)).toEqual(['restore', `enter ${Scenes.HubWorld} {}`]);
         expect(service.lastRestored()).toBe(true);
+    });
+
+    describe('stepping from the banner (owner playtest 2026-11-21)', () => {
+        const camps = previewableInGroup('camps');
+
+        it('steps to the next and previous camp, wrapping, and keeps the first origin', async () => {
+            const { service, calls } = make({ origin: Scenes.DistrictNorth });
+            await service.preview(camps[0]);
+            expect(service.position()).toEqual({ group: 'camps', index: 0, count: camps.length });
+            expect(await service.step(1)).toBeNull();
+            expect(service.entry()?.id).toBe(camps[1].id);
+            await service.step(-1);
+            await service.step(-1);
+            expect(service.entry()?.id).toBe(camps[camps.length - 1].id);
+            expect(service.position()?.index).toBe(camps.length - 1);
+            await service.returnFromPreview();
+            expect(calls.at(-1)).toBe(`enter ${Scenes.DistrictNorth} {}`);
+        });
+
+        it('does nothing outside a preview', async () => {
+            const { service, scene } = make();
+            expect(await service.step(1)).toBeNull();
+            expect(scene.transitionTo).not.toHaveBeenCalled();
+            expect(service.position()).toBeNull();
+        });
+
+        it('switches category to the map last previewed there, else its first', async () => {
+            const { service } = make();
+            await service.preview(camps[4]);
+            await service.switchGroup('friend');
+            expect(service.entry()?.id).toBe(previewableInGroup('friend')[0].id);
+            await service.switchGroup('camps');
+            expect(service.entry()?.id).toBe(camps[4].id);
+            expect(await service.switchGroup('quest')).toBe('no-target');
+            expect(service.entry()?.id).toBe(camps[4].id);
+        });
+
+        it('remembers the last map after Return, for the browser to open on', async () => {
+            const { service } = make();
+            expect(service.lastEntryId()).toBeNull();
+            await service.preview(entry('town:landing'));
+            await service.returnFromPreview();
+            expect(service.lastEntryId()).toBe('town:landing');
+        });
     });
 });
 

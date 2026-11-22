@@ -76,6 +76,37 @@ Space press one, and B / Escape / F3 close it. While it is up the walker and
 the menus underneath stay still, and it is drawn over every other piece of
 the HUD, the chat log included (`--pmd-z-dev-tools`).
 
+The hub's **Panel width** row (owner playtest 2026-11-21: "dev tools is so
+tiny width wise") picks Narrow, Wide (the default) or Wider: 26, 38 or 54 of
+the hub's own `em`, so 351, 513 or 729 px at 1080p, never wider than the
+screen less its margins. The choice is remembered in this browser
+(`localStorage` key `pmd.devTools.hubWidth.v1`). **Minimize** folds the hub
+to a small **Dev tools** tab on the left edge (top right on a phone held
+upright) and hands the keys and the pad back to the game; the tab, or F3,
+opens it again. **Close** takes the tab away too.
+
+### The map browser and its banner
+
+Dev tools → Maps → Map browser lists every non-dungeon map by kind: town,
+base camps, Friend Areas, interiors, cutscene stages, boss arenas, quest
+maps and other zone paintings. Pressing a row previews it (nothing saved, no
+story, no fight). While a preview is up, a banner at the top of the screen
+names the map and where it stands in its kind ("Base camps 7 of 31"), and
+carries:
+
+- **Previous** / **Next** (keys `[` and `]`): the previous or next map of
+  the same kind that can be previewed, wrapping at the ends;
+- **Category**: folds out the kinds; picking one goes to the map last
+  previewed there, or its first;
+- **Maps**: the browser again, opened scrolled to and focused on the map on
+  screen (after a Return, on the map last previewed);
+- **Return to where you were**: the save put back as it was, and the place
+  the first preview started from.
+
+On a pad, L3 opens the browser and R3 returns; the d-pad then walks the list
+from the current map. The pad has no step pair of its own: every shoulder,
+trigger and face button already means something in town and in the 3D camp.
+
 ## Every tool
 
 | Tool | Where | Hotkey |
@@ -84,7 +115,7 @@ the HUD, the chat log included (`--pmd-z-dev-tools`).
 | **Story browser**: every story point by act and plot line; Play one, then Back / Replay / Next from its banner; a throwaway dev save slot, Restore gives the save back | Dev tools → Story (first entry) | — |
 | Story script, dialogs, story flags, game overview and coverage (the browser's other tabs) | Dev tools → Story | — |
 | Reset story (everything / Act 1), reset missions | Dev tools → Story → Resets | — |
-| Map browser (preview any town, camp, interior, story stage, arena) | Dev tools → Maps | — |
+| Map browser (preview any town, camp, Friend Area, interior, story stage, arena; then Previous / Next / Category from its banner) | Dev tools → Maps | `[` / `]` step while previewing |
 | Zone browser (dev and e2e builds only) | Dev tools → Maps | — |
 | Collider markers: physics bodies, district outlines and placeholders, the click logger (switch; next map entry) | Dev tools → Maps | — |
 | **Sprite viewer**: any species, coat and animation, portraits, and on a floor the leader swap, animations and particles on the leader, and the tileset | Dev tools → Pokémon | V on a dungeon floor |

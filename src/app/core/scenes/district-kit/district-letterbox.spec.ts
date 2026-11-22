@@ -1,15 +1,23 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { TERRAINS } from '../../../shared/config/terrain-registry';
+import { RENDER_SCALE_CHANGED } from '../../../shared/lib/canvas-text/device-pixel-canvas';
 import { terrainMapJson } from '../../../../testing/home-zone-maps';
+import { FRIEND_AREA_SCREENS, screenGame } from '../../../../testing/friend-area-screens';
 import {
+    DEVICE_PX_DRIFT,
     LETTERBOX,
     centreShortBounds,
     centredClamp,
+    devicePixelFitZoom,
+    devicePixelZoom,
+    devicePxPerTexel,
     hasCentredBounds,
     letterboxBands,
     letterboxFitZoom,
     mountLetterboxBackdrop,
+    outdoorFitZoom,
 } from './district-letterbox';
 import { installDistrictViewportFit } from './district-plumbing';
 
@@ -252,5 +260,164 @@ describe('letterbox backdrop', () => {
         expect(mountLetterboxBackdrop(scene as never, painting as never, { width: 944, height: 704 })).toEqual([]);
         expect(mountLetterboxBackdrop(scene as never, undefined, { width: 944, height: 704 })).toEqual([]);
         expect(texture.add).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * Friend Areas (owner, #4613 item 1: "zooming out the camera a little more
+ * in these areas because the image quality is poor"). The zoom is the
+ * largest whole one from 4 down to `BALANCE.zoneZoomFloor` at which a
+ * painting px covers a whole number of DEVICE px; where none does, today's
+ * letterbox fit.
+ */
+describe('devicePixelFitZoom — painting px on whole device px', () => {
+    /** The commonest painting: 60×39 tiles of 8 px. */
+    const PAINTING = { width: 480, height: 312 };
+
+    /**
+     * The acceptance table: the zoom each screen gets, and the device px a
+     * painting px covers there (`zoom × renderScale.x`). `whole` is false
+     * where no zoom in [3, 4] is whole and the letterbox fit stands.
+     */
+    const TABLE = [
+        { screen: '1920×1080 DPR 1', game: 1920, zoom: 4, devicePx: 4, whole: true, before: 4 },
+        { screen: '2560×1440 DPR 1', game: 1920, zoom: 3, devicePx: 4, whole: true, before: 4 },
+        { screen: '1366×768 DPR 1', game: 1920, zoom: 4, devicePx: 2.844, whole: false, before: 4 },
+        { screen: '390×844 DPR 3 portrait', game: 2338, zoom: 4, devicePx: 2.002, whole: true, before: 5 },
+        { screen: '844×390 DPR 3 landscape', game: 2338, zoom: 5, devicePx: 5.415, whole: false, before: 5 },
+    ];
+
+    it('covers every screen the table names', () => {
+        expect(TABLE.map(row => row.screen)).toEqual(FRIEND_AREA_SCREENS.map(screen => screen.name));
+    });
+
+    it.each(TABLE)('$screen: zoom $zoom, $devicePx device px a painting px (was zoom $before)', row => {
+        const screen = FRIEND_AREA_SCREENS.find(s => s.name === row.screen)!;
+        const { view, renderScale } = screenGame(screen);
+        expect(view.width).toBe(row.game);
+        const zoom = devicePixelFitZoom(BALANCE.zoneZoom, view, PAINTING, BOOST, renderScale);
+        expect(zoom).toBe(row.zoom);
+        expect(zoom * renderScale.x).toBeCloseTo(row.devicePx, 3);
+        expect(devicePixelZoom(view, renderScale, BALANCE.zoneZoom, BALANCE.zoneZoomFloor) !== null).toBe(row.whole);
+        if (row.whole) {
+            // Whole on both axes, to within one device px across the camera.
+            expect(devicePxPerTexel(view.width, renderScale.x, zoom)).toBe(Math.round(row.devicePx));
+            expect(devicePxPerTexel(view.height, renderScale.y, zoom)).toBe(Math.round(row.devicePx));
+        } else {
+            // The fallback is exactly today's rule.
+            expect(zoom).toBe(letterboxFitZoom(BALANCE.zoneZoom, view, PAINTING, BOOST));
+        }
+        expect(letterboxFitZoom(BALANCE.zoneZoom, view, PAINTING, BOOST)).toBe(row.before);
+        // Never past today's zoom on any screen: the camera only ever widens.
+        expect(zoom).toBeLessThanOrEqual(row.before);
+    });
+
+    it('takes the LARGEST whole zoom, never above the authored one or below the floor', () => {
+        const view = { width: 1920, height: 1080 };
+        expect(BALANCE.zoneZoomFloor).toBe(3);
+        // DPR 1: every zoom is whole, so the authored 4 stands.
+        expect(devicePixelZoom(view, { x: 1, y: 1 }, 4, 3)).toBe(4);
+        // ×1.5 (a 2880-wide device box): 4 is 6 device px.
+        expect(devicePixelZoom(view, { x: 1.5, y: 1.5 }, 4, 3)).toBe(4);
+        // ×4/3: only 3 is whole (4.0); 4 would be 5.33.
+        expect(devicePixelZoom(view, { x: 4 / 3, y: 4 / 3 }, 4, 3)).toBe(3);
+        // ×2/3 (a 1280×720 window): 3 is exactly 2.
+        expect(devicePixelZoom(view, { x: 2 / 3, y: 2 / 3 }, 4, 3)).toBe(3);
+        // ×0.5: 2 would be whole, but 4 is too and is larger.
+        expect(devicePixelZoom(view, { x: 0.5, y: 0.5 }, 4, 3)).toBe(4);
+        // ×0.8: whole only at 5 (4.0) and below the floor (none in [3, 4]).
+        expect(devicePixelZoom(view, { x: 0.8, y: 0.8 }, 4, 3)).toBeNull();
+        // The floor is a floor: ×1/2.5 is whole only at zoom 2.5 × k.
+        expect(devicePixelZoom(view, { x: 0.4, y: 0.4 }, 4, 3)).toBeNull();
+        // Both axes, on the same whole step.
+        expect(devicePixelZoom(view, { x: 1, y: 4 / 3 }, 4, 3)).toBeNull();
+    });
+
+    it('allows the one device px a snapped backing store drifts by, and no more', () => {
+        // 390 CSS px at DPR 3 over a 2338-wide game: 2.0017 a painting px.
+        expect(devicePxPerTexel(2338, 1170 / 2338, 4)).toBe(2);
+        // One device px more drift across the view is a pattern, not a seam.
+        expect(devicePxPerTexel(2338, 1172 / 2338, 4)).toBeNull();
+        expect(DEVICE_PX_DRIFT).toBe(1);
+        // A 5.33 is far off.
+        expect(devicePxPerTexel(1920, 4 / 3, 4)).toBeNull();
+        // Nonsense in, no answer.
+        expect(devicePxPerTexel(0, 1, 4)).toBeNull();
+        expect(devicePxPerTexel(1920, Number.NaN, 4)).toBeNull();
+        expect(devicePxPerTexel(1920, 0.1, 4)).toBeNull();
+    });
+
+    it('outdoorFitZoom: only a descriptor that asks for whole device px gets it', () => {
+        const view = { width: 1920, height: 1080 };
+        const scale = { x: 4 / 3, y: 4 / 3 };
+        expect(outdoorFitZoom({ zoom: 4, wholeDevicePixelZoom: true }, view, PAINTING, scale)).toBe(3);
+        expect(outdoorFitZoom({ zoom: 4 }, view, PAINTING, scale)).toBe(4);
+        expect(outdoorFitZoom({ zoom: 4 }, view, { width: 456, height: 312 }, scale)).toBe(5);
+    });
+
+    /** Every Friend Area painting that ships a map. */
+    const ZONES = readdirSync('public/maps').filter(f => /^zone-.*\.json$/.test(f)).map(file => {
+        const json = JSON.parse(readFileSync(`public/maps/${file}`, 'utf8')) as { width: number; height: number; tilewidth: number; tileheight: number };
+        return { file, map: { width: json.width * json.tilewidth, height: json.height * json.tileheight } };
+    });
+
+    it.each(FRIEND_AREA_SCREENS.map(s => s.name))('%s: every Friend Area is centred, its margin inside the mirrored band', name => {
+        expect(ZONES.length).toBeGreaterThan(50);
+        const { view, renderScale } = screenGame(FRIEND_AREA_SCREENS.find(s => s.name === name)!);
+        for (const { file, map } of ZONES) {
+            const zoom = devicePixelFitZoom(BALANCE.zoneZoom, view, map, BOOST, renderScale);
+            expect(Number.isInteger(zoom), file).toBe(true);
+            expect(zoom, file).toBeGreaterThanOrEqual(BALANCE.zoneZoomFloor);
+            const x = margins(map.width, view.width, zoom);
+            const y = margins(map.height, view.height, zoom);
+            expect(Math.abs(x.before - x.after), file).toBeLessThanOrEqual(1);
+            expect(Math.abs(y.before - y.after), file).toBeLessThanOrEqual(1);
+            // The dimmed mirror reaches the screen's edge on every side.
+            expect(Math.max(x.before, x.after, y.before, y.after) / zoom, file).toBeLessThanOrEqual(LETTERBOX.bandPx);
+        }
+    });
+
+    it('the plot never asks: every camp and home ground keeps the letterbox fit on every screen', () => {
+        for (const terrain of TERRAINS) {
+            expect(terrain.descriptor.wholeDevicePixelZoom, terrain.id).toBeUndefined();
+            const json = terrainMapJson(terrain.id);
+            const map = { width: json.width * json.tilewidth, height: json.height * json.tileheight };
+            for (const screen of FRIEND_AREA_SCREENS) {
+                const { view, renderScale } = screenGame(screen);
+                expect(outdoorFitZoom(terrain.descriptor, view, map, renderScale), `${terrain.id} ${screen.name}`)
+                    .toBe(letterboxFitZoom(terrain.descriptor.zoom, view, map, BOOST));
+            }
+        }
+    });
+
+    it('re-picks when the render scale changes, and stops listening when the visit retires', () => {
+        const scaleListeners = new Set<() => void>();
+        const resizeListeners = new Set<() => void>();
+        const camera = { width: 1920, height: 1080, zoom: 4, setZoom: vi.fn((z: number) => { camera.zoom = z; }) };
+        let renderScale = { x: 1, y: 1 };
+        const scene = {
+            cameras: { main: camera },
+            scale: {
+                on: (_e: string, fn: () => void) => resizeListeners.add(fn),
+                off: (_e: string, fn: () => void) => resizeListeners.delete(fn),
+            },
+            game: { events: {
+                on: (e: string, fn: () => void) => { expect(e).toBe(RENDER_SCALE_CHANGED); scaleListeners.add(fn); },
+                off: (_e: string, fn: () => void) => scaleListeners.delete(fn),
+            } },
+        };
+        const changed = vi.fn();
+        const release = installDistrictViewportFit(scene as never, 4, PAINTING.width, changed,
+            view => devicePixelFitZoom(4, view, PAINTING, BOOST, renderScale));
+        expect(camera.zoom).toBe(4);
+        expect(changed).not.toHaveBeenCalled();
+        // The window moves to a 2560×1440 screen: same game, new device box.
+        renderScale = { x: 4 / 3, y: 4 / 3 };
+        for (const fn of scaleListeners) fn();
+        expect(camera.zoom).toBe(3);
+        expect(changed).toHaveBeenLastCalledWith(3);
+        release();
+        expect(scaleListeners.size).toBe(0);
+        expect(resizeListeners.size).toBe(0);
     });
 });

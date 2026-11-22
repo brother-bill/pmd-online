@@ -95,6 +95,15 @@ export interface DistrictDescriptor {
     zoom: number;
     /** Raise the base integer zoom when the viewport is wider than this native painting. */
     fitViewportWidth?: boolean;
+    /**
+     * Pick the base zoom per screen so each painting px lands on a whole
+     * number of DEVICE px: the largest whole zoom from `zoom` down to
+     * `BALANCE.zoneZoomFloor` that does, else the letterbox fit
+     * (`outdoorFitZoom`, district-letterbox.ts). A Friend Area visit sets it
+     * (`friendAreaDescriptor`); the plot's grounds, the camps and the town
+     * maps never do (owner #4613: "the image quality is poor").
+     */
+    wholeDevicePixelZoom?: boolean;
     bgm: string;
     presence: PresenceLocation;
     /**

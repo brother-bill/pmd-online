@@ -140,7 +140,8 @@ import {
 import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
 import { refreshWorldTextZoom, gameOf } from '../../../../shared/lib/canvas-text/canvas-text';
 import { makeWorldTextReadable } from '../../../../shared/lib/canvas-text/screen-text-size';
-import { letterboxFitZoom, mountLetterboxBackdrop } from '../../../../core/scenes/district-kit/district-letterbox';
+import { mountLetterboxBackdrop, outdoorFitZoom } from '../../../../core/scenes/district-kit/district-letterbox';
+import { renderScaleOf } from '../../../../shared/lib/canvas-text/device-pixel-canvas';
 import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
 import { PeerGhostLayer, drawnGhostBox } from './peer-ghosts';
 import type { GhostBox } from './peer-ghosts';
@@ -835,11 +836,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             } else if (this.letterboxesSmallMap()) {
                 // A map smaller than the camera: a little more zoom if a
                 // little covers it, else centred over a backdrop
-                // (district-letterbox.ts, owner 2026-10-21).
-                const authored = this.descriptor.zoom;
+                // (district-letterbox.ts, owner 2026-10-21). A Friend Area
+                // picks its zoom for whole device px first (#4613).
+                const descriptor = this.descriptor;
                 const map = { width: this.map.widthPx, height: this.map.heightPx };
-                this.releaseViewportFit = installDistrictViewportFit(this, authored, map.width, onBaseZoom,
-                    view => letterboxFitZoom(authored, view, map, BALANCE.outdoorFitMaxZoomBoost));
+                const game = gameOf(this);
+                this.releaseViewportFit = installDistrictViewportFit(this, descriptor.zoom, map.width, onBaseZoom,
+                    view => outdoorFitZoom(descriptor, view, map, renderScaleOf(game)));
             }
             if (this.letterboxesSmallMap()) {
                 mountLetterboxBackdrop(this, mounted.art.below, { width: this.map.widthPx, height: this.map.heightPx });

@@ -7,11 +7,13 @@ import { worldTextRaster } from '../../../../shared/lib/canvas-text/canvas-text'
 import { readableWorldTextSize } from '../../../../shared/lib/canvas-text/screen-text-size';
 import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
-import { letterboxFitZoom } from '../../../../core/scenes/district-kit/district-letterbox';
+import { outdoorFitZoom } from '../../../../core/scenes/district-kit/district-letterbox';
 import { districtFitZoom } from '../../../../core/scenes/district-kit/district-plumbing';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { SOUTH_DESCRIPTOR } from './landing-stations';
-import { ZONE_ZOOM } from '../../../../core/scenes/district-kit/zone-descriptor';
+import { friendAreaDescriptor, ZONE_ZOOM } from '../../../../core/scenes/district-kit/zone-descriptor';
+import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
+import type { RenderScale } from '../../../../shared/lib/canvas-text/device-pixel-canvas';
 import { BEACH_STAGE } from '../../../story/scenes/beach-intro/beach-stage';
 
 /**
@@ -40,6 +42,7 @@ const SCREENS: Screen[] = [
     { name: 'tablet landscape', gameWidth: 1920, cssWidth: 1180, dpr: 2 },
     { name: 'desktop 1280x720', gameWidth: 1920, cssWidth: 1280, dpr: 1 },
     { name: 'desktop 1920x1080', gameWidth: 1920, cssWidth: 1920, dpr: 1 },
+    { name: 'desktop 2560x1440', gameWidth: 1920, cssWidth: 2560, dpr: 1 },
 ];
 
 interface MapCase {
@@ -57,13 +60,21 @@ const MAPS: MapCase[] = [
     { name: 'the square', descriptor: HUB_DESCRIPTOR, map: size(SQUARE_MAP) },
     { name: 'the Guild Grounds (north)', descriptor: NORTH_DESCRIPTOR, map: size(NORTH_MAP) },
     { name: 'the Landing (south)', descriptor: SOUTH_DESCRIPTOR, map: size(SOUTH_MAP) },
+    // A Friend Area picks its zoom for whole device px (#4613): zoom 3 on a
+    // 2560×1440 screen, the most zoomed-out any of them is drawn.
+    { name: 'a 480×312 Friend Area', descriptor: friendAreaDescriptor(ZONE_REGISTRY[0], false), map: { width: 480, height: 312 } },
 ];
 
-/** `DistrictScene.onCreate`'s choice: the width fit, else the letterbox fit. */
-function baseZoom(descriptor: DistrictDescriptor, view: { width: number; height: number }, map: MapCase['map']): number {
+/** `DistrictScene.onCreate`'s choice: the width fit, else the letterbox (or device-px) fit. */
+function baseZoom(
+    descriptor: DistrictDescriptor,
+    view: { width: number; height: number },
+    map: MapCase['map'],
+    renderScale: RenderScale,
+): number {
     return descriptor.fitViewportWidth
         ? districtFitZoom(descriptor.zoom, view.width, map.width)
-        : letterboxFitZoom(descriptor.zoom, view, map, BALANCE.outdoorFitMaxZoomBoost);
+        : outdoorFitZoom(descriptor, view, map, renderScale);
 }
 
 /** The district prompt's authored size (`DistrictScene`'s `interactPrompt`). */
@@ -74,7 +85,7 @@ function promptOn(screen: Screen, entry: MapCase) {
     const cssPerGame = screen.cssWidth / screen.gameWidth;
     const renderScale = { x: cssPerGame * screen.dpr, y: cssPerGame * screen.dpr };
     const game = { scale: { displayScale: { x: 1 / cssPerGame, y: 1 / cssPerGame } } };
-    const zoom = baseZoom(entry.descriptor, { width: screen.gameWidth, height: 1080 }, entry.map);
+    const zoom = baseZoom(entry.descriptor, { width: screen.gameWidth, height: 1080 }, entry.map, renderScale);
     const plain = worldTextRaster(zoom, PROMPT_WORLD_PX, renderScale).sizeWorldPx * zoom * cssPerGame;
     const readable = readableWorldTextSize(PROMPT_WORLD_PX, zoom, renderScale, game);
     const drawn = worldTextRaster(zoom, readable, renderScale).sizeWorldPx * zoom * cssPerGame;
@@ -90,6 +101,14 @@ describe('the walk-up prompt reads on both sides of town, on every screen', () =
         expect(south.zoom).toBe(5);
         expect(north.plain).toBeLessThan(MIN);
         expect(south.plain).toBeGreaterThan(MIN);
+    });
+
+    it('a Friend Area steps out to zoom 3 on a 2560×1440 screen, and its prompt still reads', () => {
+        const wide = promptOn(SCREENS.find(s => s.name === 'desktop 2560x1440')!, MAPS[3]);
+        expect(wide.zoom).toBe(BALANCE.zoneZoomFloor);
+        expect(wide.drawn).toBeGreaterThanOrEqual(MIN - 1e-6);
+        // The upright phone: zoom 4 now (it was 5).
+        expect(promptOn(SCREENS[1], MAPS[3]).zoom).toBe(4);
     });
 
     for (const screen of SCREENS) {
@@ -123,6 +142,7 @@ describe('readable at the most zoomed-out camera in the game', () => {
         'dungeon wheel / pinch ceiling': BALANCE.dungeonZoom.max,
         'town maps (authored)': Math.min(HUB_DESCRIPTOR.zoom, NORTH_DESCRIPTOR.zoom, SOUTH_DESCRIPTOR.zoom),
         'native zones': ZONE_ZOOM,
+        'Friend Areas, stepped out for whole device px': BALANCE.zoneZoomFloor,
         'home room': BALANCE.homeRoomZoom,
         'beach cold open': BEACH_STAGE.zoom,
     };
