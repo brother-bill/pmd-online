@@ -1,0 +1,17 @@
+{
+    "version": 1,
+    "slug": "mushroom-forest",
+    "painting": { "width": 456, "height": 336 },
+    "water": [],
+    "lights": [
+        { "id": "glow-cap-west", "x": 155, "y": 77, "radius": 28, "color": "#7fe0ff", "strength": 0.6, "flicker": "pulse" },
+        { "id": "glow-cap-east", "x": 300, "y": 77, "radius": 28, "color": "#7fe0ff", "strength": 0.6, "flicker": "pulse" }
+    ],
+    "lamps": [
+        { "id": "glow-west", "sheet": "Crystal_Glow_Shroom.None", "x": 124, "y": 176, "lightOffset": { "x": 0, "y": -14 }, "radius": 44, "color": "#8ff0ff" },
+        { "id": "glow-east", "sheet": "Crystal_Glow_Shroom.None", "x": 332, "y": 176, "lightOffset": { "x": 0, "y": -14 }, "radius": 44, "color": "#8ff0ff" },
+        { "id": "glow-log", "sheet": "Crystal_Glow_Shroom.None", "x": 224, "y": 180, "lightOffset": { "x": 0, "y": -14 }, "radius": 44, "color": "#8ff0ff" },
+        { "id": "paper-south-east", "sheet": "Lantern_Paper.None", "x": 300, "y": 252, "lightOffset": { "x": 0, "y": -16 }, "radius": 56, "color": "#ffb070" }
+    ],
+    "mood": "forest"
+}

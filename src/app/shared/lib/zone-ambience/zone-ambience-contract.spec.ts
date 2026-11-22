@@ -286,13 +286,17 @@ function canonical(value: unknown): string {
 describe('shipped zone ambience sidecars', () => {
     const files = readdirSync('public/zone-ambience').filter(name => name.endsWith('.json')).sort();
 
-    it('still ships the four friend areas and eight boss arenas this contract was widened over', () => {
-        // Later sidecars (the sea Friend Areas, ...) join them; each is held
-        // by the case below and by its own spec against its painting.
+    it('ships the four friend areas and eight boss arenas this contract was widened over, and the Friend Area families after', () => {
+        // Contained, not counted: other Friend Area families add their own sidecars beside these.
         expect(files).toEqual(expect.arrayContaining([
-            'magma-cavern.json', 'mt-blaze.json', 'mt-faraway.json', 'mt-steel.json', 'mt-thunder.json', 'northern-range.json',
-            'peanut-swamp.json', 'rub-a-dub-river.json', 'sky-tower.json', 'stormy-sea.json', 'turtleshell-pond.json', 'waterfall-lake.json',
-        ]));
+            'peanut-swamp', 'rub-a-dub-river', 'turtleshell-pond', 'waterfall-lake',
+            'magma-cavern', 'mt-blaze', 'mt-faraway', 'mt-steel', 'mt-thunder', 'northern-range', 'sky-tower', 'stormy-sea',
+            'healing-forest', 'mushroom-forest', 'transform-forest', 'secretive-forest', 'jungle', 'mist-rise-forest',
+            'flyaway-forest', 'overgrown-forest', 'energetic-forest',
+            'beau-plains', 'sky-blue-plains', 'wild-plains', 'sacred-field', 'safari', 'thunder-meadow',
+            'ravaged-field', 'magnetic-quarry', 'furnace-desert',
+            'bountiful-sea', 'serene-sea', 'treasure-sea', 'deep-sea-current', 'deep-sea-floor', 'seafloor-cave',
+        ].map(slug => `${slug}.json`)));
     });
 
     it.each(files)('%s still parses to exactly what it says', name => {
