@@ -1331,6 +1331,20 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         return out.sort();
     }
 
+    /** The beds wearing the wet soil colour (owner #4607): the soil IS the watered mark now. */
+    function wetBeds(three: THREE.Object3D): number {
+        const soil = three.getObjectByName('camp-3d-soil') as THREE.InstancedMesh | undefined;
+        if (!soil) return 0;
+        const wet = new THREE.Color(CAMP_3D.bedSoil.wetFlower).getHex();
+        const colour = new THREE.Color();
+        let count = 0;
+        for (let index = 0; index < soil.count; index++) {
+            soil.getColorAt(index, colour);
+            if (colour.getHex() === wet) count++;
+        }
+        return count;
+    }
+
     it('restages the props when the frame reports a new yard or day, without reopening', async () => {
         const seedling: PlacedItem = { ...item('flowers_town_1', 0, 0), state: { genes: '111', stage: 'seed', birthDay: DAY } };
         const stool = item(CARD.id, 4, 4);
@@ -1344,7 +1358,7 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         expect(house).toBeDefined();
         expect(card).toBeDefined();
         expect(stages(three)).toEqual(['seed']);
-        expect(three.getObjectByName('camp-3d-damp')).toBeUndefined();
+        expect(wetBeds(three)).toBe(0);
 
         // Watered and grown (a new room object, as the editor store writes it), and a second bed planted.
         const grown: RoomLayout = {
@@ -1365,16 +1379,16 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         expect(props?.getObjectByName(`home-3d-card:${stool.instanceId}`)).toBe(card);
         expect(stages(three)).toEqual(['bloom', 'sprout']);
         expect(scene.counts().pieces).toBe(3);
-        expect((three.getObjectByName('camp-3d-damp') as THREE.InstancedMesh).count).toBe(2);
+        expect(wetBeds(three)).toBe(2);
 
-        // The same yard again asks for nothing; the next day clears the damp marks.
+        // The same yard again asks for nothing; the next day dries the beds.
         const sprout = [...stagedObjects(three)].find(object => object.userData['flower'] === 'sprout');
         tick!(80);
         expect([...stagedObjects(three)].find(object => object.userData['flower'] === 'sprout')).toBe(sprout);
         garden = { yard: grown, day: '2026-11-03' };
         tick!(96);
         await scene.propsSettled();
-        expect(three.getObjectByName('camp-3d-damp')).toBeUndefined();
+        expect(wetBeds(three)).toBe(0);
         // The watered sprout is drawn again (its look turned with the day); the card never was.
         expect(props?.getObjectByName(`home-3d-card:${stool.instanceId}`)).toBe(card);
         expect(three.getObjectByName('camp-3d-house')).toBe(house);

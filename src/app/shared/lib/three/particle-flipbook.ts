@@ -73,6 +73,11 @@ export function particleSheetPath(sheet: Pick<ParticleFlipbookSheet, 'image'>): 
 /** The 2D loader's rate (`ParticleLoaderService.createAnimations`). */
 export const PARTICLE_FLIPBOOK_FPS = 30;
 
+/** How long one row of a sheet plays, ms, at `fps` (the 2D loader's 30 unless told): a one-shot's life, a loop's period. */
+export function particleFlipbookMs(sheet: Pick<ParticleFlipbookSheet, 'frames_per_row'>, fps = PARTICLE_FLIPBOOK_FPS): number {
+    return (Math.max(1, Math.floor(sheet.frames_per_row)) * 1000) / fps;
+}
+
 /** Which frame of a row of `frames` a spot shows `elapsedMs` in; -1 before it starts, and after a one-shot's last frame. */
 export function particleFlipbookFrame(elapsedMs: number, frames: number, loop: boolean, fps = PARTICLE_FLIPBOOK_FPS): number {
     if (!(elapsedMs >= 0) || !(frames >= 1)) return -1;

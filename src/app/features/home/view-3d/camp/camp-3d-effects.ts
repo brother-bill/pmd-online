@@ -5,11 +5,11 @@ import { DIG_MARKER_COLOUR } from '../../lib/garden-verbs';
 import { WATERING, wateringPlays } from '../../lib/watering';
 import type { WalkDigFrame, WalkEffectFrame } from '../../services/walk-frame';
 import {
-    PARTICLE_FLIPBOOK_FPS,
-    ParticleFlipbook,
+    particleFlipbookMs,
     type ParticleFlipbookSheet,
     type ParticleFlipbookSpot,
 } from '../../../../shared/lib/three/particle-flipbook';
+import { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
 import { HOME_3D_WORLD_PER_PX } from '../home/home-3d-layout';
 import type { CampHeightfield } from './camp-heightfield';
 
@@ -138,9 +138,7 @@ export interface Camp3dWaterSpot extends ParticleFlipbookSpot {
 }
 
 /** How long a one-shot sheet plays, ms: its row at the 2D loader's rate. */
-export function particleSheetMs(sheet: Pick<ParticleFlipbookSheet, 'frames_per_row'>): number {
-    return (Math.max(1, Math.floor(sheet.frames_per_row)) * 1000) / PARTICLE_FLIPBOOK_FPS;
-}
+export { particleFlipbookMs as particleSheetMs } from '../../../../shared/lib/three/particle-flipbook';
 
 /**
  * One watering's plays on the camp (THREE-free numbers, for a spec): the 2D
@@ -168,7 +166,7 @@ export function camp3dWaterSpots(
             y: at.y + (sheet.frame_height / 2 - play.dy) * HOME_3D_WORLD_PER_PX,
             z: at.z,
             startedMs,
-            endMs: startedMs + particleSheetMs(sheet),
+            endMs: startedMs + particleFlipbookMs(sheet),
         });
     }
     return spots;
@@ -179,12 +177,6 @@ export interface Camp3dWaterOptions {
     readonly sheet: (shortKey: string) => ParticleFlipbookSheet | null;
     /** The sheet's picture (`particleSheetPath`, through the scene's textures). */
     readonly texture: (sheet: ParticleFlipbookSheet) => Promise<THREE.Texture>;
-}
-
-/** One sheet's flipbook: its manifest row, and the flipbook once the picture is in (null until then, or for good on a failed one). */
-interface WaterBook {
-    readonly sheet: ParticleFlipbookSheet;
-    flipbook: ParticleFlipbook | null;
 }
 
 /**
@@ -205,102 +197,50 @@ interface WaterBook {
  * nothing and raises nothing.
  */
 export class Camp3dWater {
-    readonly group = new THREE.Group();
+    private readonly player: ParticleSheetPlayer;
+    readonly group: THREE.Group;
     private lastId = 0;
-    private spots: Camp3dWaterSpot[] = [];
-    private readonly books = new Map<Camp3dWaterSheet, WaterBook>();
-    private disposed = false;
 
-    constructor(private readonly field: Ground, private readonly options: Camp3dWaterOptions) {
-        this.group.name = 'camp-3d-water-effects';
+    constructor(private readonly field: Ground, options: Camp3dWaterOptions) {
+        this.player = new ParticleSheetPlayer({
+            name: 'camp-3d-water-effects',
+            ...options,
+            meshName: part => `camp-3d-water-${part}`,
+            worldPerPx: HOME_3D_WORLD_PER_PX,
+            opacity: CAMP_3D.effects.waterOpacity,
+        });
+        this.group = this.player.group;
     }
 
     /** Start every watering this frame lists for the first time. */
     sync(effects: readonly WalkEffectFrame[] | undefined): void {
-        if (this.disposed || !effects) return;
-        let started = false;
+        if (!effects) return;
         for (const effect of effects) {
             if (effect.id <= this.lastId) continue;
             this.lastId = Math.max(this.lastId, effect.id);
             if (effect.kind !== 'water') continue;
-            const drop = this.book('drop');
-            const splash = this.book('splash');
-            this.spots.push(...camp3dWaterSpots(effect, this.field, { drop: drop?.sheet ?? null, splash: splash?.sheet ?? null }));
-            started = true;
+            const drop = this.player.sheet('drop', WATERING.dropParticle);
+            const splash = this.player.sheet('splash', WATERING.splashParticle);
+            this.player.add(camp3dWaterSpots(effect, this.field, { drop, splash }));
         }
-        if (started) this.handOut();
     }
 
     /** Lay this draw's frames at `nowMs`, tinted by the camp's light, a played-out sheet dropped. */
     step(nowMs: number, tint: THREE.Color): void {
-        if (this.disposed) return;
-        if (this.spots.length) {
-            const left = this.spots.filter(spot => spot.endMs > nowMs);
-            if (left.length !== this.spots.length) {
-                this.spots = left;
-                this.handOut();
-            }
-        }
-        for (const book of this.books.values()) {
-            const flipbook = book.flipbook;
-            if (!flipbook) continue;
-            flipbook.setTint(tint);
-            flipbook.step(nowMs);
-        }
+        this.player.step(nowMs, tint);
     }
 
     /** How many of each sheet drew on the last `step`: for a spec and the probe. */
     playing(): { readonly drops: number; readonly splashes: number } {
-        return { drops: this.books.get('drop')?.flipbook?.playing ?? 0, splashes: this.books.get('splash')?.flipbook?.playing ?? 0 };
+        return { drops: this.player.playing('drop'), splashes: this.player.playing('splash') };
     }
 
     /** The flipbooks' meshes: not surfaces, so GTAO's normal pass must not see them. */
     meshes(): THREE.Object3D[] {
-        return [...this.books.values()].flatMap(book => (book.flipbook ? [book.flipbook.mesh] : []));
+        return this.player.meshes();
     }
 
     dispose(): void {
-        if (this.disposed) return;
-        this.disposed = true;
-        for (const book of this.books.values()) book.flipbook?.dispose();
-        this.books.clear();
-        this.spots = [];
-        this.group.removeFromParent();
-    }
-
-    /**
-     * A sheet's book, asked of the manifest the first time it has the sheet
-     * and fetched then; null while it has none (asked again at the next
-     * watering, as 2D resolves its keys at each).
-     */
-    private book(part: Camp3dWaterSheet): WaterBook | null {
-        const known = this.books.get(part);
-        if (known) return known;
-        const sheet = this.options.sheet(part === 'drop' ? WATERING.dropParticle : WATERING.splashParticle);
-        if (!sheet) return null;
-        const book: WaterBook = { sheet, flipbook: null };
-        this.books.set(part, book);
-        void this.options.texture(book.sheet).then(
-            texture => {
-                if (this.disposed) return;
-                book.flipbook = new ParticleFlipbook(book.sheet, texture, {
-                    name: `camp-3d-water-${part}`,
-                    worldPerPx: HOME_3D_WORLD_PER_PX,
-                    loop: false,
-                    opacity: CAMP_3D.effects.waterOpacity,
-                });
-                this.group.add(book.flipbook.mesh);
-                this.handOut();
-            },
-            () => undefined,
-        );
-        return book;
-    }
-
-    /** Hand each flipbook its sheet's spots. */
-    private handOut(): void {
-        for (const [part, book] of this.books) {
-            book.flipbook?.setSpots(this.spots.filter(spot => spot.sheet === part));
-        }
+        this.player.dispose();
     }
 }
