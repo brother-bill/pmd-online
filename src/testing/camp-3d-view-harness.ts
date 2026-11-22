@@ -16,7 +16,6 @@ import type { PieceToolbarMode } from '../app/features/home/config/piece-toolbar
 import type { FurnitureDef } from '../app/shared/config/furniture-registry';
 import type { Cell, PlacedItem, RoomLayout } from '../app/shared/lib/home-layout/placement';
 import type { Camp3dEditorDrawn } from '../app/features/home/view-3d/camp/camp-3d-editor';
-import type { Camp3dYardStanding } from '../app/features/home/view-3d/camp/camp-3d-props';
 import { InputBindingsService } from '../app/core/services/input/input-bindings.service';
 import { SceneService } from '../app/core/services/scene/scene.service';
 import { TownLightingService } from '../app/core/services/scene-lighting/town-lighting.service';
@@ -82,9 +81,6 @@ export class FakeCamp3dScene {
     }
     cameraState = () => ({ x: 0, y: 4, z: 6 });
     counts = () => ({ actors: 1, actorsShown: 1 });
-    /** The owner's yard as stood (`Camp3dScene.yardStanding`): one 7×7 yard with one piece unless a spec stands another. */
-    yard: Camp3dYardStanding | null = { w: 7, h: 7, origin: { x: 172, y: 148 }, pieces: [{ instanceId: 'well-1', x: 0, y: 5, world: { x: 1, z: 2 } }] };
-    yardStanding = (): Camp3dYardStanding | null => this.yard;
 
     // ─── the editor layer (doc 77 §2.2), as `Camp3dScene` exposes it ───
     readonly setCursor: Mock<(state: Home3dCursorState | null, holdFollow?: boolean) => void> = vi.fn();

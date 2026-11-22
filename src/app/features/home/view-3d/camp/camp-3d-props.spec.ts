@@ -1672,7 +1672,7 @@ describe('Camp3dProps — the room\'s heights and seats in the yard (owner playt
 });
 
 describe('Camp3dProps — a yard grown round its pieces (#4606)', () => {
-    it('reports the grown yard to the probe, and stands every piece on the spot it stood on', async () => {
+    it('stands the grown yard, and every piece on the spot it stood on', async () => {
         const well = item('well', 0, 5);
         const pot = item('pot', 5, 5);
         const small: RoomLayout = { id: EXTERIOR_ID, w: 7, h: 7, placed: [well, pot] };
@@ -1681,7 +1681,7 @@ describe('Camp3dProps — a yard grown round its pieces (#4606)', () => {
         // a cell up and left (`growHomeRooms`).
         const grown: RoomLayout = { id: EXTERIOR_ID, w: 9, h: 9, placed: small.placed.map(each => ({ ...each, x: each.x + 1, y: each.y + 1 })) };
         const grownOrigin = { x: FLAT_YARD_ORIGIN.x - CELL_PX, y: FLAT_YARD_ORIGIN.y - CELL_PX };
-        // What the probe reads (`Camp3dScene.yardStanding`), the dressing left out.
+        // The grown yard is the one the props stand, the dressing left out.
         const dressing = [{ ...item('table', 0, 0), instanceId: 'camp-table' }];
         const props = new Camp3dProps(facts({ yard: grown, yardOrigin: grownOrigin, dressing }), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
         await settle();

@@ -1132,8 +1132,8 @@ async function captureCamp(page: Page, canvas: Locator, label: string): Promise<
  * Browser-only for the seams: the ring is judged against the colliders the
  * live plot built (`__pmdTestApi.plotYardWalkable`), the preview is the
  * counter's real layout at two real viewports, and "where it stood" is read
- * off the yard the 3D camp stood its pieces from (`camp3d.state().yard`:
- * its layout and grid origin). The rest is unit specs': the 7×7 default and the
+ * off the yard the 3D camp was built from (`camp3d.state().facts`: its
+ * layout and grid origin, which `camp3dYardPieces` stands each piece by). The rest is unit specs': the 7×7 default and the
  * well's ring on every camp (`terrain-station-reach.spec.ts`), the purchase
  * and its recovery (`yard-purchase.recovery.spec.ts`), the counter's row,
  * diagram and refusals (`persian-bank-dialog.component.spec.ts`,
@@ -1232,7 +1232,12 @@ test('the 7×7 default yard takes a 2×2 well with a walkable ring; Persian sell
     await openCampView(page);
     const camp3dState = () => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state() ?? null);
     expect(await page.evaluate(fps => (window as any).__pmdTestApi.camp3d.pace(fps), CAMP_PACE_FPS), 'the camp takes the pace').toBe(true);
-    const before = (await camp3dState())?.yard;
+    /** The yard the camp was built from, and its grid's top-left (`camp3d.state().facts`). */
+    const campYard = async () => {
+        const facts = (await camp3dState())?.facts;
+        return facts ? { layout: facts.yard, origin: facts.yardOrigin } : null;
+    };
+    const before = await campYard();
     expect(before?.layout, 'the camp reports its yard').toBeTruthy();
     expect([before.layout.w, before.layout.h]).toEqual([7, 7]);
     const standing = (yard: any) => (yard.layout.placed as any[]).map(p => [p.instanceId, p.x, p.y]).sort();
@@ -1292,7 +1297,7 @@ test('the 7×7 default yard takes a 2×2 well with a walkable ring; Persian sell
     // grown grid and standing on the very spot the camp stood it on before.
     await openCampView(page);
     expect(await page.evaluate(fps => (window as any).__pmdTestApi.camp3d.pace(fps), CAMP_PACE_FPS)).toBe(true);
-    const after = (await camp3dState())?.yard;
+    const after = await campYard();
     expect([after.layout.w, after.layout.h]).toEqual([9, 9]);
     expect(after.origin).toEqual(yard9.yard.origin);
     expect(standing(after)).toEqual(pieces.map(p => [p.instanceId, p.x + 1, p.y + 1]).sort());
