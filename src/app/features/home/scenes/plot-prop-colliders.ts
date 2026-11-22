@@ -10,6 +10,7 @@ import { boxesOverlap, footprintBox, footprintSize } from '../../../shared/lib/h
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import type { ColliderSpec, MapPoint, MapRect } from '../../../core/scenes/district-kit/district-map';
 import { houseSolidBox } from './base-ground';
+import { houseModelGroundRect, type HouseModelFootprint } from '../lib/house-model-footprint';
 
 /**
  * The pilot camp's prop colliders (ticket #3303 step 3: "no tile collision;
@@ -21,11 +22,14 @@ import { houseSolidBox } from './base-ground';
  * broken, so two families of box go solid there, in both views at once (the
  * 3D view draws the 2D walker, so they are one simulation):
  *
- *  - **the house**: its base as a foot box, from the art's width and the
- *    door point, `houseColliderBoxes`. Everything above the doorway row is
- *    solid; the doorway row itself, down to the art's feet, is solid either
- *    side of a door-width gap, so the walker steps INTO the doorway and the
- *    house is walked round, never through.
+ *  - **the house**: the ground its 3D MODEL stands on, `houseColliderBoxes`
+ *    (owner playtest 2026-11-21): the model's measured width, from the door
+ *    line back by its depth (`house-model-footprint.ts`). The walker stops
+ *    on the doorstep, in front of the house, which is where the door's
+ *    prompt fires, so no part of it ever stands inside the walls. A
+ *    structure with no measured model keeps the older foot box: the rows
+ *    above the doorway, and the doorway band either side of a door-width
+ *    gap the walker steps into.
  *  - **every standing yard piece**: one box inset from its footprint,
  *    `yardPieceBox`. Standing means `layer: 'object'`; a floor tile, a rug, a
  *    flower bed or a crop bed is walked over, as it is indoors.
@@ -53,20 +57,33 @@ export function isStandingPiece(def: FurnitureDef): boolean {
     return !isFlowerRow(def.id) && cropOf(def.id) === undefined;
 }
 
+/** The structure a plot stands, as its colliders read it: its 2D art, and its model's ground when it has one. */
+export type PlotHouse = Pick<HouseDef, 'art' | 'footprint'> & Partial<Pick<HouseDef, 'doorX'>> & {
+    /** The 3D model's ground footprint (`houseModelFootprintPx`); absent or null, the older foot box. */
+    readonly model?: HouseModelFootprint | null;
+};
+
 /**
- * The house's foot, as solid boxes: the rows above the doorway
- * (`houseSolidBox`, which is also what the yard refuses to pieces), and the
- * doorway band from there down to the art's feet on the door point, cut by
- * a `doorGapPx` opening centred on the door.
+ * The house as solid boxes.
  *
- * As wide as the footprint, never wider than the art: a house is mostly
- * roof, and the eaves overhang ground a walker may stand on.
+ * With a model (every structure that ships one): ONE box, the ground the
+ * model stands on (`houseModelGroundRect`), front on the door line. The
+ * door point is that box's bottom edge, so a body standing on it touches
+ * the house without entering it, and the porch below is open.
+ *
+ * Without: the older foot. The rows above the doorway (`houseSolidBox`,
+ * which is also what the yard refuses to pieces), and the doorway band
+ * from there down to the art's feet on the door point, cut by a
+ * `doorGapPx` opening centred on the door. As wide as the footprint, never
+ * wider than the art: a house is mostly roof, and the eaves overhang
+ * ground a walker may stand on.
  */
 export function houseColliderBoxes(
     door: MapPoint,
-    house: Pick<HouseDef, 'art' | 'footprint'>,
+    house: PlotHouse,
     gap = BALANCE.plotPropColliders.doorGapPx,
 ): MapRect[] {
+    if (house.model) return [houseModelGroundRect(door, house, house.model)];
     const solid = houseSolidBox(door, house);
     const width = Math.min(solid.w, house.art.w);
     const left = door.x - width / 2;
@@ -106,8 +123,8 @@ export function yardPieceBox(
 export interface PlotPropColliderInput {
     /** The map's `house` point: the structure's feet, and the door. */
     door: MapPoint;
-    /** The structure ON SCREEN, or null when none is drawn (no art yet). */
-    house: Pick<HouseDef, 'art' | 'footprint'> | null;
+    /** The structure ON SCREEN, or null when none is drawn (no art yet), with its model's ground (`PlotHouse`). */
+    house: PlotHouse | null;
     /** The yard's pieces, in save order — that order decides who yields. */
     placed: readonly PlacedItem[];
     /** The yard grid's top-left (`yardOrigin`). */
@@ -127,6 +144,38 @@ export interface PlotPropColliderInput {
     exit?: MapRect;
     /** The camp's own pieces on the yard grid (`campDressingItems`); absent, none. */
     dressing?: readonly PlacedItem[];
+}
+
+/** What `fitHouseModel` reads: the bare camp, its routes, and the structure with its model. */
+export type HouseFitInput = Pick<PlotPropColliderInput, 'door' | 'house' | 'map' | 'spawn' | 'stations' | 'exit'>;
+
+/**
+ * The size the house's 3D model stands at on this camp (owner playtest
+ * 2026-11-21): the largest of `houseFitScales` whose ground keeps every
+ * route the bare camp has open — the door, the porch, the signs and the
+ * spot below each, the road home. The walker collides with exactly that
+ * ground and the camp's 3D view stands the model at exactly that size, so
+ * no route is cut and no body stands inside the house. 1 with no model
+ * (or no house); the smallest when none fits, and the guard then drops the
+ * box (`plotPropColliders`). Deterministic, so a visitor's camp stands the
+ * same house; it reads only the map and the structure, never the yard.
+ */
+export function fitHouseModel(input: HouseFitInput): number {
+    const house = input.house;
+    if (!house?.model) return 1;
+    const flood = new PropFlood({ ...input, placed: [], origin: { x: 0, y: 0 } });
+    const goal = flood.routes([]);
+    const scales = BALANCE.plotPropColliders.houseFitScales;
+    for (const scale of scales) {
+        if (covers(flood.routes(houseColliderBoxes(input.door, scaleHouseModel(house, scale))), goal)) return scale;
+    }
+    return scales[scales.length - 1];
+}
+
+/** The structure with its model's ground at `scale` of its size (`fitHouseModel`). */
+export function scaleHouseModel<H extends PlotHouse>(house: H, scale: number): H {
+    if (!house.model || scale === 1) return house;
+    return { ...house, model: { halfW: house.model.halfW * scale, depth: house.model.depth * scale } };
 }
 
 export interface PlotPropColliders {

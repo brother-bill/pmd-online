@@ -260,6 +260,52 @@ export function shadowWidthFromShadow(shadow: RgbaBlock): number | null {
     return left < 0 ? null : right - left + 1;
 }
 
+/** A frame's place on its sheet, texels (`FrameRect`'s shape). */
+export interface SheetFrameRect {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+}
+
+/**
+ * How far the drawn Pokémon reaches either side of its feet, in texels: the
+ * widest of every frame on the sheet, measured from the frame's middle
+ * column, which is where the billboard stands its anchor (`snappedFrameOrigin`).
+ * `sheet` is the whole sheet's pixels; a frame rect off its edge is read as
+ * far as it goes. Null when no frame has an opaque texel. A 3D room keeps
+ * this much of a body inside its side walls (owner 2026-11-21: "regardless
+ * of pokemon size, always keep them within the walls").
+ */
+export function opaqueHalfWidths(
+    sheet: RgbaBlock,
+    frames: Iterable<SheetFrameRect>,
+    frameWidth: number,
+): { readonly left: number; readonly right: number } | null {
+    let left = -Infinity;
+    let right = -Infinity;
+    const middle = frameWidth / 2;
+    for (const rect of frames) {
+        const x1 = Math.min(rect.x + rect.w, sheet.w);
+        const y1 = Math.min(rect.y + rect.h, sheet.h);
+        let min = Infinity;
+        let max = -Infinity;
+        for (let y = Math.max(0, rect.y); y < y1; y++) {
+            const row = y * sheet.w;
+            for (let x = Math.max(0, rect.x); x < x1; x++) {
+                if (sheet.data[(row + x) * 4 + 3] === 0) continue;
+                const column = x - rect.x;
+                if (column < min) min = column;
+                if (column > max) max = column;
+            }
+        }
+        if (max < 0) continue;
+        left = Math.max(left, middle - min);
+        right = Math.max(right, max + 1 - middle);
+    }
+    return Number.isFinite(left) ? { left: Math.max(0, left), right: Math.max(0, right) } : null;
+}
+
 /**
  * The spike's fallback when a sheet ships no `Shadow`: the lowest opaque
  * row of the body frame. SpriteCollab frames centre the body with empty

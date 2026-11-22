@@ -802,6 +802,7 @@ export class Home3dViewComponent {
             ground: ground && cut ? { kind: 'image', image: ground.image, region: cut.region } : null,
             house: houseArt,
             houseModels: house ? camp3dHouseModelIds(house) : [],
+            houseSetbacks: house?.modelSetbacks ?? {},
             sign: sign ? home3dLotSignArt() : null,
             onSupportFailure: () => this.supportFailure(),
             supports: (facts?.supports ?? []).map(tile => ({
@@ -1321,6 +1322,13 @@ export class Home3dViewComponent {
                     ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false, highlighted: null, seeThrough: [] }),
                 };
             },
+            /**
+             * Every drawn Pokémon against the room's walls, world units
+             * (`Home3dScene.actorClearance`): its body's reach, its depth, the
+             * walls' faces, and `clear` when no part of it is inside a wall
+             * (owner 2026-11-21). Null outdoors or with no scene.
+             */
+            walkerClearance: () => this.scene?.actorClearance() ?? null,
             /** Where cell (x, y)'s centre is on screen, client px — so a spec clicks the room as a player does. */
             cellToClient: (x: number, y: number) => {
                 const rect = this.canvasRect();

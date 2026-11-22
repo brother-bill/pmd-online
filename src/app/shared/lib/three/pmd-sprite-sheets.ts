@@ -4,7 +4,7 @@ import { ANIMATION_FALLBACKS, FISHING_ANIMATION_FALLBACKS } from '../../config/s
 import type { OffsetData } from '../sprites/accessory-pose';
 import type { AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
 import { pickSpriteVariant } from '../sprites/sprite-variant';
-import { feetFromLowestOpaqueRow, feetFromShadow, shadowWidthFromShadow, type RgbaBlock } from './pmd-billboard-math';
+import { feetFromLowestOpaqueRow, feetFromShadow, opaqueHalfWidths, shadowWidthFromShadow, type RgbaBlock } from './pmd-billboard-math';
 
 /**
  * SpriteCollab sheets for a three.js view (doc 44 §5.4, D8): the 3D view
@@ -49,6 +49,11 @@ export interface PmdAnimationSheet {
     readonly feetTexels: number;
     /** How wide the species' `Shadow` blob is, texels (`shadowWidthFromShadow`); absent when the sheet ships none. */
     readonly shadowTexels?: number;
+    /**
+     * How far the drawn body reaches left and right of the feet, texels, over
+     * every frame (`opaqueHalfWidths`); absent when the sheet could not be read.
+     */
+    readonly opaqueHalfTexels?: { readonly left: number; readonly right: number };
 }
 
 export interface PmdSpriteSheet {
@@ -248,6 +253,9 @@ export class PmdSpriteSheets {
 
         const shadowBlock = this.shadowBlock(shadow);
         const shadowTexels = shadowBlock ? shadowWidthFromShadow(shadowBlock) : null;
+        // The whole sheet read once: every frame's reach either side of its feet.
+        const sheetPixels = this.readPixels(image, { x: 0, y: 0, w: image.width, h: image.height });
+        const opaqueHalfTexels = sheetPixels ? opaqueHalfWidths(sheetPixels, frames.values(), frameSize.w) : null;
         return {
             name,
             texture,
@@ -258,6 +266,7 @@ export class PmdSpriteSheets {
             offsets: offsets ?? undefined,
             feetTexels: this.feet(image, frames, frameSize.h, shadowBlock),
             ...(shadowTexels === null ? {} : { shadowTexels }),
+            ...(opaqueHalfTexels === null ? {} : { opaqueHalfTexels }),
         };
     }
 

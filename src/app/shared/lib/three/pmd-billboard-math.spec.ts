@@ -5,6 +5,7 @@ import {
     feetFromShadow,
     handTexel,
     integerTexelScale,
+    opaqueHalfWidths,
     pmdDirectionForView,
     pmdFrameAt,
     pmdFrameOnce,
@@ -174,6 +175,23 @@ describe('feet', () => {
         expect(feetFromShadow(block(8, 8, []))).toBeNull();
         expect(feetFromLowestOpaqueRow(block(8, 10, [[3, 2], [4, 6]]))).toBe(3);
         expect(feetFromLowestOpaqueRow(block(8, 10, []))).toBe(0);
+    });
+});
+
+describe('opaqueHalfWidths (owner 2026-11-21: keep a body of any size inside the walls)', () => {
+    it('is the widest reach either side of the frame\'s middle column, over every frame on the sheet', () => {
+        // Two 16-wide frames side by side on a 32x8 sheet; the middle column is 8.
+        // Frame A reaches columns 3..9, frame B columns 6..13 (sheet 22..29).
+        const sheet = block(32, 8, [[3, 2], [9, 5], [16 + 6, 1], [16 + 13, 7]]);
+        const frames = [{ x: 0, y: 0, w: 16, h: 8 }, { x: 16, y: 0, w: 16, h: 8 }];
+        // Left: max(8 - 3, 8 - 6) = 5. Right: max(9 + 1 - 8, 13 + 1 - 8) = 6.
+        expect(opaqueHalfWidths(sheet, frames, 16)).toEqual({ left: 5, right: 6 });
+    });
+
+    it('skips empty frames, reads a rect off the sheet\'s edge as far as it goes, and is null with nothing drawn', () => {
+        const sheet = block(16, 8, [[15, 0]]);
+        expect(opaqueHalfWidths(sheet, [{ x: 0, y: 0, w: 16, h: 8 }, { x: 16, y: 0, w: 16, h: 8 }], 16)).toEqual({ left: 0, right: 8 });
+        expect(opaqueHalfWidths(block(16, 8, []), [{ x: 0, y: 0, w: 16, h: 8 }], 16)).toBeNull();
     });
 });
 

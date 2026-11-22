@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
 import { terrainObstacles } from '../../../../testing/home-zone-maps';
-import { STATION_RADIUS, houseFootBoxes, mapReach } from '../../../../testing/station-reach';
+import { STATION_RADIUS, campSolidBoxes, mapReach } from '../../../../testing/station-reach';
 import type { PromptTarget } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
@@ -18,7 +18,7 @@ import type { TerrainId } from '../terrain-registry';
  * The authored ground pickups (ticket #3303, step 6), held to the rules the
  * config's header lists, on each terrain's shipped collision: flooded from
  * the arrival spawn with every structure's foot box on the door
- * (`houseFootBoxes`), for the default walker and the roster's largest and
+ * (`campSolidBoxes`, each at the size it stands at on that camp), for the default walker and the roster's largest and
  * smallest.
  */
 
@@ -92,7 +92,7 @@ describe('CAMP_PICKUPS', () => {
         const all = targets(id, terrain.water, nodes);
         const bodies = [undefined, ...rosterBodies(FRAMES as SpriteFrameSizes).map(body => body.box)];
         for (const body of bodies) {
-            const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'), body, houseFootBoxes(door));
+            const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'), body, campSolidBoxes(id, door));
             for (const node of nodes) {
                 const { octants, closest } = reach.approach(node);
                 expect(
@@ -107,7 +107,7 @@ describe('CAMP_PICKUPS', () => {
             }
         }
         // The default walker can stand ON each node, not just near it.
-        const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'), undefined, houseFootBoxes(door));
+        const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'), undefined, campSolidBoxes(id, door));
         for (const node of nodes) expect(reach.standable(node), `${id}/${node.id} standable`).toBe(true);
     });
 
@@ -118,7 +118,7 @@ describe('CAMP_PICKUPS', () => {
         const under = { x: door.x, y: door.y - 16 };
         expect(mapReach(terrainObstacles('forest'), marker('forest', 'spawn')).standable(under)).toBe(true);
         expect(
-            mapReach(terrainObstacles('forest'), marker('forest', 'spawn'), undefined, houseFootBoxes(door)).standable(under),
+            mapReach(terrainObstacles('forest'), marker('forest', 'spawn'), undefined, campSolidBoxes('forest', door)).standable(under),
         ).toBe(false);
     });
 });

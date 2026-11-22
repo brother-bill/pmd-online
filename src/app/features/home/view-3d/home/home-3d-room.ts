@@ -85,6 +85,8 @@ export interface Home3dYardArt {
      * empty: the facade alone, with no ask.
      */
     readonly houseModels?: readonly string[];
+    /** How far behind the door line each of `houseModels` stands its origin, world units (`Home3dYardHouse.modelSetbacks`). */
+    readonly houseSetbacks?: Readonly<Record<string, number>>;
     /**
      * A friend-plot slot's sign (doc 22 §6.4, `home3dLotSignArt`), standing
      * where `shell.sign` puts it. Absent everywhere but a slot's view.
@@ -112,6 +114,8 @@ export interface Home3dModelSource {
  */
 interface HouseSlot {
     readonly ids: readonly string[];
+    /** Each slot's setback behind the door line (`Home3dRoomYard.houseSetbacks`). */
+    readonly setbacks: Readonly<Record<string, number>>;
     readonly at: Home3dUpright;
     placeholder: THREE.Object3D | null;
     model: THREE.Object3D | null;
@@ -986,8 +990,9 @@ export class Home3dRoom {
             const file: unknown = model.userData[MODEL_FILE];
             if (file !== undefined && slot.model?.userData[MODEL_FILE] === file) return;
             model.name = `home-3d-yard-house:${id}`;
-            // On the facade's door point, as the camp stands it: the library has already scaled it.
-            model.position.set(slot.at.x, 0, slot.at.z);
+            // Its front on the facade's door line, as the camp stands it (`houseModelSetbackWorld`):
+            // the library has already scaled it.
+            model.position.set(slot.at.x, 0, slot.at.z - (slot.setbacks[id] ?? 0));
             model.traverse(node => {
                 node.castShadow = node.receiveShadow = true;
                 const mesh = node as THREE.Mesh;
@@ -1148,7 +1153,7 @@ export class Home3dRoom {
         const house = yard?.house ?? null;
         const models = yard?.houseModels ?? [];
         if (!shell.house || (!house && !models.length)) return;
-        this.houseSlot = { ids: [...models], at: shell.house, placeholder: null, model: null, ask: 0 };
+        this.houseSlot = { ids: [...models], setbacks: yard?.houseSetbacks ?? {}, at: shell.house, placeholder: null, model: null, ask: 0 };
         if (!house) return;
         if (house.kind === 'house') {
             this.house = new Home3dHouseFacade(shell.house, house, this.textures, () => !this.disposed);

@@ -5,7 +5,8 @@ import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/co
 import { DIRECTION_OFFSETS, DIR_ORDER } from '../../../../shared/lib/grid/grid-util';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { home3dActors } from './home-3d-actors';
+import { home3dActorInsideWalls, home3dActors } from './home-3d-actors';
+import { home3dShell } from './home-3d-layout';
 
 export function actorFrame(): Home3dRoomFrame {
     const actor = { species: 'Pikachu', variant: { shiny: true }, x: CELL_PX, y: CELL_PX * 2, dir: 'down' as const, moving: false };
@@ -58,5 +59,38 @@ describe('home3dActors', () => {
             expect(actor.facing).toEqual({ x: DIRECTION_OFFSETS[dir].x, z: DIRECTION_OFFSETS[dir].y });
             expect(actor.anchor.x).toBe(HOME_3D.cellWorld / 4);
         }
+    });
+});
+
+describe('home3dActorInsideWalls (owner playtest 2026-11-21: "always keep them within the walls")', () => {
+    // An 8-wide room: its floor is 4 world units across, its side walls' faces at x = -2 and 2.
+    const room = home3dShell({ id: 'main', w: 8, h: 6 });
+    const yard = home3dShell({ id: 'yard', w: 8, h: 6 });
+    const wallL = room.floor.x - room.floor.w / 2;
+    const wallR = room.floor.x + room.floor.w / 2;
+    const gap = HOME_3D.wallClearance;
+    // The 2D body's half (8 px) from the wall: as near as the room's physics lets the feet go.
+    const edge = 8 * (HOME_3D.cellWorld / CELL_PX);
+    // A Pichu, a medium body and the largest sprite a player can lead, world units either side of the feet.
+    const BODIES = [{ left: 0.3, right: 0.28 }, { left: 0.7, right: 0.6 }, { left: 1.5, right: 1.4 }];
+
+    it('leaves a body that already fits where its feet are', () => {
+        expect(home3dActorInsideWalls(0, BODIES[1], room)).toBe(0);
+        expect(home3dActorInsideWalls(wallL + 1, BODIES[0], room)).toBe(wallL + 1);
+    });
+
+    it('moves a body on the edge column in until all of it is inside the wall, for every size', () => {
+        for (const reach of BODIES) {
+            const left = home3dActorInsideWalls(wallL + edge, reach, room);
+            const right = home3dActorInsideWalls(wallR - edge, reach, room);
+            expect(left - reach.left).toBeCloseTo(Math.max(wallL + gap, wallL + edge - reach.left), 9);
+            expect(left - reach.left).toBeGreaterThanOrEqual(wallL);
+            expect(right + reach.right).toBeLessThanOrEqual(wallR);
+        }
+    });
+
+    it('stands a body wider than the room in its middle, and leaves the yard (no walls) alone', () => {
+        expect(home3dActorInsideWalls(wallL, { left: 3, right: 3 }, room)).toBeCloseTo(room.floor.x, 9);
+        expect(home3dActorInsideWalls(wallL, BODIES[2], yard)).toBe(wallL);
     });
 });
