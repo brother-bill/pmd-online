@@ -8,6 +8,7 @@ import {
     matchItemId,
     resolveItemId,
     sideLabel,
+    sideLines,
     statusLabel,
     withdrawalLabel,
 } from './trade-post-labels';
@@ -89,6 +90,17 @@ describe('Trade Post labels', () => {
         expect(sideLabel(labels, { items: [], pokemonIds: [], poke: 0 })).toBe(
             transStub.instant('story.market.parcels.side.empty'),
         );
+    });
+
+    it('lists a parcel side for the step header: item lines, the Pokémon counted, the Poké', () => {
+        expect(
+            sideLines(labels, { items: [{ itemId: 'oran_berry', qty: 2 }], pokemonIds: ['a', 'b'], poke: 50 }),
+        ).toEqual([
+            { kind: 'item', itemId: 'oran_berry', qty: 2 },
+            { kind: 'count', label: transStub.instant('story.market.parcels.side.pokemon', { count: 2 }) },
+            { kind: 'poke', amount: 50 },
+        ]);
+        expect(sideLines(labels, { items: [], pokemonIds: [], poke: 0 })).toEqual([]);
     });
 
     it('says every status out loud, and an unknown one as the default', () => {
