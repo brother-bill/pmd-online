@@ -70,6 +70,20 @@
     }
 }
 
+/* A narrow upright window with no touch screen (NARROW_PORTRAIT_QUERY in
+   game-aspect.ts, a phone's width or less): a portrait-fill scene's canvas
+   box is the whole window, and PhaserGameComponent sizes the game to it
+   (gameWidthForBox), so the town is not a 16:9 strip across the middle.
+   Before the touch block below, which overrides it on a touch screen (same
+   selectors, later), where the deck keeps its room under the canvas. */
+@media (orientation: portrait) and (max-width: 500px) {
+    :host(.portrait-fill) #game-container {
+        width: 100%;
+        height: 100%;
+        aspect-ratio: auto;
+    }
+}
+
 /* Touch devices, portrait: canvas pinned to the top at full width, the
    virtual control deck (app-touch-controls) fills the space beneath it.
    Same media query as TOUCH_DEVICE_QUERY in touch-device.service.ts.
@@ -95,13 +109,15 @@
     }
 
     /* The portrait fill (game-aspect.ts, PORTRAIT_FILL_SCENES): the café
-       takes the screen the deck does not need. The deck shrinks to its
+       and the town's maps take the screen the deck does not need. The deck shrinks to its
        controls and the canvas box takes the rest; PhaserGameComponent sizes
        the game to that box (gameWidthForBox) and mirrors its aspect into
        --pmd-game-aspect, so everything that docks under the canvas at
        100vw / that aspect follows it down. The deck keeps a band under its
-       shoulder row for the HUD dock, which the café fills with the chat's
-       44px icon (--pmd-touch-dock-reserve, read by app-touch-controls). */
+       shoulder row for the HUD dock, which a fill scene fills with the
+       chat's 44px icon (--pmd-touch-dock-reserve, read by
+       app-touch-controls; the chat rests as its icon there, iconOnly in
+       chat-widget.component.ts). */
     :host(.portrait-fill) {
         --pmd-touch-dock-reserve: 52px;
     }

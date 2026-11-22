@@ -7,6 +7,7 @@ import {
     inject,
     signal,
     untracked,
+    viewChild,
 } from '@angular/core';
 import { LibGameButtonDirective, LibGamePopoverComponent } from '@singularity/ngx-ui';
 import { MARKET } from '../../../../../shared/config/balance.config';
@@ -18,7 +19,7 @@ import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pm
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { PmdTradeSummaryComponent } from '../../../../../shared/components/trade-summary/trade-summary.component';
 import { TradePostStore } from './trade-post-store';
-import type { CounterScroll } from './trade-post-store';
+import type { CounterScroll, PostTab } from './trade-post-store';
 import { withdrawalLabel } from './trade-post-labels';
 import { MarketCounterComponent, MarketCounterState } from './market-counter/market-counter.component';
 import { StallCounterComponent, StallCounterState } from './stall-counter/stall-counter.component';
@@ -26,7 +27,7 @@ import { VaultCounterComponent } from './vault-counter/vault-counter.component';
 import { ImportsCounterComponent, ImportsCounterState } from './imports-counter/imports-counter.component';
 import { ParcelsCounterComponent, ParcelsCounterState } from './parcels-counter/parcels-counter.component';
 
-export type PostTab = 'market' | 'stall' | 'vault' | 'imports' | 'parcels';
+export type { PostTab } from './trade-post-store';
 
 /**
  * The counters in the order a trade goes: see what is for sale, put your
@@ -431,6 +432,7 @@ export class TradePostDialogComponent {
     protected readonly tabs = POST_TABS.map(key => ({ key, label: this.t(TAB_TEXT[key].label) }));
 
     protected readonly tab = signal<PostTab>('market');
+    private readonly strip = viewChild<PmdTabStripComponent<PostTab>>('strip');
     protected readonly notice = this.store.notice;
     protected readonly source = this.store.source;
     protected readonly signedIn = this.store.signedIn;
@@ -459,6 +461,8 @@ export class TradePostDialogComponent {
     private releaseHowClaim: (() => void) | null = null;
 
     constructor() {
+        // A counter's own "go to that counter" button switches as its tab does.
+        this.store.handleCounterSwitch(tab => this.strip()?.select(tab));
         void this.store.loadStallCap();
         // The header's wallet: read once as the Post opens, and again if the
         // session only resolves (or the player signs in) while it is open.

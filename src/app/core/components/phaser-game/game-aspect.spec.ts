@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Scenes } from '../../../shared/enums/scenes';
 import {
@@ -5,6 +7,7 @@ import {
     MAX_GAME_ASPECT,
     MIN_FILL_ASPECT,
     MIN_GAME_ASPECT,
+    NARROW_PORTRAIT_QUERY,
     PORTRAIT_FILL_SCENES,
     gameWidthForBox,
     gameWidthForViewport,
@@ -99,7 +102,8 @@ describe('gameWidthForBox', () => {
         { box: [360, 304], width: 1278, why: 'a 360x640 phone upright' },
         { box: [430, 565], width: 822, why: 'a 430x932 phone upright' },
         { box: [820, 790], width: 1122, why: 'an iPad upright' },
-        { box: [300, 900], width: 608, why: 'a box taller than 9:16 keeps 9:16' },
+        { box: [390, 844], width: 500, why: 'a 390x844 window upright, no deck: the whole window' },
+        { box: [300, 900], width: 486, why: 'a box taller than 9:20 keeps 9:20' },
         { box: [2000, 400], width: 2640, why: 'wider than 22:9 is clamped like any game' },
         { box: [390, 0], width: 1920, why: 'a box not laid out yet: the design canvas' },
         { box: [0, 0], width: 1920, why: 'nothing at all: the design canvas' },
@@ -118,7 +122,23 @@ describe('gameWidthForBox', () => {
         }
     });
 
-    it('is the café alone: every other scene keeps its wide game on an upright phone', () => {
-        expect([...PORTRAIT_FILL_SCENES]).toEqual([Scenes.Restaurant]);
+    it('is the café and the town: every other scene keeps its wide game on an upright phone', () => {
+        expect([...PORTRAIT_FILL_SCENES]).toEqual([
+            Scenes.Restaurant,
+            Scenes.HubWorld,
+            Scenes.DistrictNorth,
+            Scenes.DistrictSouth,
+        ]);
+    });
+
+    it('fills a narrow upright window with the same query the stylesheet sizes the box by', () => {
+        expect(NARROW_PORTRAIT_QUERY).toBe('(orientation: portrait) and (max-width: 500px)');
+        const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+        const scss = readFileSync(join(appRoot, 'src/app/shell/phaser-game/phaser-game.component.scss'), 'utf8');
+        expect(scss).toContain(`@media ${NARROW_PORTRAIT_QUERY} {`);
+        // Before the touch block, which overrides it where there is a deck.
+        expect(scss.indexOf(`@media ${NARROW_PORTRAIT_QUERY} {`)).toBeLessThan(
+            scss.indexOf('@media (hover: none) and (pointer: coarse) and (orientation: portrait) {'),
+        );
     });
 });

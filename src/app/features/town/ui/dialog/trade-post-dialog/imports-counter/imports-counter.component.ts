@@ -223,7 +223,8 @@ export class ImportsCounterState {
                 </li>
                 }
             </ul>
-            <app-pmd-cursor-rail [list]="goodsGrid" />
+            <!-- The shelf's one pager; none while it fits on one page. -->
+            <app-pmd-cursor-rail [list]="goodsGrid" [hideSingle]="true" />
 
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selected(); as good) {

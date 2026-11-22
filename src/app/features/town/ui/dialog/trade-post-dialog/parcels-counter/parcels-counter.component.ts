@@ -149,7 +149,9 @@ export class ParcelsCounterState {
  * choose the shelf: Inbox, Sent, or Send a parcel. Each shelf is
  * `app-pmd-item-shelf`, the Kecleon counters' layout: an `appPmdIconGrid` +
  * `appPmdItemTileFit` grid of tiles with its rail, and the detail pane beside
- * it (under it on a portrait phone).
+ * it (under it on a portrait phone). The rail is the shelf's one pager, and
+ * there is none while the shelf fits on one page (`hideSingle`), as on the
+ * other four counters.
  *
  * - **Inbox and Sent.** A tile per parcel, named for the other team (its
  *   team name from `FriendsService.friends()`, else "Player n"), its status
@@ -265,7 +267,7 @@ export class ParcelsCounterState {
                 </li>
                 }
             </ul>
-            <app-pmd-cursor-rail [list]="parcelGrid" />
+            <app-pmd-cursor-rail [list]="parcelGrid" [hideSingle]="true" />
 
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selectedView()) {
@@ -359,7 +361,7 @@ export class ParcelsCounterState {
                 </li>
                 }
             </ul>
-            <app-pmd-cursor-rail [list]="goodGrid" />
+            <app-pmd-cursor-rail [list]="goodGrid" [hideSingle]="true" />
 
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selectedPick(); as pick) {
@@ -469,7 +471,7 @@ export class ParcelsCounterState {
                 </li>
                 }
             </ul>
-            <app-pmd-cursor-rail [list]="whoGrid" />
+            <app-pmd-cursor-rail [list]="whoGrid" [hideSingle]="true" />
 
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selectedWho(); as row) {

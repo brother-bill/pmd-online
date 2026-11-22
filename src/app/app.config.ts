@@ -41,6 +41,7 @@ import { provideBulletinBoardDialog } from './features/town/ui/dialog/bulletin-b
 import { provideAudioSettingsDialog } from './features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { provideControlsDialog } from './features/settings/ui/dialog/controls-dialog/controls-dialog.component';
 import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
+import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
@@ -116,6 +117,7 @@ export const appConfig: ApplicationConfig = {
         provideAudioSettingsDialog(),
         provideControlsDialog(),
         provideIssueReportDialog(),
+        providePlantingGuideDialog(),
         // Menus list the live party's members (`PARTY_ROSTER`).
         providePartyRoster(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).

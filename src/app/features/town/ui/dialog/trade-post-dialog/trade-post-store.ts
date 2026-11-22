@@ -31,6 +31,9 @@ export interface VaultRow {
     pick: VaultPick | null;
 }
 
+/** The Post's five counters, one tab each. */
+export type PostTab = 'market' | 'stall' | 'vault' | 'imports' | 'parcels';
+
 /** The vault answer's four fields, which every counter but the Market reads. */
 export interface VaultState {
     items: VaultItem[];
@@ -102,6 +105,23 @@ export class TradePostStore {
      * the header one at a time.
      */
     readonly summary = signal<TradePostSummary | null>(null);
+
+    /** The shell's tab switch, handed over as it builds (`handleCounterSwitch`). */
+    private counterSwitch: ((tab: PostTab) => void) | null = null;
+
+    /** The shell says how a counter opens another one: its own tab strip. */
+    handleCounterSwitch(open: (tab: PostTab) => void): void {
+        this.counterSwitch = open;
+    }
+
+    /**
+     * Go to another counter from inside this one, as choosing its tab does,
+     * with focus re-homed into the new counter (the empty Market's two
+     * buttons, which name the counters to try).
+     */
+    openCounter(tab: PostTab): void {
+        this.counterSwitch?.(tab);
+    }
 
     /**
      * The Post wallet as the header says it: the balance from the last vault
