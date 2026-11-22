@@ -16700,6 +16700,49 @@
                 "room": "Room fit: {{x}} × {{y}} × {{z}}, to a {{w}} × {{d}} footprint and a {{h}} picture height",
                 "noRoom": "No room stands this piece as a model."
             }
+        },
+        "minimize": "Minimize",
+        "minimizeLabel": "Minimize Dev tools to a tab",
+        "restore": "Dev tools",
+        "restoreLabel": "Open Dev tools again",
+        "width": {
+            "label": "Panel width",
+            "narrow": "Narrow",
+            "wide": "Wide",
+            "wider": "Wider"
+        },
+        "mapPreview": {
+            "label": "Map preview",
+            "unsaved": "Preview · nothing here is saved",
+            "position": "{{group}} {{index}} of {{count}}",
+            "previous": "Previous",
+            "next": "Next",
+            "previousLabel": "Previous map: {{name}}",
+            "nextLabel": "Next map: {{name}}",
+            "category": "Category: {{group}}",
+            "categories": "Map categories",
+            "browse": "Maps",
+            "return": "Return to where you were"
+        },
+        "mapBrowser": {
+            "title": "Map browser",
+            "hint": "Preview a map: nothing is saved, no story plays, no fight starts.",
+            "hintReturn": "Return puts you back where you started.",
+            "stepHint": "While previewing, Previous and Next on the banner (or [ and ]) step through the same kind of map.",
+            "search": "Search",
+            "kinds": "Map kinds",
+            "all": "All",
+            "groupCount": "{{label}} ({{count}})",
+            "empty": "No map matches.",
+            "return": "Return to where you were",
+            "current": "(on screen)",
+            "refusal": {
+                "gate": "The map browser needs ?dev (or ?debug) and an admin account.",
+                "no-target": "This map cannot be previewed safely (see its note).",
+                "no-scene": "No scene is up yet.",
+                "origin": "Start a preview from the square, a district, your plot or your house, not mid-run or mid-scene.",
+                "busy": "A preview is still loading."
+            }
         }
     }
 }

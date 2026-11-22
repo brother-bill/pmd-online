@@ -218,6 +218,28 @@ describe('DebugToolsService in a production build', () => {
         expect(tools.hubOpen()).toBe(false);
     });
 
+    it('folds the hub to its tab and opens it again; close and a shut gate take the tab too', async () => {
+        const { auth, tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, access: true });
+        tools.minimizeHub();
+        expect(tools.hubMinimized()).toBe(false);
+        tools.openHub();
+        tools.minimizeHub();
+        expect(tools.hubOpen()).toBe(false);
+        expect(tools.hubMinimized()).toBe(true);
+        // F3 from the tab opens the hub, not shuts it.
+        expect(tools.toggleHub()).toBe(true);
+        expect(tools.hubOpen()).toBe(true);
+        expect(tools.hubMinimized()).toBe(false);
+        tools.minimizeHub();
+        tools.closeHub();
+        expect(tools.hubMinimized()).toBe(false);
+        tools.openHub();
+        tools.minimizeHub();
+        auth.signOut();
+        TestBed.tick();
+        expect(tools.hubMinimized()).toBe(false);
+    });
+
     /**
      * Owner report 2026-11-20 (production 2026.11.20+4c329df): signed in as
      * an admin, in the hub world, `?dev` opened nothing. The flag the page

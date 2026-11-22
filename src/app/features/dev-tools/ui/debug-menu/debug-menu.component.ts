@@ -119,6 +119,46 @@ const MAX_TEAM_LEVEL = 100;
 /** Watering cans the garden kit hands over — enough not to think about it. */
 const GARDEN_KIT_CANS = 3;
 
+/**
+ * The hub's widths, in its own `em` (13.5px at 1080p, so 26em is 351px,
+ * 38em 513px and 54em 729px), capped at the viewport less its margins. It
+ * was one width, 19em (256px), until the owner's playtest of 2026-11-21:
+ * "dev tools is so tiny width wise, its annoying using the UI".
+ */
+export const DEV_HUB_WIDTHS = { narrow: 26, wide: 38, wider: 54 } as const;
+export type DevHubWidth = keyof typeof DEV_HUB_WIDTHS;
+export const DEV_HUB_DEFAULT_WIDTH: DevHubWidth = 'wide';
+/** Where the chosen width is kept: this browser only, like the switches. */
+export const DEV_HUB_WIDTH_KEY = 'pmd.devTools.hubWidth.v1';
+
+const WIDTH_ROWS: readonly { readonly id: DevHubWidth; readonly labelKey: string }[] = [
+    { id: 'narrow', labelKey: 'devTools.width.narrow' },
+    { id: 'wide', labelKey: 'devTools.width.wide' },
+    { id: 'wider', labelKey: 'devTools.width.wider' },
+];
+
+function isHubWidth(value: unknown): value is DevHubWidth {
+    return value === 'narrow' || value === 'wide' || value === 'wider';
+}
+
+/** The stored width; the default when storage is missing, refuses or holds anything else. */
+export function readHubWidth(): DevHubWidth {
+    try {
+        const stored = globalThis.localStorage?.getItem(DEV_HUB_WIDTH_KEY);
+        return isHubWidth(stored) ? stored : DEV_HUB_DEFAULT_WIDTH;
+    } catch {
+        return DEV_HUB_DEFAULT_WIDTH;
+    }
+}
+
+function writeHubWidth(width: DevHubWidth): void {
+    try {
+        globalThis.localStorage?.setItem(DEV_HUB_WIDTH_KEY, width);
+    } catch {
+        /* Storage blocked: the choice lasts for this page only. */
+    }
+}
+
 /** One switch as the hub lists it: its name, what it does and its hotkey, as keys. */
 interface HubToggle {
     readonly id: DevToolToggle;
@@ -207,6 +247,7 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
     host: {
         '(document:keydown.F3)': 'onToggle($event)',
         '(keydown)': 'keepKeys($event)',
+        '[style.--dev-hub-cols]': 'widthCols()',
     },
     template: `
         <ng-template #toggleRows let-rows>
@@ -238,9 +279,36 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                 <div class="debug-title">
                     <h2 id="dev-tools-title" tabindex="-1" data-lib-focus-target>{{ t('devTools.title') }}</h2>
                     <span class="hint-inline">{{ inputDevice.choose(t('devTools.closeKeys'), t('devTools.closePad')) }}</span>
-                    <button type="button" libGameBtn variant="secondary" class="close" (click)="close()">
-                        {{ t('devTools.close') }}
-                    </button>
+                    <span class="title-actions">
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="chrome"
+                            data-testid="dev-tools-minimize"
+                            [attr.aria-label]="t('devTools.minimizeLabel')"
+                            (click)="minimize()">
+                            {{ t('devTools.minimize') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" class="chrome close" data-testid="dev-tools-close" (click)="close()">
+                            {{ t('devTools.close') }}
+                        </button>
+                    </span>
+                </div>
+                <div class="width-row" role="group" aria-labelledby="dev-width-label">
+                    <span class="width-label" id="dev-width-label">{{ t('devTools.width.label') }}</span>
+                    @for (row of widthRows; track row.id) {
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="chrome"
+                            [attr.data-testid]="'dev-tools-width-' + row.id"
+                            [attr.aria-pressed]="width() === row.id"
+                            (click)="setWidth(row.id)">
+                            {{ t(row.labelKey) }}
+                        </button>
+                    }
                 </div>
 
                 @if (assetOverride(); as base) {
@@ -602,6 +670,20 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                 }
             }
         }
+        <!-- The hub folded to its tab: the game has the keys and the pad
+             back, and the tab (or F3) opens the hub as it was. -->
+        @if (tools.hubMinimized()) {
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="hub-tab"
+                data-testid="dev-tools-tab"
+                [attr.aria-label]="t('devTools.restoreLabel')"
+                (click)="restore()">
+                {{ t('devTools.restore') }}
+            </button>
+        }
         <!-- OUTSIDE the hub block on purpose. The gallery gates the square's
              own input while it is up (the walker must not run off while the
              owner types in the filter box), so it has to be closed by its own
@@ -617,16 +699,20 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
             /* A canvas sibling (phaser-game.component.html): nothing scales
                it, so ONE font size is magnified off --ui-magnification and
                every other length is em off it (ui-scale.config.ts). 13.5px
-               at 1080p. The panel's width is a length the side panels
-               (asset map, zone browser, gallery) read, so they sit to its
-               right at any magnification. */
+               at 1080p. The panel's width is the chosen preset's count of
+               that em (--dev-hub-cols, DEV_HUB_WIDTHS), never wider than
+               the viewport less its margins, so a phone gets the whole
+               width. It is a length the side panels (asset map, zone
+               browser, gallery) read, so they sit to its right at any
+               magnification. */
             :host {
                 position: fixed;
                 top: 0;
                 left: 0;
                 z-index: var(--pmd-z-dev-tools, 950);
+                --dev-hub-font: max(12px, calc(4.5px * var(--ui-magnification, 3)));
                 font-size: max(12px, calc(4.5px * var(--ui-magnification, 3)));
-                --dev-hub-width: calc(19 * max(12px, calc(4.5px * var(--ui-magnification, 3))));
+                --dev-hub-width: min(calc(var(--dev-hub-cols, 38) * var(--dev-hub-font)), calc(100vw - 24px));
                 --dev-hub-right: calc(24px + var(--dev-hub-width));
             }
 
@@ -687,9 +773,59 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                 color: #ffd76a;
             }
 
-            .debug-panel .debug-title .close {
+            /* Minimize, Close and the width presets: their own size, not
+               the full-width rows every other entry is. */
+            .debug-panel .chrome {
                 width: auto;
+                flex: 0 0 auto;
+            }
+
+            .title-actions {
+                display: flex;
+                gap: 6px;
                 margin-left: auto;
+            }
+
+            .width-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 4px 6px;
+                margin-bottom: 2px;
+            }
+
+            .width-label {
+                color: #aab4c8;
+                font-size: 0.9em;
+            }
+
+            /* The folded hub: a tab on the left edge, halfway down, clear of
+               the top-left corner the story slot's banner holds. On a phone
+               held upright the middle of the screen is the touch deck, so
+               there it sits at the top right of the canvas strip instead. */
+            .hub-tab {
+                position: fixed;
+                left: 0;
+                top: 50%;
+                transform: translateY(-50%);
+                font-family: monospace;
+                font-size: 1em;
+                line-height: 1.2;
+                min-height: 24px;
+                min-width: 24px;
+                padding: 0.5em 0.75em;
+                border-radius: 0 6px 6px 0;
+                pointer-events: auto;
+            }
+
+            @media (orientation: portrait) and (pointer: coarse) {
+                .hub-tab {
+                    top: max(8px, env(safe-area-inset-top));
+                    right: max(8px, env(safe-area-inset-right));
+                    left: auto;
+                    transform: none;
+                    border-radius: 6px;
+                }
             }
 
             .hint-inline {
@@ -813,6 +949,11 @@ export class DebugMenuComponent {
     /** Top of the rank ladder — named on the button so the two never drift. */
     protected readonly topRank = RANK_TIERS[RANK_TIERS.length - 1];
 
+    protected readonly widthRows = WIDTH_ROWS;
+    /** The panel's width preset, remembered in this browser. */
+    protected readonly width = signal<DevHubWidth>(readHubWidth());
+    protected readonly widthCols = computed(() => DEV_HUB_WIDTHS[this.width()]);
+
     protected readonly dungeonToggles = DUNGEON_TOGGLES;
     protected readonly mapsToggles = MAPS_TOGGLES;
     protected readonly networkToggles = NETWORK_TOGGLES;
@@ -915,6 +1056,21 @@ export class DebugMenuComponent {
 
     protected close(): void {
         this.tools.closeHub();
+    }
+
+    /** Fold to the tab: the hub hands the keys and the pad back, and focus goes where it was. */
+    protected minimize(): void {
+        this.tools.minimizeHub();
+    }
+
+    /** The tab: the hub as it was. */
+    protected restore(): void {
+        this.tools.openHub();
+    }
+
+    protected setWidth(width: DevHubWidth): void {
+        this.width.set(width);
+        writeHubWidth(width);
     }
 
     /** A switch's checkbox. */
