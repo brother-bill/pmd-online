@@ -42,6 +42,7 @@ import {
     scrollWareRecipe,
     swatchShelf,
     wardrobeWareAccessory,
+    wareKindKey,
     waresCategory,
     waresStockShelves,
     workshopShelf,
@@ -84,6 +85,7 @@ import { CrashReportService } from '../../../../../core/services/crash-report/cr
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { ShopRefreshService } from '../../../services/shop-refresh.service';
 import { WaresStockService } from '../../../services/wares-stock.service';
+import type { WaresStock } from '../../../services/wares-stock.service';
 import {
     recordShopSale,
     shopSalesRecordOf,
@@ -94,7 +96,12 @@ import { DailyCycleService } from '../../../../../core/services/daily-cycle/dail
 import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../../dungeon/lib/turn-system/iq-skills';
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
+import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
+import { EmotePreviewComponent } from '../../../../multiplayer/ui/emote-preview/emote-preview.component';
+import type { EmotePreviewSpeaker } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
@@ -241,9 +248,15 @@ export interface KecleonShopDialogData {
 /**
  * A tab on some counter: the two every counter has, plus the Wares shelves.
  * `'buy'` means "everything for sale here" and only the non-Wares counters
- * use it — the Wares counter's buy side is its ten shelves.
+ * use it — the Wares counter's buy side is its ten shelves. `'closed'` is
+ * the one tab that stands for all of those shelves while Sudowoodo's stall
+ * is closed (no stock from api-time): its panel says so, once, and offers
+ * Try again.
  */
-type ShopTab = 'buy' | 'sell' | WaresCategory;
+type ShopTab = 'buy' | 'sell' | 'closed' | WaresCategory;
+
+/** Sudowoodo, by species id: the closed stall's portrait. */
+const WARES_KEEPER_SPECIES = 'sudowoodo';
 
 /**
  * Kecleon Shop (doc 08 §3): seeded daily rotation — same stock for every
@@ -368,10 +381,17 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
  * - There is no Refresh at the Wares: a device cannot re-roll a list the
  *   server holds every purchase to. Reopening shows the same rows, less what
  *   was sold.
- * - No stock, no counter: when `load()` comes back closed (offline, refused,
- *   or an answer this build cannot trust), every tab, Sell included, says
- *   the stall is closed in one line, and nothing is bought or sold. Never a
- *   list this device made up.
+ * - No stock, no shelves: when `load()` comes back closed (offline, refused,
+ *   or an answer this build cannot trust), the shelf tabs give way to ONE
+ *   tab whose panel says the stall is closed, once, beside Sudowoodo's
+ *   portrait, with a Try again that asks api-time afresh
+ *   (`WaresStockService.reload`). Nothing is bought, and never from a list
+ *   this device made up. The footer says nothing about it (operator
+ *   screenshot 2026-11-22: the line was in the body AND the footer, under
+ *   fifteen live tabs and a "Page 1 / 1").
+ * - Sell stays open at a closed stall. Selling reads only the bag and the
+ *   registry's sell prices, and writes only the save: nothing about it
+ *   needs the day's stock list or api-time.
  * - A row of the server's stock is checked (`check()`) before any Poké
  *   moves, and only an 'ok' grants and books it.
  */
@@ -393,6 +413,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
         PmdItemTileComponent,
         PmdItemTileFitDirective,
         PmdItemShelfComponent,
+        EmotePreviewComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
@@ -429,7 +450,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 [class.shelves]="kind === 'wares'"
                 pmdDialogHeader
                 [overflow]="kind === 'wares' && phone() ? 'scroll' : 'wrap'"
-                [tabs]="tabs"
+                [tabs]="tabs()"
                 [selected]="tab()"
                 (selectedChange)="switchTab($event)"
                 [ariaLabel]="title" />
@@ -444,12 +465,35 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                  the switch would keep its roving tabindex on the previous
                  shelf's cell: the highlight would come home and the next Tab
                  into the shelf would not. -->
-            @for (shelf of tabKeys; track shelf) { @if (tab() === shelf) {
+            @for (shelf of tabKeys(); track shelf) { @if (tab() === shelf) {
             <div
                 class="pane"
                 role="tabpanel"
                 [id]="strip.panelId(shelf)"
                 [attr.aria-labelledby]="strip.tabId(shelf)">
+                @if (shelf === 'closed') {
+                <!-- Sudowoodo's stall with no stock to be had: the one
+                     place that says so, and the one way to ask again. No
+                     grid, so no pager under it. The portrait is
+                     decoration (the line names him); with no CDN it is
+                     simply left out. -->
+                <div class="closed-state">
+                    @if (keeperPortrait(); as url) {
+                    <img class="closed-portrait" [src]="url" alt="" />
+                    }
+                    <p class="closed-message" role="status">
+                        {{ t(retrying() ? 'story.shop.wares.closed_state.retrying' : 'story.shop.wares.closed_state.message') }}
+                    </p>
+                    <button
+                        type="button"
+                        libGameBtn
+                        class="closed-retry"
+                        [attr.aria-busy]="retrying() || null"
+                        (click)="retryWares()">
+                        {{ t('story.shop.wares.closed_state.retry') }}
+                    </button>
+                </div>
+                } @else {
                 <!-- The shelf and its Buy panel: the ONE item-shelf layout
                      this counter shares with Kangaskhan Storage
                      (app-pmd-item-shelf). The panel is beside the shelf, or
@@ -460,6 +504,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 <app-pmd-item-shelf
                     [detail]="panelDetail()"
                     [shortcutAction]="shortcutAction()"
+                    [preview]="selectedIsEmote()"
                     (back)="returnToShelf()">
                 <!-- The F / Y shortcut is the hover-detail directive's, with
                      its card turned OFF (hoverDetailPreview): the Buy panel
@@ -500,7 +545,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                 appPmdItemTile
                                 [name]="item.name"
                                 [iconId]="hasIcon(item.key) ? item.key : null"
-                                [glyph]="hasIcon(item.key) || previewFor(item.key) ? null : glyphFor(item.key)"
+                                [glyph]="hasIcon(item.key) || previewFor(item.key) || isEmote(item.key) ? null : glyphFor(item.key)"
                                 [qty]="item.showQty ? item.qty : null"
                                 [detail]="t('story.shop.grid.price', { price: item.price })"
                                 detailTone="price"
@@ -524,6 +569,12 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                         [attr.fill]="run.fill" />
                                     }
                                 </svg>
+                                } @else if (isEmote(item.key)) {
+                                <!-- An emote is drawn as it will look over
+                                     your head (app-emote-preview): never
+                                     its bare glyph, never a species
+                                     portrait standing in for it. -->
+                                <app-emote-preview class="art" [emoteId]="item.key" [speaker]="leader()" />
                                 } }
                             </button>
                         </span>
@@ -556,10 +607,24 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                             [attr.fill]="run.fill" />
                         }
                     </svg>
+                    } @else if (isEmote(row.key)) {
+                    <app-emote-preview class="art" [emoteId]="row.key" [speaker]="leader()" />
                     } @else {
                     {{ glyphFor(row.key) }}
                     }
                     }
+                </ng-container>
+                <!-- An emote's stage: your Pokémon with the emote playing
+                     over its head (or the move itself), the way the square
+                     will show it. -->
+                <ng-container ngProjectAs="[pmdShelfPreview]">
+                    @if (selected(); as row) { @if (isEmote(row.key)) {
+                    <app-emote-preview
+                        class="stage-preview"
+                        mode="stage"
+                        [emoteId]="row.key"
+                        [speaker]="leader()" />
+                    } }
                 </ng-container>
                 <ng-container ngProjectAs="[pmdShelfActions]">
                     @if (selected(); as row) {
@@ -574,6 +639,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     }
                 </ng-container>
                 </app-pmd-item-shelf>
+                }
             </div>
             } }
 
@@ -796,12 +862,51 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 height: 100%;
             }
 
+            /* An emote's stage, projected under the Buy panel's name. */
+            .stage-preview {
+                flex: 1 1 auto;
+            }
+
             /* The Buy panel's button, projected into the shared shelf's
                panel (so styled here, where it is written). */
             .action {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 /* Stated: screen space re-resolves AND re-rounds 'normal' at
                    every used font size. */
+                line-height: 1;
+                padding: var(--ui-space-3) var(--ui-space-5);
+            }
+
+            /* The closed stall: centered in the pane, the portrait over
+               the line over Try again. Screen space (a CDK pane), so real
+               px and stated line-heights. */
+            .closed-state {
+                flex: 1 1 auto;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: var(--ui-space-4, 8px);
+                padding: var(--ui-space-4, 8px);
+                text-align: center;
+            }
+
+            .closed-portrait {
+                width: 64px;
+                height: 64px;
+                image-rendering: pixelated;
+                border-radius: 4px;
+            }
+
+            .closed-message {
+                margin: 0;
+                max-width: 32em;
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+            }
+
+            .closed-retry {
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 line-height: 1;
                 padding: var(--ui-space-3) var(--ui-space-5);
             }
@@ -869,8 +974,18 @@ export class KecleonShopDialogComponent {
     private readonly waresStock = inject(WaresStockService);
     private readonly plantingGuide = inject(PlantingGuideService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly portraits = inject(PortraitLoaderService);
 
     private readonly media = inject(PmdPointerMediaService);
+    private readonly inputDevice = inject(InputDeviceService);
+
+    /**
+     * Who emotes: the team leader, the walker the square draws. The emote
+     * shelf previews and describes every emote on THIS Pokémon, because a
+     * portrait emote shows its own face and an animation its own body.
+     * Null until the save answers (and on a save with no team yet).
+     */
+    protected readonly leader = signal<(EmotePreviewSpeaker & { name: string }) | null>(null);
     /**
      * A phone either way up: the Wares shelves scroll in one row there.
      * Where the Buy panel goes on a phone (under the shelf when it is held
@@ -907,7 +1022,7 @@ export class KecleonShopDialogComponent {
      * says so. Hiding it would make the strip a different shape every day,
      * and a strip whose tabs move is one nobody learns.
      */
-    protected readonly tabs: readonly { key: ShopTab; label: string }[] =
+    private readonly openTabs: readonly { key: ShopTab; label: string }[] =
         this.kind === 'wares'
             ? [...WARES_CATEGORIES, { key: 'sell' as const, label: 'Sell' }]
             : [
@@ -915,9 +1030,27 @@ export class KecleonShopDialogComponent {
                   { key: 'sell' as const, label: 'Sell' },
               ];
 
+    /**
+     * The strip as drawn: `openTabs`, except at a closed Wares stall, where
+     * the shelves have nothing to show and are ONE tab whose panel says so
+     * (and Sell, which needs no stock).
+     */
+    protected readonly tabs = computed<readonly { key: ShopTab; label: string }[]>(() =>
+        this.counter() === 'closed'
+            ? [
+                  { key: 'closed', label: this.t('story.shop.wares.closed_state.tab') },
+                  { key: 'sell', label: 'Sell' },
+              ]
+            : this.openTabs,
+    );
+
     /** Just the keys, for the loop that rebuilds the pane (see the template). */
-    protected readonly tabKeys: readonly ShopTab[] = this.tabs.map(entry => entry.key);
-    protected readonly tab = signal<ShopTab>(this.tabs[0].key);
+    protected readonly tabKeys = computed<readonly ShopTab[]>(() => this.tabs().map(entry => entry.key));
+    protected readonly tab = signal<ShopTab>(this.openTabs[0].key);
+    /** Try again is asking api-time; a second press joins it. */
+    protected readonly retrying = signal(false);
+    /** Sudowoodo's face for the closed stall; null until (or unless) the CDN answers. */
+    protected readonly keeperPortrait = signal<string | null>(null);
     protected readonly money = signal(0);
     protected readonly stock = signal<ShopStockEntry[]>([]);
     protected readonly bag = signal<BagRow[]>([]);
@@ -941,7 +1074,8 @@ export class KecleonShopDialogComponent {
     /**
      * Whether the counter trades. A Kecleon counter always does. The Wares
      * are `'loading'` until api-time's stock answers, then `'open'` with it
-     * or `'closed'` without it, and closed means every tab, Sell included.
+     * or `'closed'` without it. Closed means nothing is bought, and the
+     * shelves are one tab saying so; Sell still works (see the class doc).
      */
     protected readonly counter = signal<'loading' | 'open' | 'closed'>(
         this.kind === 'wares' ? 'loading' : 'open',
@@ -1134,9 +1268,10 @@ export class KecleonShopDialogComponent {
 
     /** The current tab's cells, in the one shape the icon grid renders. */
     protected readonly rows = computed<ShopRow[]>(() => {
-        // A Wares counter that is not open has nothing on any tab, Sell
-        // included: the empty cell says why (`emptyMessage`).
-        if (this.counter() !== 'open') return [];
+        // Nothing is on any tab until the Wares' stock answers. A closed
+        // stall still buys back (Sell needs no stock list); its shelves are
+        // the one 'closed' tab, which draws no grid.
+        if (this.counter() === 'loading') return [];
         if (this.tab() === 'sell') {
             return this.pricedBag().map(row => ({
                 key: row.itemId,
@@ -1151,6 +1286,7 @@ export class KecleonShopDialogComponent {
             }));
         }
         const tab = this.tab();
+        if (this.counter() === 'closed' || tab === 'closed') return [];
         const buyable = this.buyable().filter(
             entry => tab === 'buy' || waresCategory(entry.itemKey) === tab,
         );
@@ -1187,7 +1323,7 @@ export class KecleonShopDialogComponent {
 
     /** The tab's own label, for the two places that name the list out loud. */
     private readonly tabLabel = computed(
-        () => this.tabs.find(t => t.key === this.tab())?.label ?? 'Stock',
+        () => this.tabs().find(t => t.key === this.tab())?.label ?? 'Stock',
     );
 
     protected readonly listLabel = computed(() =>
@@ -1200,7 +1336,6 @@ export class KecleonShopDialogComponent {
 
     protected readonly emptyMessage = computed(() => {
         const tab = this.tab();
-        if (this.counter() === 'closed') return this.t('story.shop.wares.closed');
         if (this.counter() === 'loading') return this.say('story.shop.loading');
         if (tab === 'sell') return this.emptyBagMessage;
         if (!this.stockLoaded()) return this.say('story.shop.loading');
@@ -1290,6 +1425,7 @@ export class KecleonShopDialogComponent {
             title: row.name,
             sub: this.cellDetail(row),
             description: this.describe(row.key),
+            kind: this.t(wareKindKey(row.key)),
         };
     });
 
@@ -1317,6 +1453,12 @@ export class KecleonShopDialogComponent {
         // Haggler IQ (doc 16): the team leader's skill sets the counter's mood
         void this.save.getLeader().then(leader => {
             if (!leader) return;
+            this.leader.set({
+                species: leader.species,
+                shiny: leader.shiny,
+                arrivedAs: leader.arrivedAs ?? null,
+                name: getPMDSpecies(leader.species)?.name ?? leader.species,
+            });
             const eggGroups = getPMDSpecies(leader.species)?.eggGroups ?? [];
             if (hagglerActiveFor(leader.iq, leader.dexNo, eggGroups)) {
                 this.hagglerDiscount.set(HAGGLER_DISCOUNT);
@@ -1371,15 +1513,20 @@ export class KecleonShopDialogComponent {
      * whole counter closed when there is no stock to be had. Never rolled
      * here, and never a list from before when `load()` says closed.
      */
-    private async reloadWares(): Promise<void> {
-        const answer = await this.waresStock.load();
+    private async reloadWares(given?: WaresStock): Promise<void> {
+        const answer = given ?? (await this.waresStock.load());
         if (this.destroyRef.destroyed) return;
         if (answer.state === 'closed') {
             this.serverStock.set(null);
             this.stock.set([]);
             this.counter.set('closed');
-            this.notice.set(this.t('story.shop.wares.closed'));
+            // The shelves are one tab now; Sell, if that is where the player
+            // stands, stays. The closed panel is the ONE place that says it,
+            // so the footer drops any line from before.
+            if (this.tab() !== 'sell') this.switchTab('closed');
+            this.notice.set('');
             this.stockLoaded.set(true);
+            void this.loadKeeperPortrait();
             return;
         }
         const { stock } = answer;
@@ -1399,7 +1546,44 @@ export class KecleonShopDialogComponent {
         this.stock.set(withSalesApplied(furniture, soldThrough(salesRec, stock.dayKey, 'wares', 0)));
         this.serverStock.set(stock);
         this.counter.set('open');
+        // Back from closed: the shelves return, starting at the first.
+        if (this.tab() === 'closed') this.switchTab(this.openTabs[0].key);
         this.stockLoaded.set(true);
+    }
+
+    /**
+     * Try again at a closed stall: ask api-time afresh, past the cached
+     * failure (`WaresStockService.reload`). On an answer the shelves come
+     * back and focus goes to the first shelf's tab, since the button it was
+     * on is gone; on none the panel stays, and says so again.
+     */
+    protected async retryWares(): Promise<void> {
+        if (this.retrying() || this.counter() !== 'closed') return;
+        this.retrying.set(true);
+        try {
+            const answer = await this.waresStock.reload();
+            if (this.destroyRef.destroyed) return;
+            if (answer.state === 'closed') return;
+            await this.reloadWares(answer);
+        } finally {
+            this.retrying.set(false);
+        }
+        if (this.destroyRef.destroyed || this.counter() !== 'open') return;
+        afterNextRender(
+            {
+                read: () => {
+                    this.host.nativeElement.querySelector<HTMLElement>('.tab[aria-selected="true"]')?.focus();
+                },
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /** Best-effort: with no portrait the closed panel is the line and the button. */
+    private async loadKeeperPortrait(): Promise<void> {
+        if (this.keeperPortrait()) return;
+        const url = await loadSpeciesPortraitUrl(this.portraits, WARES_KEEPER_SPECIES);
+        if (!this.destroyRef.destroyed && url) this.keeperPortrait.set(url);
     }
 
     /**
@@ -1566,8 +1750,7 @@ export class KecleonShopDialogComponent {
      * names the one you are standing on now.
      */
     protected describe(key: string): string {
-        const emote = getEmoteDef(key);
-        if (emote) return this.t(`story.emote.kind.${emote.kind}`);
+        if (getEmoteDef(key)) return this.describeEmote(key);
         const piece = wardrobeWareAccessory(key);
         if (piece) {
             return this.t('story.shop.wardrobe.info', { slot: this.t(wardrobeKey(piece.slot)) });
@@ -1582,6 +1765,42 @@ export class KecleonShopDialogComponent {
         }
         if (scrollWareRecipe(key)) return this.t('story.shop.workshop.scroll.info');
         return describeItem(key);
+    }
+
+    protected isEmote(key: string): boolean {
+        return !!getEmoteDef(key);
+    }
+
+    /** The cursor is on an emote: the Buy panel stages it (`[pmdShelfPreview]`). */
+    protected readonly selectedIsEmote = computed(() => {
+        const row = this.selected();
+        return !!row && this.isEmote(row.key);
+    });
+
+    /**
+     * What an emote purchase IS, in words (owner playtest 2026-11-21): what
+     * your Pokémon will show, then that it is kept and where it is used.
+     * Says the same thing the stage preview shows, so a player who cannot
+     * see the preview is told everything it says.
+     */
+    private describeEmote(key: string): string {
+        const def = getEmoteDef(key)!;
+        const leader = this.leader();
+        const who = leader
+            ? this.t('story.shop.emote.who', { species: leader.name })
+            : this.t('story.shop.emote.whoAny');
+        const params = { who, emote: this.t(def.nameKey), glyph: def.glyph };
+        const what =
+            def.kind === 'portrait'
+                ? this.t('story.shop.emote.portrait', params)
+                : def.kind === 'anim'
+                  ? this.t('story.shop.emote.anim', params)
+                  : this.t(def.sheet ? 'story.shop.emote.emojiMark' : 'story.shop.emote.emoji', params);
+        // The wheel opens on V or a held LB (the touch deck's L pill is the
+        // same LB action), whatever the bindings: it is the wheel's own key.
+        const lb = this.inputDevice.padGlyph(LibGamepadButton.LB);
+        const keyName = this.inputDevice.choose('V', lb, lb);
+        return `${what} ${this.t('story.shop.emote.use', { key: keyName })}`;
     }
 
     /** Every way of reaching a cell ends here, so one cursor serves all three. */
@@ -1659,11 +1878,11 @@ export class KecleonShopDialogComponent {
      */
     protected async act(row: ShopRow): Promise<void> {
         if (this.acting) return;
-        // Nothing trades at a closed stall, whichever route the press took.
-        if (this.counter() !== 'open') {
-            if (this.counter() === 'closed') this.notice.set(this.t('story.shop.wares.closed'));
-            return;
-        }
+        // Nothing trades before the stock answers, and nothing is bought at
+        // a closed stall, whichever route the press took. Selling needs no
+        // stock list, so it goes on.
+        if (this.counter() === 'loading') return;
+        if (this.counter() === 'closed' && this.tab() !== 'sell') return;
         this.acting = true;
         const fromPanel = this.panelHoldsFocus();
         try {

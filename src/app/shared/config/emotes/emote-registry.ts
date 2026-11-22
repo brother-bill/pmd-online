@@ -183,6 +183,36 @@ export const EMOTE_PARTICLE_SHEETS: readonly string[] = [
     'Emote_Sweating.None',
 ];
 
+/** One `Emote_*` strip's geometry: one row of `frames` square-ish frames. */
+export interface EmoteParticleFrames {
+    readonly frameW: number;
+    readonly frameH: number;
+    readonly frames: number;
+}
+
+/**
+ * The nine strips' frame geometry, as `particle/manifest.json` lists it
+ * (probed on the CDN 2026-11-22: every one is a single row). Phaser reads
+ * the manifest itself; this copy is for a surface with no Phaser loader,
+ * the Wares counter's emote preview, so a shop dialog never fetches a
+ * 280 KB manifest to draw nine strips. `emote-registry.spec.ts` holds its
+ * keys to `EMOTE_PARTICLE_SHEETS`.
+ */
+export const EMOTE_PARTICLE_FRAMES: Readonly<Record<string, EmoteParticleFrames>> = {
+    'Emote_Angry.None': { frameW: 32, frameH: 32, frames: 9 },
+    'Emote_Exclaim.None': { frameW: 24, frameH: 24, frames: 24 },
+    'Emote_Glowing.None': { frameW: 48, frameH: 48, frames: 11 },
+    'Emote_Happy.None': { frameW: 40, frameH: 40, frames: 2 },
+    'Emote_Notice.Flip': { frameW: 32, frameH: 32, frames: 19 },
+    'Emote_Question.None': { frameW: 24, frameH: 24, frames: 10 },
+    'Emote_Shock.Flip': { frameW: 48, frameH: 48, frames: 20 },
+    'Emote_Sweatdrop.None': { frameW: 24, frameH: 24, frames: 7 },
+    'Emote_Sweating.None': { frameW: 64, frameH: 64, frames: 13 },
+};
+
+/** The particle layer's frame rate (`ParticleLoaderService` plays at 30). */
+export const EMOTE_PARTICLE_FPS = 30;
+
 /**
  * Three price tiers, because an animation is a bigger thing than a glyph
  * and one flat price would say otherwise. Magnitudes live in BALANCE.

@@ -28,6 +28,7 @@ import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-boar
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import type { JirachiWeekState } from '../../../../story/lib/jirachi-week';
+import { CAMPAIGN_ROUTE } from '../../../../story/lib/campaigns/campaign-route';
 
 /**
  * Set Out Exploring, the Dungeon Gate (doc 69 §4; G1 shell, G2 detail, G8
@@ -58,6 +59,7 @@ const CANCEL = 'pmdDialogCancel';
 const GRACE = BALANCE.confirmGraceMs;
 const OPENED = 80_000;
 const TINY_WOODS = DUNGEON_REGISTRY[0];
+const WISH_CAVE = DUNGEON_REGISTRY.find(d => d.id === 'wish-cave')!;
 
 describe('SetOutDialogComponent', () => {
     const buttons = new Subject<{ action: string; type: 'down' | 'up' }>();
@@ -408,22 +410,104 @@ describe('SetOutDialogComponent', () => {
             expect(last.querySelector('time')!.getAttribute('datetime')).toBe('2026-11-09T07:00:00.000Z');
         });
 
-        it('on a phone, a shut Wish Cave still opens its detail page for the week, with Enter off', async () => {
+        it('on a phone, a shut Wish Cave opens its detail page for the week by tap or the pad’s A, with Enter off', async () => {
             for (const day of [4, 5, 6, 7]) unplayed.add(`act2.jirachi-day-${day}`);
             jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', finished: false, asleepOnStone: true, daysAway: 0 };
             const { ref } = await open();
             ref.componentInstance!['layout'].set('narrow');
             tab('set_out.tab.events.name').click();
             await settle();
+            const page = () => pane().querySelector('.gate')!.getAttribute('data-page');
+            // Choosing it does something here, so it is not announced as disabled.
+            expect(rowButtons()[0].getAttribute('aria-disabled')).toBeNull();
             rowButtons()[0].click();
             await settle();
-            expect(pane().querySelector('.gate')!.getAttribute('data-page')).toBe('detail');
+            expect(page()).toBe('detail');
             expect(pane().querySelector('[data-set-out-event="jirachi-week"]')).not.toBeNull();
             expect(enterButton().getAttribute('aria-disabled')).toBe('true');
             // Back steps out to the list again.
             backButton()!.click();
             await settle();
-            expect(pane().querySelector('.gate')!.getAttribute('data-page')).toBe('list');
+            expect(page()).toBe('list');
+
+            // The pad's A (the dialog bridge clicks the focused row), then B back.
+            rowButtons()[0].focus();
+            pad(CONFIRM, 'down');
+            await settle();
+            expect(page()).toBe('detail');
+            expect(document.activeElement?.hasAttribute('data-set-out-detail-heading')).toBe(true);
+            pad(CANCEL, 'down');
+            await settle();
+            expect(page()).toBe('list');
+            expect(document.activeElement).toBe(rowButtons()[0]);
+        });
+
+        it('a shut place an event is on is named on its row and in the detail, with the lock still said', async () => {
+            for (const day of [4, 5, 6, 7]) unplayed.add(`act2.jirachi-day-${day}`);
+            jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', finished: false, asleepOnStone: true, daysAway: 0 };
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            const wish = rowButtons()[0];
+            expect(wish.querySelector('.name')!.textContent).toBe(WISH_CAVE.displayName);
+            const line = wish.querySelector('.line')!.textContent!;
+            expect(line).toContain(enText('set_out.event.jirachi-week.title'));
+            expect(line).toContain(enText('set_out.row.locked'));
+            expect(detailTitle()).toBe(WISH_CAVE.displayName);
+            expect(pane().querySelector('[data-set-out-event="jirachi-week"]')!.textContent).toContain(WISH_CAVE.displayName);
+        });
+
+        it('with no event on it, a shut place stays ??? on its row and in the detail', async () => {
+            await openFree();
+            const shut = rowButtons().find(b => b.getAttribute('aria-disabled') === 'true')!;
+            expect(shut.querySelector('.name')!.textContent).toBe('???');
+            shut.focus();
+            await settle();
+            expect(detailTitle()).toBe('???');
+        });
+
+        it('side by side, a shut place is inert: announced disabled, and a click chooses nothing', async () => {
+            await openFree();
+            const shut = rowButtons().find(b => b.getAttribute('data-kind') === 'dungeon' && b.classList.contains('locked'))!;
+            expect(shut.getAttribute('aria-disabled')).toBe('true');
+            shut.click();
+            await settle();
+            expect(backButton()).toBeNull();
+        });
+
+        it('on a phone, any shut row opens its detail page with the lock reason: a place, and a shut act', async () => {
+            // One released act still shut: neither it nor the beat it opens after is played.
+            const shutAct = CAMPAIGN_ROUTE.find(act => act.released && act.opensAfter)!;
+            unplayed.add(shutAct.completionBeat);
+            unplayed.add(shutAct.opensAfter!);
+            const { ref } = await openFree();
+            ref.componentInstance!['layout'].set('narrow');
+            await settle();
+            const page = () => pane().querySelector('.gate')!.getAttribute('data-page');
+            const shut = rowButtons().find(b => b.getAttribute('data-kind') === 'dungeon' && b.classList.contains('locked'))!;
+            expect(shut.getAttribute('aria-disabled')).toBeNull();
+            shut.click();
+            await settle();
+            expect(page()).toBe('detail');
+            expect(detailTitle()).toBe('???');
+            expect(pane().querySelector('app-set-out-detail')!.textContent).toContain(enText('set_out.detail.kicker.locked'));
+            expect(enterButton().getAttribute('aria-disabled')).toBe('true');
+            backButton()!.click();
+            await settle();
+            expect(page()).toBe('list');
+
+            tab('set_out.tab.story.name').click();
+            await settle();
+            // Fold the open act first: the list's window is a phone's few rows.
+            groupButtons().find(b => b.getAttribute('aria-expanded') === 'true')!.click();
+            await settle();
+            const act = groupButtons().find(b => b.getAttribute('data-kind') === 'act' && b.classList.contains('locked'))!;
+            expect(act.getAttribute('aria-expanded')).toBeNull();
+            act.click();
+            await settle();
+            expect(page()).toBe('detail');
+            expect(pane().querySelector('app-set-out-detail')!.textContent).toContain(enText('set_out.detail.kicker.locked'));
+            expect(enterButton().getAttribute('aria-disabled')).toBe('true');
         });
 
         it('Jirachi’s Week waiting on Sky Tower: no countdown, the reason instead', async () => {

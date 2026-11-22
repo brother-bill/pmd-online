@@ -139,9 +139,16 @@ export const BALANCE = {
          * `phase` names the stretch from this keyframe to the next, as the
          * hub clock shows it (`lightingPhaseAtMinute`): the clock reads these
          * same rows, so its word can never disagree with the sky.
+         *
+         * Dawn's row is the blue hour (owner playtest 2026-11-22: dusk,
+         * night and dawn should each have their own mood): a touch lighter
+         * and cooler than night's indigo, so the small hours pale toward it
+         * and the dawn stretch rises cool into the morning, where dusk falls
+         * warm through violet. It was night's own tint, so dawn read as
+         * night with the lights going out.
          */
         keyframes: [
-            { minute: 300, tint: 0x8588b8, dusk: 1, night: 1, shadowX: 0, shadowY: 0, phase: 'dawn' as const },
+            { minute: 300, tint: 0x8a98c8, dusk: 1, night: 1, shadowX: 0, shadowY: 0, phase: 'dawn' as const },
             { minute: 420, tint: 0xd4e8ff, dusk: 0, night: 0, shadowX: 0, shadowY: 0, phase: 'morning' as const },
             { minute: 600, tint: 0xffffff, dusk: 0, night: 0, shadowX: 0, shadowY: 0, phase: 'day' as const },
             { minute: 960, tint: 0xffdbab, dusk: 0, night: 0, shadowX: 32, shadowY: 12, phase: 'evening' as const },
@@ -4880,6 +4887,40 @@ export const BALANCE = {
          * as the same flame.
          */
         flickerRedrawMs: 100,
+        /**
+         * How much of a light the evening lets through (owner playtest
+         * 2026-11-22: "lights fade in at dusk and out at dawn rather than
+         * popping"): `nightLightPresence` eases from 0 at `fromDusk` to 1 at
+         * `toDusk` of the town's dusk mix, and every light in the map is laid
+         * on at its level times that. A lamp that catches while the sky is
+         * still bright throws a faint pool that deepens as the dark comes on,
+         * and at dawn the pools thin out with the sky before the lamps go
+         * out, instead of an orange disc arriving whole on daylit ground.
+         * What a light shows of ITSELF (a lantern's glow, a lit pane) is
+         * held at `glowFloor` or more of that (`nightGlowPresence`): a flame
+         * is bright in any twilight. Light, not motion: reduced motion
+         * changes none of it.
+         */
+        presence: { fromDusk: 0.3, toDusk: 0.95, glowFloor: 0.45 },
+        /**
+         * The square's station lights (`square-v5-station-lights.ts`, owner
+         * playtest 2026-11-22). `lanternColour` is the contract's lamp colour,
+         * so a hung lantern lights like a street lamp; `lanternStrength` is
+         * `lampStrength`'s. A spill is the warm wash a lit stall or doorway
+         * throws on the ground in front of it: wider and fainter
+         * (`spillStrength`, `spillColour` the windows' warm).
+         */
+        lanternColour: 0xffc070,
+        lanternStrength: 0.92,
+        spillColour: 0xf8b860,
+        spillStrength: 0.62,
+        /**
+         * Ampharos's tail, the plaza's lighthouse (`SquareGuildLight`): on
+         * v5 the light map owns the night and the emissive bloom it had on
+         * the shipped square draws nothing, so the guildmaster stood in the
+         * dark in the middle of the plaza. Paler than the lamps' orange.
+         */
+        guildGlow: { radius: 76, colour: 0xffe6a8, strength: 0.78 },
     },
 
     /**
@@ -5780,6 +5821,22 @@ export const MARKET = {
      * locking the counter for a minute. Rows past it simply wait.
      */
     recoveryPerPass: 5,
+    /** Your stall's How many: PageUp/PageDown (and LT/RT in the pane) step by this. */
+    listQtyBigStep: 10,
+    /**
+     * Your stall's Asking price: PageUp/PageDown (and LT/RT in the pane) step
+     * by this many Poké. Home/End reach the Post's bounds, and the field
+     * takes typed digits for anything else.
+     */
+    listPriceBigStep: 100,
+    /** The Vault counter's How many for an item: PageUp/PageDown (and LT/RT in the pane) step by this. */
+    withdrawQtyBigStep: 10,
+    /**
+     * The Vault counter's How many for the wallet's Poké: PageUp/PageDown
+     * (and LT/RT in the pane) step by this many. Home/End reach one Poké and
+     * the whole withdrawable balance, and the field takes typed digits.
+     */
+    withdrawPokeBigStep: 100,
 } as const;
 
 /**

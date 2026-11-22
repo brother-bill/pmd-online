@@ -1566,7 +1566,6 @@
                 "label": "Buscar",
                 "hint": "Busca el nombre completo de un objeto o especie, no una parte."
             },
-            "reference": "Importaciones Kecleon pide {{price}}P.",
             "guest": {
                 "hint": "Aquí solo se comercia con mercancía registrada: iniciar sesión es lo que permite a Pelipper registrar algo a tu nombre.",
                 "heading": "Este mostrador requiere una cuenta",
@@ -1630,7 +1629,6 @@
                 "fail": "Ese anuncio ya no está: alguien se te adelantó o el mensajero no llegó."
             },
             "list": {
-                "heading": "Poner a la venta desde tu cámara",
                 "pick": "Elegir",
                 "slots": "{{open}} de {{slots}} huecos del puesto en uso.",
                 "price": {
@@ -1658,10 +1656,8 @@
                 "fail": "No se pudo retirar ese anuncio."
             },
             "withdraw": {
-                "action": "Sacar {{good}} de la cámara",
                 "confirm": {
-                    "title": "¿Sacar de la cámara?",
-                    "body": "{{good}} sale de la Oficina para siempre: una vez que es tuyo, no puede volver a entrar."
+                    "title": "¿Sacar de la cámara?"
                 },
                 "ok": {
                     "item": "{{good}} está en tu bolsa.",
@@ -1677,7 +1673,6 @@
             },
             "vault": {
                 "locked": "Comprometido: a la venta o en un paquete",
-                "ready": "Listo para sacar",
                 "frozen": "Pelipper aparta el libro de comercio de tu alcance. «La cuenta está en revisión. Puedes mirar y sacar lo que es tuyo, pero no comerciar hasta que se resuelva»."
             },
             "imports": {
@@ -5407,11 +5402,6 @@
                 "arrangePick": "Elige una ranura",
                 "hintPicker": "Flechas para elegir · Intro para asignar · Esc para volver",
                 "hintPickerPad": "Cruceta para elegir · Ⓐ para asignar · Ⓑ para volver"
-            },
-            "kind": {
-                "anim": "Tu Pokémon lo representa.",
-                "portrait": "Tu retrato aparece como reacción.",
-                "emoji": "Un pequeño símbolo sobre tu cabeza."
             }
         },
         "rhythm": {

@@ -338,7 +338,6 @@ const VARIANTS = [
         'arrange',
         'arrangePick',
     ].map(k => `story.emote.wheel.${k}`),
-    ...['anim', 'portrait', 'emoji'].map(k => `story.emote.kind.${k}`),
     ...['ask', 'wait', 'sit-closer'].map(v => `story.act1.bell.reply.${v}`),
     // The Secret Bazaar's five counters (doc 30 §1.3.2): the dialog is one
     // component for all of them and names its copy `story.bazaar.<kind>.*`,

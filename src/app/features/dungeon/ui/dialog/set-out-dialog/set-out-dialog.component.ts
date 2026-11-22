@@ -379,7 +379,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                                 [attr.data-kicker]="item.kicker?.key ?? null"
                                 [class.locked]="isLocked(row)"
                                 [class.chosen]="armed() === item.id"
-                                [attr.aria-disabled]="row.kind === 'dungeon' && !row.unlocked ? 'true' : null"
+                                [attr.aria-disabled]="isInert(row) ? 'true' : null"
                                 [attr.aria-current]="slot.active ? 'true' : null"
                                 [attr.tabindex]="slot.active ? 0 : -1"
                                 (focus)="list.pointTo(slot.index)"
@@ -393,7 +393,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                                     [glyph]="glyphFor(row)" />
                                 <span class="place-text">
                                     @if (row.kind === 'dungeon') {
-                                    <span class="name">{{ row.unlocked ? nameOf(row.def) : '???' }}</span>
+                                    <span class="name">{{ isNamed(row) ? nameOf(row.def) : '???' }}</span>
                                     <span class="line">{{ dungeonLine(item) }}</span>
                                     } @else {
                                     <span class="name">{{ row.label }}</span>
@@ -1257,6 +1257,29 @@ export class SetOutDialogComponent {
         return false;
     }
 
+    /**
+     * Does choosing this row do nothing? Only a shut place, and only side by
+     * side: on a phone choosing it opens its detail page (`choose`), so it is
+     * not announced as disabled there. Its line still says Locked.
+     */
+    protected isInert(row: SetOutRow): boolean {
+        return row.kind === 'dungeon' && !row.unlocked && this.layout() !== 'narrow';
+    }
+
+    /**
+     * A shut place is "???" until the game has named it, and an event on it
+     * names it: the event's panel and its story both say where it is (Wish
+     * Cave in Jirachi's Week), so the row and the detail's heading say so too.
+     */
+    protected isNamed(row: DungeonRow): boolean {
+        return row.unlocked || this.eventPlaces().has(row.def.id);
+    }
+
+    /** The places an event is on now. */
+    private readonly eventPlaces = computed<ReadonlySet<string>>(
+        () => new Set(this.events().flatMap(event => (event.def.dungeonId ? [event.def.dungeonId] : []))),
+    );
+
     /** Rows that fold a group: a region, a route, an open act. */
     protected isFold(row: SetOutRow): boolean {
         return row.kind === 'region' || row.kind === 'route' || (row.kind === 'act' && !this.isLocked(row));
@@ -1273,7 +1296,11 @@ export class SetOutDialogComponent {
     protected dungeonLine(item: SetOutItem): string {
         const row = item.row;
         if (row.kind !== 'dungeon') return '';
-        if (!row.unlocked) return this.t('set_out.row.locked') + ': ' + row.lockLabel;
+        if (!row.unlocked) {
+            // A shut place an event is on keeps the event's line before the lock.
+            const lock = this.t('set_out.row.locked') + ': ' + row.lockLabel;
+            return item.note ? `${item.note} · ${lock}` : lock;
+        }
         const range = this.levelRange(row.levelMin, row.levelMax, row.bossLv);
         if (item.note) return item.note;
         if (item.required === null) return range;
@@ -1384,6 +1411,7 @@ export class SetOutDialogComponent {
             info: this.info(),
             storyHere: row.kind === 'dungeon' && this.storyDungeons().has(row.def.id),
             sideTripOfAct: item.required === false ? item.act : null,
+            shutName: row.kind === 'dungeon' && !row.unlocked && this.isNamed(row) ? this.nameOf(row.def) : null,
             raidClaimed: this.raidClaimed(),
         });
         // An event's own word goes first on the banner too.
@@ -1615,21 +1643,26 @@ export class SetOutDialogComponent {
             this.expandedOverride.update(state => ({ ...state, [row.groupId]: !row.expanded }));
             return;
         }
+        // On a phone the detail is a page of its own, reached only by
+        // choosing its row, so there every row that is not a fold opens it:
+        // a shut place, a shut act and a region to visit too, each to be
+        // read (the lock reason, an event's panel). Only Enter stays off
+        // while there is nothing to enter. Side by side the detail already
+        // shows whatever the cursor is on, so a shut row does nothing there.
+        const narrow = this.layout() === 'narrow';
         if (row.kind === 'act') {
             if (!this.isLocked(row)) this.expandedOverride.update(state => ({ ...state, [row.id]: !row.expanded }));
+            else if (narrow && this.armed() !== item.id) this.arm(item.id);
             return;
         }
         if (row.kind === 'visit') {
-            if (row.open) {
+            if (narrow && this.armed() !== item.id) this.arm(item.id, row.open ? 'action' : 'heading');
+            else if (row.open) {
                 afterNextRender({ write: () => this.detailPane()?.focusAction() }, { injector: this.injector });
             }
             return;
         }
-        // A shut place is not chosen, with one exception: on a phone the
-        // detail is a page of its own, and a shut place that carries an
-        // event panel (Wish Cave during Jirachi's Week) still opens it, to
-        // be read. Enter stays off there, since there is no place to enter.
-        if (row.kind === 'dungeon' && !row.unlocked && !(this.layout() === 'narrow' && this.eventPanel())) return;
+        if (row.kind === 'dungeon' && !row.unlocked && !narrow) return;
         // A second press on the chosen row enters: the pad's and the
         // keyboard's two presses, with focus never leaving the row.
         // (`guardConfirm` keeps the press that chose from also entering.)
@@ -1680,9 +1713,10 @@ export class SetOutDialogComponent {
     /**
      * Step one of two: the place is chosen; nothing is entered yet, and
      * focus stays where it is (owner 2026-11-03). On a phone the list gives
-     * way to the detail page, so focus follows to its heading there.
+     * way to the detail page, so focus follows to its heading there (to a
+     * region's Visit, when the row is one to visit).
      */
-    private arm(id: string): void {
+    private arm(id: string, focus: 'heading' | 'action' = 'heading'): void {
         this.armed.set(id);
         this.storyNotice.set('');
         this.dialogRef.disableClose = true;
@@ -1696,7 +1730,9 @@ export class SetOutDialogComponent {
         afterNextRender(
             {
                 write: () => {
-                    if (this.armed() === id) this.detailPane()?.focusHeading();
+                    if (this.armed() !== id) return;
+                    const pane = this.detailPane();
+                    if (focus !== 'action' || !pane?.focusAction()) pane?.focusHeading();
                 },
             },
             { injector: this.injector },

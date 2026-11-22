@@ -3366,7 +3366,6 @@
                 "label": "Search",
                 "hint": "Press Enter to search. It matches a whole item or species name, not part of one."
             },
-            "reference": "Kecleon Imports asks {{price}}P.",
             "guest": {
                 "hint": "Only registered goods trade here. Signing in is what lets Pelipper register anything to you.",
                 "heading": "This counter needs an account",
@@ -3410,10 +3409,10 @@
             },
             "empty": {
                 "market": "Nothing is listed right now. Check Kecleon Imports, or list something from Your stall.",
-                "stall": "Your stall is empty.",
+                "stall": "Your stall is empty. Choose List something new to put a good from your Vault on the Market.",
                 "vault": "Your vault is empty. Nothing here to trade.",
                 "parcels": "No parcels waiting.",
-                "listable": "Nothing in your vault can be listed yet. Only goods held at the Post trade here, not your bag. Goods land in the vault when you buy from Kecleon Imports or the Market, accept a parcel, or earn Post credit from board missions, rescues and raids.",
+                "listable": "Nothing in your Vault can be listed yet: only goods held at the Post trade here, not your bag. To get some, buy from Kecleon Imports or the Market, accept a parcel, or earn Post credit from board missions, rescues and raids.",
                 "filtered": "Nothing listed matches that right now. Show Everything, or clear the search."
             },
             "page": {
@@ -3434,38 +3433,51 @@
                 "button": "Buy for {{price}} Poké"
             },
             "list": {
-                "heading": "List from your vault",
                 "pick": "Choose",
                 "slots": "{{open}} of {{slots}} stall slots in use.",
                 "price": {
-                    "label": "Asking price",
-                    "hint": "A sensible ask is between {{min}}P and {{max}}P."
+                    "label": "Asking price each",
+                    "hint": "The Post accepts {{min}}P to {{max}}P each.",
+                    "less": "Lower the price",
+                    "more": "Raise the price",
+                    "valuetext": "{{value}} Poké each, from {{min}} to {{max}}",
+                    "kecleon": "Use Kecleon's price ({{price}} P)",
+                    "correct": {
+                        "invalid": "Not a whole number. The price stays {{value}}P.",
+                        "below": "The lowest ask the Post accepts is {{min}}P. Set to {{value}}P.",
+                        "above": "The highest ask the Post accepts is {{max}}P. Set to {{value}}P."
+                    }
                 },
                 "confirm": {
                     "title": "List at the Post?",
-                    "body": "Put {{good}} on the market for {{price}}P? Pelipper takes a {{fee}}P listing fee up front, sale or no sale."
+                    "body": "List {{good}} for anyone at the Market, at {{price}}P each ({{total}}P in all)? Pelipper takes a {{fee}}P listing fee from your Post wallet now, sale or no sale. If it sells you receive {{net}}P, after a {{tax}}P sale tax. The listing expires on {{expires}}; if it has not sold by then, it goes back to your Vault."
                 },
                 "ok": "{{good}} is on the market for {{price}}P.",
                 "fail": "Pelipper stamps the form REJECTED. Nothing was listed.",
                 "qty": {
-                    "label": "How many"
+                    "label": "How many",
+                    "less": "One fewer",
+                    "more": "One more",
+                    "valuetext": "{{count}} of {{max}}"
                 },
-                "listings": "Your listings"
+                "listings": "Your listings",
+                "fee": "Listing fee: {{fee}}P now, from your Post wallet. It is not refunded.",
+                "proceeds": "If it sells: {{total}}P, less a {{tax}}P sale tax. You receive {{net}}P.",
+                "feeShort": "Your Post wallet holds {{wallet}} Poké, less than the {{fee}}P fee.",
+                "button": "List for {{total}}P"
             },
             "cancel": {
                 "action": "Take down the listing for {{good}}",
                 "confirm": {
                     "title": "Take it down?",
-                    "body": "Pull {{good}} back off the market and into your vault?"
+                    "body": "Take down the listing for {{good}}? {{good}} goes back to your Vault. The {{fee}}P listing fee is not refunded."
                 },
-                "ok": "Listing taken down.",
+                "ok": "{{good}} is back in your Vault.",
                 "fail": "That listing could not be taken down."
             },
             "withdraw": {
-                "action": "Withdraw {{good}} from the vault",
                 "confirm": {
-                    "title": "Withdraw from the vault?",
-                    "body": "{{good}} comes out of the Post for good. Once it is yours, it cannot go back in."
+                    "title": "Withdraw from the vault?"
                 },
                 "ok": {
                     "item": "{{good}} is in your bag.",
@@ -3481,8 +3493,61 @@
             },
             "vault": {
                 "locked": "Committed: listed or parceled",
-                "ready": "Ready to withdraw",
-                "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours. No trading until it is settled.\""
+                "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours. No trading until it is settled.\"",
+                "empty": "Your vault is empty. Goods reach it when you buy from Kecleon Imports or the Market, accept a parcel, or take down a listing (one that expires comes back too). Board missions, rescues and raids pay Post credit into the wallet. Your bag never goes in.",
+                "wallet": {
+                    "tile": "{{amount}} P",
+                    "detail": "Post wallet",
+                    "cell": "{{amount}} Poké in your Post wallet"
+                },
+                "detail": {
+                    "wallet": "Held in your Post wallet.",
+                    "item": "{{count}} in your vault.",
+                    "pokemon": "Held in your vault.",
+                    "cap": "Up to {{max}} in one withdrawal."
+                },
+                "about": {
+                    "poke": "Poké held at the Post: what your sales paid in and what a Market buy spends. It is not carried and not banked until you withdraw it.",
+                    "pokemon": "A Pokémon held at the Post, from the Guild Register."
+                },
+                "lands": {
+                    "item": "It goes into your bag. What does not fit, Kangaskhan stores for you.",
+                    "pokemon": "It joins your team and waits in storage.",
+                    "poke": "It goes into your bank account."
+                },
+                "withdraw": {
+                    "aria": "Withdraw {{good}}",
+                    "item": {
+                        "one": "Withdraw one",
+                        "oneAria": "Withdraw one {{name}}",
+                        "some": "Withdraw ×{{count}}",
+                        "someAria": "Withdraw {{count}} {{name}}",
+                        "all": "Withdraw all ×{{count}}",
+                        "allAria": "Withdraw all {{count}} {{name}}"
+                    },
+                    "poke": {
+                        "one": "Withdraw 1 P",
+                        "oneAria": "Withdraw 1 Poké",
+                        "some": "Withdraw {{count}} P",
+                        "someAria": "Withdraw {{count}} Poké",
+                        "all": "Withdraw all {{count}} P",
+                        "allAria": "Withdraw all {{count}} Poké"
+                    }
+                },
+                "poke": {
+                    "label": "How many Poké",
+                    "less": "One Poké fewer",
+                    "more": "One Poké more",
+                    "valuetext": "{{value}} Poké of {{max}}",
+                    "correct": {
+                        "invalid": "Not a whole number. It stays {{value}} Poké.",
+                        "below": "The least you can withdraw is {{min}} Poké. Set to {{value}}.",
+                        "above": "The most you can withdraw at once is {{max}} Poké. Set to {{value}}."
+                    }
+                },
+                "confirm": {
+                    "body": "{{good}} comes out of your Post vault. {{lands}} Once withdrawn, it cannot go back in."
+                }
             },
             "imports": {
                 "price": "They ask {{price}}P",
@@ -3603,7 +3668,18 @@
                 "give": "{{total}} P from your Post wallet",
                 "review": "Review",
                 "bought": "Bought. It is in your Vault",
-                "refused": "Not bought"
+                "refused": "Not bought",
+                "listFee": "{{fee}} P listing fee from your Post wallet",
+                "whenSold": "{{net}} P when it sells",
+                "anyone": "Anyone at the Market",
+                "notListed": "Not listed",
+                "fromVault": "From your Post vault",
+                "intoBag": "Into your bag, or Kangaskhan storage",
+                "intoStorage": "Into your team’s storage",
+                "intoBank": "Into your bank account",
+                "pelipper": "Pelipper",
+                "withdrawn": "Withdrawn",
+                "notWithdrawn": "Not withdrawn"
             },
             "detail": {
                 "label": "About {{good}}",
@@ -3619,6 +3695,36 @@
             },
             "grid": {
                 "label": "Open listings"
+            },
+            "stall": {
+                "toolbar": {
+                    "label": "Show in your stall"
+                },
+                "mode": {
+                    "new": "List something new"
+                },
+                "slots": {
+                    "label": "Stall slots"
+                },
+                "full": "Your stall is full. Take down a listing, or wait for one to sell or expire, to free a slot.",
+                "grid": {
+                    "picks": "Goods in your Vault you can list"
+                },
+                "tile": {
+                    "open": "{{status}} · ends {{expires}}",
+                    "ended": "{{status}} {{expires}}"
+                },
+                "cell": "{{good}}, {{price}} Poké. {{state}}",
+                "detail": {
+                    "sub": "{{status}}. Asking {{price}} Poké in all. Listed {{listed}}, expires {{expires}}.",
+                    "pokemon": "A Pokémon from your Vault, on the Market for any team to buy."
+                },
+                "pick": {
+                    "sub": "The Post accepts {{min}}P to {{max}}P each.",
+                    "pokemon": "A Pokémon from your Vault. Listed, it stays at the Post until it sells, expires or you take it down.",
+                    "tile": "Kecleon {{price}} P",
+                    "cell": "{{good}}. The Post accepts {{min}} to {{max}} Poké each."
+                }
             }
         },
         "dojo": {
@@ -7257,6 +7363,12 @@
             },
             "wares": {
                 "closed": "Sudowoodo’s stall is closed: the stock list can’t be reached. Try again later.",
+                "closed_state": {
+                    "tab": "Shelves",
+                    "message": "Sudowoodo’s stall is closed: the stock list can’t be reached right now. Selling still works.",
+                    "retry": "Try again",
+                    "retrying": "Sudowoodo is asking after the stock list…"
+                },
                 "changed": "Sudowoodo: “Today’s stock just changed! Have another look before you buy.”",
                 "refused": "Sudowoodo: “I can’t sell you that one ({{code}}). Have another look at the shelf.”",
                 "weekday": {
@@ -7293,6 +7405,42 @@
             "keeper": {
                 "kecleon": "Kecleon",
                 "sudowoodo": "Sudowoodo"
+            },
+            "kind": {
+                "emote": "Emote",
+                "cosmetic": "Cosmetic",
+                "wallpaper": "Wallpaper",
+                "flooring": "Flooring",
+                "land": "Land",
+                "camp": "Friend Areas",
+                "recipe": "Recipe",
+                "station": "Crafting station",
+                "gardenTool": "Garden tool",
+                "flower": "Flower",
+                "furniture": "Furniture",
+                "tool": "Tool",
+                "material": "Material",
+                "food": "Food",
+                "berry": "Berry",
+                "seed": "Seed",
+                "orb": "Orb",
+                "drink": "Drink",
+                "held": "Held item",
+                "megaStone": "Mega Stone",
+                "tm": "TM",
+                "throwable": "Throwing item",
+                "key": "Key item",
+                "box": "Box",
+                "item": "Item"
+            },
+            "emote": {
+                "who": "your {{species}}",
+                "whoAny": "your Pokémon",
+                "portrait": "An emote: {{who}}’s own portrait pops up in a speech bubble over its head, making a {{emote}}. It is the face of whoever leads your team.",
+                "anim": "An emote: {{who}} performs “{{emote}}” right where it stands. Nothing pops up over its head: the move itself is the emote. A Pokémon without that exact move does the nearest one it has, as the preview shows.",
+                "emoji": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head.",
+                "emojiMark": "An emote: a speech bubble with {{glyph}} in it pops up over {{who}}’s head, with the animated “{{emote}}” mark beside it.",
+                "use": "Yours for good once bought: it goes on a free slot of your emote wheel. Open the wheel with {{key}} and pick it to use it, in town, in Zosma or in a dungeon."
             }
         },
         "dungeon": {
@@ -7727,11 +7875,6 @@
                 "arrangePick": "Pick a slot",
                 "hintPicker": "Arrows to choose · Enter to set · Esc to go back",
                 "hintPickerPad": "D-pad to choose · Ⓐ to set · Ⓑ to go back"
-            },
-            "kind": {
-                "anim": "Your Pokémon acts it out.",
-                "portrait": "Your portrait pops up as a reaction.",
-                "emoji": "A little symbol pops over your head."
             }
         },
         "rhythm": {

@@ -24,14 +24,23 @@ import EN from '../../public/i18n/en.json';
  *     while the tab count went from three to fourteen) — and a row bought
  *     there is a real purchase;
  *  2. it draws no Refresh: the stock is api-time's one list (#4598);
- *  3. with no stock to be had (a 503), the counter is closed on every tab,
- *     Sell included, and says so in one line;
+ *  3. with no stock to be had (a 503), the shelves are ONE closed tab
+ *     whose panel says so once (Sudowoodo's portrait, the line, Try again,
+ *     no pager and no footer line), Sell still buys back, and Try again
+ *     once api-time answers brings every shelf back;
  *  4. under the title, the server's weekday set ("Monday Items") and when
  *     the stock changes, and on a seasonal day the season's line, none of
  *     them at a closed counter. Which key each weekday and season reads,
  *     and the formatting of both dates, are the unit specs'
  *     (`wares-day.spec.ts`, and the dialog's "the day's heading" block);
- *     this proves they reach a real pane from a real answer.
+ *     this proves they reach a real pane from a real answer;
+ *  5. the Emotes shelf draws every emote as it will look over the player's
+ *     head, off the live CDN (owner playtest 2026-11-21): each cell is an
+ *     `app-emote-preview`, never a bare glyph; the Buy panel names the KIND
+ *     ("Emote"), stages the emote on the leader's own sprite and portrait,
+ *     and says in words what is bought and how it is used. Which art each
+ *     kind picks, and its fallback, is `emote-preview.component.spec.ts`;
+ *     this is the seam a unit spec cannot see: the real files loading.
  *
  * Trimmed 2026-11-05 (owner-approved test audit). It used to visit all
  * fourteen shelves, clear a dungeon to watch the Wallpaper shelf re-stock,
@@ -224,30 +233,105 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
         await expect(dialog).toHaveCount(0);
     });
 
-    test('is closed on every tab, Sell included, when the stock cannot be had', async ({ game }) => {
+    test('is one closed panel with Try again when the stock cannot be had, and Sell still works', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
         await routeWaresStock(page);
         const reopen = await closeWaresStock(page);
+        let reopened = false;
         try {
             const dialog = await openWares(page);
-            const closed = EN.story.shop.wares.closed;
-            await expect(dialog.locator('.notice')).toHaveText(closed);
+            const closed = EN.story.shop.wares.closed_state;
+            const panel = dialog.locator('.closed-state');
+            // The line ONCE, in the body: never again in the footer.
+            await expect(panel.locator('.closed-message')).toHaveText(closed.message);
+            await expect(dialog.getByText(closed.message)).toHaveCount(1);
+            await expect(dialog.locator('.notice')).toHaveCount(0);
             // No stock, so no day to describe: none of the three lines.
             await expect(dialog.locator('.wares-day p')).toHaveCount(0);
+            // The shelves are one tab, beside Sell; no grid, so no pager.
             const tabs = dialog.locator('.tab');
-            await expect(tabs).toHaveText([...SHELVES, 'Sell']);
-            // A shelf api-time stocks, one built from the save, and Sell.
-            for (const shelf of ['Seating', 'Ground', 'Sell']) {
-                await tabs.nth([...SHELVES, 'Sell'].indexOf(shelf)).click();
-                await expect(dialog.locator('.cell.empty'), shelf).toHaveText(closed);
-                await expect(dialog.locator('.grid [role="gridcell"] button.icon'), shelf).toHaveCount(0);
-            }
+            await expect(tabs).toHaveText([closed.tab, 'Sell']);
+            await expect(dialog.locator('.grid')).toHaveCount(0);
+            await expect(dialog.locator('app-pmd-cursor-rail')).toHaveCount(0);
             await expect(dialog.locator('.refresh')).toHaveCount(0);
+
+            // Try again takes focus and draws the ring; pressed while
+            // api-time is still down, the panel stays.
+            const retry = panel.getByRole('button', { name: closed.retry });
+            await retry.focus();
+            await expect(retry).toBeFocused();
+            await retry.press('Enter');
+            await expect(panel.locator('.closed-message')).toHaveText(closed.message);
+            await expect(tabs).toHaveText([closed.tab, 'Sell']);
+
+            // Sell needs no stock list, so it still buys back.
+            await tabs.nth(1).click();
+            await expect(dialog.locator('ul.grid')).toHaveAttribute('aria-label', 'Items you can sell');
+            await expect(panel).toHaveCount(0);
+
+            // api-time back: Try again brings every shelf back.
+            await tabs.nth(0).click();
+            await reopen();
+            reopened = true;
+            await panel.getByRole('button', { name: closed.retry }).click();
+            await expect(tabs).toHaveText([...SHELVES, 'Sell']);
+            await expect(dialog.locator('.tab[aria-selected="true"]')).toBeFocused();
+            await expect(dialog.locator('.closed-state')).toHaveCount(0);
+            await expect(dialog.locator('.wares-day .weekday')).toHaveText(todaysWeekday());
             await closeDialog(dialog);
             await expect(dialog).toHaveCount(0);
         } finally {
-            await reopen();
+            if (!reopened) await reopen();
         }
+    });
+
+    test('the Emotes shelf shows each emote as it will look, and says what it is', async ({ game }, testInfo) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await page.waitForFunction(() => !!(window as any).__pmdTestApi.hubStations(), {
+            timeout: 90_000,
+        });
+        // The counter opens only on a day's stock (#4598), even for the
+        // emote shelf, which is built from the save.
+        await routeWaresStock(page);
+        const dialog = await openWares(page);
+        await dialog.locator('.tab').nth(SHELVES.indexOf('Emotes')).click();
+        await expect(dialog.locator('ul.grid')).toHaveAttribute('aria-label', 'Emotes shelf');
+
+        // Every cell is the emote itself: a preview, never the bare glyph.
+        const wares = dialog.locator('.grid [role="gridcell"] button.icon');
+        await expect(wares.first()).toBeVisible();
+        const count = await wares.count();
+        expect(count).toBeGreaterThan(0);
+        await expect(dialog.locator('.grid app-emote-preview')).toHaveCount(count);
+        await expect(dialog.locator('.grid .art.glyph')).toHaveCount(0);
+
+        // The first cell is an animation emote (the shelf sorts anim.* first):
+        // its stage plays the leader's real sprite off the CDN.
+        await wares.first().click();
+        const panel = dialog.locator('.panel');
+        await expect(panel.locator('.panel-kind')).toHaveText('Emote');
+        const stage = panel.locator('app-emote-preview.stage');
+        await expect(stage).toHaveAttribute('data-emote-kind', 'anim');
+        await expect(stage).toHaveAttribute('data-emote-art', 'sprite', { timeout: 30_000 });
+        await expect(panel.locator('.panel-desc')).toContainText(/^An emote: your .+ performs “.+” right where it stands\./);
+        await expect(panel.locator('.panel-desc')).toContainText('emote wheel');
+        await testInfo.attach('emotes-shelf-anim', { body: await dialog.screenshot(), contentType: 'image/png' });
+
+        // A portrait emote, where the page shows one: the leader's own face
+        // in the bubble, not a species stand-in or an emoji.
+        const portraitCell = dialog.locator('.grid button.icon:has(app-emote-preview[data-emote-kind="portrait"])').first();
+        if ((await portraitCell.count()) > 0) {
+            await portraitCell.click();
+            await expect(stage).toHaveAttribute('data-emote-kind', 'portrait');
+            await expect(stage).toHaveAttribute('data-emote-art', 'portrait', { timeout: 30_000 });
+            await expect(stage.locator('.bubble img.portrait')).toBeVisible();
+            await expect(panel.locator('.panel-desc')).toContainText(/own portrait pops up in a speech bubble/);
+            await testInfo.attach('emotes-shelf-portrait', { body: await dialog.screenshot(), contentType: 'image/png' });
+        }
+
+        await closeDialog(dialog);
+        await expect(dialog).toHaveCount(0);
     });
 });
