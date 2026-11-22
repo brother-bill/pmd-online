@@ -1986,7 +1986,8 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
         await fixture.whenStable();
         expect(el.querySelector('.panel .panel-kind')!.textContent!.trim()).toBe('story.shop.kind.land');
         expect(el.querySelector('.panel app-emote-preview')).toBeNull();
-        expect(el.querySelector('.panel .panel-preview')!.children).toHaveLength(0);
+        // No preview box at all off the Emotes shelf (the slot is opt-in).
+        expect(el.querySelector('.panel .panel-preview')).toBeNull();
     });
 });
 

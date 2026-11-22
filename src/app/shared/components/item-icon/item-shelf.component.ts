@@ -120,7 +120,9 @@ export interface ItemShelfDetail {
                         <p class="panel-sub">{{ row.sub }}</p>
                     </div>
                 </div>
+                @if (preview()) {
                 <div class="panel-preview"><ng-content select="[pmdShelfPreview]" /></div>
+                }
                 <p class="panel-desc">{{ row.description }}</p>
                 <div class="panel-actions">
                     <ng-content select="[pmdShelfActions]" />
@@ -267,8 +269,7 @@ export interface ItemShelfDetail {
                 min-width: 0;
             }
 
-            /* The preview, when the consumer projects one; nothing at all
-               when it does not. */
+            /* The preview, when the consumer asks for one (preview). */
             .panel-preview {
                 display: flex;
                 flex: 0 0 auto;
@@ -340,6 +341,13 @@ export class PmdItemShelfComponent {
      * move is refused: there is no shortcut to name then.
      */
     readonly shortcutAction = input('');
+    /**
+     * Whether the cursor's pile has a larger preview to show
+     * (`[pmdShelfPreview]`, the Wares counter's emote stage). Off, the pane
+     * draws no preview box at all, so a shelf that never previews (the
+     * Trade Post, the bag) keeps exactly the markup it had.
+     */
+    readonly preview = input(false);
     /** Escape or B inside the pane: put focus back on the cursor's cell. */
     readonly back = output<void>();
 

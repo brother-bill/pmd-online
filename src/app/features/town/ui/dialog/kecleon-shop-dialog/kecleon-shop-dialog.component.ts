@@ -462,6 +462,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 <app-pmd-item-shelf
                     [detail]="panelDetail()"
                     [shortcutAction]="shortcutAction()"
+                    [preview]="selectedIsEmote()"
                     (back)="returnToShelf()">
                 <!-- The F / Y shortcut is the hover-detail directive's, with
                      its card turned OFF (hoverDetailPreview): the Buy panel
@@ -1621,6 +1622,12 @@ export class KecleonShopDialogComponent {
     protected isEmote(key: string): boolean {
         return !!getEmoteDef(key);
     }
+
+    /** The cursor is on an emote: the Buy panel stages it (`[pmdShelfPreview]`). */
+    protected readonly selectedIsEmote = computed(() => {
+        const row = this.selected();
+        return !!row && this.isEmote(row.key);
+    });
 
     /**
      * What an emote purchase IS, in words (owner playtest 2026-11-21): what
