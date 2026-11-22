@@ -25,6 +25,24 @@ describe('the 3D walk overlay (gaps 5 and 7 of the 2026-11-18 parity audit)', ()
         expect(element.style.opacity).toBe('0');
     });
 
+    it("holds the cover through a draw with no frame, and only a frame without a fade lifts it (owner playtest 2026-11-21)", () => {
+        const element = document.createElement('div');
+        const shade = new ScreenShade();
+        shade.applyFrame(element, { shade: { alpha: 1, color: 'rgb(0, 0, 0)' } });
+        expect(element.style.opacity).toBe('1');
+        // The road home: the plot's source goes before the view does.
+        shade.applyFrame(element, null);
+        shade.applyFrame(element, undefined);
+        expect(element.style.opacity).toBe('1');
+        expect(element.style.background).toContain('rgb(0, 0, 0)');
+        shade.applyFrame(element, {});
+        expect(element.style.opacity).toBe('0');
+        // A view that never had a frame stays clear.
+        const fresh = document.createElement('div');
+        new ScreenShade().applyFrame(fresh, null);
+        expect(fresh.style.opacity).toBe('');
+    });
+
     it('compares emote chips by glyph, colour and whole-px spot', () => {
         const chip = { glyph: '!', color: '#fff23c', x: 10, y: 20 };
         expect(sameEmoteChips([chip], [{ ...chip }])).toBe(true);

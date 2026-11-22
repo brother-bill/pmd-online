@@ -1036,7 +1036,8 @@ export class Camp3dViewComponent implements OnInit {
 
     /** The leader's square and the prompt, in words; the prompt and the chat lines as chips over the canvas. */
     private updateFrame(scene: Camp3dScene, frame: PlotFrame | null): void {
-        this.shadeLook.apply(this.shade().nativeElement, frame?.shade);
+        // No frame (the plot's source gone on the way out) holds the fade: see `applyFrame`.
+        this.shadeLook.applyFrame(this.shade().nativeElement, frame);
         if (!frame) {
             this.walkSaid = null;
             this.walkPosition.set('');

@@ -196,6 +196,29 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(rig.el.querySelectorAll('.chat-chip')).toHaveLength(0);
         });
 
+        it("keeps the camera's black over the camp once the plot's frame is gone: the road home never shows the camp again (owner playtest 2026-11-21)", async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const shade = rig.el.querySelector<HTMLElement>('.screen-shade')!;
+            // The road's fade-out, mirrored over the canvas.
+            rig.frame.set(campFrame({ shade: { alpha: 0.5, color: 'rgb(0, 0, 0)' } }));
+            rig.draw();
+            expect(shade.style.opacity).toBe('0.5');
+            rig.frame.set(campFrame({ shade: { alpha: 1, color: 'rgb(0, 0, 0)' } }));
+            rig.draw();
+            expect(shade.style.opacity).toBe('1');
+            // `leavePlot`: the source goes at once, the view a change
+            // detection later, and the loop draws in between.
+            rig.frame.set(null);
+            rig.draw();
+            rig.draw();
+            expect(shade.style.opacity).toBe('1');
+            // A frame whose camera has faded back in is what lifts it.
+            rig.frame.set(campFrame());
+            rig.draw();
+            expect(shade.style.opacity).toBe('0');
+        });
+
         it('words each standing slot sign over its top, and follows the 2D road as a slot sells (doc 76 P4)', async () => {
             const lotSigns = [
                 { slot: 0, x: 60, y: 200, label: 'For sale: plot 1' },

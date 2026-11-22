@@ -14,7 +14,7 @@ import { mountPagedZoneAnimation } from '../../../../shared/lib/zone-ambience/zo
 import { animLayerTextureKey, mountAnimLayer } from '../../../../core/scenes/district-kit/district-anim-layer';
 import { districtCacheKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
-import { zoneDescriptor } from '../../../../core/scenes/district-kit/zone-descriptor';
+import { friendAreaDescriptor, zoneDescriptor } from '../../../../core/scenes/district-kit/zone-descriptor';
 import { zoneContent } from './zone-content';
 import { peersInZone } from './zone-presence';
 import type { DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
@@ -71,9 +71,7 @@ export class ZoneScene extends DistrictScene {
 
     protected override resolveDescriptor(): Promise<DistrictDescriptor> {
         // A Friend Area's road leads back to the plot's sign it was walked to from.
-        return Promise.resolve(zoneDescriptor(this.row, this.camp
-            ? { exits: { square: { to: Scenes.Plot, spawnOnArrival: 'camp' } } }
-            : {}));
+        return Promise.resolve(friendAreaDescriptor(this.row, this.camp !== null));
     }
 
     protected override onDistrictPreload(): void { this.preloadAmbienceSheets(); }

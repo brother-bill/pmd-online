@@ -1,5 +1,8 @@
 import { test, expect } from '../helpers/fixtures';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { previewableInGroup } from '../../src/app/shared/config/maps/map-preview-registry';
+import type { MapPreviewEntry } from '../../src/app/shared/config/maps/map-preview-registry';
+import { waitForPlayerControl } from '../helpers/walk';
 
 /**
  * Dev tools → Maps → Map browser (owner, 2026-10-22; reached from F3 since
@@ -13,6 +16,14 @@ import type { Page } from '@playwright/test';
  * see it (`exportSave`, the blob `SyncService` pushes) before and after.
  * The inventory, the routes and the restore rules are unit-pinned in
  * `map-preview-registry.spec.ts` and `map-preview.service.spec.ts`.
+ *
+ * The second test is the owner's playtest of 2026-11-21: the hub is wider
+ * (a remembered preset) and folds to a tab; the banner steps camp to camp
+ * by its buttons and by `[` / `]`, and switches category; the browser
+ * reopens on the map on screen; and Return to where you were is whole, at
+ * this viewport and on a phone held upright. Which row each step lands on,
+ * and the wrap at the ends, are `map-preview-registry.spec.ts`'s and
+ * `map-preview-banner.component.spec.ts`'s.
  *
  * `?dev` is added with `history.replaceState` rather than a reload:
  * `devFlag()` reads the live URL on every call, and a reload would cost
@@ -68,7 +79,30 @@ async function openMapBrowser(page: Page): Promise<void> {
     await expect(page.locator('app-map-browser-dialog')).toBeVisible();
 }
 
+/** The banner's "Base camps 7 of 31", as the 1-based index. */
+async function positionIndex(banner: Locator): Promise<number> {
+    const text = (await banner.getByTestId('map-preview-position').textContent()) ?? '';
+    const match = /(\d+) of \d+/.exec(text);
+    if (!match) throw new Error(`no position in "${text}"`);
+    return Number(match[1]);
+}
+
+/**
+ * A camp preview is up and built: the plot stands on that camp's ground and
+ * the walker has control. A step camp to camp restarts the plot in place, so
+ * the scene's name alone does not say the next one has come.
+ */
+async function campReady(page: Page, camp: MapPreviewEntry): Promise<void> {
+    const terrain = camp.target?.kind === 'camp' ? camp.target.terrain : null;
+    await expect
+        .poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.terrain ?? null), { message: camp.id, timeout: 60_000 })
+        .toBe(terrain);
+    await waitForPlayerControl(page);
+}
+
 test.describe('the developer map browser', () => {
+    test.describe.configure({ mode: 'serial' });
+
     test('previews a camp, a cutscene and a boss arena, returns, and the save is unchanged', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
@@ -97,6 +131,82 @@ test.describe('the developer map browser', () => {
 
             expect(await exportSave(page)).toEqual(before);
             expect(await page.evaluate(() => (window as any).__pmdTestApi.getStoryRecord())).toEqual(beats);
+        } finally {
+            await setDevQuery(page, false);
+        }
+    });
+
+    test('the hub widens and folds to a tab; the banner steps, switches category, and the browser reopens on the map', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await setDevQuery(page, true);
+        try {
+            const before = await exportSave(page);
+
+            // The hub: a width preset, then minimize to the tab and back.
+            await expect(page.locator('app-debug-menu')).toBeAttached();
+            await page.keyboard.press('F3');
+            const hub = page.getByTestId('dev-tools-hub');
+            await expect(hub).toBeVisible();
+            await page.getByTestId('dev-tools-width-narrow').click();
+            const narrow = (await hub.boundingBox())!.width;
+            await page.getByTestId('dev-tools-width-wider').click();
+            await expect.poll(async () => (await hub.boundingBox())!.width).toBeGreaterThan(narrow);
+            await page.getByTestId('dev-tools-width-wide').click();
+            await page.getByTestId('dev-tools-minimize').click();
+            await expect(hub).toHaveCount(0);
+            await page.getByTestId('dev-tools-tab').click();
+            await expect(hub).toBeVisible();
+            await expect(page.getByTestId('dev-tools-tab')).toHaveCount(0);
+
+            // Into a camp, then step by the buttons and the bracket keys.
+            await page.getByTestId('open-map-browser').click();
+            const dialog = page.locator('app-map-browser-dialog');
+            await expect(dialog).toBeVisible();
+            const camps = previewableInGroup('camps');
+            await dialog.locator(`[data-map-id="${camps[2].id}"]`).click();
+            await expect(dialog).toHaveCount(0);
+            await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('PlotScene');
+            const banner = page.getByTestId('map-preview-banner');
+            await expect(banner.getByTestId('map-preview-where')).toContainText(camps[2].name);
+            await campReady(page, camps[2]);
+            expect(await positionIndex(banner)).toBe(3);
+
+            await banner.getByTestId('map-preview-next').click();
+            await expect(banner.getByTestId('map-preview-where')).toContainText(camps[3].name);
+            await campReady(page, camps[3]);
+            expect(await positionIndex(banner)).toBe(4);
+            await page.keyboard.press(']');
+            await expect(banner.getByTestId('map-preview-where')).toContainText(camps[4].name);
+            await campReady(page, camps[4]);
+            await page.keyboard.press('[');
+            await expect(banner.getByTestId('map-preview-where')).toContainText(camps[3].name);
+            await campReady(page, camps[3]);
+            await banner.getByTestId('map-preview-previous').click();
+            await expect(banner.getByTestId('map-preview-where')).toContainText(camps[2].name);
+            await campReady(page, camps[2]);
+
+            // Another category: the first Friend Area, a walkable zone.
+            const friends = previewableInGroup('friend');
+            await banner.getByTestId('map-preview-category').click();
+            await banner.getByTestId('map-preview-category-friend').click();
+            await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('ZoneScene');
+            await expect(banner.getByTestId('map-preview-where')).toContainText(friends[0].name);
+
+            // The browser reopens on the map on screen, focused.
+            await banner.getByTestId('map-preview-browse').click();
+            await expect(dialog).toBeVisible();
+            await expect(dialog.locator(`[data-map-id="${friends[0].id}"]`)).toBeFocused();
+
+            // Return to where you were is whole: here, and on a phone held upright.
+            const back = dialog.getByTestId('map-browser-return');
+            await expect(back).toBeInViewport({ ratio: 1 });
+            await page.setViewportSize({ width: 390, height: 844 });
+            await expect(back).toBeInViewport({ ratio: 1 });
+            await back.click();
+            await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('HubWorldScene');
+            await expect(banner).toHaveCount(0);
+            expect(await exportSave(page)).toEqual(before);
         } finally {
             await setDevQuery(page, false);
         }
