@@ -1,10 +1,13 @@
+import { signal } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import type { Provider } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { MarketPage, VaultItem, VaultResponse, Withdrawal } from '@singularity/pmd-contracts';
+import type { Friend, MarketPage, VaultItem, VaultResponse, Withdrawal } from '@singularity/pmd-contracts';
+import { NEVER } from 'rxjs';
 import { TradePostDialogComponent } from '../app/features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component';
 import { MarketService } from '../app/features/town/services/market.service';
 import { SaveService } from '../app/core/services/save/save.service';
@@ -13,6 +16,8 @@ import type { WithdrawalDelivery } from '../app/features/town/services/vault-wit
 import { DialogService } from '../app/core/services/dialog/dialog.service';
 import { StoryStateService } from '../app/features/story/services/story-state.service';
 import { PortraitLoaderService } from '../app/shared/lib/portraits/portrait-loader.service';
+import { FriendsService } from '../app/features/multiplayer/services/friends.service';
+import { PmdAuthService } from '../app/core/services/auth/pmd-auth.service';
 import { EN_PACK, enText } from './en-pack';
 
 /**
@@ -113,9 +118,61 @@ export function withdrawalsStub(overrides: Partial<Record<string, unknown>> = {}
     };
 }
 
+/** A friend as `GET /pmd/friends` answers one. */
+export function friend(userId: number, teamName: string, leaderSpecies: string | null = 'eevee'): Friend {
+    return {
+        userId,
+        teamName,
+        alias: `Brave Charizard #${userId}`,
+        aliasAvatar: 'charizard',
+        leaderSpecies,
+        rankTier: 1,
+        since: '2026-09-01T00:00:00.000Z',
+    };
+}
+
+/**
+ * The friends list the Parcels counter reads: the list (null while unknown),
+ * whether a read is out, and a `refresh` spy. Never the real service, which
+ * would call api-time.
+ */
+export interface FriendsStub {
+    friends: WritableSignal<Friend[] | null>;
+    loading: WritableSignal<boolean>;
+    refresh: () => Promise<void>;
+}
+
+export function friendsStub(friends: Friend[] | null = [], loading = false): FriendsStub {
+    return { friends: signal(friends), loading: signal(loading), refresh: async () => undefined };
+}
+
+/**
+ * The account session's stand-in, shaped as CLAUDE.md's account-session notes
+ * ask of one (`sessionStarted$` and `sessionChangedElsewhere$` as `NEVER`,
+ * `whenSettled`), so nothing that reads it reaches a real session.
+ */
+export function authStub(userId: number | null = 7) {
+    return {
+        isSignedIn: signal(userId !== null),
+        user: signal(userId === null ? null : { id: userId, email: '' }),
+        accountVersion: 0,
+        sessionStarted$: NEVER,
+        sessionChangedElsewhere$: NEVER,
+        whenSettled: async () => undefined,
+    };
+}
+
+/** What a counter reads beyond the Post itself: the friends list and the session. */
+export interface RenderExtras {
+    friends?: FriendsStub;
+    auth?: ReturnType<typeof authStub>;
+}
+
 /**
  * `providers` go after the harness's own, so a spec can stage what it needs
- * on top (a `FakeMediaMatcher` for a phone held sideways).
+ * on top (a `FakeMediaMatcher` for a phone held sideways). `extras` are the
+ * Parcels counter's friends list and session, which default to a signed-in
+ * player 7 with no friends.
  */
 export async function render(
     market: ReturnType<typeof marketStub>,
@@ -123,6 +180,7 @@ export async function render(
     withdrawals: ReturnType<typeof withdrawalsStub> = withdrawalsStub(),
     rankPoints = 0,
     providers: readonly Provider[] = [],
+    extras: RenderExtras = {},
 ): Promise<ComponentFixture<TradePostDialogComponent>> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -163,6 +221,10 @@ export async function render(
                 },
             },
             { provide: StoryStateService, useValue: { speciesName: (s: string) => s } },
+            // The Parcels counter names teams from the friends list and says
+            // the player's own Player ID from the session.
+            { provide: FriendsService, useValue: extras.friends ?? friendsStub() },
+            { provide: PmdAuthService, useValue: extras.auth ?? authStub() },
             { provide: TranslationService, useValue: transStub },
             ...providers,
         ],
@@ -183,8 +245,9 @@ export async function renderTab(
     confirm = false,
     withdrawals: ReturnType<typeof withdrawalsStub> = withdrawalsStub(),
     rankPoints = 0,
+    extras: RenderExtras = {},
 ): Promise<{ fixture: ComponentFixture<TradePostDialogComponent>; element: HTMLElement }> {
-    const fixture = await render(market, confirm, withdrawals, rankPoints);
+    const fixture = await render(market, confirm, withdrawals, rankPoints, [], extras);
     const element = fixture.nativeElement as HTMLElement;
     if (key !== 'market') {
         tab(element, key).click();

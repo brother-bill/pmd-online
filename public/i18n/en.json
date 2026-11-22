@@ -3406,8 +3406,6 @@
             "empty": {
                 "market": "Nothing is listed right now. Check Kecleon Imports, or list something from Your stall.",
                 "stall": "Your stall is empty. Choose List something new to put a good from your Vault on the Market.",
-                "vault": "Your vault is empty. Nothing here to trade.",
-                "parcels": "No parcels waiting.",
                 "listable": "Nothing in your Vault can be listed yet: only goods held at the Post trade here, not your bag. To get some, buy from Kecleon Imports or the Market, accept a parcel, or earn Post credit from board missions, rescues and raids.",
                 "filtered": "Nothing listed matches that right now. Show Everything, or clear the search.",
                 "toImports": "Go to Kecleon Imports",
@@ -3426,7 +3424,6 @@
                 "button": "Buy for {{price}} Poké"
             },
             "list": {
-                "pick": "Choose",
                 "slots": "{{open}} of {{slots}} stall slots in use.",
                 "price": {
                     "label": "Asking price each",
@@ -3605,15 +3602,12 @@
                 "soldout": "Sold out today"
             },
             "parcels": {
-                "compose": "Send a parcel",
                 "accept": "Accept",
                 "decline": "Decline",
                 "send": "Send",
-                "from": "from player {{player}}",
-                "to": "to player {{player}}",
                 "confirm": {
                     "title": "Send this parcel?",
-                    "body": "Send {{good}} to player {{player}}?"
+                    "gift": "Send {{good}} to {{who}} as a gift? It leaves your vault now, and comes back if they decline or have not accepted by {{expires}}."
                 },
                 "ok": "Parcel sent. Pelipper stamps it and it vanishes down a chute.",
                 "accepted": "Parcel accepted. The goods are in your vault.",
@@ -3626,16 +3620,133 @@
                     "cancelled": "Taken back",
                     "expired": "Expired"
                 },
-                "player": {
-                    "label": "Player ID",
-                    "hint": "The Post's number for the team you're sending to. They accept the parcel at their own counter."
-                },
                 "side": {
                     "empty": "nothing",
                     "pokemon": "{{count}} Pokémon"
                 },
                 "cancel": "Take it back",
-                "cancelled": "Parcel taken back. Your goods are in your vault."
+                "cancelled": "Parcel taken back. Your goods are in your vault.",
+                "mode": {
+                    "inbox": "Inbox",
+                    "sent": "Sent",
+                    "send": "Send a parcel"
+                },
+                "toolbar": {
+                    "label": "Show at the Parcels counter"
+                },
+                "grid": {
+                    "inbox": "Parcels sent to you",
+                    "sent": "Parcels you sent",
+                    "goods": "Goods in your vault you can send",
+                    "who": "Who gets the parcel"
+                },
+                "empty": {
+                    "inbox": "Nobody has sent you a parcel yet. A friend needs your Player ID to send one: it is shown under Send a parcel.",
+                    "sent": "You have not sent a parcel. Choose Send a parcel to give a good from your vault to a friend.",
+                    "goods": "Nothing in your vault to send: only goods held at the Post go in a parcel, never your bag. Buy from Kecleon Imports or the Market, or earn Post credit from board missions, rescues and raids."
+                },
+                "player": "Player {{id}}",
+                "gift": "Nothing (a gift)",
+                "none": "Nothing",
+                "tile": {
+                    "open": "{{status}}, until {{expires}}",
+                    "ended": "{{status}} {{expires}}"
+                },
+                "cell": {
+                    "incoming": "Parcel from {{who}}. They give {{offer}} and ask for {{ask}}. {{state}}",
+                    "outgoing": "Parcel to {{who}}. You give {{offer}} and ask for {{ask}}. {{state}}"
+                },
+                "detail": {
+                    "label": {
+                        "incoming": "The parcel from {{who}}",
+                        "outgoing": "The parcel to {{who}}"
+                    },
+                    "title": {
+                        "incoming": "From {{who}}",
+                        "outgoing": "To {{who}}"
+                    },
+                    "sub": {
+                        "open": "{{status}}. Sent {{sent}}, expires {{expires}}.",
+                        "closed": "{{status}}. Sent {{sent}}."
+                    },
+                    "incoming": {
+                        "ask": "Accepting puts {{offer}} in your vault, and takes {{ask}} out of it for them.",
+                        "gift": "A gift: accepting puts {{offer}} in your vault and costs you nothing."
+                    },
+                    "outgoing": "Waiting for {{who}} to answer. Taking it back puts {{offer}} back in your vault.",
+                    "closed": "This parcel is settled. There is nothing more to do with it.",
+                    "pokemon": "The Post names a parcel's Pokémon only by how many there are."
+                },
+                "accepting": {
+                    "aria": "Accept the parcel from {{who}}",
+                    "title": "Accept this parcel?",
+                    "body": "Accept the parcel from {{who}}? You get {{offer}}. You give {{ask}}, taken out of your vault now.",
+                    "gift": "Accept the parcel from {{who}}? You get {{offer}} and give nothing: it's a gift."
+                },
+                "declining": {
+                    "aria": "Decline the parcel from {{who}}",
+                    "title": "Decline this parcel?",
+                    "body": "Decline the parcel from {{who}}? They offered {{offer}} for {{ask}}. It goes back to them, and nothing leaves your vault."
+                },
+                "takingBack": {
+                    "aria": "Take back the parcel to {{who}}",
+                    "title": "Take this parcel back?",
+                    "body": "Take back the parcel to {{who}}? You offered {{offer}} for {{ask}}. Your offer goes back into your vault."
+                },
+                "step": {
+                    "good": "Choose a good",
+                    "who": "Choose who gets it",
+                    "review": "Review and send"
+                },
+                "next": "Next: choose who",
+                "nextAria": "Next: choose who gets {{good}}",
+                "held": {
+                    "item": "{{count}} in your vault.",
+                    "pokemon": "Held in your vault."
+                },
+                "cap": "Up to {{max}} in one parcel.",
+                "about": {
+                    "pokemon": "A Pokémon held at the Post, from the Guild Register."
+                },
+                "own": {
+                    "id": "Your Player ID is {{id}}. Tell a friend this number so they can send you a parcel.",
+                    "unknown": "Your Player ID shows here once the Post knows your account."
+                },
+                "friends": {
+                    "loading": "Reading your friends list.",
+                    "none": "Your friends list is empty. Choose Someone else and enter their Player ID.",
+                    "failed": "Your friends list could not be read just now. You can still enter a Player ID."
+                },
+                "friend": {
+                    "tile": "ID {{id}}",
+                    "cell": "{{who}}, Player ID {{id}}",
+                    "sub": "Player ID {{id}}. Known on the square as {{alias}}.",
+                    "about": "A friend. Pelipper takes the parcel to their counter, and they accept or decline it there."
+                },
+                "other": {
+                    "tile": "Someone else",
+                    "cell": "Someone else: enter a Player ID",
+                    "sub": "Enter their Player ID. They can read it on their own Parcels counter, under Send a parcel.",
+                    "about": "Not on your friends list? Any team's Player ID will do.",
+                    "label": "Player ID",
+                    "hint": "Numbers only.",
+                    "own": "That is your own Player ID. Enter the other team's.",
+                    "invalid": "A Player ID is a whole number, 1 or more."
+                },
+                "choose": "Send to {{who}}",
+                "back": {
+                    "good": "Change the good",
+                    "who": "Change who"
+                },
+                "review": {
+                    "line": "You give {{good}} to {{who}}, and ask for nothing: it's a gift.",
+                    "hold": "It leaves your vault when you send it. If they decline, or have not accepted by {{expires}}, it comes back. Until then you can take it back from Sent."
+                },
+                "sendAria": "Send {{good}} to {{who}}",
+                "summary": {
+                    "draft": "Not sent yet",
+                    "notSent": "Not sent"
+                }
             },
             "seller": {
                 "anonymous": "A quiet trader"

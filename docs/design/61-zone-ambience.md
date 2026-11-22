@@ -256,6 +256,52 @@ Peak's sea as two still regions. The other six paint no open water.
 - every roster body's reach with those footprints as `extra`: no cell sealed
   off, every exit and station still reached;
 - Rainbow Peak's sea: painted sea only, over 90% of it, all behind colliders.
+### The beach and isle sidecars (2026-11-22)
+
+Six Friend Areas ship a sidecar with water, lamps and a mood:
+
+| Area | Mood | Water | Lamps |
+|---|---|---|---|
+| Shallow Beach | coastal | open sea (3 still, no foam), the surf on the sand (2 flowing landward, foam), three rock inlets (flowing, foam) | 2 tiki torches by the surf, 2 shell lamps by the huts |
+| Ice Floe Beach | alpine | the sea between the floes (5 still, foam on every floe) | a campfire, 2 crystal lamps |
+| Legendary Island | coastal | the horizon sea (2 still, no foam) and the cove under the bridge (2 still, foam); the crater is a lava `pool` | 3 stone lanterns: both shrines and the stair head |
+| Southern Island | coastal | the open sea (5 still, no foam, its two offshore banks included) and the shallows ring (2 still, foam) | a tiki torch on the sandbar, a shell lamp and a tiki torch on the plateau |
+| Final Island | coastal | none: the island floats over a transparent void, so `water` is `[]` | a campfire and 2 tiki torches at the path head |
+| Enclosed Island | coastal | the open sea with the whirlpool's froth ring (2 still, no foam) and the whirlpool round the basalt (3 still, foam) | 2 shell lamps flanking the causeway, a tiki torch on the summit |
+
+`zone-coast-real-zones.spec.ts` holds each one to its art: the painting's
+SHA-256 and size, a strict parse equal to the file, the mood (also through
+`zoneMoodFor`), water and lava owning only painted water and lava in that
+painting's own palette (with the coverage it reaches), foam only on regions
+whose whole shore meets painted ground, every region mounted by the real
+`WaterRenderer` inside the visit budget, lamp sheets in the objects manifest
+fixture, lamp feet and footprints on dry ground off every mask, and, for the
+roster's largest, smallest and widest walkers, every station and the square exit
+still reachable with the lamp footprints standing, each lamp in walking reach,
+and no walkable cell over water or lava.
+
+Rules these taught, for the next sidecar:
+
+- **A water region's bounds are at most 254 px wide.** The renderer bakes 16
+  frames side by side (`water.frameCount`, a 2 px gutter), and the strip must fit
+  `maxAtlasDimension` (4096). A wider region is skipped with `Atlas limit: <id>`,
+  so a sea wider than that is cut into strips that overlap by a few px.
+- **At most eight regions per visit** (`maxTextures`, one texture per region).
+- **Foam where the whole shore is painted ground.** A seam between two regions is
+  not a bank, so neighbors overlap rather than meet. A shallow bank out at sea
+  foams nowhere. A region whose edge runs under a palm canopy (Shallow Beach's
+  sea, Southern Island's deep sea) does not foam, or the foam would outline the
+  leaves.
+- **Read the painting, not the color.** On Legendary Island the sky and the cove
+  are the same blue (0,159,247). The cove is the part under the bridge, where the
+  bridge casts a shadow onto it.
+
+They were traced offline from the decoded painting. A painted-water palette per
+painting, with sparkles ringed by water folded in, was eroded by 2 px (4 px for
+Southern Island's open sea). Its pixel-edge rings were then simplified with
+Douglas-Peucker at a tolerance under that margin, with vertices on the painting's
+edge pinned, so no simplified edge leaves painted water. Pieces over the vertex,
+hole or atlas caps were split into strips.
 ### The sea Friend Areas (2026-11-22)
 
 Six sidecars, held to their paintings by
@@ -453,6 +499,24 @@ Diagnostics returns a fresh snapshot and copied issues array, covering lifecycle
 state, mounted region/particle/texture counts and retained bytes. Never expose
 an emitter or mutable renderer collection through diagnostics.
 
+### The shipped volcano sidecars (2026-11-22)
+
+Volcanic Pit, Crater and Scorched Plains ship `lava`, `lights` and `mood:
+volcanic` (`zone-volcano-lava.spec.ts` holds them to the paintings):
+
+| Zone | Lava | Lights | Full atlas |
+|---|---|---|---|
+| Volcanic Pit | six `falling` falls (foot band = the splash), the sea as six `pool` strips (`pulse` 4, `glow` 0.6) | none: the sea lights every walkable point | 16.7 MB |
+| Crater | fifteen small `pool` vents and pools. The red-hot rings are walkable ground, not lava | `rings` (pulse), one glow per edge pool | 0.7 MB |
+| Scorched Plains | the eight molten stump tops, as `pool` | `plain-heat` (pulse), the two edge embers | 0.4 MB |
+
+None ships a `flowing` region: none of the three paints a lava river. None ships
+a lamp, since no reachable spot is dark. The rules the spec holds: masks own at least
+97% of the painted molten pixels, and at most 3% of what they own is anything
+else. At full night every point a walker reaches reads at least 0.3 luma under
+the lava's and the sidecar's lights, and each authored light is needed for
+that. The walk is the map's, and no reachable foot stands on a lava mask.
+
 ## Downstream authoring workflow
 
 1. Select the existing zone slug and inspect its native painting dimensions.
@@ -471,6 +535,23 @@ an emitter or mutable renderer collection through diagnostics.
    registry generation, shared wire-contract edit, migration or OpenAPI step is
    required. Renderer tests should cover visit invalidation, suspension during
    loading, allocation failure, copied diagnostics and repeated destruction.
+
+## Lava palette proposal (`lava-proposal.ts`)
+
+`proposeLava(slug, PixelBuffer, { palette, traces })` is lava's counterpart, and
+pure like water's. Lava is painted in a few flat colors, so it reads EXACT
+palette entries, not an HSL window. Each trace names a clip box, a kind and that
+kind's fields, and optionally its own palette. Every 4-connected piece in the
+clip becomes one region (`id`, `id-2`, … largest first), with rock islands cut
+as holes. Specks under `minHolePx`, holes past the region cap and diagonal
+pinches are filled, so the rings never touch themselves. `enclosedBy` fills
+what the palette and those colors enclose, for a molten top whose heart shares
+the ground's colors. Rings are simplified with Douglas-Peucker at the smallest
+tolerance in `LAVA_TOLERANCES_PX` (from `minTolerancePx`) that fits the vertex
+cap and parses. A fall's foot band is the outline below `footY`. What cannot be
+traced is an issue, never a box. The three volcano traces are
+`volcano-lava-traces.ts`, and the spec asserts that they reproduce the shipped
+`lava` exactly.
 
 ## Color-mask proposal/export tool
 
