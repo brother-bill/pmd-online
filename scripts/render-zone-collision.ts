@@ -122,7 +122,7 @@ export function renderReview(painting: RgbaImage, ground: CampGround, scale = 1)
     const classes = collisionClasses(ground);
     const outW = (width * 2 * scale) + GAP;
     const outH = height * scale;
-    const data = new Uint8ClampedArray(outW * outH * 4).fill(34);
+    const data = new Uint8Array(outW * outH * 4).fill(34);
     const tint = (base: Rgb, over: Rgb, a: number): Rgb =>
         [base[0] * (1 - a) + over[0] * a, base[1] * (1 - a) + over[1] * a, base[2] * (1 - a) + over[2] * a];
     const water = new Uint8Array(width * height);
@@ -139,7 +139,7 @@ export function renderReview(painting: RgbaImage, ground: CampGround, scale = 1)
     }
     const put = (x: number, y: number, c: Rgb) => {
         const i = (y * outW + x) * 4;
-        data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255;
+        data[i] = Math.round(c[0]); data[i + 1] = Math.round(c[1]); data[i + 2] = Math.round(c[2]); data[i + 3] = 255;
     };
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
@@ -183,7 +183,7 @@ export function renderReview(painting: RgbaImage, ground: CampGround, scale = 1)
     };
     for (const station of ground.stations) mark(Math.round(station.x * scale), Math.round(station.y * scale), [255, 0, 255], false);
     mark(Math.round(ground.spawn.x * scale), Math.round(ground.spawn.y * scale), [255, 255, 255], true);
-    return { width: outW, height: outH, data: new Uint8ClampedArray(data.buffer) } as RgbaImage;
+    return { width: outW, height: outH, data };
 }
 
 function paintingPath(json: TiledMapJson): string {
