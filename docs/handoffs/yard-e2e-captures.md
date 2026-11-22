@@ -86,6 +86,13 @@ Fleet job 6668, 2026-11-22. Built on the 7×7 default yard
   `openDistrictStation('exit:hub')`. I asserted no follow-up offer, since
   the next size is the counter's unit spec's to pin.
 
+- **`main`'s unit suite was red, and this branch fixes it.**
+  `yard-purchase.recovery.spec.ts` (#1703) listed "a row not offered" as
+  `full` on a 13×13 yard, but #1701 had already put `full` on sale, so that
+  buy succeeded. No row is held back any more, so the case is now a size the
+  13×13 yard already holds (`farm-strip`), which is still stale. The spec
+  changed and the code did not.
+
 ## Follow-up proposed (outside this lane)
 
 FLEET_TICKET: `PlotScene` does not override `DistrictScene.stageGround`,
@@ -102,6 +109,6 @@ plus a spec.
 - `pnpm run lint`: passes.
 - `pnpm run test:dir src/app/features/home src/app/shell`: 221 files, 6,113
   passed.
-- `pnpm run test`: see below.
+- `pnpm run test`: see the last line.
 - `pnpm run lint:spelling`: passes after this note.
 - e2e not run: Playwright refuses to run in a fleet job.

@@ -121,12 +121,14 @@ describe('buying a yard upgrade (#4606)', () => {
     });
 
     it('charges nothing for a row that is not the next one on sale', async () => {
-        // Skipping a size, buying one already held, a row not offered, or a
-        // tier-0 campsite (no yard to grow): all stale, no money moves.
+        // Skipping a size, buying one already held (the next size, or one
+        // further back), or a tier-0 campsite (no yard to grow): all stale,
+        // no money moves. Every row is on sale since the 3D camp draws 15×15
+        // (#1701), so no case is a row held back.
         const cases: [Parameters<typeof setup>[0], YardPlotId][] = [
             [{}, 'farm-strip'],
             [{ rooms: roomsAt(1, { w: 9, h: 9 }) }, 'ring'],
-            [{ rooms: roomsAt(1, { w: 13, h: 13 }) }, 'full'],
+            [{ rooms: roomsAt(1, { w: 13, h: 13 }) }, 'farm-strip'],
             [{ tier: 0, rooms: [] }, 'ring'],
         ];
         for (const [seed, plot] of cases) {
