@@ -83,7 +83,7 @@ export function facingFor(dir: unknown): Direction8 {
  * so a re-cut sheet that changes suffix costs no code change and an unknown
  * decoration costs nothing at all — no request, no 404, no console noise.
  */
-export function objectSheetFor(loader: SheetLoaderService, name: string): string | null {
+export function objectSheetFor(loader: Pick<SheetLoaderService, 'exists'>, name: string): string | null {
     if (!name) return null;
     for (const key of [name, `${name}.Flip`, `${name}.None`]) {
         if (loader.exists('objects', key)) return key;

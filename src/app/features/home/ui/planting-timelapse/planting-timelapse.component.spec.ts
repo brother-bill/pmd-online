@@ -1,4 +1,3 @@
-import { WATERING } from '../../lib/watering';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { pressActivationKey } from '@singularity/ngx-ui';
@@ -97,7 +96,7 @@ describe('PlantingTimelapseComponent', () => {
         setReducedMotionOverride(true);
         const { el } = render();
         const glint = el.querySelector<HTMLElement>('.art.watered .glint')!;
-        expect(sheet).toHaveBeenCalledWith(WATERING.sparkleParticle);
+        expect(sheet).toHaveBeenCalledWith('Screen_Sparkle_RSE');
         expect(glint.style.backgroundImage).toContain('particle/Screen_Sparkle_RSE.None.png');
         expect(glint.style.backgroundSize).toBe('2100% 100%');
     });

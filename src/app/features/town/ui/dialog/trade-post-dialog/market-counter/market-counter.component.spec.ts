@@ -4,6 +4,9 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { pressActivationKey } from '@singularity/ngx-ui';
 import type { Listing, MarketPage } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../../core/services/dialog/dialog.service';
+import { UI_SHORT_SCREEN_QUERY } from '../../../../../../shared/config/ui-scale.config';
+import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
+import { FakeMediaMatcher } from '../../../../../../../testing/fake-media-matcher';
 import { describeItem } from '../../../../../../shared/config/item-registry';
 import { enText } from '../../../../../../../testing/en-pack';
 import {
@@ -13,6 +16,7 @@ import {
     render,
     tab,
     transStub,
+    withdrawalsStub,
 } from '../../../../../../../testing/trade-post-harness';
 import type { TradePostDialogComponent } from '../trade-post-dialog.component';
 import { TradePostStore } from '../trade-post-store';
@@ -208,6 +212,81 @@ describe('Trade Post: the Market counter', () => {
 
             await openSignedIn([listing(), eevee]);
             expect(rail()).toBeNull();
+        });
+
+        describe('on a phone held sideways (844x390)', () => {
+            /** Pelipper's portrait off a stand-in CDN, so leaving it out is a choice. */
+            const PELIPPER_URL = 'portraits/0279/0000/Normal.png';
+            const portraits = {
+                getManifest: async (dexId: string) =>
+                    dexId === '0279' ? { variants: { '0000': { traits: ['Normal'] } } } : null,
+                preloadTraits: async () => undefined,
+                buildImageUrl: () => PELIPPER_URL,
+            };
+            let media: FakeMediaMatcher;
+
+            async function openSideways(items: Listing[], short = true): Promise<void> {
+                media = new FakeMediaMatcher({ [UI_SHORT_SCREEN_QUERY]: short });
+                fixture = await render(
+                    marketStub({ signedIn: true, browse: vi.fn().mockResolvedValue(page(items)) }),
+                    false,
+                    withdrawalsStub(),
+                    0,
+                    [media.provider(), { provide: PortraitLoaderService, useValue: portraits }],
+                );
+                element = fixture.nativeElement as HTMLElement;
+                await settle();
+            }
+
+            const frame = (): HTMLElement => element.querySelector<HTMLElement>('app-pmd-dialog-frame')!;
+            const art = (): HTMLImageElement | null => emptyState()!.querySelector('.empty-art img');
+
+            it('puts the line and both buttons in one row, with no portrait, and lets the body scroll', async () => {
+                // Operator, 2026-11-22: the shelf is ~100px tall there, and the
+                // stacked state, centered, rose over the search field while its
+                // buttons were clipped off the bottom. The geometry is
+                // ui-scale-probe.spec.ts's; this is the layout it switches to.
+                await openSideways([]);
+                expect(emptyState()!.classList.contains('compact')).toBe(true);
+                expect(emptyState()!.getAttribute('data-layout')).toBe('inline');
+                expect(art()).toBeNull();
+                expect(emptyLine()).toBe(enText('story.market.empty.market'));
+                expect(emptyButtons().map(b => b.textContent!.trim())).toEqual([
+                    enText('story.market.empty.toImports'),
+                    enText('story.market.empty.toStall'),
+                ]);
+                // No grid to window: the body scrolls, so a larger text size
+                // still reaches both buttons.
+                expect(frame().classList.contains('scroll-none')).toBe(false);
+                expect(element.querySelector('.tab-panel')!.classList.contains('windowed')).toBe(false);
+
+                // The filtered line is the same row, with nothing to press.
+                toggle(enText('story.market.filter.pokemon')).click();
+                await settle();
+                expect(emptyState()!.getAttribute('data-layout')).toBe('inline');
+                expect(emptyButtons()).toHaveLength(0);
+            });
+
+            it('keeps the stacked state with Pelipper anywhere taller, and the windowed shelf once there are listings', async () => {
+                await openSideways([], false);
+                expect(emptyState()!.classList.contains('compact')).toBe(false);
+                expect(emptyState()!.getAttribute('data-layout')).toBe('stacked');
+                expect(art()!.getAttribute('src')).toBe(PELIPPER_URL);
+                expect(frame().classList.contains('scroll-none')).toBe(true);
+
+                // Turned on its side while open: the row, and the body scroll.
+                media.set(UI_SHORT_SCREEN_QUERY, true);
+                await settle();
+                expect(emptyState()!.getAttribute('data-layout')).toBe('inline');
+                expect(art()).toBeNull();
+                expect(frame().classList.contains('scroll-none')).toBe(false);
+
+                // A page with listings is the windowed grid on any screen.
+                await openSideways([listing()]);
+                expect(emptyState()).toBeNull();
+                expect(cells()).toHaveLength(1);
+                expect(frame().classList.contains('scroll-none')).toBe(true);
+            });
         });
 
         it('goes to Kecleon Imports or Your stall from the empty Market, focus in the new counter', async () => {

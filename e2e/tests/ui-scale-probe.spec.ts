@@ -28,7 +28,8 @@ import {
 } from '../helpers/readable-text';
 import { waitForSceneRevealed } from '../helpers/scene-reveal';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
-import { routeWaresStock } from '../helpers/wares-stock';
+import { closeWaresStock, routeWaresStock } from '../helpers/wares-stock';
+import { overlapFaults, unreachableControls } from '../helpers/dialog-reach';
 
 /**
  * The UI magnification model, in a real layout engine: one desktop, one
@@ -126,6 +127,15 @@ import { routeWaresStock } from '../helpers/wares-stock';
  *   (`helpers/phone-floors.ts`): every control at least `UI_TOUCH_TARGET_PX`
  *   both ways and every visible text run at least `UI_TEXT_FLOOR_PX`. No
  *   CDN: the dialogs need none.
+ *   First, in the same touch context turned on its side (844x390, a live
+ *   resize, polish pass 2026-11-22): the Trade Post as a guest with no
+ *   listings, where the empty Market's line and its two buttons are on
+ *   screen and off the search field and the toolbar, and every control of
+ *   each of the five counters is reachable where it is drawn
+ *   (`helpers/dialog-reach.ts`); then Sudowoodo's closed stall (its stock a
+ *   503), whose line and Try again are on screen and off the tab strip.
+ *   Try again with the stock answered leaves the counter open for the
+ *   station sweep after it (the stock read has a 15s memory).
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -1056,9 +1066,11 @@ test.describe('portrait phone, 390x844', () => {
 
 test.describe('small phone, 360x640, every station', () => {
     const VIEWPORT = { width: 360, height: 640 };
+    /** The same phone on its side: where the Trade Post's shelf is shortest. */
+    const SIDEWAYS = { width: 844, height: 390 } as const;
     test.use({ viewport: VIEWPORT, isMobile: true, hasTouch: true });
 
-    test('every hub station and Settings give a finger 44px targets and draw no text under 12px', async ({ page }) => {
+    test('every hub station and Settings give a finger 44px targets and draw no text under 12px; held sideways the Trade Post and a closed Wares stall keep every control reachable', async ({ page }) => {
         await openApp(page);
         await expect(page.getByRole('option', { name: /^play$/i })).toBeVisible({ timeout: 30_000 });
         expect(
@@ -1072,12 +1084,82 @@ test.describe('small phone, 360x640, every station', () => {
             [DEFAULT_STARTER.nature, DEFAULT_STARTER.species] as const,
         );
 
-        const stations: string[] = await page.evaluate(() => (window as any).__pmdTestApi.hubStationKeys());
-        expect(stations.length, 'the station table').toBeGreaterThanOrEqual(16);
+        const frame = page.locator('.pmd-dialog-pane app-pmd-dialog-frame');
         // Sudowoodo's shelves are api-time's day stock (#4598): answered, so
         // the floors are measured on his tiles rather than a closed stall.
         await routeWaresStock(page);
-        const frame = page.locator('.pmd-dialog-pane app-pmd-dialog-frame');
+
+        // ─── held sideways, 844x390 ───
+        // Polish pass 2026-11-22: there the Market's shelf is ~100px tall
+        // under the toolbar and the search, and the empty state, centered,
+        // drew Pelipper over the search field while its line and both
+        // buttons were clipped away. On a short screen it is one row now.
+        const reach: string[] = [];
+        await page.setViewportSize(SIDEWAYS);
+        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('post'));
+        await expect(frame, 'post').toBeVisible({ timeout: 15_000 });
+        const empty = frame.locator('.market-empty');
+        await expect(empty).toBeVisible({ timeout: 15_000 });
+        await expect(empty, 'the compact row').toHaveAttribute('data-layout', 'inline');
+        await expect(empty.locator('.lib-empty-state__actions button')).toHaveCount(2);
+        reach.push(
+            ...(await overlapFaults(
+                page,
+                'post, the empty Market',
+                ['.market-empty .lib-empty-state__heading', '.market-empty .lib-empty-state__actions button'],
+                ['.search input', '.search .hint', '.search-label', '[role="toolbar"]'],
+            )),
+            ...(await unreachableControls(page, 'post, the empty Market')),
+        );
+        // The other four counters, the guest's way: Your stall, the Vault
+        // and Parcels are the sign-in state, Kecleon Imports is browsable.
+        const counters = [
+            ['stall', '.guest button.sign-in'],
+            ['vault', '.guest button.sign-in'],
+            ['imports', 'app-trade-post-imports-counter [role="grid"]'],
+            ['parcels', '.guest button.sign-in'],
+        ] as const;
+        const postTabs = frame.getByRole('tab');
+        for (const [key, ready] of counters) {
+            // POST_TABS' order: market, stall, vault, imports, parcels.
+            const index = ['market', 'stall', 'vault', 'imports', 'parcels'].indexOf(key);
+            await postTabs.nth(index).click();
+            await expect(postTabs.nth(index)).toHaveAttribute('aria-selected', 'true');
+            await expect(frame.locator(ready).first(), `post, ${key}`).toBeVisible({ timeout: 15_000 });
+            reach.push(...(await unreachableControls(page, `post, ${key}`)));
+        }
+        await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
+        await expect(frame, 'post closed').toHaveCount(0);
+
+        // Sudowoodo's closed stall: the same fault under his tab strip.
+        const reopenWares = await closeWaresStock(page);
+        try {
+            await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('wareshop'));
+            const closedPanel = frame.locator('.closed-state');
+            await expect(closedPanel.locator('.closed-retry')).toBeVisible({ timeout: 15_000 });
+            reach.push(
+                ...(await overlapFaults(
+                    page,
+                    'wareshop, closed',
+                    ['.closed-state .closed-message', '.closed-state .closed-retry'],
+                    ['app-pmd-tab-strip', '.money', 'h2.title'],
+                )),
+                ...(await unreachableControls(page, 'wareshop, closed')),
+            );
+        } finally {
+            await reopenWares();
+        }
+        // Asked again with the stock answered: open, and cached that way for
+        // the sweep's own visit.
+        await frame.locator('.closed-state .closed-retry').click();
+        await expect(frame.locator('.closed-state')).toHaveCount(0, { timeout: 15_000 });
+        await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
+        await expect(frame, 'wareshop closed').toHaveCount(0);
+        expect(reach, 'held sideways (844x390), every control reachable and nothing on the search field or the tabs').toEqual([]);
+        await page.setViewportSize(VIEWPORT);
+
+        const stations: string[] = await page.evaluate(() => (window as any).__pmdTestApi.hubStationKeys());
+        expect(stations.length, 'the station table').toBeGreaterThanOrEqual(16);
         const faults: string[] = [];
         for (const station of stations) {
             await page.evaluate(s => (window as any).__pmdTestApi.openHubStation(s), station);

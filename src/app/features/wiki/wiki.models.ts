@@ -11,6 +11,24 @@ export interface WikiLink {
     href: string;
 }
 
+/**
+ * A picture the page draws from the game's own art, named by `kind`: the
+ * page knows how to draw each kind (`wiki.component.html`), so content
+ * stays plain data with no HTML.
+ */
+export interface WikiFigure {
+    /** `planting-timelapse`: the planting guide's time-lapse of one flower bed (`PlantingTimelapseComponent`). */
+    kind: 'planting-timelapse';
+    /** Shown under the figure, in words. */
+    caption: string;
+    /**
+     * A button shown under the figure in the in-game Journal only, never on
+     * the public /wiki (which has no game behind it). For
+     * `planting-timelapse` it opens the planting guide.
+     */
+    journalAction?: string;
+}
+
 export interface WikiTopic {
     title: string;
     paragraphs?: readonly string[];
@@ -23,6 +41,8 @@ export interface WikiTopic {
     /** A second table when one topic has two shapes of data. */
     extraTable?: WikiTable;
     links?: readonly WikiLink[];
+    /** A picture after the topic's text. */
+    figure?: WikiFigure;
 }
 
 export interface WikiSection {

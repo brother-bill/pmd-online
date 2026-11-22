@@ -207,7 +207,7 @@ import type { ShadowArt, SparkleArt } from './placed-props';
 import { SHADOW_SHEET, WALL_FACE_PX, worldToTile } from '../../../shared/lib/home-draw/furniture-draw';
 import { stillFrameName } from '../../dungeon/lib/sheets/animated-prop';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
-import { asCrop, asFlower, CROP_RIPE_STAGE, flowerLook, plantedFlower } from '../../../shared/lib/garden/garden';
+import { asCrop, asFlower, CROP_RIPE_STAGE, plantedFlower } from '../../../shared/lib/garden/garden';
 import { LUCKY_CLOVER_ITEM_ID } from '../../../shared/config/flower-genetics';
 import {
     DIG_MARKER_COLOUR,
@@ -218,10 +218,12 @@ import {
     gardenRefusalKey,
 } from '../lib/garden-verbs';
 import type { FlowerVerb } from '../lib/garden-verbs';
+import { gardenStatusLine, gardenStatusPlant, gardenWaterPrompt, renderGardenPhrase, renderGardenStatus } from '../lib/garden-status';
 import { WATERING, WATERING_SPAN_MS, wateringPlays } from '../lib/watering';
 import { GardenService, isFlowerPlacement } from '../services/garden.service';
 import type { GardenRollReport, GardenToolResult, WaterRefusal } from '../services/garden.service';
 import { CampPickupsService } from '../services/camp-pickups.service';
+import { PlantingGuideService } from '../services/planting-guide.service';
 import type { PickupTakeResult } from '../services/camp-pickups.service';
 import { CAMP_PICKUP_ITEMS, CAMP_PICKUP_KEYS } from '../../../shared/config/camp/camp-pickups.config';
 import type { CampPickupNode } from '../../../shared/config/camp/camp-pickups.config';
@@ -274,6 +276,8 @@ const CAMP_SIGN_CHOICE = 'camp-sign';
 /** The flower bed's verb choice and the carried flower's set-down choice (v2). */
 const FLOWER_VERB_CHOICE = 'flower-verb';
 const FLOWER_DIG_CHOICE = 'flower-dig';
+/** A crop bed's choice (#4607): Water while it grows, Harvest once ripe. */
+const CROP_VERB_CHOICE = 'crop-verb';
 
 /**
  * Is the camera following something (`startFollow`), or has a cutscene's
@@ -525,6 +529,7 @@ export class PlotScene extends DistrictScene {
     private readonly records = inject(TownRecordsService);
     private readonly serverClock = inject(ServerClock);
     private readonly garden = inject(GardenService);
+    private readonly plantingGuide = inject(PlantingGuideService);
     private readonly terrains = inject(HomeTerrainService);
     /** A developer map preview: the plot is shown, its day roll and seeding are not run. */
     private readonly mapPreview = inject(MapPreviewStateService);
@@ -1288,7 +1293,9 @@ export class PlotScene extends DistrictScene {
      * it is owed, then the Partner's welcome. The welcome waits for a
      * thank-you that did not finish, so the next arrival plays them in the
      * same order again. After both, the free Change of Ground a save on an
-     * old ground is owed (`maybeOfferNewGround`).
+     * old ground is owed (`maybeOfferNewGround`), and last the planting
+     * guide for a save that has a watering can and has never seen it
+     * (`maybeShowPlantingGuide`, #4607).
      */
     private async playHomeStory(stage: StagingTicket): Promise<void> {
         try {
@@ -1302,6 +1309,20 @@ export class PlotScene extends DistrictScene {
             this.crashReports.reportRejection('PlotScene.homeArrival')(error);
         });
         await this.maybeOfferNewGround(stage).catch(this.crashReports.reportRejection('PlotScene.offerNewGround'));
+        await this.maybeShowPlantingGuide(stage).catch(this.crashReports.reportRejection('PlotScene.plantingGuide'));
+    }
+
+    /**
+     * The planting guide on arriving home (#4607): `PlantingGuideService`
+     * decides whether it is owed (a can in the bag, never seen on this
+     * save). Only on the owner's own plot, never a visitor's, a room's or a
+     * preview's, and only while this stage still owns the plot. It is a
+     * dialog, not a scene on the camp, so a 3D view up does not hold it. The
+     * Kecleon shop asks the same question right after a can is bought.
+     */
+    private async maybeShowPlantingGuide(stage: StagingTicket): Promise<void> {
+        if (!this.stageOwns(stage) || this.roomScene || this.visits.readOnly() || this.mapPreview.active()) return;
+        await this.plantingGuide.maybeShow();
     }
 
     /**
@@ -2403,9 +2424,55 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
+     * What a bed says when it is inspected (#4607): its name, its stage and
+     * the time to its next one, and its water (`garden-status.ts`). The
+     * prompt of every bed's choice list, a visitor's included. Empty for
+     * anything that is not a bed.
+     */
+    private gardenStatusText(item: PlacedItem): string {
+        const status = this.garden.growthStatus(item);
+        const plant = gardenStatusPlant(item, getFurnitureDef(item.furnitureId)?.nameKey ?? '');
+        if (!status || !plant) return '';
+        const clock = { trusted: this.serverClock.trusted(), nowMs: this.serverClock.now().getTime() };
+        return renderGardenStatus(gardenStatusLine(status, plant, clock), (key, params) => this.storyText(key, params));
+    }
+
+    /**
+     * Ask what to do with a bed: its status line as the prompt, `verbs` in
+     * order (the first is the one focused) and a way to leave it last.
+     * Resolves the verb picked, or undefined for Leave or a scene gone.
+     */
+    private async askGardenVerb(
+        item: PlacedItem,
+        choiceId: string,
+        verbs: readonly { key: string; labelKey: string }[],
+    ): Promise<string | undefined> {
+        let pick: string | undefined;
+        this.dialogBusy = true;
+        try {
+            const answer = await this.sayStory([{
+                text: this.gardenStatusText(item),
+                choice: {
+                    id: choiceId,
+                    options: [
+                        ...verbs.map(verb => ({ key: verb.key, label: this.storyText(verb.labelKey) })),
+                        { key: 'leave', label: this.storyText('story.home.garden.verb.leave') },
+                    ],
+                },
+            }]);
+            pick = answer[choiceId];
+        } finally {
+            this.dialogBusy = false;
+        }
+        if (!this.scene.isActive() || !pick || pick === 'leave') return undefined;
+        return pick;
+    }
+
+    /**
      * A flower bed's verbs: Water, Pick, Dig up or Put in a seed bag, and
-     * Compost (`flowerVerbs`). Water alone is done at once, as it always was;
-     * more than one is asked as a choice, with a way to leave it.
+     * Compost (`flowerVerbs`). Always asked as a choice (#4607), even when
+     * Water is the only verb, because the choice's prompt is how the bed is
+     * inspected: its stage, the time to its next one and its water.
      */
     private async tendFlower(target: InteractTarget, origin: { x: number; y: number }): Promise<void> {
         if (this.wateringBusy || this.dialogBusy) return;
@@ -2414,29 +2481,51 @@ export class PlotScene extends DistrictScene {
         const [shovel, compost] = await Promise.all([this.garden.hasShovel(), this.garden.hasCompost()]);
         if (!this.scene.isActive()) return;
         const verbs = flowerVerbs(flower.state.stage, { shovel, compost });
-        if (verbs.length === 1) {
-            await this.waterFlower(target, origin);
+        const pick = await this.askGardenVerb(
+            target.item,
+            FLOWER_VERB_CHOICE,
+            verbs.map(verb => ({ key: verb, labelKey: FLOWER_VERB_KEYS[verb] })),
+        );
+        if (!pick) return;
+        await this.doFlowerVerb(pick as FlowerVerb, target, origin);
+    }
+
+    /**
+     * A crop bed's choice (#4607), its status line as the prompt: Water while
+     * it grows, Harvest once it is ripe (a ripe bed has nothing left to
+     * drink for), and Leave it.
+     */
+    private async tendCrop(target: InteractTarget, origin: { x: number; y: number }): Promise<void> {
+        if (this.wateringBusy || this.dialogBusy) return;
+        const crop = asCrop(target.item);
+        if (!crop) return;
+        const ripe = crop.state.stage === CROP_RIPE_STAGE;
+        const pick = await this.askGardenVerb(target.item, CROP_VERB_CHOICE, [ripe
+            ? { key: 'harvest', labelKey: 'story.home.interact.verb.harvest' }
+            : { key: 'water', labelKey: 'story.home.interact.verb.water' }]);
+        if (pick === 'harvest') await this.harvestBed(target);
+        else if (pick === 'water') await this.waterFlower(target, origin);
+    }
+
+    /**
+     * A visitor inspecting a bed (#4607): its status line, read-only. On a
+     * live visit a flower also offers the visitor's own Water
+     * (`waterAsVisitor`); anything else is said with the refusal after it.
+     */
+    private async inspectAsVisitor(
+        target: InteractTarget,
+        lineKey: string,
+        origin: { x: number; y: number },
+    ): Promise<void> {
+        if (this.wateringBusy || this.dialogBusy) return;
+        if (this.canWaterAsVisitor(target)) {
+            const pick = await this.askGardenVerb(target.item, FLOWER_VERB_CHOICE, [
+                { key: 'water', labelKey: FLOWER_VERB_KEYS.water },
+            ]);
+            if (pick === 'water') await this.waterAsVisitor(target, origin);
             return;
         }
-        let pick: string | undefined;
-        this.dialogBusy = true;
-        try {
-            const answer = await this.sayStory([{
-                text: this.storyText('story.home.garden.verb.prompt'),
-                choice: {
-                    id: FLOWER_VERB_CHOICE,
-                    options: [
-                        ...verbs.map(verb => ({ key: verb, label: this.storyText(FLOWER_VERB_KEYS[verb]) })),
-                        { key: 'leave', label: this.storyText('story.home.garden.verb.leave') },
-                    ],
-                },
-            }]);
-            pick = answer[FLOWER_VERB_CHOICE];
-        } finally {
-            this.dialogBusy = false;
-        }
-        if (!this.scene.isActive() || !pick || pick === 'leave') return;
-        await this.doFlowerVerb(pick as FlowerVerb, target, origin);
+        await this.sayTexts([this.gardenStatusText(target.item), this.storyText(lineKey)]);
     }
 
     private async doFlowerVerb(verb: FlowerVerb, target: InteractTarget, origin: { x: number; y: number }): Promise<void> {
@@ -3584,13 +3673,10 @@ export class PlotScene extends DistrictScene {
     private interactionLabel(interaction: HomeInteraction): string {
         if (interaction.kind !== 'verb') return this.storyText(interaction.target.def.nameKey);
         const verb = interaction.target.verb;
-        return this.storyText(
-            verb.verb === 'water'
-                ? verb.nameKey === 'story.home.interact.verb.harvest'
-                    ? verb.nameKey
-                    : this.waterLabelKey(interaction.target.item)
-                : verb.nameKey ?? interaction.target.def.nameKey,
-        );
+        if (verb.verb === 'water' && verb.nameKey !== 'story.home.interact.verb.harvest') {
+            return this.waterLabel(interaction.target.item);
+        }
+        return this.storyText(verb.nameKey ?? interaction.target.def.nameKey);
     }
 
     /**
@@ -3604,13 +3690,14 @@ export class PlotScene extends DistrictScene {
      * (`flowerDeathDays`). Reading them off `flowerLook` rather than off the
      * raw state keeps this and the on-screen mark answering out of one
      * function — a prompt that said "Watered" over a flower drawn dry would
-     * be worse than either.
+     * be worse than either. Since #4607 it adds the stage ("Water · Sprout",
+     * "Watered · In bloom"), and a crop bed reads its own water stamp
+     * (`gardenWaterPrompt`).
      */
-    private waterLabelKey(item: PlacedItem): string {
-        const look = flowerLook(item, this.gardenDay);
-        if (look?.damp) return 'story.home.interact.verb.water-done';
-        if (look?.stage === 'wilted') return 'story.home.interact.verb.water-wilted';
-        return 'story.home.interact.verb.water';
+    private waterLabel(item: PlacedItem): string {
+        const phrase = gardenWaterPrompt(item, this.gardenDay);
+        if (!phrase) return this.storyText('story.home.interact.verb.water');
+        return renderGardenPhrase(phrase, (key, params) => this.storyText(key, params));
     }
 
     private interact(): void {
@@ -4194,10 +4281,12 @@ export class PlotScene extends DistrictScene {
     ): boolean {
         if (!interaction) return false;
         if (interaction.kind === 'refused') {
-            // A friend's water (v2): a visitor with a can may water a flower
-            // on a live visit. It writes nothing here; the owner applies it.
-            if (this.canWaterAsVisitor(interaction.target)) {
-                void this.waterAsVisitor(interaction.target, origin);
+            // A visitor inspects a bed read-only (#4607), and with a can may
+            // water a flower on a live visit (v2). It writes nothing here;
+            // the owner applies it.
+            const bed = interaction.target.item;
+            if (interaction.target.verb.verb === 'water' && (asFlower(bed) || asCrop(bed))) {
+                void this.inspectAsVisitor(interaction.target, interaction.lineKey, origin);
                 return true;
             }
             void this.sayLines([interaction.lineKey]);
@@ -4237,16 +4326,16 @@ export class PlotScene extends DistrictScene {
                 // A row carrying the verb that is neither a flower nor a crop
                 // (the verb is declarable on any row) keeps D2's
                 // honest line rather than pretending to pour.
-                if (asCrop(target.item)?.state.stage === CROP_RIPE_STAGE) {
-                    void this.harvestBed(target);
+                // A crop bed asks Water or Harvest, under its status line (#4607).
+                if (asCrop(target.item)) {
+                    void this.tendCrop(target, origin);
                     return true;
                 }
-                if (!asCrop(target.item) && !isFlowerPlacement(target.item.furnitureId)) {
+                if (!isFlowerPlacement(target.item.furnitureId)) {
                     void this.sayLines(['story.home.interact.nothing-to-water']);
                     return true;
                 }
-                // A flower may offer more than water (v2): `tendFlower` asks
-                // which, and waters straight away when water is all there is.
+                // A flower asks which verb (v2), under its status line (#4607).
                 if (asFlower(target.item)) {
                     void this.tendFlower(target, origin);
                     return true;
