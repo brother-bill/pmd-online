@@ -95,7 +95,18 @@ export const BALANCE = {
             maxTotalVertices: 512, maxPaintingDimension: 4096,
             maxPaintingPixels: 4 * 1024 * 1024,
             maxAtlasDimension: 4096, maxAtlasPixels: 4 * 1024 * 1024,
-            maxTextures: 8, resourceBudgetBytes: 32 * 1024 * 1024,
+            /**
+             * Textures per visit, in two pools (`ZoneAmbienceBudget`).
+             * `maxTextures` is the sidecar's own atlases: one per water
+             * region, one for the lava strip, so at most eight water
+             * regions. `maxDecorationTextures` is what is drawn over them:
+             * a biome's mote, caustics or weather sheets, the lava glow
+             * disc. Separate so a mote can never take a waterfall's atlas
+             * (Rub-a-Dub River's east fall, 2026-11-22). Memory is the one
+             * byte budget, shared, with the authored atlases' bytes set
+             * aside before decoration asks.
+             */
+            maxTextures: 8, maxDecorationTextures: 4, resourceBudgetBytes: 32 * 1024 * 1024,
             retainedBytesPerPixel: 8, maxParticles: 128,
             /**
              * Authored point lights and lamp props per sidecar (doc 61). Lava

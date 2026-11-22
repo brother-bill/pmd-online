@@ -9,9 +9,10 @@ import { clipZoneAmbienceSprite, projectZoneAmbiencePoint } from '../../../../..
 import { WATER_STRIP_GUTTER_PX } from '../../district-painted-water';
 import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from '../../district-plumbing';
 import type { PixelBuffer } from '../../district-water-mask';
-import type { ZoneAmbienceBudget } from '../water/water-renderer';
+import { outlineAtlasBounds } from '../water/water-renderer';
+import type { ZoneAmbienceBudget, ZoneAmbienceUse } from '../water/water-renderer';
 import { bakeLavaFrame, bakeLavaGlow, lavaFrameIndex, lavaGlowLevel, lavaHotColor } from './lava-frame';
-import { rasterLavaRegions } from './lava-regions';
+import { orderZoneLavaRegions, rasterLavaRegions } from './lava-regions';
 import type { LavaBounds, RasterLavaRegion } from './lava-regions';
 
 const limits = BALANCE.zoneAmbience.limits;
@@ -26,6 +27,26 @@ export const LAVA_SURFACE_DEPTH = DISTRICT_DEPTHS.below + 1;
 /** Phaser's `FilterMode.LINEAR`: the halo is a soft gradient, stretched, and must not show its texels. */
 const LINEAR_FILTER = 0;
 let serial = 0;
+
+/**
+ * The bytes a sidecar's lava strip will hold at its larger quality, read from
+ * the outlines alone (an upper bound: a mask never leaves its outline's box),
+ * laid out as `buildSurfaces` lays them: one row per region, the widest
+ * region's frames setting the width, rows the atlas limits refuse left out.
+ */
+export function lavaAtlasClaim(spec: Pick<ZoneAmbienceSpec, 'lava' | 'painting'>): number {
+    const gutter = WATER_STRIP_GUTTER_PX, frames = Math.max(tuning.frameCount, tuning.lightFrameCount);
+    const boxes = orderZoneLavaRegions(spec.lava ?? []).map(region => outlineAtlasBounds(region.outline, spec.painting))
+        .filter(box => box.w > 0 && box.h > 0 && frames * (box.w + gutter) - gutter <= limits.maxAtlasDimension);
+    const width = Math.max(0, ...boxes.map(box => frames * (box.w + gutter) - gutter));
+    let height = 0;
+    for (const box of boxes) {
+        const bottom = (height ? height + gutter : 0) + box.h;
+        if (bottom > limits.maxAtlasDimension || width * bottom > limits.maxAtlasPixels) continue;
+        height = bottom;
+    }
+    return width * height * limits.retainedBytesPerPixel;
+}
 
 export interface LavaRendererOptions {
     /** Already-read painting pixels, or a reader; a quality change reads again rather than holding them. */
@@ -116,8 +137,8 @@ export class LavaRenderer implements ZoneAmbienceRenderer {
     }
 
     /** Reserve from the visit's budget; the release is held until teardown. */
-    private reserve(bytes: number, textures: number): (() => void) | null {
-        const release = this.options.budget.reserve(bytes, textures);
+    private reserve(bytes: number, textures: number, use: ZoneAmbienceUse): (() => void) | null {
+        const release = this.options.budget.reserve(bytes, textures, 0, use);
         if (!release) return null;
         let released = false;
         const once = () => {
@@ -178,7 +199,7 @@ export class LavaRenderer implements ZoneAmbienceRenderer {
                 this.issues.push(`Atlas limit: ${raster.region.id}`); continue;
             }
             const bytes = width * (bottom - height) * limits.retainedBytesPerPixel;
-            const release = this.reserve(bytes, rows.length ? 0 : 1);
+            const release = this.reserve(bytes, rows.length ? 0 : 1, 'authored');
             if (!release) { this.issues.push(`Visit resource budget: ${raster.region.id}`); continue; }
             rows.push({ raster, y: top, bytes, release });
             height = bottom;
@@ -225,7 +246,7 @@ export class LavaRenderer implements ZoneAmbienceRenderer {
     private buildHalos(rasters: RasterLavaRegion[], size: number): void {
         if (!rasters.length) return;
         const bytes = size * size * limits.retainedBytesPerPixel;
-        const release = this.reserve(bytes, 1);
+        const release = this.reserve(bytes, 1, 'decoration');
         if (!release) { this.issues.push('Visit resource budget: lava glow'); return; }
         const key = `__zone-lava-glow-${serial++}`;
         try {
