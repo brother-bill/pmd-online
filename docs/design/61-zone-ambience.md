@@ -202,6 +202,29 @@ Plot home grounds and story descriptors keep `zoneDescriptor`'s `lighting: {}`.
 - `ZoneScene.nightReport()` gives the mood, the ambient, each light's level and
   the map's report.
 
+### Lava surfaces (`LavaRenderer`, 2026-11-22)
+
+`DistrictAmbience` registers a `LavaRenderer` when the sidecar has `lava`, on the
+visit's shared budget and the mount's one read of the painting (README:
+`features/town/scenes/district/ambience/lava/README.md`).
+
+- **Surfaces** are strips baked from the painting's own pixels inside each mask,
+  as water's are: a `pool` pulses toward its own hottest painted color, a
+  `flowing` region's crust slides along `direction` (two cross-faded copies, no
+  seam), and a `falling` one slides down while its foot band churns. Frame 0 is
+  the painting exactly. They sit in the painting's band (`DISTRICT_DEPTHS.below +
+  1`), take no town tint, and the night's light map keeps them full-bright.
+- **Halos** are one soft disc texture stretched over each region, ADD at
+  `DISTRICT_LIGHTING_DEPTHS.emissive`. Their alpha follows the frame's
+  `emissiveStrength` (0 by day) and a pulse or a flame flicker.
+- **Defaults** for an absent `pulse` or `glow` are the night's:
+  `BALANCE.zoneNight.lava.pulseSeconds` and `.glow`.
+- **Reduced motion** holds frame 0 and a steady halo. **Light** quality bakes
+  half the frames (6, not 12) and a quarter-size halo texture, and holds the
+  halo steady. A live switch rebuilds the textures from a fresh read.
+- **Budget:** two textures whatever the region count (one atlas row per region,
+  plus the halo). Retained bytes are the two textures' area × 8.
+
 ## Parsing and coordinates
 
 Use `parseZoneAmbienceSpec(unknown, expectedSlug, actualImageDimensions)` before
