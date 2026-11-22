@@ -348,6 +348,31 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.plotFrame()).toBeNull();
     });
 
+    it("keeps the camera's cover as the plot is left, the fade's last step included, until a source attaches again", async () => {
+        const { walk } = setup();
+        // Phaser's fade-out: alpha 0.97 on the last frame the view drew, then
+        // 1 and FADE_OUT_COMPLETE in one step, whose handler leaves the plot.
+        let alpha = 0.97;
+        walk.attachSource({ ...source(), shade: () => ({ alpha, color: 'rgb(0, 0, 0)' }) });
+        expect(walk.partingFrame()).toBeNull();
+        alpha = 1;
+        await walk.leavePlot();
+        expect(walk.plotFrame()).toBeNull();
+        expect(walk.partingFrame()).toEqual({ shade: { alpha: 1, color: 'rgb(0, 0, 0)' } });
+        // The shutdown's second leave, with the source already gone, keeps it.
+        await walk.leavePlot();
+        expect(walk.partingFrame()).toEqual({ shade: { alpha: 1, color: 'rgb(0, 0, 0)' } });
+        // The next camp starts with nothing over it.
+        walk.attachSource(source());
+        expect(walk.partingFrame()).toBeNull();
+        // A camp left with nothing over it (or a source with no camera) leaves no cover.
+        await walk.leavePlot();
+        expect(walk.partingFrame()).toBeNull();
+        walk.attachSource({ ...source(), shade: () => null });
+        await walk.leavePlot();
+        expect(walk.partingFrame()).toBeNull();
+    });
+
     it('offers the camp in 3D exactly when the toggle would act: a pilot camp, a capable device, the switch on, the editor shut', () => {
         const { walk, overlay, editorOpen, flush } = setup();
         expect(walk.offered()).toBe(false);
