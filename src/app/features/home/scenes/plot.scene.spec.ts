@@ -1241,6 +1241,7 @@ import { getHouse } from '../../../shared/config/home/house-registry';
 import { yardOrigin } from './base-ground';
 import { houseColliderBoxes, plotPropColliders, yardPieceBox, type PlotHouse } from './plot-prop-colliders';
 import { houseModelSetbackWorld } from '../lib/house-model-footprint';
+import { exteriorSize } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 describe('the outdoor plot stands its props up as solid on a pilot camp', () => {
@@ -1274,7 +1275,8 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
                 }),
             },
         };
-        const room: RoomLayout = { id: 'exterior', w: 5, h: 5, placed: opts.placed ?? [] };
+        // The tier-1 default, the size `yardOrigin(door, 1)` below centres on the door.
+        const room: RoomLayout = { id: 'exterior', ...exteriorSize(1), placed: opts.placed ?? [] };
         const house = getHouse('house')!;
         const scene = Object.create(PlotScene.prototype) as PlotScene;
         Object.assign(scene, {
@@ -1328,7 +1330,8 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
     });
 
     it('is exactly what the pure module answers for the same camp', () => {
-        const f = propFixture({ placed: [crate(0, 4), crate(2, 2), crate(2, 3)] });
+        // The 7×7 yard's door cell is (3,3) and its porch (3,4).
+        const f = propFixture({ placed: [crate(0, 4), crate(3, 3), crate(3, 4)] });
         f.refresh();
         const map = Reflect.get(f.scene, 'map') as { colliders: never; widthPx: number; heightPx: number; anchors: Map<string, { x: number; y: number }> };
         const expected = plotPropColliders({
@@ -1342,7 +1345,7 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
             exit: (Reflect.get(f.scene, 'exitRects') as Map<string, never>).get('hub'),
         });
         // The doorway and porch crates yield; the corner one stands.
-        expect(expected.skipped).toEqual(['crate-2-2', 'crate-2-3']);
+        expect(expected.skipped).toEqual(['crate-3-3', 'crate-3-4']);
         expect(near(f.groups[0].boxes)).toEqual(near(expected.colliders.map(({ x, y, w, h }) => ({ x, y, w, h }))));
     });
 

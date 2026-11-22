@@ -93,11 +93,12 @@ async function plantAPair(page: Page): Promise<{ placed: number; roomId: string 
             if (editor.state().roomId === 'yard') break;
         }
         let placed = 0;
-        // The bottom row of a tier-1 yard. Since W5a (doc 33 §3) the yard is
-        // the ground AROUND the door — a 5×5 grid with the house standing in
-        // the middle of it — so the rows above the door cell are wall, and a
-        // pair planted there is refused with `not-your-ground`.
-        for (const [x, y] of [[1, 4], [2, 4]]) {
+        // Two rows below the door of a tier-1 yard. Since W5a (doc 33 §3) the
+        // yard is the ground AROUND the door — a 7×7 grid since #4606, with
+        // the house standing in the middle of it — so the rows above the door
+        // cell are wall, and a pair planted there is refused with
+        // `not-your-ground`. The ground the 5×5 yard's bottom row was.
+        for (const [x, y] of [[2, 5], [3, 5]]) {
             editor.select('flowers_town_3');
             editor.cursor(x, y);
             if (await editor.place()) placed++;
@@ -304,9 +305,9 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
                 if (editor.state().roomId === 'yard') break;
             }
             editor.select('flowers_town_3');
-            // Bottom row again — the house stands in the middle of the yard
-            // since W5a (doc 33 §3), so row 1 is wall.
-            editor.cursor(2, 4);
+            // Below the door again — the house stands in the middle of the
+            // yard since W5a (doc 33 §3), so row 1 is wall.
+            editor.cursor(3, 5);
             const placed = await editor.place();
             editor.close();
             if (!placed) return { opened: true, placed: false };

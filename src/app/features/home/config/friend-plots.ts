@@ -34,10 +34,17 @@ import type { TerrainId } from '../../../shared/config/terrain-registry';
  * smallest walkers, offered by the prompt over the base's own points, at
  * least one walk-up radius from them and from each other, below a standable
  * cell (where a deed holder arrives), on the map with its art, clear of the
- * spawn and the road home, and outside the yard at every tier the map allows.
- * Nearest the road sign first. `friend-plot-reach.spec.ts` holds every row to
- * those rules, so a re-cut map that breaks one fails there, not in a
- * playtest.
+ * spawn and the road home, and off the yard, the sign and the spot below it
+ * both, at every size the yard can stand at: each tier's default and every
+ * `YARD_PLOTS` row, offered or not (#4606). Nearest the road sign first,
+ * but for cavestop, whose road sign moved east off the 15×15 yard and left
+ * slot 1 a little nearer it than slot 0. `friend-plot-reach.spec.ts` holds
+ * every row to those rules, so a re-cut map that breaks one fails there,
+ * not in a playtest.
+ *
+ * Moved for the yard sizes (#4606, 2026-11-22): forest's slot 2, spring's
+ * slots 0 and 1, and all three of garden's, whose road sign went to the west
+ * of the arrival clearing so all four signs still stand in it.
  */
 
 /** Slot numbers, in order — exactly one per server slot. */
@@ -48,13 +55,13 @@ export const FRIEND_PLOT_SLOTS: readonly number[] = Array.from(
 
 /** Each base camp's three sign points, slot order, in map px. */
 export const FRIEND_PLOT_SIGNS: Readonly<Record<TerrainId, readonly MapPoint[]>> = {
-    forest: [{ x: 340, y: 400 }, { x: 284, y: 348 }, { x: 344, y: 264 }],
+    forest: [{ x: 340, y: 400 }, { x: 284, y: 348 }, { x: 352, y: 264 }],
     cliff: [{ x: 700, y: 292 }, { x: 640, y: 324 }, { x: 588, y: 296 }],
     cavestop: [{ x: 344, y: 408 }, { x: 396, y: 376 }, { x: 292, y: 384 }],
     snow: [{ x: 440, y: 192 }, { x: 492, y: 248 }, { x: 536, y: 152 }],
     canyon: [{ x: 1060, y: 332 }, { x: 1004, y: 388 }, { x: 1016, y: 296 }],
-    spring: [{ x: 280, y: 304 }, { x: 232, y: 336 }, { x: 192, y: 296 }],
-    garden: [{ x: 168, y: 280 }, { x: 176, y: 224 }, { x: 228, y: 200 }],
+    spring: [{ x: 304, y: 296 }, { x: 248, y: 312 }, { x: 192, y: 296 }],
+    garden: [{ x: 212, y: 240 }, { x: 176, y: 196 }, { x: 248, y: 196 }],
 };
 
 /**

@@ -156,14 +156,14 @@ import {
     EXTERIOR_ID,
     TENT_ROOM_ID,
     blockedCells,
-    exteriorSize,
     footprintBox,
     footprintSize,
     itemAt,
     roomDoor,
-    slotCap,
+    roomSlotCap,
     tentRoom,
     yardDoorCell,
+    yardShape,
 } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import {
@@ -2061,7 +2061,7 @@ export class PlotScene extends DistrictScene {
     private yardSize(): { w: number; h: number } {
         const room = this.yardRoom();
         if (room) return { w: room.w, h: room.h };
-        return exteriorSize(this.visits.snapshot()?.tier ?? this.editor.tier());
+        return yardShape(this.visits.snapshot()?.tier ?? this.editor.tier());
     }
 
     /**
@@ -2123,7 +2123,7 @@ export class PlotScene extends DistrictScene {
                 origin: this.yardOrigin,
                 blocked,
                 taken,
-                freeSlots: slotCap(this.editor.tier(), true) - room.placed.length,
+                freeSlots: roomSlotCap(this.editor.tier(), room) - room.placed.length,
             });
             // The day the beds are planted on: the pointer the roll just
             // resolved, asked of the service when the roll has not run.
@@ -3073,8 +3073,8 @@ export class PlotScene extends DistrictScene {
         const yard = this.yardInteractionAt(sprite.x, sprite.y);
         if (this.nearestTarget) {
             // An anchor in reach keeps the key — unless the walker is plainly
-            // at a yard piece instead. A tier-1 yard (5x5, door in the middle)
-            // lies almost wholly inside the door's walkUpPromptRadiusPx, so
+            // at a yard piece instead. A tier-1 yard (7x7, door in the middle)
+            // lies largely inside the door's walkUpPromptRadiusPx, so
             // "anchor always wins" left every yard piece dead there (#3590).
             // Standing nearer the door than the piece still gives the door.
             if (!yard || !this.yardPieceNearerThanAnchor(yard, sprite.x, sprite.y)) {

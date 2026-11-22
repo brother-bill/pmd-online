@@ -29,7 +29,7 @@ import { CROPS, cropOf } from '../../config/crops.config';
 import type { CropId } from '../../config/crops.config';
 import { chance, pick } from '../util/rng';
 import { chebyshev } from '../grid/grid-util';
-import { EXTERIOR_ID, cellKey, footprintCells, isWallCell, roomBlocked, slotCap } from '../home-layout/placement';
+import { EXTERIOR_ID, cellKey, footprintCells, isWallCell, roomBlocked, roomSlotCap } from '../home-layout/placement';
 import { formatDayKey } from '../time/day-key';
 import type { Cell, PlacedItem, RoomLayout } from '../home-layout/placement';
 import type { PmdGardenRecord } from '../../types/records/garden';
@@ -852,7 +852,7 @@ function pollinate(options: PollinateOptions): BredChild[] {
         .filter(flower => flower.state.stage === 'bloom' && drank(flower.state));
     if (parents.length === 0) return [];
 
-    const cap = slotCap(options.tier, room.id === EXTERIOR_ID);
+    const cap = roomSlotCap(options.tier, room);
     let used = placed.length;
     const taken = new Set<string>(options.blockedGround);
     const out: BredChild[] = [];
@@ -1004,7 +1004,7 @@ function sproutWeeds(options: {
     const odds = rules.chance * season.weedFactor;
     if (odds <= 0) return [];
     const cloverOdds = rules.luckyCloverChance * season.cloverFactor;
-    const cap = slotCap(options.tier, options.room.id === EXTERIOR_ID);
+    const cap = roomSlotCap(options.tier, options.room);
     let used = options.placed.length;
     const taken = new Set<string>(options.blockedGround);
     const out: { item: PlacedItem; beside: FlowerSpecies; clover: boolean }[] = [];
