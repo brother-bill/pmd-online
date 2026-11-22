@@ -1562,9 +1562,6 @@
         "market": {
             "rateLimited": "El puesto está recibiendo demasiadas solicitudes. Esperaremos antes de volver a intentarlo; los productos mostrados pueden estar desactualizados.",
             "title": "Oficina de trueque",
-            "table": {
-                "caption": "Anuncios abiertos en la Oficina de trueque, ordenables por mercancía, precio y fecha de publicación."
-            },
             "search": {
                 "label": "Buscar",
                 "hint": "Busca el nombre completo de un objeto o especie, no una parte."
@@ -1593,25 +1590,11 @@
                 "imports": "Importaciones Kecleon",
                 "parcels": "Paquetes"
             },
-            "column": {
-                "good": "Mercancía",
-                "seller": "Vendedor",
-                "price": "Precio",
-                "status": "Estado",
-                "listed": "Publicado",
-                "action": "Acción"
-            },
             "status": {
                 "active": "En venta",
                 "sold": "Vendido",
                 "cancelled": "Retirado",
                 "expired": "Caducado"
-            },
-            "sort": {
-                "action": "Ordenar por {{column}}: ahora {{order}}",
-                "ascending": "de menor a mayor",
-                "descending": "de mayor a menor",
-                "unsorted": "sin ordenar"
             },
             "filter": {
                 "label": "Mostrar",
