@@ -235,6 +235,7 @@ import type { FriendLotView, FriendPlotsRead } from '../services/friend-plots.se
 import { plotEditTarget } from '../lib/plot-edit-gate';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
 import { houseDoor, type HouseDoor } from '../lib/decorate-entry';
+import { parseYardSpot, readDecorateWalkIn, type YardSpot } from '../lib/decorate-return';
 import type { FriendPlot, FriendPlotsResponse } from '@singularity/pmd-contracts';
 import { FriendPlotSignDialogComponent } from '../ui/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import type {
@@ -620,6 +621,20 @@ export class PlotScene extends DistrictScene {
      * visit's scene data, so it can never outlive the one walk.
      */
     private decorateOnArrival = false;
+    /**
+     * Where on the camp that Decorate was pressed (`decorate-return.ts`):
+     * the editor's close walks the player back out to it. Null for a
+     * Decorate pressed in the house, which stays in the house.
+     */
+    private decorateBack: YardSpot | null = null;
+    /**
+     * Back on the camp from the yard's Decorate: the spot the walker is
+     * stood on, facing as they were, and the 3D camera's framing. Null for
+     * every other arrival.
+     */
+    private returnSpot: YardSpot | null = null;
+    /** The return spot is to be checked against the yard's solid pieces once they stand (`refreshPropColliders`). */
+    private returnSpotUnchecked = false;
     /** The blob under a standing prop; null until (and unless) the art lands. */
     private shadowArt: ShadowArt | null = null;
     /**
@@ -1187,7 +1202,21 @@ export class PlotScene extends DistrictScene {
         if (!this.stillStaging(stage)) return;
         this.refreshYardGeometry();
 
-        if (this.arrivedFrom === 'room') {
+        if (this.arrivedFrom === 'room' && this.returnSpot) {
+            // Back from the yard's Decorate (`decorate-return.ts`): where the
+            // player stood, facing as they were, and the 3D camera's framing
+            // for the camp's view to mount on. They never walked through the
+            // door, so the house stays shut.
+            const spot = this.returnSpot;
+            this.friendPlots.lot.set(null);
+            this.placeLeader(spot.x, spot.y);
+            this.player.face(spot.facing, spot.heading);
+            this.camp3dWalk.resumeFraming(spot.camera);
+            // The editor was left on the Yard; the house's own room is what
+            // the next walk in through the door shows (the room did this
+            // itself while the player stayed inside, `updateRoomWalker`).
+            if (this.editor.room()?.id === EXTERIOR_ID && !this.editor.open()) this.editor.selectRoom(0);
+        } else if (this.arrivedFrom === 'room') {
             // Out of a slot's view, the walker is back at that slot's sign.
             const lot = this.friendPlots.lot();
             this.friendPlots.lot.set(null);
@@ -1220,7 +1249,7 @@ export class PlotScene extends DistrictScene {
      * Every other arrival is closed from the first frame and registers nothing.
      */
     private shutDoorAfterReveal(stage: StagingTicket): void {
-        if (this.roomScene || this.arrivedFrom !== 'room') return;
+        if (this.roomScene || this.arrivedFrom !== 'room' || this.returnSpot) return;
         const visuals = this.houseVisuals;
         this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
             if (!this.stageOwns(stage) || this.houseVisuals !== visuals) return;
@@ -1645,13 +1674,43 @@ export class PlotScene extends DistrictScene {
     private decorateIfWalkedIn(): void {
         if (!this.roomScene || !this.decorateOnArrival) return;
         this.decorateOnArrival = false;
-        if (!this.editor.insideHouse()) return;
-        void this.editor.openOnYard().catch(this.crashReports.reportRejection('PlotScene.openOnYard'));
+        if (!this.editor.insideHouse()) {
+            this.walkBackToYard();
+            return;
+        }
+        void this.editor.openOnYard().then(opened => {
+            // The player never asked to be in the house: an editor that did
+            // not open (a save in flight, a door shut on the way) walks them
+            // straight back out, and one that did, once it closes.
+            if (!opened) this.walkBackToYard();
+            else if (this.decorateBack) this.editor.whenClosed(() => this.walkBackToYard(), this);
+        }).catch(this.crashReports.reportRejection('PlotScene.openOnYard'));
+    }
+
+    /**
+     * The yard's Decorate is over (owner playtest 2026-11-21: "when i leave
+     * the 3d editor when outside, it puts me back in my house even though i
+     * was never in there decorating"): out to the camp, onto the spot it was
+     * pressed on, facing as they were, in the view they were in
+     * (`decorate-return.ts`). Called inside the editor's close, before its
+     * views come down, so the curtain is down before the room could show:
+     * 2D or 3D, the house's inside is never on screen. Once per walk in.
+     */
+    private walkBackToYard(): void {
+        const back = this.decorateBack;
+        this.decorateBack = null;
+        if (!back || !this.roomScene || !this.scene.isActive() || this.departing || !this.interiorOpen) return;
+        void this.leaveInterior({ back }).catch(this.crashReports.reportRejection('PlotScene.walkBackToYard'));
     }
 
     protected override onInit(data?: object): void {
         super.onInit(data);
-        this.decorateOnArrival = this.roomScene && (data as { decorate?: unknown } | undefined)?.decorate === 'yard';
+        const walkIn = this.roomScene ? readDecorateWalkIn(data) : { onYard: false, back: null };
+        this.decorateOnArrival = walkIn.onYard;
+        this.decorateBack = walkIn.back;
+        const arrival = data as { from?: unknown; back?: unknown } | undefined;
+        this.returnSpot = !this.roomScene && arrival?.from === 'room' ? parseYardSpot(arrival.back) : null;
+        this.returnSpotUnchecked = this.returnSpot !== null;
     }
 
     // ─── the Decorate entry (decorate-entry.ts) ───
@@ -1719,7 +1778,16 @@ export class PlotScene extends DistrictScene {
         if (this.roomScene || this.dialogBusy || this.departing || this.visitBusy || this.isUiCaptured()) return;
         if (!this.player?.sprite || this.player.inputLocked) return;
         this.friendPlots.lot.set(null);
-        await this.enterInterior({ decorate: true });
+        // Where the player is, so the editor's close puts them back here.
+        const sprite = this.player.sprite;
+        const back: YardSpot = {
+            x: sprite.x,
+            y: sprite.y,
+            facing: this.player.direction,
+            heading: this.player.heading,
+            camera: this.camp3dWalk.framing(),
+        };
+        await this.enterInterior({ decorate: back });
         // Called off and still here: the yard's door stands again.
         if (this.scene.isActive() && !this.departing) this.publishYardDoor();
     }
@@ -2807,8 +2875,26 @@ export class PlotScene extends DistrictScene {
         });
         if (props.colliders.length > 0) this.propObstacles = buildColliders(this, props.colliders);
         this.attachPropCollider();
+        this.settleReturnSpot();
         const standing = new Set(props.dressing.map(piece => piece.instanceId));
         this.drawDressing(this.campDressing().filter(item => standing.has(item.instanceId)));
+    }
+
+    /**
+     * Back from the yard's Decorate onto the spot it was pressed on: if the
+     * editor stood a solid piece (or a bigger house) there, the walker would
+     * be inside its box, so they come out at the door instead, the one place
+     * `plotPropColliders` always keeps open. Checked once, against the first
+     * set of boxes the arrival stands up.
+     */
+    private settleReturnSpot(): void {
+        if (!this.returnSpotUnchecked) return;
+        this.returnSpotUnchecked = false;
+        const sprite = this.player?.sprite;
+        if (!sprite || !this.propObstacles || !this.physics.overlap(sprite, this.propObstacles)) return;
+        const door = this.doorPoint();
+        this.placeLeader(door.x, door.y + CELL_PX);
+        this.player.face('down');
     }
 
     /**
@@ -4656,7 +4742,7 @@ export class PlotScene extends DistrictScene {
         return this.interiorOpen && !!this.houseSet;
     }
 
-    private async enterInterior({ door: throughDoor = true, decorate = false }: { door?: boolean; decorate?: boolean } = {}): Promise<void> {
+    private async enterInterior({ door: throughDoor = true, decorate }: { door?: boolean; decorate?: YardSpot } = {}): Promise<void> {
         if (this.roomScene || this.departing || !this.player?.sprite) return;
         this.departing = true;
         this.player.inputLocked = true;
@@ -4702,8 +4788,9 @@ export class PlotScene extends DistrictScene {
                 () => this.fadeOut(BALANCE.homeRoomFadeMs),
                 () => { this.restaging = true; },
                 // The yard's Decorate (`decorateFromYard`) rides in the scene
-                // data, so it belongs to this one walk in and nothing later.
-                () => this.transitionToLazy(Scenes.HomeRoom, decorate ? { decorate: 'yard' } : undefined),
+                // data, so it belongs to this one walk in and nothing later,
+                // and with it the spot the walk back out returns to.
+                () => this.transitionToLazy(Scenes.HomeRoom, decorate ? { decorate: 'yard', back: decorate } : undefined),
             );
         } catch (error) {
             // `handoffInterior` has already given back the walker and the light.
@@ -4859,13 +4946,19 @@ export class PlotScene extends DistrictScene {
         }
     }
 
-    private async leaveInterior(): Promise<void> {
+    /**
+     * Out of the house to the camp: at the door, or with `back`, the spot the
+     * yard's Decorate was pressed on (`walkBackToYard`). That walk back is
+     * always under the curtain, the editor's 3D view or the 2D yard pane
+     * alike, since the room behind either was never the player's to see.
+     */
+    private async leaveInterior({ back }: { back?: YardSpot } = {}): Promise<void> {
         if (!this.roomScene || this.departing) return;
         this.departing = true;
         this.player.inputLocked = true;
         // Walking the room in 3D, the curtain covers it before it goes, so
         // the 2D room it gives back is never on screen (owner 2026-11-04).
-        await this.coverBefore3dLeaves(Scenes.Plot, this.home3dWalk.isOpen() || this.camp3dWalk.isOpen());
+        await this.coverBefore3dLeaves(Scenes.Plot, !!back || this.home3d.isOpen() || this.home3dWalk.isOpen() || this.camp3dWalk.isOpen());
         // The docked editor's camp goes with the room it was handed from.
         this.leaveYardCamp();
         await this.home3dWalk.leaveRoom(true);
@@ -4874,7 +4967,7 @@ export class PlotScene extends DistrictScene {
         await this.handoffInterior(
             () => this.fadeOut(BALANCE.homeRoomFadeMs),
             () => { this.restaging = true; },
-            () => this.transitionTo(Scenes.Plot, { from: 'room' }),
+            () => this.transitionTo(Scenes.Plot, back ? { from: 'room', back } : { from: 'room' }),
         );
     }
 
@@ -4895,7 +4988,9 @@ export class PlotScene extends DistrictScene {
         if (this.sitting && this.editor.open()) this.standUp();
         if (this.sitting) return;
         // The yard remains an editor view, never a room to walk around in.
-        if (!this.editor.open() && this.viewRoom()?.id === EXTERIOR_ID) {
+        // On the way out (`leaveInterior`) it stays drawn: switching would
+        // paint the house's inside under the closing fade.
+        if (!this.editor.open() && this.viewRoom()?.id === EXTERIOR_ID && !this.departing) {
             this.editor.selectRoom(0);
             return;
         }
@@ -4942,6 +5037,8 @@ export class PlotScene extends DistrictScene {
         this.plotPermissionWatcher = undefined;
         this.yardCampWatcher?.destroy();
         this.yardCampWatcher = undefined;
+        // A walk back out armed on this room's editor goes with the room.
+        this.editor.forgetWhenClosed(this);
         this.adoptOutdoorLighting(undefined);
         this.detachHome3d?.();
         this.detachHome3d = undefined;
