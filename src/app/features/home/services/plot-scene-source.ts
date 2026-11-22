@@ -229,4 +229,14 @@ export interface PlotSceneSource {
      * it: the leader turns to face it without a step (the dungeon's rule).
      */
     face?(at: PlotPoint): void;
+    /**
+     * The main camera's fade or flash right now (`cameraShade`), read once
+     * by `Camp3dWalkService.leavePlot` as the source goes. Phaser sets a
+     * fade-out's alpha to 1 in the same step that emits FADE_OUT_COMPLETE,
+     * and the road home leaves on that event, so no frame the view drew
+     * ever carried the 1: its shade stopped at the step before (0.97 on
+     * the operator's run, 2026-11-22). This is that last step. Null while
+     * the camera covers nothing.
+     */
+    shade?(): WalkShadeFrame | null;
 }
