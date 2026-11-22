@@ -1400,6 +1400,11 @@
             },
             "studio": {
                 "prompt": "Estudio de imagen de {{name}}"
+            },
+            "gate": {
+                "place": "Salir a explorar",
+                "prompt": "Salir a explorar {{arrow}}",
+                "announce": "Por aquí se sale a explorar. Sigue caminando hacia el {{direction}} para elegir un lugar."
             }
         },
         "daily": {

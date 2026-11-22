@@ -4613,6 +4613,42 @@ export const BALANCE = {
      */
     walkUpPromptRadiusPx: 56,
     /**
+     * Pokémon Square's walk-up reaches where a station's is not the radius
+     * above, world px (owner playtest 2026-11-22: "the bulletin board hitbox
+     * is too close to the edge of the map. it says press E to interact with
+     * the bulletin board when I walk all the way to the right where the Set
+     * Out Exploring section is"). `square-prompt-zones.spec.ts` holds every
+     * one: no two zones on the square overlap (the Kecleon brothers' shared
+     * frontage and the west road's own signpost excepted), and each zone
+     * stays within the radius of its own art.
+     *
+     * - `board`: the notice board's art is 50 px wide (`board.png`, x
+     *   839..889 on v5), so a 24 px zone round its walk-up point (864,298)
+     *   spans x 840..888: you stand at the board to read it.
+     * - `gate`: the Dungeon Gate's way out on v5 (its touch strip, x
+     *   920..944), offered within 16 px of the strip, from x 904: one walker
+     *   body (16 px) of road with no prompt at all between it and the board.
+     * - `party`, `guild`, `visitor`: the three keepers on the open
+     *   crossroads, whose radius zones overlapped their neighbours' (party
+     *   and the TM counter 96 px apart, Ampharos and the visitor 77).
+     */
+    squarePromptReachPx: {
+        board: 24,
+        gate: 16,
+        party: 40,
+        guild: 38,
+        visitor: 38,
+    },
+    /**
+     * The Dungeon Gate's way out on v5, drawn by `DistrictExitMarkers`
+     * (`square-gate-sign.ts`): its road patch runs this far west of the
+     * touch strip, world px (x 892..920), short of the roads' 40 so it ends
+     * clear of the bulletin board's zone (x 840..888). Two chevrons.
+     */
+    squareGateMarker: {
+        pathLengthPx: 28,
+    },
+    /**
      * Click (or tap) to walk on every outdoor map (owner 2026-11-20,
      * `click-walk.ts`): a click on the ground paths the walker there over
      * the map's collision; a click on a keeper, a townsfolk, a sign or a road
@@ -4628,6 +4664,12 @@ export const BALANCE = {
          * this, and the target is still used from anywhere in the radius.
          */
         interactStopPx: 26,
+        /**
+         * A target with a smaller reach of its own (`walkUpReach`, the
+         * square's bulletin board) is walked to this far inside it instead,
+         * world px, so the walk ends where its prompt is offered.
+         */
+        reachMarginPx: 4,
         /**
          * How far off a target's point (world px) a click still means it,
          * for a target with no sprite to hit (a point of interest, a sign

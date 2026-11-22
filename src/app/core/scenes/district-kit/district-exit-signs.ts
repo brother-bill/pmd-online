@@ -42,6 +42,11 @@ export interface ExitSign {
     readonly path: Readonly<MapRect>;
     /** i18n key of the destination's name (`story.loading.place.*`). */
     readonly placeKey: string;
+    /**
+     * How near its trigger the walk-up prompt offers it, when nearer than
+     * the map's radius (`nearestWithin`'s `reachPx`). Absent: the map's.
+     */
+    readonly reachPx?: number;
 }
 
 /** The walk-up key an exit's prompt is filed under; never a station's or an interactable's. */
