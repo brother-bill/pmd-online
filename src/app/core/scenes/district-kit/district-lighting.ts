@@ -3,7 +3,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { lightingAtTime, mixTint } from '../../../shared/lib/lighting/lighting-clock';
 import { acquireDuskTexture, acquireGlowTexture, acquireWindowTexture, lightingCache, lightingCanvas } from '../../../shared/lib/lighting/lighting-textures';
 import { composeLightingTint, lightingCrossfadeMode, TownLighting } from '../../../shared/lib/lighting/town-lighting';
-import type { LightingFrame, LightingProfile, LightingRegistration, LightingTarget, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
+import type { LightingFrame, LightingProfile, LightingRegistration, LightingSurfaceDraw, LightingTarget, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
 import type { TownLightingService } from '../../services/scene-lighting/town-lighting.service';
 import type { DistrictDescriptor, DistrictWorldArt } from './district-descriptor';
 import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from './district-plumbing';
@@ -187,6 +187,9 @@ export class DistrictLighting {
         if (!art.below) this.tileWindows(art.tileLayers.filter(layer => layer.depth < DISTRICT_DEPTHS.above), windows);
         this.tick();
     }
+
+    /** The lit surfaces as drawn now (`TownLighting.surfaceDraws`), for `__pmdTestApi.timeOfDayLayer`. */
+    surfaceDraws(): LightingSurfaceDraw[] { return this.dead ? [] : this.renderer.surfaceDraws(); }
 
     /** A world-art anchor can opt into a bloom without registering its label. */
     lightAnchor(sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): LightingRegistration {

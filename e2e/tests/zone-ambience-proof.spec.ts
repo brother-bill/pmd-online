@@ -36,9 +36,17 @@ interface Observation {
     water: Layer[];
     spray: { total: number; visible: number };
 }
+interface Rect { x: number; y: number; width: number; height: number }
+/** `__pmdTestApi.timeOfDayLayer()` (`shell/test-api/time-of-day-observation.ts`). */
+interface TimeOfDay {
+    zoom: number; view: Rect; bounds: Rect | null; paintingRect: Rect | null;
+    draws: { kind: 'day' | 'night'; painting: boolean; rect: Rect; visible: boolean }[];
+    viewInsideBounds: boolean; coversView: boolean;
+}
 interface ProofApi {
     enterZone(slug: string): Promise<boolean>;
     zoneAmbience(): Observation | null;
+    timeOfDayLayer(): TimeOfDay | null;
     zoneWaterTexturesLive(keys: readonly string[]): boolean[] | null;
     currentScene(): string | null;
 }
@@ -156,6 +164,19 @@ for (const zone of ZONES) {
             const night = await laterObservation(page, (await observe(page))!.loopFrame, 2);
             expect(night.water.every(layer => layer.textureLive && layer.visible)).toBe(true);
             expect(night.water.map(layer => layer.tint)).not.toEqual(day.water.map(layer => layer.tint));
+            // The night is one layer over the whole view (operator 2026-11-22,
+            // Volcanic Pit at 2560×1440): the camera stays on the painting, and
+            // the painting's day draw and its night twin share one rect.
+            const layer = await page.evaluate(() =>
+                (window as unknown as { __pmdTestApi: ProofApi }).__pmdTestApi.timeOfDayLayer());
+            await testInfo.attach(`${zone.name} night layer`, { body: JSON.stringify(layer, null, 2), contentType: 'application/json' });
+            expect(layer?.viewInsideBounds, 'the camera shows nothing past the painting').toBe(true);
+            expect(layer?.coversView, 'the night covers the whole view').toBe(true);
+            const painting = { x: 0, y: 0, width: zone.width, height: zone.height };
+            // The night twin exists where the renderer took the crossfade blend (WebGL); either way every draw is the painting's rect.
+            expect(layer?.draws.filter(draw => draw.painting).map(draw => draw.kind)[0]).toBe('day');
+            for (const draw of layer?.draws.filter(d => d.painting) ?? []) expect(draw.rect, draw.kind).toEqual(painting);
+            expect(layer?.paintingRect).toEqual(painting);
             await testInfo.attach(`${zone.name} night`, { body: await page.screenshot(), contentType: 'image/png' });
             await testInfo.attach(`${zone.name} night facts`, { body: JSON.stringify(night, null, 2), contentType: 'application/json' });
 
