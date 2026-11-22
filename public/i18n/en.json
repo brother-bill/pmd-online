@@ -5569,7 +5569,6 @@
                     "pull": "Pull weeds",
                     "bag": "Put in a seed bag",
                     "plant": "Plant a seed bag",
-                    "prompt": "What will you do with this flower?",
                     "leave": "Leave it",
                     "set-down": "Plant it here",
                     "set-down-prompt": "Plant the flower in the marked spot?",
@@ -5643,6 +5642,31 @@
                         }
                     },
                     "more": "Read more in the Wiki"
+                },
+                "status": {
+                    "named": "{{name}}.",
+                    "flower-name": "{{colour}} {{species}}",
+                    "growing": "{{stage}}: {{next}} {{eta}}.",
+                    "no-clock": "{{stage}}: waiting for the server's clock to tell how long it has left.",
+                    "stage-only": "{{stage}}.",
+                    "stage-ripe": "Ripe",
+                    "next": {
+                        "sprout": "sprouting",
+                        "bud": "a bud",
+                        "bloom": "in bloom",
+                        "ripe": "ripe"
+                    },
+                    "eta": {
+                        "now": "any moment now",
+                        "under-hour": "in under an hour",
+                        "hour": "in about an hour",
+                        "hours": "in about {{hours}} hours"
+                    },
+                    "watered": "Watered today.",
+                    "not-watered": "Not watered today.",
+                    "wilted": "Wilting: water it today or it is lost.",
+                    "wilted-watered": "Wilting, but watered today: it will be back in bloom tomorrow.",
+                    "prompt": "{{verb}} · {{stage}}"
                 }
             },
             "terrain": {

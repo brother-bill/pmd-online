@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
+import type { Provider } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -167,11 +168,18 @@ export interface RenderExtras {
     auth?: ReturnType<typeof authStub>;
 }
 
+/**
+ * `providers` go after the harness's own, so a spec can stage what it needs
+ * on top (a `FakeMediaMatcher` for a phone held sideways). `extras` are the
+ * Parcels counter's friends list and session, which default to a signed-in
+ * player 7 with no friends.
+ */
 export async function render(
     market: ReturnType<typeof marketStub>,
     confirm = false,
     withdrawals: ReturnType<typeof withdrawalsStub> = withdrawalsStub(),
     rankPoints = 0,
+    providers: readonly Provider[] = [],
     extras: RenderExtras = {},
 ): Promise<ComponentFixture<TradePostDialogComponent>> {
     TestBed.resetTestingModule();
@@ -218,6 +226,7 @@ export async function render(
             { provide: FriendsService, useValue: extras.friends ?? friendsStub() },
             { provide: PmdAuthService, useValue: extras.auth ?? authStub() },
             { provide: TranslationService, useValue: transStub },
+            ...providers,
         ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -238,7 +247,7 @@ export async function renderTab(
     rankPoints = 0,
     extras: RenderExtras = {},
 ): Promise<{ fixture: ComponentFixture<TradePostDialogComponent>; element: HTMLElement }> {
-    const fixture = await render(market, confirm, withdrawals, rankPoints, extras);
+    const fixture = await render(market, confirm, withdrawals, rankPoints, [], extras);
     const element = fixture.nativeElement as HTMLElement;
     if (key !== 'market') {
         tab(element, key).click();

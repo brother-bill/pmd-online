@@ -32,6 +32,7 @@ import { PmdItemTileFitDirective } from '../../../../../../shared/components/ite
 import { PmdItemShelfComponent } from '../../../../../../shared/components/item-icon/item-shelf.component';
 import type { ItemShelfDetail } from '../../../../../../shared/components/item-icon/item-shelf.component';
 import { PokemonIconComponent } from '../../../../../../shared/components/pokemon-icon/pokemon-icon.component';
+import { PmdPointerMediaService } from '../../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { SpeciesArtCache } from '../../../../../../shared/components/species-art-note/species-art-cache';
 import type {
     TradeSummaryLine,
@@ -142,6 +143,18 @@ export class MarketCounterState {
  * focus landing in the new counter); a filtered one names the toolbar and
  * the search, which are right above it.
  *
+ * On a short screen (`UI_SHORT_SCREEN_QUERY`, a phone held sideways) the
+ * shelf is about 100px tall under the toolbar and the search, and the
+ * stacked state is nearly twice that: centered, it spilled up over the
+ * search field and its buttons were clipped off the bottom (operator,
+ * 844x390, 2026-11-22). There it is ONE row instead (`compactEmpty`): no
+ * portrait, the line, and both buttons beside it (ngx-ui's `inline`
+ * layout). And while the Market is empty there the frame body scrolls
+ * (`store.scroll` is `'body'`; there is no grid to window), so a larger
+ * text size still reaches every button. At every size the state centers
+ * `safe`: when it is taller than the shelf it overflows downward, never
+ * over the toolbar.
+ *
  * ## Filters and sort (doc 24 §8)
  *
  * Kind and sort are `libGameBtn` toggles with `aria-pressed` in ngx-ui's
@@ -162,7 +175,7 @@ export class MarketCounterState {
  * the Vault.
  *
  * Windowed, so the frame does not scroll (`store.scroll` is `'none'`, doc 29
- * §7b).
+ * §7b), except for an empty page on a short screen (above).
  */
 @Component({
     selector: 'app-trade-post-market-counter',
@@ -296,9 +309,11 @@ export class MarketCounterState {
             <lib-empty-state
                 class="market-empty"
                 appPmdPager
+                [class.compact]="compactEmpty()"
+                [layout]="compactEmpty() ? 'inline' : 'stacked'"
                 [heading]="emptyMessage()"
                 (pmdPageTurn)="turnPost($event)">
-                <span libEmptyStateArt class="empty-art" aria-hidden="true">@if (pelipperArt(); as url) {<img [src]="url" alt="" />}</span>
+                <span libEmptyStateArt class="empty-art" aria-hidden="true">@if (emptyArt(); as url) {<img [src]="url" alt="" />}</span>
                 <ng-container ngProjectAs="[libEmptyStateAction]">
                     @if (!filtered()) {
                     <button
@@ -475,7 +490,9 @@ export class MarketCounterState {
             .market-empty {
                 flex: 1 1 0;
                 min-height: 0;
-                justify-content: center;
+                /* Safe: a state taller than the shelf overflows downward
+                   rather than up over the search field (844x390). */
+                justify-content: safe center;
                 gap: var(--ui-space-4, 8px);
                 --ui-on-surface: rgba(255, 255, 255, 0.9);
                 --ui-on-surface-variant: rgba(255, 255, 255, 0.75);
@@ -483,6 +500,19 @@ export class MarketCounterState {
                 line-height: 1.3;
                 max-width: 36em;
                 margin-inline: auto;
+            }
+
+            /* A short screen: one row (ngx-ui's inline layout), its own
+               height, centered in the shelf by auto margins (which fall to
+               0 when there is no room, so it never rises over the toolbar).
+               The frame body scrolls meanwhile (compactEmpty). The full
+               width, so the line and both buttons share the row. */
+            .market-empty.compact {
+                flex: 0 0 auto;
+                margin-block: auto;
+                max-width: none;
+                padding: var(--ui-space-3, 6px) 0;
+                justify-content: flex-start;
             }
 
             /* Pelipper's portrait, at the shelf's tile art size; nothing
@@ -531,6 +561,8 @@ export class MarketCounterComponent {
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
+    /** A phone held sideways (`UI_SHORT_SCREEN_QUERY`): the empty state's one row. */
+    private readonly shortScreen = inject(PmdPointerMediaService).shortScreen;
 
     protected readonly kindFilters = KIND_FILTERS;
     protected readonly sorts = SORTS;
@@ -648,6 +680,16 @@ export class MarketCounterComponent {
     /** Pelipper's portrait for the empty state, or null until (unless) it loads. */
     protected readonly pelipperArt = computed(() => this.art.url(PELIPPER));
 
+    /**
+     * An empty page on a short screen: the empty state is one row with no
+     * portrait, and the frame body scrolls (see "An empty Market says where
+     * to go").
+     */
+    protected readonly compactEmpty = computed(() => this.shortScreen() && this.listings().length === 0);
+
+    /** The empty state's portrait: none in the compact row. */
+    protected readonly emptyArt = computed(() => (this.compactEmpty() ? null : this.pelipperArt()));
+
     private readonly load: CounterLoader = async current => {
         const trail = this.trail();
         const { data, source } = await this.market.browse({
@@ -664,7 +706,12 @@ export class MarketCounterComponent {
     };
 
     constructor() {
-        this.store.scroll.set('none');
+        // Windowed, except an empty page on a short screen: no grid to
+        // window there, and the compact row scrolls with the body if a
+        // larger text size outgrows the shelf.
+        const scroll = () => this.store.scroll.set(this.compactEmpty() ? 'body' : 'none');
+        scroll();
+        effect(scroll);
         void this.store.attach(this.load);
         effect(() => {
             const species = this.listings().flatMap(listing =>

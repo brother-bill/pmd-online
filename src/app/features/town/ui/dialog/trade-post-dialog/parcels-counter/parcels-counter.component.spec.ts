@@ -85,6 +85,7 @@ describe('Trade Post: the Parcels counter', () => {
             options.confirm ?? true,
             undefined,
             0,
+            [],
             { friends, auth: authStub(options.userId === undefined ? 7 : options.userId) },
         );
         element = fixture.nativeElement as HTMLElement;
