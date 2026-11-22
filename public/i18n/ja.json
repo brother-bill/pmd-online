@@ -1562,9 +1562,6 @@
         "market": {
             "rateLimited": "交易所へのリクエストが多すぎます。しばらく待ってから再試行します。表示中の商品情報は古い可能性があります。",
             "title": "こうかんポスト",
-            "table": {
-                "caption": "こうかんポストの出品一覧。品物・価格・出品日で並べかえられます。"
-            },
             "search": {
                 "label": "検索",
                 "hint": "道具名やポケモン名は、一部ではなく名前全体で検索します。"
@@ -1593,25 +1590,11 @@
                 "imports": "カクレオン輸入品",
                 "parcels": "小包"
             },
-            "column": {
-                "good": "品物",
-                "seller": "出品者",
-                "price": "価格",
-                "status": "状態",
-                "listed": "出品日",
-                "action": "操作"
-            },
             "status": {
                 "active": "販売中",
                 "sold": "売却済み",
                 "cancelled": "取り下げ済み",
                 "expired": "期限切れ"
-            },
-            "sort": {
-                "action": "{{column}}で並べかえ（現在：{{order}}）",
-                "ascending": "小さい順",
-                "descending": "大きい順",
-                "unsorted": "並べかえなし"
             },
             "filter": {
                 "label": "表示",
@@ -7080,8 +7063,16 @@
             "menu": "Zosma",
             "row": {
                 "aria": "こうかい ワールド Zosma",
-                "count": "{{world}} {{population}}/{{capacity}}",
-                "in": "{{world}}に います（{{population}}/{{capacity}}）",
+                "gloss": "（みんなの オンラインの まち）",
+                "you-are-in": "はいっています",
+                "online": "にん オンライン",
+                "capacity": "さいだい {{capacity}}にん",
+                "full-tag": "まんいん",
+                "online-aria": {
+                    "one": "{{count}}にん オンライン、さいだい {{capacity}}にん",
+                    "other": "{{count}}にん オンライン、さいだい {{capacity}}にん"
+                },
+                "online-aria-full": "{{count}}にん オンライン、まんいんです",
                 "connecting": "{{world}}に はいっています…",
                 "signed-out": "{{world}}に はいるには サインインしてね",
                 "full": "{{world}}は まんいんです",
@@ -7095,14 +7086,7 @@
                 "retry": "もういちど",
                 "roster": "だれが いる？",
                 "sign-in": "サインイン",
-                "stats": "あそんでいる みんな",
-                "about": {
-                    "summary": "Zosmaって なに？",
-                    "town": "Zosmaは みんなで あそべる オンラインの まちです。はいると ほかの プレイヤーの ポケモンが まちに あらわれて、きみの ポケモンも みんなに みえます。",
-                    "names": "しらない ひとには Brave Charizard #4821 のような ランダムな なまえが みえて、チームの なまえは みえません。エモートや チャットで あいさつできて、みたくない ひとは ミュートして かくせます。",
-                    "safe": "はいっても あんしん。セーブは かわりません。ポケモン、どうぐ、おかね、すすみぐあいは そのままで、チャットは のこりません。",
-                    "leave": "「でる」で いつでも でられます。いまの ばしょに いたままで、パーティも そのままです。"
-                }
+                "stats": "あそんでいる みんな"
             },
             "roster": {
                 "title": "いま いる ひと",

@@ -2,19 +2,47 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    ElementRef,
     Injectable,
+    Injector,
+    afterNextRender,
+    computed,
+    effect,
     inject,
     signal,
+    viewChild,
 } from '@angular/core';
+import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
+import {
+    LibGameButtonDirective,
+    LibRovingToolbarDirective,
+    LibRovingToolbarItemDirective,
+} from '@singularity/ngx-ui';
 import type { Listing } from '@singularity/pmd-contracts';
 import type { MarketKind, MarketSort } from '../../../../services/market.service';
 import { DialogService } from '../../../../../../core/services/dialog/dialog.service';
 import { PmdPageCueComponent, injectPageCue } from '../../../../../../shared/components/cursor-list/pmd-page-cue.component';
 import { PmdPagerDirective } from '../../../../../../shared/components/cursor-list/pmd-pager.directive';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { PmdCursorRailComponent } from '../../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
+import { PmdIconGridDirective } from '../../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
+import { ItemIconComponent } from '../../../../../../shared/components/item-icon/item-icon.component';
+import { PmdItemTileComponent } from '../../../../../../shared/components/item-icon/item-tile.component';
+import { PmdItemTileFitDirective } from '../../../../../../shared/components/item-icon/item-tile-fit.directive';
+import { PmdItemShelfComponent } from '../../../../../../shared/components/item-icon/item-shelf.component';
+import type { ItemShelfDetail } from '../../../../../../shared/components/item-icon/item-shelf.component';
+import { PokemonIconComponent } from '../../../../../../shared/components/pokemon-icon/pokemon-icon.component';
+import { SpeciesArtCache } from '../../../../../../shared/components/species-art-note/species-art-cache';
+import type {
+    TradeSummaryLine,
+    TradeSummaryStatus,
+} from '../../../../../../shared/components/trade-summary/trade-summary.component';
+import { TRADE_SUMMARY_ITEM_GLYPH } from '../../../../../../shared/components/trade-summary/trade-summary.component';
+import { describeItem } from '../../../../../../shared/config/item-registry';
+import { hasItemIcon } from '../../../../../../shared/lib/items/item-icon';
+import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
 import { TradePostStore } from '../trade-post-store';
 import type { CounterLoader } from '../trade-post-store';
-import { listingLabel, resolveItemId, statusLabel } from '../trade-post-labels';
+import { itemName, listingLabel, matchItemId, resolveItemId, statusLabel } from '../trade-post-labels';
 
 /** Filters, as literals so validate:story-keys can see every label key. */
 const KIND_FILTERS: readonly { value: '' | MarketKind; key: string }[] = [
@@ -22,6 +50,29 @@ const KIND_FILTERS: readonly { value: '' | MarketKind; key: string }[] = [
     { value: 'item', key: 'story.market.filter.item' },
     { value: 'pokemon', key: 'story.market.filter.pokemon' },
 ];
+
+/**
+ * Every order `MarketQuerySchema` accepts, and nothing else: a toggle for a
+ * sort the Post has no name for would be a 400 dressed as a feature.
+ */
+const SORTS: readonly { value: MarketSort; key: string }[] = [
+    { value: 'newest', key: 'story.market.sort.newest' },
+    { value: 'price-asc', key: 'story.market.sort.priceAsc' },
+    { value: 'price-desc', key: 'story.market.sort.priceDesc' },
+    { value: 'expiring', key: 'story.market.sort.expiring' },
+];
+
+/**
+ * The marker over a tile's art for a listing that can no longer be bought,
+ * beside the dimmed tile and the reason in its label (WCAG 1.4.1).
+ */
+const BLOCKED_MARKS: Readonly<Record<string, string>> = {
+    sold: '✕',
+    cancelled: '✕',
+    expired: '⌛',
+};
+
+let nextId = 0;
 
 /**
  * What the Market keeps between visits to its tab: the page on screen, the
@@ -42,122 +93,227 @@ export class MarketCounterState {
 }
 
 /**
- * The Market counter (doc 24 §5): every open listing, as a sortable data
- * table with a keyset pager. It keeps the frame's body scroll — a table
- * whose page is a place you are told you are on already answers doc 29's
- * complaint, and its aria-sorted headers are semantics a `role="list"`
- * cannot carry (doc 29 §7b).
+ * The Market counter (doc 24 §5): every open listing, as the Kecleon shop's
+ * shelf of tiles with the detail pane beside it, one keyset page of the Post
+ * at a time.
+ *
+ * ## Layout: the shop's (and Kangaskhan Storage's)
+ *
+ * `app-pmd-item-shelf` around an `appPmdIconGrid` + `appPmdItemTileFit` grid
+ * of item tiles, with its rail; the pane beside the shelf (under it on a
+ * tall, narrow screen) shows the CURSOR's listing: who sells it, the price,
+ * when it was listed and when it expires, and what it does. Its one button
+ * is Buy, with the price in its name. An item tile is the item's icon, its
+ * name, the stack as the badge and the price in gold; a Pokémon tile is its
+ * portrait (`app-pokemon-icon`) and "Name Lv n". A listing that is sold or
+ * expired is a blocked tile with a marker, and its label and the pane both
+ * say why; its Buy stays in the pane, disabled, with the reason above it
+ * (doc 24 §8).
+ *
+ * - Arrows, the d-pad and Tab move the cursor (`(focus)`); a press (click,
+ *   tap, Enter, Space, A) selects the cell and moves focus onto Buy; Escape
+ *   or B in the pane comes back to the cell (`back`).
+ * - A mouse passing over a cell moves nothing, so the pointer can reach Buy.
+ *
+ * ## Two pagers, one direction
+ *
+ * The grid windows the page in hand (`MARKET.pageSize` listings), with its
+ * rail, and the keyset pager under it turns the Post's pages. A cursor
+ * names the row you last saw, so the pager says which page you are on and
+ * whether there is another, never "of N". LT/RT and PgUp/PgDn turn the
+ * grid's window first; past its last window (or before its first) they turn
+ * the Post's page (`pageEdge`), so a page input is never dead. `appPmdPager`
+ * on the pager answers them while focus is on Prev or Next.
+ *
+ * ## Filters and sort (doc 24 §8)
+ *
+ * Kind and sort are `libGameBtn` toggles with `aria-pressed` in ngx-ui's
+ * `libRovingToolbar`, one tab stop for both groups; a new order is announced
+ * in the Post's one live region. The search has a visible label and hint,
+ * and works on every kind: with Everything, a whole item name filters by
+ * item and anything else by species. Any change to the query rewinds the
+ * page trail, because every cursor was drawn against the old one.
+ *
+ * ## Buying restates the trade
+ *
+ * Choosing Buy fills the shell's step header (`store.summary`): what you
+ * give (the total, from your Post wallet), what you get, who from, and
+ * "Review". The confirmation (`defaultTo: 'cancel'`) says the same in one
+ * sentence, with what the wallet holds after it and that the good lands in
+ * the Vault.
+ *
+ * Windowed, so the frame does not scroll (`store.scroll` is `'none'`, doc 29
+ * §7b).
  */
 @Component({
     selector: 'app-trade-post-market-counter',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdPageCueComponent, PmdPagerDirective],
+    imports: [
+        LibGameButtonDirective,
+        LibRovingToolbarDirective,
+        LibRovingToolbarItemDirective,
+        Grid,
+        GridRow,
+        GridCell,
+        GridCellWidget,
+        PmdIconGridDirective,
+        PmdCursorRailComponent,
+        PmdItemTileComponent,
+        PmdItemTileFitDirective,
+        PmdItemShelfComponent,
+        ItemIconComponent,
+        PokemonIconComponent,
+        PmdPageCueComponent,
+        PmdPagerDirective,
+    ],
     template: `
-        <div class="controls">
-            <label class="control">
-                <span>{{ t('story.market.filter.label') }}</span>
-                <select [value]="kind()" (change)="setKind($event)">
-                    @for (option of kindFilters; track option.value) {
-                    <option [value]="option.value">{{ t(option.key) }}</option>
-                    }
-                </select>
-            </label>
-            @if (kind()) {
+        <!-- Kind and sort: toggles, not a select and sortable headers
+             (doc 24 §8). One toolbar, so the seven buttons are one tab stop
+             and the arrows walk them; each group is named. -->
+        <div class="toolbar" libRovingToolbar [attr.aria-label]="t('story.market.toolbar.label')">
+            <div class="group" role="group" [attr.aria-labelledby]="kindLabelId">
+                <span class="group-label" [id]="kindLabelId">{{ t('story.market.filter.label') }}</span>
+                @for (option of kindFilters; track option.value) {
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="toggle"
+                    libRovingToolbarItem
+                    [attr.aria-pressed]="kind() === option.value"
+                    (click)="setKind(option.value)">
+                    {{ t(option.key) }}
+                </button>
+                }
+            </div>
+            <div class="group" role="group" [attr.aria-labelledby]="sortLabelId">
+                <span class="group-label" [id]="sortLabelId">{{ t('story.market.sort.label') }}</span>
+                @for (option of sorts; track option.value) {
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="toggle"
+                    libRovingToolbarItem
+                    [attr.aria-pressed]="sort() === option.value"
+                    (click)="setSort(option.value)">
+                    {{ t(option.key) }}
+                </button>
+                }
+            </div>
+        </div>
+        <!-- Outside the toolbar: a text field keeps its own arrows. -->
+        <div class="search">
             <label class="control">
                 <span>{{ t('story.market.search.label') }}</span>
                 <input
                     type="search"
                     [value]="search()"
-                    aria-describedby="post-search-hint"
+                    [attr.aria-describedby]="searchHintId"
                     (input)="setSearch($event)"
                     (keydown.enter)="reloadNow()" />
             </label>
-            <p id="post-search-hint" class="hint">{{ t('story.market.search.hint') }}</p>
-            }
+            <p class="hint" [id]="searchHintId">{{ t('story.market.search.hint') }}</p>
         </div>
-        <table class="grid">
-            <caption class="sr-only">{{ t('story.market.table.caption') }}</caption>
-            <thead>
-                <tr>
-                    @for (column of marketColumns; track column.labelKey) {
-                    @if (column.sort; as columnSort) {
-                    <th scope="col" [attr.aria-sort]="ariaSort(columnSort)">
+
+        <!-- The shelf and its pane: the ONE item-shelf layout the Kecleon
+             counters and Kangaskhan Storage share. -->
+        <app-pmd-item-shelf class="market-shelf" [detail]="panelDetail()" (back)="returnToShelf()">
+            <ul
+                class="grid"
+                ngGrid
+                focusMode="roving"
+                rowWrap="nowrap"
+                colWrap="continuous"
+                #grid="appPmdIconGrid"
+                [appPmdIconGrid]="listings()"
+                [appPmdItemTileFit]="listings().length"
+                [ariaLabel]="t('story.market.grid.label')"
+                (pageEdge)="turnPost($event)">
+                @for (gridRow of grid.rows(); track gridRow.index) {
+                <li class="grid-row" ngGridRow [rowIndex]="gridRow.index">
+                    @for (slot of gridRow.cells; track slot.item.id) {
+                    @let listing = slot.item;
+                    <span class="cell" ngGridCell [colIndex]="slot.column">
+                        <!-- No hover handler: the pane follows the cursor,
+                             which focus and a press move and a passing
+                             pointer does not. -->
                         <button
                             type="button"
-                            libGameBtn variant="ghost"
-                            class="sort"
-                            [attr.aria-label]="
-                                t('story.market.sort.action', {
-                                    column: t(column.labelKey),
-                                    order: t(sortStateKey(columnSort))
-                                })
-                            "
-                            (click)="toggleSort(columnSort)">
-                            {{ t(column.labelKey) }}{{ sortGlyph(columnSort) }}
+                            class="icon"
+                            appPmdItemTile
+                            ngGridCellWidget
+                            [name]="tileName(listing)"
+                            [iconId]="tileIcon(listing)"
+                            [glyph]="tileGlyph(listing)"
+                            [qty]="listing.kind === 'item' ? listing.qty : null"
+                            [detail]="t('story.shop.grid.price', { price: listing.total })"
+                            detailTone="price"
+                            [mark]="markFor(listing)"
+                            [tone]="blocked(listing) ? 'blocked' : 'plain'"
+                            [active]="slot.active"
+                            [attr.aria-label]="cellLabel(listing)"
+                            (iconFailed)="iconFailed($event)"
+                            (focus)="point(slot.index)"
+                            (click)="openPanel(slot.index)">
+                            @if (listing.kind === 'pokemon' && listing.pokemon) {
+                            <app-pokemon-icon
+                                class="art"
+                                [portraitUrl]="art.url(listing.pokemon.species) ?? undefined" />
+                            }
                         </button>
-                    </th>
-                    } @else {
-                    <th scope="col">{{ t(column.labelKey) }}</th>
+                    </span>
                     }
-                    }
-                    <th scope="col">{{ t('story.market.column.action') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                @for (listing of listings(); track listing.id) {
-                <tr>
-                    <th scope="row" class="good">{{ listingLabel(listing) }}</th>
-                    <td>{{ sellerLabel(listing) }}</td>
-                    <td class="num">{{ listing.total }}P</td>
-                    <td>
-                        <span class="status">{{ statusLabel(listing.status) }}</span>
-                    </td>
-                    <td class="detail">{{ listedOn(listing) }}</td>
-                    <td>
-                        @if (listing.status === 'active' && signedIn() && !frozen()) {
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="action"
-                            [attr.aria-label]="
-                                t('story.market.buy.action', {
-                                    good: listingLabel(listing),
-                                    price: listing.total
-                                })
-                            "
-                            (click)="buy(listing)">
-                            {{ t('story.market.action.buy') }}
-                        </button>
-                        } @else {
-                        <span class="muted">{{ statusLabel(listing.status) }}</span>
-                        }
-                    </td>
-                </tr>
+                </li>
                 } @empty {
-                <tr>
-                    <td class="empty-row" colspan="6">{{ t('story.market.empty.market') }}</td>
-                </tr>
+                <li class="grid-row" ngGridRow>
+                    <span class="cell empty" ngGridCell>{{ emptyMessage() }}</span>
+                </li>
                 }
-            </tbody>
-        </table>
+            </ul>
+            <app-pmd-cursor-rail [list]="grid" />
+
+            <!-- The pane's art and its button: projected, so the slot
+                 elements stay outside every @if. -->
+            <ng-container ngProjectAs="[pmdShelfArt]">
+                @if (selected(); as row) {
+                @if (row.kind === 'pokemon' && row.pokemon) {
+                <app-pokemon-icon class="art" [portraitUrl]="art.url(row.pokemon.species) ?? undefined" />
+                } @else if (tileIcon(row); as id) {
+                <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
+                } @else {
+                {{ tileGlyph(row) }}
+                }
+                }
+            </ng-container>
+            <ng-container ngProjectAs="[pmdShelfActions]">
+                <!-- A guest browses with no Buy: the header says why, and
+                     the account tabs carry the one Sign in. -->
+                @if (selected(); as row) { @if (signedIn()) {
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="action"
+                    [disabled]="blocked(row) || frozen()"
+                    [attr.aria-label]="t('story.market.buy.action', { good: listingLabel(row), price: row.total })"
+                    (click)="buy(row)">
+                    {{ t('story.market.buy.button', { price: row.total }) }}
+                </button>
+                } }
+            </ng-container>
+        </app-pmd-item-shelf>
+
         <!-- Keyset paging (paging.ts): a cursor names the row you last
              saw, so there is no row count to divide into a page total.
              The pager states which page you are on and whether there is
-             another — never "of N", which the Post cannot know.
-             appPmdPager: LT/RT and PgUp/PgDn turn it from anywhere in
-             the Post while the Market tab is up, with the device's
-             pair printed beside Prev/Next. -->
+             another — never "of N", which the Post cannot know. -->
         <div
             class="pager"
             appPmdPager
-            (pmdPageTurn)="$event === 1 ? nextPage() : previousPage()">
+            (pmdPageTurn)="turnPost($event)">
             <app-pmd-page-cue side="prev" />
             <button
                 type="button"
                 libGameBtn variant="secondary" class="action"
                 [disabled]="trail().length === 0"
-                [attr.aria-describedby]="pageCue() ? 'trade-post-page-hint' : null"
-                (click)="previousPage()">
+                [attr.aria-describedby]="pageCue() ? pageHintId : null"
+                (click)="turnPost(-1)">
                 {{ t('story.market.page.prev') }}
             </button>
             <span class="page-label">{{
@@ -167,70 +323,138 @@ export class MarketCounterState {
                 type="button"
                 libGameBtn variant="secondary" class="action"
                 [disabled]="!nextCursor()"
-                [attr.aria-describedby]="pageCue() ? 'trade-post-page-hint' : null"
-                (click)="nextPage()">
+                [attr.aria-describedby]="pageCue() ? pageHintId : null"
+                (click)="turnPost(1)">
                 {{ t('story.market.page.next') }}
             </button>
             <app-pmd-page-cue side="next" />
             @if (pageCue(); as cue) {
-            <span class="sr-only" id="trade-post-page-hint">{{ cue.hint }}</span>
+            <span class="sr-only" [id]="pageHintId">{{ cue.hint }}</span>
             }
         </div>
     `,
     styleUrl: '../trade-post-counter.scss',
     styles: [
         `
-            .controls {
+            .toolbar {
                 display: flex;
-                gap: 8px;
-                margin-bottom: 6px;
+                flex: 0 0 auto;
                 flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ui-space-2, 4px) var(--ui-space-5, 10px);
+                margin-bottom: var(--ui-space-2, 4px);
             }
 
-            .grid {
-                width: 100%;
-                border-collapse: collapse;
+            .group {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ui-space-2, 4px);
+            }
+
+            .group-label {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+                color: var(--pmd-info);
             }
 
-            .grid th,
-            .grid td {
-                text-align: left;
-                padding: 4px 6px;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-                font-weight: normal;
+            .toggle {
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                /* Stated: screen space re-resolves and re-rounds 'normal' at
+                   every used font size. */
+                line-height: 1;
+                padding: var(--ui-space-3, 6px) var(--ui-space-4, 8px);
             }
 
-            .grid .num {
-                text-align: right;
+            .search {
+                display: flex;
+                flex: 0 0 auto;
+                flex-wrap: wrap;
+                align-items: center;
+                column-gap: var(--ui-space-4, 8px);
+                margin-bottom: var(--ui-space-3, 6px);
             }
 
-            /* A ghost game button: no fill or edge at rest, the lib's hover
-               and focus, and a finger's target on a touch screen. */
-            .sort {
-                color: inherit;
-                font: inherit;
-                border-width: 0;
-                padding: 6px;
-                text-decoration: underline dotted;
+            .search .hint {
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+                color: var(--pmd-info);
+            }
+
+            /* The gap between tiles, the one the tile fit counts with. */
+            .market-shelf {
+                --pmd-icon-gap: var(--ui-space-2, 4px);
+            }
+
+            /* No flex or overflow here: PmdIconGridDirective host-binds
+               them, so the measured box is what the shelf had left. */
+            .grid {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                row-gap: var(--pmd-icon-gap);
+            }
+
+            /* Never wraps: a wrapped row is a row of another height, which
+               desynchronises the measured window (doc 29 §6.1). */
+            .grid-row {
+                display: flex;
+                flex-wrap: nowrap;
+                column-gap: var(--pmd-icon-gap);
+                flex: 0 0 auto;
+                margin-inline-start: var(--pmd-icon-inset, 0);
+            }
+
+            /* Only the tile's wrapper: the tile is a FIXED box the fit
+               directive sizes. Padding stated, for the shop's reason (a
+               gridcell matches the ring-clearance floor, and the clearance
+               belongs to the button inside it). */
+            .cell {
+                display: block;
+                flex: 0 0 auto;
+                box-sizing: border-box;
+                padding: 0;
+            }
+
+            /* The empty cell holds no widget, so it IS the focus target and
+               keeps the clearance floor. */
+            .cell.empty {
+                flex: 1 1 auto;
+                padding: var(--lib-game-ring-clearance);
+                color: rgba(255, 255, 255, 0.75);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+            }
+
+            /* A portrait or an icon projected into a tile's art box or the
+               pane's thumbnail: it fills that box. */
+            .art {
+                width: 100%;
+                height: 100%;
+            }
+
+            .action {
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1;
+                padding: var(--ui-space-3, 6px) var(--ui-space-5, 10px);
             }
 
             .page-label {
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
                 color: var(--pmd-info);
             }
 
             .pager {
                 display: flex;
+                flex: 0 0 auto;
                 gap: 8px;
                 align-items: center;
                 justify-content: center;
                 margin-top: 6px;
-            }
-
-            .muted {
-                opacity: 0.7;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
 
             .sr-only {
@@ -249,22 +473,20 @@ export class MarketCounterComponent {
     private readonly dialogService = inject(DialogService);
     private readonly state = inject(MarketCounterState);
     private readonly market = this.store.market;
+    private readonly injector = inject(Injector);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly destroyRef = inject(DestroyRef);
 
-    /**
-     * `sort: null` = a plain header. Only the orders `MarketQuerySchema`
-     * actually accepts get the sortable-button UI — a header that asked for a
-     * sort the Post has no name for would be a 400 dressed as a feature.
-     */
-    protected readonly marketColumns: readonly { sort: MarketSort | null; labelKey: string }[] = [
-        { sort: null, labelKey: 'story.market.column.good' },
-        { sort: null, labelKey: 'story.market.column.seller' },
-        { sort: 'price-asc', labelKey: 'story.market.column.price' },
-        { sort: null, labelKey: 'story.market.column.status' },
-        { sort: 'newest', labelKey: 'story.market.column.listed' },
-    ];
     protected readonly kindFilters = KIND_FILTERS;
+    protected readonly sorts = SORTS;
     /** LT/RT or PgUp/PgDn beside the Market's Prev/Next; null on touch. */
     protected readonly pageCue = injectPageCue();
+
+    private readonly instance = nextId++;
+    protected readonly kindLabelId = `pmd-market-kind-${this.instance}`;
+    protected readonly sortLabelId = `pmd-market-sort-${this.instance}`;
+    protected readonly searchHintId = `pmd-market-search-hint-${this.instance}`;
+    protected readonly pageHintId = `pmd-market-page-hint-${this.instance}`;
 
     protected readonly signedIn = this.store.signedIn;
     protected readonly frozen = this.store.frozen;
@@ -274,6 +496,49 @@ export class MarketCounterComponent {
     protected readonly sort = this.state.sort;
     protected readonly kind = this.state.kind;
     protected readonly search = this.state.search;
+
+    /** Portraits for the Pokémon tiles, one lookup per species. */
+    protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
+    /** Item ids whose every icon link failed: they draw the glyph instead. */
+    private readonly brokenIcons = signal(new Set<string>());
+
+    /** The cursor, mirrored out of the grid so the pane can read it. */
+    private readonly cursor = signal(0);
+    /** A buy is still landing: a second press waits for it. */
+    private acting = false;
+
+    /** The one icon grid: what it points at is what the pane shows. */
+    private readonly grid = viewChild<PmdIconGridDirective<Listing>>('grid');
+
+    /** The cursor's listing, or null on an empty page (no pane at all). */
+    protected readonly selected = computed<Listing | null>(() => {
+        const rows = this.listings();
+        return rows[Math.min(this.cursor(), rows.length - 1)] ?? null;
+    });
+
+    protected readonly panelDetail = computed<ItemShelfDetail | null>(() => {
+        const listing = this.selected();
+        if (!listing) return null;
+        const good = this.listingLabel(listing);
+        return {
+            label: this.t('story.market.detail.label', { good }),
+            title: good,
+            sub: this.detailSub(listing),
+            description:
+                listing.kind === 'pokemon'
+                    ? this.t('story.market.detail.pokemon')
+                    : describeItem(listing.itemId ?? ''),
+        };
+    });
+
+    /** An empty page says what to do: where else to look, or how to widen the query. */
+    protected readonly emptyMessage = computed(() =>
+        this.t(
+            this.kind() || this.search().trim()
+                ? 'story.market.empty.filtered'
+                : 'story.market.empty.market',
+        ),
+    );
 
     private readonly load: CounterLoader = async current => {
         const trail = this.trail();
@@ -291,22 +556,34 @@ export class MarketCounterComponent {
     };
 
     constructor() {
-        this.store.scroll.set('body');
+        this.store.scroll.set('none');
         void this.store.attach(this.load);
-        inject(DestroyRef).onDestroy(() => this.store.detach(this.load));
+        effect(() => {
+            const species = this.listings().flatMap(listing =>
+                listing.kind === 'pokemon' && listing.pokemon ? [{ species: listing.pokemon.species }] : [],
+            );
+            // Never rejects: a lookup that fails resolves to no portrait.
+            if (species.length > 0) void this.art.load(species);
+        });
+        this.destroyRef.onDestroy(() => this.store.detach(this.load));
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.store.t(key, params);
     }
 
-    /** The typed filter, routed to whichever exact field the kind implies. */
+    /**
+     * The typed filter, routed to whichever exact field the kind implies.
+     * Everything asks the item registry first: a whole item name is an item
+     * filter, anything else is taken for a species.
+     */
     private textFilter(): { itemId?: string; species?: string } {
         const text = this.search().trim();
         if (!text) return {};
         if (this.kind() === 'item') return { itemId: resolveItemId(text) };
         if (this.kind() === 'pokemon') return { species: text };
-        return {};
+        const itemId = matchItemId(text);
+        return itemId ? { itemId } : { species: text };
     }
 
     // ─── labels ───
@@ -315,80 +592,193 @@ export class MarketCounterComponent {
         return listingLabel(this.store.labels, listing);
     }
 
-    protected sellerLabel(listing: Listing): string {
+    private sellerLabel(listing: Listing): string {
         return listing.sellerTeamName ?? this.t('story.market.seller.anonymous');
     }
 
-    protected statusLabel(status: string): string {
-        return statusLabel(this.store.labels, status);
+    private statusLabel(listing: Listing): string {
+        return statusLabel(this.store.labels, listing.status);
     }
 
-    /** Listing date, localised — the sortable "Listed" column's cell. */
-    protected listedOn(listing: Listing): string {
-        const date = new Date(listing.createdAt);
+    /** Sold, taken down or expired: on the shelf, but nobody can buy it. */
+    protected blocked(listing: Listing): boolean {
+        return listing.status !== 'active';
+    }
+
+    /** An item tile's name is the item's (its stack is the badge); a Pokémon's is "Name Lv n". */
+    protected tileName(listing: Listing): string {
+        return listing.kind === 'item' ? itemName(listing.itemId ?? '') : this.listingLabel(listing);
+    }
+
+    protected tileIcon(listing: Listing): string | null {
+        if (listing.kind !== 'item' || !listing.itemId) return null;
+        return hasItemIcon(listing.itemId) && !this.brokenIcons().has(listing.itemId)
+            ? listing.itemId
+            : null;
+    }
+
+    /** No art to draw: the parcel for an item, a "?" for a Pokémon row with no Pokémon. */
+    protected tileGlyph(listing: Listing): string | null {
+        if (listing.kind === 'pokemon') return listing.pokemon ? null : '?';
+        return this.tileIcon(listing) ? null : TRADE_SUMMARY_ITEM_GLYPH;
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(ids => new Set(ids).add(itemId));
+    }
+
+    protected markFor(listing: Listing): string {
+        return this.blocked(listing) ? (BLOCKED_MARKS[listing.status] ?? '✕') : '';
+    }
+
+    /** What a focused cell announces: the good, the price, the seller, and any reason. */
+    protected cellLabel(listing: Listing): string {
+        const label = this.t('story.market.cell.label', {
+            good: this.listingLabel(listing),
+            price: listing.total,
+            seller: this.sellerLabel(listing),
+        });
+        return this.blocked(listing)
+            ? this.t('story.market.cell.blocked', { label, status: this.statusLabel(listing) })
+            : label;
+    }
+
+    /** The pane's facts: any reason it cannot be bought, then seller, price and dates. */
+    private detailSub(listing: Listing): string {
+        const parts: string[] = [];
+        if (this.blocked(listing)) {
+            parts.push(this.t('story.market.detail.blocked', { status: this.statusLabel(listing) }));
+        }
+        parts.push(
+            this.t('story.market.detail.sub', {
+                price: listing.total,
+                seller: this.sellerLabel(listing),
+                listed: this.dateLabel(listing.createdAt),
+                expires: this.dateLabel(listing.expiresAt),
+            }),
+        );
+        if (this.signedIn() && !this.blocked(listing)) {
+            const wallet = this.store.postWallet();
+            if (this.frozen()) parts.push(this.t('story.market.detail.frozen'));
+            else if (wallet !== null && wallet < listing.total) {
+                parts.push(this.t('story.market.detail.short', { wallet }));
+            }
+        }
+        return parts.join(' ');
+    }
+
+    /** A date, localized; a dash for one the Post sent unreadable. */
+    private dateLabel(iso: string): string {
+        const date = new Date(iso);
         return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString();
+    }
+
+    // ─── the cursor and the pane ───
+
+    /** Every way of reaching a cell ends here, so one cursor serves all of them. */
+    protected point(index: number): void {
+        this.cursor.set(index);
+        this.grid()?.pointTo(index);
+    }
+
+    /**
+     * A cell was pressed: select it, and put focus on the pane's Buy so the
+     * next press buys. A listing that cannot be bought keeps focus on its
+     * cell, because a disabled control cannot hold it; the pane says why.
+     * In the READ phase, for the shop's reason: ngGrid puts focus back on its
+     * active cell in an afterRenderEffect of the same render.
+     */
+    protected openPanel(index: number): void {
+        this.point(index);
+        afterNextRender(
+            {
+                read: () => {
+                    this.host.nativeElement
+                        .querySelector<HTMLElement>('.panel-actions button:not([disabled])')
+                        ?.focus();
+                },
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /** Focus back on the cursor's cell: Escape from the pane, or after a buy. */
+    protected returnToShelf(): void {
+        const index = this.cursor();
+        afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
+    }
+
+    private panelHoldsFocus(): boolean {
+        const active = this.host.nativeElement.ownerDocument.activeElement;
+        return !!active && !!this.host.nativeElement.querySelector('.panel')?.contains(active);
     }
 
     // ─── sorting / paging / filters ───
 
-    protected ariaSort(column: MarketSort): 'ascending' | 'descending' | 'none' {
-        if (column === 'price-asc') {
-            if (this.sort() === 'price-asc') return 'ascending';
-            if (this.sort() === 'price-desc') return 'descending';
-            return 'none';
+    /**
+     * One Post page, forward or back: the pager's buttons, `appPmdPager`, and
+     * the grid's `pageEdge`. The cursor lands on the new page's first cell
+     * going forward and its last going back, so it keeps travelling the way
+     * the player pushed it, and focus stays in the grid if it was there.
+     */
+    protected async turnPost(direction: 1 | -1): Promise<void> {
+        const hadFocus = this.grid()?.holdsFocus() ?? false;
+        const turned = direction === 1 ? this.nextPage() : this.previousPage();
+        if (!turned) return;
+        await turned;
+        if (this.destroyRef.destroyed) return;
+        const index = direction === 1 ? 0 : Math.max(0, this.listings().length - 1);
+        this.cursor.set(index);
+        if (hadFocus) {
+            afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
+        } else {
+            this.grid()?.pointTo(index);
         }
-        return this.sort() === column ? 'ascending' : 'none';
-    }
-
-    /** Sorted-state key so the header's accessible name says the order aloud. */
-    protected sortStateKey(column: MarketSort): string {
-        const state = this.ariaSort(column);
-        if (state === 'ascending') return 'story.market.sort.ascending';
-        if (state === 'descending') return 'story.market.sort.descending';
-        return 'story.market.sort.unsorted';
-    }
-
-    /** Never colour-only: the active sort also carries a glyph in the label. */
-    protected sortGlyph(column: MarketSort): string {
-        const state = this.ariaSort(column);
-        return state === 'ascending' ? ' ▲' : state === 'descending' ? ' ▼' : '';
-    }
-
-    protected toggleSort(column: MarketSort): void {
-        this.sort.set(
-            column === 'price-asc' && this.sort() === 'price-asc' ? 'price-desc' : column,
-        );
-        this.rewind();
     }
 
     /** Forward a page: the cursor the last answer handed back opens the next. */
-    protected nextPage(): void {
+    private nextPage(): Promise<void> | null {
         const cursor = this.nextCursor();
-        if (!cursor) return;
+        if (!cursor) return null;
         this.trail.update(trail => [...trail, cursor]);
-        void this.store.reload();
+        return this.store.reload();
     }
 
     /**
      * Back a page. Keyset paging has no "cursor for the previous page", so the
      * trail of cursors already walked is what makes Previous possible at all.
      */
-    protected previousPage(): void {
-        if (this.trail().length === 0) return;
+    private previousPage(): Promise<void> | null {
+        if (this.trail().length === 0) return null;
         this.trail.update(trail => trail.slice(0, -1));
-        void this.store.reload();
+        return this.store.reload();
     }
 
     /** Any change to the query invalidates every cursor drawn against the old one. */
-    private rewind(): void {
+    private rewind(): Promise<void> {
         this.trail.set([]);
         this.nextCursor.set(null);
-        void this.store.reload();
+        this.point(0);
+        return this.store.reload();
     }
 
-    protected setKind(event: Event): void {
-        this.kind.set((event.target as HTMLSelectElement).value as '' | MarketKind);
-        this.rewind();
+    protected setKind(kind: '' | MarketKind): void {
+        if (kind === this.kind()) return;
+        this.kind.set(kind);
+        void this.rewind();
+    }
+
+    /**
+     * A new order, said in the live region once its page is in (the reload
+     * clears the notice as it lands, so it is said after that).
+     */
+    protected async setSort(sort: MarketSort): Promise<void> {
+        if (sort === this.sort()) return;
+        this.sort.set(sort);
+        await this.rewind();
+        if (this.destroyRef.destroyed || this.sort() !== sort) return;
+        const order = this.t(SORTS.find(option => option.value === sort)!.key);
+        this.store.notice.set(this.t('story.market.sort.announce', { order }));
     }
 
     protected setSearch(event: Event): void {
@@ -397,32 +787,77 @@ export class MarketCounterComponent {
 
     /** Re-run the current counter (Enter in the search box). */
     protected reloadNow(): void {
-        this.rewind();
+        void this.rewind();
     }
 
-    // ─── actions ───
+    // ─── buying ───
+
+    /** The step header for this listing: give, get, with whom, and where it stands. */
+    private summaryFor(listing: Listing, status: TradeSummaryStatus): void {
+        const get: TradeSummaryLine =
+            listing.kind === 'pokemon' && listing.pokemon
+                ? {
+                      kind: 'pokemon',
+                      species: listing.pokemon.species,
+                      level: listing.pokemon.mirror?.level ?? null,
+                  }
+                : { kind: 'item', itemId: listing.itemId ?? '', qty: listing.qty };
+        this.store.summary.set({
+            give: [{ kind: 'count', label: this.t('story.market.summary.give', { total: listing.total }) }],
+            get: [get],
+            with: this.sellerLabel(listing),
+            status,
+        });
+    }
+
+    /** The trade in one sentence: the good, the seller, the price, the wallet after, the Vault. */
+    private confirmBody(listing: Listing): string {
+        const params = {
+            good: this.listingLabel(listing),
+            seller: this.sellerLabel(listing),
+            total: listing.total,
+        };
+        const wallet = this.store.postWallet();
+        if (wallet === null) return this.t('story.market.buy.confirm.bodyUnknown', params);
+        if (wallet < listing.total) return this.t('story.market.buy.confirm.bodyShort', { ...params, wallet });
+        return this.t('story.market.buy.confirm.body', { ...params, after: wallet - listing.total });
+    }
 
     protected async buy(listing: Listing): Promise<void> {
-        const confirmed = await this.dialogService.confirm({
-            title: this.t('story.market.buy.confirm.title'),
-            body: this.t('story.market.buy.confirm.body', {
-                good: this.listingLabel(listing),
-                total: listing.total,
-            }),
-            confirmLabel: this.t('story.market.action.buy'),
-            cancelLabel: this.t('story.market.action.dismiss'),
-            defaultTo: 'cancel',
-        });
-        if (!confirmed) return;
-        const bought = await this.market.buy(listing.id);
-        if (!bought) {
-            this.store.notice.set(this.store.failLine('story.market.buy.fail'));
+        if (this.acting || !this.signedIn() || this.frozen() || this.blocked(listing)) return;
+        this.acting = true;
+        const fromPanel = this.panelHoldsFocus();
+        let bought = false;
+        try {
+            this.summaryFor(listing, { text: this.t('story.market.summary.review'), tone: 'waiting' });
+            const confirmed = await this.dialogService.confirm({
+                title: this.t('story.market.buy.confirm.title'),
+                body: this.confirmBody(listing),
+                confirmLabel: this.t('story.market.action.buy'),
+                cancelLabel: this.t('story.market.action.dismiss'),
+                defaultTo: 'cancel',
+            });
+            if (!confirmed) {
+                this.store.summary.set(null);
+                return;
+            }
+            bought = (await this.market.buy(listing.id)) !== null;
+            if (!bought) {
+                this.summaryFor(listing, { text: this.t('story.market.summary.refused'), tone: 'refused' });
+                this.store.notice.set(this.store.failLine('story.market.buy.fail'));
+                await this.store.afterWrite();
+                return;
+            }
+            // A bought good lands in MY Vault; withdrawing it is a separate,
+            // deliberate act on the Vault tab (doc 24 §5 one-way door).
+            this.summaryFor(listing, { text: this.t('story.market.summary.bought'), tone: 'done' });
+            this.store.notice.set(this.t('story.market.buy.ok', { good: this.listingLabel(listing) }));
             await this.store.afterWrite();
-            return;
+        } finally {
+            this.acting = false;
+            // The listing has left the page, so the pane now shows the next
+            // one: a second Enter must not buy that.
+            if (bought && fromPanel && !this.destroyRef.destroyed) this.returnToShelf();
         }
-        // A bought good lands in MY Vault; withdrawing it is a separate,
-        // deliberate act on the Vault tab (doc 24 §5 one-way door).
-        this.store.notice.set(this.t('story.market.buy.ok', { good: this.listingLabel(listing) }));
-        await this.store.afterWrite();
     }
 }

@@ -334,23 +334,13 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
         await relay?.stop();
     });
 
-    test('the Zosma row counts rescue teams and players online, and says what Zosma is', async () => {
+    test('the Zosma row counts rescue teams and players online, and glosses what Zosma is', async () => {
         const roster = await openRoster(a.page);
         const row = roster.locator('app-zosma-row');
         await expect(row.locator('.stats li')).toHaveText(['1,234 rescue teams', '37 players online']);
-
-        // The explainer is a disclosure, opened here by keyboard; a pad
-        // reaches the same summary through the dialog's walk (its tabindex).
-        const summary = row.locator('details.about > summary');
-        const about = row.locator('details.about p').first();
-        await expect(summary).toHaveText('What is Zosma?');
-        await expect(about).toBeHidden();
-        await summary.focus();
-        await a.page.keyboard.press('Enter');
-        await expect(about).toBeVisible();
-        await expect(about).toContainText('shared online town');
-        await a.page.keyboard.press('Enter');
-        await expect(about).toBeHidden();
+        // A short gloss beside the name replaced the "What is Zosma?" disclosure (owner, 2026-11-22).
+        await expect(row.locator('.head')).toContainText('(shared online town)');
+        await expect(row.locator('details')).toHaveCount(0);
         await closeRoster(roster);
     });
 

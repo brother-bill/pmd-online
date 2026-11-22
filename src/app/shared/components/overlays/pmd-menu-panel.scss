@@ -35,16 +35,27 @@
        the 2x magnification preference (a 500px box). menu-panel.layout.spec
        measures both ends with the shipped font. */
     width: min(600px, calc(var(--ui-box-w, 1920px) - 16px));
-    /* The dialog frame's chrome (PmdDialogFrame), in design space: its
-       6px 9-slice and 8px radius are SCREEN px under zoom 3, so here they
-       are multiplied by the font scale or they draw at a third of a
-       dialog's weight (the rhythm results panel's rule). The fill is the
-       frame's navy, kept translucent so the floor still shows through. */
+    /* The HUD panel's frame (--hud-panel-border), the one the hub menu took
+       first (owner, 2026-11-20) and the dungeon's Action menu now shares
+       (owner playtest 2026-11-22: "get rid of the outdated green border in
+       this menu too"). The green MenuBorder 9-slice it replaces is gone from
+       every Tab menu. The fill is the frame's navy, kept translucent so the
+       floor still shows through; the hub makes it opaque. */
     background: var(--pmd-menu-panel-bg);
-    border: calc(6px * var(--ui-font-scale, 1)) solid #f8f8f8;
-    border-image: var(--pmd-menu-border);
-    border-radius: calc(8px * var(--ui-font-scale, 1));
+    border: var(--hud-panel-border);
+    border-radius: 8px;
     padding: 8px 0;
+    /* ONE left inset for everything in the panel: the title, the rows'
+       labels and the info line all start on the same edge (owner playtest
+       2026-11-22: "the menu items don't align with the header title"). The
+       blinking arrow sits in the gutter that inset leaves on the left: 12px
+       from the panel's edge, one cursor box wide (an 11x11 frame drawn at
+       the row's text size), then 8px before the label. A row without the
+       arrow (the bag's paged list) still starts its label on the same edge,
+       so nothing moves sideways from one page to the next. */
+    --pmd-menu-cursor-left: 12px;
+    --pmd-menu-cursor-box: calc(9px * var(--ui-font-scale, 1));
+    --pmd-menu-inset: calc(var(--pmd-menu-cursor-left) + var(--pmd-menu-cursor-box) + 8px);
     font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
     color: white;
     text-shadow: var(--hud-text-shadow);
@@ -124,7 +135,7 @@
 /* Base title row; the hub menu adds its flex layout locally */
 .menu-title {
     font-size: calc(16px * var(--ui-font-scale, 1));
-    padding: 4px 16px 8px;
+    padding: 4px 16px 8px var(--pmd-menu-inset);
     border-bottom: 1px solid rgba(255, 255, 255, 0.2);
     margin-bottom: 4px;
 }
@@ -160,7 +171,7 @@
     justify-content: space-between;
     align-items: center;
     width: 100%;
-    padding: 6px 16px;
+    padding: 6px 16px 6px var(--pmd-menu-inset);
     background: transparent;
     color: white;
     border: 0;
@@ -201,7 +212,7 @@
 
 .menu-info {
     margin-top: 4px;
-    padding: 6px 16px 2px;
+    padding: 6px 16px 2px var(--pmd-menu-inset);
     border-top: 1px solid rgba(255, 255, 255, 0.2);
     font-size: calc(11px * var(--ui-font-scale, 1));
     line-height: 1.35;
@@ -222,9 +233,10 @@
    itself (closer than the panel's own tokens on .ground-menu), and stated in
    design px x --ui-font-scale like the row's 14px text. The main menu loads
    the sprite at boot; were it ever missing, the row's wash and the focus
-   ring still mark the cursor and no stray glyph draws. */
+   ring still mark the cursor and no stray glyph draws. The geometry is the
+   panel's shared inset (.ground-menu above), so the label starts where the
+   title does. */
 .ground-menu lib-game-menu {
-    --pmd-menu-cursor-box: calc(9px * var(--ui-font-scale, 1));
     --lib-game-menu-cursor-image: var(--pmd-menu-cursor-image, none);
     --lib-game-menu-cursor-content: '';
     --lib-game-menu-cursor-color: var(--pmd-gold);
@@ -233,7 +245,7 @@
     --lib-game-menu-cursor-scale: 1;
     --lib-game-menu-cursor-bg-size: calc(2 * var(--pmd-menu-cursor-box)) var(--pmd-menu-cursor-box);
     --lib-game-menu-cursor-bg-position: 0 0;
-    --lib-game-menu-cursor-offset-left: 12px;
-    --lib-game-menu-item-padding: 6px 16px 6px calc(12px + var(--pmd-menu-cursor-box) + 8px);
+    --lib-game-menu-cursor-offset-left: var(--pmd-menu-cursor-left);
+    --lib-game-menu-item-padding: 6px 16px 6px var(--pmd-menu-inset);
 }
 

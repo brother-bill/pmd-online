@@ -4,10 +4,11 @@
 // component. This file only handles layout: positioning the inline menu and
 // the description box on top of the Phaser canvas, and applying Pokemon-
 // specific font/border overrides via the library's CSS custom properties.
-// The main menu's options box keeps the green 9-slice
-// (--lib-game-menu-border-image); its caption, and both of the personality
-// quiz's boxes (dock="above-description"), are HUD panels (owner,
-// 2026-11-20).
+// Every box here is a HUD panel (--hud-panel-*): the main menu's options and
+// its caption, and both of the personality quiz's boxes
+// (dock="above-description"). The green MenuBorder 9-slice is gone from the
+// quiz (owner, 2026-11-20) and from the main menu's options (owner playtest
+// 2026-11-22: "get rid of the green tacky looking old border").
 //
 // ## Why the default dock is FLOW and not two absolute boxes
 //
@@ -100,7 +101,6 @@
     // properties so we keep the Pokemon font/borders without touching the lib.
     --lib-game-menu-font-family: 'Pokemon-MD', 'Pixel Operator', sans-serif;
     --lib-game-menu-font-size: calc(24px * var(--ui-font-scale, 1));
-    --lib-game-menu-bg: rgb(36 36 36);
     --lib-game-menu-color: #ffffff;
     --lib-game-menu-cursor-color: #ffffff;
     // 8px top/bottom is a legibility number, not padding taste: it is what
@@ -130,12 +130,25 @@
     // by a third of a device pixel. The half-pixel makes the floor hold
     // instead of tie, and is itself far under a device pixel of cost.
     --lib-game-menu-item-min-height: calc(24.5px / var(--ui-scale, 1));
-    // Matches the original .menu-container radius. Without this the opaque
-    // background fills the corner triangles outside the border-image's
-    // rounded curve, so the 4 corners read as "solid colour" instead of
-    // transparent. The radius clips the background to the rounded outer
-    // edge, letting the canvas show through outside the curve.
-    --lib-game-menu-radius: 12px;
+
+    // The HUD panel its caption wears, not the green 9-slice it had: the
+    // 0.8 black fill and the 2px line, with an 8px radius (owner playtest
+    // 2026-11-22). The lib draws its panel inside a transparent band of
+    // --lib-game-menu-border-width that the 9-slice used to fill, and has no
+    // token for a line, so the line is drawn on lib-game-menu's own host,
+    // which holds nothing but that panel. 18px of band inside a 2px line is
+    // the lib's 20px a side, as before, so the column's height budget
+    // (ui-scale.config.spec, "fits the main menu" and "fits the longest
+    // question") is unchanged. The band takes the fill (a background
+    // reaches under its own transparent border), so it reads as padding.
+    // 6px is the line's inner curve.
+    --lib-game-menu-bg: var(--hud-panel-bg);
+    --lib-game-menu-border-image: none;
+    --lib-game-menu-border-width: 18px;
+    --lib-game-menu-radius: 6px;
+    border: var(--hud-panel-border);
+    border-radius: 8px;
+    text-shadow: var(--hud-text-shadow);
 
     // Cursor.png is a 22×11 sprite with the side-arrow in the left half. We
     // clip to that frame (background-size: 22px 11px; position: 0 0), then
@@ -177,11 +190,11 @@
     // the box that has none to give.
     font-size: calc(18px * var(--ui-font-scale, 1));
     color: #ffffff;
-    // The HUD panel (--hud-panel-*), not the green 9-slice the options box
-    // wears (owner, 2026-11-20: the caption under the menu should use
-    // "something more up to date" than the old pixel border), and the quiz's
-    // question box is the same panel (see .dock-above below). White on the
-    // 0.8 black fill is 12.6:1 even over a white painting.
+    // The HUD panel (--hud-panel-*), the options box's too (owner,
+    // 2026-11-20: the caption under the menu should use "something more up
+    // to date" than the old pixel border), and the quiz's question box is
+    // the same panel (see .dock-above below). White on the 0.8 black fill
+    // is 12.6:1 even over a white painting.
     background: var(--hud-panel-bg);
     border: var(--hud-panel-border);
     border-radius: 8px;
@@ -254,26 +267,6 @@
 .menu-overlay.dock-above .menu-region {
     display: block;
     align-self: flex-end;
-}
-
-// The quiz's ANSWERS: the HUD panel the question under them wears, not the
-// green 9-slice the main menu's options box keeps (owner, 2026-11-20: "the
-// personality quiz should also lose the old green border too"). The lib
-// draws its panel inside a transparent band of --lib-game-menu-border-width
-// that the 9-slice used to fill, and has no token for a line, so the line is
-// drawn on lib-game-menu's own host, which holds nothing but that panel. 18px
-// of band inside a 2px line is the lib's 20px a side, as before, so the
-// quiz's height budget (ui-scale.config.spec, "fits the longest question")
-// is unchanged. The band takes the fill (a background reaches under its own
-// transparent border), so it reads as padding. 6px is the line's inner curve.
-.menu-overlay.dock-above .menu-overlay-menu {
-    --lib-game-menu-bg: var(--hud-panel-bg);
-    --lib-game-menu-border-image: none;
-    --lib-game-menu-border-width: 18px;
-    --lib-game-menu-radius: 6px;
-    border: var(--hud-panel-border);
-    border-radius: 8px;
-    text-shadow: var(--hud-text-shadow);
 }
 
 .menu-overlay.dock-above .menu-overlay-description {

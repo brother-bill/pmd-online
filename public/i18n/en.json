@@ -3362,12 +3362,9 @@
         "market": {
             "rateLimited": "The Post is receiving too many requests. We’re waiting before trying again; any goods shown may be out of date.",
             "title": "Trade Post",
-            "table": {
-                "caption": "Open listings at the Trade Post, sortable by goods, price and listing date."
-            },
             "search": {
                 "label": "Search",
-                "hint": "Matches a whole item or species name, not a part of one."
+                "hint": "Press Enter to search. It matches a whole item or species name, not part of one."
             },
             "reference": "Kecleon Imports asks {{price}}P.",
             "guest": {
@@ -3393,25 +3390,11 @@
                 "imports": "Kecleon Imports",
                 "parcels": "Parcels"
             },
-            "column": {
-                "good": "Goods",
-                "seller": "Seller",
-                "price": "Price",
-                "status": "Status",
-                "listed": "Listed",
-                "action": "Action"
-            },
             "status": {
                 "active": "For sale",
                 "sold": "Sold",
                 "cancelled": "Taken down",
                 "expired": "Expired"
-            },
-            "sort": {
-                "action": "Sort by {{column}}, currently {{order}}",
-                "ascending": "sorted low to high",
-                "descending": "sorted high to low",
-                "unsorted": "not sorted"
             },
             "filter": {
                 "label": "Show",
@@ -3426,11 +3409,12 @@
                 "species": "{{name}}"
             },
             "empty": {
-                "market": "No listings at the Post right now.",
+                "market": "Nothing is listed right now. Check Kecleon Imports, or list something from Your stall.",
                 "stall": "Your stall is empty.",
                 "vault": "Your vault is empty. Nothing here to trade.",
                 "parcels": "No parcels waiting.",
-                "listable": "Nothing in your vault can be listed yet. Only goods held at the Post trade here, not your bag. Goods land in the vault when you buy from Kecleon Imports or the Market, accept a parcel, or earn Post credit from board missions, rescues and raids."
+                "listable": "Nothing in your vault can be listed yet. Only goods held at the Post trade here, not your bag. Goods land in the vault when you buy from Kecleon Imports or the Market, accept a parcel, or earn Post credit from board missions, rescues and raids.",
+                "filtered": "Nothing listed matches that right now. Show Everything, or clear the search."
             },
             "page": {
                 "prev": "Previous",
@@ -3438,13 +3422,16 @@
                 "current": "Page {{page}}"
             },
             "buy": {
-                "action": "Buy {{good}} for {{price}} Poké",
+                "action": "Buy for {{price}} Poké: {{good}}",
                 "confirm": {
                     "title": "Buy from the Post?",
-                    "body": "{{good}}: {{total}}P, paid out of your vault wallet. It goes straight into your vault."
+                    "body": "Buy {{good}} from {{seller}} for {{total}} Poké from your Post wallet? That leaves {{after}} Poké in the wallet, and {{good}} lands in your Vault.",
+                    "bodyShort": "Buy {{good}} from {{seller}} for {{total}} Poké? Your Post wallet holds {{wallet}} Poké, so Pelipper will turn it down and nothing lands in your Vault.",
+                    "bodyUnknown": "Buy {{good}} from {{seller}} for {{total}} Poké from your Post wallet? The Post has not said what the wallet holds yet. If it goes through, {{good}} lands in your Vault."
                 },
                 "ok": "{{good}} is in your vault. Withdraw it whenever you like.",
-                "fail": "That listing is gone. Someone beat you to it, or the courier didn't get through."
+                "fail": "That listing is gone. Someone beat you to it, or the courier didn't get through.",
+                "button": "Buy for {{price}} Poké"
             },
             "list": {
                 "heading": "List from your vault",
@@ -3600,6 +3587,38 @@
                 "vault": "Everything the Post holds for you. Withdraw it to your bag or your Poké.",
                 "imports": "Buy today's stock into your vault, or sell vault items back to the brothers.",
                 "parcels": "Send goods to another team, and answer the parcels sent to you."
+            },
+            "toolbar": {
+                "label": "Show and sort the Market"
+            },
+            "sort": {
+                "label": "Sort",
+                "newest": "Newest",
+                "priceAsc": "Price low to high",
+                "priceDesc": "Price high to low",
+                "expiring": "Expiring soon",
+                "announce": "Sorted: {{order}}."
+            },
+            "summary": {
+                "give": "{{total}} P from your Post wallet",
+                "review": "Review",
+                "bought": "Bought. It is in your Vault",
+                "refused": "Not bought"
+            },
+            "detail": {
+                "label": "About {{good}}",
+                "sub": "{{price}} Poké from {{seller}}. Listed {{listed}}, expires {{expires}}.",
+                "blocked": "{{status}}: it can no longer be bought.",
+                "frozen": "This account can browse the Post but not trade.",
+                "short": "Your Post wallet holds {{wallet}} Poké.",
+                "pokemon": "A Pokémon from the Guild Register. Bought, it waits in your Vault until you withdraw it to your team."
+            },
+            "cell": {
+                "label": "{{good}}, {{price}} Poké, from {{seller}}",
+                "blocked": "{{label}}. {{status}}"
+            },
+            "grid": {
+                "label": "Open listings"
             }
         },
         "dojo": {
@@ -9430,8 +9449,16 @@
             "menu": "Zosma",
             "row": {
                 "aria": "Zosma, the public world",
-                "count": "{{world}} {{population}}/{{capacity}}",
-                "in": "You are in {{world}} ({{population}}/{{capacity}})",
+                "gloss": "(shared online town)",
+                "you-are-in": "You're in",
+                "online": "online",
+                "capacity": "of {{capacity}}",
+                "full-tag": "Full",
+                "online-aria": {
+                    "one": "{{count}} player online, {{capacity}} at most",
+                    "other": "{{count}} players online, {{capacity}} at most"
+                },
+                "online-aria-full": "{{count}} players online, the town is full",
                 "connecting": "Joining {{world}}…",
                 "signed-out": "Sign in to join {{world}}",
                 "full": "{{world}} is full",
@@ -9445,14 +9472,7 @@
                 "retry": "Try again",
                 "roster": "Who's here",
                 "sign-in": "Sign in",
-                "stats": "Who's playing",
-                "about": {
-                    "summary": "What is Zosma?",
-                    "town": "Zosma is the shared online town. Join it to see other players' Pokémon around town, and they'll see yours.",
-                    "names": "Players you don't know see a random name like Brave Charizard #4821, never your team name. Say hi with emotes and chat, and mute & hide anyone you'd rather not see.",
-                    "safe": "Joining is safe and never changes your save. Your Pokémon, items, money and progress stay exactly as they are, and chat is never stored.",
-                    "leave": "You can leave anytime with Leave. You stay right where you are, and your party stays together."
-                }
+                "stats": "Who's playing"
             },
             "roster": {
                 "title": "Who's here",

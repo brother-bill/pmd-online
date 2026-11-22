@@ -80,9 +80,10 @@ let nextId = 0;
  * tab switch never drops the page, the query or a half-filled form.
  *
  * - **Frame:** `size="full"`, as the Kecleon shop: a counter is a workspace.
- *   The scroll mode is the open counter's (`store.scroll`): three window
- *   their rows and nothing scrolls, the Market's table and the Parcels desk
- *   keep the body scroll (doc 29 §7b).
+ *   The scroll mode is the open counter's (`store.scroll`): four window
+ *   their rows and nothing scrolls (the Market is the shop's shelf of tiles
+ *   since 2026-11-22), and the Parcels desk keeps the body scroll (doc 29
+ *   §7b).
  * - **Header:** the title, "How the Post works", and the Post wallet as a
  *   `role="status"` line on every counter. The wallet is read once as the
  *   Post opens and after every write (`store.loadWallet` / `afterWrite`),

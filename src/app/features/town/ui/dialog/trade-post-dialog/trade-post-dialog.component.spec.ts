@@ -54,7 +54,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         const element = fixture.nativeElement as HTMLElement;
         let resolve!: (result: { data: MarketPage; source: string }) => void;
         browse.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
-        element.querySelector<HTMLButtonElement>('th button')!.click();
+        sortToggle(element, 'story.market.sort.priceAsc').click();
         tab(element, 'vault').click();
         await flush(fixture);
         resolve({ data: emptyMarketPage, source: 'server' });
@@ -227,29 +227,26 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         });
         const fixture = await render(marketStub({ signedIn: true, browse }));
         const element = fixture.nativeElement as HTMLElement;
-        const priceHeader = () =>
-            [...element.querySelectorAll('th[aria-sort]')].find(th =>
-                th.textContent?.includes(enText('story.market.column.price')),
-            )!;
-        priceHeader().querySelector('button')!.click();
+        const priceToggle = () => sortToggle(element, 'story.market.sort.priceAsc');
+        priceToggle().click();
         await flush(fixture);
         element.querySelector<HTMLButtonElement>('.pager button:last-of-type')!.click();
         await flush(fixture);
-        expect(priceHeader().getAttribute('aria-sort')).toBe('ascending');
+        expect(priceToggle().getAttribute('aria-pressed')).toBe('true');
 
         tab(element, 'vault').click();
         await flush(fixture);
         tab(element, 'market').click();
         await flush(fixture);
 
-        expect(priceHeader().getAttribute('aria-sort')).toBe('ascending');
+        expect(priceToggle().getAttribute('aria-pressed')).toBe('true');
         expect(element.querySelector('.page-label')!.textContent!.trim()).toBe(
             enText('story.market.page.current').replace('{{page}}', '2'),
         );
         expect(browse.mock.calls.at(-1)![0]).toMatchObject({ sort: 'price-asc', cursor: 'next-page' });
     });
 
-    it('tells the frame what each counter scrolls: none for the three that window', async () => {
+    it('tells the frame what each counter scrolls: none for the four that window', async () => {
         const fixture = await render(marketStub({ signedIn: true }));
         const element = fixture.nativeElement as HTMLElement;
         const frame = element.querySelector('app-pmd-dialog-frame')!;
@@ -259,7 +256,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
             await flush(fixture);
             modes[key] = frame.classList.contains('scroll-none');
         }
-        expect(modes).toEqual({ stall: true, vault: true, imports: true, parcels: false, market: false });
+        expect(modes).toEqual({ stall: true, vault: true, imports: true, parcels: false, market: true });
     });
 
     describe('the header', () => {
@@ -307,7 +304,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
             );
             const element = fixture.nativeElement as HTMLElement;
             expect(wallet(element)).toContain(walletLine(900));
-            element.querySelector<HTMLButtonElement>('tbody button')!.click();
+            element.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
             await flush(fixture);
             expect(wallet(element)).toContain(walletLine(600));
         });
@@ -598,6 +595,10 @@ describe('Trade Post DOM, tab by tab (golden)', () => {
         return clone.innerHTML
             // pmd-tabs-12-tab-market, pmd-cursor-rail-3, pmd-scroll-region-50…
             .replace(/\b(pmd(?:-[a-z]+)+)-\d+(?=[-"\s])/g, '$1-N')
+            // The item shelf's pane label (mintId) and Angular Aria's grid ids
+            // (the Market's tiles) differ from run to run.
+            .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'UUID')
+            .replace(/\b(ng-grid-cell(?:-widget)?)-[a-z0-9]+-\d+/g, '$1-N')
             .replace(/>\s+</g, '><')
             .replace(/\s+/g, ' ')
             .trim();
@@ -661,3 +662,10 @@ describe('Trade Post DOM, tab by tab (golden)', () => {
         }
     });
 });
+
+/** One of the Market's sort toggles, by its label key. */
+function sortToggle(element: HTMLElement, key: string): HTMLButtonElement {
+    return [...element.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')].find(
+        button => button.textContent!.trim() === enText(key),
+    )!;
+}

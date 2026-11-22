@@ -1098,25 +1098,16 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             /--lib-game-menu-item-min-height:\s*calc\(([\d.]+)px \/ var\(--ui-scale/,
             'option min-height',
         ),
-        // The MAIN MENU's options box: the border token's lib default. The
-        // base .menu-overlay-menu rule does not set its own; if it ever
-        // does, this reads nothing and fails loudly, so the pattern moves to
-        // its stylesheet with it.
-        panelBorder: number1(
-            /\n\.menu-overlay-menu\s*\{[^}]*--lib-game-menu-border-width:/.test(MENU_SCSS)
-                ? ''
-                : LIB_MENU_SCSS,
-            /\.lib-game-menu-panel\s*\{[^}]*border:\s*var\(--lib-game-menu-border-width,\s*(\d+)px\)\s*solid transparent/,
-            'menu panel border',
-        ),
-        // The QUIZ's answers box (2026-11-20): the HUD line on lib-game-menu's
-        // host plus the lib's band inside it, which this dock sets.
-        answersFrame:
+        // The options box, the main menu's and the quiz's answers alike
+        // (2026-11-20 for the quiz, 2026-11-22 for the main menu): the HUD
+        // line on lib-game-menu's host plus the lib's band inside it, which
+        // the base .menu-overlay-menu rule sets.
+        panelFrame:
             number1(read('src/styles.scss'), /--hud-panel-border:\s*(\d+)px solid/, 'HUD panel border width') +
             number1(
                 MENU_SCSS,
-                /\.dock-above \.menu-overlay-menu\s*\{[^}]*--lib-game-menu-border-width:\s*(\d+)px/,
-                'quiz answers band',
+                /\n\.menu-overlay-menu\s*\{[^}]*--lib-game-menu-border-width:\s*(\d+)px/,
+                'options band',
             ),
     };
 
@@ -1360,7 +1351,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
                             .map(answer => lineBox(optionFontPx, answer) + 2 * dock.optionPadY),
                         dock.optionTargetPx / scale,
                     );
-                    const answers = 2 * dock.answersFrame + 4 * row;
+                    const answers = 2 * dock.panelFrame + 4 * row;
 
                     const needed =
                         dock.overlayPadTop +
@@ -1499,7 +1490,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             lineBox(dock.optionFont * UI_DESIGN_FONT_SCALE) + 2 * dock.optionPadY,
             dock.optionTargetPx / scale,
         );
-        const list = 2 * dock.panelBorder + descriptions.length * row;
+        const list = 2 * dock.panelFrame + descriptions.length * row;
         const column = box.height - padTop - padBottom;
         const textWidth =
             descriptionWidthFraction * (box.width - 2 * dock.overlayPadX) -
