@@ -96,12 +96,13 @@ export interface DistrictDescriptor {
     /** Raise the base integer zoom when the viewport is wider than this native painting. */
     fitViewportWidth?: boolean;
     /**
-     * Pick the base zoom per screen so each painting px lands on a whole
-     * number of DEVICE px: the largest whole zoom from `zoom` down to
-     * `BALANCE.zoneZoomFloor` that does, else the letterbox fit
-     * (`outdoorFitZoom`, district-letterbox.ts). A Friend Area visit sets it
-     * (`friendAreaDescriptor`); the plot's grounds, the camps and the town
-     * maps never do (owner #4613: "the image quality is poor").
+     * The Friend Area camera (`devicePixelFitZoom`, district-letterbox.ts):
+     * never a zoom at which the painting is short of the view (operator
+     * 2026-11-22), and among those the largest from `zoom` down to
+     * `BALANCE.zoneZoomFloor` at which each painting px lands on a whole
+     * number of DEVICE px (owner #4613: "the image quality is poor"). A
+     * Friend Area visit sets it (`friendAreaDescriptor`); the plot's grounds,
+     * the camps and the town maps never do, and keep the letterbox fit.
      */
     wholeDevicePixelZoom?: boolean;
     bgm: string;

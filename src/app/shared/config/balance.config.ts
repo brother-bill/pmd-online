@@ -57,10 +57,26 @@ export const BALANCE = {
      * The lowest base zoom a Friend Area visit steps down to so its painting
      * px land on whole device px (`devicePixelZoom`, district-letterbox.ts;
      * owner #4613). Never below the town maps' own 3 (doc 32 §2), where the
-     * same sprites, prompts and nameplates already stand: a 2560×1440 screen
-     * at zoom 3 is exactly 4 device px a painting px, where zoom 4 was 5.33.
+     * same sprites, prompts and nameplates already stand, and never below the
+     * zoom at which the painting covers the view (`coverZoom`, operator
+     * 2026-11-22): a painting that covers a 2560×1440 screen at 3 is drawn at
+     * exactly 4 device px a painting px there, where zoom 4 is 5.33.
      */
     zoneZoomFloor: 3,
+    /**
+     * The highest base zoom a Friend Area raises itself to so its painting
+     * fills the view (`devicePixelFitZoom`, operator 2026-11-22: "the camera
+     * never shows past the painting"). 5 is a 216 world px tall view on
+     * every screen (the game is 1080 tall), and every shipped painting is at
+     * least 240 tall, so the HEIGHT is always filled; only a painting
+     * narrower than the game's width over 5 (a 456-wide one on a phone's
+     * 2338-wide game, the 320 to 368-wide ones on a desktop) keeps a side
+     * margin, centred over the lit mirror (`mountLetterboxBackdrop`). Not
+     * higher: zoom 6 on a phone is 180 px tall and Waterfall Lake has no room
+     * left to show a Gyarados whole from the shore (`camp-layout.spec.ts`),
+     * and the narrowest paintings would reach zoom 8 or 9.
+     */
+    zoneZoomCeiling: 5,
     /**
      * An outdoor map smaller than the camera on an axis (owner, 2026-10-21:
      * "a black bar on the right" on some homes) zooms in to the next WHOLE

@@ -240,6 +240,37 @@
             "audioBitrate": "96k",
             "webmBitrate": "0",
             "webmCrf": 47
+        },
+        "v-town-v7": {
+            "output": "title-intro-v7",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "bitrate": "2040k",
+            "x264Params": "keyint=1140:qcomp=0.2:chroma-qp-offset=-2",
+            "maxrate": "8M",
+            "bufsize": "16M",
+            "song": {
+                "file": "rescue_team_dx/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/rescue_team_dx/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            },
+            "blur": 10,
+            "shutter": 0.5,
+            "preset": "veryslow",
+            "audioBitrate": "96k",
+            "webmBitrate": "0",
+            "webmCrf": 47
         }
     }
 }

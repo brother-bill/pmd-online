@@ -19,6 +19,7 @@ import type { BossEncounterState } from '../../features/dungeon/scenes/boss-cuts
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import { StadiumSpriteDiagnostics, evictStadiumTestSprites, stadiumSpeciesLoads } from './stadium-sprite-diagnostics';
 import { liveZoneWaterTextures, observeZoneWater } from './zone-water-observation';
+import { observeTimeOfDay } from './time-of-day-observation';
 import { PokemonLoaderService } from '../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../shared/lib/rendering/phaser-park';
@@ -2187,6 +2188,15 @@ export class TestApiService implements TestApiHookSink {
             /** Copied water/painting/lighting facts for the live zone; null anywhere else. */
             zoneAmbience: () => (isDevMode() || environment.debugHooks)
                 ? observeZoneWater(this.scenes.getCurrentScene()) : null,
+            /**
+             * The live outdoor scene's time-of-day layer: the camera's view and
+             * bounds, and each lit surface's day draw and night twin with the
+             * world rect it draws in. `coversView` is the assertion (the night
+             * is one even layer over the whole view) and `viewInsideBounds`
+             * that no frame shows past the map. Null off a district.
+             */
+            timeOfDayLayer: () => (isDevMode() || environment.debugHooks)
+                ? observeTimeOfDay(this.scenes.getCurrentScene()) : null,
             /** Whether earlier water atlases are still registered — the leave/re-entry release proof. */
             zoneWaterTexturesLive: (keys: readonly string[]) => (isDevMode() || environment.debugHooks)
                 ? liveZoneWaterTextures(this.scenes.getCurrentScene()?.game, keys) : null,
