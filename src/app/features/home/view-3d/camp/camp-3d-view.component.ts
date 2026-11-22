@@ -1306,6 +1306,13 @@ export class Camp3dViewComponent implements OnInit {
              * the house (owner 2026-11-21). Null with no scene.
              */
             walkerClearance: () => this.scene?.walkerClearance() ?? null,
+            /**
+             * The garden's marks as the camp draws them now
+             * (`Camp3dScene.gardenMarks`): beds on soil, beds that drank
+             * today (wet soil and a sparkle) and radiant rings, the room's
+             * `gardenMarks` alike (#4607). Null with no scene.
+             */
+            gardenMarks: () => this.scene?.gardenMarks() ?? null,
             /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
             bench: async (ms = 500, phaserParked = false) => {
                 if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);

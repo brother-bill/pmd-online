@@ -690,6 +690,11 @@ export class Camp3dScene {
         return { house: box && !box.isEmpty() ? { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z } : null, actors };
     }
 
+    /** The garden's marks standing now: beds on soil, beds that drank today (wet soil and a sparkle), radiant rings. */
+    gardenMarks(): { readonly soil: number; readonly damp: number; readonly radiant: number } {
+        return this.garden.gardenMarks();
+    }
+
     counts(): Camp3dCounts {
         return {
             ...this.props.counts(),
