@@ -8,6 +8,7 @@ import type { DistrictMapData } from '../../../core/scenes/district-kit/district
 import { getHouse } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { terrainFor } from '../../../shared/config/terrain-registry';
+import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { exteriorSize } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { campDressingItems } from '../config/camp-dressing.config';
@@ -84,6 +85,19 @@ describe('yardCampFacts', () => {
         expect(facts?.yard).toEqual({ id: 'yard', ...size, placed: [] });
         expect(facts?.dressing).toEqual(campDressingItems('forest', size));
         expect(facts?.house).toBeNull();
+    });
+
+    it('lays a 13×9 yard on the door axis by axis, the campfire on the same ground as on the 7×7 default (#4606)', () => {
+        const door = point('house');
+        const strip: RoomLayout = { id: 'yard', w: 13, h: 9, placed: [] };
+        const facts = yardCampFacts({ terrain: FOREST, map: MAP, tier: 1, yard: strip, house: null });
+        expect(facts?.yardOrigin).toEqual({ x: door.x - 6 * CELL_PX - CELL_PX / 2, y: door.y - 4 * CELL_PX - CELL_PX / 2 });
+        expect(facts?.yard).toBe(strip);
+        const world = (origin: { x: number; y: number }, items: readonly PlacedItem[]) =>
+            items.map(item => ({ id: item.instanceId, x: origin.x + item.x * CELL_PX, y: origin.y + item.y * CELL_PX }));
+        const square = yardCampFacts({ terrain: FOREST, map: MAP, tier: 1, yard: null, house: null })!;
+        expect(facts?.dressing.length).toBeGreaterThan(0);
+        expect(world(facts!.yardOrigin, facts!.dressing)).toEqual(world(square.yardOrigin, square.dressing));
     });
 
     it("lets the campfire yield to the owner's piece on its cells, as the outdoor plot does", () => {

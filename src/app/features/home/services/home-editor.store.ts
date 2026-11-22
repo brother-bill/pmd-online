@@ -38,15 +38,17 @@ import { furnitureSetsIn } from '../lib/furniture-sets';
 import type { FurnitureSetProgress } from '../lib/furniture-sets';
 import {
     EXTERIOR_ID,
-    exteriorSize,
     footprintBox,
     footprintCells,
     itemAt,
     refusalKey,
+    roomSlotCap,
     roomsForTier,
+    savedSize,
     slotCap,
     surfaceHostAt,
     validatePlacement,
+    yardShape,
 } from '../../../shared/lib/home-layout/placement';
 import type {
     Cell,
@@ -475,10 +477,16 @@ export class HomeEditorStore {
             .reduce((sum, r) => sum + r.placed.length, 0);
     });
 
-    readonly slotsTotal = computed(() => this._plotEditing()
-        ? FRIEND_PLOT_CONFIG.maxPlacedPerPlot
-        : slotCap(this._tier(), this.room()?.id === EXTERIOR_ID),
-    );
+    /**
+     * The active bucket's cap (`roomSlotCap`). The yard's is `exteriorSlotCap`
+     * over the yard as it stands (#4606): a bought size can raise it above
+     * the tier's own.
+     */
+    readonly slotsTotal = computed(() => {
+        if (this._plotEditing()) return FRIEND_PLOT_CONFIG.maxPlacedPerPlot;
+        const room = this.room();
+        return room ? roomSlotCap(this._tier(), room) : slotCap(this._tier(), false);
+    });
 
     /**
      * The active room's furniture sets, every one in table order with its
@@ -2222,8 +2230,9 @@ export class HomeEditorStore {
         // Everything outdoors lives here, and the four campsite slots do not
         // wait for tier 4's fence line (doc 22 §3.2).
         // …and its grid is the tier's radius around the door now (doc 33 §3,
-        // W5a), not the painted 8×4 rectangle `plot.json` used to carry.
-        const yard = exteriorSize(this._tier());
+        // W5a), not the painted 8×4 rectangle `plot.json` used to carry, or
+        // the size the owner bought it up to (#4606, `yardShape`).
+        const yard = yardShape(this._tier(), savedSize(saved.get(EXTERIOR_ID)));
         rooms.push(this.roomFrom(saved.get(EXTERIOR_ID), EXTERIOR_ID, yard.w, yard.h));
         return rooms;
     }
@@ -2393,6 +2402,8 @@ export class HomeEditorStore {
             // scene on screen the set is empty, which is the pre-W5a rule and
             // exactly right for a headless commit.
             ...(exterior ? { blockedGround: this._blockedGround() } : {}),
+            // The bucket's own cap: the yard's size can raise the yard's (#4606).
+            cap: roomSlotCap(this._tier(), room),
         };
     }
 

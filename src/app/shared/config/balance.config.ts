@@ -3639,13 +3639,19 @@ export const BALANCE = {
      * middle of its own garden.
      *
      * The numbers are chosen against `homeExteriorSlotsByTier`, not against
-     * the map: tier 1 grants 4 pieces on a 5×5 apron, tier 4 grants 12 on a
-     * 13×13. The grid is always roomier than the slot cap, deliberately —
-     * WHERE a piece goes should be the decision, not whether there is a free
-     * cell left. Capped by `MAX_ROOM_SIDE` (16) in the snapshot, which 13 is
-     * comfortably inside.
+     * the map: tier 1 grants 4 pieces on a 7×7 apron, tier 4 grants 12 on a
+     * 13×13 (16 through `exteriorSlotCap`, since a 13×13 yard holds the
+     * `wide` size). The grid is always roomier than the slot cap,
+     * deliberately — WHERE a piece goes should be the decision, not whether
+     * there is a free cell left. Capped by `MAX_ROOM_SIDE` (16) in the
+     * snapshot, which 13 is comfortably inside.
+     *
+     * Tiers 0 to 2 share a 7×7 default (radius 3, #4606): one ring more than
+     * the 5×5 it was, so a first yard fits a 2×2 piece a walker can go round.
+     * A saved yard regrows through `growHomeRooms`, every piece where it
+     * stood on the ground.
      */
-    yardRadiusByTier: [2, 2, 3, 4, 6],
+    yardRadiusByTier: [3, 3, 3, 4, 6],
     /**
      * Yard upgrades (#4606), keyed by `YARD_PLOTS` id
      * (`shared/config/home/yard-plots.config.ts`).

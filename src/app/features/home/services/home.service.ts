@@ -10,7 +10,7 @@ import {
     sanitizeHomeSnapshot,
 } from '../../../shared/lib/home-snapshot/home-snapshot';
 import type { HomeSnapshot, HomeVisibility } from '../../../shared/lib/home-snapshot/home-snapshot';
-import { EXTERIOR_ID, exteriorSize, roomsForTier, tentRoom } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, roomsForTier, savedSize, tentRoom, yardShape } from '../../../shared/lib/home-layout/placement';
 import { sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
 import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/home/house-registry';
 import { starterHomeTheme } from '../../../shared/config/home/starter-home.config';
@@ -167,7 +167,8 @@ export class HomeService {
         for (const raw of growHomeRooms(tier, home.rooms)) {
             if (typeof raw?.['id'] === 'string') saved.set(raw['id'] as string, raw);
         }
-        const yard = exteriorSize(tier);
+        // The yard as it stands: the tier's, or the size it was bought up to (#4606).
+        const yard = yardShape(tier, savedSize(saved.get(EXTERIOR_ID)));
         const rooms: RoomLayout[] = campsite ? [tentRoom()] : [
             ...shapes.map((shape, index) => {
                 const id = index === 0 ? 'main' : 'ext';

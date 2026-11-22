@@ -605,7 +605,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         it('keeps a tier-1 home\'s rooms exactly as before, under the hero\'s house', async () => {
             save.home = { ...save.home, terrain: 'cavestop' };
             const snapshot = (await service.buildMine())!;
-            expect(snapshot.rooms.map(room => [room.id, room.w, room.h])).toEqual([['main', 8, 6], ['yard', 5, 5]]);
+            expect(snapshot.rooms.map(room => [room.id, room.w, room.h])).toEqual([['main', 8, 6], ['yard', 7, 7]]);
             expect(snapshot.house).toBe('h1s02');
         });
     });

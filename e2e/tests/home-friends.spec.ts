@@ -87,7 +87,7 @@ async function stubServer(page: Page) {
             owner: FRIEND,
             layout: {
                 tier: 1, terrain: 'beau-plains', house: 'house', visibility: 'friends',
-                rooms: [{ id: 'main', w: 8, h: 6, placed: [] }, { id: 'yard', w: 5, h: 5, placed: [] }],
+                rooms: [{ id: 'main', w: 8, h: 6, placed: [] }, { id: 'yard', w: 7, h: 7, placed: [] }],
                 residents: [], teamName: FRIEND.teamName, leaderSpecies: 'Bidoof', badge: '', rankTier: 3,
                 updatedAt: '2026-10-15T00:00:00Z',
             },

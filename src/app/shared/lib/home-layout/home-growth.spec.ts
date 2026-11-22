@@ -35,10 +35,22 @@ describe('purchased floor growth', () => {
         });
     });
 
+    it('regrows a 5×5 tier-1 yard to the 7×7 default, every piece one cell right and down (#4606)', () => {
+        const yard = { id: 'yard', w: 5, h: 5, placed: [{ x: 0, y: 0 }, { x: 4, y: 4, rot: 1 }] };
+        const grown = growHomeRooms(1, [cabin, yard])[1] as unknown as RoomLayout;
+        expect(grown).toEqual({ id: 'yard', w: 7, h: 7, placed: [{ x: 1, y: 1 }, { x: 5, y: 5, rot: 1 }] });
+        const door = { x: 200, y: 300 };
+        const oldOrigin = yardOrigin(door, 1, yard);
+        const newOrigin = yardOrigin(door, 1, grown);
+        expect({ x: newOrigin.x + CELL_PX, y: newOrigin.y + CELL_PX }).toEqual(oldOrigin);
+        // Grown once, it stays: a second pass moves nothing.
+        expect(growHomeRooms(1, [cabin, grown])[1]).toEqual(grown);
+    });
+
     it('does not clip an old rectangular yard and anchors it consistently for owner and visitor', () => {
         const before = { id: 'yard', w: 8, h: 4, placed: [{ x: 7, y: 3 }] };
         const grown = growHomeRooms(1, [cabin, before])[1] as unknown as RoomLayout;
-        expect(grown).toMatchObject({ w: 8, h: 5, placed: [{ x: 7, y: 3 }] });
+        expect(grown).toMatchObject({ w: 8, h: 7, placed: [{ x: 7, y: 4 }] });
         const door = { x: 200, y: 300 };
         const oldOrigin = yardOrigin(door, 1, before);
         const newOrigin = yardOrigin(door, 1, grown);

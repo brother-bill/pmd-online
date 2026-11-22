@@ -9,7 +9,7 @@ import type { ExitSign } from '../../../core/scenes/district-kit/district-exit-s
 import type { DistrictMapData, MapPoint } from '../../../core/scenes/district-kit/district-map';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
-import { EXTERIOR_ID, exteriorSize } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, yardShape } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { yardOrigin } from './base-ground';
 import { plotPropColliders } from './plot-prop-colliders';
@@ -171,7 +171,7 @@ export interface YardCampInput {
 export function yardCampFacts(input: YardCampInput): PlotFacts | undefined {
     const ground = campGround(input.terrain, input.map);
     if (!ground) return undefined;
-    const size = input.yard ? { w: input.yard.w, h: input.yard.h } : exteriorSize(input.tier);
+    const size = input.yard ? { w: input.yard.w, h: input.yard.h } : yardShape(input.tier);
     const origin = yardOrigin(ground.door, input.tier, size);
     const dressing = standingCampDressing({
         terrain: input.terrain,
