@@ -66,6 +66,22 @@ From `apps/pmd-online`:
 Not run: Playwright (a fleet job cannot) and `validate:story-keys` (no
 string changed).
 
+## Merges from main
+
+- #1689 (the party trade table): the one conflict was
+  `eslint-rules/lib-allowlist.mjs`. Main dropped the `trade-dialog` entry,
+  since its selected styling moved onto the lib control. This branch moved the
+  Trade Post's key to `trade-post-counter.scss`. The resolution keeps both:
+  no `trade-dialog` row, and the Trade Post row on the counters' sheet
+  (count 1, unchanged).
+- #1690 (`WaresStockService`): merged cleanly, with no file shared with the
+  split.
+- After both merges: `pnpm run typecheck`, `pnpm exec eslint . --no-cache`
+  (6 GiB heap), `pnpm run lint`, the acceptance `test:dir` runs above and
+  `pnpm run test` all pass. The superproject needed
+  `pnpm run generate:contracts` and a `pmd-capture` build first, for main's
+  new contract routes.
+
 ## For the redesign tickets
 
 - A counter that changes its DOM on purpose regenerates the golden:

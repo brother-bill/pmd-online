@@ -227,6 +227,21 @@ describe('PmdReadService', () => {
             expect(fetchMock).not.toHaveBeenCalled();
         });
 
+        it('reads a public route signed out, and empties it when an account signs in', async () => {
+            account = null;
+            const publicCall = () => reads.read('/pmd/wares', send('/pmd/wares'), parse, { public: true });
+            const guest = publicCall();
+            answerPmdApi(http, 'GET', '/api/pmd/wares', { body: 8 });
+            expect(await guest).toEqual({ data: 8, source: 'server' });
+            // A private read stays closed to the guest, beside it.
+            expect(await call()).toEqual({ data: null, source: 'local' });
+            http.expectNone('/api/pmd/vault');
+            account = 1;
+            const member = publicCall();
+            answerPmdApi(http, 'GET', '/api/pmd/wares', { body: 9 });
+            expect(await member).toEqual({ data: 9, source: 'server' });
+        });
+
         it('carries a refusal\'s status, and keeps the last good answer', async () => {
             const first = call();
             answerPmdApi(http, 'GET', '/api/pmd/vault', { body: 3 });
