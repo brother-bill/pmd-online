@@ -129,6 +129,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`capture-lake-scenery.cjs`](capture-lake-scenery.cjs) | Whiscash Pond's lake at Low and High once its scenery models are in, with the slots and files that stood |
 | [`capture-town-lighting.cjs`](capture-town-lighting.cjs) | The square and the Guild Grounds at pinned hours |
 | [`capture-trade-post.cjs`](capture-trade-post.cjs) | Every Trade Post counter and the confirmations the redesign audit cites, at 2560×1440 and a 390×844 phone, signed in by stub; `--prefix before` / `--prefix after` ([`docs/review/trade-post-redesign/`](../docs/review/trade-post-redesign/README.md)) |
+| [`capture-wares-counter.cjs`](capture-wares-counter.cjs) | Sudowoodo Wares' day heading on an ordinary day, a seasonal day (and a seasonal row chosen) and at the closed counter, at 2560×1440 and a 390×844 phone, the stock stubbed ([`docs/review/sudowoodo-day-stock/`](../docs/review/sudowoodo-day-stock/README.md)) |
 | [`mp-two-clients.mjs`](mp-two-clients.mjs) | Two real clients in one party, side by side, with an optional desync watcher; needs `pnpm run dev` |
 | [`mp-restaurant.mjs`](mp-restaurant.mjs) (`pnpm run probe:mp-restaurant`) | The café over a real WebRTC link, two clients and a two-day run |
 
