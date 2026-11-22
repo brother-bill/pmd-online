@@ -157,11 +157,28 @@ the guild), `story-script-reader.component.spec.ts`.
 ## Verification
 
 - `pnpm run test:dir src/app/features/town/scenes src/app/features/dev-tools src/app/features/story src/app/i18n-keys.spec.ts`: green.
-- See the job's final message for the full suite, typecheck, lint,
-  `validate:story-keys` and `lint:spelling`.
+- `pnpm run test` (the full unit suite): 27,999 passed, 17 skipped, 1
+  failed. The failure is `camp-3d-chunk.spec.ts`, whose bundle measures
+  179,206 B gzip against `CAMP_3D.maxGzipBytes` 179,200. It is outside this
+  change: the spec bundles only `features/home/view-3d/camp`,
+  `features/home/view-3d/home` and `shared/lib/three`, and this branch
+  changes none of them (`git diff --stat HEAD~1` over those folders is
+  empty). Its budget cannot simply be raised, because the spec also caps it
+  at 175 KiB. It needs a camp-side trim: proposed as a ticket below.
+- `pnpm run typecheck`: green. `pnpm run lint`: exit 0, 0 errors (warnings
+  only, none in the files changed here). `pnpm run validate:story-keys`:
+  green. `pnpm run i18n:state -- --check`: green. `pnpm run lint:spelling`:
+  green after this note.
 - The live contract was fetched and compared with the committed fixture from
   before this change: identical bytes (FNV `1fc7eb50`, the same as the live
   atlas's `meta.contract`).
 - Not run: Playwright. A fleet job cannot (`config/fleet-e2e-guard.mjs`).
   No e2e spec was touched. The nearest browser check is `square-v5.spec.ts`'s
   first test (the live contract's stations in the real square).
+
+## Proposed ticket (outside this lane)
+
+- **Camp 3D chunk is 6 bytes over its gzip budget** (`camp-3d-chunk.spec.ts`:
+  179,206 > 179,200, measured 2026-11-22 on this branch with the camp, home
+  and three folders as on main). Trim the camp view's chunk back under
+  175 KiB, or have the owner re-decide the 175 KiB ceiling.
