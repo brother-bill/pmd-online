@@ -17,7 +17,7 @@ import type { MapRect } from '../../../../core/scenes/district-kit/district-map'
 import { isWaterPixel, rgbToHsl, type WaterMaskSpec } from '../../../../core/scenes/district-kit/district-water-mask';
 import { rasterWaterRegions } from '../../../../core/scenes/district-kit/ambience/water/water-regions';
 import { WaterRenderer, ZoneAmbienceBudget } from '../../../../core/scenes/district-kit/ambience/water/water-renderer';
-import { colliderCovers, zoneLampFootprint } from './zone-lamps';
+import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
 
 /**
  * The seven Friend Areas of ponds, lakes, the river and the marsh at night
