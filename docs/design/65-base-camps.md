@@ -1,4 +1,12 @@
-# 65 — Friend Areas as base camps
+# 65 — Friend Areas (where your Pokémon live)
+
+> **Words (2026-11-21).** This doc was titled "Friend Areas as base camps",
+> after the owner's request, and below it calls a Friend Area a "camp". It is
+> not one of the seven **base camps** a player's own base stands on (doc 33
+> §3, doc 22). In code a Friend Area is `FriendAreaSlug` /
+> `FRIEND_AREA_SLUGS`, and every map's kind is
+> `shared/config/maps/map-kinds.ts` (audit:
+> `docs/audit/2026-11-21-base-camps-vs-friend-areas.md`).
 
 **Status 2026-10-26: built, every camp walkable** (owner request, polish lane `basecamp`).
 
