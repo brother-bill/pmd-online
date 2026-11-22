@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "slug": "rainbow-peak",
+  "painting": { "width": 456, "height": 312 },
+  "water": [
+    {
+      "id": "sea-west",
+      "kind": "still",
+      "outline": [{ "x": 0, "y": 0 }, { "x": 180, "y": 0 }, { "x": 180, "y": 11 }, { "x": 178, "y": 11 }, { "x": 96, "y": 24 }, { "x": 78, "y": 27 }, { "x": 61, "y": 31 }, { "x": 21, "y": 41 }, { "x": 10, "y": 44 }, { "x": 4, "y": 46 }, { "x": 0, "y": 48 }]
+    },
+    {
+      "id": "sea-east",
+      "kind": "still",
+      "outline": [{ "x": 280, "y": 0 }, { "x": 456, "y": 0 }, { "x": 456, "y": 48 }, { "x": 452, "y": 46 }, { "x": 446, "y": 44 }, { "x": 435, "y": 41 }, { "x": 395, "y": 31 }, { "x": 378, "y": 27 }, { "x": 360, "y": 24 }, { "x": 304, "y": 16 }, { "x": 280, "y": 16 }]
+    }
+  ],
+  "lights": [
+    { "id": "west-rainbow", "x": 90, "y": 104, "radius": 40, "color": "#f0d8ff", "strength": 0.35, "flicker": "pulse" },
+    { "id": "east-rainbow", "x": 366, "y": 104, "radius": 40, "color": "#f0d8ff", "strength": 0.35, "flicker": "pulse" },
+    { "id": "southwest-rainbow", "x": 136, "y": 208, "radius": 48, "color": "#f0d8ff", "strength": 0.35, "flicker": "pulse" },
+    { "id": "southeast-rainbow", "x": 320, "y": 208, "radius": 48, "color": "#f0d8ff", "strength": 0.35, "flicker": "pulse" }
+  ],
+  "lamps": [
+    { "id": "summit-west-lantern", "sheet": "Guild_Lantern.None", "x": 196, "y": 132, "lightOffset": { "x": 0, "y": -22 }, "radius": 52, "color": "#ffe2a0" },
+    { "id": "summit-east-lantern", "sheet": "Guild_Lantern.None", "x": 260, "y": 132, "lightOffset": { "x": 0, "y": -22 }, "radius": 52, "color": "#ffe2a0" }
+  ],
+  "mood": "alpine"
+}

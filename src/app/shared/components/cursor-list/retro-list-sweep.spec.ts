@@ -79,12 +79,14 @@ const SURFACES: readonly Surface[] = [
     // The Trade Post is a shell over five counters (2026-11-22), and each
     // counter that windows is its own surface: the source audit reads the
     // file whose template holds the list. The Market became the Kecleon
-    // shop's shelf of tiles the same day (an icon grid over its keyset page);
-    // the Parcels desk is not windowed yet, so it is not listed.
+    // shop's shelf of tiles the same day (an icon grid over its keyset page),
+    // and so did the Parcels counter, whose Accept and Decline moved into the
+    // pane so a tile holds one control (doc 29 §7b's second answer).
     { name: 'market-counter', docCell: '`trade-post-dialog` › `market-counter`', file: 'src/app/features/town/ui/dialog/trade-post-dialog/market-counter/market-counter.component.ts', windows: true },
     { name: 'stall-counter', docCell: '`trade-post-dialog` › `stall-counter`', file: 'src/app/features/town/ui/dialog/trade-post-dialog/stall-counter/stall-counter.component.ts', windows: true },
     { name: 'vault-counter', docCell: '`trade-post-dialog` › `vault-counter`', file: 'src/app/features/town/ui/dialog/trade-post-dialog/vault-counter/vault-counter.component.ts', windows: true },
     { name: 'imports-counter', docCell: '`trade-post-dialog` › `imports-counter`', file: 'src/app/features/town/ui/dialog/trade-post-dialog/imports-counter/imports-counter.component.ts', windows: true },
+    { name: 'parcels-counter', docCell: '`trade-post-dialog` › `parcels-counter`', file: 'src/app/features/town/ui/dialog/trade-post-dialog/parcels-counter/parcels-counter.component.ts', windows: true },
     // §8: the surfaces that keep free scrolling ON PURPOSE. Listed here so
     // "finishing the migration" by converting the combat log fails loudly.
     { name: 'chat-widget', file: 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts', windows: false },

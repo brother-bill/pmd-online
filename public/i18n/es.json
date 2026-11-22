@@ -1606,8 +1606,6 @@
             "empty": {
                 "market": "Ahora mismo no hay anuncios en la Oficina.",
                 "stall": "Tu puesto está vacío.",
-                "vault": "Tu cámara está vacía: aquí no hay nada con qué comerciar.",
-                "parcels": "No hay paquetes esperando.",
                 "listable": "Todavía no hay nada en tu cámara que puedas poner a la venta. Aquí solo se comercia con lo que guarda la Oficina, no con tu bolsa. La mercancía llega a la cámara cuando compras en Importaciones Kecleon o en el Mercado, aceptas un paquete o ganas crédito de la Oficina con misiones del tablón, rescates e incursiones."
             },
             "buy": {
@@ -1620,7 +1618,6 @@
                 "fail": "Ese anuncio ya no está: alguien se te adelantó o el mensajero no llegó."
             },
             "list": {
-                "pick": "Elegir",
                 "slots": "{{open}} de {{slots}} huecos del puesto en uso.",
                 "price": {
                     "label": "Precio de venta",
@@ -1686,15 +1683,11 @@
                 "soldout": "Agotado por hoy"
             },
             "parcels": {
-                "compose": "Enviar un paquete",
                 "accept": "Aceptar",
                 "decline": "Rechazar",
                 "send": "Enviar",
-                "from": "del jugador {{player}}",
-                "to": "al jugador {{player}}",
                 "confirm": {
-                    "title": "¿Enviar este paquete?",
-                    "body": "¿Enviar {{good}} al jugador {{player}}?"
+                    "title": "¿Enviar este paquete?"
                 },
                 "ok": "Paquete enviado. Pelipper lo sella y desaparece por un conducto.",
                 "accepted": "Paquete aceptado: la mercancía está en tu cámara.",
@@ -1706,10 +1699,6 @@
                     "declined": "Rechazado",
                     "cancelled": "Recuperado",
                     "expired": "Caducado"
-                },
-                "player": {
-                    "label": "ID de jugador",
-                    "hint": "El número que la Oficina asigna al equipo al que envías. Aceptan el paquete en su propio mostrador."
                 },
                 "side": {
                     "empty": "nada",

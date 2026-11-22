@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "slug": "mt-discipline",
+  "painting": { "width": 476, "height": 334 },
+  "water": [],
+  "lamps": [
+    { "id": "dojo-west-lantern", "sheet": "Guild_Lantern.None", "x": 164, "y": 78, "lightOffset": { "x": 0, "y": -22 }, "radius": 56, "color": "#ffd27a" },
+    { "id": "dojo-east-lantern", "sheet": "Guild_Lantern.None", "x": 312, "y": 78, "lightOffset": { "x": 0, "y": -22 }, "radius": 56, "color": "#ffd27a" },
+    { "id": "gate-west-lantern", "sheet": "Lantern_Stone.None", "x": 200, "y": 290, "lightOffset": { "x": 0, "y": -16 }, "radius": 48, "color": "#ffd98a" },
+    { "id": "gate-east-lantern", "sheet": "Lantern_Stone.None", "x": 276, "y": 290, "lightOffset": { "x": 0, "y": -16 }, "radius": 48, "color": "#ffd98a" }
+  ],
+  "mood": "alpine"
+}
