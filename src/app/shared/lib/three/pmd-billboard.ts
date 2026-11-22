@@ -141,7 +141,17 @@ export interface BillboardView {
      * them as a standing card is (`cardLight`). Absent, it is unlit.
      */
     readonly lights?: readonly THREE.Light[];
+    /**
+     * Upright depth (`BILLBOARD_VERTEX`'s `uUpright`): the card sorts as an
+     * upright plane through its nudged feet facing this way (world, unit,
+     * level; the set's front, +Z), never farther than the flat card, so a
+     * wall behind the feet never cuts its head off. Absent, the flat card.
+     */
+    readonly upright?: THREE.Vector3;
 }
+
+/** The set's front, which a stage set's camera always looks from (+Z, doc 73): the room's and the camp's upright depth. */
+export const PMD_BILLBOARD_SET_FRONT: Readonly<THREE.Vector3> = new THREE.Vector3(0, 0, 1);
 
 /** Light at a billboard: its middle, this share of its frame's height over the feet. */
 const LIGHT_AT_HEIGHT = 0.5;
@@ -185,6 +195,7 @@ export class PmdBillboard {
         uLight: THREE.IUniform<THREE.Color>;
         uSunLight: THREE.IUniform<THREE.Color>;
         uCardNormal: THREE.IUniform<THREE.Vector3>;
+        uUpright: THREE.IUniform<THREE.Vector4>;
     };
     private anim: PmdAnimationSheet;
     /** The ROLE playing (`Throw`, even while the sheet's `Attack` stands in for it): what a view compares a frame's ask with. */
@@ -232,6 +243,7 @@ export class PmdBillboard {
             uLight: { value: new THREE.Color(1, 1, 1) },
             uSunLight: { value: new THREE.Color(0, 0, 0) },
             uCardNormal: { value: new THREE.Vector3(0, 1, 0) },
+            uUpright: { value: new THREE.Vector4(0, 0, 1, 0) },
         };
         const geometry = new THREE.PlaneGeometry(1, 1);
         geometry.translate(0, 0.5, 0); // corners: x in [-0.5, 0.5], y in [0, 1]
@@ -272,9 +284,43 @@ export class PmdBillboard {
      */
     shadowWidth(camera: THREE.PerspectiveCamera, fallbackShare: number): number {
         const texels = this.anim.shadowTexels ?? this.anim.frameSize.w * fallbackShare;
+        return texels * this.uniforms.uPxPerTexel.value * this.worldPerPx(camera);
+    }
+
+    /**
+     * How far the drawn body reaches left and right of the feet, world units
+     * along the camera's right: the playing animation's widest opaque texels
+     * (`opaqueHalfTexels`; half its frame without them) at the size the
+     * sprite is drawn now. Valid after `update` for the same frame.
+     */
+    drawnHalfWidths(camera: THREE.PerspectiveCamera): { readonly left: number; readonly right: number } {
+        const half = this.anim.frameSize.w / 2;
+        const texels = this.anim.opaqueHalfTexels ?? { left: half, right: half };
+        const perTexel = this.uniforms.uPxPerTexel.value * this.worldPerPx(camera);
+        return { left: texels.left * perTexel, right: texels.right * perTexel };
+    }
+
+    /**
+     * For a probe (owner 2026-11-21): the drawn body's reach either side
+     * (`drawnHalfWidths`), the z its depth stands on (the feet nudged
+     * `depthNudge` towards the camera; with upright depth no part of the card
+     * sorts behind the upright plane there) and whether it sorts upright.
+     */
+    reach(camera: THREE.PerspectiveCamera): { readonly left: number; readonly right: number; readonly depthZ: number; readonly upright: boolean } {
+        const anchor = this.uniforms.uAnchor.value;
+        const toCamera = this.scratch.copy(camera.position).sub(anchor);
+        const length = toCamera.length() || 1;
+        return {
+            ...this.drawnHalfWidths(camera),
+            depthZ: anchor.z + (toCamera.z * this.uniforms.uDepthNudge.value) / length,
+            upright: this.uniforms.uUpright.value.w > 0,
+        };
+    }
+
+    /** One screen pixel at the feet's depth, world units. */
+    private worldPerPx(camera: THREE.PerspectiveCamera): number {
         const distance = camera.position.distanceTo(this.uniforms.uAnchor.value);
-        const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, this.uniforms.uViewport.value.y);
-        return texels * this.uniforms.uPxPerTexel.value * worldPerPx;
+        return (2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, this.uniforms.uViewport.value.y);
     }
 
     /** The row the camera sees right now, by PMD name. */
@@ -402,6 +448,8 @@ export class PmdBillboard {
             view.worldPerTexel,
         );
         this.uniforms.uViewport.value.copy(view.viewportPx);
+        if (view.upright) this.uniforms.uUpright.value.set(view.upright.x, view.upright.y, view.upright.z, 1);
+        else this.uniforms.uUpright.value.w = 0;
         this.uniforms.uTint.value.copy(view.tint);
         if (view.rim) {
             this.uniforms.uRim.value.copy(view.rim.color);

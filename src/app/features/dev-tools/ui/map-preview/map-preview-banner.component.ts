@@ -6,7 +6,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import {
-    MAP_PREVIEW_GROUP_LABELS,
+    MAP_PREVIEW_GROUP_LABEL_KEYS,
     MAP_PREVIEW_STEP_GROUPS,
     mapPreviewStep,
 } from '../../../../shared/config/maps/map-preview-registry';
@@ -257,7 +257,7 @@ export class MapPreviewBannerComponent {
     /** The group on screen, by name. */
     protected readonly groupName = computed(() => {
         const at = this.position();
-        return at ? MAP_PREVIEW_GROUP_LABELS[at.group] : '…';
+        return at ? this.groupLabel(at.group) : '…';
     });
 
     protected readonly browseGlyph = computed(() => this.inputDevice.padGlyph(MAP_PREVIEW_PAD_BUTTONS.browse));
@@ -291,7 +291,7 @@ export class MapPreviewBannerComponent {
     }
 
     protected groupLabel(group: MapPreviewGroup): string {
-        return MAP_PREVIEW_GROUP_LABELS[group];
+        return this.t(MAP_PREVIEW_GROUP_LABEL_KEYS[group]);
     }
 
     protected padHints(): boolean {

@@ -6,7 +6,6 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
 import type { TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { HOME_ZONE_IDS } from '../../../../shared/config/terrain-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
 // Enter and Back import these lazily; loading them while the file is
 // collected keeps their cold load out of a test's 5 s budget.
@@ -83,11 +82,6 @@ describe('zone browser rows', () => {
         expect(filterZoneRows(ZONE_BROWSER_ROWS, 'all', 'MAGNETIC').map(row => row.slug)).toContain(MAPPED);
         expect(filterZoneRows(ZONE_BROWSER_ROWS, 'all', 'Magnetic Quarry').map(row => row.slug)).toEqual([MAPPED]);
         expect(filterZoneRows(ZONE_BROWSER_ROWS, 'boss-arena', MAPPED)).toEqual([]);
-    });
-
-    it('marks the offered homes', () => {
-        const homes = ZONE_BROWSER_ROWS.filter(row => row.home).map(row => row.slug);
-        expect(homes.sort()).toEqual([...HOME_ZONE_IDS].sort());
     });
 });
 

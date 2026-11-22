@@ -19,7 +19,7 @@ import { zoneContent } from './zone-content';
 import { peersInZone } from './zone-presence';
 import type { DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { CAMP_TALK_LINES, isCampSlug, type CampSlug } from '../../../../shared/lib/camp-housing/camps.config';
+import { CAMP_TALK_LINES, isFriendAreaSlug, type FriendAreaSlug } from '../../../../shared/lib/camp-housing/camps.config';
 import { campGroundOf } from '../../../home/lib/camps/camp-layout';
 import { campSwims } from '../../../../shared/lib/camp-housing/camp-housing';
 import { CampsService } from '../../../home/services/camps.service';
@@ -42,7 +42,7 @@ export class ZoneScene extends DistrictScene {
     private readonly campsService = inject(CampsService);
     private readonly campSync = inject(SyncService);
     /** The Friend Area this visit is, or null for a plain zone visit. */
-    private camp: CampSlug | null = null;
+    private camp: FriendAreaSlug | null = null;
     private residents?: CampResidents;
     private residentTalk = false;
 
@@ -55,7 +55,7 @@ export class ZoneScene extends DistrictScene {
         const slug = input?.slug;
         const row = ZONE_REGISTRY.find(entry => entry.slug === slug);
         if (!row) throw new Error(`Unknown zone: ${slug ?? '(missing)'}`);
-        this.camp = input?.camp === true && isCampSlug(row.slug) ? row.slug : null;
+        this.camp = input?.camp === true && isFriendAreaSlug(row.slug) ? row.slug : null;
         // A camp swimmer's walk-up label goes over the player, who may stand at
         // the painting's very top (Waterfall Lake's shore): keep it on.
         this.clampLabelsToMap = this.camp !== null;
@@ -115,7 +115,7 @@ export class ZoneScene extends DistrictScene {
 
     // ─── Friend Area residents (doc 65 §5) ───
 
-    private async mountResidents(slug: CampSlug, visit: number): Promise<void> {
+    private async mountResidents(slug: FriendAreaSlug, visit: number): Promise<void> {
         const entries = await this.campsService.residentsOf(slug);
         if (!this.scene.isActive() || this.visitId !== visit) return;
         const current = () => this.scene.isActive() && this.visitId === visit;
@@ -145,7 +145,7 @@ export class ZoneScene extends DistrictScene {
     }
 
     /** What a probe reads (`__pmdTestApi.campResidents`). Null off a camp. */
-    campReport(): { slug: CampSlug; width: number; height: number; residents: CampResidentReport[] } | null {
+    campReport(): { slug: FriendAreaSlug; width: number; height: number; residents: CampResidentReport[] } | null {
         if (!this.camp) return null;
         return { slug: this.camp, width: this.map.widthPx, height: this.map.heightPx, residents: this.residents?.report() ?? [] };
     }

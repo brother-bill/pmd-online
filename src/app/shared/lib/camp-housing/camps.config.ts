@@ -2,7 +2,15 @@ import { BALANCE } from '../../config/balance.config';
 import type { ZoneSlug } from '../../config/zones/zone-registry.generated';
 
 /**
- * Friend Areas as base camps (doc 65, owner 2026-10-26).
+ * Friend Areas: where a recruit lives (doc 65, owner 2026-10-26).
+ *
+ * NOT the base camps. A base camp is one of the seven grounds a player's own
+ * base stands on (`CampId`, `terrain-registry.ts`); a Friend Area is one of
+ * the 57 Rescue Team habitats below, bought for the Pokémon that live there
+ * (`shared/config/maps/map-kinds.ts` names the kind of every map). The owner's
+ * request called them "friend base camps", which is where the code's "camp"
+ * for a Friend Area comes from (`camp.owned.<slug>`, `CampsService`,
+ * `ZoneScene`'s camp mode); new code says friend area.
  *
  * "Base camps should be visitable, and pokemon you have should populate them.
  * But you need to buy the friend base camps. Your pokemon will ask you to get
@@ -30,9 +38,9 @@ import type { ZoneSlug } from '../../config/zones/zone-registry.generated';
  * Nothing is cheaper for owning more: a camp's price is the camp's, so the
  * shop can say it once and a player can plan for it.
  */
-export type CampPriceTier = 'meadow' | 'wild' | 'remote' | 'legendary';
+export type FriendAreaPriceTier = 'meadow' | 'wild' | 'remote' | 'legendary';
 
-export const CAMP_PRICE_TIER = {
+export const FRIEND_AREA_PRICE_TIER = {
     // Plains
     'beau-plains': 'meadow',
     'sky-blue-plains': 'meadow',
@@ -104,25 +112,25 @@ export const CAMP_PRICE_TIER = {
     'serene-sea': 'wild',
     'deep-sea-current': 'legendary',
     'stratos-lookout': 'legendary',
-} as const satisfies Partial<Record<ZoneSlug, CampPriceTier>>;
+} as const satisfies Partial<Record<ZoneSlug, FriendAreaPriceTier>>;
 
-/** A habitat a Pokémon can live in: one of the 57 Rescue Team friend areas. */
-export type CampSlug = keyof typeof CAMP_PRICE_TIER;
+/** A habitat a Pokémon can live in: one of the 57 Rescue Team friend areas (never a base camp). */
+export type FriendAreaSlug = keyof typeof FRIEND_AREA_PRICE_TIER;
 
 /** Every habitat, in the zone registry's (Rescue Team's) order. */
-export const CAMP_SLUGS: readonly CampSlug[] = Object.keys(CAMP_PRICE_TIER) as CampSlug[];
+export const FRIEND_AREA_SLUGS: readonly FriendAreaSlug[] = Object.keys(FRIEND_AREA_PRICE_TIER) as FriendAreaSlug[];
 
-export function isCampSlug(value: string): value is CampSlug {
-    return Object.prototype.hasOwnProperty.call(CAMP_PRICE_TIER, value);
+export function isFriendAreaSlug(value: string): value is FriendAreaSlug {
+    return Object.prototype.hasOwnProperty.call(FRIEND_AREA_PRICE_TIER, value);
 }
 
-/** What a camp costs at Sudowoodo's Wares, in carried Poké. */
-export function campPrice(slug: CampSlug): number {
-    return BALANCE.camps.price[CAMP_PRICE_TIER[slug]];
+/** What a Friend Area costs at Sudowoodo's Wares, in carried Poké. */
+export function friendAreaPrice(slug: FriendAreaSlug): number {
+    return BALANCE.camps.price[FRIEND_AREA_PRICE_TIER[slug]];
 }
 
-/** The camp's display name (`story.home.terrain.<slug>.name`, written for every friend area). */
-export function campNameKey(slug: CampSlug): string {
+/** The Friend Area's display name (`story.home.terrain.<slug>.name`, a key kept from when these were base grounds). */
+export function friendAreaNameKey(slug: FriendAreaSlug): string {
     return `story.home.terrain.${slug}.name`;
 }
 

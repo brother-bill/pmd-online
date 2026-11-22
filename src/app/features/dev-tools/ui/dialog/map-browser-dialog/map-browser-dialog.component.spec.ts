@@ -71,7 +71,8 @@ async function mount(opts: { on?: string | null; last?: string | null; canStart?
 }
 
 describe('the map browser dialog', () => {
-    const camp = previewableInGroup('camps')[9];
+    // Well down the list: a Friend Area, since the base camps are only seven.
+    const camp = previewableInGroup('friend')[9];
 
     it('opens on the map being previewed: scrolled to, focused, marked as on screen', async () => {
         const m = await mount({ on: camp.id });
@@ -98,7 +99,7 @@ describe('the map browser dialog', () => {
         expect(fresh.root.querySelector('[cdkfocusinitial]')).toBeNull();
         fresh.cleanup();
         TestBed.resetTestingModule();
-        const closed = await mount({ last: 'camps:peak' });
+        const closed = await mount({ last: 'other:peak' });
         expect(closed.scrolled).toEqual([]);
         closed.cleanup();
     });
@@ -122,11 +123,19 @@ describe('the map browser dialog', () => {
         m.cleanup();
     });
 
-    it('lays the kinds on one scrolling strip, Friend Areas among them', async () => {
+    it('lays the kinds on one scrolling strip: Base camps (7) and Friend areas (57) among them', async () => {
+        // Owner playtest 2026-11-21: "i thought we only did 7 maps for base
+        // camps (places where the player can live), and the rest belong to
+        // friend areas". The kinds say exactly that, and so do their sections.
         const m = await mount();
         const strip = m.root.querySelector('[pmdDialogHeader] lib-game-scroll-strip');
         expect(strip).not.toBeNull();
-        expect(strip!.querySelector('[data-testid="map-browser-group-friend"]')?.textContent?.trim()).toMatch(/^Friend Areas \(\d+\)$/);
+        expect(strip!.querySelector('[data-testid="map-browser-group-camps"]')?.textContent?.trim()).toBe('Base camps (7)');
+        expect(strip!.querySelector('[data-testid="map-browser-group-friend"]')?.textContent?.trim()).toBe('Friend areas (57)');
+        const titles = [...m.root.querySelectorAll('.section-title')].map(title => title.textContent?.trim());
+        expect(titles).toContain('Base camps (7)');
+        expect(titles).toContain('Friend areas (57)');
+        expect(m.root.textContent).not.toMatch(/native home/i);
         m.cleanup();
     });
 

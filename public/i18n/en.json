@@ -5310,7 +5310,6 @@
                 "pond-elsewhere": "No water here. Whiscash keeps his pier down on the Landing.",
                 "too-poor": "Sudowoodo: “You’re a little short on Poké, friend!”",
                 "failed": "Something went wrong. Your base is exactly where it was.",
-                "unavailable": "This home’s ground could not be loaded safely. We’ll take you back to the square. Your chosen terrain is unchanged.",
                 "ware": {
                     "name": "Change of Ground",
                     "info": "Move the whole base to another of the seven camps. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
@@ -5318,8 +5317,7 @@
                     "moved": "Sudowoodo: “Moved! Mind the step: it is {{ground}} now.”"
                 },
                 "safari": {
-                    "name": "Safari",
-                    "blurb": "Open grass beneath spreading acacias, with pale rocks and a wide sky."
+                    "name": "Safari"
                 },
                 "forest": {
                     "name": "Forest Clearing",
@@ -5350,232 +5348,172 @@
                     "blurb": "A flower-lined path up to a stump altar. Lovely, and narrow: room for a house and very little else."
                 },
                 "beau-plains": {
-                    "name": "Beau Plains",
-                    "blurb": "An open meadow with room to spread out."
+                    "name": "Beau Plains"
                 },
                 "darkness-ridge": {
-                    "name": "Darkness Ridge",
-                    "blurb": "A rocky clearing tucked among dark ridges."
+                    "name": "Darkness Ridge"
                 },
                 "dragon-cave": {
-                    "name": "Dragon Cave",
-                    "blurb": "A sheltered rocky clearing inside the cave."
+                    "name": "Dragon Cave"
                 },
                 "energetic-forest": {
-                    "name": "Energetic Forest",
-                    "blurb": "A forest clearing surrounded by lively greenery."
+                    "name": "Energetic Forest"
                 },
                 "mt-cleft": {
-                    "name": "Mt. Cleft",
-                    "blurb": "A rocky mountain home beside the winding trail."
+                    "name": "Mt. Cleft"
                 },
                 "mt-deepgreen": {
-                    "name": "Mt. Deepgreen",
-                    "blurb": "A green mountain clearing along the lower path."
+                    "name": "Mt. Deepgreen"
                 },
                 "mt-discipline": {
-                    "name": "Mt. Discipline",
-                    "blurb": "An open mountainside with space to train and build."
+                    "name": "Mt. Discipline"
                 },
                 "overgrown-forest": {
-                    "name": "Overgrown Forest",
-                    "blurb": "A sheltered clearing in a dense forest."
+                    "name": "Overgrown Forest"
                 },
                 "peanut-swamp": {
-                    "name": "Peanut Swamp",
-                    "blurb": "Build on the dry bank beside the swamp water."
+                    "name": "Peanut Swamp"
                 },
                 "rub-a-dub-river": {
-                    "name": "Rub-a-Dub River",
-                    "blurb": "A wooden deck bridges the river, with fishing from its western bank."
+                    "name": "Rub-a-Dub River"
                 },
                 "scorched-plains": {
-                    "name": "Scorched Plains",
-                    "blurb": "A dry plain bordered by rugged volcanic ground."
+                    "name": "Scorched Plains"
                 },
                 "transform-forest": {
-                    "name": "Transform Forest",
-                    "blurb": "A forest clearing below a large old boulder."
+                    "name": "Transform Forest"
                 },
                 "turtleshell-pond": {
-                    "name": "Turtleshell Pond",
-                    "blurb": "A waterside home on the pond’s southern shore."
+                    "name": "Turtleshell Pond"
                 },
                 "frigid-cavern": {
-                    "name": "Frigid Cavern",
-                    "blurb": "A snow-covered basin beneath ice cliffs and shelves."
+                    "name": "Frigid Cavern"
                 },
                 "poison-swamp": {
-                    "name": "Poison Swamp",
-                    "blurb": "Violet ground winds around bright stone columns and dark hollows."
+                    "name": "Poison Swamp"
                 },
                 "flyaway-forest": {
-                    "name": "Flyaway Forest",
-                    "blurb": "A clearing on a broad tree stump, surrounded by open sky."
+                    "name": "Flyaway Forest"
                 },
                 "sky-blue-plains": {
-                    "name": "Sky Blue Plains",
-                    "blurb": "A grassy clearing beneath a lone tree and distant mountains."
+                    "name": "Sky Blue Plains"
                 },
                 "boulder-cave": {
-                    "name": "Boulder Cave",
-                    "blurb": "A rocky clearing with stone steps and a raised ledge."
+                    "name": "Boulder Cave"
                 },
                 "magnetic-quarry": {
-                    "name": "Magnetic Quarry",
-                    "blurb": "A sheltered clearing among boulders below an old quarry cave."
+                    "name": "Magnetic Quarry"
                 },
                 "healing-forest": {
-                    "name": "Healing Forest",
-                    "blurb": "A sunlit lawn beneath a great tree’s roots, with dark forest pools on either side."
+                    "name": "Healing Forest"
                 },
                 "mushroom-forest": {
-                    "name": "Mushroom Forest",
-                    "blurb": "Giant red and violet mushrooms ring a soft clearing, a fallen log in the middle."
+                    "name": "Mushroom Forest"
                 },
                 "secretive-forest": {
-                    "name": "Secretive Forest",
-                    "blurb": "Cobwebs hang in dark blue trees around a cluster of stumps in a pale glow."
+                    "name": "Secretive Forest"
                 },
                 "jungle": {
-                    "name": "Jungle",
-                    "blurb": "A vast tree stands rooted in a blue pool, ringed by palms, ferns and red blooms."
+                    "name": "Jungle"
                 },
                 "mist-rise-forest": {
-                    "name": "Mist-Rise Forest",
-                    "blurb": "A huge mossy stump rises from soft green ground, with little pools of water below."
+                    "name": "Mist-Rise Forest"
                 },
                 "ancient-ruins": {
-                    "name": "Ancient Ruins",
-                    "blurb": "Cracked stone tiles lead up to twin stairways and a vine-hung temple front."
+                    "name": "Ancient Ruins"
                 },
                 "aged-chamber-an": {
-                    "name": "Aged Chamber AN",
-                    "blurb": "A carved blue stone chamber, a green ring glowing on the dais at its heart."
+                    "name": "Aged Chamber AN"
                 },
                 "aged-chamber-o": {
-                    "name": "Aged Chamber O?",
-                    "blurb": "A carved blue stone chamber, a violet ring glowing on the dais at its heart."
+                    "name": "Aged Chamber O?"
                 },
                 "decrepit-lab": {
-                    "name": "Decrepit Lab",
-                    "blurb": "Cracked green tiles circle a big red dome, with old consoles and tanks along the walls."
+                    "name": "Decrepit Lab"
                 },
                 "power-plant": {
-                    "name": "Power Plant",
-                    "blurb": "Four big generators flank a turbine, with cables and yellow drums on stained tiles."
+                    "name": "Power Plant"
                 },
                 "sacred-field": {
-                    "name": "Sacred Field",
-                    "blurb": "A grassy hilltop under open sky, gray stones set in a ring around a tall rock."
+                    "name": "Sacred Field"
                 },
                 "wild-plains": {
-                    "name": "Wild Plains",
-                    "blurb": "Sunny grass rolls out to green hills, with a little heap of rocks in the middle."
+                    "name": "Wild Plains"
                 },
                 "ravaged-field": {
-                    "name": "Ravaged Field",
-                    "blurb": "A dusty track winds between grass patches, cracked rock shelves and bare dead trees."
+                    "name": "Ravaged Field"
                 },
                 "thunder-meadow": {
-                    "name": "Thunder Meadow",
-                    "blurb": "A yellow-grass plateau under heavy storm clouds, a lone bare tree in the middle."
+                    "name": "Thunder Meadow"
                 },
                 "furnace-desert": {
-                    "name": "Furnace Desert",
-                    "blurb": "Rippling hot sand around a glowing sinkhole, with sandfalls pouring down the rocks."
+                    "name": "Furnace Desert"
                 },
                 "crater": {
-                    "name": "Crater",
-                    "blurb": "Rings of red-hot rock spiral into a glowing vent, walled in by dark boulders."
+                    "name": "Crater"
                 },
                 "volcanic-pit": {
-                    "name": "Volcanic Pit",
-                    "blurb": "Lava falls pour all around a spiked stone platform at the end of a narrow causeway."
+                    "name": "Volcanic Pit"
                 },
                 "mt-moonview": {
-                    "name": "Mt. Moonview",
-                    "blurb": "A moonlit hilltop with old standing stones, pines twinkling on the slopes below."
+                    "name": "Mt. Moonview"
                 },
                 "rainbow-peak": {
-                    "name": "Rainbow Peak",
-                    "blurb": "Stone steps climb a rock spire above the clouds, rainbows arching on every side."
+                    "name": "Rainbow Peak"
                 },
                 "stratos-lookout": {
-                    "name": "Stratos Lookout",
-                    "blurb": "A pale cloud road runs up between dark swirling clouds and tall sky pillars."
+                    "name": "Stratos Lookout"
                 },
                 "echo-cave": {
-                    "name": "Echo Cave",
-                    "blurb": "A round mossy floor under dripping stalactites, with a pale ring at its heart."
+                    "name": "Echo Cave"
                 },
                 "cryptic-cave": {
-                    "name": "Cryptic Cave",
-                    "blurb": "A stone path climbs through dark crystal pillars to a pale dais, sparks in the air."
+                    "name": "Cryptic Cave"
                 },
                 "legendary-island": {
-                    "name": "Legendary Island",
-                    "blurb": "Three rocky peaks (one fiery, one frozen, one green) joined by a tiled path."
+                    "name": "Legendary Island"
                 },
                 "southern-island": {
-                    "name": "Southern Island",
-                    "blurb": "A small grassy isle in a turquoise sea, with palm trees and old white stone pillars."
+                    "name": "Southern Island"
                 },
                 "final-island": {
-                    "name": "Final Island",
-                    "blurb": "A floating grass island rimmed with rock, small islets drifting all around it."
+                    "name": "Final Island"
                 },
                 "enclosed-island": {
-                    "name": "Enclosed Island",
-                    "blurb": "A pale stone pillar-top in a deep ring of sea, reached by one narrow stone path."
+                    "name": "Enclosed Island"
                 },
                 "waterfall-lake": {
-                    "name": "Waterfall Lake",
-                    "blurb": "A waterfall spills into a wide blue lake, a tiny grassy islet in its deep heart."
+                    "name": "Waterfall Lake"
                 },
                 "mystic-lake": {
-                    "name": "Mystic Lake",
-                    "blurb": "A dark, still lake where pale glowing plants rise from little violet islets."
+                    "name": "Mystic Lake"
                 },
                 "tadpole-pond": {
-                    "name": "Tadpole Pond",
-                    "blurb": "Giant lily pads and log stepping posts dot a shallow pond full of pink lotuses."
+                    "name": "Tadpole Pond"
                 },
                 "shallow-beach": {
-                    "name": "Shallow Beach",
-                    "blurb": "White sand, palm trees and pineapple huts beside a warm, shallow surf."
+                    "name": "Shallow Beach"
                 },
                 "ice-floe-beach": {
-                    "name": "Ice Floe Beach",
-                    "blurb": "Broad ice floes drift on deep blue water, crowded with smaller chunks of ice."
+                    "name": "Ice Floe Beach"
                 },
                 "treasure-sea": {
-                    "name": "Treasure Sea",
-                    "blurb": "A shipwreck rests on a sunny seabed, planks and barrels scattered among the coral."
+                    "name": "Treasure Sea"
                 },
                 "deep-sea-floor": {
-                    "name": "Deep-Sea Floor",
-                    "blurb": "A glowing white bloom lights rings of deep blue water on the dark sea floor."
+                    "name": "Deep-Sea Floor"
                 },
                 "bountiful-sea": {
-                    "name": "Bountiful Sea",
-                    "blurb": "A spiral of sea-green sand between pale rocks and round golden shell dens."
+                    "name": "Bountiful Sea"
                 },
                 "serene-sea": {
-                    "name": "Serene Sea",
-                    "blurb": "A calm blue seabed of coral mounds and fallen pillars below a sunken stair."
+                    "name": "Serene Sea"
                 },
                 "deep-sea-current": {
-                    "name": "Deep-Sea Current",
-                    "blurb": "Faint currents swirl around a smooth round rise in the deep blue dark."
+                    "name": "Deep-Sea Current"
                 },
                 "seafloor-cave": {
-                    "name": "Seafloor Cave",
-                    "blurb": "A crimson brick floor runs between glittering crystals to a round blue seal."
-                },
-                "seafloor-cave-glowing": {
-                    "name": "Seafloor Cave (glowing)",
-                    "blurb": "Bright pink lines glow along the crimson floor and blaze around the round seal."
+                    "name": "Seafloor Cave"
                 }
             },
             "house": {
@@ -9635,13 +9573,14 @@
                 "heading": "Your side",
                 "bag": "Your bag",
                 "bagEmpty": "Your bag is empty.",
-                "hint": "Pick an item from your bag to put it on the table.",
-                "offer": "Your offer, {{count}} of {{max}} rows",
-                "offerEmpty": "Nothing on your side yet.",
                 "remove": "Remove",
                 "removeAria": "Remove {{count}} {{item}} from your offer",
                 "onTable": "{{count}} on the table",
-                "looseOnly": "{{count}} can be offered"
+                "looseOnly": "{{count}} can be offered",
+                "tile": {
+                    "untradeable": "Can't trade",
+                    "sticky": "All stuck"
+                }
             },
             "theirs": {
                 "heading": "{{name}}'s side",
@@ -9653,8 +9592,6 @@
                 "sticky": "Every copy is stuck to you, so none can be given away."
             },
             "pick": {
-                "label": "How many {{item}} to offer",
-                "back": "Back to your bag",
                 "put": "Put on the table",
                 "update": "Change the amount",
                 "putAria": "Offer {{count}} {{item}}"
@@ -9703,9 +9640,10 @@
             "request": {
                 "title": "Trade request",
                 "body": "{{name}} would like to trade with you.",
-                "timeout": "Nothing moves until you both press Ready. This closes by itself after {{seconds}} seconds.",
+                "timeout": "If you don't answer within {{seconds}} seconds, it counts as No thanks.",
                 "look": "Look",
-                "decline": "No thanks"
+                "decline": "No thanks",
+                "next": "Look opens a trade table with {{name}}. You each choose what to put on it, and nothing moves until you both press Ready."
             },
             "pending": {
                 "heading": "Unfinished trades",
@@ -9719,6 +9657,42 @@
                     "yes": "Take them back",
                     "no": "Keep waiting"
                 }
+            },
+            "pane": {
+                "label": "{{item}}: what to put on the table",
+                "inBag": "{{count}} in your bag",
+                "locked": "Your side can't change right now."
+            },
+            "summary": {
+                "notReady": "Not ready",
+                "theirReady": "{{name}} is ready. Press Ready when you are",
+                "waiting": "You're ready, waiting for {{name}}",
+                "handingOver": "Both ready, handing over",
+                "done": "Done"
+            },
+            "readyLine": {
+                "sentence": "Pressing Ready agrees to give {{give}} and get {{get}} from {{name}}.",
+                "item": "{{count}} {{item}}",
+                "nothing": "nothing"
+            }
+        },
+        "tradeSummary": {
+            "heading": "Trade summary",
+            "step": "Step {{index}} of {{total}}: {{name}}",
+            "give": "You give",
+            "get": "You get",
+            "with": "With",
+            "status": "Status",
+            "withNobody": "No one yet",
+            "empty": {
+                "give": "Nothing yet. Pick something from the list",
+                "get": "Nothing yet. What you get shows here"
+            },
+            "line": {
+                "item": "{{name}} ×{{qty}}",
+                "pokemon": "{{species}}",
+                "pokemonLevel": "{{species}}, Lv. {{level}}",
+                "poke": "{{amount}} Poké"
             }
         },
         "results": {
@@ -16771,6 +16745,16 @@
             "kinds": "Map kinds",
             "all": "All",
             "groupCount": "{{label}} ({{count}})",
+            "group": {
+                "town": "Town",
+                "camps": "Base camps",
+                "friend": "Friend areas",
+                "interiors": "Interiors",
+                "cutscene": "Cutscene",
+                "boss": "Boss arenas",
+                "quest": "Quest",
+                "other": "Other"
+            },
             "empty": "No map matches.",
             "return": "Return to where you were",
             "current": "(on screen)",

@@ -1291,6 +1291,13 @@ export class Camp3dViewComponent implements OnInit {
                 const at = scene.plotToCanvas(x, y, 0, rect.width, rect.height);
                 return at ? { x: rect.left + at.x, y: rect.top + at.y } : null;
             },
+            /**
+             * Every drawn Pokémon against the house, world units
+             * (`Camp3dScene.walkerClearance`): the house's box, each body's
+             * feet, reach and depth, and `clear` when no part of it is inside
+             * the house (owner 2026-11-21). Null with no scene.
+             */
+            walkerClearance: () => this.scene?.walkerClearance() ?? null,
             /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
             bench: async (ms = 500, phaserParked = false) => {
                 if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);

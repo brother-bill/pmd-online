@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { houseModelSetbackWorld } from '../lib/house-model-footprint';
 import { terrainMapJson } from '../../../../testing/home-zone-maps';
 import { belowTextureKey, districtExitRects } from '../../../core/scenes/district-kit/district-descriptor';
 import { exitSigns } from '../../../core/scenes/district-kit/district-exit-signs';
@@ -60,7 +61,7 @@ describe('yardCampFacts', () => {
         // The editor's own yard, by identity: the camp compares it that way.
         expect(facts?.yard).toBe(yard);
         // On the MAP's door, and no `intended` when the stand-in is the house itself.
-        expect(facts?.house).toEqual({ structure: 'tent', sheet: TENT.sheet, w: TENT.art.w, h: TENT.art.h, door, ...(TENT.doorX !== undefined ? { doorX: TENT.doorX } : {}) });
+        expect(facts?.house).toEqual({ structure: 'tent', sheet: TENT.sheet, w: TENT.art.w, h: TENT.art.h, door, ...(TENT.doorX !== undefined ? { doorX: TENT.doorX } : {}), modelSetbacks: { house_tent: houseModelSetbackWorld('house_tent') } });
         expect(facts?.sign).toEqual(point('sign'));
         // The ways off as the mounted map's markers draw them.
         const mounted = exitSigns(FOREST.descriptor.exits, districtExitRects(FOREST.descriptor, MAP), { width: MAP.widthPx, height: MAP.heightPx });

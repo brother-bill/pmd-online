@@ -6,6 +6,7 @@ import {
     dailyShopStock,
     gardenShelf,
     isCraftGated,
+    isWaresRollCandidate,
     scrollWareId,
     scrollWareRecipe,
     swatchShelf,
@@ -95,6 +96,25 @@ describe("Kecleon Wares — the fourth counter (doc 22 §5.2)", () => {
         for (const key of [...items, ...tms]) {
             expect(ITEM_REGISTRY[key].category).not.toBe('furniture');
         }
+    });
+
+    it('rolls only isWaresRollCandidate rows, the set pmd-contracts WARES_CATALOG is generated from (#4598)', () => {
+        const rolled = new Set<string>();
+        for (let d = 0; d < 60; d++) {
+            const day = `2026-09-${String(1 + (d % 30)).padStart(2, '0')}`;
+            for (const entry of dailyShopStock(day, 20, 'wares', Math.floor(d / 30))) rolled.add(entry.itemKey);
+        }
+        for (const key of rolled) expect(isWaresRollCandidate(key), key).toBe(true);
+        // …and the test is no wider than the roll's own filter.
+        for (const item of Object.values(ITEM_REGISTRY)) {
+            const expected =
+                item.category === 'furniture' &&
+                item.shopWeight > 0 &&
+                item.megaStone !== true &&
+                !isCraftGated('furniture', item.id);
+            expect(isWaresRollCandidate(item.id), item.id).toBe(expected);
+        }
+        expect(isWaresRollCandidate('no_such_item')).toBe(false);
     });
 
     it('stocks BALANCE.wareStockSize entries, growing with rank', () => {

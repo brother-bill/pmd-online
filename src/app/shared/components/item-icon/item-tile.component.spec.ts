@@ -196,6 +196,34 @@ describe('PmdItemTileComponent', () => {
     });
 });
 
+/** The partner's side of a trade: the same tile as a read-only list row. */
+@Component({
+    standalone: true,
+    imports: [PmdItemTileComponent],
+    template: `
+        <ul>
+            <li appPmdItemTile name="Apple" [qty]="3" glyph="📦" aria-label="Apple ×3" tabindex="0" data-lib-cursor></li>
+        </ul>
+    `,
+})
+class RowHostComponent {}
+
+describe('PmdItemTileComponent on a list row', () => {
+    it('draws the same tile on an li, named by the host and with nothing to press', async () => {
+        await TestBed.configureTestingModule({ imports: [RowHostComponent] }).compileComponents();
+        const fixture = TestBed.createComponent(RowHostComponent);
+        fixture.detectChanges();
+        const row = (fixture.nativeElement as HTMLElement).querySelector('li')!;
+        expect(row.classList.contains('pmd-item-tile')).toBe(true);
+        expect(row.querySelector('.name')!.textContent!.trim()).toBe('Apple');
+        expect(row.querySelector('.qty')!.textContent!.trim()).toBe('×3');
+        expect(row.querySelector('.art.glyph')!.textContent!.trim()).toBe('📦');
+        expect(row.querySelector('.text')!.getAttribute('aria-hidden')).toBe('true');
+        expect(row.getAttribute('aria-label')).toBe('Apple ×3');
+        expect(row.querySelector('button')).toBeNull();
+    });
+});
+
 /**
  * The two dialogs the owner asked to be consistent (2026-11-20) draw their
  * cells with THIS tile, inside a fitted grid, and keep no tile styles of
@@ -207,6 +235,8 @@ describe('the item lists that share the tile', () => {
     const files = [
         'src/app/features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts',
         'src/app/features/town/ui/dialog/storage-dialog/storage-dialog.component.ts',
+        // The party trade table (doc 54 §6.3): the same shelf for my bag.
+        'src/app/features/multiplayer/ui/dialog/trade-dialog/trade-dialog.component.ts',
     ];
 
     for (const file of files) {

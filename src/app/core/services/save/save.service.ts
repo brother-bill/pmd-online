@@ -75,7 +75,7 @@ import {
     planCampLedger,
     type HousingContext,
 } from '../../../shared/lib/camp-housing/camp-housing';
-import type { CampSlug } from '../../../shared/lib/camp-housing/camps.config';
+import type { FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.config';
 import {
     canTransitionMission,
     normaliseMissionDocs,
@@ -1590,7 +1590,7 @@ export class SaveService {
      * camp-housing.ts), so a closed tab can never take the money without
      * the camp or hand the camp over for free.
      */
-    async buyCamp(slug: CampSlug, price: number): Promise<'bought' | 'owned' | 'short'> {
+    async buyCamp(slug: FriendAreaSlug, price: number): Promise<'bought' | 'owned' | 'short'> {
         const flag = campOwnedFlag(slug);
         return this.mutateProfile(current => {
             if (current.storyFlags[flag]) return { patch: {}, result: 'owned' as const };

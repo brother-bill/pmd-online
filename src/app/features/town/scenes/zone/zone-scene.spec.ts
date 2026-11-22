@@ -12,7 +12,6 @@ import { mapReach } from '../../../../../testing/station-reach';
 import { friendAreaDescriptor, zoneDescriptor, zoneMusic, ZONE_ZOOM } from '../../../../core/scenes/district-kit/zone-descriptor';
 import { outdoorFitZoom } from '../../../../core/scenes/district-kit/district-letterbox';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { HOME_ZONES } from '../../../../shared/config/terrain-registry';
 import { FRIEND_AREA_SCREENS, screenGame } from '../../../../../testing/friend-area-screens';
 import { zoneContent } from './zone-content';
 
@@ -49,7 +48,7 @@ describe('zone scene descriptor', () => {
         });
     });
 
-    it('a Friend Area visit puts painting px on whole device px; the plot\'s home grounds do not ask', () => {
+    it('a Friend Area visit puts painting px on whole device px; a bare zone descriptor does not ask', () => {
         const visit = friendAreaDescriptor(row, false);
         expect(visit).toMatchObject({ key: Scenes.Zone, zoom: 4, wholeDevicePixelZoom: true });
         expect(visit.exits['square'].to).toBe(Scenes.HubWorld);
@@ -58,7 +57,6 @@ describe('zone scene descriptor', () => {
         expect(camp.wholeDevicePixelZoom).toBe(true);
         expect(camp.exits['square']).toEqual({ to: Scenes.Plot, spawnOnArrival: 'camp' });
         expect(zoneDescriptor(row).wholeDevicePixelZoom).toBeUndefined();
-        for (const home of HOME_ZONES) expect(home.descriptor.wholeDevicePixelZoom, home.id).toBeUndefined();
     });
 
     /**

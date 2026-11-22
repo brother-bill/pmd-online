@@ -6,10 +6,8 @@ import { describe, expect, it } from 'vitest';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
 import { zoneMapJson, zoneObstacles, zonePainting } from '../../../../testing/home-zone-maps';
 import { mapReach } from '../../../../testing/station-reach';
-import type { PromptTarget } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
-import { LAKES_SHORES } from '../../../shared/config/home-zone-rows/lakes-shores';
 import { decodePng } from '../../../shared/lib/wardrobe/wardrobe-art';
 import { isWaterPixel } from '../../../core/scenes/district-kit/district-water-mask';
 import type { WaterMaskSpec } from '../../../core/scenes/district-kit/district-water-mask';
@@ -17,18 +15,15 @@ import { readDistrictMap } from '../../../core/scenes/district-kit/district-map'
 import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 
 /**
- * The lake and shore homes' painted-hazard witnesses (#2613).
- *
- * `home-map-acceptance.spec.ts` asks every home map the same list (spawn,
- * road home, prompts, porch, a tier-one yard with the tent and the house).
- * What it cannot know is what each painting SHOWS, so this file names, per
- * map, points read off the native painting (`docs/reference/zone-paintings/
+ * The lake and shore friend areas' painted-hazard witnesses (#2613).
+ * Authored in 2026-10 for a base to stand on; since 2026-11-05 Friend Areas
+ * only (doc 65), walked by the zone scene. What each painting SHOWS is
+ * pinned here: per map, points read off the native painting (`docs/reference/zone-paintings/
  * staging/feature/zone/<slug>.png`, pinned by hash):
  *
  * - `water`: painted water. The pixel is water by the zone's own colour
  *   rule, the point is inside a collider (water is always solid) and no
- *   walker can stand there. The `pond` point is the first of them: a home
- *   has a pond only where it looks out over real water.
+ *   walker can stand there.
  * - `scenery`: a painted obstacle (a rock, a pineapple hut, an ice face or a
  *   floe with no way onto it) that must stay unreachable.
  * - `ground`: dry ground the walker reaches from the arrival.
@@ -95,11 +90,7 @@ function station(slug: string, name: string): MapPoint {
     return found;
 }
 
-describe('the lake and shore homes stand on what their paintings show (#2613)', () => {
-    it('offers exactly the witnessed maps, each with a pond', () => {
-        expect(LAKES_SHORES.offered.map(row => row.id).sort()).toEqual(WITNESSES.map(zone => zone.slug).sort());
-        for (const row of LAKES_SHORES.offered) expect(row.water, row.id).toBe(true);
-    });
+describe('the lake and shore friend areas stand on what their paintings show (#2613)', () => {
 
     describe.each(WITNESSES)('$slug', zone => {
         const { bytes, image } = painting(zone.slug);
@@ -120,14 +111,10 @@ describe('the lake and shore homes stand on what their paintings show (#2613)', 
             expect([image.width, image.height]).toEqual([map.widthPx, map.heightPx]);
         });
 
-        it('authors the home points, one road east, and a pond on painted water', () => {
-            expect(map.stations.map(point => point.name).sort()).toEqual(['house', 'pond', 'sign', 'spawn']);
-            // A zone visit leaves by `square`; it is the home's road, rect for rect.
-            expect([...map.exits.keys()].sort()).toEqual(['hub', 'square']);
-            const exit = map.exits.get('hub')!;
-            expect(map.exits.get('square')).toEqual(exit);
+        it('has one road east, which a zone visit leaves by', () => {
+            const exit = map.exits.get('square')!;
+            expect(exit).toBeDefined();
             expect(spawn.x + 8, 'the arrival stands west of the road').toBeLessThan(exit.x);
-            expect(station(zone.slug, 'pond')).toEqual(zone.water[0]);
         });
 
         it('names water the painting paints, and keeps every cell of it solid', () => {
@@ -150,13 +137,6 @@ describe('the lake and shore homes stand on what their paintings show (#2613)', 
                 }
             });
 
-            it('looks out over the pond from the shore', () => {
-                const targets: PromptTarget[] = ['house', 'sign', 'pond'].map(key => ({ key, ...station(zone.slug, key) }));
-                const spot = reach.promptSpot('pond', targets);
-                expect(spot).not.toBeNull();
-                expect(reach.standable(spot!)).toBe(true);
-                expect(water(station(zone.slug, 'pond'))).toBe(true);
-            });
         });
     });
 });

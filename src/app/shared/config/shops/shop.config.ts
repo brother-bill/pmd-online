@@ -254,7 +254,7 @@ export function dailyShopStock(
         if (!item || p.shopWeight <= 0 || item.megaStone) return false;
         if (item.category === 'material' || item.category === 'tool') return false;
         // A piece a recipe makes is crafted, not bought (doc 53 §13 Q2).
-        if (kind === 'wares') return item.category === 'furniture' && !isCraftGated('furniture', key);
+        if (kind === 'wares') return isWaresRollCandidate(key);
         if (item.category === 'furniture') return false;
         return (item.category === 'tm') === (kind === 'tms');
     });
@@ -284,6 +284,25 @@ export function dailyShopStock(
     }
 
     return stock;
+}
+
+/**
+ * Whether an item is in the Wares counter's daily furniture roll: a furniture
+ * row with a shop weight, never a mega stone, and never a piece a recipe
+ * makes (`isCraftGated`, doc 53 §13 Q2). THE one test, shared by
+ * `dailyShopStock(_, _, 'wares')` and `scripts/generate-market-items.ts`,
+ * which emits these rows into pmd-contracts' `WARES_CATALOG` for api-time
+ * (#4598), so the server's candidates and the client's cannot drift.
+ */
+export function isWaresRollCandidate(itemId: string): boolean {
+    const item = ITEM_REGISTRY[itemId];
+    if (!item) return false;
+    return (
+        item.category === 'furniture' &&
+        item.shopWeight > 0 &&
+        item.megaStone !== true &&
+        !isCraftGated('furniture', itemId)
+    );
 }
 
 /**

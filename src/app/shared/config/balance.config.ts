@@ -3646,8 +3646,20 @@ export const BALANCE = {
      *   errs toward calling a gap closed (a skipped piece, never a sealed
      *   camp). Measured on Forest at 4 (2026-11-02): ~2ms for a twelve-piece
      *   yard, ~22ms for 169 crates tried one at a time.
+     * - `houseFitScales`: the sizes a house's 3D model may stand at, largest
+     *   first (`fitHouseModel`, owner 2026-11-21). The walker collides with
+     *   the ground the model stands on, so on a camp where the full-size
+     *   model would cut a route (the Garden's one path, Spring's sign just
+     *   behind the house) it stands at the largest of these that keeps every
+     *   route open, in both views. Below the last, the house loses its box,
+     *   as before.
      */
-    plotPropColliders: { doorGapPx: 20, pieceInsetPx: 3, reachStepPx: 4 },
+    plotPropColliders: {
+        doorGapPx: 20,
+        pieceInsetPx: 3,
+        reachStepPx: 4,
+        houseFitScales: [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6] as readonly number[],
+    },
     /**
      * Re-picking the ground your base stands on, at the Wares counter
      * (doc 33 §3: "chosen at the deed and re-choosable at Wares for a fee;
@@ -3678,7 +3690,7 @@ export const BALANCE = {
     /**
      * Friend Areas as base camps (doc 65). Bought at Sudowoodo's Wares from
      * carried Poké, like every Wares row; which camp a habitat sits in is
-     * `CAMP_PRICE_TIER` (`camps.config.ts`).
+     * `FRIEND_AREA_PRICE_TIER` (`camps.config.ts`).
      *
      * Priced against the deeds: a meadow camp is under the cabin deed (3500)
      * so an early recruit's home is a run or two of savings, a wild camp is

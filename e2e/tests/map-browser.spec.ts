@@ -25,6 +25,11 @@ import { waitForPlayerControl } from '../helpers/walk';
  * and the wrap at the ends, are `map-preview-registry.spec.ts`'s and
  * `map-preview-banner.component.spec.ts`'s.
  *
+ * The second test also holds the owner's other playtest note of that day
+ * ("i thought we only did 7 maps for base camps … and the rest belong to
+ * friend areas"): the kinds read Base camps (7) and Friend areas (57), and a
+ * Friend Area previews in the zone scene with no plot, so no house.
+ *
  * `?dev` is added with `history.replaceState` rather than a reload:
  * `devFlag()` reads the live URL on every call, and a reload would cost
  * the shared page a boot. It is taken off again at the end.
@@ -79,7 +84,7 @@ async function openMapBrowser(page: Page): Promise<void> {
     await expect(page.locator('app-map-browser-dialog')).toBeVisible();
 }
 
-/** The banner's "Base camps 7 of 31", as the 1-based index. */
+/** The banner's "Base camps 3 of 7", as the 1-based index. */
 async function positionIndex(banner: Locator): Promise<number> {
     const text = (await banner.getByTestId('map-preview-position').textContent()) ?? '';
     const match = /(\d+) of \d+/.exec(text);
@@ -93,7 +98,7 @@ async function positionIndex(banner: Locator): Promise<number> {
  * the scene's name alone does not say the next one has come.
  */
 async function campReady(page: Page, camp: MapPreviewEntry): Promise<void> {
-    const terrain = camp.target?.kind === 'camp' ? camp.target.terrain : null;
+    const terrain = camp.target?.kind === 'base-camp' ? camp.target.terrain : null;
     await expect
         .poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.terrain ?? null), { message: camp.id, timeout: 60_000 })
         .toBe(terrain);
@@ -159,11 +164,20 @@ test.describe('the developer map browser', () => {
             await expect(hub).toBeVisible();
             await expect(page.getByTestId('dev-tools-tab')).toHaveCount(0);
 
-            // Into a camp, then step by the buttons and the bracket keys.
+            // The kinds: seven base camps, where a player lives, and the
+            // Friend Areas, where recruits do.
             await page.getByTestId('open-map-browser').click();
             const dialog = page.locator('app-map-browser-dialog');
             await expect(dialog).toBeVisible();
             const camps = previewableInGroup('camps');
+            const friends = previewableInGroup('friend');
+            await expect(dialog.getByTestId('map-browser-group-camps')).toHaveText('Base camps (7)');
+            await expect(dialog.getByTestId('map-browser-group-friend')).toHaveText(`Friend areas (${friends.length})`);
+            expect(camps).toHaveLength(7);
+            expect(friends).toHaveLength(57);
+            await expect(dialog).not.toContainText(/native home/i);
+
+            // Into a camp, then step by the buttons and the bracket keys.
             await dialog.locator(`[data-map-id="${camps[2].id}"]`).click();
             await expect(dialog).toHaveCount(0);
             await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('PlotScene');
@@ -186,12 +200,16 @@ test.describe('the developer map browser', () => {
             await expect(banner.getByTestId('map-preview-where')).toContainText(camps[2].name);
             await campReady(page, camps[2]);
 
-            // Another category: the first Friend Area, a walkable zone.
-            const friends = previewableInGroup('friend');
+            // Another category: the first Friend Area, a walkable zone. No
+            // plot stands there, so no house: a camp's base reads back from
+            // `plotBase`, a Friend Area's does not.
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.house ?? null)).not.toBeNull();
             await banner.getByTestId('map-preview-category').click();
             await banner.getByTestId('map-preview-category-friend').click();
             await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('ZoneScene');
             await expect(banner.getByTestId('map-preview-where')).toContainText(friends[0].name);
+            await expect(banner.getByTestId('map-preview-position')).toContainText('Friend areas');
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.plotBase())).toBeNull();
 
             // The browser reopens on the map on screen, focused.
             await banner.getByTestId('map-preview-browse').click();

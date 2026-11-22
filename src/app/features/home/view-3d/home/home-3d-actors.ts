@@ -6,6 +6,7 @@ import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
+import type { Home3dShell } from './home-3d-layout';
 
 export interface Home3dActor extends Home3dActorFrame {
     readonly id: string;
@@ -38,4 +39,44 @@ export function home3dActors(room: Pick<RoomLayout, 'w' | 'h'>, frame: Home3dRoo
     for (const actor of frame.ghosts) actors.push(map(actor, `peer:${actor.id}`, HUB_PLAYER_ANIMATIONS));
     for (const actor of frame.residents) actors.push(map(actor, `roster:${actor.id}`, HUB_NPC_ANIMATIONS));
     return actors;
+}
+
+/** How far a drawn body reaches either side of its feet, world units (`PmdBillboard.drawnHalfWidths`). */
+export interface Home3dBodyReach {
+    readonly left: number;
+    readonly right: number;
+}
+
+/**
+ * The x an actor is DRAWN at in a walled room (owner playtest 2026-11-21:
+ * "regardless of pokemon size, always keep them within the walls"): its
+ * feet, moved in just far enough that its drawn body (`reach`) stays
+ * `HOME_3D.wallClearance` inside the side walls' faces, the full-height
+ * left wall and the low right one. The walker's 2D body is 16 px whatever
+ * the species, so a wide sprite on the edge column would otherwise stand
+ * half inside a wall. A body wider than the room stands in its middle.
+ * The yard has no walls, and its actors stand where they are.
+ */
+export function home3dActorInsideWalls(
+    x: number,
+    reach: Home3dBodyReach,
+    shell: Pick<Home3dShell, 'floor' | 'outdoors'>,
+    clearance = HOME_3D.wallClearance,
+): number {
+    if (shell.outdoors) return x;
+    const low = shell.floor.x - shell.floor.w / 2 + clearance + reach.left;
+    const high = shell.floor.x + shell.floor.w / 2 - clearance - reach.right;
+    if (low > high) return (low + high) / 2;
+    return Math.min(high, Math.max(low, x));
+}
+
+/** One drawn actor for a probe: its id, where its feet are drawn, and its body's reach (`PmdBillboard.reach`). */
+export interface Home3dActorReach {
+    readonly id: string;
+    readonly x: number;
+    readonly z: number;
+    readonly left: number;
+    readonly right: number;
+    readonly depthZ: number;
+    readonly upright: boolean;
 }

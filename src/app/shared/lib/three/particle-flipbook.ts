@@ -87,6 +87,10 @@ export function particleFlipbookRow(sheet: ParticleFlipbookSheet, direction = 'd
     return at >= 0 && at < sheet.rows ? at : 0;
 }
 
+// (GLSL notes, kept out of the shipped string:)
+// The quad's corner (position.xy in [-0.5, 0.5]) laid out in VIEW space
+// round its projected centre: it faces the lens from any angle.
+// Row 0 is the sheet's top; a texture's v runs up from its bottom.
 const VERTEX = /* glsl */ `
 attribute vec3 aCentre;
 attribute float aFrame;
@@ -95,12 +99,9 @@ uniform vec2 uGrid;
 uniform float uRow;
 varying vec2 vUv;
 void main() {
-    // The quad's corner (position.xy in [-0.5, 0.5]) laid out in VIEW space
-    // round its projected centre: it faces the lens from any angle.
     vec4 view = modelViewMatrix * vec4(aCentre, 1.0);
     view.xy += position.xy * uSize;
     gl_Position = projectionMatrix * view;
-    // Row 0 is the sheet's top; a texture's v runs up from its bottom.
     vec2 cell = vec2(aFrame, uGrid.y - 1.0 - uRow);
     vUv = (cell + uv) / uGrid;
 }

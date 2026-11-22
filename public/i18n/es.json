@@ -3316,7 +3316,6 @@
                 "pond-elsewhere": "Aquí no hay agua: Whiscash conserva su muelle en el Embarcadero.",
                 "too-poor": "Sudowoodo: «¡Te faltan unos cuantos Pokés, amigo!»",
                 "failed": "Algo salió mal: tu base sigue exactamente donde estaba.",
-                "unavailable": "No se ha podido cargar este terreno con seguridad. Volverás a la plaza; tu terreno elegido no cambia.",
                 "ware": {
                     "name": "Cambio de terreno",
                     "info": "Muda la base entera a otro de los siete campamentos. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
@@ -3324,8 +3323,7 @@
                     "moved": "Sudowoodo: «¡Mudado! Cuidado con el escalón: ahora es {{ground}}»."
                 },
                 "safari": {
-                    "name": "Safari",
-                    "blurb": "Hierba abierta bajo grandes acacias, con rocas claras y un cielo amplio."
+                    "name": "Safari"
                 },
                 "forest": {
                     "name": "Claro del bosque",
@@ -3356,232 +3354,172 @@
                     "blurb": "Un sendero bordeado de flores hasta un altar de tocón. Precioso y estrecho: sitio para una casa y poco más."
                 },
                 "beau-plains": {
-                    "name": "Llanura Bella",
-                    "blurb": "Una pradera abierta con espacio de sobra para tu base."
+                    "name": "Llanura Bella"
                 },
                 "darkness-ridge": {
-                    "name": "Cresta Oscura",
-                    "blurb": "Un claro rocoso escondido entre oscuras crestas."
+                    "name": "Cresta Oscura"
                 },
                 "dragon-cave": {
-                    "name": "Cueva Dragón",
-                    "blurb": "Un claro rocoso y resguardado dentro de la cueva."
+                    "name": "Cueva Dragón"
                 },
                 "energetic-forest": {
-                    "name": "Bosque Enérgico",
-                    "blurb": "Un claro del bosque rodeado de vegetación llena de vida."
+                    "name": "Bosque Enérgico"
                 },
                 "mt-cleft": {
-                    "name": "Monte Fisura",
-                    "blurb": "Un hogar de montaña entre rocas, junto a un sendero sinuoso."
+                    "name": "Monte Fisura"
                 },
                 "mt-deepgreen": {
-                    "name": "Monte Verde",
-                    "blurb": "Un claro verde de montaña junto al camino de abajo."
+                    "name": "Monte Verde"
                 },
                 "mt-discipline": {
-                    "name": "Monte Disciplina",
-                    "blurb": "Una ladera abierta con espacio para entrenar y construir."
+                    "name": "Monte Disciplina"
                 },
                 "overgrown-forest": {
-                    "name": "Bosque Frondoso",
-                    "blurb": "Un claro resguardado en un bosque espeso."
+                    "name": "Bosque Frondoso"
                 },
                 "peanut-swamp": {
-                    "name": "Pantano Cacahuete",
-                    "blurb": "Construye en la orilla seca junto al agua del pantano."
+                    "name": "Pantano Cacahuete"
                 },
                 "rub-a-dub-river": {
-                    "name": "Río Chapoteo",
-                    "blurb": "Una plataforma de madera cruza el río, y se puede pescar desde la orilla oeste."
+                    "name": "Río Chapoteo"
                 },
                 "scorched-plains": {
-                    "name": "Llanura Quemada",
-                    "blurb": "Una llanura seca bordeada de terreno volcánico y abrupto."
+                    "name": "Llanura Quemada"
                 },
                 "transform-forest": {
-                    "name": "Bosque Cambiante",
-                    "blurb": "Un claro del bosque al pie de una gran roca antigua."
+                    "name": "Bosque Cambiante"
                 },
                 "turtleshell-pond": {
-                    "name": "Estanque Caparazón",
-                    "blurb": "Un hogar junto al agua, en la orilla sur del estanque."
+                    "name": "Estanque Caparazón"
                 },
                 "frigid-cavern": {
-                    "name": "Caverna Gélida",
-                    "blurb": "Una cuenca nevada bajo riscos y salientes de hielo."
+                    "name": "Caverna Gélida"
                 },
                 "poison-swamp": {
-                    "name": "Pantano Venenoso",
-                    "blurb": "El suelo violeta serpentea entre columnas de piedra brillante y huecos oscuros."
+                    "name": "Pantano Venenoso"
                 },
                 "flyaway-forest": {
-                    "name": "Bosque Volador",
-                    "blurb": "Un claro sobre un gran tocón, rodeado de cielo abierto."
+                    "name": "Bosque Volador"
                 },
                 "sky-blue-plains": {
-                    "name": "Llanura Celeste",
-                    "blurb": "Un claro de hierba bajo un árbol solitario y montañas lejanas."
+                    "name": "Llanura Celeste"
                 },
                 "boulder-cave": {
-                    "name": "Cueva Pedregosa",
-                    "blurb": "Un claro rocoso con escalones de piedra y una terraza elevada."
+                    "name": "Cueva Pedregosa"
                 },
                 "magnetic-quarry": {
-                    "name": "Cantera Magnética",
-                    "blurb": "Un claro protegido entre rocas, bajo una antigua cueva de cantera."
+                    "name": "Cantera Magnética"
                 },
                 "healing-forest": {
-                    "name": "Bosque Sanador",
-                    "blurb": "Un césped soleado bajo las raíces de un gran árbol, con pozas oscuras a cada lado."
+                    "name": "Bosque Sanador"
                 },
                 "mushroom-forest": {
-                    "name": "Bosque de Setas",
-                    "blurb": "Setas gigantes rojas y violetas rodean un claro mullido con un tronco caído en medio."
+                    "name": "Bosque de Setas"
                 },
                 "secretive-forest": {
-                    "name": "Bosque Secreto",
-                    "blurb": "Telarañas cuelgan de los árboles azul oscuro en torno a unos tocones bañados de luz pálida."
+                    "name": "Bosque Secreto"
                 },
                 "jungle": {
-                    "name": "Selva",
-                    "blurb": "Un árbol enorme hunde sus raíces en una poza azul, rodeado de palmeras, helechos y flores rojas."
+                    "name": "Selva"
                 },
                 "mist-rise-forest": {
-                    "name": "Bosque Brumoso",
-                    "blurb": "Un enorme tocón cubierto de musgo se alza sobre suelo verde y mullido, con pequeñas pozas abajo."
+                    "name": "Bosque Brumoso"
                 },
                 "ancient-ruins": {
-                    "name": "Vieja Reliquia",
-                    "blurb": "Losas de piedra agrietadas llevan a dos escalinatas y a una fachada de templo cubierta de enredaderas."
+                    "name": "Vieja Reliquia"
                 },
                 "aged-chamber-an": {
-                    "name": "Vieja Cámara AN",
-                    "blurb": "Una cámara de piedra azul tallada, con un anillo verde que brilla en el estrado central."
+                    "name": "Vieja Cámara AN"
                 },
                 "aged-chamber-o": {
-                    "name": "Vieja Cámara O?",
-                    "blurb": "Una cámara de piedra azul tallada, con un anillo violeta que brilla en el estrado central."
+                    "name": "Vieja Cámara O?"
                 },
                 "decrepit-lab": {
-                    "name": "Vieja Central",
-                    "blurb": "Baldosas verdes agrietadas rodean una gran cúpula roja, con viejas consolas y tanques junto a las paredes."
+                    "name": "Vieja Central"
                 },
                 "power-plant": {
-                    "name": "Central Energía",
-                    "blurb": "Cuatro grandes generadores flanquean una turbina, con cables y bidones amarillos sobre baldosas manchadas."
+                    "name": "Central Energía"
                 },
                 "sacred-field": {
-                    "name": "Campo Sagrado",
-                    "blurb": "Una colina de hierba bajo el cielo abierto, con piedras grises en círculo alrededor de una roca alta."
+                    "name": "Campo Sagrado"
                 },
                 "wild-plains": {
-                    "name": "Pradera Salvaje",
-                    "blurb": "La hierba soleada se extiende hasta verdes colinas, con un montoncito de rocas en el centro."
+                    "name": "Pradera Salvaje"
                 },
                 "ravaged-field": {
-                    "name": "Campo Terroso",
-                    "blurb": "Un camino polvoriento serpentea entre manchas de hierba, rocas agrietadas y árboles secos."
+                    "name": "Campo Terroso"
                 },
                 "thunder-meadow": {
-                    "name": "Prado del Trueno",
-                    "blurb": "Una meseta de hierba amarilla bajo densos nubarrones, con un árbol pelado solitario en medio."
+                    "name": "Prado del Trueno"
                 },
                 "furnace-desert": {
-                    "name": "Desierto Horno",
-                    "blurb": "Arena ardiente y ondulada alrededor de un hoyo resplandeciente, con cascadas de arena entre las rocas."
+                    "name": "Desierto Horno"
                 },
                 "crater": {
-                    "name": "Cráter",
-                    "blurb": "Anillos de roca al rojo vivo se enroscan hacia una boca encendida, cercados por rocas oscuras."
+                    "name": "Cráter"
                 },
                 "volcanic-pit": {
-                    "name": "Caldera",
-                    "blurb": "Cascadas de lava caen alrededor de una plataforma de piedra con púas al final de un estrecho paso."
+                    "name": "Caldera"
                 },
                 "mt-moonview": {
-                    "name": "Monte Selene",
-                    "blurb": "Una cima bajo la luna con viejas piedras en pie y pinos que centellean en las laderas."
+                    "name": "Monte Selene"
                 },
                 "rainbow-peak": {
-                    "name": "Pico Arco Iris",
-                    "blurb": "Unos escalones de piedra suben por un pico rocoso sobre las nubes, entre arcoíris por todas partes."
+                    "name": "Pico Arco Iris"
                 },
                 "stratos-lookout": {
-                    "name": "Mirador Estratos",
-                    "blurb": "Un camino de nubes pálidas asciende entre nubarrones arremolinados y altos pilares celestes."
+                    "name": "Mirador Estratos"
                 },
                 "echo-cave": {
-                    "name": "Cueva del Eco",
-                    "blurb": "Un suelo redondo y musgoso bajo estalactitas que gotean, con un anillo pálido en el centro."
+                    "name": "Cueva del Eco"
                 },
                 "cryptic-cave": {
-                    "name": "Cueva Enigmática",
-                    "blurb": "Un sendero de piedra sube entre oscuros pilares de cristal hasta un estrado pálido, con chispas en el aire."
+                    "name": "Cueva Enigmática"
                 },
                 "legendary-island": {
-                    "name": "Isla Legendaria",
-                    "blurb": "Tres picos rocosos (uno ardiente, otro helado y otro verde) unidos por un camino de losas."
+                    "name": "Isla Legendaria"
                 },
                 "southern-island": {
-                    "name": "Isla Sureña",
-                    "blurb": "Un islote de hierba en un mar turquesa, con palmeras y viejos pilares de piedra blanca."
+                    "name": "Isla Sureña"
                 },
                 "final-island": {
-                    "name": "Isla Final",
-                    "blurb": "Una isla de hierba flotante bordeada de roca, con islotes que flotan a su alrededor."
+                    "name": "Isla Final"
                 },
                 "enclosed-island": {
-                    "name": "Isla Recluida",
-                    "blurb": "Una cima de columnas de piedra pálida en un hondo anillo de mar, a la que lleva un estrecho camino."
+                    "name": "Isla Recluida"
                 },
                 "waterfall-lake": {
-                    "name": "Lago Cascada",
-                    "blurb": "Una cascada cae en un amplio lago azul, con un diminuto islote de hierba en su parte más honda."
+                    "name": "Lago Cascada"
                 },
                 "mystic-lake": {
-                    "name": "Lago Místico",
-                    "blurb": "Un lago oscuro y quieto donde plantas pálidas y luminosas brotan de islotes violetas."
+                    "name": "Lago Místico"
                 },
                 "tadpole-pond": {
-                    "name": "Charca Renacuajo",
-                    "blurb": "Nenúfares gigantes y troncos para saltar salpican una charca poco honda llena de lotos rosas."
+                    "name": "Charca Renacuajo"
                 },
                 "shallow-beach": {
-                    "name": "Cala Chica",
-                    "blurb": "Arena blanca, palmeras y cabañas de piña junto a un oleaje cálido y poco profundo."
+                    "name": "Cala Chica"
                 },
                 "ice-floe-beach": {
-                    "name": "Playa Cubito",
-                    "blurb": "Grandes témpanos flotan sobre el agua azul oscuro, entre muchos trozos de hielo más pequeños."
+                    "name": "Playa Cubito"
                 },
                 "treasure-sea": {
-                    "name": "Mar del Tesoro",
-                    "blurb": "Un barco hundido reposa en un fondo marino soleado, con tablas y barriles entre el coral."
+                    "name": "Mar del Tesoro"
                 },
                 "deep-sea-floor": {
-                    "name": "Fosa Abisal",
-                    "blurb": "Una flor blanca y luminosa ilumina anillos de agua azul profundo en el oscuro fondo del mar."
+                    "name": "Fosa Abisal"
                 },
                 "bountiful-sea": {
-                    "name": "Mar Rico",
-                    "blurb": "Una espiral de arena verde mar entre rocas pálidas y redondas guaridas de concha doradas."
+                    "name": "Mar Rico"
                 },
                 "serene-sea": {
-                    "name": "Mar Sereno",
-                    "blurb": "Un tranquilo fondo marino azul con montículos de coral y pilares caídos bajo una escalera hundida."
+                    "name": "Mar Sereno"
                 },
                 "deep-sea-current": {
-                    "name": "Corriente Marina",
-                    "blurb": "Corrientes tenues se arremolinan en torno a un montículo liso y redondo en la penumbra azul."
+                    "name": "Corriente Marina"
                 },
                 "seafloor-cave": {
-                    "name": "Cueva Submarina",
-                    "blurb": "Un suelo de ladrillo carmesí avanza entre cristales relucientes hasta un sello azul redondo."
-                },
-                "seafloor-cave-glowing": {
-                    "name": "Cueva Submarina (luminosa)",
-                    "blurb": "Líneas rosas y brillantes recorren el suelo carmesí y arden alrededor del sello redondo."
+                    "name": "Cueva Submarina"
                 }
             },
             "house": {
@@ -7319,9 +7257,6 @@
                 "heading": "Tu lado",
                 "bag": "Tu bolsa",
                 "bagEmpty": "Tu bolsa está vacía.",
-                "hint": "Elige un objeto de tu bolsa para ponerlo en la mesa.",
-                "offer": "Tu oferta, {{count}} de {{max}} filas",
-                "offerEmpty": "Aún no hay nada en tu lado.",
                 "remove": "Quitar",
                 "removeAria": "Quitar {{count}} {{item}} de tu oferta",
                 "onTable": "{{count}} en la mesa",
@@ -7337,8 +7272,6 @@
                 "sticky": "Todas las copias están pegadas a ti, así que no puedes darlas."
             },
             "pick": {
-                "label": "Cuántos {{item}} ofrecer",
-                "back": "Volver a tu bolsa",
                 "put": "Poner en la mesa",
                 "update": "Cambiar la cantidad",
                 "putAria": "Ofrecer {{count}} {{item}}"

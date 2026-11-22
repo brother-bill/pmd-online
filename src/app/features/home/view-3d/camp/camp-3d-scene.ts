@@ -24,7 +24,7 @@ import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../sha
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
-import { aimBillboardRim, PmdBillboard, type BillboardRim } from '../../../../shared/lib/three/pmd-billboard';
+import { aimBillboardRim, PMD_BILLBOARD_SET_FRONT, PmdBillboard, type BillboardRim } from '../../../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../../shared/lib/three/pmd-model-library';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import { particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
@@ -38,6 +38,7 @@ import type { Home3dDefLookup } from '../home/home-3d-layout';
 import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
+import type { Home3dActorReach } from '../home/home-3d-actors';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
 import { Camp3dEditor, type Camp3dEditorDrawn, type Camp3dPlotRect } from './camp-3d-editor';
@@ -145,6 +146,19 @@ export interface Camp3dBench extends ThreeQualityBench {
     readonly textures: number;
     readonly geometries: number;
     readonly peakHeapBytes: number | null;
+}
+
+/**
+ * The camp's actors and its house (`Camp3dScene.walkerClearance`), world
+ * units: the house's standing box (null with none) and each drawn body. A
+ * body is clear of the house unless its 2D feet (half a body, 8 px, either
+ * side) stand inside the box, or it stands in front within the box's width
+ * and its depth is not in front of the box's front face
+ * (`e2e/helpers/wall-clearance.ts` judges it).
+ */
+export interface Camp3dWalkerClearance {
+    readonly house: { readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number } | null;
+    readonly actors: Home3dActorReach[];
 }
 
 export interface Camp3dCounts extends Camp3dPropsCounts {
@@ -654,6 +668,21 @@ export class Camp3dScene {
     }
 
     /** What the camp draws now: its props, the actors loaded and asked for, and the world's cover. */
+    /**
+     * Every drawn Pokémon and the house's standing box, world units, for the
+     * probe (`__pmdTestApi.camp3d.walkerClearance`, owner 2026-11-21): each
+     * one's feet and its body's reach (`PmdBillboard.reach`).
+     */
+    walkerClearance(): Camp3dWalkerClearance {
+        const object = this.props.houseObject();
+        const box = object ? new THREE.Box3().setFromObject(object) : null;
+        const actors: Home3dActorReach[] = [];
+        this.actors.each((actor, billboard) => {
+            if (billboard.mesh.visible) actors.push({ id: actor.id, x: actor.anchor.x, z: actor.anchor.z, ...billboard.reach(this.camera) });
+        });
+        return { house: box && !box.isEmpty() ? { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z } : null, actors };
+    }
+
     counts(): Camp3dCounts {
         return {
             ...this.props.counts(),
@@ -1213,6 +1242,8 @@ export class Camp3dScene {
             worldPerTexel: HOME_3D.worldPerTexel,
             rim: this.rim,
             lights: this.lights,
+            // Sorted upright, so the house behind the doorstep never cuts a tall Pokémon's head (owner 2026-11-21).
+            upright: PMD_BILLBOARD_SET_FRONT,
         });
     };
 

@@ -25,6 +25,14 @@ void main() {
 }
 `;
 
+// (GLSL notes, kept out of the shipped string:)
+// Brightest where the eye looks through the most light: the core, not the rim.
+// The rise, clamped: under MSAA a pixel the shaft's top edge only partly
+// covers is shaded at its centre, past the edge, where the interpolated
+// uv runs a hair over 1. A negative base raised to a power is NaN on
+// Direct3D, and the bloom spread that one pixel into a grey block over
+// most of the screen (owner playtest 2026-11-15, the road home's shaft).
+// Bright at the foot, gone into the sky, with a soft start at the water.
 const FRAGMENT = /* glsl */ `
 uniform vec3 uColor;
 uniform float uStrength;
@@ -33,15 +41,8 @@ varying float vRise;
 varying vec3 vNormalView;
 varying vec3 vView;
 void main() {
-    // Brightest where the eye looks through the most light: the core, not the rim.
     float core = pow(abs(dot(normalize(vNormalView), normalize(vView))), 1.6);
-    // The rise, clamped: under MSAA a pixel the shaft's top edge only partly
-    // covers is shaded at its centre, past the edge, where the interpolated
-    // uv runs a hair over 1. A negative base raised to a power is NaN on
-    // Direct3D, and the bloom spread that one pixel into a grey block over
-    // most of the screen (owner playtest 2026-11-15, the road home's shaft).
     float h = clamp(vRise, 0.0, 1.0);
-    // Bright at the foot, gone into the sky, with a soft start at the water.
     float rise = smoothstep(0.0, 0.03, h) * pow(clamp(1.0 - h, 0.0, 1.0), 1.8);
     float shimmer = 0.9 + 0.1 * sin(h * 40.0 - uTime * 1.7);
     float a = core * rise * shimmer * uStrength;

@@ -1,5 +1,4 @@
 import { yardGroundSupportTiles } from '../../../shared/lib/home-draw/yard-ground';
-import type { GroundSurface } from '../../../shared/lib/home-draw/yard-ground';
 import Phaser from 'phaser';
 import { HomeDeedsService } from '../services/home-deeds.service';
 import { HOME_ARRIVAL_BEAT } from '../../story/lib/home-arrival';
@@ -19,8 +18,6 @@ import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-visit';
 import type { DialogRef } from '@angular/cdk/dialog';
-import { StoryTextDialogComponent, type StoryTextData, type StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body';
 import { interactInRoom, roomInteractionCell, handoffRoom } from './room-input';
 import { groundMove, visitGround } from './visit-ground';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -50,23 +47,24 @@ import type { PeerPresence } from '../../multiplayer/services/party-session.serv
 import { PMD_INFO } from '../../../shared/config/ui-colours.config';
 import { belowTextureKey, districtCacheKey } from '../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictExit } from '../../../core/scenes/district-kit/district-descriptor';
-import type { DistrictDescriptor, MountedDistrictMap } from '../../../core/scenes/district-kit/district-descriptor';
+import type { DistrictDescriptor } from '../../../core/scenes/district-kit/district-descriptor';
 import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../../../core/scenes/district-kit/district-map';
 import type { DistrictPropSet } from '../../town/scenes/district/district-props';
 import { mountMapDecorations } from '../../town/scenes/district/district-props';
 import { DISTRICT_DEPTHS } from '../../../core/scenes/district-kit/district-plumbing';
-import { BASE_FRAME } from '../../../core/scenes/district-kit/district-painting-frame';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { MountedAnimLayer } from '../../../core/scenes/district-kit/district-anim-layer';
 import { mountAnimLayer } from '../../../core/scenes/district-kit/district-anim-layer';
 import { campScenery } from './camp-scenery';
 import { HomeTerrainService } from '../services/home-terrain.service';
 import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
-import { DEFAULT_TERRAIN, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
+import { DEFAULT_TERRAIN, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
 import { drawableHouse, houseDoorX, houseForTier } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
+import { camp3dHouseModelId } from '../lib/camp-model-ids';
+import { houseModelFootprintPx } from '../lib/house-model-footprint';
 import {
     confirmHouseVisual, houseFrameName, houseSheetUsable, resolveHouseVisual,
 } from '../lib/house-visual';
@@ -88,7 +86,7 @@ import type { LotCamp } from './lot-camp-view';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { drawPlacedItem } from './placed-props';
 import { flowerStripLoads } from '../lib/flower-strip';
-import { plotPropColliders } from './plot-prop-colliders';
+import { fitHouseModel, plotPropColliders, scaleHouseModel, type PlotHouse } from './plot-prop-colliders';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
@@ -117,7 +115,7 @@ import {
     type TerrainPickerData,
 } from '../ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
-import type { CampSlug } from '../../../shared/lib/camp-housing/camps.config';
+import type { FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.config';
 import type { ZoneSceneData } from '../../../core/scenes/district-kit/zone-scene-data';
 import type { HomeVisitResult } from '../ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeResidentSnap } from '../../../shared/lib/home-snapshot/home-snapshot';
@@ -539,8 +537,6 @@ export class PlotScene extends DistrictScene {
     private anchors: Partial<Record<PlotAnchorKey, MapPoint>> = {};
     /** Which camp this visit is standing on — the descriptor's own row. */
     private terrain: TerrainDef = terrainFor(DEFAULT_TERRAIN);
-    /** The "could not load this home" notice, owned by the visit that opened it. */
-    private unavailableNotice?: DialogRef<StoryTextResult, StoryTextDialogComponent>;
     /** The structure on the plot this visit (tier 0 is always a tent). */
     private structure?: HouseDef;
     private structureSprite?: Phaser.GameObjects.Sprite;
@@ -1047,9 +1043,6 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override resetVisitState(): void {
-        const unavailableNotice = this.unavailableNotice;
-        this.unavailableNotice = undefined;
-        unavailableNotice?.close();
         this.stagingGeneration++;
         this.homeWelcome = undefined;
         // Whose home this stage is for, decided BEFORE `resolveDescriptor`
@@ -1175,78 +1168,6 @@ export class PlotScene extends DistrictScene {
         return false;
     }
 
-    /**
-     * A native home is admitted only when it can be stood on as painted: the
-     * below-painting at the map's exact size, every authored ground support
-     * actually rendered (a support that failed to mount leaves its water
-     * collider in place), and the walker's real feet box clear at the point
-     * it will arrive on. Camps and the room keep the base class's policy.
-     */
-    protected override districtMapReady(mounted: MountedDistrictMap): boolean {
-        if (this.roomScene || !isHomeZone(this.terrain.id)) return true;
-        const map = mounted.data;
-        const key = belowTextureKey(this.descriptor);
-        if (!this.descriptor.image || !this.textures.exists(key)) return false;
-        const painting = this.textures.get(key).get(BASE_FRAME);
-        if (painting.realWidth !== map.widthPx || painting.realHeight !== map.heightPx) return false;
-
-        const required = map.groundSurfaces;
-        const active = map.activeGroundSurfaces;
-        if (required.length !== active.length) return false;
-        const rendered = (surface: GroundSurface) => active.some(other =>
-            other.x === surface.x && other.y === surface.y && other.w === surface.w &&
-            other.h === surface.h && other.sheet === surface.sheet && other.style === surface.style);
-        if (!required.every(rendered)) return false;
-
-        // Where the walker will actually stand: the porch below the door on a
-        // return from the room (`onDistrictCreate`), the mounted arrival
-        // otherwise. The door is read the way `onMapRead` reads it, with
-        // `doorPoint`'s fallback to the spawn.
-        let point = mounted.spawn;
-        if (this.arrivedFrom === 'room') {
-            let door: MapPoint = mounted.spawn;
-            for (const station of map.stations) if (station.name === 'house') door = { x: station.x, y: station.y };
-            point = { x: door.x, y: door.y + CELL_PX };
-        }
-        const body = walkerBodyBox(WALKER_BODY_PX, WALKER_BODY_PX);
-        const left = point.x + body.dx - body.halfWidth;
-        const top = point.y + body.dy - body.halfHeight;
-        const right = left + body.halfWidth * 2;
-        const bottom = top + body.halfHeight * 2;
-        if (left < 0 || top < 0 || right > map.widthPx || bottom > map.heightPx) return false;
-        return !map.colliders.some(collider => {
-            if (collider.kind === 'rect') {
-                return left < collider.x + collider.w && right > collider.x &&
-                    top < collider.y + collider.h && bottom > collider.y;
-            }
-            const nearestX = Math.min(Math.max(collider.cx, left), right);
-            const nearestY = Math.min(Math.max(collider.cy, top), bottom);
-            return (collider.cx - nearestX) ** 2 + (collider.cy - nearestY) ** 2 < collider.r ** 2;
-        });
-    }
-
-    /**
-     * A native home that is not ready says so and sends the player back to the
-     * square. The saved terrain is never touched, so the next visit tries the
-     * same home again. The notice belongs to THIS visit: a shutdown or a new
-     * visit closes it, and only a visit that is still current moves on.
-     */
-    protected override async onDistrictUnavailable(isCurrent: () => boolean): Promise<void> {
-        if (this.roomScene || !isHomeZone(this.terrain.id) || !isCurrent()) return;
-        const notice = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(StoryTextDialogComponent, {
-            data: { lines: [String(this.trans.instant('story.home.terrain.unavailable'))] },
-            disableClose: true,
-            backdropClass: 'cdk-overlay-transparent-backdrop',
-        });
-        this.unavailableNotice = notice;
-        try {
-            await firstValueFrom(notice.closed, { defaultValue: undefined });
-        } finally {
-            if (this.unavailableNotice === notice) this.unavailableNotice = undefined;
-        }
-        if (isCurrent()) this.transitionToKey(Scenes.HubWorld, { from: 'plot' });
-    }
-
     protected override async onDistrictCreate(): Promise<void> {
         const stage = this.stagingTicket();
         if (!this.stillStaging(stage)) return;
@@ -1328,7 +1249,7 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * A save that still stands on a ground no longer offered — a home zone,
+     * A save that still stands on a ground no longer offered — a friend area,
      * from before only the seven camps were (owner 2026-11-05) — arrives on
      * the camp nearest it (`HomeTerrainService.stale`). Here, on the owner's
      * own plot and after the arrival scenes, it is offered ONE free Change
@@ -2869,7 +2790,8 @@ export class PlotScene extends DistrictScene {
         const house = this.viewStructure();
         const props = plotPropColliders({
             door: this.doorPoint(),
-            house: this.sheetLoader.exists('objects', house.sheet) ? house : null,
+            // With the ground its 3D model stands on, at the size the camp's view stands it (owner 2026-11-21).
+            house: this.sheetLoader.exists('objects', house.sheet) ? this.fittedHouse(house).house : null,
             placed: this.yardRoom()?.placed ?? [],
             origin: this.yardOrigin,
             map: { colliders: this.map.colliders, widthPx: this.map.widthPx, heightPx: this.map.heightPx },
@@ -2887,6 +2809,41 @@ export class PlotScene extends DistrictScene {
         const standing = new Set(props.dressing.map(piece => piece.instanceId));
         this.drawDressing(this.campDressing().filter(item => standing.has(item.instanceId)));
     }
+
+    /**
+     * The house as it stands on this camp (owner playtest 2026-11-21): the
+     * ground its 3D model stands on (`houseModelFootprintPx`), for the model
+     * the camp's view will stand (the owner's own structure's first,
+     * `camp3dHouseModelId`), at the size that keeps every route open
+     * (`fitHouseModel`). The walker collides with that ground in either
+     * view, and the camp's view stands the model at that `scale`. Worked out
+     * once per camp, structure and door: it reads the map, never the yard.
+     */
+    private fittedHouse(drawn: HouseDef): { readonly house: PlotHouse; readonly scale: number } {
+        const intended = this.standingStructure();
+        const id = camp3dHouseModelId({ structure: drawn.id, ...(intended.id !== drawn.id ? { intended: intended.id } : {}) });
+        const door = this.doorPoint();
+        const key = `${this.terrain.id}|${drawn.id}|${id}|${door.x},${door.y}`;
+        if (this.houseFit?.key === key) return this.houseFit;
+        const house: PlotHouse = { ...drawn, model: houseModelFootprintPx(id) };
+        // Fitted on the camp's own map only: a room scene's map is the room.
+        const scale = !this.roomScene && hasPlotPropColliders(this.terrain.id) ? fitHouseModel({
+            door,
+            house,
+            map: { colliders: this.map.colliders, widthPx: this.map.widthPx, heightPx: this.map.heightPx },
+            spawn: this.map.anchors.get('spawn') ?? this.spawnPoint,
+            // The map's own walk-ups: a ground pickup comes and goes, the house's size does not.
+            stations: Object.entries(this.anchors)
+                .filter((entry): entry is [string, MapPoint] => entry[0] !== 'door' && !!entry[1] && pickupNodeOf(entry[0]) === null)
+                .map(([, point]) => point),
+            exit: this.exitRects.get('hub'),
+        }) : 1;
+        this.houseFit = { key, house: scaleHouseModel(house, scale), scale };
+        return this.houseFit;
+    }
+
+    /** `fittedHouse`'s last answer and what it was for. */
+    private houseFit?: { readonly key: string; readonly house: PlotHouse; readonly scale: number };
 
     /** This camp's own pieces on the yard's grid at today's tier (`campDressingItems`). */
     private campDressing(): PlacedItem[] {
@@ -4420,7 +4377,7 @@ export class PlotScene extends DistrictScene {
      * Walk into a Friend Area: the zone scene in camp mode, whose road out
      * comes back here, to the sign (`arrivedFrom === 'camp'`).
      */
-    async visitCamp(slug: CampSlug): Promise<boolean> {
+    async visitCamp(slug: FriendAreaSlug): Promise<boolean> {
         if (this.departing || !this.player?.sprite) return false;
         this.departing = true;
         this.player.inputLocked = true;
@@ -6356,7 +6313,7 @@ export class PlotScene extends DistrictScene {
     private campHouse(): CampHouse | null {
         const house = this.viewStructure();
         return this.sheetLoader.exists('objects', house.sheet)
-            ? { def: house, visual: this.loadedHouseVisual(house), intended: this.standingStructure() }
+            ? { def: house, visual: this.loadedHouseVisual(house), intended: this.standingStructure(), modelScale: this.fittedHouse(house).scale }
             : null;
     }
 
@@ -6490,9 +6447,6 @@ export class PlotScene extends DistrictScene {
     // ─── helpers ───
 
     protected override onShutdown(): void {
-        const unavailableNotice = this.unavailableNotice;
-        this.unavailableNotice = undefined;
-        unavailableNotice?.close();
         this.stagingGeneration++;
         // A room left any way but its door (a warp, a run, a summons, the
         // test reset) ends the visit too: the choice carried in through the

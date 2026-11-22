@@ -58,7 +58,6 @@ describe('the camp pilot list (ticket #3303)', () => {
         expect(isCamp3dTerrain('garden')).toBe(true);
         expect(isCamp3dTerrain('cliff')).toBe(true);
         expect(isCamp3dTerrain('canyon')).toBe(true);
-        expect(isCamp3dTerrain('sacred-field')).toBe(false);
         expect(isCamp3dTerrain('forest', [])).toBe(false);
         expect(isCamp3dTerrain('canyon', ['forest'])).toBe(false);
     });
@@ -71,7 +70,6 @@ describe('the camp pilot list (ticket #3303)', () => {
         ] });
         const walk = TestBed.inject(Camp3dWalkService);
         expect(walk.pilots('forest')).toBe(true);
-        expect(walk.pilots('sacred-field')).toBe(false);
         TestBed.inject(Home3dOverlayService).setForced(true);
         walk.attachSource(source('forest'));
         TestBed.tick();
@@ -337,7 +335,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
     it('offers the camp in 3D exactly when the toggle would act: a pilot camp, a capable device, the switch on, the editor shut', () => {
         const { walk, overlay, editorOpen, flush } = setup();
         expect(walk.offered()).toBe(false);
-        walk.attachSource(source('sacred-field'));
+        walk.attachSource(source('canyon'));
         flush();
         expect(walk.offered()).toBe(false);
         walk.attachSource(source('forest'));
@@ -381,7 +379,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
 
     it('the dock\'s "3D view (preview)" does nothing off the pilot or with the editor open', () => {
         const { walk, preference, editorOpen, flush } = setup();
-        walk.attachSource(source('sacred-field'));
+        walk.attachSource(source('canyon'));
         flush();
         walk.to3d();
         flush();

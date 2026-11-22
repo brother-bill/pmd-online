@@ -71,6 +71,8 @@ vec3 skyGradient(vec3 d) {
  * comes after `WATER_WAVES_GLSL`): the small moving detail on top of the
  * waves, by forward differences, 3 noise taps per layer, 2 layers.
  */
+// (GLSL notes, kept out of the shipped string:)
+// Ripple gradient by forward differences: 3 noise taps per layer, 2 layers.
 export const WATER_RIPPLES_GLSL = /* glsl */ `
 float hash2(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -84,7 +86,6 @@ float vnoise(vec2 p) {
     return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x),
                mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x), u.y);
 }
-// Ripple gradient by forward differences: 3 noise taps per layer, 2 layers.
 vec2 rippleGrad(vec2 p) {
     const float e = 0.08;
     vec2 a = p * 1.7 + vec2(uTime * 0.35, uTime * 0.21);
