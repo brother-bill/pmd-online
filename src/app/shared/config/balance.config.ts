@@ -5822,6 +5822,14 @@ export const MARKET = {
      * takes typed digits for anything else.
      */
     listPriceBigStep: 100,
+    /** The Vault counter's How many for an item: PageUp/PageDown (and LT/RT in the pane) step by this. */
+    withdrawQtyBigStep: 10,
+    /**
+     * The Vault counter's How many for the wallet's Poké: PageUp/PageDown
+     * (and LT/RT in the pane) step by this many. Home/End reach one Poké and
+     * the whole withdrawable balance, and the field takes typed digits.
+     */
+    withdrawPokeBigStep: 100,
 } as const;
 
 /**

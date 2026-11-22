@@ -686,7 +686,7 @@ keyed line until M-A has landed (`bankMoney` must survive sync).
 |---|---|
 | **Market** | filter (kind / category / species), sort (price, newest, expiring), keyset pagination; row = sprite + name + qty + price + seller card; Buy → confirm with the total and "it will be in your Vault" |
 | **My Stall** | active listings with cancel; `stallSize` meter; **List** flow picks from the **Vault** (never the bag), qty, price with the §5 item 7 hint and live fee breakdown, confirm |
-| **Vault** | server goods by kind with provenance in words ("bought from <card>", "Post credit, 12 Sep board"); **Withdraw** per row; the wallet balance and a Withdraw-Poké action (gated on M-A) |
+| **Vault** | server goods by kind with provenance in words ("bought from <card>", "Post credit, 12 Sep board"); **Withdraw** per row; the wallet balance and a Withdraw-Poké action (gated on M-A). *Shipped 2026-11-22 as the shop's shelf*: the wallet is its own coin tile, then items and Pokémon; the pane says what the good is, How many (`lib-game-stepper`: one stack up to `maxListingQty`, or Poké up to `maxPrice`, typed digits corrected out loud), where it lands (the bag else Kangaskhan storage; the team's storage; the bank), and Withdraw one / ×n / all; the confirmation restates the amount and the destination and that nothing goes back in |
 | **Imports** | today's Kecleon Import stock with `qtyLeft`; Buy / Sell-to-stall; the reference prices every listing is measured against |
 | **Parcels** | inbox (accept/decline, offer and ask side by side), outbox (cancel), Compose (friend code or friends list → build offer/ask **from the Vault**) |
 

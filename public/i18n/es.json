@@ -1656,10 +1656,8 @@
                 "fail": "No se pudo retirar ese anuncio."
             },
             "withdraw": {
-                "action": "Sacar {{good}} de la cámara",
                 "confirm": {
-                    "title": "¿Sacar de la cámara?",
-                    "body": "{{good}} sale de la Oficina para siempre: una vez que es tuyo, no puede volver a entrar."
+                    "title": "¿Sacar de la cámara?"
                 },
                 "ok": {
                     "item": "{{good}} está en tu bolsa.",
@@ -1675,7 +1673,6 @@
             },
             "vault": {
                 "locked": "Comprometido: a la venta o en un paquete",
-                "ready": "Listo para sacar",
                 "frozen": "Pelipper aparta el libro de comercio de tu alcance. «La cuenta está en revisión. Puedes mirar y sacar lo que es tuyo, pero no comerciar hasta que se resuelva»."
             },
             "imports": {
