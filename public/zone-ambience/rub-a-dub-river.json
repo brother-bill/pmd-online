@@ -66,5 +66,10 @@
       "speed": 14,
       "shoreFoam": true
     }
-  ]
+  ],
+  "lamps": [
+    { "id": "bank-east", "sheet": "Garden_Lantern_Post.None", "x": 300, "y": 320, "lightOffset": { "x": 0, "y": -31 }, "radius": 56, "color": "#ffd88a" },
+    { "id": "bank-west", "sheet": "Garden_Lantern_Post.None", "x": 190, "y": 316, "lightOffset": { "x": 0, "y": -31 }, "radius": 56, "color": "#ffd88a" }
+  ],
+  "mood": "temperate"
 }

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
+import LIVE from '../../../../../testing/fixtures/square-v5.json';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import {
@@ -215,6 +216,24 @@ describe('buildInterior', () => {
             y: image.y + GUILD_INTERIOR_MARKS.master.y,
         });
         expect(f.made.map(o => o.kind).sort()).toEqual(['image', 'rectangle']);
+    });
+
+    it("centres the hall on a player at the desk's new home, by the square's south-east edge (owner 2026-11-22)", () => {
+        // Ampharos is behind his counter at (760,479) on v5 now, so the
+        // player who talks to him stands on its frontage, 184 px from the
+        // square's east edge (944): the room (542 wide) runs past it. The
+        // bounds are off, so the camera still centres the room rather than
+        // the square pulling it west.
+        const desk = LIVE.stations.guild;
+        expect(desk).toEqual({ x: 760, y: 479 });
+        const frontage = { x: desk.x, y: 505 };
+        const f = fakeScene();
+        const camera = fakeCamera();
+        buildInterior(f.scene, camera as unknown as Phaser.Cameras.Scene2D.Camera, frontage, 'guild');
+        const image = f.made.find(o => o.kind === 'image')!;
+        expect(camera.useBounds).toBe(false);
+        expect(camera.centred).toEqual({ x: frontage.x, y: frontage.y });
+        expect(image.x + GUILD_INTERIOR_ROOM.x + GUILD_INTERIOR_ROOM.width).toBeGreaterThan(LIVE.size[0]);
     });
 
     it('falls back to the plain dark fill alone when the painting failed', () => {

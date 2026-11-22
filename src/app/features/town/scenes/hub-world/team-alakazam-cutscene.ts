@@ -145,6 +145,7 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
             alakazam('story.act1.alakazam.meet.3'),
         ]);
         stage.destroyAll();
+        await pointToGuild(ctx);
         ctx.restoreCamera();
         return;
     }
@@ -201,5 +202,49 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
     // since 2026-11-03 (owner): an inside voice, so it is in parentheses
     await ctx.say([script.partner('story.act1.alakazam.after.1')]);
 
+    await pointToGuild(ctx);
     ctx.restoreCamera();
+}
+
+/** The guild desk's station key: Ampharos, at his house in the square's south-east corner. */
+export const GUILD_POINTER_STATION = 'guild';
+
+/** The eight compass words the pointer line can take, clockwise from east (y grows south). */
+export const GUILD_POINTER_WAYS = [
+    'story.act1.alakazam.way.east',
+    'story.act1.alakazam.way.southeast',
+    'story.act1.alakazam.way.south',
+    'story.act1.alakazam.way.southwest',
+    'story.act1.alakazam.way.west',
+    'story.act1.alakazam.way.northwest',
+    'story.act1.alakazam.way.north',
+    'story.act1.alakazam.way.northeast',
+] as const;
+
+/** The compass word for a heading on the map (`GUILD_POINTER_WAYS`): eight sectors of 45 degrees. */
+export function guildPointerWay(from: StagePoint, to: StagePoint): (typeof GUILD_POINTER_WAYS)[number] {
+    const turns = Math.atan2(to.y - from.y, to.x - from.x) / (Math.PI / 4);
+    const sector = ((Math.round(turns) % 8) + 8) % 8;
+    return GUILD_POINTER_WAYS[sector];
+}
+
+/**
+ * Where to go next (owner 2026-11-22). This scene is the one that opens the
+ * guild's books (A1-4 waits on it), and the guild desk is no longer on the
+ * crossroads a fresh entry lands on: Ampharos moved behind his own counter
+ * at the south-east house drawn for him. So the scene ends on him. The
+ * camera goes to the desk, a "!" goes up over Ampharos, and the Partner
+ * says which way it is from where the player stands, in words, so the
+ * line says the same as the pan. Both are read off the live desk, so they
+ * point wherever the square stands him (the live contract still has him on
+ * the crossroads until its re-export is uploaded). A square with no guild
+ * desk has nothing to point at, and the scene ends as before.
+ */
+async function pointToGuild(ctx: TeamAlakazamContext): Promise<void> {
+    const desk = ctx.npcAt(GUILD_POINTER_STATION);
+    if (!desk) return;
+    const way = ctx.script.t(guildPointerWay(ctx.playerSprite, desk));
+    await ctx.director.panTo(desk, 900);
+    void ctx.director.emote(desk, '!');
+    await ctx.say([ctx.script.partner('story.act1.alakazam.after.2', 'Determined', { way })]);
 }

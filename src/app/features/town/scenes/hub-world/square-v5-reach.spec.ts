@@ -113,8 +113,10 @@ describe('square v5 (the live contract) walks', () => {
 
     it('the open-plaza stations are approachable from every side', () => {
         // The rest are keepers served across a counter or a desk, or posts
-        // with their back to a wall, as on the shipped square.
-        for (const key of ['guild', 'party', 'visitor']) {
+        // with their back to a wall, as on the shipped square. Ampharos left
+        // this list on 2026-11-22 for his own counter (below): the crossroads
+        // is open ground now.
+        for (const key of ['party', 'visitor']) {
             const station = ALL_STATIONS.find(row => row.key === key)!;
             expect([...REACH.approach(station).octants].sort(), key).toEqual([...OCTANTS].sort());
         }
@@ -123,6 +125,25 @@ describe('square v5 (the live contract) walks', () => {
     it('offers every station somewhere a player can stand', () => {
         for (const target of ALL_STATIONS) {
             expect(REACH.promptSpot(target.key, ALL_STATIONS), `nowhere reachable does the prompt name '${target.key}'`).not.toBeNull();
+        }
+    });
+
+    it("Ampharos stands behind the counter of the house drawn for him, and nobody is on the crossroads (owner 2026-11-22)", () => {
+        expect(CONTRACT.stations['guild']).toEqual({ x: 760, y: 479 });
+        const guild = LAYOUT.stations.find(station => station.key === 'guild')!;
+        expect(guild).toMatchObject({ x: 760, y: 479 });
+        // Behind the counter, served across it: not walked into.
+        expect(guild.swappable ?? false).toBe(false);
+        expect(REACH.standable(guild)).toBe(false);
+        // Between the house's foot row and the counter's top, on the door's centre line (x 760).
+        const house = CONTRACT.objects.find(object => object.id === 'guild-ampharos')!;
+        const counter = CONTRACT.objects.find(object => object.id === 'counter-lampkeepers')!;
+        expect(guild.y).toBeGreaterThanOrEqual(house.footY);
+        expect(guild.y).toBeLessThan(counter.y + 22);
+        expect(Math.abs(guild.x - (counter.x + 29))).toBeLessThanOrEqual(1);
+        // The crossroads he left: no station within a walker's body of it.
+        for (const station of ALL_STATIONS) {
+            expect(Math.hypot(station.x - 476, station.y - 340), station.key).toBeGreaterThan(16);
         }
     });
 
@@ -151,7 +172,7 @@ const COUNTERS = [
     { id: 'dome-counter', stations: ['appraisal'], front: 524, stop: 524, cols: [623, 674] },
     { id: 'counter-bank', stations: ['bank'], front: 288, stop: 288, cols: [617, 662] },
     { id: 'counter-team', stations: ['team'], front: 288, stop: 288, cols: [761, 806] },
-    { id: 'counter-lampkeepers', stations: [], front: 504, stop: 504, cols: [737, 782] },
+    { id: 'counter-lampkeepers', stations: ['guild'], front: 504, stop: 504, cols: [737, 782] },
     { id: 'yard-256-248', stations: ['shop', 'tmshop'], front: 260, stop: 264, cols: [280, 304] },
 ] as const;
 

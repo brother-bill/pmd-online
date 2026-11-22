@@ -728,7 +728,7 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'team-alakazam',
             title: 'Team Alakazam passes through',
-            where: 'The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there (team-alakazam-cutscene.ts).',
+            where: 'The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there; the scene ends on the guild desk, the way from the player in words (team-alakazam-cutscene.ts).',
             beatId: 'act1.alakazam-sighting',
             entries: [
                 stage('A flash at the dungeon gate: three famous Pokémon. The townsfolk notice first.'),
@@ -747,6 +747,8 @@ const ACT1_OPENING: ScriptSection = {
                 as('Alakazam')('story.act1.alakazam.meet.7'),
                 stage('Gone between two flashes.'),
                 partner('story.act1.alakazam.after.1'),
+                stage("The camera goes to Ampharos at the guild desk, his house in the square's south-east corner; a \"!\" over him."),
+                { ...partner('story.act1.alakazam.after.2'), params: { way: 'southeast' } },
             ],
         },
         {

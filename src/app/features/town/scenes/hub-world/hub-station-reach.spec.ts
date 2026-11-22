@@ -149,8 +149,14 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // crossroads for the grass in front of the tree between Chansey's
         // register and the gate, with its back to the trunk, so it is read
         // from the east road and the grass beside it, not from behind.
+        //
+        // The guild is the ninth (owner 2026-11-22): Ampharos left the
+        // crossroads for the south-east house v5 draws as his guild. Here,
+        // on the fallback painting, that house stands in a fenced yard, so
+        // he is on its doorstep and served across the fence from the sand
+        // to the south-west.
         const acrossACounter = new Set([
-            'shop', 'tmshop', 'bank', 'team', 'storage', 'appraisal', 'board',
+            'shop', 'tmshop', 'bank', 'team', 'storage', 'appraisal', 'board', 'guild',
         ]);
         for (const station of ALL_STATIONS) {
             const { octants, closest } = REACH.approach(station);
@@ -440,12 +446,13 @@ describe('hub stations are reachable on foot (doc 08)', () => {
 
         it('stands the counter keepers inside the obstacle layer, not on it', () => {
             // The `acrossACounter` keepers above, from the other side: the
-            // painting puts each of them BEHIND their counter, so their
-            // standing point is not ground at all. This
+            // painting puts each of them BEHIND their counter (Ampharos:
+            // inside his fenced yard), so their standing point is not ground
+            // at all. This
             // is why no swap can reach them, and the assertion that will fail
             // if one is ever moved out onto the street without the flag being
             // reconsidered.
-            for (const key of ['shop', 'tmshop', 'storage', 'bank', 'team', 'appraisal']) {
+            for (const key of ['shop', 'tmshop', 'storage', 'bank', 'team', 'appraisal', 'guild']) {
                 const station = SQUARE_STATIONS.find(s => s.key === key)!;
                 expect(REACH.standable(station), `${key} stands behind a counter`).toBe(false);
                 expect(station.swappable ?? false, `${key} cannot be swapped with`).toBe(false);

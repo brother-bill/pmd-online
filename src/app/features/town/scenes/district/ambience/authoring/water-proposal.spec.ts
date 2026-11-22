@@ -96,4 +96,41 @@ describe('native water polygon proposals', () => {
         expect(result.issues).toHaveLength(1);
         expect(result.proposal?.water).toEqual([]);
     });
+    describe('two-sided fit (fitPx)', () => {
+        // A disc of water: a staircase shore that only-inward simplification cannot straighten.
+        const disc = Array.from({ length: 24 }, (_, y) => Array.from({ length: 24 }, (_, x) => Math.hypot(x - 11.5, y - 11.5) <= 11 ? '#' : '.').join(''));
+        const contains = (x: number, y: number, ring: readonly { x: number; y: number }[]) => {
+            let hit = false;
+            ring.forEach((a, i) => {
+                const b = ring[(i + 1) % ring.length];
+                if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) hit = !hit;
+            });
+            return hit;
+        };
+
+        it('cuts a curved shore to far fewer vertices than inward simplification, inside the selected water', () => {
+            const inward = propose(disc, { mask: { ...options.mask, erode: 2 }, simplifyPx: 2 });
+            const fitted = propose(disc, { mask: { ...options.mask, erode: 2 }, simplifyPx: 2, fitPx: 2 });
+            const region = fitted.proposal!.water[0];
+            expect(fitted.issues).toEqual([]);
+            expect(region.outline.length).toBeLessThan(inward.proposal!.water[0].outline.length);
+            for (let y = 0.5; y < 24; y++) for (let x = 0.5; x < 24; x++) {
+                if (contains(x, y, region.outline)) expect(disc[Math.floor(y)][Math.floor(x)], `${x},${y}`).toBe('#');
+            }
+            expect(parseZoneAmbienceSpec(fitted.proposal, 'test-lake')).not.toBeNull();
+        });
+
+        it('falls back to inward simplification when the fit would cover land', () => {
+            // No erosion margin: a 3 px fit of the exact shore leaves the water, so it is refused.
+            const inward = propose(disc, { ...options, simplifyPx: 1 });
+            const fitted = propose(disc, { ...options, simplifyPx: 1, fitPx: 3 });
+            expect(fitted.proposal!.water[0]).toEqual(inward.proposal!.water[0]);
+        });
+
+        it('is off at zero and rejects a non-finite or negative fit', () => {
+            expect(JSON.stringify(propose(disc, { ...options, fitPx: 0 }))).toBe(JSON.stringify(propose(disc, options)));
+            expect(propose(disc, { ...options, fitPx: -1 }).proposal).toBeNull();
+            expect(propose(disc, { ...options, fitPx: Number.NaN }).proposal).toBeNull();
+        });
+    });
 });
