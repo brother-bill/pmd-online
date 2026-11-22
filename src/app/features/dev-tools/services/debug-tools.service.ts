@@ -215,6 +215,7 @@ export class DebugToolsService {
 
     private readonly _toggles = signal<DevToolToggleState>(readDevToolToggles(devToolStorage()));
     private readonly _hubOpen = signal(false);
+    private readonly _hubMinimized = signal(false);
 
     constructor() {
         const destroyRef = inject(DestroyRef);
@@ -298,18 +299,36 @@ export class DebugToolsService {
     /** Is the Dev tools hub up? Never true behind a closed gate. */
     readonly hubOpen = computed(() => this._hubOpen() && this.canUseDevTools());
 
-    /** Open the hub (F3, Settings → Dev tools, the main menu's corner). False behind a closed gate. */
+    /**
+     * Is the hub folded to its tab (owner playtest 2026-11-21: "should be
+     * wider, with option to minimize/close")? While it is, the panel is
+     * down and the game has the keys and the pad again ({@link hubOpen} is
+     * false); the tab opens it as it was. Never true behind a closed gate.
+     */
+    readonly hubMinimized = computed(() => this._hubMinimized() && this.canUseDevTools());
+
+    /** Open the hub (F3, Settings → Dev tools, the main menu's corner, its tab). False behind a closed gate. */
     openHub(): boolean {
         if (!this.canUseDevTools()) return false;
+        this._hubMinimized.set(false);
         this._hubOpen.set(true);
         return true;
     }
 
+    /** Close the hub, tab and all. */
     closeHub(): void {
         this._hubOpen.set(false);
+        this._hubMinimized.set(false);
     }
 
-    /** F3: open or close. */
+    /** Fold the open hub to its tab. Nothing to fold when it is not up. */
+    minimizeHub(): void {
+        if (!this.hubOpen()) return;
+        this._hubOpen.set(false);
+        this._hubMinimized.set(true);
+    }
+
+    /** F3: open (from shut or from the tab) or close. */
     toggleHub(): boolean {
         if (this.hubOpen()) {
             this.closeHub();

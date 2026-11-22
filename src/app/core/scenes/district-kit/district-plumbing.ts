@@ -3,6 +3,8 @@ import type { ColliderSpec } from './district-map';
 import { CELL_PX, propDepth } from '../../../shared/lib/home-draw/furniture-draw';
 import { WALKER_BODY_PX } from '../../../shared/class/walker-body';
 import { centreShortBounds } from './district-letterbox';
+import { gameOf } from '../../../shared/lib/canvas-text/canvas-text';
+import { RENDER_SCALE_CHANGED } from '../../../shared/lib/canvas-text/device-pixel-canvas';
 
 /**
  * Crisp world-space text at a fixed camera zoom. The implementation moved to
@@ -342,10 +344,12 @@ export function districtFitZoom(authoredZoom: number, viewWidth: number, mapWidt
 
 /**
  * Fit a narrow native painting without scaling its sprites, bodies or HUD.
- * Runs only on scene entry and ScaleManager resize; a story camera keeps its
- * multiplier over the base zoom. The visit owns and retires this listener.
- * `fit` picks the base zoom for a camera size: the Landing's width cover by
- * default, `letterboxFitZoom` for every other outdoor map.
+ * Runs only on scene entry, ScaleManager resize and a change of the canvas's
+ * render scale (`RENDER_SCALE_CHANGED`: a DPR change, or the backing store
+ * re-measured, which a Friend Area's whole-device-px zoom reads); a story
+ * camera keeps its multiplier over the base zoom. The visit owns and retires
+ * these listeners. `fit` picks the base zoom for a camera size: the Landing's
+ * width cover by default, `outdoorFitZoom` for every other outdoor map.
  */
 export function installDistrictViewportFit(
     scene: Phaser.Scene,
@@ -369,9 +373,13 @@ export function installDistrictViewportFit(
     };
     resize();
     scene.scale.on('resize', resize);
+    // A spec's scene double may have no game, or a game with no events.
+    const gameEvents = (gameOf(scene) as { events?: Phaser.Events.EventEmitter } | undefined)?.events;
+    gameEvents?.on(RENDER_SCALE_CHANGED, resize);
     return () => {
         if (retired) return;
         retired = true;
         scene.scale.off('resize', resize);
+        gameEvents?.off(RENDER_SCALE_CHANGED, resize);
     };
 }

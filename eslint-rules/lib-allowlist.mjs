@@ -138,10 +138,6 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/features/dev-tools/ui/dialog/map-browser-dialog/map-browser-dialog.component.ts': {
-            count: 1,
-            reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
-        },
         'src/app/features/story/ui/dialog/partner-select-dialog/partner-select-dialog.component.ts': {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',

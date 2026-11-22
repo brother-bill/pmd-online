@@ -93,7 +93,7 @@ type Check = 'prompts' | 'porch' | 'yard';
  * is asserted to STILL fail: fixing a map fails this spec until its entry is
  * deleted, so the ledger only shrinks. A batch map never gets an entry.
  *
- * - `porch` on darkness-ridge, peanut-swamp and turtleshell-pond is also
+ * - `porch` on darkness-ridge and turtleshell-pond is also
  *   refused by the game's own admission (`PlotScene.districtMapReady`):
  *   the indoor return lands in a collider or off the canvas.
  * - `porch` on dragon-cave, mt-cleft, rub-a-dub-river and scorched-plains,
@@ -104,7 +104,6 @@ const CORE_GAPS: Readonly<Record<string, Partial<Record<HouseId, readonly Check[
     'darkness-ridge': { tent: ['porch'], house: ['prompts', 'porch', 'yard'] },
     'dragon-cave': { tent: ['porch'], house: ['porch'] },
     'mt-cleft': { tent: ['porch', 'yard'], house: ['prompts', 'porch', 'yard'] },
-    'peanut-swamp': { tent: ['porch'], house: ['porch'] },
     'rub-a-dub-river': { tent: ['porch'], house: ['porch'] },
     'scorched-plains': { house: ['porch', 'yard'] },
     'turtleshell-pond': { tent: ['porch'], house: ['porch'] },

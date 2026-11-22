@@ -11,7 +11,7 @@
  * ends inside the loop.
  */
 
-import { DIR, clamp, ease, el, rng, walkTime } from '../../engine.js';
+import { DIR, clamp, ease, el, image, rng, walkTime } from '../../engine.js';
 import { W, H } from '../../kit.js';
 import * as SQUARE_CAST from './crowd-data.js';
 
@@ -41,7 +41,9 @@ export function makeCrowd(cast) {
             return out;
         },
         async build(town, root) {
-            return new Crowd(town, root, cast);
+            const crowd = new Crowd(town, root, cast);
+            await crowd.sheetsReady;
+            return crowd;
         },
     };
 }
@@ -143,6 +145,25 @@ class Crowd {
         Object.assign(this.fx.style, { position: 'absolute', left: '0', top: '0' });
         root.insertBefore(this.fx, town.rim);
         this.fctx = this.fx.getContext('2d');
+        /**
+         * Sheet url → its decoded image, for `cutOut`. Asked for here, at
+         * build, and `build` waits for them (`sheetsReady`): a still is one
+         * frame on a fresh page, and a cut that waited for its first
+         * `update` missed it.
+         */
+        this.sheets = new Map();
+        const loads = [];
+        for (const [anim, list] of [['Walk', cast.FLYERS.filter(f => f.trail)], ['Idle', cast.APPARITIONS]]) {
+            for (const { name } of list) {
+                const url = town.actors[name]?.sprite.anim(anim)?.url;
+                if (url && !this.sheets.has(url)) {
+                    this.sheets.set(url, null);
+                    loads.push(image(url).then(img => this.sheets.set(url, img), () => undefined));
+                }
+            }
+        }
+        /** Resolved once every sheet `cutOut` reads is decoded; `build` awaits it. */
+        this.sheetsReady = Promise.all(loads);
         this.bubbles = LINES.map(([who, at, dur, text]) => ({ who, at, dur, box: this.bubble(text) }));
         this.emotes = EMOTES.map(([who, at, dur, sym]) => ({ who, at, dur, box: this.emote(sym) }));
         for (let i = 0; i < SPINDA_NOTES; i++) this.emotes.push({ who: 'Spinda', at: (i + 0.3) * (PERIOD / SPINDA_NOTES), dur: 1.3, box: this.emote('♪') });
@@ -218,6 +239,39 @@ class Crowd {
         const h = parseFloat(s.style.height);
         s.style.transform = `translate(${Math.round(x * K - w / 2)}px, ${Math.round(y * K - h / 2)}px) scale(${sc.toFixed(3)})`;
         s.style.opacity = String(op);
+    }
+
+    /**
+     * Erase actor `name`'s drawn frame (animation `anim`) from the particle
+     * canvas, so its particles show round it and never over it. The frame is
+     * read back from what `Sprite.set` just laid out: the inner box's screen
+     * rect, and its background offset into the sheet (crisp sheets are the
+     * original ×`sprite.k`). The sheet's image is the engine's cached one,
+     * asked for at build (`sheets`).
+     */
+    cutOut(anim, name) {
+        const sprite = this.town.actors[name]?.sprite;
+        const opacity = Number(sprite?.box.style.opacity || 1);
+        const url = sprite?.anim(anim)?.url;
+        if (!sprite || !url || !(opacity > 0)) return;
+        const img = this.sheets.get(url);
+        const inner = sprite.inner.style;
+        const k = inner.backgroundImage.includes('blob:') ? sprite.k : 1;
+        const [bx, by] = inner.backgroundPosition.split(' ').map(v => -parseFloat(v) / k);
+        const sw = parseFloat(inner.width) / k;
+        const sh = parseFloat(inner.height) / k;
+        if (!img || !(sw > 0 && sh > 0) || Number.isNaN(bx) || Number.isNaN(by)) return;
+        const at = sprite.inner.getBoundingClientRect();
+        const canvas = this.fx.getBoundingClientRect();
+        if (!(canvas.width > 0 && at.width > 0)) return;
+        const scale = W / canvas.width;
+        const fx = this.fctx;
+        fx.save();
+        fx.globalCompositeOperation = 'destination-out';
+        fx.globalAlpha = Math.min(1, opacity);
+        fx.imageSmoothingEnabled = false;
+        fx.drawImage(img, bx, by, sw, sh, (at.left - canvas.left) * scale, (at.top - canvas.top) * scale, at.width * scale, at.height * scale);
+        fx.restore();
     }
 
     hide(name) {
@@ -365,6 +419,14 @@ class Crowd {
             burst((u - ap.dur + 0.9) / 0.9, 1);
             if (ap.kind === 'sparkle' && u > 0 && u < ap.dur) burst((u * 0.8) % 1, 0.5);
         }
+
+        // Particles go BEHIND the Pokémon they belong to (owner 2026-11-22:
+        // "its odd when they appear infront of the pokemon sprite"). The
+        // particle canvas stays over the town and its light map, so a trail
+        // or sparkle is still unlit and passes over roofs; each owner's own
+        // frame is cut out of it instead, at the sprite's opacity.
+        for (const f of FLYERS) if (f.trail) this.cutOut('Walk', f.name);
+        for (const ap of APPARITIONS) this.cutOut('Idle', ap.name);
 
         // bubbles: pop in, hold, fade
         for (const b of this.bubbles) {

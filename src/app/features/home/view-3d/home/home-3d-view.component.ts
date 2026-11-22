@@ -920,7 +920,9 @@ export class Home3dViewComponent {
     private updateWalkFrame(frame: Home3dRoomFrame | null): void {
         const room = this.room();
         const shell = this.shell();
-        this.shadeLook.apply(this.shade().nativeElement, this.walk() ? frame?.shade : null);
+        // The editor lays no fade; walking, no frame holds the one on screen (`applyFrame`).
+        if (this.walk()) this.shadeLook.applyFrame(this.shade().nativeElement, frame);
+        else this.shadeLook.apply(this.shade().nativeElement, null);
         this.leaderSpot = null;
         if (!this.walk() || !frame || !room || !shell) {
             this.walkSaid = null;
