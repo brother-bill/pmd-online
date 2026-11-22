@@ -7607,11 +7607,6 @@
                 "arrangePick": "Pick a slot",
                 "hintPicker": "Arrows to choose · Enter to set · Esc to go back",
                 "hintPickerPad": "D-pad to choose · Ⓐ to set · Ⓑ to go back"
-            },
-            "kind": {
-                "anim": "Your Pokémon acts it out.",
-                "portrait": "Your portrait pops up as a reaction.",
-                "emoji": "A little symbol pops over your head."
             }
         },
         "rhythm": {

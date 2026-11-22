@@ -5359,11 +5359,6 @@
                 "arrangePick": "わくを えらぶ",
                 "hintPicker": "やじるしで えらぶ・Enterで きめる・Escで もどる",
                 "hintPickerPad": "十字キーで選択 · Ⓐで設定 · Ⓑで戻る"
-            },
-            "kind": {
-                "anim": "あいぼうが うごきで あらわす。",
-                "portrait": "かおイラストが リアクションで でる。",
-                "emoji": "あたまのうえに マークが でる。"
             }
         },
         "rhythm": {
