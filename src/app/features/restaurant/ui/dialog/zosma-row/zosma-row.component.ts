@@ -208,7 +208,7 @@ interface WorldCount {
             }
 
             .number {
-                color: var(--pmd-info, #80d8ff);
+                color: var(--pmd-info);
             }
 
             .count.empty .number {
@@ -217,7 +217,7 @@ interface WorldCount {
 
             .count.full .number,
             .count.full .cap {
-                color: var(--pmd-warn, #ffcc80);
+                color: var(--pmd-warn);
             }
 
             .actions,
