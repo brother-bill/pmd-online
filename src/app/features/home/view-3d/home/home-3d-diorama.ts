@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { patchProgram } from '../../../../shared/lib/three/card-lighting';
+import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { home3dDoorway, type Home3dShell } from './home-3d-layout';
 
 /**
@@ -28,6 +29,9 @@ import { home3dDoorway, type Home3dShell } from './home-3d-layout';
  *    that glows by night, and a soft spill of light in over the door cell.
  *    Nothing of it stands inside the floor: the walker and the furniture
  *    keep every cell they had.
+ *  - The BACK ROOM's door (owner playtest 2026-11-21), when the room has
+ *    one (`backRoomDoor`): a closed panelled door in the back wall, framed
+ *    in the beam's wood like the doorway's jambs, with a sill in front.
  *
  * The corner shade where the floor meets the walls is the surfaces' own
  * occlusion now (`home-3d-surfaces.ts`), no longer a strip laid over them.
@@ -234,13 +238,50 @@ function place(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.M
 }
 
 /**
+ * The back room's door on the back wall (`HOME_3D.diorama.backDoor`), into
+ * the wood batch: no draw call of its own. The leaf stands proud of the
+ * baseboard, so the trim run passes behind it.
+ */
+function addBackDoor(wood: Batch, shell: Home3dShell, cellX: number, back: number, trim: BatchFinish): void {
+    const config = HOME_3D.diorama;
+    const door = config.backDoor;
+    const { x } = gridToWorld(shell.grid, cellX + 0.5, 0);
+    const frameH = door.h + door.lintel;
+    for (const side of [-1, 1]) {
+        wood.add(new THREE.BoxGeometry(door.jamb, frameH, door.depth),
+            place(x + side * (door.w / 2 + door.jamb / 2), frameH / 2, back + door.depth / 2), config.beamColour, trim);
+    }
+    wood.add(new THREE.BoxGeometry(door.w + door.jamb * 2, door.lintel, door.depth),
+        place(x, door.h + door.lintel / 2, back + door.depth / 2), config.beamColour, trim);
+    wood.add(new THREE.BoxGeometry(door.w, door.h, door.leafDepth), place(x, door.h / 2, back + door.leafDepth / 2), door.leafColour);
+    const inset = door.panelInset;
+    const panelW = door.w - inset * 2;
+    const panelH = (door.h - inset * 3) / 2;
+    const panelZ = back + door.leafDepth + 0.004;
+    for (const y of [inset + panelH / 2, inset * 2 + panelH * 1.5]) {
+        wood.add(new THREE.BoxGeometry(panelW, panelH, 0.008), place(x, y, panelZ), door.panelColour);
+    }
+    const knob = door.knob;
+    wood.add(new THREE.BoxGeometry(knob.size, knob.size, knob.size),
+        place(x + door.w / 2 - inset - knob.size / 2, door.h * 0.48, back + door.leafDepth + knob.size / 2), knob.colour);
+    wood.add(new THREE.BoxGeometry(door.w + door.jamb * 2, door.sill.h, door.sill.d),
+        place(x, door.sill.h / 2, back + door.sill.d / 2), door.sill.colour, trim);
+}
+
+/**
  * Build the dressing for a room's shell. `wallX` is the left wall's inner
  * face, `wallTop` the standing walls' height; both are the room's, drawn by
  * `Home3dRoom.buildWalls`. Six draw calls: the wood (the doorway's too),
  * the glass, the shaft and its patch on the floor, the lantern's glass and
  * the door's spill.
  */
-export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: number): Home3dDiorama {
+export function buildHome3dDiorama(
+    shell: Home3dShell,
+    wallX: number,
+    wallTop: number,
+    /** The back wall cell the back room's door stands on, or absent for none. */
+    backDoor?: { readonly x: number } | null,
+): Home3dDiorama {
     const config = HOME_3D.diorama;
     const group = new THREE.Group();
     group.name = 'home-3d-diorama';
@@ -364,6 +405,7 @@ export function buildHome3dDiorama(shell: Home3dShell, wallX: number, wallTop: n
             windowLight: frameShare(cross),
         });
     }
+    if (backDoor) addBackDoor(wood, shell, backDoor.x, back, trim);
     const windowLight = new THREE.Color();
     const woodMesh = new THREE.Mesh(wood.build(), windowLitWood(windowLight));
     woodMesh.name = 'home-3d-diorama-wood';

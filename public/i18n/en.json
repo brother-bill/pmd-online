@@ -3417,12 +3417,9 @@
                 "vault": "Your vault is empty. Nothing here to trade.",
                 "parcels": "No parcels waiting.",
                 "listable": "Nothing in your Vault can be listed yet: only goods held at the Post trade here, not your bag. To get some, buy from Kecleon Imports or the Market, accept a parcel, or earn Post credit from board missions, rescues and raids.",
-                "filtered": "Nothing listed matches that right now. Show Everything, or clear the search."
-            },
-            "page": {
-                "prev": "Previous",
-                "next": "Next",
-                "current": "Page {{page}}"
+                "filtered": "Nothing listed matches that right now. Show Everything, or clear the search.",
+                "toImports": "Go to Kecleon Imports",
+                "toStall": "Go to Your stall"
             },
             "buy": {
                 "action": "Buy for {{price}} Poké: {{good}}",
@@ -4577,11 +4574,14 @@
                 "surface": "Tabletop"
             },
             "room": {
-                "travel": "Rooms and outside",
                 "main": "Main Room",
                 "ext": "Back Room",
                 "yard": "Yard",
-                "tent": "Tent"
+                "tent": "Tent",
+                "go": {
+                    "main": "To the Main Room",
+                    "ext": "To the Back Room"
+                }
             },
             "furniture": {
                 "chest": "Chest",
@@ -4997,6 +4997,7 @@
                 "none-left": "You have no {{item}} left to place.",
                 "reconcile-refused": "Some saved furniture could not be identified safely. It has been kept in your home; nothing was returned to storage.",
                 "reconciled": "{{count}} pieces no longer fit and went back to storage.",
+                "reconciled-doorway": "Your back room has its own door now. {{count}} pieces were in its way and went back to storage.",
                 "no-storage-room": "There is nowhere to put {{item}}: your storeroom and your bag are both full. Make room, then put it away again.",
                 "stuck-in-storage": "{{item}} is waiting in the locked over-cap delivery bin, and your bag is full, so it cannot come out. Make room in your bag or your storeroom, then try again.",
                 "nothing-to-undo": "Nothing left to undo.",
@@ -5080,7 +5081,7 @@
             "deed": {
                 "benefit1": "Cabin: {{w}} by {{h}} cells, including the back wall.",
                 "benefit2": "Expand the main room to {{w}} by {{h}} cells. Keep your furnishings.",
-                "benefit3": "Add a separate {{w}} by {{h}} back room. Choose a room at the doorway.",
+                "benefit3": "Add a separate {{w}} by {{h}} back room, through a door in the main room's back wall.",
                 "benefit4": "Expand the yard to {{w}} by {{h}} cells around your door.",
                 "save-failed": "The deed could not be saved. Please try again.",
                 "title": "West-road deeds",
@@ -5493,6 +5494,44 @@
                     "bag-full": "Your seed bags are full. Plant one first.",
                     "no-seed-bag": "There is no seed bag to plant.",
                     "no-visitor": "Nobody is here to water it."
+                },
+                "guide": {
+                    "title": "Growing flowers",
+                    "intro": "You have a watering can! Here is how a flower bed grows.",
+                    "rule": {
+                        "plant": "Plant a seed and it starts as a little dirt mound.",
+                        "grow": "It blooms in about {{hours}} hours of real time, even while you are away.",
+                        "water": "Water it once a game day and it blooms {{hours}} hours sooner.",
+                        "watered": "Dark soil and a sparkle mean it has had its drink today.",
+                        "wilt": "A bloom left dry for {{days}} days wilts. Water it to bring it back."
+                    },
+                    "timelapse": {
+                        "label": "Time-lapse of a flower bed growing from a dirt mound to a watered bloom",
+                        "pause": "Pause"
+                    },
+                    "frame": {
+                        "seed": {
+                            "caption": "Dirt mound, hour {{hours}}",
+                            "description": "A little mound of dirt where the seed went in, {{hours}} hours after planting."
+                        },
+                        "sprout": {
+                            "caption": "Sprout, hour {{hours}}",
+                            "description": "A green sprout has come up out of the mound, {{hours}} hours after planting."
+                        },
+                        "bud": {
+                            "caption": "Bud, hour {{hours}}",
+                            "description": "The stem carries a closed bud, {{hours}} hours after planting."
+                        },
+                        "bloom": {
+                            "caption": "In bloom, hour {{hours}}",
+                            "description": "The flower is open and in full color, {{hours}} hours after planting."
+                        },
+                        "watered": {
+                            "caption": "Watered: {{hours}} hours sooner",
+                            "description": "The same flower watered: the soil under it is dark and a sparkle shows it drank today. Each day's watering takes {{hours}} hours off its growing."
+                        }
+                    },
+                    "more": "Read more in the Wiki"
                 }
             },
             "terrain": {
@@ -15054,7 +15093,11 @@
     "list_nav": {
         "page": "Page {{page}} / {{pages}}",
         "page_announce": "Page {{page}} of {{pages}}",
+        "page_open": "Page {{page}}",
+        "page_announce_open": "Page {{page}}, more pages after it",
         "description": "Page {{page}} of {{pages}}, {{total}} entries",
+        "description_open": "Page {{page}}, more pages after it",
+        "description_open_hint": "Page {{page}}, more pages after it. {{hint}}",
         "prev_page": "Previous page",
         "next_page": "Next page",
         "hint": "Press {{prev}} for the previous page and {{next}} for the next page.",

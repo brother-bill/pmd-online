@@ -354,6 +354,55 @@ export function roomDoor(room: Pick<RoomLayout, 'w' | 'h'>): Cell {
     return { x: Math.floor((room.w - 1) / 2), y: room.h - 1 };
 }
 
+/** The house's first room, and the room the back room deed adds (`growHomeRooms`). */
+export const MAIN_ROOM_ID = 'main';
+export const BACK_ROOM_ID = 'ext';
+
+/**
+ * The door between the main room and the back room (owner playtest
+ * 2026-11-21: "there should be a door to the backroom … on the edge of the
+ * home somewhere in the interior that you can walk to").
+ *
+ * In the main room it is a door in the BACK wall: `wall` is the wall cell
+ * it is drawn on, three cells in from the right corner, clear of the left
+ * wall's window and of the front door's column, and `threshold` the floor
+ * cell in front of it, where walking up goes through. Both are derived,
+ * never stored, for `roomDoor`'s reason.
+ *
+ * The back room's way back is its own `roomDoor`, on its front edge: you
+ * walk north through the main room's back wall and come in at the back
+ * room's south side, so walking south out of it is the way you came.
+ */
+export interface BackRoomDoor {
+    wall: Cell;
+    threshold: Cell;
+}
+
+/** The back-room door's cells in a main room of this size (`BackRoomDoor`). */
+export function backRoomDoorCells(room: Pick<RoomLayout, 'w' | 'h'>): BackRoomDoor {
+    const x = Math.max(0, Math.min(room.w - 1, room.w - 3));
+    return { wall: { x, y: 0 }, threshold: { x, y: 1 } };
+}
+
+/**
+ * The back-room door in `room`, or null when it has none: only the main
+ * room has one, and only once the house has a back room. That is a fact
+ * about the TIER (the back room is the third deed's, `roomsForTier`), so
+ * the placement rules, which know the tier and not the other rooms, and
+ * the scene, which knows the rooms, read the same answer.
+ */
+export function backRoomDoor(room: Pick<RoomLayout, 'id' | 'w' | 'h'>, tier: number): BackRoomDoor | null {
+    if (room.id !== MAIN_ROOM_ID || roomsForTier(tier).length < 2) return null;
+    return backRoomDoorCells(room);
+}
+
+/** The cells no piece may cover in `room` at `tier`: the back-room door's wall cell and threshold. */
+export function reservedDoorCells(room: Pick<RoomLayout, 'id' | 'w' | 'h'>, tier: number): Set<string> {
+    const door = backRoomDoor(room, tier);
+    if (!door) return new Set();
+    return new Set([cellKey(door.wall.x, door.wall.y), cellKey(door.threshold.x, door.threshold.y)]);
+}
+
 /**
  * The top row of an interior IS the back wall (doc 22 §5.1): wall pieces
  * hang there, nothing else stands there, and nobody walks there. Treating
@@ -514,7 +563,7 @@ export interface PlacementContext {
  *  5. rotation is one the piece actually has
  *  6. the tier's slot cap
  *  7. **the door path stays open** — no sealing yourself out, no sealing a
- *     resident in
+ *     resident in; and nothing covers the back room's door (`backRoomDoor`)
  */
 export function validatePlacement(
     ctx: PlacementContext,
@@ -557,6 +606,14 @@ export function validatePlacement(
         for (const cell of cells) {
             if (ctx.blockedGround.has(cellKey(cell.x, cell.y))) return no('not-your-ground');
         }
+    }
+
+    // The back room's door (`backRoomDoor`): its wall cell and the floor in
+    // front of it are the door's, whatever the layer — a painting over it or
+    // a rug on its step would be a piece in a doorway.
+    if (!exterior) {
+        const reserved = reservedDoorCells(room, ctx.tier);
+        if (reserved.size > 0 && cells.some(cell => reserved.has(cellKey(cell.x, cell.y)))) return no('blocks-door');
     }
 
     // (2) the wall row belongs to wall pieces, and only to them

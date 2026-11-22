@@ -7,6 +7,9 @@ import {
     roomWalkBounds,
     safeRoomCell,
     atRoomDoor,
+    houseHasBackRoom,
+    innerDoorOf,
+    onInnerDoor,
     roomDescriptor,
 } from './room-map';
 import { CELL_PX, WALL_FACE_PX, cellToWorld, worldToCell } from '../../../shared/lib/home-draw/furniture-draw';
@@ -130,5 +133,49 @@ describe('saved bases become walkable rooms', () => {
         expect(camera).toEqual({ width: map.width * CELL_PX, height: map.height * CELL_PX });
         expect(cellToWorld(ROOM_ORIGIN, 0, 1).y - WALL_FACE_PX).toBe(0);
         expect(camera.height).toBe(doorWorld.y + CELL_PX);
+    });
+});
+
+describe('the door between the main room and the back room (owner playtest 2026-11-21)', () => {
+    const main: RoomLayout = { id: 'main', w: 12, h: 8, placed: [] };
+    const back: RoomLayout = { id: 'ext', w: 8, h: 6, placed: [] };
+    const yard: RoomLayout = { id: 'yard', w: 9, h: 9, placed: [] };
+
+    it('the main room walks up through its back wall into the back room, at the back room\'s own door', () => {
+        const door = innerDoorOf(main, [main, back, yard]);
+        expect(door).toEqual({
+            at: { x: 9, y: 1 }, intent: 'up', wall: { x: 9, y: 0 },
+            to: 'ext', arrive: roomDoor(back), face: 'up',
+        });
+    });
+
+    it('the back room walks down out of its own door onto the main room\'s step, facing back in', () => {
+        const door = innerDoorOf(back, [main, back, yard]);
+        expect(door).toEqual({ at: roomDoor(back), intent: 'down', to: 'main', arrive: { x: 9, y: 1 }, face: 'down' });
+        expect(door?.wall).toBeUndefined();
+    });
+
+    it('there is none without both rooms, and none in the yard or the tent', () => {
+        expect(houseHasBackRoom([main, yard])).toBe(false);
+        expect(innerDoorOf(main, [main, yard])).toBeNull();
+        expect(houseHasBackRoom([main, back, yard])).toBe(true);
+        expect(innerDoorOf(yard, [main, back, yard])).toBeNull();
+        expect(innerDoorOf(tentRoom(), [main, back])).toBeNull();
+    });
+
+    it('a tap goes through it on its step or on the wall it is drawn on, and nowhere else', () => {
+        const door = innerDoorOf(main, [main, back])!;
+        expect(onInnerDoor(door, { x: 9, y: 1 })).toBe(true);
+        expect(onInnerDoor(door, { x: 9, y: 0 })).toBe(true);
+        // A Free pick inside the cell is the cell.
+        expect(onInnerDoor(door, { x: 9.5, y: 0.25 })).toBe(true);
+        expect(onInnerDoor(door, { x: 8, y: 1 })).toBe(false);
+        expect(onInnerDoor(door, roomDoor(main))).toBe(false);
+    });
+
+    it('its step is a floor cell a walker can reach from the front door', () => {
+        const door = innerDoorOf(main, [main, back])!;
+        expect(roomBlocked(main).has(`${door.at.x},${door.at.y}`)).toBe(false);
+        expect(safeRoomCell(main, door.at)).toEqual(door.at);
     });
 });

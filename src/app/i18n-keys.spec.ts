@@ -27,6 +27,7 @@ import type { FriendPlotsOutcomeCode } from './features/home/services/friend-plo
 import type { DeedRefusal } from './features/home/services/home-deeds.service';
 import type { GardenToolRefusal } from './features/home/services/garden.service';
 import { GARDEN_REFUSALS } from './features/home/lib/garden-verbs';
+import { PLANTING_TIMELAPSE_FRAME_IDS } from './features/home/lib/planting-timelapse';
 import {
     RESIDENT_LINES,
     RESIDENT_MOODS,
@@ -496,6 +497,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     ),
     // Room ids are positional (`index === 0 ? 'main' : 'ext'`) plus the yard.
     'story.home.room.*': one(['main', 'ext', EXTERIOR_ID]),
+    // An inner door's prompt names the room it leads to (`innerDoorOf`): the main room or the back room.
+    'story.home.room.go.*': one(['main', 'ext']),
     // house-registry's starter tents, one per starter line.
     'story.home.house.tent_*.name': one(STARTER_HOME_THEMES),
     // ...and its hero houses (#2474), one per starter line too.
@@ -506,6 +509,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.home.terrain.*.name': one(FRIEND_AREA_SLUGS),
     'story.home.garden.species.*': one(FLOWER_SPECIES),
     'story.home.garden.colour.*': one(FLOWER_COLOURS),
+    // The planting guide's time-lapse (`PlantingTimelapseComponent`): one caption and one description a frame.
+    'story.home.garden.guide.frame.*.caption': one(PLANTING_TIMELAPSE_FRAME_IDS),
+    'story.home.garden.guide.frame.*.description': one(PLANTING_TIMELAPSE_FRAME_IDS),
     'story.home.visit.visibility.*': one(HOME_VISIBILITIES),
     'story.home.visit.visibility.set.*': one(HOME_VISIBILITIES),
     'story.home.residents.refused.*': one(

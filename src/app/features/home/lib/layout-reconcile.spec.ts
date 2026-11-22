@@ -160,6 +160,22 @@ describe('reconcileRooms', () => {
         expect(result.evicted).toEqual([blocker]);
     });
 
+    it('returns what stood on the back room\'s new door to storage, and says which those were (owner playtest 2026-11-21)', () => {
+        // A tier-3 main room saved before the door: a picture on its wall
+        // cell, a chair on its step, a rug beside it that may stay.
+        const picture = item('picture', 9, 0, { furnitureId: 'wall', layer: 'wall' });
+        const chair = item('chair', 9, 1);
+        const rug = item('rug', 8, 1, { furnitureId: 'rug', layer: 'rug' });
+        const main = room([picture, chair, rug], { w: 12, h: 8 });
+        const back = room([], { id: 'ext', w: 8, h: 6 });
+        const result = reconcileRooms([main, back], 3);
+        expect(result.rooms[0].placed).toEqual([rug]);
+        expect(result.evicted).toEqual([picture, chair]);
+        expect([...result.doorway].sort()).toEqual(['chair', 'picture']);
+        // Before the deed the same layout is untouched.
+        expect(reconcileRooms([main], 2).evicted).toEqual([]);
+    });
+
     it('evicts the piece that closes a barrier and cuts off reachable floor', () => {
         const first = item('left', 0, 2);
         const second = item('middle', 1, 2);
@@ -176,7 +192,7 @@ describe('reconcileRooms', () => {
         const wall = item('wall', 3, 0, { furnitureId: 'wall', layer: 'wall' });
         const yard = item('yard-door', 3, 5);
         const rooms = [room([host, surface, rug, wall]), room([yard], { id: EXTERIOR_ID })];
-        expect(reconcileRooms(rooms, 1)).toEqual({ rooms, evicted: [] });
+        expect(reconcileRooms(rooms, 1)).toEqual({ rooms, evicted: [], doorway: new Set() });
         expect(reconcileRooms(rooms, 1).rooms).toBe(rooms);
     });
 

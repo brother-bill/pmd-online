@@ -51,6 +51,13 @@ export interface PmdCursorRailHost {
     readonly pageCount: Signal<number>;
     readonly atStart: Signal<boolean>;
     readonly atEnd: Signal<boolean>;
+    /**
+     * There are pages after `pageCount` that nobody has counted yet: a keyset
+     * list (the Trade Post Market) knows only whether there is a NEXT page,
+     * never how many. The rail then says "Page 3", never "Page 3 / 4", and
+     * `pageCount` is only a lower bound. Absent means the count is exact.
+     */
+    readonly openEnded?: Signal<boolean>;
     /** Written by the rail with the id of the description it renders. */
     readonly describedBy: WritableSignal<string>;
     pageBy(delta: 1 | -1): void;

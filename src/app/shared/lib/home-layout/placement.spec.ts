@@ -1,7 +1,11 @@
 import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import {
+    BACK_ROOM_ID,
     EXTERIOR_ID,
+    MAIN_ROOM_ID,
+    backRoomDoor,
+    backRoomDoorCells,
     blockedCells,
     boxCells,
     boxesOverlap,
@@ -17,6 +21,7 @@ import {
     quarterTurnAnchor,
     reachableFrom,
     refusalKey,
+    reservedDoorCells,
     roomBlocked,
     roomDoor,
     roomsForTier,
@@ -443,6 +448,50 @@ describe('rule 7 — the door path stays open', () => {
         expect(doorPathSurvives(r, place('crate', 1, 1))).toBe(false);
         // Against the west wall, the corridor stays open
         expect(doorPathSurvives(r, place('crate', 0, 1))).toBe(true);
+    });
+});
+
+describe('the back room\'s door (owner playtest 2026-11-21)', () => {
+    /** The tier-3 house's main room, where the back room's door stands. */
+    const main = (placed: PlacedItem[] = []): RoomLayout => ({ id: MAIN_ROOM_ID, w: 12, h: 8, placed });
+
+    it('stands in the main room\'s back wall, three cells in from the right, once the house has a back room', () => {
+        expect(roomsForTier(3)).toHaveLength(2);
+        expect(backRoomDoor(main(), 3)).toEqual({ wall: { x: 9, y: 0 }, threshold: { x: 9, y: 1 } });
+        expect(backRoomDoor(main(), 4)).toEqual(backRoomDoorCells(main()));
+        expect(isWallCell(main(), backRoomDoorCells(main()).wall)).toBe(true);
+        // Never the front door's column, so the two doors never share a line of cells.
+        expect(backRoomDoorCells(main()).wall.x).not.toBe(roomDoor(main()).x);
+    });
+
+    it('is not there before the back room is bought, nor in any other room', () => {
+        expect(backRoomDoor(main(), 2)).toBeNull();
+        expect(backRoomDoor({ id: BACK_ROOM_ID, w: 8, h: 6 }, 3)).toBeNull();
+        expect(backRoomDoor({ id: EXTERIOR_ID, w: 9, h: 9 }, 4)).toBeNull();
+        expect(reservedDoorCells(main(), 2).size).toBe(0);
+        expect([...reservedDoorCells(main(), 3)].sort()).toEqual(['9,0', '9,1']);
+    });
+
+    it('refuses a wall piece over the door, and anything at all on its step, a rug included', () => {
+        expectRefused(check(main(), place('clock', 9, 0), 3), 'blocks-door');
+        expectRefused(check(main(), place('crate', 9, 1), 3), 'blocks-door');
+        expectRefused(check(main(), place('rug_round', 9, 1), 3), 'blocks-door');
+        // A wide picture hung across it is refused too: any cell of the footprint counts.
+        expectRefused(check(main(), place('painting_large', 8, 0), 3), 'blocks-door');
+    });
+
+    it('leaves the cells beside it free, and the same cells free before the deed', () => {
+        expect(check(main(), place('clock', 8, 0), 3).ok).toBe(true);
+        expect(check(main(), place('crate', 10, 1), 3).ok).toBe(true);
+        expect(check(main(), place('clock', 9, 0), 2).ok).toBe(true);
+        expect(check(main(), place('crate', 9, 1), 2).ok).toBe(true);
+    });
+
+    it('keeps the way to the door open: nothing may wall off its step', () => {
+        // Crates either side of the step and one below leave it reachable; a
+        // crate that closes the last way in is the door path rule's to refuse.
+        const r = main([place('crate', 8, 1), place('crate', 10, 1)]);
+        expectRefused(check(r, place('crate', 9, 2), 3), 'blocks-door');
     });
 });
 

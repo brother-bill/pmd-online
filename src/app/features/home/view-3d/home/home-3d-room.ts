@@ -52,6 +52,8 @@ export interface Home3dRoomArt {
     readonly wall: Home3dSurfaceArt;
     /** The style's trim: the side walls and the wall's top. */
     readonly trim: number;
+    /** The back wall cell the back room's door stands on (`backRoomDoor`), or absent for a room without one. */
+    readonly backDoor?: { readonly x: number; readonly y: number } | null;
     readonly furniture: (piece: Home3dPiece) => Home3dImageArt | null;
     /**
      * What the YARD stands on (owner playtest 2026-10-07). Read only when the
@@ -1442,7 +1444,7 @@ export class Home3dRoom {
         wall.position.set(floor.x + floor.w / 2 + side / 2, height / 2, floor.z - thickness / 2);
         this.group.add(wall);
 
-        this.diorama = buildHome3dDiorama(this.shell, wallX, faceHeight);
+        this.diorama = buildHome3dDiorama(this.shell, wallX, faceHeight, this.art.backDoor);
         this.group.add(this.diorama.group);
     }
 
