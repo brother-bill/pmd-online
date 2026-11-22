@@ -1040,9 +1040,8 @@ export class Camp3dViewComponent implements OnInit {
         // No frame (the plot's source gone on the way out): the camera's
         // cover as the plot was left, which is where a fade-out ends (its
         // last step lands as the source goes, `partingFrame`), else the
-        // fade held where it stands (`applyFrame`). The docked editor's
-        // source has no walker and so no frame: it never reads a parting.
-        this.shadeLook.applyFrame(this.shade().nativeElement, frame ?? (this.editSource ? null : this.walk.partingFrame()));
+        // fade held where it stands (`applyFrame`).
+        this.shadeLook.applyFrame(this.shade().nativeElement, frame ?? this.walk.partingFrame());
         if (!frame) {
             this.walkSaid = null;
             this.walkPosition.set('');

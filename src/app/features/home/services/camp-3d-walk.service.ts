@@ -68,7 +68,7 @@ export class Camp3dWalkService extends FullViewHost {
     private readonly pilot = inject(CAMP_3D_PILOT_TERRAINS);
     private readonly ui = inject(UiSettingsService);
     private readonly source = signal<PlotSceneSource | null>(null);
-    /** The camera's cover as the plot was left (`leavePlot`), until a source attaches again: see `partingFrame`. */
+    /** The camera's cover as the plot was left (`leavePlot`), until the view is gone or a source attaches: see `partingFrame`. */
     private parting: { readonly shade: WalkShadeFrame } | null = null;
     /** The device's answer, asked once per attach (the check makes a trial WebGL context). */
     private readonly capable = signal(false);
@@ -206,7 +206,13 @@ export class Camp3dWalkService extends FullViewHost {
         this.source.set(null);
         this.resumeAt = null;
         this.interrupted.set(false);
-        return this.close();
+        // Once the leaving view is gone nobody draws under that cover: the
+        // next view (the docked editor's yard, whose source draws no frame)
+        // must not mount under it.
+        const left = this.parting;
+        return this.close().then(() => {
+            if (this.parting === left) this.parting = null;
+        });
     }
 
     /**
@@ -354,7 +360,8 @@ export class Camp3dWalkService extends FullViewHost {
     /**
      * What the view lays over its canvas once `plotFrame()` is null: the
      * camera's fade or flash as the plot was left, or null when it covered
-     * nothing then (the view then holds its last shade, `applyFrame`).
+     * nothing then (the view then holds its last shade, `applyFrame`), and
+     * null again once the view that was left has unmounted.
      *
      * The road home in 3D, frame by frame: the camp view mirrors the fade
      * up to 0.97; in the next Phaser step the fade reaches 1 and emits

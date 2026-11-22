@@ -413,15 +413,6 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             expect(canvas.getAttribute('aria-label')).toBe(empty);
         });
 
-        it("never lays the walk's parting cover over the docked editor, whose source draws no frame", async () => {
-            const r = await editing();
-            // A camp left by the road earlier this session still holds its black.
-            r.parting.set({ shade: { alpha: 1, color: 'rgb(0, 0, 0)' } });
-            r.draw();
-            r.draw();
-            expect(r.el.querySelector<HTMLElement>('.screen-shade')!.style.opacity).not.toBe('1');
-        });
-
         it("a deed's lot is named by its sign, as the room editor view names it", async () => {
             const source = editorYardSource();
             rig = await renderCamp3dView({ translation: enTranslation(), editorSource: source });
