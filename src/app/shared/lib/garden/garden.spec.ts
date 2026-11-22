@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import { gameDayStart, hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { FLOWER_SPECIES_DEFS, flowerColour } from '../../config/flower-genetics';
 import {
@@ -25,10 +25,12 @@ import {
     recordBlooms,
     rollGarden,
     sanitizeFlowerState,
+    settleGrowth,
     speciesComplete,
     unlockedWildRows,
 } from './garden';
 import type { FlowerState } from './garden';
+import { HOUR_MS, growMsFor } from './garden-growth';
 import type { GardenEvent } from '../../types/records/garden';
 import type { PmdGardenRecord } from '../../types/records/garden';
 import { slotCap } from '../home-layout/placement';
@@ -246,6 +248,21 @@ describe('the placement-state clamp (doc 31 §2.1: "never trusted from a peer")'
         }
     });
 
+    it('keeps plantedAt and boostMs as the contract bounds them, and a future plantedAt near now (#4607)', () => {
+        const now = Date.UTC(2026, 10, 22, 12);
+        expect(sanitizeFlowerState({ genes: '111', stage: 'seed', plantedAt: now, boostMs: 6 * HOUR_MS }, 'flowers_town_3'))
+            .toEqual({ genes: '111', stage: 'seed', plantedAt: now, boostMs: 6 * HOUR_MS });
+        for (const bad of [-1, 'soon', Number.NaN, 9e15, null]) {
+            expect(sanitizeFlowerState({ genes: '111', stage: 'seed', plantedAt: bad }, 'flowers_town_3')?.plantedAt, String(bad)).toBeUndefined();
+        }
+        // A boost alone never carries growth past bloom: at most the whole growing time.
+        expect(sanitizeFlowerState({ genes: '111', stage: 'seed', boostMs: 1e12 }, 'flowers_town_3')?.boostMs).toBe(24 * HOUR_MS);
+        expect(sanitizeFlowerState({ genes: '111', stage: 'seed', boostMs: -5 }, 'flowers_town_3')?.boostMs).toBeUndefined();
+        // With `now` (a peer's layout), "next year" is pulled back to a few minutes ahead.
+        const ahead = sanitizeFlowerState({ genes: '111', stage: 'seed', plantedAt: now + 365 * 24 * HOUR_MS }, 'flowers_town_3', now);
+        expect(ahead?.plantedAt).toBe(now + BALANCE.gardenGrowth.plantedAtSlackMs);
+    });
+
     it('plants a bought bed in bloom, and only a flower', () => {
         const state = initialFlowerState('flowers_town_2', '2026-09-15');
         expect(state).toEqual({
@@ -281,35 +298,23 @@ describe('stages, thirst and the day roll (doc 31 §2.1)', () => {
         expect(advanceStage('wilted')).toBe('bloom');
     });
 
-    it('grows a watered seed to a bloom in three nights, and not in four dry ones', () => {
+    it('grows a timed seed to bloom by the boundary its hours reach, watered or not (#4607)', () => {
         const plotSeed = dry('2026-09-15', 6);
-        let room = yard([
-            flower('a', 1, 1, { genes: '111', stage: 'seed', birthDay: '2026-09-15' }),
-        ]);
-        let day = '2026-09-15';
-        for (const expected of ['sprout', 'bud', 'bloom'] as const) {
-            // Water it, then roll the night.
-            room = {
-                ...room,
-                placed: room.placed.map(item => ({
-                    ...item,
-                    state: { ...item.state!, wateredDay: day },
-                })),
-            };
-            const next = dayKeyAdd(day, 1);
-            const result = rollGarden({ room, tier: 4, plotSeed, from: day, to: next });
-            room = result.room;
-            day = next;
-            expect(asFlower(room.placed[0])!.state.stage, expected).toBe(expected);
-        }
+        // Planted the instant 2026-09-15 began: the next boundary is 24 hours on.
+        const plantedAt = gameDayStart('2026-09-15')!.getTime();
+        const room = yard([flower('a', 1, 1, { genes: '111', stage: 'seed', birthDay: '2026-09-15', plantedAt })]);
+        const result = rollGarden({ room, tier: 4, plotSeed, from: '2026-09-15', to: '2026-09-16' });
+        expect(asFlower(result.room.placed[0])!.state.stage).toBe('bloom');
+        expect(result.events.map(event => event.kind)).toEqual(['bloomed']);
 
-        // Unwatered, the ladder stops dead: a seed left alone is still a seed.
+        // With no `plantedAt` the roll grows nothing: only a trusted settle
+        // anchors it, so a bed planted on a device clock never grows.
         const idle = rollGarden({
-            room: yard([flower('b', 1, 1, { stage: 'seed', birthDay: day })]),
+            room: yard([flower('b', 1, 1, { stage: 'seed', birthDay: '2026-09-15' })]),
             tier: 4,
             plotSeed,
-            from: day,
-            to: dayKeyAdd(day, 1),
+            from: '2026-09-15',
+            to: '2026-09-18',
         });
         expect(asFlower(idle.room.placed[0])!.state.stage).toBe('seed');
     });
@@ -404,17 +409,22 @@ describe('stages, thirst and the day roll (doc 31 §2.1)', () => {
         }
         expect(plotSeed, 'no rainy seed found').toBeGreaterThan(0);
 
+        // Planted an hour before the boundary, never watered by hand: the sky
+        // is the only thing that can have boosted it.
+        const boundary = gameDayStart(dayKeyAdd(from, 1))!.getTime();
         const result = rollGarden({
-            // Never watered by hand, and born three days ago — the sky is the
-            // only thing that can have moved it.
-            room: yard([flower('a', 1, 1, { stage: 'sprout', birthDay: from })]),
+            room: yard([flower('a', 1, 1, { stage: 'seed', birthDay: from, plantedAt: boundary - HOUR_MS })]),
             tier: 4,
             plotSeed,
             from,
             to: dayKeyAdd(from, 1),
         });
         expect(result.rainDays).toEqual([from]);
-        expect(asFlower(result.room.placed[0])!.state.stage).toBe('bud');
+        // 1 h grown + the watered boost's 6 h: still short of the sprout's 8 h.
+        expect(asFlower(result.room.placed[0])!.state).toMatchObject({
+            stage: 'seed',
+            boostMs: BALANCE.gardenGrowth.wateredBoostHours * HOUR_MS,
+        });
         // Rain stamps the watering too, or the flower would read as three
         // days dry the morning after a storm.
         expect(asFlower(result.room.placed[0])!.state.wateredDay).toBe(from);
@@ -789,7 +799,8 @@ describe('daily flower spread', () => {
             expect(result.room.placed.length).toBeLessThanOrEqual(2);
             for (const child of result.room.placed.slice(1)) {
                 children++;
-                expect(child.state).toEqual({ genes: '012', stage: 'seed', birthDay: to });
+                // #4607: planted the instant its birth day began.
+                expect(child.state).toEqual({ genes: '012', stage: 'seed', birthDay: to, plantedAt: gameDayStart(to)!.getTime() });
                 expect(child.furnitureId).toBe(parent.furnitureId);
                 expect(flowersTouch(child, parent)).toBe(true);
             }
@@ -922,16 +933,16 @@ describe('crop beds (doc 58 §4.2, item 4)', () => {
         }
     });
 
-    it('is ripe after three watered days', () => {
-        const plotSeed = sky(false, 4);
-        let room = yard([crop('c', 1, 1)]);
-        let day = START;
-        for (const expected of ['sprout', 'bud', 'bloom'] as const) {
-            const next = dayKeyAdd(day, 1);
-            room = rollGarden({ room: water(room, day), tier: 4, plotSeed, from: day, to: next }).room;
-            day = next;
-            expect(asCrop(room.placed[0])!.state.stage, expected).toBe(expected);
-        }
+    it('is ripe after its growHours of server time, two days for a Reviver bed (#4607)', () => {
+        expect(growMsFor(BED)).toBe(48 * HOUR_MS);
+        const t = gameDayStart(START)!.getTime();
+        const at = (hours: number) => asCrop(settleGrowth(yard([crop('c', 1, 1, { plantedAt: t })]), t + hours * HOUR_MS).room.placed[0])!.state.stage;
+        expect([0, 16, 32, 47.9, 48].map(at)).toEqual(['seed', 'sprout', 'bud', 'bud', 'bloom']);
+        // …and on the roll, by the second boundary, with nobody watering it.
+        const plotSeed = sky(false, 3);
+        const rolled = rollGarden({ room: yard([crop('c', 1, 1, { plantedAt: t })]), tier: 4, plotSeed, from: START, to: dayKeyAdd(START, 2) });
+        expect(asCrop(rolled.room.placed[0])!.state.stage).toBe('bloom');
+        expect(rolled.events).toEqual([]);
     });
 
     it('waits when dry — no growth, no wilt, no weeds — however long it is left', () => {
@@ -950,9 +961,15 @@ describe('crop beds (doc 58 §4.2, item 4)', () => {
     it('counts rain as watering, and stamps it', () => {
         const plotSeed = sky(true, 1);
         const next = dayKeyAdd(START, 1);
-        const result = rollGarden({ room: yard([crop('c', 1, 1)]), tier: 4, plotSeed, from: START, to: next });
+        const plantedAt = gameDayStart(START)!.getTime();
+        const result = rollGarden({ room: yard([crop('c', 1, 1, { plantedAt })]), tier: 4, plotSeed, from: START, to: next });
         expect(result.rainDays).toEqual([START]);
-        expect(asCrop(result.room.placed[0])!.state).toMatchObject({ stage: 'sprout', wateredDay: START });
+        // 24 h grown + the rain's 6 h is 30 of 48: past the sprout's 16, short of the bud's 32.
+        expect(asCrop(result.room.placed[0])!.state).toMatchObject({
+            stage: 'sprout',
+            wateredDay: START,
+            boostMs: BALANCE.gardenGrowth.wateredBoostHours * HOUR_MS,
+        });
     });
 
     it('does not grow on a night before it was planted', () => {
@@ -983,6 +1000,9 @@ describe('crop beds (doc 58 §4.2, item 4)', () => {
         expect(harvest.qty).toBe(BALANCE.homeCrops.reviverYield);
         expect(harvest.room.placed[0]).toBe(other);
         expect(harvest.room.placed[1].state).toEqual({ genes: '000', stage: 'seed', birthDay: START });
+        // #4607: replanted at the trusted instant it is handed, as a mound again.
+        const now = Date.UTC(2026, 9, 3, 12);
+        expect(harvestCrop(room, 'c', now)!.room.placed[1].state).toEqual({ genes: '000', stage: 'seed', birthDay: START, plantedAt: now });
         // The input is not mutated.
         expect(room.placed[1]).toBe(ripe);
         expect(asCrop(ripe)!.state.stage).toBe('bloom');

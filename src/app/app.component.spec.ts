@@ -70,6 +70,12 @@ describe('AppComponent', () => {
         expect(start).toHaveBeenCalledTimes(1);
     });
 
+    it('starts the garden\'s growth timer at boot, beside the visitor water (#4607)', () => {
+        const start = vi.spyOn(TestBed.inject(GardenService), 'start');
+        TestBed.createComponent(AppComponent);
+        expect(start).toHaveBeenCalledTimes(1);
+    });
+
     it('mounts the connection banner, the boot notice and the update prompt, and starts the boot watch', () => {
         const handOver = vi.fn();
         (window as { __pmdBoot?: { handOver(): void } }).__pmdBoot = { handOver };

@@ -17,12 +17,17 @@ import { CROPS } from '../../../shared/config/crops.config';
 import { resolveHomeInteract } from '../lib/home-interact';
 import { WATERING_CAN_ID } from '../../../shared/config/item-registry';
 import { emptyGardenRecord, rollGarden } from '../../../shared/lib/garden/garden';
+import { HOUR_MS } from '../../../shared/lib/garden/garden-growth';
+import { gameDayStart } from '@singularity/pmd-contracts';
 import type { FlowerState } from '../../../shared/lib/garden/garden';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 // Persist by value, like a real reload; no shared references can hide a lost write.
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** `hours` after game day `dayKey` began, in epoch ms: where the specs put the server clock. */
+const at = (dayKey: string, hours: number): number => gameDayStart(dayKey)!.getTime() + hours * HOUR_MS;
 
 describe('GardenService daily watering and save recovery', () => {
     let home: Record<string, unknown>;
@@ -37,6 +42,8 @@ describe('GardenService daily watering and save recovery', () => {
     let visiting: boolean;
     let hasCan: boolean;
     let trusted: boolean;
+    /** The server clock's instant; null is 10 AM on the daily service's `day`. */
+    let clockMs: number | null;
     let paid: number;
     let failAfterLayout: boolean;
     let garden: GardenService;
@@ -62,7 +69,7 @@ describe('GardenService daily watering and save recovery', () => {
             { provide: DatabaseService, useValue: database.service },
             { provide: DialogService, useValue: { open: vi.fn() } },
             { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: day }) } },
-            { provide: ServerClock, useValue: { trusted: () => trusted } },
+            { provide: ServerClock, useValue: { trusted: () => trusted, now: () => new Date(clockMs ?? at(day, 10)) } },
             { provide: SaveService, useValue: {
                 getBag: async () => [
                     ...(hasCan ? [{ itemId: WATERING_CAN_ID, qty: 1 }] : []),
@@ -134,6 +141,7 @@ describe('GardenService daily watering and save recovery', () => {
         visiting = false;
         hasCan = true;
         trusted = true;
+        clockMs = null;
         paid = 0;
         failAfterLayout = false;
         residents = [];
@@ -150,11 +158,12 @@ describe('GardenService daily watering and save recovery', () => {
         expect(await garden.water('yard', 'a')).toEqual({ ok: false, reason: 'already-watered' });
     });
 
-    it('catches up before stamping the new daily-service day', async () => {
-        rooms[0].placed[0].state = { genes: '111', stage: 'seed', wateredDay: day, birthDay: day };
+    it('catches up and settles growth before stamping the new daily-service day', async () => {
+        // Planted at 10 AM yesterday: 24 server hours on, it has bloomed (#4607).
+        rooms[0].placed[0].state = { genes: '111', stage: 'seed', wateredDay: day, birthDay: day, plantedAt: at(day, 10) };
         day = '2026-09-16';
         expect((await garden.water('yard', 'a')).ok).toBe(true);
-        expect(rooms[0].placed[0].state?.stage).toBe('sprout');
+        expect(rooms[0].placed[0].state?.stage).toBe('bloom');
         expect(rooms[0].placed[0].state?.wateredDay).toBe(day);
         expect(rec.rolledDay).toBe(day);
     });
@@ -166,7 +175,8 @@ describe('GardenService daily watering and save recovery', () => {
     });
 
     it('gives a three-day absence the same rooms and ledger as a live tab with frequent reloads', async () => {
-        rooms[0].placed[0].state = { genes: '111', stage: 'bud', wateredDay: day, birthDay: day };
+        // A bud 16 h along at 10 AM, so it opens at 6 PM the same day (#4607).
+        rooms[0].placed[0].state = { genes: '111', stage: 'bud', wateredDay: day, birthDay: day, plantedAt: at(day, 10 - 16) };
         const initialRooms = copy(rooms);
         const initialRec = copy(rec);
         for (const next of ['2026-09-16', '2026-09-17', '2026-09-18']) {
@@ -187,7 +197,8 @@ describe('GardenService daily watering and save recovery', () => {
     });
 
     it('replays a journalled result after closing between save writes without growing twice', async () => {
-        rooms[0].placed[0].state = { genes: '111', stage: 'seed', wateredDay: day, birthDay: day };
+        // Planted as the day began, so the boundary's settle opens it (#4607).
+        rooms[0].placed[0].state = { genes: '111', stage: 'seed', wateredDay: day, birthDay: day, plantedAt: at(day, 0) };
         day = '2026-09-16';
         const expected = rollGarden({ room: rooms[0], tier: 4, plotSeed: 99, from: rec.rolledDay!, to: day }).room;
         failAfterLayout = true;
@@ -201,7 +212,7 @@ describe('GardenService daily watering and save recovery', () => {
     });
 
     it('serializes simultaneous roll requests into one persisted result', async () => {
-        rooms[0].placed[0].state!.wateredDay = day;
+        rooms[0].placed[0].state = { genes: '111', stage: 'seed', wateredDay: day, birthDay: day, plantedAt: at(day, 0) };
         day = '2026-09-16';
         const reports = await Promise.all([garden.rollToToday(), garden.rollToToday()]);
         expect(reports.map(report => report.rolled)).toEqual([true, false]);
@@ -238,7 +249,8 @@ describe('GardenService daily watering and save recovery', () => {
             ]);
             expect(home).toEqual({ sleptDay: '2026-09-14', harvest: { day, count: 1 } });
             expect(writes).toEqual(['record', 'layout', 'grant']);
-            expect(rooms[0].placed[0].state).toEqual({ genes: '000', stage: 'seed', birthDay: day });
+            // Replanted as a mound at the trusted instant (#4607).
+            expect(rooms[0].placed[0].state).toEqual({ genes: '000', stage: 'seed', birthDay: day, plantedAt: at(day, 10) });
             expect(rooms[0].placed[1].state?.stage).toBe('bloom');
             expect(grant).toHaveBeenCalledWith({
                 id: `harvest:a:${day}`, itemId: 'reviver_seed', qty: BALANCE.homeCrops.reviverYield, source: 'harvest',
@@ -307,8 +319,9 @@ describe('GardenService daily watering and save recovery', () => {
 
     describe('only a trusted clock moves the garden (#1453)', () => {
         /** A watered bud of the hybrid `222` tulip: its next morning is a first bloom that pays. */
+        /** A hybrid bud 16 h along at 10 AM on `day`: on a trusted clock it opens at 6 PM. */
         function hybridBud(): void {
-            rooms[0].placed[0].state = { genes: '222', stage: 'bud', wateredDay: day, birthDay: day };
+            rooms[0].placed[0].state = { genes: '222', stage: 'bud', wateredDay: day, birthDay: day, plantedAt: at(day, 10 - 16) };
         }
 
         it('rolls nothing past the pointer and pays no tickets while the clock is untrusted', async () => {
@@ -432,20 +445,29 @@ describe('GardenService daily watering and save recovery', () => {
             expect(await garden.debugResetGarden()).toBe(0);
             visiting = false;
             expect(await garden.debugResetGarden()).toBe(1);
-            expect(rooms[0].placed[0].state).toEqual({ genes: '121', stage: 'seed', birthDay: day });
+            // A mound planted now on the server clock (#4607).
+            expect(rooms[0].placed[0].state).toEqual({ genes: '121', stage: 'seed', birthDay: day, plantedAt: at(day, 10) });
             expect(await garden.debugResetGarden()).toBe(0);
         });
 
-        it('grows an unwatered seed when the debug rain is on, and leaves it when rain is off', async () => {
-            rooms[0].placed[0].state = { genes: '111', stage: 'seed', birthDay: day };
+        it('waters and boosts an unwatered seed when the debug rain is on, and leaves it when rain is off', async () => {
+            // Planted ten hours before the second boundary (#4607).
+            rooms[0].placed[0].state = { genes: '111', stage: 'seed', birthDay: day, plantedAt: at('2026-09-17', -10) };
             garden.debugRain.set('dry');
             let report = await garden.debugAdvanceDay();
             expect(report.rained).toBe(false);
-            expect(rooms[0].placed[0].state?.stage).toBe('seed');
+            expect(rooms[0].placed[0].state).toMatchObject({ stage: 'seed' });
+            expect(rooms[0].placed[0].state?.wateredDay).toBeUndefined();
+            expect(rooms[0].placed[0].state?.boostMs).toBeUndefined();
             garden.debugRain.set('rain');
             report = await garden.debugAdvanceDay();
             expect(report.rained).toBe(true);
-            expect(rooms[0].placed[0].state?.stage).toBe('sprout');
+            // 10 h grown + the rain's 6 h is past the bud's 16 h.
+            expect(rooms[0].placed[0].state).toMatchObject({
+                stage: 'bud',
+                wateredDay: '2026-09-16',
+                boostMs: BALANCE.gardenGrowth.wateredBoostHours * HOUR_MS,
+            });
         });
     });
     describe('garden v2 (doc 31 §2.4)', () => {
@@ -501,7 +523,10 @@ describe('GardenService daily watering and save recovery', () => {
             extraBag = ['shovel'];
             expect(await garden.transplant('yard', 'a', 'yard', { x: 5, y: 2 })).toEqual({ ok: true, dayKey: day });
             expect(rooms[0].placed[0]).toMatchObject({ instanceId: 'a', x: 5, y: 2 });
-            expect(rooms[0].placed[0].state).toEqual({ genes: '222', stage: 'bud', birthDay: '2026-09-01', wateredDay: day });
+            // Whole, with the `plantedAt` its first trusted settle gave it (#4607).
+            expect(rooms[0].placed[0].state).toEqual({
+                genes: '222', stage: 'bud', birthDay: '2026-09-01', wateredDay: day, plantedAt: at(day, 10 - 16),
+            });
         });
 
         it('picks a bloom into its colour\'s item and drops the plant back to a bud', async () => {
@@ -558,7 +583,7 @@ describe('GardenService daily watering and save recovery', () => {
             expect(await garden.plantSeedBag(0, 'yard', { x: 4, y: 2 })).toEqual({ ok: true, dayKey: day });
             expect(rooms[0].placed).toHaveLength(1);
             expect(rooms[0].placed[0]).toMatchObject({ furnitureId: 'flowers_town_3', x: 4, y: 2 });
-            expect(rooms[0].placed[0].state).toEqual({ genes: '222+', stage: 'seed', birthDay: day });
+            expect(rooms[0].placed[0].state).toEqual({ genes: '222+', stage: 'seed', birthDay: day, plantedAt: at(day, 10) });
             expect(await garden.seedBags()).toEqual([]);
             expect(await garden.plantSeedBag(0, 'yard', { x: 1, y: 1 })).toEqual({ ok: false, reason: 'no-seed-bag' });
 
@@ -576,16 +601,112 @@ describe('GardenService daily watering and save recovery', () => {
 
         it('sends a Grass-type resident to water a thirsty bed overnight', async () => {
             residents = [{ species: 'Oddish' }];
-            rooms[0].placed[0].state = { genes: '111', stage: 'bud', birthDay: '2026-09-10', wateredDay: '2026-09-12' };
+            // 20 h along at the boundary: the resident's water takes the last 4 (#4607).
+            rooms[0].placed[0].state = {
+                genes: '111', stage: 'bud', birthDay: '2026-09-10', wateredDay: '2026-09-12', plantedAt: at('2026-09-16', -20),
+            };
             day = '2026-09-16';
+            clockMs = at(day, 0) + 60_000;
             const report = await garden.rollToToday();
             expect(report.events.find(e => e.kind === 'helped')).toMatchObject({ instanceId: 'a', by: 'Oddish' });
-            expect(rooms[0].placed.find(p => p.instanceId === 'a')?.state?.stage).toBe('bloom');
+            expect(rooms[0].placed.find(p => p.instanceId === 'a')?.state).toMatchObject({
+                stage: 'bloom', wateredDay: '2026-09-15', boostMs: 4 * HOUR_MS,
+            });
         });
 
         it('reads a save through the v2 clamp', async () => {
             rec = { ...rec, seedBags: [{ species: 'pansy', genes: '999' }, { species: 'daisy', genes: '012' }] } as typeof rec;
             expect(await garden.seedBags()).toEqual([{ species: 'daisy', genes: '012' }]);
+        });
+    });
+
+    describe('growth on the server clock (#4607)', () => {
+        const seedAt = (plantedAt?: number, extra: Partial<FlowerState> = {}): void => {
+            rooms[0].placed[0].state = {
+                genes: '111', stage: 'seed', birthDay: day, ...(plantedAt === undefined ? {} : { plantedAt }), ...extra,
+            };
+        };
+
+        it('grows a planted mound to bloom on a trusted clock, from every entry point', async () => {
+            seedAt(at(day, 10));
+            clockMs = at(day, 18);
+            await garden.rollToToday();
+            expect(rooms[0].placed[0].state?.stage).toBe('sprout');
+            clockMs = at(day, 34);
+            const report = await garden.rollToToday();
+            expect(rooms[0].placed[0].state?.stage).toBe('bloom');
+            // A first bloom is the Ledger's and is said, as on the morning roll.
+            expect(report.rolled).toBe(true);
+            expect(report.events.map(event => event.kind)).toEqual(['bloomed']);
+            expect(rec.firstBloom['tulip:yellow']).toBe(day);
+        });
+
+        it('grows nothing on an untrusted clock, however far it is wound', async () => {
+            seedAt(at(day, 10));
+            const before = copy(rooms);
+            trusted = false;
+            clockMs = at(day, 1000);
+            expect((await garden.rollToToday()).rolled).toBe(false);
+            expect(rooms).toEqual(before);
+            expect(applyRooms).not.toHaveBeenCalled();
+        });
+
+        it('gives a bed planted offline, or growing in an old save, a plantedAt at the first trusted settle, on its stage', async () => {
+            rooms[0].placed[0].state = { genes: '111', stage: 'sprout', birthDay: '2026-09-10', wateredDay: '2026-09-14' };
+            trusted = false;
+            await garden.rollToToday();
+            expect(rooms[0].placed[0].state?.plantedAt).toBeUndefined();
+            trusted = true;
+            clockMs = at(day, 10);
+            await garden.rollToToday();
+            expect(rooms[0].placed[0].state).toMatchObject({ stage: 'sprout', plantedAt: at(day, 10) - 8 * HOUR_MS });
+        });
+
+        it('leaves a bloom from an old save a bloom, with nothing written', async () => {
+            clockMs = at(day, 500);
+            await garden.rollToToday();
+            expect(rooms[0].placed[0].state).toEqual({ genes: '111', stage: 'bloom', birthDay: day });
+            expect(applyRooms).not.toHaveBeenCalled();
+        });
+
+        it('boosts a growing bed it waters, once a game day, and reports where it stands', async () => {
+            seedAt(at(day, 9));
+            clockMs = at(day, 10);
+            expect(await garden.water('yard', 'a')).toMatchObject({ ok: true });
+            expect(rooms[0].placed[0].state).toMatchObject({ wateredDay: day, boostMs: BALANCE.gardenGrowth.wateredBoostHours * HOUR_MS });
+            expect(garden.growthStatus(rooms[0].placed[0])).toEqual({
+                stage: 'seed', nextStage: 'sprout', nextAtMs: at(day, 9 + 8 - 6), watered: true,
+            });
+            expect(garden.growthStatus({ instanceId: 'x', furnitureId: 'chest', x: 0, y: 0, rot: 0, layer: 'floor' })).toBeNull();
+        });
+
+        it('grows every planted bed by the F3 panel\'s hours, and refuses on a visit', async () => {
+            seedAt(at(day, 10));
+            clockMs = at(day, 10);
+            const grown = await garden.debugGrowHours(BALANCE.gardenGrowth.debugGrowHours * 2);
+            expect(grown.shifted).toBe(1);
+            expect(rooms[0].placed[0].state).toMatchObject({ stage: 'sprout', plantedAt: at(day, 10) - 12 * HOUR_MS });
+            visiting = true;
+            expect((await garden.debugGrowHours(6)).shifted).toBe(0);
+        });
+
+        it('settles the next threshold on a timer once started, on a trusted clock only', async () => {
+            vi.useFakeTimers();
+            try {
+                clockMs = at(day, 10);
+                seedAt(clockMs);
+                garden.start();
+                TestBed.tick();
+                clockMs += 8 * HOUR_MS;
+                await vi.advanceTimersByTimeAsync(BALANCE.gardenGrowth.settleMaxDelayMs + 1000);
+                expect(rooms[0].placed[0].state?.stage).toBe('sprout');
+                trusted = false;
+                clockMs += 8 * HOUR_MS;
+                await vi.advanceTimersByTimeAsync(BALANCE.gardenGrowth.settleMaxDelayMs + 1000);
+                expect(rooms[0].placed[0].state?.stage).toBe('sprout');
+            } finally {
+                vi.useRealTimers();
+            }
         });
     });
 });

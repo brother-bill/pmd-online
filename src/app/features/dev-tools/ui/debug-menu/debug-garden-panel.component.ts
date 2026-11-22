@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 
 import { GardenService } from '../../../home/services/garden.service';
 import type { GardenDebugRain, GardenRollReport, GardenWaterAllResult } from '../../../home/services/garden.service';
@@ -7,6 +8,8 @@ import { HomeEditorStore } from '../../../home/services/home-editor.store';
 import { HomeVisitStore } from '../../../home/services/home-visit.store';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { ServerClock } from '../../../../core/services/clock/server-clock.service';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { CROPS } from '../../../../shared/config/crops.config';
 import {
     COMPOST_ITEM_ID,
@@ -26,7 +29,9 @@ import type { GardenReadoutRow } from '../../../home/lib/garden-debug';
  * Every button writes through the garden's own path: watering is
  * `GardenService.water` per bed (the same refusals: no can, visiting,
  * already watered), a day is `GardenService.debugAdvanceDay` (the garden's
- * own pointer, never the real clock), planting is the plot's
+ * own pointer, never the real clock), growth is `debugGrowHours` (#4607:
+ * every growing bed planted that many hours earlier, then settled; "Grow
+ * +6 h", "next stage" and "bloom" all move it), planting is the plot's
  * `debugPlantGarden`. After each write the plot redraws (`debugShowGarden`),
  * and the 3D camp follows the plot's frame (`PlotFrame.garden`), so both
  * views show the result without leaving or reopening anything.
@@ -47,8 +52,8 @@ const ASSORTMENT_CANS = 3;
 /** Compost the tools button hands over: enough to push a few beds a stage. */
 const ASSORTMENT_COMPOST = 5;
 
-/** A day loop's ceiling for "to bloom": the ladder's three rungs, plus one for a wilt. */
-const BLOOM_DAYS_MAX = 4;
+/** Added to a computed "to next stage" or "to bloom" shift, so the readout's rounding cannot fall short. */
+const GROW_MARGIN_HOURS = 0.01;
 
 /** Lines of the last roll shown; the rest go to the console. */
 const ROLL_LINES_SHOWN = 12;
@@ -85,6 +90,9 @@ const RAIN_CHOICES: readonly { readonly id: GardenDebugRain; readonly label: str
                 <button type="button" libGameBtn variant="secondary" (click)="run('Grow 7 days', grow7)">7 days</button>
             </div>
             <div class="row">
+                <button type="button" libGameBtn variant="secondary" (click)="run(growHoursLabel, growHours)">
+                    {{ growHoursLabel }}
+                </button>
                 <button type="button" libGameBtn variant="secondary" (click)="run('Next stage', growNextStage)">
                     Grow to next stage
                 </button>
@@ -212,6 +220,8 @@ export class DebugGardenPanelComponent {
     private readonly visits = inject(HomeVisitStore);
     private readonly save = inject(SaveService);
     private readonly scenes = inject(SceneService);
+    private readonly clock = inject(ServerClock);
+    private readonly translations = inject(TranslationService);
 
     protected readonly rainChoices = RAIN_CHOICES;
     protected readonly busy = signal(false);
@@ -223,9 +233,12 @@ export class DebugGardenPanelComponent {
     protected readonly rain = this.garden.debugRain;
     protected readonly rainLabel = computed(() => RAIN_CHOICES.find(choice => choice.id === this.rain())?.label ?? '?');
 
+    /** The server instant the readout's hours count from, ticked each second. */
+    private readonly now = signal(this.clock.now().getTime());
+
     /** Every plant on the plot, as the scene draws it: a visit's snapshot, else our own rooms. */
     protected readonly rows = computed(() =>
-        gardenReadout(this.visits.snapshot()?.rooms ?? this.editor.rooms(), this.day()),
+        gardenReadout(this.visits.snapshot()?.rooms ?? this.editor.rooms(), this.day(), this.now()),
     );
 
     constructor() {
@@ -234,16 +247,27 @@ export class DebugGardenPanelComponent {
         const timer = setInterval(() => {
             const day = this.plot()?.debugGarden().dayKey;
             if (day) this.day.set(day);
+            this.now.set(this.clock.now().getTime());
         }, 1000);
         inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    }
+
+    /** "Grow +6 h": the F3 Garden panel's server-time step (#4607). */
+    protected get growHoursLabel(): string {
+        return this.t('devTools.home.gardenGrowHours', { hours: BALANCE.gardenGrowth.debugGrowHours });
+    }
+
+    protected t(key: string, params?: Record<string, unknown>): string {
+        return this.translations.instant(key, params) as string;
     }
 
     protected describe(row: GardenReadoutRow): string {
         const name = row.colour ? `${row.colour} ${row.species}` : `${row.species} (crop)`;
         const parts = [`${name} @${row.x},${row.y}`, row.stage];
         parts.push(row.wateredToday ? 'watered today' : `dry ${row.dryDays}d`);
-        if (row.toNextStage !== null) parts.push(`next stage in ${row.toNextStage} watered day`);
-        if (row.toBloom > 0) parts.push(`${row.kind === 'crop' ? 'ripe' : 'bloom'} in ${row.toBloom}`);
+        if (row.plantedAt === null && row.toBloomHours === null) parts.push('not planted yet (untrusted clock)');
+        if (row.toNextStageHours !== null) parts.push(`next stage in ${row.toNextStageHours} h`);
+        if (row.toBloomHours) parts.push(`${row.kind === 'crop' ? 'ripe' : 'bloom'} in ${row.toBloomHours} h`);
         if (row.thirst) parts.push(`${row.thirst.kind} in ${row.thirst.inDays} dry day(s)`);
         if (row.genes) parts.push(`genes ${row.genes}`);
         return parts.join(' · ');
@@ -279,16 +303,35 @@ export class DebugGardenPanelComponent {
     protected readonly grow3 = (): Promise<string> => this.grow(3);
     protected readonly grow7 = (): Promise<string> => this.grow(7);
 
-    /** One watered day climbs every plant one rung (doc 31 §2.1), so "next stage" is one day. */
-    protected readonly growNextStage = (): Promise<string> => this.grow(1);
+    /** #4607: every growing bed `debugGrowHours` further along on the server clock. */
+    protected readonly growHours = (): Promise<string> => this.growBy(BALANCE.gardenGrowth.debugGrowHours);
 
-    /** Watered days until every plant that was growing when pressed has bloomed (or gone to weeds). */
-    protected readonly growToBloom = (): Promise<string> => {
-        const growing = new Set(this.rows().filter(row => row.stage !== 'bloom').map(row => row.instanceId));
-        if (growing.size === 0) return Promise.resolve('Everything is already in bloom');
-        return this.grow(BLOOM_DAYS_MAX, () =>
-            this.rows().every(row => !growing.has(row.instanceId) || row.stage === 'bloom'));
+    /** The hours until the soonest growing bed's next rung (#4607). */
+    protected readonly growNextStage = (): Promise<string> => {
+        const hours = this.rows().map(row => row.toNextStageHours).filter((h): h is number => h !== null);
+        if (hours.length === 0) return Promise.resolve('Nothing is growing (or nothing is planted on a trusted clock yet)');
+        return this.growBy(Math.min(...hours), GROW_MARGIN_HOURS);
     };
+
+    /** The hours until every growing bed has bloomed (#4607). */
+    protected readonly growToBloom = (): Promise<string> => {
+        const hours = this.rows().map(row => row.toBloomHours).filter((h): h is number => h !== null && h > 0);
+        if (hours.length === 0) return Promise.resolve('Everything is already in bloom');
+        return this.growBy(Math.max(...hours), GROW_MARGIN_HOURS);
+    };
+
+    /**
+     * Plant every growing bed `hours` (plus `margin`, so a threshold the
+     * readout rounded lands on the far side of the shift) earlier, settle,
+     * and show what moved.
+     */
+    private async growBy(hours: number, margin = 0): Promise<string> {
+        const { shifted, report } = await this.garden.debugGrowHours(hours + margin);
+        const lines = gardenRollLines(report);
+        this.lines.set(lines.length ? lines.slice(-ROLL_LINES_SHOWN) : ['(nothing changed)']);
+        await this.show(report);
+        return this.t('devTools.home.gardenGrewHours', { hours: Math.round(hours * 10) / 10, beds: shifted });
+    }
 
     /** A day with no watering: what thirst does (wilt, then weeds), and rain if it is on. */
     protected readonly dryDay = (): Promise<string> => this.grow(1, undefined, false);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import { gameDayStart, hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { WEEDS_CLOVER_FURNITURE_ID, flowerColour, isWeedsRow } from '../../config/flower-genetics';
 import {
@@ -203,7 +203,9 @@ describe('the radiant chain', () => {
             }
         }
         expect(cloned).toBeGreaterThan(0);
-        const bud = yard([bloom('r', 2, 1, { genes: '222+', stage: 'bud', wateredDay: SPRING }, 'flowers_town_1')]);
+        // #4607: a bud planted the instant SPRING began opens at the next boundary.
+        const plantedAt = gameDayStart(SPRING)!.getTime();
+        const bud = yard([bloom('r', 2, 1, { genes: '222+', stage: 'bud', wateredDay: SPRING, plantedAt }, 'flowers_town_1')]);
         const opened = roll(bud, SPRING, SPRING_NEXT, 1).events.find(e => e.kind === 'bloomed');
         expect(opened).toMatchObject({ colour: 'gold', radiant: true });
     });

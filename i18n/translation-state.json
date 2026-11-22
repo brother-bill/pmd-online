@@ -168,6 +168,8 @@
         "devTools.home.deeds": [null,null],
         "devTools.home.furniture": [null,null],
         "devTools.home.furniture3d": [null,null],
+        "devTools.home.gardenGrewHours": [null,null],
+        "devTools.home.gardenGrowHours": [null,null],
         "devTools.home.gardenKit": [null,null],
         "devTools.home.gardenLive": [null,null],
         "devTools.home.modelViewer": [null,null],

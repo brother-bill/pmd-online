@@ -3422,6 +3422,23 @@ export class TestApiService implements TestApiHookSink {
                 return (await scene?.debugPlantGarden?.()) ?? null;
             },
 
+            /**
+             * Settle the garden now (#4607): the same roll and server-time
+             * settle every garden entry point runs, then the plot redraws.
+             * Resolves to `gardenState()`'s shape (off the plot: the day,
+             * the flowers and the roll), so a spec that moved the pinned
+             * clock (`serverClock({ offsetMs, trusted: true })`) reads the
+             * stages it grew to.
+             */
+            settleGarden: async () => {
+                const report = await this.garden.rollToToday();
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugShowGarden?: (report: unknown) => Promise<unknown>;
+                };
+                return (await scene?.debugShowGarden?.(report))
+                    ?? { dayKey: report.dayKey, flowers: this.garden.gardenState(), lastRoll: report };
+            },
+
             /** The Garden Ledger as stored (first blooms, unlocked Wilds). */
             gardenLedger: () => this.garden.record(),
             /**
