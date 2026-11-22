@@ -143,6 +143,16 @@ export function yardShape(tier: number, saved?: Pick<RoomLayout, 'w' | 'h'> | nu
 }
 
 /**
+ * A saved room's `w`×`h` off its raw record, for `yardShape`: a side that is
+ * not a number reads as NaN, which `yardShape` ignores. No record, no size.
+ */
+export function savedSize(raw: Readonly<Record<string, unknown>> | null | undefined): { w: number; h: number } | null {
+    if (!raw) return null;
+    const side = (value: unknown): number => (typeof value === 'number' ? value : Number.NaN);
+    return { w: side(raw['w']), h: side(raw['h']) };
+}
+
+/**
  * The largest `YARD_PLOTS` row the yard holds, or none when it holds only
  * the tier's default. Read from `yardShape`, so a tier whose own yard is
  * already as big as a row owns that row with nothing bought.
@@ -439,6 +449,15 @@ export function slotCap(tier: number, exterior: boolean): number {
     return table[clampHomeTier(tier)];
 }
 
+/**
+ * A room's own bucket cap: the yard's is `exteriorSlotCap` over the yard as
+ * it stands (a bought size raises it, #4606), every interior room's the
+ * tier's. What `validatePlacement` applies when its context names no `cap`.
+ */
+export function roomSlotCap(tier: number, room: Pick<RoomLayout, 'id' | 'w' | 'h'>): number {
+    return room.id === EXTERIOR_ID ? exteriorSlotCap(tier, room) : slotCap(tier, false);
+}
+
 export interface PlacementContext {
     room: RoomLayout;
     /** Owned home tier — drives the slot cap. */
@@ -453,7 +472,8 @@ export interface PlacementContext {
     /**
      * The bucket's cap when it is not the tier's: a friend plot holds
      * `FRIEND_PLOT_CONFIG.maxPlacedPerPlot` whatever the host's tier is
-     * (doc 22 §6.4). Absent means `slotCap(tier, exterior)`, as always.
+     * (doc 22 §6.4). Absent means the room's own (`roomSlotCap`): the
+     * tier's indoors, `exteriorSlotCap` over the yard's size outdoors.
      */
     cap?: number;
     /**
@@ -562,7 +582,7 @@ export function validatePlacement(
 
     // (6) the tier's slot cap — moving an existing piece does not add one
     const adding = movingInstanceId ? 0 : 1;
-    if (ctx.placedInBucket + adding > (ctx.cap ?? slotCap(ctx.tier, exterior))) return no('slots-full');
+    if (ctx.placedInBucket + adding > (ctx.cap ?? roomSlotCap(ctx.tier, room))) return no('slots-full');
 
     // (7) the door path. The yard has no door to seal, and only pieces that
     //     STAND on the floor can seal one.

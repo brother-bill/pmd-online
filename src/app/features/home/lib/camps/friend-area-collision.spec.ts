@@ -256,7 +256,17 @@ const WITNESSES: Readonly<Record<string, ZoneWitnesses>> = {
     },
     'volcanic-pit': {
         solid: [['the west lava sea', 60, 180], ['a lavafall', 80, 60], ['the east lava sea', 400, 180]],
-        ground: [['the dark rock floor at the arrival', 150, 282], ['the causeway', 240, 280], ["Groudon's dais", 240, 170]],
+        ground: [
+            ['the dark rock floor at the arrival', 150, 282],
+            ['the causeway', 240, 280],
+            ['the causeway between its spikes', 240, 248],
+            ["Groudon's dais", 240, 170],
+            // The dais's glowing red seams: each one closed an 8px cell in the
+            // middle of the stone until they joined the dais's colors.
+            ["the dais's heart, on its glowing seam", 240, 156],
+            ["the dais's seams under the eye", 240, 124],
+            ["the dais's seam east of its heart", 272, 140],
+        ],
     },
     'waterfall-lake': {
         solid: [['the lake', 230, 200], ['the waterfall', 230, 40]],
@@ -293,6 +303,66 @@ function reached(reach: ReadonlySet<string>, p: CampPoint): boolean {
     const cell = campCell(p);
     return reach.has(`${cell.x},${cell.y}`);
 }
+
+/**
+ * Every x a walker standing at `y` can stand at, in the open run through `x`.
+ * Whole px, the walker's own feet box (`bodyFits`).
+ */
+function walkableColumn(g: CampGround, x: number, y: number): readonly [number, number] | null {
+    if (!bodyFits({ x, y }, g)) return null;
+    let low = x;
+    let high = x;
+    while (bodyFits({ x: low - 1, y }, g)) low--;
+    while (bodyFits({ x: high + 1, y }, g)) high++;
+    return [low, high];
+}
+
+/**
+ * Volcanic Pit's climb, held to the numbers the browser walk leans on
+ * (`e2e/tests/friend-area-collision.spec.ts`; operator run 2026-11-22: the
+ * walker, left up to 20px off the causeway by `walkTo`'s arrival band, met
+ * a spike's cell at y 272 and never climbed).
+ *
+ * The stone causeway runs north from the floor between two rows of the
+ * dais's cream spikes, 32px of stone (x 224 to 256), so a 16px feet box
+ * climbs it only from x 232 to 248. Above it the dark rock and the dais
+ * open out again, and nothing on the dais stops a walker short of its rim.
+ */
+describe('Volcanic Pit: the causeway climbs onto the dais', () => {
+    const g = ground('volcanic-pit');
+
+    it.each([
+        // y, the open run of x through the causeway's line (x 240)
+        [282, [104, 376]],
+        [272, [112, 368]],
+        [271, [232, 248]],
+        [240, [232, 248]],
+        [233, [232, 248]],
+        [232, [184, 296]],
+        [200, [200, 280]],
+        [168, [192, 288]],
+        [150, [192, 288]],
+    ] as const)('at y %i the walker stands from x %j', (y, column) => {
+        expect(walkableColumn(g, 240, y)).toEqual(column);
+    });
+
+    it('lets a walker on the causeway line walk north from the floor to the dais\'s top', () => {
+        let y = 282;
+        while (bodyFits({ x: 240, y: y - 1 }, g)) y--;
+        // The one notch left open at the top of the rim, x 232 to 248.
+        expect(y).toBe(96);
+    });
+
+    it('stops every walker a feet box off the line at a spike, below the dais', () => {
+        // Where the operator's walker stood: the spike's cell, x 256 to 272,
+        // ends at y 272.
+        for (const x of [224, 231, 249, 256]) {
+            let y = 282;
+            while (bodyFits({ x, y: y - 1 }, g)) y--;
+            expect(y, `x ${x}`).toBe(272);
+        }
+    });
+});
 
 describe('friend-area collision matches the painting (owner playtest 2026-11-21)', () => {
     it('witnesses every committed zone map, and nothing else', () => {

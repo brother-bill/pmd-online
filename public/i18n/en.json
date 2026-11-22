@@ -7151,6 +7151,11 @@
                     "bought": "Learned the {{name}}! It is in the crafting list at its station."
                 }
             },
+            "wares": {
+                "closed": "Sudowoodo’s stall is closed: the stock list can’t be reached. Try again later.",
+                "changed": "Sudowoodo: “Today’s stock just changed! Have another look before you buy.”",
+                "refused": "Sudowoodo: “I can’t sell you that one ({{code}}). Have another look at the shelf.”"
+            },
             "bagFull": "{{keeper}}: “Your bag is stuffed full! Make some room first.”",
             "keeper": {
                 "kecleon": "Kecleon",

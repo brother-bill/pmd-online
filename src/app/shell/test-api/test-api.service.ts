@@ -126,6 +126,8 @@ import { Colosseum3dViewService } from '../../features/colosseum/services/coloss
 import { isConsumableId } from '../../features/colosseum/lib/colosseum-consumables';
 import type { SquareTestChoice } from '../../features/town/services/square-painting.service';
 import { RegistryService } from '../../core/services/registry/registry.service';
+import { PmdReadService } from '../../core/services/pmd-read/pmd-read.service';
+import { WARES_STOCK_PATH } from '../../features/town/services/wares-stock.service';
 import { SavePushedEvents } from '../../core/services/sync/save-pushed';
 import { SyncService } from '../../core/services/sync/sync.service';
 import { DojoSessionService } from '../../features/multiplayer/services/dojo-session.service';
@@ -389,6 +391,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly colosseumRun = inject(ColosseumRunService);
     private readonly colosseumView = inject(Colosseum3dViewService);
     private readonly registry = inject(RegistryService);
+    private readonly reads = inject(PmdReadService);
     private readonly dojo = inject(DojoSessionService);
     private readonly playerCard = inject(PlayerCardService);
     /**
@@ -2466,6 +2469,12 @@ export class TestApiService implements TestApiHookSink {
                     // square with nothing to `leaveDebugRun`, and the next one to
                     // enter a dungeon would inherit its mode.
                     this.run.endRun();
+                    // Sudowoodo's day stock is a shared read with a 15s
+                    // memory, of an answer and of a failure alike: a test
+                    // that stubbed a closed counter (wares-shelves) must not
+                    // hand the next one a closed counter, nor a cached open
+                    // one to a test about to stub it shut.
+                    this.reads.invalidate([WARES_STOCK_PATH]);
 
                     /*
                      * Park the render loop for the duration.

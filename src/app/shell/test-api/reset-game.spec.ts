@@ -17,6 +17,7 @@ import { DistrictLightingVisit } from '../../core/scenes/district-kit/district-l
 import { Scenes } from '../../shared/enums/scenes';
 import type { StoryScript } from '../../features/story/lib/story-script';
 import { fakeCrashReports } from '../../../testing/fake-crash-reports';
+import { WARES_STOCK_PATH } from '../../features/town/services/wares-stock.service';
 
 function deferred() {
     let resolve!: () => void;
@@ -108,6 +109,7 @@ function setup() {
         chatter: { hush: vi.fn((on: boolean) => order.push(`hush ${on}`)) },
         session: { unstageWorld: vi.fn(() => order.push('unstage world')), unstageParty: vi.fn(() => order.push('unstage party')) },
         emotes: { refresh: vi.fn(async () => {}) },
+        reads: { invalidate: vi.fn() },
         lastStarterSpecies: 'Charmander', installEventLogs: vi.fn(async () => {}),
     });
     service.install();
@@ -119,7 +121,8 @@ function setup() {
         (HubWorldScene.prototype as unknown as {
             runStoryScene(this: HubWorldScene, script: StoryScript, portraits: number[], body: () => Promise<void>): Promise<void>;
         }).runStoryScene.call(hub, {} as StoryScript, [], script);
-    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, homeRenderer, campRenderer, camp3dWalk, service, setCurrent: (value: unknown) => { current = value; } };
+    const reads = (service as unknown as { reads: { invalidate: ReturnType<typeof vi.fn> } }).reads;
+    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, homeRenderer, campRenderer, camp3dWalk, service, reads, setCurrent: (value: unknown) => { current = value; } };
 }
 
 async function drain() { await vi.runAllTimersAsync(); }
@@ -141,6 +144,12 @@ describe('installed resetGame lifecycle', () => {
         await h.reset();
         expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+    });
+
+    it("drops the cached Wares stock, so one test's closed counter is never the next one's (#4598)", async () => {
+        const h = setup();
+        await h.reset();
+        expect(h.reads.invalidate).toHaveBeenCalledWith([WARES_STOCK_PATH]);
     });
 
     it('walks the camp in 2D after every reset too, its 3D view closed before the wipe (ticket #3303)', async () => {

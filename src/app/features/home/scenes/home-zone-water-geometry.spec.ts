@@ -13,7 +13,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOUSES, getHouse } from '../../../shared/config/home/house-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
-import { EXTERIOR_ID, exteriorSize, validatePlacement, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, exteriorSize, exteriorSlotCap, validatePlacement, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { readDistrictMap, type ColliderSpec, type MapPoint, type MapRect } from '../../../core/scenes/district-kit/district-map';
 import { GROUND_TIMBER, groundSupportTiles, safeGroundSurfaces, supportedGroundColliders } from '../../../core/scenes/district-kit/district-ground-surfaces';
 import { blockedYardCells, houseArtBox, houseSolidBox, yardOrigin } from './base-ground';
@@ -350,7 +350,8 @@ describe('River native notched supports', () => {
                         layer: flower.layer, x, y, rot: 0 };
                     if (validatePlacement({ room, tier, placedInBucket: room.placed.length, blockedGround }, item).ok) room.placed.push(item);
                 }
-                expect(room.placed.length).toBe([4, 4, 8, 8, 12][tier]);
+                // The yard's own cap (`exteriorSlotCap`): tier 4's 13×13 holds `wide`, 16.
+                expect(room.placed.length).toBe(exteriorSlotCap(tier, size));
                 const last = room.placed.at(-1)!;
                 expect(validatePlacement({ room: { ...room, placed: [] }, tier, placedInBucket: room.placed.length, blockedGround }, last))
                     .toEqual({ ok: false, reason: 'slots-full' });

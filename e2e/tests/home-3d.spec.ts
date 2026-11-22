@@ -309,9 +309,20 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
     await expect(pieceBar).toBeVisible();
     await expect(pieceBar.getByRole('button', { name: 'Lift', exact: true })).toBeFocused();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held), 'selecting is not lifting').toBeNull();
+    // The chair stands as its model before it is lifted…
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().modelled)).toContain(chair.instanceId);
     await page.keyboard.press('Enter');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBe('chair_wood');
-    await expect(dialog.getByRole('toolbar', { name: 'Placing Wooden Chair', exact: true })).toBeVisible();
+    const placing = dialog.getByRole('toolbar', { name: 'Placing Wooden Chair', exact: true });
+    await expect(placing).toBeVisible();
+    // …and in hand it is still that model, never its 2D picture (owner playtest 2026-11-21).
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().ghostKind)).toBe('model');
+    // Turned in hand by the toolbar's Rotate, it stays a model.
+    const heading = await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().heading);
+    await placing.getByRole('button', { name: 'Rotate', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().heading)).not.toBe(heading);
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().ghostKind)).toBe('model');
+    // Escape, focus still on the placing toolbar, puts it back where it stood, the 3D view still up.
     await page.keyboard.press('Escape');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBeNull();
     await expect(dialog).toBeVisible();
@@ -341,8 +352,9 @@ test('places a piece by keyboard and by pointer in 3D, and the 2D room draws the
         'the cell is covered at this viewport',
     ).toBe('CANVAS');
     await page.mouse.move(point.x, point.y);
-    // The piece in hand is drawn as a ghost card at the cursor.
+    // The piece in hand, taken from the bag, is drawn at the cursor as the table's model, not its card.
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().ghost)).toBe(true);
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().ghostKind)).toBe('model');
     await page.mouse.click(point.x, point.y);
     await expect.poll(() => placedPiece(page, 'table')).toMatchObject({ x: 1, y: 3 });
     const table = (await placedPiece(page, 'table'))!;
@@ -506,20 +518,21 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
     }
 
     // ── By keyboard, landscape: take the pot from the docked palette with
-    // Enter, aim with an arrow, put it down with Enter. Bottom row, clear of
-    // the door's column (the door is mid-yard at tier 1, `yardRadiusByTier`).
+    // Enter, aim with an arrow, put it down with Enter. Two rows below the
+    // door, clear of its column (the door is mid-yard at tier 1,
+    // `yardRadiusByTier`): the ground the 5×5 yard's bottom row was (#4606).
     await dialog.getByRole('button', { name: /^Clay Pot,/ }).focus();
     await page.keyboard.press('Enter');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().held)).toBe('pot');
-    await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.cursor(0, 4));
+    await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.cursor(1, 5));
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
-    await expect.poll(() => placedPiece(page, 'pot')).toMatchObject({ x: 1, y: 4 });
+    await expect.poll(() => placedPiece(page, 'pot')).toMatchObject({ x: 2, y: 5 });
     // The camp's cursor follows the store's.
-    await expect.poll(async () => (await camp3dState())?.editor?.cursor).toMatchObject({ x: 1, y: 4 });
+    await expect.poll(async () => (await camp3dState())?.editor?.cursor).toMatchObject({ x: 2, y: 5 });
 
     // ── By pointer: take the fence post with a click, then click the yard's
-    // cell (3, 4) on the camp canvas, picked by the camp's yard pick.
+    // cell (4, 5) on the camp canvas, picked by the camp's yard pick.
     // Taking the pot shut the Bag (#4474 part 3); its button opens it again.
     await dialog.getByRole('button', { name: 'Bag', exact: true }).click();
     await dialog.getByRole('tab', { name: 'Furniture', exact: true }).click();
@@ -543,20 +556,21 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
         const { x, y, z } = read.camera;
         return Math.abs(x - before.camera.x) + Math.abs(y - before.camera.y) + Math.abs(z - before.camera.z) < 1e-3;
     }, { message: 'the camp camera comes to rest', timeout: 30_000 }).toBe(true);
-    const point = await page.evaluate(() => (window as any).__pmdTestApi.camp3d.cellToClient(3, 4));
+    const point = await page.evaluate(() => (window as any).__pmdTestApi.camp3d.cellToClient(4, 5));
     expect(point, 'the camp could not project a yard cell').not.toBeNull();
     expect(
         await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName ?? null, point),
         'the cell is covered at this viewport',
     ).toBe('CANVAS');
     await page.mouse.move(point.x, point.y);
-    // The piece in hand is drawn as a ghost at the cursor.
+    // The piece in hand is drawn at the cursor as the fence's model, as the camp stands it.
     await expect.poll(async () => (await camp3dState())?.editor?.drawn?.ghost).toBe(true);
+    await expect.poll(async () => (await camp3dState())?.editor?.drawn?.ghostKind).toBe('model');
     // The ghost stands on the cell under the pointer, and the camera holds
     // still for it: what a click lands on is what the player sees.
-    await expect.poll(async () => (await camp3dState())?.editor?.cursor).toMatchObject({ x: 3, y: 4 });
+    await expect.poll(async () => (await camp3dState())?.editor?.cursor).toMatchObject({ x: 4, y: 5 });
     await page.mouse.click(point.x, point.y);
-    await expect.poll(() => placedPiece(page, 'fence')).toMatchObject({ x: 3, y: 4 });
+    await expect.poll(() => placedPiece(page, 'fence')).toMatchObject({ x: 4, y: 5 });
 
     // ── Escape: back to the 2D editor, still open on the Yard, which draws
     // both pieces where they were put down over the camp; the camp is gone.
@@ -573,7 +587,7 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
     expect(after.open).toBe(true);
     expect(after.roomId).toBe('yard');
     expect(after.placed.map((p: any) => [p.furnitureId, p.x, p.y])).toEqual(
-        expect.arrayContaining([['pot', 1, 4], ['fence', 3, 4]]),
+        expect.arrayContaining([['pot', 2, 5], ['fence', 4, 5]]),
     );
     expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d ?? null)).toBeNull();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
@@ -594,10 +608,10 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
  * that the yard accepts. Returns that cell, or why none was taken.
  *
  * The nearest cells come first, and a cell whose footprint would hang off
- * the grid is never offered: at tier 1 the yard is 5x5 with the door in the
- * middle (`yardRadiusByTier`), so a two-wide table two cells right of the
- * door is out of bounds and every candidate the search used to start from
- * was. One cell right is also off the doorway's column, which is what keeps
+ * the grid is never offered: at tier 1 the yard is 7x7 with the door in the
+ * middle (`yardRadiusByTier`, #4606), so a two-wide table three cells right
+ * of the door is out of bounds, as two cells right was on the 5x5 yard every
+ * candidate the search used to start from was. One cell right is also off the doorway's column, which is what keeps
  * the table solid on the pilot camp (a box on the door's column cuts the
  * route out of the house, and `plotPropColliders` leaves it walk-through).
  */

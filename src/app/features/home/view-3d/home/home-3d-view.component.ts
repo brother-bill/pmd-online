@@ -1319,7 +1319,7 @@ export class Home3dViewComponent {
                     lighting: this.scene?.lighting() ?? null,
                     modelled: this.scene?.modelled() ?? [],
                     ...(this.scene?.counts() ?? { furniture: 0, cards: 0, boxes: 0, floorDecals: 0, wallDecals: 0, residents: 0, residentsShown: 0 }),
-                    ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false, highlighted: null, seeThrough: [] }),
+                    ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false, ghostKind: null, highlighted: null, seeThrough: [] }),
                 };
             },
             /**

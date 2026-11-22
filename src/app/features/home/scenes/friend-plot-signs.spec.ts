@@ -321,13 +321,14 @@ describe('friend-plot signs on the plot scene', () => {
         });
 
         it('stands the show house on the centre cell while unsold, and nothing once sold', () => {
+            // Show home 0's yard is the 7×7 default (#4606): its centre cell is (3,3).
             const { scene } = subject();
             Object.assign(scene, { roomScene: true, sheetLoader: { textureKey: (_kind: string, sheet: string) => `objects-${sheet}`, get: () => undefined } });
             const room = friendLotRoom(0, null);
             scene.friendPlots.lot.set({ slot: 0, room, sold: false, operation: 3 });
             const art = call(scene, 'yardGroundArt', room) as { ground: unknown; house: { door: { x: number; y: number } } | null };
             expect(art.ground).toBeNull();
-            expect(art.house?.door).toEqual({ x: 2 * CELL_PX + CELL_PX / 2, y: 2 * CELL_PX + CELL_PX / 2 });
+            expect(art.house?.door).toEqual({ x: 3 * CELL_PX + CELL_PX / 2, y: 3 * CELL_PX + CELL_PX / 2 });
             scene.friendPlots.lot.set({ slot: 0, room, sold: true, operation: 3 });
             expect((call(scene, 'yardGroundArt', room) as { house: unknown }).house).toBeNull();
         });
@@ -347,7 +348,7 @@ describe('friend-plot signs on the plot scene', () => {
             expect(call(scene, 'home3dYardFacts')).toEqual({
                 ground: null,
                 supports: [],
-                house: { structure: house.id, sheet: house.sheet, w: house.art.w, h: house.art.h, door: { x: 2 * CELL_PX + CELL_PX / 2, y: 2 * CELL_PX + CELL_PX / 2 },
+                house: { structure: house.id, sheet: house.sheet, w: house.art.w, h: house.art.h, door: { x: 3 * CELL_PX + CELL_PX / 2, y: 3 * CELL_PX + CELL_PX / 2 },
                     modelSetbacks: { [`house_${house.id}`]: houseModelSetbackWorld(`house_${house.id}`) } },
             });
             scene.friendPlots.lot.set({ slot: 0, room, sold: true, operation: 3 });

@@ -1,11 +1,13 @@
 /**
  * What the Kecleon counters have SOLD today (owner playtest, 2026-09-27).
  *
- * The daily stock is a pure seeded roll (`dailyShopStock`), so without a
- * record of what left the shelf every reopen of the dialog rolled the full
- * quantities again, and closing and reopening restocked the counter for
- * free. This is that record: one game day, per counter, per refresh index,
- * item → copies sold.
+ * The day's stock is the same list on every open: a pure seeded roll at the
+ * three Kecleon counters (`dailyShopStock`), and api-time's day stock at
+ * Sudowoodo's Wares (`WaresStockService`, #4598). Without a record of what
+ * left the shelf every reopen of the dialog showed the full quantities again,
+ * and closing and reopening restocked the counter for free. This is that
+ * record: one game day, per counter, per refresh index, item → copies sold.
+ * The Wares have no Refresh, so their sales are always at refresh index 0.
  *
  * Stored in `pmdTownRecords.shopSales`, beside `shopRefreshes`, as an opaque
  * object — so it rides the cloud save with the rest of the town records and

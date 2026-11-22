@@ -96,12 +96,16 @@ export const RECIPES: Readonly<Record<string, CollisionRecipe>> = {
         regions: [
             // Groudon's stone dais and the causeway down to the road: the same
             // greys and near-black the boulders are painted in, so they are
-            // flooded from inside the dais and kept inside its rect.
+            // flooded from inside the dais and kept inside its rect. The two
+            // reds last are the dais's glowing seams (four specks of a few px,
+            // at its heart and east of it), painted nowhere else: left out,
+            // each closed an 8px cell in the middle of the dais (#1680's
+            // follow-up, the walker stopped short of the dais's heart).
             {
                 seed: { x: 240, y: 250 },
                 colors: ['584028', '685848', '604830', '583820', '582810', '582008', '583018', '605038', '685040',
                     '581800', '400000', '380000', '200000', '280000', '300000', '501000', '480000', '580000',
-                    '600000', '500000', '480800', '680808', '782008', '701808'],
+                    '600000', '500000', '480800', '680808', '782008', '701808', '800818', '900000'],
                 within: { x: 176, y: 96, w: 128, h: 216 },
             },
         ],
