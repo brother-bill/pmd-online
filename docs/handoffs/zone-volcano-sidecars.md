@@ -17,6 +17,7 @@ night have something to draw in all three areas.
 | `.../authoring/water-proposal.ts` | its ring tracer is exported as `traceMaskRings` (and `ringArea`) for lava to share; water's behavior is unchanged (its spec is green) |
 | **new** specs | `lava-proposal.spec.ts` (synthetic grids: 11 tests); `zone/zone-volcano-lava.spec.ts` (22 tests on the SHA-checked paintings) |
 | `shared/lib/zone-ambience/zone-ambience-contract.spec.ts` | 15 shipped sidecars, not 12 |
+| **new** `features/town/scenes/zone/zone-night-lights.ts` | `zoneSidecarLights`, `zoneLavaLights`, `zoneLavaRegions`, `zoneLightLevel` and `ZoneNightLight` move here unchanged, with no Phaser import; `zone-night.ts` re-exports them. The volcano spec mocked Phaser to import them, and beside `zone-night.spec.ts` in one worker that failed its earcut test 2 runs in 3; with no mock, 4 runs in 4 passed |
 | `docs/design/61-zone-ambience.md` | "The shipped volcano sidecars" and "Lava palette proposal" |
 
 ## What the spec holds (thresholds)
@@ -68,5 +69,28 @@ light map. Nothing is a placeholder.
 
 ## Verification
 
-Listed in the PR body with the final results of lint, typecheck, `test:dir
-src/app/features/town` and the full suite.
+- `pnpm run typecheck`: exit 0.
+- `pnpm run lint`: exit 0 (143 warnings, all pre-existing; type-only cycles at
+  the ceiling, 111). `eslint --no-cache --quiet` over the touched folders: exit 0.
+- `pnpm run lint:spelling`: clean.
+- `pnpm run test:dir src/app/features/town`: 3080 passed, 1 failed. The failure
+  is `zone-night.spec.ts` "keeps lava lit at night", whose earcut spy is not
+  called. That flake predates this branch: it failed in 1 of 2 runs of the same
+  folder on the untouched tree. The lava renderer's handoff recorded it too.
+- `pnpm run test` (full, after the last code change): exit 0, 1607 files, 27,763 passed and 17 skipped. The run before the `zone-night-lights` move had the one flake above.
+- No e2e: a fleet job cannot run Playwright. `e2e/tests/friend-area-collision.spec.ts`
+  enters Volcanic Pit, where lava now mounts, so its next nightly is the first
+  browser run of these sidecars.
+
+## Follow-ups
+
+- **The `zone-night.spec.ts` earcut flake.** Spec files share a worker's modules
+  (`isolate: false`), so `LightMapLayer` binds whichever file's Phaser mock loaded
+  first, usually one with no `Geom.Polygon.Earcut`. Patching the spec's own
+  `import('phaser')` does not reach it (tried: a different instance). The fix is a
+  seam: an `earcut` option on `LightMapLayerOptions` that `ZoneNight` passes
+  through, so the spec injects its spy.
+- The four rock-outcrop fires in Scorched Plains carry no light under this
+  ticket's rule. If the owner wants painted flames to glow after dark whether or
+  not ground needs them, they are four `flame` lights at (50,128), (405,126),
+  (26,318) and (428,315).
