@@ -389,6 +389,13 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
  *   this device made up. The footer says nothing about it (operator
  *   screenshot 2026-11-22: the line was in the body AND the footer, under
  *   fifteen live tabs and a "Page 1 / 1").
+ * - On a short screen (`UI_SHORT_SCREEN_QUERY`, a phone held sideways) the
+ *   closed panel is one row, the line and Try again, with no portrait, and
+ *   the frame body scrolls while it is up (`closedShort`). Stacked and
+ *   centered, it was taller than the pane left under the tabs at 844x390,
+ *   so it spilled over the strip and Try again was clipped off the bottom
+ *   (the Trade Post's empty Market did the same, 2026-11-22). At every size
+ *   it centers `safe`: too tall, it overflows downward, never over the tabs.
  * - Sell stays open at a closed stall. Selling reads only the bag and the
  *   registry's sell prices, and writes only the save: nothing about it
  *   needs the day's stock list or api-time.
@@ -416,7 +423,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
         EmotePreviewComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="title" size="full" scroll="none">
+        <app-pmd-dialog-frame [label]="title" size="full" [scroll]="closedShort() ? 'body' : 'none'">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <!-- Sudowoodo's day (#4598): the server's weekday set, the
                  season's line on a seasonal day, and when the stock next
@@ -477,10 +484,10 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                      grid, so no pager under it. The portrait is
                      decoration (the line names him); with no CDN it is
                      simply left out. -->
-                <div class="closed-state">
-                    @if (keeperPortrait(); as url) {
+                <div class="closed-state" [class.compact]="closedShort()">
+                    @if (!closedShort()) { @if (keeperPortrait(); as url) {
                     <img class="closed-portrait" [src]="url" alt="" />
-                    }
+                    } }
                     <p class="closed-message" role="status">
                         {{ t(retrying() ? 'story.shop.wares.closed_state.retrying' : 'story.shop.wares.closed_state.message') }}
                     </p>
@@ -885,10 +892,30 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                justify-content: center;
+                /* Safe: a panel taller than the pane overflows downward
+                   rather than up over the tab strip (844x390). */
+                justify-content: safe center;
                 gap: var(--ui-space-4, 8px);
                 padding: var(--ui-space-4, 8px);
                 text-align: center;
+            }
+
+            /* A short screen: one row, the line then Try again, no
+               portrait; its own height, centered by auto margins that fall
+               to 0 when there is no room. The frame body scrolls meanwhile
+               (closedShort). */
+            .closed-state.compact {
+                flex: 0 0 auto;
+                flex-direction: row;
+                flex-wrap: wrap;
+                justify-content: center;
+                margin-block: auto;
+                padding: var(--ui-space-3, 6px) 0;
+                text-align: start;
+            }
+
+            .closed-state.compact .closed-message {
+                flex: 1 1 14em;
             }
 
             .closed-portrait {
@@ -993,6 +1020,13 @@ export class KecleonShopDialogComponent {
      * (`PmdItemShelfComponent`).
      */
     protected readonly phone = this.media.phone;
+    /**
+     * The closed stall on a short screen (a phone held sideways): its panel
+     * is one row with no portrait, and the frame body scrolls.
+     */
+    protected readonly closedShort = computed(
+        () => this.media.shortScreen() && this.tab() === 'closed',
+    );
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
     /**

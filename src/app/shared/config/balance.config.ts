@@ -88,7 +88,7 @@ export const BALANCE = {
      * texels 4 and 5 screen px wide and shimmers as the camera moves.
      */
     outdoorFitMaxZoomBoost: 1.25,
-    /** Zone sidecars and both ambience renderers; all lengths are native painting pixels. */
+    /** Zone sidecars and the ambience renderers (water, biome, lava); all lengths are native painting pixels. */
     zoneAmbience: {
         limits: {
             maxRegions: 32, maxVerticesPerPolygon: 64, maxHolesPerRegion: 8,
@@ -113,6 +113,35 @@ export const BALANCE = {
             shoreline: { widthPx: 2, opacity: 0.3, phaseRateHz: 0.4, wavelengthPx: 12 },
             spray: { count: 16, lifetimeMs: 600, ratePerSecond: 12,
                 speedPxPerSecond: 12, gravityPxPerSecondSquared: 24, sizePx: 1, opacity: 0.25 },
+        },
+        /**
+         * A sidecar's `lava` (`LavaRenderer`, parent #4613 item 3). Each frame
+         * is baked from the painting's own pixels inside the region's mask,
+         * and frame 0 of a pool or a flow is the painting exactly.
+         * - `frameCount` frames a loop on Full, `lightFrameCount` on Light
+         *   (Low and the software row): half the frames, so under half the
+         *   strip's bytes.
+         * - `pool`: every pixel eases toward the region's hottest painted
+         *   pixel by up to `heat` over the region's `pulse` (else
+         *   `zoneNight.lava.pulseSeconds`), with a slow roll across the pool
+         *   every `wavelengthPx`.
+         * - `flowing`: the crust slides along `direction` at the region's
+         *   `speed`; two copies `wavelengthPx` apart cross-fade, so the loop
+         *   has no seam.
+         * - `falling`: the same slide straight down at `speedPxPerSecond`,
+         *   and the foot band churns (heat up to `churn`, in waves
+         *   `churnWavelengthPx` apart) instead of sliding.
+         * - `glow`: the soft ADD halo, a `sizePx` texture (`lightSizePx` on
+         *   Light) stretched over the region's box plus `padPx` a side. Its
+         *   alpha is `opacity` times the region's `glow` (else
+         *   `zoneNight.lava.glow`) times the hour's emissive strength.
+         */
+        lava: {
+            frameCount: 12, lightFrameCount: 6,
+            pool: { heat: 0.3, wavelengthPx: 40 },
+            flowing: { wavelengthPx: 24 },
+            falling: { speedPxPerSecond: 18, wavelengthPx: 32, churn: 0.45, churnWavelengthPx: 10 },
+            glow: { sizePx: 32, lightSizePx: 16, opacity: 0.5, padPx: 16 },
         },
         biome: {
             fps: 12, frameCount: 8, opacity: 0.25, particleCount: 24,
@@ -179,6 +208,24 @@ export const BALANCE = {
         },
         /** A sidecar light's `pulse` flicker: its period and depth. */
         lightPulse: { seconds: 3.2, amount: 0.12 },
+        /**
+         * A sidecar lamp (`ZoneLamps`, parent #4613): the prop the night
+         * stands on the painting, lit by `LampSchedule` on `lampLights`.
+         * Two lights in the map a lamp: its HEAD at the flame (`lightOffset`
+         * from the foot), the sidecar's radius and colour at the square
+         * lamps' strength, and a POOL on the ground round its foot, a
+         * `radiusScale` share of that radius at `strength`, so the ground a
+         * player walks up to the lamp on is lit and not only the air round
+         * its flame. Both breathe with the flame's reach. On walkable ground
+         * a lamp gets a `footprint` collider round its foot: `widthShare` of
+         * its frame's width (held to `minWidth`..`maxWidth`) by `height`,
+         * centred on the foot as the Guild Grounds' 16×8 posts are.
+         */
+        lamps: {
+            headStrength: 0.92,
+            pool: { radiusScale: 0.6, strength: 0.6 },
+            footprint: { widthShare: 0.5, minWidth: 8, maxWidth: 24, height: 8 },
+        },
     },
     /** Outdoor lighting: local civil minutes; no simulated gameplay clock. */
     lighting: {

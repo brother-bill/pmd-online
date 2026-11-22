@@ -161,6 +161,8 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
             stagingOwner: 1,
             cameras: { main: { once: cameraOnce } },
             crashReports: { reportRejection },
+            // The arrival's last step (#4607); its own spec is plot-garden-verbs'.
+            plantingGuide: { maybeShow: vi.fn(async () => false) },
             loadShadowArt: vi.fn(async () => undefined),
             loadSparkleArt: vi.fn(async () => undefined),
             rollGardenDay: vi.fn(async () => undefined),
