@@ -1400,6 +1400,11 @@
             },
             "studio": {
                 "prompt": "{{name}}の アトリエ"
+            },
+            "gate": {
+                "place": "たんけんに でかける",
+                "prompt": "たんけんに でかける {{arrow}}",
+                "announce": "ここから たんけんに でかけられます。{{direction}}へ歩き続けると 行き先を選べます。"
             }
         },
         "daily": {

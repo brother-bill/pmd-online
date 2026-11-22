@@ -3200,6 +3200,11 @@
             },
             "studio": {
                 "prompt": "{{name}}'s Look Studio"
+            },
+            "gate": {
+                "place": "Set Out Exploring",
+                "prompt": "Set Out Exploring {{arrow}}",
+                "announce": "Set Out Exploring is here. Keep walking {{direction}} to choose a place."
             }
         },
         "daily": {
