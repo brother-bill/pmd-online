@@ -286,22 +286,13 @@ function canonical(value: unknown): string {
 describe('shipped zone ambience sidecars', () => {
     const files = readdirSync('public/zone-ambience').filter(name => name.endsWith('.json')).sort();
 
-    it('ships the four friend areas and eight boss arenas this contract was widened over', () => {
+    it('still ships the four friend areas and eight boss arenas this contract was widened over', () => {
+        // Later sidecars (the sea Friend Areas, ...) join them; each is held
+        // by the case below and by its own spec against its painting.
         expect(files).toEqual(expect.arrayContaining([
-            'peanut-swamp.json', 'rub-a-dub-river.json', 'turtleshell-pond.json', 'waterfall-lake.json',
-            'magma-cavern.json', 'mt-blaze.json', 'mt-faraway.json', 'mt-steel.json', 'mt-thunder.json',
-            'northern-range.json', 'sky-tower.json', 'stormy-sea.json',
+            'magma-cavern.json', 'mt-blaze.json', 'mt-faraway.json', 'mt-steel.json', 'mt-thunder.json', 'northern-range.json',
+            'peanut-swamp.json', 'rub-a-dub-river.json', 'sky-tower.json', 'stormy-sea.json', 'turtleshell-pond.json', 'waterfall-lake.json',
         ]));
-    });
-
-    it('ships the beach and isle friend areas, each with lamps and a mood (parent #4613)', () => {
-        const coast = ['enclosed-island', 'final-island', 'ice-floe-beach', 'legendary-island', 'shallow-beach', 'southern-island'];
-        expect(files).toEqual(expect.arrayContaining(coast.map(slug => `${slug}.json`)));
-        for (const slug of coast) {
-            const spec = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8')) as { lamps?: unknown[]; mood?: string };
-            expect(spec.lamps?.length, slug).toBeGreaterThan(0);
-            expect(spec.mood, slug).toBe(slug === 'ice-floe-beach' ? 'alpine' : 'coastal');
-        }
     });
 
     it.each(files)('%s still parses to exactly what it says', name => {

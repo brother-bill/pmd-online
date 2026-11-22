@@ -138,8 +138,9 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         // across it. Both are held to "reachable at all" here, and both are
         // held to NOT being swappable by the declaration test below — which
         // is the assertion that would fail if either stall were ever
-        // re-painted as open ground.
-        const acrossACounter = new Set(['megashop', 'relearner']);
+        // re-painted as open ground. `swap`, the tutor stall's twin 112px
+        // east, is the third: Smeargle's Look Studio since 2026-11-22.
+        const acrossACounter = new Set(['megashop', 'relearner', 'studio']);
         for (const station of NORTH_STATIONS) {
             const point = marker(station.anchor);
             const { octants } = SOUTH_REACH.approach(point);

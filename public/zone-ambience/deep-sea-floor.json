@@ -1,0 +1,165 @@
+{
+    "version": 1,
+    "slug": "deep-sea-floor",
+    "painting": {
+        "width": 480,
+        "height": 335
+    },
+    "water": [],
+    "lights": [
+        {
+            "id": "glowing-flower",
+            "x": 241,
+            "y": 158,
+            "radius": 96,
+            "color": "#d0f8f8",
+            "strength": 0.85,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-west-star-flower",
+            "x": 59,
+            "y": 62,
+            "radius": 28,
+            "color": "#e8e8f8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-east-star-flower",
+            "x": 414,
+            "y": 62,
+            "radius": 28,
+            "color": "#e8e8f8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-1-star-flower",
+            "x": 109,
+            "y": 23,
+            "radius": 28,
+            "color": "#e8e8f8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-2-star-flower",
+            "x": 157,
+            "y": 23,
+            "radius": 28,
+            "color": "#e8e8f8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-3-star-flower",
+            "x": 199,
+            "y": 19,
+            "radius": 28,
+            "color": "#e0f8f8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-4-star-flower",
+            "x": 279,
+            "y": 19,
+            "radius": 28,
+            "color": "#e0f8f8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-5-star-flower",
+            "x": 322,
+            "y": 23,
+            "radius": 28,
+            "color": "#e8e8f8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-6-star-flower",
+            "x": 370,
+            "y": 23,
+            "radius": 28,
+            "color": "#e8e8f8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "south-west-star-flower",
+            "x": 47,
+            "y": 319,
+            "radius": 28,
+            "color": "#e8e8f8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "south-east-star-flower",
+            "x": 431,
+            "y": 319,
+            "radius": 28,
+            "color": "#e8e8f8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-west-curl",
+            "x": 163,
+            "y": 65,
+            "radius": 24,
+            "color": "#80e0f0",
+            "strength": 0.5,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-east-curl",
+            "x": 314,
+            "y": 65,
+            "radius": 24,
+            "color": "#80e0f0",
+            "strength": 0.5,
+            "flicker": "pulse"
+        },
+        {
+            "id": "west-curl",
+            "x": 41,
+            "y": 113,
+            "radius": 24,
+            "color": "#80e0f0",
+            "strength": 0.5,
+            "flicker": "pulse"
+        },
+        {
+            "id": "east-curl",
+            "x": 435,
+            "y": 114,
+            "radius": 24,
+            "color": "#80e0f0",
+            "strength": 0.5,
+            "flicker": "pulse"
+        },
+        {
+            "id": "south-west-curl",
+            "x": 105,
+            "y": 310,
+            "radius": 24,
+            "color": "#80e0f0",
+            "strength": 0.5,
+            "flicker": "pulse"
+        },
+        {
+            "id": "south-east-curl",
+            "x": 374,
+            "y": 310,
+            "radius": 24,
+            "color": "#80e0f0",
+            "strength": 0.5,
+            "flicker": "pulse"
+        }
+    ],
+    "mood": "underwater"
+}

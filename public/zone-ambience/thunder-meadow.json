@@ -1,0 +1,48 @@
+{
+    "version": 1,
+    "slug": "thunder-meadow",
+    "painting": {
+        "width": 455,
+        "height": 335
+    },
+    "water": [],
+    "lamps": [
+        {
+            "id": "tree-fire",
+            "sheet": "Campfire_Set.None",
+            "x": 284,
+            "y": 276,
+            "lightOffset": {
+                "x": 1,
+                "y": -21
+            },
+            "radius": 80,
+            "color": "#ff9a3c"
+        },
+        {
+            "id": "plateau-west",
+            "sheet": "Lantern_Stone.None",
+            "x": 152,
+            "y": 204,
+            "lightOffset": {
+                "x": -1,
+                "y": -18
+            },
+            "radius": 44,
+            "color": "#ffe0a0"
+        },
+        {
+            "id": "plateau-east",
+            "sheet": "Lantern_Stone.None",
+            "x": 304,
+            "y": 204,
+            "lightOffset": {
+                "x": -1,
+                "y": -18
+            },
+            "radius": 44,
+            "color": "#ffe0a0"
+        }
+    ],
+    "mood": "arid"
+}

@@ -8,6 +8,7 @@ import { CrashReportService } from '../app/core/services/crash-report/crash-repo
 import { GraphicsSettingsService } from '../app/core/services/graphics/graphics-settings.service';
 import { DialogService } from '../app/core/services/dialog/dialog.service';
 import { Camp3dWalkService, type PlotFacts, type PlotFrame, type PlotSceneSource } from '../app/features/home/services/camp-3d-walk.service';
+import type { WalkShadeFrame } from '../app/features/home/services/walk-frame';
 import { GardenService } from '../app/features/home/services/garden.service';
 import { Home3dOverlayService } from '../app/features/home/services/home-3d-overlay.service';
 import { HomeEditorStore } from '../app/features/home/services/home-editor.store';
@@ -237,6 +238,8 @@ export interface Camp3dViewRig {
     readonly createScene: ReturnType<typeof vi.fn>;
     readonly loadField: ReturnType<typeof vi.fn>;
     readonly frame: ReturnType<typeof signal<PlotFrame | null>>;
+    /** `Camp3dWalkService.partingFrame`: the camera's cover as the plot was left; null unless a spec sets it. */
+    readonly parting: WritableSignal<{ readonly shade: WalkShadeFrame } | null>;
     readonly lost: ReturnType<typeof vi.fn>;
     readonly detach: ReturnType<typeof vi.fn>;
     readonly attach: ReturnType<typeof vi.fn>;
@@ -298,6 +301,7 @@ export interface Camp3dViewOptions {
 /** Configure TestBed and create the view (not yet rendered: call `settle`). */
 export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp3dViewRig> {
     const frame = signal<PlotFrame | null>(campFrame());
+    const parting = signal<{ readonly shade: WalkShadeFrame } | null>(null);
     const detach = vi.fn();
     const attach = vi.fn(() => detach);
     const reported = vi.fn();
@@ -348,7 +352,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: HomeEditorStore, useValue: editor },
             { provide: HomePieceToolbarService, useValue: toolbar },
             { provide: Home3dOverlayService, useValue: { sceneLot } },
-            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame, reportCamera, inputYaw, tap, face } },
+            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), partingFrame: () => parting(), attach, holdFirstFrame, reportCamera, inputYaw, tap, face } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
@@ -379,6 +383,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         createScene,
         loadField,
         frame,
+        parting,
         lost,
         detach,
         holdFirstFrame,

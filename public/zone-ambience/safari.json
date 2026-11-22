@@ -1,0 +1,48 @@
+{
+    "version": 1,
+    "slug": "safari",
+    "painting": {
+        "width": 480,
+        "height": 336
+    },
+    "water": [],
+    "lamps": [
+        {
+            "id": "camp-fire",
+            "sheet": "Explorer_Campfire_Set.None",
+            "x": 232,
+            "y": 180,
+            "lightOffset": {
+                "x": 0,
+                "y": -15
+            },
+            "radius": 72,
+            "color": "#ff9a3c"
+        },
+        {
+            "id": "west-lantern",
+            "sheet": "Crafted_Iron_Lantern.None",
+            "x": 72,
+            "y": 220,
+            "lightOffset": {
+                "x": 4,
+                "y": -14
+            },
+            "radius": 52,
+            "color": "#ffc870"
+        },
+        {
+            "id": "east-lantern",
+            "sheet": "Crafted_Iron_Lantern.None",
+            "x": 388,
+            "y": 232,
+            "lightOffset": {
+                "x": 4,
+                "y": -14
+            },
+            "radius": 52,
+            "color": "#ffc870"
+        }
+    ],
+    "mood": "temperate"
+}
