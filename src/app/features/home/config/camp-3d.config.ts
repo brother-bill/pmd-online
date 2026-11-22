@@ -120,22 +120,21 @@ export const CAMP_3D = {
      * The yard editor over the camp (doc 77 §2.2 and §2.5, A2): the camera's
      * distance while the editor's cursor is up (`camp3dEditorDistance`). It
      * is the nearest distance that holds the whole yard about its centre,
-     * `frameMargin` clear of the framed area's edges (the canvas less the
-     * docked palette), at every one of `camera.stops`, so a turn never crops
-     * it. Where the frame is too narrow for the yard's width even at
-     * `maxDistance` (a phone held upright), it holds the yard's depth and the
-     * camera follows the cursor along it. Held to `minDistance`..`maxDistance`,
-     * inside `camera`'s clamps: a starter's 5 cells come out at the floor, 7,
-     * so the house and the yard's edge stay in the frame, and the 15×15 yard
-     * (#4606) at about 14.3 on a desktop beside the palette. Recentre comes
-     * back to it while the editor is up, the frame's resize or the palette's
-     * dock fits it again, and the walk's own distance comes back when it
-     * closes.
+     * the room's `HOME_3D.frameMargin` clear of the framed area's edges (the
+     * canvas less the docked palette), at every one of `camera.stops`, so a
+     * turn never crops it. Held to `minDistance`..`maxDistance`, inside
+     * `camera`'s clamps: a starter's 5 cells come out at the floor, 7, so the
+     * house and the yard's edge stay in the frame, and the 15×15 yard (#4606)
+     * at about 14.3 on a desktop beside the palette. Where even `maxDistance`
+     * cannot hold the yard's width (a phone held upright, the palette below
+     * the scene), the depth still fits and the camera follows the cursor
+     * along the width. Recentre comes back to it while the editor is up, a
+     * new frame (a resize, the palette docking) fits it again, and the walk's
+     * own distance comes back when it closes.
      */
     editor: {
         minDistance: 7,
         maxDistance: 15,
-        frameMargin: 0.08,
     },
     /**
      * Keeping the lens out of the forest (owner playtest 2026-11-04: a turn
@@ -665,7 +664,12 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 178,666 B
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 179,190 B
+     * (2026-11-22, #4606: the yard editor's camera fits the yard through the
+     * projection, `camp3dEditorDistance`, and fits again on a new frame;
+     * paid for by measuring without three's license banner, which the
+     * production build extracts into `3rdpartylicenses.txt`, and by the
+     * span rule it replaces); 178,666 B
      * (2026-11-21: click to walk and the held right button's face, the
      * props' walk hit and `camp3dGroundAt`, paid for by moving the view's
      * template and style notes out of their strings, which this measure
