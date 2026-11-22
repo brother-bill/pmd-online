@@ -113,8 +113,9 @@ export interface Home3dSceneOptions {
     /**
      * The 2D particle manifest's row for a short key, resolved as the 2D
      * room resolves it (`ParticleLoaderService.sheet`), or null: the room's
-     * ambience plays that sheet. Absent, or null for the key (a sheet the
-     * manifest lacks, `snow` today), the room has no ambience and no error.
+     * ambience, and a watered bed's sparkle, play those sheets. Absent, or
+     * null for the key (a sheet the manifest lacks, `snow` today), that one
+     * plays nothing and raises no error.
      */
     readonly particleSheet?: (shortKey: string) => ParticleFlipbookSheet | null;
     /**
@@ -864,6 +865,8 @@ export class Home3dScene {
         this.reducedMotion = on;
         // Reduce Motion turns the ambience off, as 2D does, rather than freezing it.
         this.syncAmbience();
+        // And a watered bed's sparkle; its wet soil stays.
+        this.room.setGardenReducedMotion(on);
     }
 
     /** The ring's rock, the dig outline and the ambience, as drawn now. */
@@ -932,7 +935,11 @@ export class Home3dScene {
         this.pivot.set(shell.centre.x, shell.centre.y, shell.centre.z);
         this.aimKey(shell);
         const pieces = home3dPieces(layout);
-        const room = new Home3dRoom(shell, pieces, art, { load: next => this.track(this.loadArt(next)) });
+        const room = new Home3dRoom(shell, pieces, art, { load: next => this.track(this.loadArt(next)) }, {
+            sheet: key => this.options.particleSheet?.(key) ?? null,
+            texture: sheet => this.textures.image(particleSheetPath(sheet)),
+        });
+        room.setGardenReducedMotion(this.reducedMotion);
         room.setSurfaceAnisotropy(this.surfaceAnisotropy());
         room.setShadowMapped(this.key.castShadow);
         this.standModels(room, layout);
@@ -1174,6 +1181,8 @@ export class Home3dScene {
         // An emote's particle over its speaker, tinted by the room's light as the ambience is.
         this.emoteParticles.sync(roomFrame?.effects);
         this.emoteParticles.step(nowMs, this.tint);
+        // The watered beds' sparkles, tinted by the room's light as the ambience is.
+        this.room.stepGarden(nowMs, this.tint);
         // The ambience's frames, tinted by the room's light as 2D's overlay tints them.
         const flipbook = this.ambience?.flipbook;
         if (flipbook) {

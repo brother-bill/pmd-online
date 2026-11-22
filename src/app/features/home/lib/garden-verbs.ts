@@ -25,7 +25,7 @@ export const FLOWER_VERB_KEYS: Readonly<Record<FlowerVerb, string>> = {
     compost: 'story.home.garden.verb.compost',
 };
 
-/** Each verb's success line (Water has none: its drops, splash and glint say it). */
+/** Each verb's success line (Water has none: its drops, splash and the wet, sparkling bed say it). */
 export const FLOWER_VERB_DONE_KEYS: Readonly<Record<Exclude<FlowerVerb, 'water'>, string>> = {
     pick: 'story.home.garden.done.pick',
     dig: 'story.home.garden.done.dig',

@@ -430,13 +430,16 @@ export const CAMP_3D = {
     },
     /**
      * Tilled soil under every flower and crop bed (`camp-3d-garden.ts`): its
-     * footprint, under the damp mark and the radiant ring, one instanced draw.
-     * Lit as the ground is. `furrows` across a cell; `edge` the soft border,
-     * as a share of the patch's half-width.
+     * footprint, under the radiant ring, one instanced draw. Lit as the
+     * ground is. `furrows` across a cell; `edge` the soft border, as a share
+     * of the patch's half-width. A bed that drank today wears the wet colour
+     * of its kind (owner #4607), with the sparkle over it (`WATERING`).
      */
     bedSoil: {
         flower: 0x6e4b30,
         crop: 0x5a3c25,
+        wetFlower: 0x3b2618,
+        wetCrop: 0x2f1e12,
         furrows: 3,
         edge: 0.35,
         opacity: 0.92,

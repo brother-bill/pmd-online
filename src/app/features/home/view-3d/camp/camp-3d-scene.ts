@@ -115,7 +115,8 @@ export interface Camp3dSceneOptions {
     /**
      * The 2D particle manifest's row for a short key, resolved as the 2D
      * plot resolves it (`ParticleLoaderService.sheet`), or null: a
-     * watering's drops and splash play those sheets. Absent, or null for a
+     * watering's drops and splash, and a watered bed's sparkle, play those
+     * sheets. Absent, or null for a
      * key, that sheet plays nothing and raises nothing.
      */
     readonly particleSheet?: (shortKey: string) => ParticleFlipbookSheet | null;
@@ -294,7 +295,7 @@ export class Camp3dScene {
     /** The walk's click ray (`walkPick`, `groundAt`) and its NDC point: scratch. */
     private readonly walkRay = new THREE.Raycaster();
     private readonly walkNdc = new THREE.Vector2();
-    /** The garden's watch over the frame and its damp marks (`Camp3dGarden`): it says when to restage the props. */
+    /** The garden's watch over the frame and its marks (wet soil, sparkles, rings) (`Camp3dGarden`): it says when to restage the props. */
     private readonly garden: Camp3dGarden;
     private readonly scenery: CampScenery;
     private readonly models: PmdModelLibrary;
@@ -483,7 +484,11 @@ export class Camp3dScene {
             built.push(this.lamps);
             this.scene.add(this.lamps.group);
             this.lamps.setSources(this.props.lampSources());
-            this.garden = new Camp3dGarden(this.facts, this.field, options.gardenDay, options.defs);
+            this.garden = new Camp3dGarden(this.facts, this.field, options.gardenDay, options.defs, {
+                sheet: key => options.particleSheet?.(key) ?? null,
+                texture: sheet => this.textures.image(particleSheetPath(sheet)),
+            });
+            this.garden.setReducedMotion(this.reducedMotion);
             built.push(this.garden);
             this.scene.add(this.garden.group);
 
@@ -646,6 +651,8 @@ export class Camp3dScene {
     setReducedMotion(on: boolean): void {
         this.reducedMotion = on;
         this.stageCamera.setReducedMotion(on);
+        // A watered bed's sparkle goes under Reduce Motion; its wet soil stays.
+        this.garden.setReducedMotion(on);
     }
 
     /** The ring's rock, the dig outline and the watering, as drawn now. */
@@ -1321,6 +1328,8 @@ export class Camp3dScene {
         this.digOutline.set(frame?.dig);
         this.water.sync(frame?.effects);
         this.water.step(nowMs, this.tint);
+        // The watered beds' sparkles, graded by the camp's light as the splash is.
+        this.garden.step(nowMs, this.tint);
         this.emoteParticles.sync(frame?.effects);
         this.emoteParticles.step(nowMs, this.tint);
         this.actors.sync(actors, this.mountActor, nowMs);
