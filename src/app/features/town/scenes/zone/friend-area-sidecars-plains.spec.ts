@@ -2,15 +2,16 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
 import OBJECTS from '../../../../../testing/fixtures/objects-manifest.json';
 import { zoneObstacles } from '../../../../../testing/home-zone-maps';
 import { mapReach, reachGrid } from '../../../../../testing/station-reach';
 import { rosterBodies } from '../../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../../testing/sprite-frames';
-import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
+import type { ColliderSpec, MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { rasterWaterRegions } from '../../../../core/scenes/district-kit/ambience/water/water-regions';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { lightLuma, lightMapAt, presentLights } from '../../../../shared/lib/lighting/light-map';
 import type { LightSource } from '../../../../shared/lib/lighting/light-map';
@@ -20,10 +21,35 @@ import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import type { ZoneAmbienceLamp, ZoneAmbienceSpec, ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodAmbientAt, zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
-import { colliderCovers, zoneLampFootprint, zoneLampLights } from './zone-lamps';
+import type { colliderCovers as ColliderCovers, zoneLampFootprint as ZoneLampFootprint, zoneLampLights as ZoneLampLights } from './zone-lamps';
 
-// `zone-lamps.ts` reaches Phaser through its district helpers; nothing here draws.
-vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
+/*
+ * What `ZoneLamps` stands up, restated over the same BALANCE rows. A type-only
+ * import of `zone-lamps.ts`, as `zone-night.spec.ts` keeps one: importing it at
+ * run time brings Phaser (and a Phaser mock) into the worker, and under
+ * `isolate: false` that moves which mock `LightMapLayer` binds, which failed
+ * `zone-night.spec.ts`'s earcut spy in the full suite. `zone-lamps.spec.ts`
+ * pins the real functions; the signatures below are held to theirs.
+ */
+const colliderCovers: typeof ColliderCovers = (point, colliders: readonly ColliderSpec[]) => colliders.some(c => c.kind === 'rect'
+    ? point.x >= c.x && point.x <= c.x + c.w && point.y >= c.y && point.y <= c.y + c.h
+    : Math.hypot(point.x - c.cx, point.y - c.cy) <= c.r);
+const zoneLampFootprint: typeof ZoneLampFootprint = (lamp, frameWidth) => {
+    const { widthShare, minWidth, maxWidth, height } = BALANCE.zoneNight.lamps.footprint;
+    const w = Math.min(maxWidth, Math.max(minWidth, Math.round(frameWidth * widthShare)));
+    return { x: lamp.x - w / 2, y: lamp.y - height / 2, w, h: height };
+};
+const zoneLampLights: typeof ZoneLampLights = (lamp, level, reach = 1) => {
+    const tuning = BALANCE.zoneNight.lamps;
+    const colour = Number.parseInt(lamp.color.slice(1), 16);
+    const pool = lamp.radius * tuning.pool.radiusScale;
+    return [
+        { id: `lamp:${lamp.id}`, x: lamp.x + lamp.lightOffset.x, y: lamp.y + lamp.lightOffset.y,
+            radius: lamp.radius * reach, baseRadius: lamp.radius, colour, level, strength: tuning.headStrength },
+        { id: `lamp:${lamp.id}:pool`, x: lamp.x, y: lamp.y,
+            radius: pool * reach, baseRadius: pool, colour, level, strength: tuning.pool.strength },
+    ];
+};
 
 /**
  * The plains, badlands and desert Friend Areas' nights (parent #4613): one
