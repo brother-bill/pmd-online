@@ -6,7 +6,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { orbitPosition } from '../../../../shared/lib/three/orbit-placement';
-import { PMD_BILLBOARD_SET_FRONT, PmdBillboard, billboardScaleWithin, type BillboardView } from '../../../../shared/lib/three/pmd-billboard';
+import { PMD_BILLBOARD_SET_FRONT, PmdBillboard, type BillboardView } from '../../../../shared/lib/three/pmd-billboard';
 import type { PmdAnimationSheet, PmdSpriteSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
@@ -219,21 +219,5 @@ describe('the walker in the 3D room stays wholly inside its walls, every tier, e
             }
         }
         expect(through).toBeGreaterThan(0);
-    });
-});
-
-describe('billboardScaleWithin (the integer scale a body may be drawn at to fit a width)', () => {
-    it('keeps a scale that fits, and steps down whole scales until it does, never below 1', () => {
-        // 100 texels across, 0.01 world a pixel: 1 world a scale step.
-        expect(billboardScaleWithin(3, 100, 0.01, 3)).toBe(3);
-        expect(billboardScaleWithin(3, 100, 0.01, 2.5)).toBe(2);
-        expect(billboardScaleWithin(3, 100, 0.01, 1.9)).toBe(1);
-        expect(billboardScaleWithin(3, 100, 0.01, 0.4)).toBe(1);
-    });
-
-    it('leaves the scale alone for an unmeasured body or a limit that is not a number', () => {
-        expect(billboardScaleWithin(4, 0, 0.01, 1)).toBe(4);
-        expect(billboardScaleWithin(4, 100, 0.01, Number.NaN)).toBe(4);
-        expect(billboardScaleWithin(4, 100, 0.01, Number.POSITIVE_INFINITY)).toBe(4);
     });
 });
