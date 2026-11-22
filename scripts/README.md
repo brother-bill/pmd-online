@@ -124,6 +124,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`capture-home-editor.cjs`](capture-home-editor.cjs) | The home editor in 2D and 3D, desktop and phone |
 | [`capture-home-yard.cjs`](capture-home-yard.cjs) | The home yard at noon and at night, in 2D and 3D |
 | [`capture-camp-3d-table.cjs`](capture-camp-3d-table.cjs) | The 3D yard at 2560×1440: a driftwood table a crate high and a candle on its top |
+| [`capture-wares-stall.cjs`](capture-wares-stall.cjs) | Sudowoodo's stall on a camp in 3D and 2D at any viewport, the Wares prompt up, and (with `square`) the square where it stood |
 | [`capture-house-v2.cjs`](capture-house-v2.cjs) | The V2 house on the Luminous Spring camp, before and after, by day and by night |
 | [`capture-lake-chrome.cjs`](capture-lake-chrome.cjs) | Whiscash Pond's lake chrome at rest, reeling (the button held) and landed |
 | [`capture-lake-scenery.cjs`](capture-lake-scenery.cjs) | Whiscash Pond's lake at Low and High once its scenery models are in, with the slots and files that stood |
