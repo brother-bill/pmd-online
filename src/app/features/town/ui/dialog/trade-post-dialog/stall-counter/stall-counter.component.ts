@@ -123,7 +123,9 @@ export class StallCounterState {
  *
  * Each shelf is `app-pmd-item-shelf`, the Kecleon counters' layout: an
  * `appPmdIconGrid` + `appPmdItemTileFit` grid of item tiles with its rail,
- * and the detail pane beside it (under it on a portrait phone).
+ * and the detail pane beside it (under it on a portrait phone). The rail is
+ * the shelf's one pager, and there is none while the shelf fits on one page
+ * (`hideSingle`): "Page 1 / 1" turns nothing.
  *
  * - **Your listings.** A tile per listing, its status in words (For sale,
  *   Sold, Taken down, Expired) and its expiry date under the name; a closed
@@ -263,7 +265,7 @@ export class StallCounterState {
                 </li>
                 }
             </ul>
-            <app-pmd-cursor-rail [list]="listingGrid" />
+            <app-pmd-cursor-rail [list]="listingGrid" [hideSingle]="true" />
 
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selectedListing(); as row) {
@@ -338,7 +340,7 @@ export class StallCounterState {
                 </li>
                 }
             </ul>
-            <app-pmd-cursor-rail [list]="pickGrid" />
+            <app-pmd-cursor-rail [list]="pickGrid" [hideSingle]="true" />
 
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selectedPick(); as pick) {

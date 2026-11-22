@@ -257,17 +257,17 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         expect(subject.player.inputLocked).toBe(true);
     });
 
-    it('does not queue the glint or day roll after a cancelled shadow stage', async () => {
+    it('does not queue the sparkle or day roll after a cancelled shadow stage', async () => {
         const wait = deferred();
         const subject = staged({
             loadShadowArt: () => wait.promise,
-            loadGlintArt: vi.fn(), rollGardenDay: vi.fn(),
+            loadSparkleArt: vi.fn(), rollGardenDay: vi.fn(),
         });
         const pending = staging.onDistrictReady.call(subject);
         nextVisit(subject);
         wait.resolve();
         await pending;
-        expect(subject.loadGlintArt).not.toHaveBeenCalled();
+        expect(subject.loadSparkleArt).not.toHaveBeenCalled();
         expect(subject.rollGardenDay).not.toHaveBeenCalled();
     });
 

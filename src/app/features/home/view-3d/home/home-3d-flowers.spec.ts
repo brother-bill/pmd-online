@@ -24,7 +24,7 @@ import { Home3dScene } from './home-3d-scene';
  * A flower bed in the home's 3D room, the docked editor's yard box and a
  * slot's view (the 2D/3D parity audit's gap 2, 2026-11-18): it stands as its
  * stage's model, tinted and posed as the camp's, one plant a cell, with the
- * camp's soil, damp mark and radiant ring on the floor under it, on the
+ * camp's soil (wet where it drank) and radiant ring on the floor under it, on the
  * garden's day the room scene draws its 2D beds on.
  */
 
@@ -193,21 +193,24 @@ describe('Home3dRoom — a flower bed in the room', () => {
         view.dispose();
     });
 
-    it("lays the camp's soil, damp mark and radiant ring on the floor, on the garden's day", () => {
+    it("lays the camp's soil (wet where it drank) and radiant ring on the floor, on the garden's day", () => {
         const layout = room(bed('wet', 0, 1, watered('bloom')), bed('dry', 3, 1, dry('sprout')), bed('gold', 6, 1, radiant('bloom')));
         const view = build(layout);
         view.syncGarden(layout, DAY);
         expect(view.gardenMarks()).toEqual({ soil: 3, damp: 1, radiant: 1 });
-        const damp = view.group.getObjectByName('camp-3d-damp') as THREE.InstancedMesh;
+        const soil = view.group.getObjectByName('camp-3d-soil') as THREE.InstancedMesh;
+        const colour = new THREE.Color();
+        soil.getColorAt(0, colour);
+        expect(colour.getHex()).toBe(new THREE.Color(CAMP_3D.bedSoil.wetFlower).getHex());
         const at = new THREE.Matrix4();
-        damp.getMatrixAt(0, at);
+        soil.getMatrixAt(0, at);
         const position = new THREE.Vector3().setFromMatrixPosition(at);
         const footprint = footprintSize(BED, layout.placed[0]);
         const ground = home3dGardenGround(layout).toWorld((0 + footprint.w / 2) * CELL_PX, (1 + footprint.h / 2) * CELL_PX);
         expect(position.x).toBeCloseTo(ground.x);
         expect(position.z).toBeCloseTo(ground.z);
-        // Over the floor and the contact shadows.
-        expect(position.y).toBeGreaterThan(HOME_3D.floorLift.shadow);
+        // Over the floor.
+        expect(position.y).toBeGreaterThan(0);
 
         // No day: nothing drank today, but a bed is still a bed and radiant is in the genes.
         view.syncGarden(layout, undefined);

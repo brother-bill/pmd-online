@@ -2,8 +2,14 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { Home3dRoom, type Home3dYardArt } from './home-3d-room';
 import type { Home3dArt } from './home-3d-art';
-import { HOME_3D_WORLD_PER_PX, home3dShell, home3dYardShell } from './home-3d-layout';
-import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
+import { HOME_3D_WORLD_PER_PX, home3dPieces, home3dShell, home3dYardShell } from './home-3d-layout';
+import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { CAMP_3D } from '../../config/camp-3d.config';
+import { WATERING } from '../../lib/watering';
+import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
+import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
+import type { FlowerState } from '../../../../shared/lib/garden/garden';
+import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { GROUND_TIMBER, yardGroundSupportTiles } from '../../../../shared/lib/home-draw/yard-ground';
 
 const layout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [] };
@@ -131,5 +137,77 @@ describe('required timber bounded loading and source phase', () => {
             expect(room.group.visible).toBe(false); expect(room.isReady).toBe(false); room.dispose();
             expect(vi.getTimerCount()).toBe(0);
         } finally { vi.useRealTimers(); }
+    });
+});
+
+describe('an indoor bed watered today (owner #4607)', () => {
+    const DAY = '2026-11-22';
+    const bedRow = Object.values(FURNITURE_REGISTRY).find(def => flowerSpeciesOf(def.id))!;
+    const bed = (id: string, x: number, state: FlowerState): PlacedItem => ({ instanceId: id, furnitureId: bedRow.id, x, y: 1, rot: 0, layer: 'floor', state });
+    const watered = (stage: FlowerState['stage']): FlowerState => ({ genes: '111', stage, wateredDay: DAY, birthDay: DAY });
+    const dry = (stage: FlowerState['stage']): FlowerState => ({ genes: '111', stage, wateredDay: '2026-11-21', birthDay: DAY });
+    const sheet: ParticleFlipbookSheet = {
+        key: 'Screen_Sparkle_RSE.None', image: 'Screen_Sparkle_RSE.None.png',
+        rows: 1, frames_per_row: 4, frame_width: 16, frame_height: 16, row_directions: ['down'],
+    };
+    function indoor(room: RoomLayout, sparkle = true): Home3dRoom {
+        return new Home3dRoom(home3dShell(room), home3dPieces(room), {
+            floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null,
+        }, { load: async art => opaqueTexture(art) }, sparkle ? {
+            sheet: key => (key === WATERING.sparkleParticle ? sheet : null),
+            texture: async () => new THREE.DataTexture(new Uint8Array(4).fill(255), 1, 1),
+        } : undefined);
+    }
+    const sparkles = (room: Home3dRoom) => ({ listed: room.garden.sparkleCount(), drawn: room.garden.sparklesDrawn() });
+    const wetColour = (room: Home3dRoom, index: number): number => {
+        const colour = new THREE.Color();
+        (room.group.getObjectByName('camp-3d-soil') as THREE.InstancedMesh).getColorAt(index, colour);
+        return colour.getHex();
+    };
+
+    it('wears the wet soil colour and one sparkle; a dry bed neither', async () => {
+        const layout: RoomLayout = { id: 'main', w: 8, h: 6, placed: [bed('wet', 0, watered('seed')), bed('dry', 4, dry('bloom'))] };
+        const room = indoor(layout);
+        room.syncGarden(layout, DAY);
+        expect(room.gardenMarks()).toEqual({ soil: 2, damp: 1, radiant: 0 });
+        expect(wetColour(room, 0)).toBe(new THREE.Color(CAMP_3D.bedSoil.wetFlower).getHex());
+        expect(wetColour(room, 1)).toBe(new THREE.Color(CAMP_3D.bedSoil.flower).getHex());
+        await tick();
+        room.garden.step(250);
+        expect(sparkles(room)).toEqual({ listed: 1, drawn: 1 });
+        expect(room.group.getObjectByName('camp-3d-sparkle')?.visible).toBe(true);
+        // The day rolls: dry soil and no sparkle.
+        room.syncGarden(layout, '2026-11-23');
+        room.garden.step(300);
+        expect(room.gardenMarks().damp).toBe(0);
+        expect(sparkles(room)).toEqual({ listed: 0, drawn: 0 });
+        expect(wetColour(room, 0)).toBe(new THREE.Color(CAMP_3D.bedSoil.flower).getHex());
+        room.dispose();
+    });
+
+    it('plays no sparkle under Reduce Motion, and keeps the wet soil', async () => {
+        const layout: RoomLayout = { id: 'main', w: 8, h: 6, placed: [bed('wet', 0, watered('sprout'))] };
+        const room = indoor(layout);
+        room.garden.setReducedMotion(true);
+        room.syncGarden(layout, DAY);
+        await tick();
+        room.garden.step(250);
+        expect(sparkles(room)).toEqual({ listed: 0, drawn: 0 });
+        expect(room.gardenMarks().damp).toBe(1);
+        expect(wetColour(room, 0)).toBe(new THREE.Color(CAMP_3D.bedSoil.wetFlower).getHex());
+        room.garden.setReducedMotion(false);
+        room.garden.step(300);
+        expect(sparkles(room)).toEqual({ listed: 1, drawn: 1 });
+        room.dispose();
+    });
+
+    it('wears the wet soil alone with no sparkle source', () => {
+        const layout: RoomLayout = { id: 'main', w: 8, h: 6, placed: [bed('wet', 0, watered('bloom'))] };
+        const room = indoor(layout, false);
+        room.syncGarden(layout, DAY);
+        room.garden.step(250);
+        expect(room.gardenMarks().damp).toBe(1);
+        expect(sparkles(room)).toEqual({ listed: 1, drawn: 0 });
+        room.dispose();
     });
 });

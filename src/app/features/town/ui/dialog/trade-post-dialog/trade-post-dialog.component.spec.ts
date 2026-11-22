@@ -220,6 +220,12 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         expect(wallet(element)).toContain(walletLine(40));
     });
 
+    /** The Market rail's next-page chevron. */
+    const nextPage = (element: HTMLElement): HTMLButtonElement =>
+        element.querySelector<HTMLButtonElement>(
+            `app-pmd-cursor-rail button[aria-label="${enText('list_nav.next_page')}"]`,
+        )!;
+
     it('keeps each counter where the player left it across a tab switch', async () => {
         // The counters are components that come and go with their tab, so
         // what a player had set up lives in state the shell provides: the
@@ -232,7 +238,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         const priceToggle = () => sortToggle(element, 'story.market.sort.priceAsc');
         priceToggle().click();
         await flush(fixture);
-        element.querySelector<HTMLButtonElement>('.pager button:last-of-type')!.click();
+        nextPage(element).click();
         await flush(fixture);
         expect(priceToggle().getAttribute('aria-pressed')).toBe('true');
 
@@ -242,8 +248,8 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         await flush(fixture);
 
         expect(priceToggle().getAttribute('aria-pressed')).toBe('true');
-        expect(element.querySelector('.page-label')!.textContent!.trim()).toBe(
-            enText('story.market.page.current').replace('{{page}}', '2'),
+        expect(element.querySelector('app-pmd-cursor-rail .counter')!.textContent!.trim()).toBe(
+            enText('list_nav.page_open').replace('{{page}}', '2'),
         );
         expect(browse.mock.calls.at(-1)![0]).toMatchObject({ sort: 'price-asc', cursor: 'next-page' });
     });

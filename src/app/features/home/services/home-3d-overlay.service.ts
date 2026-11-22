@@ -76,8 +76,8 @@ export interface Home3dSceneFacts {
     readonly residents: readonly Home3dResident[];
     /**
      * The garden's day the room scene draws its flowers on (`flowerLook`),
-     * as of the view opening: a bed watered on it shows its damp mark (and
-     * a watered bloom its glint). Absent before the scene's first roll, and
+     * as of the view opening: a bed watered on it wears wet soil and a
+     * sparkle. Absent before the scene's first roll, and
      * then no bed is damp, as in 2D. The frame carries it live (`gardenDay`).
      */
     readonly gardenDay?: string;

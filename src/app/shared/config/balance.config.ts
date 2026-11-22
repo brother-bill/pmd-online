@@ -4138,6 +4138,13 @@ export const BALANCE = {
      */
     flowerDampMarkScale: 0.66,
     /**
+     * How long the planting guide's time-lapse holds each of its five frames
+     * (`PlantingTimelapseComponent`), ms. Long enough to read a caption
+     * aloud; the loop then runs 8 s, past WCAG 2.2.2's five, so it carries
+     * a Pause.
+     */
+    gardenGuideFrameMs: 1600,
+    /**
      * Furniture that lights up at night (`FurnitureDef.emissive`,
      * `features/home/lib/furniture-glow.ts`). The row says the light's color
      * and its half width; the pool is `heightOfWidth` as tall as it is wide,

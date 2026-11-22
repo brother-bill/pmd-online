@@ -79,6 +79,9 @@ import {
     getItemDef,
 } from '../../../../../shared/config/item-registry';
 import { unlockedWildRows } from '../../../../../shared/lib/garden/garden';
+import { isWateringCan } from '../../../../../shared/lib/garden/garden-tend';
+import { PlantingGuideService } from '../../../../home/services/planting-guide.service';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { ShopRefreshService } from '../../../services/shop-refresh.service';
 import { WaresStockService } from '../../../services/wares-stock.service';
@@ -969,6 +972,8 @@ export class KecleonShopDialogComponent {
     protected readonly shopRefresh = inject(ShopRefreshService);
     private readonly daily = inject(DailyCycleService);
     private readonly waresStock = inject(WaresStockService);
+    private readonly plantingGuide = inject(PlantingGuideService);
+    private readonly crashReports = inject(CrashReportService);
     private readonly portraits = inject(PortraitLoaderService);
 
     private readonly media = inject(PmdPointerMediaService);
@@ -1134,6 +1139,12 @@ export class KecleonShopDialogComponent {
     private readonly cursor = signal(0);
     /** An action is still landing: a second press waits for it. */
     private acting = false;
+    /**
+     * A watering can was just bought: once the press has put focus back
+     * where it belongs, the planting guide may stack over the counter
+     * (`PlantingGuideService.maybeShow`, #4607), and closing it returns there.
+     */
+    private plantingGuideDue = false;
 
     /** The one icon grid: what it points at is what the Buy panel shows. */
     private readonly grid = viewChild<PmdIconGridDirective<ShopRow>>('grid');
@@ -1888,7 +1899,25 @@ export class KecleonShopDialogComponent {
                 const now = this.selected();
                 if (!now || now.key !== row.key || now.disabled) this.returnToShelf();
             }
+            if (this.plantingGuideDue) this.offerPlantingGuide();
         }
+    }
+
+    /**
+     * The guide opens after the next render, behind `returnToShelf`'s focus
+     * move, so the CDK remembers the shelf cell as the place to send focus
+     * back to rather than a panel button the purchase just took away.
+     */
+    private offerPlantingGuide(): void {
+        this.plantingGuideDue = false;
+        if (this.destroyRef.destroyed) return;
+        afterNextRender(
+            () => {
+                if (this.destroyRef.destroyed) return;
+                this.plantingGuide.maybeShow().catch(this.crashReports.reportRejection('KecleonShop.plantingGuide'));
+            },
+            { injector: this.injector },
+        );
     }
 
     protected async buy(entry: ShopStockEntry): Promise<void> {
@@ -1955,6 +1984,7 @@ export class KecleonShopDialogComponent {
             return;
         }
         await this.save.addToBag(entry.itemKey, bundle);
+        if (isWateringCan(entry.itemKey)) this.plantingGuideDue = true;
         // Only the day's STOCK is ledgered (a Kecleon roll, or the Wares'
         // furniture from api-time). The garden, workshop, swatch, emote and
         // ground shelves are not stock — each takes itself off the shelf by
