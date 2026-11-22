@@ -501,6 +501,7 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
             sitting: undefined,
             digging: undefined,
             interiorEnteredAt: Date.now() - (opts.enteredAgo ?? 10_000),
+            innerDoorWalk: 0,
             standingRoomId: rooms[active].id,
             lotView: () => null,
             viewRoom: () => rooms[active],
@@ -556,9 +557,35 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
         ]);
         expect(f.s['standingRoomId']).toBe('ext');
         expect(f.s['departing']).toBe(false);
-        expect((f.s['player'] as { inputLocked: boolean }).inputLocked).toBe(false);
+        await vi.waitFor(() => expect((f.s['player'] as { inputLocked: boolean }).inputLocked).toBe(false));
         expect((f.s['roomAnnouncer'] as { announce: ReturnType<typeof vi.fn> }).announce).toHaveBeenCalledWith('story.home.room.ext', 'polite');
         expect((f.s['dialogService'] as { open: ReturnType<typeof vi.fn> }).open).not.toHaveBeenCalled();
+    });
+
+    it('keeps the walker on the door they came in by until the room is on screen (home-back-room e2e, 2026-11-22)', async () => {
+        // The arrow that walked them in is still held as the room changes
+        // under the card; given back then, it walked them a cell on, unseen.
+        const f = subject({ shown: 'main', cell: { x: 9, y: 1 } });
+        let lift!: (arrived: boolean) => void;
+        (f.s['sceneLoading'] as { arrive: unknown }).arrive = vi.fn(() => new Promise<boolean>(resolve => { lift = resolve; }));
+        await f.call('walkThroughInnerDoor');
+        const player = f.s['player'] as { inputLocked: boolean };
+        expect(f.shown()).toBe('ext');
+        expect(f.s['departing']).toBe(false);
+        expect(player.inputLocked, 'still locked while the card is up').toBe(true);
+        lift(true);
+        await vi.waitFor(() => expect(player.inputLocked).toBe(false));
+    });
+
+    it('a reveal that lands once the walker is on the way out of the house leaves them to that departure', async () => {
+        const f = subject({ shown: 'main', cell: { x: 9, y: 1 } });
+        let lift!: (arrived: boolean) => void;
+        (f.s['sceneLoading'] as { arrive: unknown }).arrive = vi.fn(() => new Promise<boolean>(resolve => { lift = resolve; }));
+        await f.call('walkThroughInnerDoor');
+        f.s['departing'] = true;
+        lift(false);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect((f.s['player'] as { inputLocked: boolean }).inputLocked).toBe(true);
     });
 
     it('walks back out of the back room onto the main room\'s step, facing away from the door', async () => {
@@ -622,5 +649,76 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
         (f.s['editor'] as { rooms: () => RoomLayout[] }).rooms = () => [main, yard];
         expect(f.call('innerDoor')).toBeNull();
         expect(f.call('atInnerDoor')).toBeNull();
+    });
+});
+
+describe('the room sits in the middle of the view (home-back-room e2e screenshot, 2026-11-22)', () => {
+    /**
+     * `refreshRoomPhysics` over stand-ins: a camera that clamps as Phaser's
+     * does (`BaseCamera.clampX`: the bounds' start pinned to the view's),
+     * unless `centreShortBounds` replaced the clamp.
+     */
+    function phaserClamp(scroll: number, start: number, size: number, view: number, zoom: number): number {
+        const display = view / zoom;
+        const min = start + (display - view) / 2;
+        const max = Math.max(min, min + size - display);
+        return scroll < min ? min : scroll > max ? max : scroll;
+    }
+
+    function framed(room: RoomLayout) {
+        const camera = {
+            width: 1920, height: 1080, zoomX: 1, zoomY: 1,
+            _bounds: undefined as { x: number; y: number; width: number; height: number } | undefined,
+            setBounds(x: number, y: number, width: number, height: number) { this._bounds = { x, y, width, height }; },
+            startFollow: vi.fn(),
+            setZoom(zoom: number) { this.zoomX = zoom; this.zoomY = zoom; },
+            roundPixels: false,
+            // Phaser 4's `BaseCamera.clampX` / `clampY`, line for line.
+            clampX(x: number) { return phaserClamp(x, this._bounds!.x, this._bounds!.width, this.width, this.zoomX); },
+            clampY(y: number) { return phaserClamp(y, this._bounds!.y, this._bounds!.height, this.height, this.zoomY); },
+        };
+        const stub = { setOrigin: () => stub, setDepth: () => stub };
+        const s: Record<string, unknown> = {
+            roomScene: true,
+            player: { sprite: { x: 0, y: 0, body: { reset: vi.fn() }, setPosition: vi.fn() }, face: vi.fn() },
+            houseSet: {},
+            houseOrigin: { x: 0, y: 16 },
+            descriptor: { zoom: 8 },
+            obstacles: undefined,
+            sitting: undefined,
+            cameras: { main: camera },
+            physics: {
+                world: { setBounds: vi.fn(), fixedStep: true },
+                add: { staticGroup: () => ({ add: vi.fn(), destroy: vi.fn() }), existing: vi.fn() },
+            },
+            add: { rectangle: () => stub, circle: () => stub, graphics: () => stub },
+            attachPlayerCollider: vi.fn(),
+            placeLeader: vi.fn(),
+        };
+        (Reflect.get(PlotScene.prototype, 'refreshRoomPhysics') as (this: unknown, room: RoomLayout, respawn?: boolean) => void).call(s, room, true);
+        // Where the room's left and top edges land on the 1920x1080 game, and what is left after its far edges.
+        const zoom = camera.zoomX;
+        const b = camera._bounds!;
+        const sx = camera.clampX(0);
+        const sy = camera.clampY(0);
+        const left = (b.x - (sx + camera.width / 2)) * zoom + camera.width / 2;
+        const top = (b.y - (sy + camera.height / 2)) * zoom + camera.height / 2;
+        return { left, right: camera.width - (left + b.width * zoom), top, bottom: camera.height - (top + b.height * zoom) };
+    }
+
+    it('centers the 8x6 back room on both axes, not against the top-left corner', () => {
+        const bars = framed({ id: 'ext', w: 8, h: 6, placed: [] });
+        // 8 x 16 x 8 = 1024 px of room on a 1920 px game; 7 rows (the wall face's included) x 128 = 896 of 1080.
+        expect(bars).toEqual({ left: 448, right: 448, top: 92, bottom: 92 });
+    });
+
+    it('centers the 12x8 main room across, and leaves its height (taller than the view) to the follow', () => {
+        const bars = framed({ id: 'main', w: 12, h: 8, placed: [] });
+        // 12 x 16 x 8 = 1536 px of 1920: it was 0 on the left and 384 on the right.
+        expect(bars.left).toBe(192);
+        expect(bars.right).toBe(192);
+        // 9 rows x 128 = 1152 px, taller than 1080: the room covers the view top to bottom, as before.
+        expect(bars.top).toBeLessThanOrEqual(0);
+        expect(bars.bottom).toBeLessThanOrEqual(0);
     });
 });

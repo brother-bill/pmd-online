@@ -91,7 +91,12 @@ async function standBefore(page: Page, door: InnerDoorState): Promise<void> {
 
 /**
  * Walk INTO the door with the arrow key held until the room on screen is
- * the one it leads to (never a timed hold), then let go.
+ * the one it leads to (never a timed hold), then let go. The room changes
+ * under the loading card and the walker is held on the far side's door
+ * until the card has lifted (`walkThroughInnerDoor`), so the key let go of
+ * here leaves them ON that door, which is what the arrivals below assert.
+ * Before 2026-11-22 the walker was given back under the card and the held
+ * key walked them a cell on, unseen ({3,4} for the back room's {3,5}).
  */
 async function walkThrough(page: Page, door: InnerDoorState): Promise<void> {
     const key = door.intent === 'up' ? 'ArrowUp' : 'ArrowDown';
