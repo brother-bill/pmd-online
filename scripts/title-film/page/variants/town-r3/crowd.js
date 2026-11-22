@@ -161,7 +161,12 @@ class Crowd {
         body.textContent = text;
         box.tails = [
             el('div', 'abs', box, { top: 'auto', left: '50%', bottom: '-14px', marginLeft: '-11px', width: '0', height: '0', borderLeft: '11px solid transparent', borderRight: '11px solid transparent', borderTop: `15px solid ${INK}` }),
-            el('div', 'abs', box, { top: 'auto', left: '50%', bottom: '-9px', marginLeft: '-7px', width: '0', height: '0', borderLeft: '7px solid transparent', borderRight: '7px solid transparent', borderTop: `10px solid ${CREAM}` }),
+            // The fill's triangle starts at the TOP of the body's 3 px border (13 px
+            // tall from 9 px below the box), on the same slope as before, so it
+            // paints over the border across the tail's mouth: bubble and tail
+            // read as one outline (owner 2026-11-21: "the arrow edge connected
+            // to the bubble has an outline instead of feeling like one piece").
+            el('div', 'abs', box, { top: 'auto', left: '50%', bottom: '-9px', marginLeft: '-9.1px', width: '0', height: '0', borderLeft: '9.1px solid transparent', borderRight: '9.1px solid transparent', borderTop: `13px solid ${CREAM}` }),
         ];
         return box;
     }
