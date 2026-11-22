@@ -1,23 +1,33 @@
 import { signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { Mock } from 'vitest';
 import type { ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import type { Mock } from 'vitest';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslateService } from '@ngx-translate/core';
+import { MissingTranslationHandler, TranslateModule } from '@ngx-translate/core';
+import type { MissingTranslationHandlerParams } from '@ngx-translate/core';
+import { pressActivationKey } from '@singularity/ngx-ui';
 import { TradeDialogComponent } from './trade-dialog.component';
 import type { TradeBagStack, TradeDialogActions, TradeDialogData } from './trade-dialog.component';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { TRADE_SUMMARY_ITEM_GLYPH } from '../../../../../shared/components/trade-summary/trade-summary.component';
 import { WATERING_CAN_ID } from '../../../../../shared/config/item-registry';
 import { stackCapFor } from '../../../../../shared/lib/items/item-stacking';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { TradeView } from '../../../lib/trade/trade-machine';
 
 /**
- * The trade table (doc 54 §6.3, TR-3), driven the way TR-5 will drive it:
- * one `TradeView` signal, one bag signal and a spy for every action. The
- * translate stub echoes the key with its params, so an assertion reads
- * which sentence was chosen and what went into it.
+ * The trade table (doc 54 §6.3, TR-3), driven the way TR-5 drives it: one
+ * `TradeView` signal, one bag signal and a spy for every action. Every
+ * string echoes its key with its params (the missing-translation handler,
+ * so the dialog's `instant` and the summary's pipe say the same), so an
+ * assertion reads which sentence was chosen and what went into it.
+ *
+ * There is no e2e for the table: it needs two paired boots, and the one
+ * two-player e2e (`dojo-seal`) is the Dojo's.
  */
 const BAG: TradeBagStack[] = [
     { itemId: 'oran_berry', qty: 12, stickyQty: 2 },
@@ -46,8 +56,14 @@ function view(over: Partial<TradeView> = {}): TradeView {
     };
 }
 
-function echo(key: string, params?: Record<string, unknown>): string {
+function echo(key: string, params?: object): string {
     return params ? `${key} ${JSON.stringify(params)}` : key;
+}
+
+class EchoMissing implements MissingTranslationHandler {
+    handle(params: MissingTranslationHandlerParams): string {
+        return echo(params.key, params.interpolateParams);
+    }
 }
 
 describe('TradeDialogComponent', () => {
@@ -68,18 +84,27 @@ describe('TradeDialogComponent', () => {
         };
         const data: TradeDialogData = { view: tradeView, bag, actions };
         await TestBed.configureTestingModule({
-            imports: [TradeDialogComponent],
+            imports: [
+                TradeDialogComponent,
+                TranslateModule.forRoot({
+                    missingTranslationHandler: { provide: MissingTranslationHandler, useClass: EchoMissing },
+                }),
+            ],
             providers: [
                 new FakeMediaMatcher().provider(),
                 { provide: DIALOG_DATA, useValue: data },
                 { provide: DialogRef, useValue: { close: vi.fn() } },
-                { provide: TranslateService, useValue: { instant: echo } },
             ],
         }).compileComponents();
         fixture = TestBed.createComponent(TradeDialogComponent);
+        document.body.appendChild(fixture.nativeElement as HTMLElement);
         fixture.detectChanges();
         await fixture.whenStable();
         el = fixture.nativeElement as HTMLElement;
+    });
+
+    afterEach(() => {
+        el.remove();
     });
 
     async function settle(): Promise<void> {
@@ -88,7 +113,7 @@ describe('TradeDialogComponent', () => {
         fixture.detectChanges();
     }
 
-    function bagButtons(): HTMLButtonElement[] {
+    function tiles(): HTMLButtonElement[] {
         return [...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')];
     }
 
@@ -96,13 +121,34 @@ describe('TradeDialogComponent', () => {
         return el.querySelector('.live[role="status"]')?.textContent?.trim() ?? '';
     }
 
-    it('walks bag → my offer → their offer → Ready → Cancel, one stop each', () => {
+    const text = (node: Element | null): string => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    function paneTitle(): string {
+        return text(el.querySelector('.panel-title'));
+    }
+
+    function spin(): HTMLElement | null {
+        return el.querySelector<HTMLElement>('.panel-actions lib-game-stepper [role="spinbutton"]');
+    }
+
+    function press(target: Element, key: string): KeyboardEvent {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        fixture.detectChanges();
+        return event;
+    }
+
+    function status(): HTMLElement {
+        return el.querySelector<HTMLElement>('app-pmd-trade-summary [data-field="status"] .status')!;
+    }
+
+    it('walks bag → the pane → their side → Ready → Cancel, one stop each', () => {
         const stops = [...el.querySelectorAll<HTMLElement>('button, [tabindex], li')]
             .filter(node => node.tabIndex >= 0 && !(node as HTMLButtonElement).disabled)
             .filter(node => node.closest('[aria-hidden="true"], [inert]') === null);
         const names = stops.map(node => {
             if (node.closest('.grid')) return 'bag';
-            if (node.closest('.offer')) return 'mine';
+            if (node.closest('.panel-actions')) return 'pane';
             if (node.closest('.their-pane')) return 'theirs';
             if (node.classList.contains('ready')) return 'ready';
             if (node.classList.contains('cancel')) return 'cancel';
@@ -110,64 +156,176 @@ describe('TradeDialogComponent', () => {
         });
         // The rails' chevrons may sit between lists (they go inert on one
         // page); what matters is the order of the things a player acts on.
-        const order = names.filter(name => ['bag', 'mine', 'theirs', 'ready', 'cancel'].includes(name));
-        expect(order).toEqual(['bag', 'mine', 'theirs', 'ready', 'cancel']);
+        const order = names
+            .filter(name => ['bag', 'pane', 'theirs', 'ready', 'cancel'].includes(name))
+            .filter((name, i, all) => all[i - 1] !== name);
+        expect(order).toEqual(['bag', 'pane', 'theirs', 'ready', 'cancel']);
+        // The summary is a parking point for focus, never a stop.
+        expect(el.querySelector<HTMLElement>('app-pmd-trade-summary')!.tabIndex).toBe(-1);
     });
 
-    it('dims the untradeable and the all-stuck stacks, and says why on focus', async () => {
-        const [berry, can, apple] = bagButtons();
+    it('draws each stack as a named tile, with what is on the table under the name', () => {
+        const [berry] = tiles();
+        expect(text(berry.querySelector('.name'))).toBe('Oran Berry');
+        expect(text(berry.querySelector('.qty'))).toBe('×12');
+        expect(text(berry.querySelector('.detail'))).toBe('story.trade.mine.onTable {"count":4}');
+        expect(berry.classList).toContain('offered');
+        expect(berry.getAttribute('aria-label')).toContain('story.trade.mine.onTable {"count":4}');
+        expect(berry.getAttribute('aria-label')).toContain('story.trade.mine.looseOnly {"count":10}');
+    });
+
+    it('falls back to a parcel glyph, never a question mark, when an icon fails', async () => {
+        const icon = fixture.debugElement
+            .queryAll(By.directive(ItemIconComponent))
+            .find(node => (node.nativeElement as HTMLElement).closest('.grid') !== null)!;
+        (icon.componentInstance as ItemIconComponent).failed.emit();
+        await settle();
+        const [berry] = tiles();
+        expect(text(berry.querySelector('.art.glyph'))).toBe(TRADE_SUMMARY_ITEM_GLYPH);
+        expect(el.querySelector('.grid')!.textContent).not.toContain('?');
+    });
+
+    it('marks the untradeable and the all-stuck stacks blocked, and gives the reason', async () => {
+        const [berry, can, apple] = tiles();
         expect(berry.getAttribute('aria-disabled')).toBeNull();
-        expect(can.getAttribute('aria-disabled')).toBe('true');
-        expect(apple.getAttribute('aria-disabled')).toBe('true');
-        expect(can.classList).toContain('dimmed');
-
-        // Focusable all the same, and the reason is in the label…
-        expect(can.disabled).toBe(false);
+        for (const tile of [can, apple]) {
+            expect(tile.getAttribute('aria-disabled')).toBe('true');
+            expect(tile.classList).toContain('blocked');
+            // A marker as well as the dimming, never the dimming alone.
+            expect(text(tile.querySelector('.mark'))).toBe('🔒');
+            // Focusable all the same.
+            expect(tile.disabled).toBe(false);
+        }
         expect(can.getAttribute('aria-label')).toContain('story.trade.reason.untradeable');
+        expect(text(can.querySelector('.detail'))).toBe('story.trade.mine.tile.untradeable');
         expect(apple.getAttribute('aria-label')).toContain('story.trade.reason.sticky');
-        // …and in the info line once the cursor is on it.
-        can.dispatchEvent(new FocusEvent('focus'));
-        await settle();
-        expect(el.querySelector('.info')!.textContent).toContain('story.trade.reason.untradeable');
-        apple.dispatchEvent(new FocusEvent('focus'));
-        await settle();
-        expect(el.querySelector('.info')!.textContent).toContain('story.trade.reason.sticky');
+        expect(text(apple.querySelector('.detail'))).toBe('story.trade.mine.tile.sticky');
 
-        // A press on a dimmed stack picks nothing.
+        // The pane follows the cursor and says why, with nothing to press.
+        can.focus();
         can.click();
         await settle();
-        expect(el.querySelector('.panel')).toBeNull();
+        expect(paneTitle()).toBe('Watering Can');
+        expect(text(el.querySelector('.panel-sub'))).toContain('story.trade.reason.untradeable');
+        expect(spin()).toBeNull();
+        expect(el.querySelector('.panel-actions .put')).toBeNull();
+        expect(document.activeElement).toBe(can);
         expect(actions.setOffer).not.toHaveBeenCalled();
+
+        apple.focus();
+        await settle();
+        expect(text(el.querySelector('.panel-sub'))).toContain('story.trade.reason.sticky');
     });
 
-    it('bounds the quantity spinbutton to the loose copies', async () => {
-        bagButtons()[0].click();
+    it('walks the shelf by keyboard: arrows, Enter into the pane, the stepper, Put, Escape back', async () => {
+        const [berry, can] = tiles();
+        berry.focus();
         await settle();
-        const spin = el.querySelector<HTMLElement>('[role="spinbutton"]')!;
-        // 12 in the bag, 2 stuck; the 4 already on the table is where it starts.
-        expect(spin.getAttribute('aria-valuemin')).toBe('1');
-        expect(spin.getAttribute('aria-valuemax')).toBe('10');
-        expect(spin.getAttribute('aria-valuenow')).toBe('4');
+        expect(paneTitle()).toBe('Oran Berry');
 
-        const key = async (k: string): Promise<void> => {
-            spin.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
-            await settle();
-        };
-        await key('End');
-        expect(spin.getAttribute('aria-valuenow')).toBe('10');
-        await key('ArrowUp');
-        expect(spin.getAttribute('aria-valuenow')).toBe('10');
-        await key('Home');
-        expect(spin.getAttribute('aria-valuenow')).toBe('1');
-        await key('ArrowDown');
-        expect(spin.getAttribute('aria-valuenow')).toBe('1');
-        const less = el.querySelector<HTMLButtonElement>('.qty-step')!;
+        // Arrows move the cursor, and the pane follows it.
+        press(berry.closest('[role="gridcell"]')!, 'ArrowRight');
+        await settle();
+        expect(document.activeElement).toBe(can);
+        expect(paneTitle()).toBe('Watering Can');
+        press(can.closest('[role="gridcell"]')!, 'ArrowLeft');
+        await settle();
+        expect(document.activeElement).toBe(berry);
+        expect(paneTitle()).toBe('Oran Berry');
+
+        // Enter on a tile: into the pane, on the number.
+        expect(pressActivationKey(berry, 'Enter')).toBe(true);
+        await settle();
+        await vi.waitFor(() => expect(document.activeElement).toBe(spin()));
+        const number = spin()!;
+        // 12 in the bag, 2 stuck; the 4 already on the table is where it starts.
+        expect(number.getAttribute('aria-valuemin')).toBe('1');
+        expect(number.getAttribute('aria-valuemax')).toBe('10');
+        expect(number.getAttribute('aria-valuenow')).toBe('4');
+        expect(number.hasAttribute('data-pmd-arrow-owner')).toBe(true);
+        expect(number.getAttribute('aria-valuetext')).toBe('story.trade.qty.valuetext {"count":4,"max":10}');
+
+        // The stepper's keys: Up/Down by one, PageUp/PageDown by ten, Home/End.
+        press(number, 'ArrowUp');
+        expect(spin()!.getAttribute('aria-valuenow')).toBe('5');
+        press(number, 'End');
+        expect(spin()!.getAttribute('aria-valuenow')).toBe('10');
+        press(number, 'ArrowUp');
+        expect(spin()!.getAttribute('aria-valuenow')).toBe('10');
+        press(number, 'PageDown');
+        expect(spin()!.getAttribute('aria-valuenow')).toBe('1');
+        press(number, 'ArrowDown');
+        expect(spin()!.getAttribute('aria-valuenow')).toBe('1');
+        press(number, 'PageUp');
+        expect(spin()!.getAttribute('aria-valuenow')).toBe('10');
+        press(number, 'Home');
+        expect(spin()!.getAttribute('aria-valuenow')).toBe('1');
+        const less = el.querySelector<HTMLButtonElement>('.lib-game-stepper__step--decrease')!;
         expect(less.getAttribute('aria-disabled')).toBe('true');
         expect(less.disabled).toBe(false);
 
-        await key('ArrowUp');
-        await key('Enter');
-        expect(actions.setOffer).toHaveBeenCalledWith([['oran_berry', 2]]);
+        // Enter on the number puts that many on the table, and focus goes
+        // back to the tile.
+        press(number, 'ArrowUp');
+        press(number, 'ArrowUp');
+        press(number, 'Enter');
+        expect(actions.setOffer).toHaveBeenLastCalledWith([['oran_berry', 3]]);
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(document.activeElement).toBe(tiles()[0]);
+        });
+
+        // The session answers with the new table, and the number starts
+        // from what is on it. The Put button does the same as Enter, from a
+        // pointer or Tab.
+        tradeView.set(view({ mine: [['oran_berry', 3]] }));
+        await settle();
+        expect(text(tiles()[0].querySelector('.detail'))).toBe('story.trade.mine.onTable {"count":3}');
+        pressActivationKey(tiles()[0], 'Enter');
+        await settle();
+        expect(spin()!.getAttribute('aria-valuenow')).toBe('3');
+        const put = el.querySelector<HTMLButtonElement>('.panel-actions .put')!;
+        expect(text(put)).toBe('story.trade.pick.update');
+        press(spin()!, 'ArrowDown');
+        put.click();
+        expect(actions.setOffer).toHaveBeenLastCalledWith([['oran_berry', 2]]);
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(document.activeElement).toBe(tiles()[0]);
+        });
+
+        // Escape in the pane comes back to the tile without closing the dialog.
+        pressActivationKey(tiles()[0], 'Enter');
+        await settle();
+        await vi.waitFor(() => expect(document.activeElement).toBe(spin()));
+        const reachedDocument = vi.fn();
+        document.addEventListener('keydown', reachedDocument);
+        const escape = press(spin()!, 'Escape');
+        document.removeEventListener('keydown', reachedDocument);
+        expect(escape.defaultPrevented).toBe(true);
+        expect(reachedDocument).not.toHaveBeenCalled();
+        expect(TestBed.inject(DialogRef).close).not.toHaveBeenCalled();
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(document.activeElement).toBe(tiles()[0]);
+        });
+    });
+
+    it('hands Left/Right on the number back to the dialog walk', async () => {
+        const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus').mockImplementation(() => undefined);
+        tiles()[0].click();
+        await settle();
+        press(spin()!, 'ArrowRight');
+        press(spin()!, 'ArrowLeft');
+        expect(walk.mock.calls).toEqual([[1], [-1]]);
+        expect(spin()!.getAttribute('aria-valuenow')).toBe('4');
+    });
+
+    it('steps the amount by the big step on a trigger (the pane is a page owner)', async () => {
+        tiles()[0].click();
+        await settle();
+        const moves = el.querySelector('.panel-actions .moves')!;
+        expect(moves.hasAttribute('data-pmd-page-owner')).toBe(true);
     });
 
     it('never offers more than the receiver parses for one row', async () => {
@@ -175,31 +333,96 @@ describe('TradeDialogComponent', () => {
         bag.set([{ itemId: 'oran_berry', qty: cap + 50, stickyQty: 0 }]);
         tradeView.set(view({ mine: [] }));
         await settle();
-        bagButtons()[0].click();
+        tiles()[0].click();
         await settle();
-        expect(el.querySelector('[role="spinbutton"]')!.getAttribute('aria-valuemax')).toBe(String(cap));
+        expect(spin()!.getAttribute('aria-valuemax')).toBe(String(cap));
+        expect(spin()!.getAttribute('aria-valuenow')).toBe('1');
+        expect(text(el.querySelector('.panel-actions .put'))).toBe('story.trade.pick.put');
+        expect(el.querySelector('.panel-actions .remove')).toBeNull();
     });
 
-    it('removes a row from my side', async () => {
-        el.querySelector<HTMLButtonElement>('.offer .remove')!.click();
+    it('removes a stack from my side from its pane', async () => {
+        tiles()[0].click();
+        await settle();
+        const remove = el.querySelector<HTMLButtonElement>('.panel-actions .remove')!;
+        expect(remove.getAttribute('aria-label')).toBe('story.trade.mine.removeAria {"count":4,"item":"Oran Berry"}');
+        remove.click();
         expect(actions.setOffer).toHaveBeenCalledWith([]);
     });
 
-    it('stops at maxRows kinds and says so', async () => {
+    it('keeps a row whose stack left the bag removable', async () => {
+        bag.set([]);
+        await settle();
+        expect(tiles()).toHaveLength(1);
+        tiles()[0].click();
+        await settle();
+        expect(el.querySelector('.panel-actions .put')).toBeNull();
+        el.querySelector<HTMLButtonElement>('.panel-actions .remove')!.click();
+        expect(actions.setOffer).toHaveBeenCalledWith([]);
+    });
+
+    it('stops at maxRows kinds and says so in the pane', async () => {
         const full = Array.from({ length: BALANCE.trade.maxRows }, (_, i) => [`x${i}`, 1] as const);
         tradeView.set(view({ mine: full }));
         await settle();
-        bagButtons()[0].click();
+        const berry = tiles()[0];
+        berry.focus();
+        berry.click();
         await settle();
-        expect(el.querySelector('.panel')).toBeNull();
-        expect(el.querySelector('.info')!.textContent).toContain('story.trade.notice.full');
+        expect(el.querySelector('.panel-actions .put')).toBeNull();
+        expect(text(el.querySelector('.panel-sub'))).toContain('story.trade.notice.full');
+        expect(document.activeElement).toBe(berry);
     });
 
-    it('is a Ready toggle that says its state with aria-pressed', async () => {
+    describe('the summary', () => {
+        function cell(field: string): string {
+            return text(el.querySelector(`app-pmd-trade-summary [data-field="${field}"]`));
+        }
+
+        it('lists my offer as give, theirs as get, and the partner as with', () => {
+            expect(cell('give')).toContain('story.tradeSummary.line.item {"name":"Oran Berry","qty":4}');
+            expect(cell('get')).toContain('story.tradeSummary.line.item {"name":"Apple","qty":3}');
+            expect(cell('with')).toContain('Teddiursa');
+        });
+
+        it('says where the trade stands in each phase', async () => {
+            const cases: [Partial<TradeView>, string, string][] = [
+                [{ phase: 'asking', canEdit: false }, 'story.trade.state.asking {"name":"Teddiursa"}', 'waiting'],
+                [{}, 'story.trade.summary.notReady', 'idle'],
+                [{ theirReady: true }, 'story.trade.summary.theirReady {"name":"Teddiursa"}', 'idle'],
+                [{ myReady: true }, 'story.trade.summary.waiting {"name":"Teddiursa"}', 'waiting'],
+                [{ myReady: true, theirReady: true }, 'story.trade.summary.handingOver', 'ready'],
+                [
+                    { phase: 'escrowed', canEdit: false, canCancel: false, handingOver: true, myReady: true, theirReady: true },
+                    'story.trade.summary.handingOver',
+                    'ready',
+                ],
+                [{ phase: 'done', canEdit: false, canCancel: false }, 'story.trade.summary.done', 'done'],
+                [{ phase: 'committed', canEdit: false, canCancel: false }, 'story.trade.summary.done', 'done'],
+                [{ phase: 'cancelled', canEdit: false, canCancel: false }, 'story.trade.result.cancelled', 'refused'],
+                [
+                    { phase: 'declined', canEdit: false, canCancel: false },
+                    'story.trade.result.declined {"name":"Teddiursa"}',
+                    'refused',
+                ],
+                [{ phase: 'refunded', canEdit: false, canCancel: false }, 'story.trade.result.refunded', 'refused'],
+                [{ phase: 'void', canEdit: false, canCancel: false }, 'story.trade.result.void', 'refused'],
+            ];
+            for (const [over, words, tone] of cases) {
+                tradeView.set(view(over));
+                await settle();
+                expect(text(status().querySelector('.status-text')), JSON.stringify(over)).toBe(words);
+                expect(status().getAttribute('data-tone'), JSON.stringify(over)).toBe(tone);
+            }
+        });
+    });
+
+    it('is a Ready toggle that Enter and Space both press, and says its state with aria-pressed', async () => {
         const ready = el.querySelector<HTMLButtonElement>('.ready')!;
         expect(ready.getAttribute('aria-pressed')).toBe('false');
-        ready.click();
-        expect(actions.toggleReady).toHaveBeenCalledTimes(1);
+        expect(pressActivationKey(ready, 'Enter')).toBe(true);
+        expect(pressActivationKey(ready, ' ')).toBe(true);
+        expect(actions.toggleReady).toHaveBeenCalledTimes(2);
 
         tradeView.set(view({ myReady: true }));
         await settle();
@@ -213,7 +436,33 @@ describe('TradeDialogComponent', () => {
         const bare = el.querySelector<HTMLButtonElement>('.ready')!;
         expect(bare.getAttribute('aria-disabled')).toBe('true');
         bare.click();
-        expect(actions.toggleReady).toHaveBeenCalledTimes(1);
+        expect(actions.toggleReady).toHaveBeenCalledTimes(2);
+    });
+
+    it('describes Ready with the whole trade in one sentence', async () => {
+        const ready = el.querySelector<HTMLButtonElement>('.ready')!;
+        const id = ready.getAttribute('aria-describedby')!;
+        const description = (): string => text(el.querySelector(`[id="${id}"]`));
+        expect(description()).toBe(
+            'story.trade.readyLine.sentence {"give":"story.trade.readyLine.item {\\"count\\":4,\\"item\\":\\"Oran Berry\\"}",' +
+                '"get":"story.trade.readyLine.item {\\"count\\":3,\\"item\\":\\"Apple\\"}","name":"Teddiursa"}',
+        );
+        tradeView.set(view({ mine: [] }));
+        await settle();
+        expect(description()).toContain('"give":"story.trade.readyLine.nothing"');
+    });
+
+    it('draws their side as read-only named tiles', async () => {
+        const rows = [...el.querySelectorAll<HTMLElement>('.their-pane li.their-row')];
+        expect(rows).toHaveLength(1);
+        expect(text(rows[0].querySelector('.name'))).toBe('Apple');
+        expect(text(rows[0].querySelector('.qty'))).toBe('×3');
+        expect(rows[0].getAttribute('aria-label')).toBe('story.tradeSummary.line.item {"name":"Apple","qty":3}');
+        expect(rows[0].querySelector('button')).toBeNull();
+
+        tradeView.set(view({ theirs: [] }));
+        await settle();
+        expect(text(el.querySelector('.their-pane .row.empty'))).toBe('story.trade.theirs.empty {"name":"Teddiursa"}');
     });
 
     it('announces a partner offer change in the polite live region', async () => {
@@ -231,12 +480,12 @@ describe('TradeDialogComponent', () => {
             },
         }));
         await settle();
-        const text = liveText();
-        expect(text).toContain('story.trade.live.added');
-        expect(text).toContain('"name":"Teddiursa"');
-        expect(text).toContain('"count":2');
-        expect(text).toContain('"item":"Oran Berry"');
-        expect(text).toContain('story.trade.live.theirChangeClearedReady');
+        const live = liveText();
+        expect(live).toContain('story.trade.live.added');
+        expect(live).toContain('"name":"Teddiursa"');
+        expect(live).toContain('"count":2');
+        expect(live).toContain('"item":"Oran Berry"');
+        expect(live).toContain('story.trade.live.theirChangeClearedReady');
     });
 
     it('announces Ready changes, my changed offer and the result', async () => {
@@ -256,11 +505,13 @@ describe('TradeDialogComponent', () => {
         expect(liveText()).toBe('story.trade.result.done');
     });
 
-    it('hides Cancel once the hand-over starts, and offers Done when it settles', async () => {
+    it('hides Cancel once the hand-over starts, parks focus on the summary, and offers Done when it settles', async () => {
         expect(el.querySelector('.cancel')).not.toBeNull();
         el.querySelector<HTMLButtonElement>('.cancel')!.click();
         expect(actions.cancel).toHaveBeenCalledTimes(1);
 
+        const ready = el.querySelector<HTMLButtonElement>('.ready')!;
+        ready.focus();
         tradeView.set(view({
             phase: 'escrowed', canEdit: false, canCancel: false, handingOver: true,
             myReady: true, theirReady: true,
@@ -269,7 +520,7 @@ describe('TradeDialogComponent', () => {
         expect(el.querySelector('.cancel')).toBeNull();
         expect(el.querySelector('.ready')).toBeNull();
         expect(el.querySelector('.done')).toBeNull();
-        expect(el.querySelector('.state')!.textContent).toContain('story.trade.state.handingOver');
+        await vi.waitFor(() => expect(document.activeElement).toBe(el.querySelector('app-pmd-trade-summary')));
 
         tradeView.set(view({
             phase: 'done', canEdit: false, canCancel: false, myReady: true, theirReady: true,
@@ -277,6 +528,7 @@ describe('TradeDialogComponent', () => {
         await settle();
         expect(el.querySelector('.cancel')).toBeNull();
         const done = el.querySelector<HTMLButtonElement>('.done')!;
+        await vi.waitFor(() => expect(document.activeElement).toBe(done));
         done.click();
         expect(actions.done).toHaveBeenCalledTimes(1);
     });
@@ -284,10 +536,12 @@ describe('TradeDialogComponent', () => {
     it('locks my side while I cannot edit', async () => {
         tradeView.set(view({ phase: 'asking', canEdit: false }));
         await settle();
-        bagButtons()[0].click();
+        tiles()[0].click();
         await settle();
-        expect(el.querySelector('.panel')).toBeNull();
-        el.querySelector<HTMLButtonElement>('.offer .remove')!.click();
+        expect(spin()).toBeNull();
+        expect(el.querySelector('.panel-actions .put')).toBeNull();
+        expect(el.querySelector('.panel-actions .remove')).toBeNull();
+        expect(text(el.querySelector('.panel-sub'))).toContain('story.trade.pane.locked');
         expect(actions.setOffer).not.toHaveBeenCalled();
         expect(el.querySelector('.ready')!.getAttribute('aria-disabled')).toBe('true');
     });

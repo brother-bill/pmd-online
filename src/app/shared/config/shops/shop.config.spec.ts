@@ -10,13 +10,14 @@ import {
     scrollWareId,
     scrollWareRecipe,
     swatchShelf,
-    wardrobeShelf,
     wardrobeWareAccessory,
     wardrobeWareId,
     waresCategory,
+    waresStockShelves,
     workshopShelf,
 } from './shop.config';
 import type { ShopStockEntry } from './shop.config';
+import { WARES_CONFIG, waresStockForDayKey } from '@singularity/pmd-contracts';
 import { CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds } from '../craft-recipes.config';
 import { CRAFTING_TABLE_ID, furniturePrice, getFurnitureDef } from '../furniture-registry';
 import { ACCESSORIES, waresAccessories } from '../accessories.config';
@@ -64,48 +65,74 @@ describe('dailyShopStock', () => {
     });
 });
 
-describe("Kecleon Wares — the fourth counter (doc 22 §5.2)", () => {
-    it('is identical for two clients on the same date and rank tier', () => {
-        // The multiplayer promise the whole daily-rotation design rests on:
-        // two players comparing notes must be looking at the same shelf.
-        for (const day of ['2026-01-01', '2026-09-09', '2026-12-31']) {
-            for (const tier of [0, 2, 4, 6]) {
-                const a = dailyShopStock(day, tier, 'wares');
-                const b = dailyShopStock(day, tier, 'wares');
-                expect(a).toEqual(b);
+/** api-time's rows for a game day, exactly as `GET /pmd/wares` carries them. */
+const serverRows = (dayKey: string) => waresStockForDayKey(dayKey)!;
+const nothingOwned = { ownedAccessories: new Set<string>(), knownRecipes: new Set<string>() };
+const dayKeyAfter = (start: string, d: number) =>
+    new Date(Date.parse(`${start}T00:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10);
+
+describe("Sudowoodo Wares — api-time's day stock, shelved (#4598)", () => {
+    it('shelves every row of the server stock exactly once, at its list price and quantity', () => {
+        for (const day of ['2026-01-01', '2026-09-09', '2026-10-15', '2026-12-10']) {
+            const rows = serverRows(day);
+            const { furniture, wardrobe, scrolls } = waresStockShelves(rows, nothingOwned);
+            const shelved = [...furniture, ...wardrobe, ...scrolls];
+            expect(shelved.map(entry => entry.itemKey).sort(), day).toEqual(rows.map(row => row.itemKey).sort());
+            for (const row of rows) {
+                const entry = shelved.find(candidate => candidate.itemKey === row.itemKey)!;
+                expect(entry.buyPrice, row.itemKey).toBe(row.buyPrice);
+                expect(entry.qty, row.itemKey).toBe(row.qty);
             }
+            for (const entry of furniture) expect(ITEM_REGISTRY[entry.itemKey].category).toBe('furniture');
+            for (const entry of wardrobe) expect(waresCategory(entry.itemKey)).toBe('wardrobe');
+            for (const entry of scrolls) expect(waresCategory(entry.itemKey)).toBe('workshop');
         }
     });
 
-    it('rotates between days', () => {
-        const keys = ['2026-09-09', '2026-09-10', '2026-09-11', '2026-09-12'].map(d =>
-            dailyShopStock(d, 0, 'wares')
-                .map(e => `${e.itemKey}:${e.qty}`)
-                .join(','),
+    it('names a furniture row and prices its sell-back from the registry', () => {
+        const [entry] = waresStockShelves(serverRows('2026-09-09'), nothingOwned).furniture;
+        expect(entry.name).toBe(ITEM_CONFIGS[entry.itemKey].name);
+        expect(entry.sellPrice).toBe(SHOP_PRICING[entry.itemKey].sellPrice);
+        expect(entry.unique).toBeUndefined();
+    });
+
+    it('drops owned pieces and known recipes after the roll, without changing the rest', () => {
+        const rows = serverRows('2026-09-09');
+        const all = waresStockShelves(rows, nothingOwned);
+        const piece = wardrobeWareAccessory(all.wardrobe[0].itemKey)!.id;
+        const recipe = scrollWareRecipe(all.scrolls[0].itemKey)!.id;
+        const mine = waresStockShelves(rows, {
+            ownedAccessories: new Set([piece]),
+            knownRecipes: new Set([recipe]),
+        });
+        expect(mine.wardrobe).toEqual(all.wardrobe.slice(1));
+        expect(mine.scrolls).toEqual(all.scrolls.slice(1));
+        expect(mine.furniture).toEqual(all.furniture);
+    });
+
+    it('leaves off a row this build cannot name, rather than showing a bare id', () => {
+        const row = { shelf: 'seating', buyPrice: 100, qty: 1, seasonal: false };
+        const shelves = waresStockShelves(
+            [
+                { ...row, itemKey: 'a_newer_chair' },
+                { ...row, itemKey: 'wardrobe:a-newer-hat' },
+                { ...row, itemKey: scrollWareId('a_newer_recipe') },
+                // An item, but not furniture: never a Wares row.
+                { ...row, itemKey: 'apple' },
+            ],
+            nothingOwned,
         );
-        expect(new Set(keys).size).toBeGreaterThan(1);
+        expect(shelves).toEqual({ furniture: [], wardrobe: [], scrolls: [] });
     });
 
-    it('rolls independently of the green and purple counters', () => {
-        const day = '2026-09-09';
-        const wares = dailyShopStock(day, 0, 'wares').map(e => e.itemKey);
-        const items = dailyShopStock(day, 0, 'items').map(e => e.itemKey);
-        const tms = dailyShopStock(day, 0, 'tms').map(e => e.itemKey);
-        // Not just different entries — different CATEGORIES, no leakage
-        for (const key of wares) expect(ITEM_REGISTRY[key].category).toBe('furniture');
-        for (const key of [...items, ...tms]) {
-            expect(ITEM_REGISTRY[key].category).not.toBe('furniture');
+    it('never shelves a swatch: the swatch shelf is built from the save', () => {
+        for (let d = 0; d < 30; d++) {
+            const { furniture } = waresStockShelves(serverRows(dayKeyAfter('2026-09-01', d)), nothingOwned);
+            for (const entry of furniture) expect(entry.itemKey.startsWith('swatch_'), entry.itemKey).toBe(false);
         }
     });
 
-    it('rolls only isWaresRollCandidate rows, the set pmd-contracts WARES_CATALOG is generated from (#4598)', () => {
-        const rolled = new Set<string>();
-        for (let d = 0; d < 60; d++) {
-            const day = `2026-09-${String(1 + (d % 30)).padStart(2, '0')}`;
-            for (const entry of dailyShopStock(day, 20, 'wares', Math.floor(d / 30))) rolled.add(entry.itemKey);
-        }
-        for (const key of rolled) expect(isWaresRollCandidate(key), key).toBe(true);
-        // …and the test is no wider than the roll's own filter.
+    it('has isWaresRollCandidate, the set pmd-contracts WARES_CATALOG is generated from, as wide as its rule', () => {
         for (const item of Object.values(ITEM_REGISTRY)) {
             const expected =
                 item.category === 'furniture' &&
@@ -115,26 +142,20 @@ describe("Kecleon Wares — the fourth counter (doc 22 §5.2)", () => {
             expect(isWaresRollCandidate(item.id), item.id).toBe(expected);
         }
         expect(isWaresRollCandidate('no_such_item')).toBe(false);
-    });
-
-    it('stocks BALANCE.wareStockSize entries, growing with rank', () => {
-        const { min, max } = BALANCE.wareStockSize;
-        for (const tier of [0, 1, 2, 4, 8, 20]) {
-            const stock = dailyShopStock('2026-09-09', tier, 'wares');
-            expect(stock.length).toBeGreaterThanOrEqual(Math.min(min, stock.length));
-            expect(stock.length).toBeLessThanOrEqual(max);
-            expect(new Set(stock.map(e => e.itemKey)).size).toBe(stock.length);
+        // Every furniture row the server stocks is one of them.
+        for (let d = 0; d < 30; d++) {
+            for (const row of serverRows(dayKeyAfter('2026-09-01', d))) {
+                if (ITEM_REGISTRY[row.itemKey]) expect(isWaresRollCandidate(row.itemKey), row.itemKey).toBe(true);
+            }
         }
-        // Rank raises the floor: a high tier never stocks fewer than a low one
-        const low = dailyShopStock('2026-09-09', 0, 'wares').length;
-        const high = dailyShopStock('2026-09-09', 20, 'wares').length;
-        expect(high).toBeGreaterThanOrEqual(low);
     });
 
-    it('never stocks a swatch in the daily roll', () => {
+    it('leaves furniture out of every Kecleon roll', () => {
         for (const day of ['2026-09-09', '2026-09-10']) {
-            for (const entry of dailyShopStock(day, 4, 'wares')) {
-                expect(entry.itemKey.startsWith('swatch_'), entry.itemKey).toBe(false);
+            for (const kind of ['items', 'tms', 'megas'] as const) {
+                for (const entry of dailyShopStock(day, 20, kind)) {
+                    expect(ITEM_REGISTRY[entry.itemKey].category, `${kind}: ${entry.itemKey}`).not.toBe('furniture');
+                }
             }
         }
     });
@@ -192,50 +213,12 @@ describe('swatchShelf (doc 22 §5.3)', () => {
     });
 });
 
-describe('wardrobeShelf — the Wardrobe shelf at Kecleon Wares (2026-10-04)', () => {
-    const none = new Set<string>();
-    const ids = (day: string, owned = none, refresh = 0) =>
-        wardrobeShelf(day, owned, refresh).map(entry => entry.itemKey);
-
-    it('rolls the same shelf for everyone on a day, BALANCE.wardrobeShelf pieces per slot', () => {
-        expect(wardrobeShelf('2026-10-04', none)).toEqual(wardrobeShelf('2026-10-04', none));
-        for (const day of ['2026-01-01', '2026-10-04', '2026-12-31']) {
-            const pieces = wardrobeShelf(day, none).map(entry => wardrobeWareAccessory(entry.itemKey)!);
-            expect(new Set(pieces.map(def => def.id)).size).toBe(pieces.length);
-            for (const slot of ['hat', 'face', 'neck'] as const) {
-                expect(pieces.filter(def => def.slot === slot)).toHaveLength(BALANCE.wardrobeShelf[slot]);
-            }
-        }
-    });
-
-    it('rotates between days and on a paid refresh', () => {
-        const week = ['2026-10-04', '2026-10-05', '2026-10-06', '2026-10-07'].map(day => ids(day).join());
-        expect(new Set(week).size).toBe(week.length);
-        expect(ids('2026-10-04', none, 1)).not.toEqual(ids('2026-10-04'));
-    });
-
-    it('rotates through every piece: any 17 days hold a whole cycle of each slot', () => {
-        // The longest cycle is the hats' ceil(25 / 3) = 9 days, so any run of
-        // 2 x 9 - 1 days contains one whole cycle — and with it every piece.
-        for (const start of [Date.UTC(2026, 10, 1), Date.UTC(2027, 1, 13)]) {
-            const seen = new Set<string>();
-            for (let day = 0; day < 17; day++) {
-                const key = new Date(start + day * 86_400_000).toISOString().slice(0, 10);
-                for (const id of ids(key)) seen.add(id);
-            }
-            expect(seen.size).toBe(waresAccessories().length);
-        }
-    });
-
-    it('takes owned pieces off without changing what anyone else is offered', () => {
-        const today = ids('2026-10-04');
-        const owned = new Set([wardrobeWareAccessory(today[0])!.id]);
-        expect(ids('2026-10-04', owned)).toEqual(today.slice(1));
-    });
-
+describe("the Wardrobe rows of api-time's stock (2026-10-04, #4598)", () => {
     it('prices from BALANCE.wardrobePrice by tier, sells nothing back, and is one of a kind', () => {
-        for (let day = 1; day <= 9; day++) {
-            for (const entry of wardrobeShelf(`2026-10-0${day}`, none)) {
+        for (let d = 0; d < 9; d++) {
+            const { wardrobe } = waresStockShelves(serverRows(dayKeyAfter('2026-10-01', d)), nothingOwned);
+            expect(wardrobe.length).toBeGreaterThan(0);
+            for (const entry of wardrobe) {
                 const def = wardrobeWareAccessory(entry.itemKey)!;
                 expect(entry.buyPrice).toBe(BALANCE.wardrobePrice[def.waresTier!]);
                 expect(entry.sellPrice).toBe(0);
@@ -261,12 +244,19 @@ describe('wardrobeShelf — the Wardrobe shelf at Kecleon Wares (2026-10-04)', (
     });
 });
 
-describe('workshopShelf — the Workshop shelf at Kecleon Wares (doc 53 §2.3)', () => {
+describe('workshopShelf — the Workshop shelf at Sudowoodo Wares (doc 53 §2.3)', () => {
     const DAY = '2026-10-05';
     const fresh = (over: Partial<Parameters<typeof workshopShelf>[0]> = {}): ShopStockEntry[] =>
-        workshopShelf({ dateUtc: DAY, ownedStations: new Set(), ownedTools: new Set(), known: new Set(), ...over });
-    const scrolls = (rows: ShopStockEntry[]) => rows.filter(row => scrollWareRecipe(row.itemKey));
+        workshopShelf({ ownedStations: new Set(), ownedTools: new Set(), ...over });
+    /** The day's scrolls: api-time's rows, shelved. */
+    const scrolls = (day = DAY, knownRecipes: ReadonlySet<string> = new Set()) =>
+        waresStockShelves(serverRows(day), { ownedAccessories: new Set(), knownRecipes }).scrolls;
     const scrollRecipes = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll');
+    const cycle = Math.ceil(scrollRecipes.length / WARES_CONFIG.scrollsPerDay);
+
+    it('builds no scroll itself: those are rows of the server stock', () => {
+        expect(fresh().filter(row => scrollWareRecipe(row.itemKey))).toEqual([]);
+    });
 
     it('stocks every station, the basic tools and every bulk material until owned', () => {
         const ids = fresh().map(row => row.itemKey);
@@ -298,10 +288,9 @@ describe('workshopShelf — the Workshop shelf at Kecleon Wares (doc 53 §2.3)',
         for (const id of WORKSHOP_TOOLS) expect(ITEM_REGISTRY[id].category, id).toBe('tool');
     });
 
-    it("rolls the same day's scrolls for everyone, BALANCE.crafting.workshopScrolls of them", () => {
-        const today = scrolls(fresh());
-        expect(today).toHaveLength(BALANCE.crafting.workshopScrolls);
-        expect(scrolls(fresh())).toEqual(today);
+    it("shelves the server's scrolls for the day at the scroll price, never as an item", () => {
+        const today = scrolls();
+        expect(today).toHaveLength(WARES_CONFIG.scrollsPerDay);
         for (const row of today) {
             expect(scrollWareRecipe(row.itemKey)!.learn).toBe('scroll');
             expect(row.buyPrice).toBe(BALANCE.crafting.scrollPrice);
@@ -309,16 +298,12 @@ describe('workshopShelf — the Workshop shelf at Kecleon Wares (doc 53 §2.3)',
             expect(row.sellPrice).toBe(0);
             expect(ITEM_REGISTRY[row.itemKey]).toBeUndefined();
         }
-        expect(scrolls(fresh({ refreshCount: 1 }))).not.toEqual(today);
     });
 
-    it('offers every scroll recipe within one cycle of days', () => {
-        const cycle = Math.ceil(scrollRecipes.length / BALANCE.crafting.workshopScrolls);
+    it('offers every scroll recipe within two cycles of server days', () => {
         const seen = new Set<string>();
-        const start = Date.parse(`${DAY}T00:00:00Z`);
         for (let d = 0; d < 2 * cycle; d++) {
-            const day = new Date(start + d * 86_400_000).toISOString().slice(0, 10);
-            for (const row of scrolls(fresh({ dateUtc: day }))) seen.add(row.itemKey);
+            for (const row of scrolls(dayKeyAfter(DAY, d))) seen.add(row.itemKey);
         }
         expect([...seen].sort()).toEqual(scrollRecipes.map(recipe => scrollWareId(recipe.id)).sort());
     });
@@ -326,23 +311,14 @@ describe('workshopShelf — the Workshop shelf at Kecleon Wares (doc 53 §2.3)',
     it('rotates the Reviver bed scroll, removes it once learned, and never sells the bed as Wares', () => {
         const id = 'crop_bed_reviver';
         const ware = scrollWareId(id);
-        const cycle = Math.ceil(scrollRecipes.length / BALANCE.crafting.workshopScrolls);
-        const start = Date.parse(`${DAY}T00:00:00Z`);
         const offered: string[] = [];
         for (let d = 0; d < 2 * cycle; d++) {
-            const day = new Date(start + d * 86_400_000).toISOString().slice(0, 10);
-            if (fresh({ dateUtc: day }).some(row => row.itemKey === ware)) offered.push(day);
-            expect(fresh({ dateUtc: day, known: new Set([id]) }).map(row => row.itemKey)).not.toContain(ware);
-            expect(dailyShopStock(day, 20, 'wares').map(row => row.itemKey)).not.toContain(id);
+            const day = dayKeyAfter(DAY, d);
+            if (scrolls(day).some(row => row.itemKey === ware)) offered.push(day);
+            expect(scrolls(day, new Set([id])).map(row => row.itemKey)).not.toContain(ware);
+            expect(serverRows(day).map(row => row.itemKey)).not.toContain(id);
         }
         expect(offered.length).toBeGreaterThan(0);
-    });
-
-    it('drops a known recipe after the roll, without changing the others', () => {
-        const today = scrolls(fresh());
-        const learned = scrollWareRecipe(today[0].itemKey)!.id;
-        const after = scrolls(fresh({ known: new Set([learned]) }));
-        expect(after).toEqual(today.slice(1));
     });
 
     it('never sells a starter as a scroll, nor anything that is not a recipe', () => {
@@ -377,7 +353,7 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
     const gatedFurniture = gatedRecipes.filter(recipe => recipe.output.kind === 'furniture').map(recipe => recipe.output.id);
 
     /**
-     * What this ruling took off the Wares roll: the pieces that had a recipe
+     * What this ruling took off the Wares stock: the pieces that had a recipe
      * AND a `shopWeight`. Pinned by name so a piece can only leave (or come
      * back to) the counter in a diff someone reads.
      */
@@ -408,43 +384,30 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
         }
     });
 
-    it('never rolls a gated piece into the Wares stock, over a year of days, tiers and refreshes', () => {
+    it("never finds a gated piece in api-time's Wares stock, over a year of days", () => {
         let rolled = 0;
         // Collected, then asserted once: an `expect` per rolled piece was
         // most of this test's time, and the list names every day that slipped.
         const slipped: string[] = [];
         for (let d = 0; d < 366; d++) {
-            for (const tier of [0, 20]) {
-                for (const refresh of [0, 1]) {
-                    for (const entry of dailyShopStock(dayKey(d), tier, 'wares', refresh)) {
-                        rolled++;
-                        if (isCraftGated('furniture', entry.itemKey)) slipped.push(`${dayKey(d)}: ${entry.itemKey} is gated`);
-                        if (CRAFT_RECIPES.some(recipe => recipe.output.id === entry.itemKey)) slipped.push(`${dayKey(d)}: ${entry.itemKey} is crafted`);
-                    }
-                }
+            for (const entry of waresStockShelves(serverRows(dayKey(d)), nothingOwned).furniture) {
+                rolled++;
+                if (isCraftGated('furniture', entry.itemKey)) slipped.push(`${dayKey(d)}: ${entry.itemKey} is gated`);
+                if (CRAFT_RECIPES.some(recipe => recipe.output.id === entry.itemKey)) slipped.push(`${dayKey(d)}: ${entry.itemKey} is crafted`);
             }
         }
         expect(slipped).toEqual([]);
         expect(rolled).toBeGreaterThan(0);
     });
 
-    it('still fills BALANCE.wareStockSize from the pieces no recipe makes', () => {
-        const { min, max } = BALANCE.wareStockSize;
-        const buyable = Object.values(ITEM_REGISTRY).filter(
-            item => item.category === 'furniture' && item.shopWeight > 0 && !isCraftGated('furniture', item.id),
-        );
-        // A refresh never runs the shelf dry: several full rolls' worth remain.
-        expect(buyable.length).toBeGreaterThanOrEqual(3 * max);
-        for (let d = 0; d < 30; d++) {
-            expect(dailyShopStock(dayKey(d), 0, 'wares').length).toBeGreaterThanOrEqual(min);
-            // Rank 20 tops the roll out at `max`, which only a full catalogue can do.
-            expect(dailyShopStock(dayKey(d), 20, 'wares')).toHaveLength(max);
-        }
+    it('leaves the server several full days of furniture from the pieces no recipe makes', () => {
+        const buyable = Object.values(ITEM_REGISTRY).filter(item => isWaresRollCandidate(item.id));
+        expect(buyable.length).toBeGreaterThanOrEqual(3 * WARES_CONFIG.stockSize.max);
     });
 
     it('keeps every station for sale on the workshop shelf, the five the table can make included', () => {
         expect(WORKSHOP_STATIONS.map(id => getFurnitureDef(id)!.station)).toEqual([...CRAFT_STATIONS]);
-        const shelf = workshopShelf({ dateUtc: dayKey(0), ownedStations: new Set(), ownedTools: new Set(), known: new Set() });
+        const shelf = workshopShelf({ ownedStations: new Set(), ownedTools: new Set() });
         for (const id of WORKSHOP_STATIONS) {
             expect(isCraftGated('furniture', id), id).toBe(false);
             const row = shelf.find(entry => entry.itemKey === id);
@@ -453,13 +416,14 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
         }
     });
 
-    it('leaves no gated piece unobtainable: a starter or a scroll the shelf rotates, at a station it sells', () => {
+    it('leaves no gated piece unobtainable: a starter or a scroll the server rotates, at a station the shelf sells', () => {
         const scrolls = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').length;
-        const cycle = Math.ceil(scrolls / BALANCE.crafting.workshopScrolls);
-        const onShelf = new Set<string>();
+        const cycle = Math.ceil(scrolls / WARES_CONFIG.scrollsPerDay);
+        const onShelf = new Set<string>(
+            workshopShelf({ ownedStations: new Set(), ownedTools: new Set() }).map(row => row.itemKey),
+        );
         for (let d = 0; d < 2 * cycle; d++) {
-            const shelf = workshopShelf({ dateUtc: dayKey(d), ownedStations: new Set(), ownedTools: new Set(), known: new Set() });
-            for (const row of shelf) onShelf.add(row.itemKey);
+            for (const row of waresStockShelves(serverRows(dayKey(d)), nothingOwned).scrolls) onShelf.add(row.itemKey);
         }
         const stationFor = new Map(WORKSHOP_STATIONS.map(id => [getFurnitureDef(id)!.station!, id]));
         for (const recipe of gatedRecipes) {
@@ -485,7 +449,7 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
         const crafted = gatedRecipes.filter(recipe => recipe.output.kind === 'accessory').map(recipe => recipe.output.id);
         expect(crafted.length).toBeGreaterThan(0);
         for (let d = 0; d < 60; d++) {
-            for (const row of wardrobeShelf(dayKey(d), new Set())) {
+            for (const row of waresStockShelves(serverRows(dayKey(d)), nothingOwned).wardrobe) {
                 expect(crafted).not.toContain(wardrobeWareAccessory(row.itemKey)!.id);
             }
         }

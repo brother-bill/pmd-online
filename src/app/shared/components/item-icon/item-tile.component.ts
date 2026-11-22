@@ -34,6 +34,11 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
  * Its words are `aria-hidden`: the button's `aria-label` is what a focused
  * cell announces, and it must say the name, the quantity and any reason.
  *
+ * On an `<li>` it is a READ-ONLY row (the partner's side of the party
+ * trade table, in a cursor list that makes the row its focus stop): the same
+ * look, no hover and no pointer hand, and the host names the row with its
+ * own `aria-label`, since the tile's words stay `aria-hidden`.
+ *
  * Its size comes from the grid's `PmdItemTileFitDirective` (`--pmd-tile-w`,
  * `--pmd-tile-h`); outside one it draws at the tile minimum.
  *
@@ -46,8 +51,8 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
  * rather than in each dialog's styles.
  */
 @Component({
-    // eslint-disable-next-line @angular-eslint/component-selector -- the tile IS the grid cell's native <button> (ngGridCellWidget, its label, Enter and Space), not an element wrapping one
-    selector: 'button[appPmdItemTile]',
+    // eslint-disable-next-line @angular-eslint/component-selector -- the tile IS the grid cell's native <button> (ngGridCellWidget, its label, Enter and Space), or a read-only list row, not an element wrapping one
+    selector: 'button[appPmdItemTile], li[appPmdItemTile]',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ItemIconComponent],
@@ -106,8 +111,15 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
                 cursor: pointer;
             }
 
-            :host(:hover) {
+            :host(button:hover) {
                 background: rgba(255, 255, 255, 0.18);
+            }
+
+            /* A read-only row (the partner's side of a trade): the cursor
+               list's focus stop, with nothing to press, so no pointer hand
+               and no hover. */
+            :host(li) {
+                cursor: default;
             }
 
             /* Sold out, or a pile nobody will take: the third signal, after

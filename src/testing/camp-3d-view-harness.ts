@@ -104,7 +104,7 @@ export class FakeCamp3dScene {
     readonly pieceScreenBox: Mock<(instanceId: string, width: number, height: number) => { left: number; top: number; right: number; bottom: number } | null> =
         vi.fn(() => null);
     readonly editorDrawn: Mock<() => Camp3dEditorDrawn | null> = vi.fn(() => ({
-        cursor: true, cursorCrossed: false, ghost: false, highlighted: null, seeThrough: [], scenerySeeThrough: [], houseSeeThrough: false,
+        cursor: true, cursorCrossed: false, ghost: false, ghostKind: null, highlighted: null, seeThrough: [], scenerySeeThrough: [], houseSeeThrough: false,
     }));
 
     constructor(readonly canvas: HTMLCanvasElement, readonly options: Camp3dSceneOptions, private readonly gpu = 'ANGLE (Test GPU)') {

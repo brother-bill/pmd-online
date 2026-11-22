@@ -199,7 +199,7 @@ export function bidoof({ at, end, whip }) {
 
 // ================================================================ Rayquaza
 
-export function rayquaza({ at, end, strike }) {
+export function rayquaza({ at, end, strike, dark = null }) {
     return M => {
         let S;
         return {
@@ -216,13 +216,19 @@ export function rayquaza({ at, end, strike }) {
                 S.sky.width = W;
                 S.sky.height = H;
                 S.sg = S.sky.getContext('2d');
-                S.ray = new Sprite(S.st, M.sprites.Rayquaza, { scale: 4, crisp: 4 });
-                await S.ray.ready();
+                // The bolt is drawn BEHIND him (owner 2026-11-22: "the lightning
+                // strike ... appears infront of the sprite instead of behind"):
+                // it comes down the sky past him, and he is lit by it.
                 S.fx = el('canvas', 'layer', S.st, { mixBlendMode: 'plus-lighter' });
                 S.fx.width = W;
                 S.fx.height = H;
                 S.fg = S.fx.getContext('2d');
+                S.ray = new Sprite(S.st, M.sprites.Rayquaza, { scale: 4, crisp: 4 });
+                await S.ray.ready();
                 S.flash = el('div', 'layer', S.st, { background: '#E8F4FF', opacity: '0' });
+                // `dark`: the shot goes down to black from then to its end, so
+                // a next shot that opens out of black (Groudon's) is one move.
+                S.black = el('div', 'layer', S.st, { background: '#06040C', opacity: '0' });
                 const r = rng(4096);
                 S.clouds = Array.from({ length: 18 }, () => ({ x: r() * W, y: r() * H, rx: 220 + r() * 320, ry: 70 + r() * 90, v: 1700 + r() * 900, a: 0.12 + r() * 0.2 }));
                 S.streaks = Array.from({ length: 40 }, () => ({ x: r() * W * 1.4, y: r() * H, l: 120 + r() * 240, v: 2600 + r() * 1400 }));
@@ -274,6 +280,7 @@ export function rayquaza({ at, end, strike }) {
                 else S.ray.set('Walk', DIR.S, lt, W / 2, ry, { filter });
                 // the strike: a flash and one jagged bolt down past him
                 S.flash.style.opacity = String(su < 0 ? 0 : 0.55 * Math.exp(-su * 14));
+                S.black.style.opacity = String(dark == null ? 0 : ease.inOutSine(clamp((t - dark) / Math.max(0.01, end - dark))));
                 const f = S.fg;
                 f.setTransform(1, 0, 0, 1, 0, 0);
                 f.clearRect(0, 0, W, H);

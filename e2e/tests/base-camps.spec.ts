@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import EN from '../../public/i18n/en.json';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { closeDialog } from '../helpers/close-dialog';
+import { routeWaresStock } from '../helpers/wares-stock';
 
 /**
  * Friend Areas as base camps (doc 65), as a player meets them.
@@ -164,6 +165,9 @@ test.describe.serial('base camps (doc 65)', () => {
         await closeDialog(register);
 
         // ─── Sudowoodo's Wares sells the camp ───
+        // Its Ground shelf is on sale only while the counter is open, and it
+        // is open only with api-time's day stock (#4598).
+        await routeWaresStock(page);
         await api(page, 'openHubStation', 'wareshop');
         const wares = page.getByRole('dialog').filter({ has: page.getByRole('tab', { name: 'Ground' }) });
         await expect(wares).toBeVisible();

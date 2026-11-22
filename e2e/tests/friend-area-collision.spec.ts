@@ -15,14 +15,31 @@ import { leanInto, waitForPlayerControl, walkTo } from '../helpers/walk';
  *
  * The journey: arrive on the dark rock floor, lean east along it past the
  * causeway (the old layer walled the walker in at x≈176, right beside the
- * arrival), walk back to the causeway, lean north up it onto Groudon's dais,
- * then lean west and north on the dais: the walker parks at its edge and
- * never steps onto the lava sea around it. The numbers come off the shipped
- * map (`public/maps/zone-volcanic-pit.json`); the captures are the review's.
+ * arrival), walk back to the causeway, lean north up it onto Groudon's dais
+ * and across it to its rim, walk to the dais's heart, then lean west and
+ * north on the dais: the walker parks at its edge and never steps onto the
+ * lava sea around it. The numbers come off the shipped map
+ * (`public/maps/zone-volcanic-pit.json`), and the unit spec pins each one
+ * (`Volcanic Pit: the causeway climbs onto the dais`); the captures are the
+ * review's.
+ *
+ * The causeway is 32px of stone between two rows of the dais's cream
+ * spikes (x 224 to 256, from y 272 up to y 248), so the 16px feet box climbs
+ * it only from x 232 to 248. `walkTo`'s usual 20px arrival band let the
+ * operator's run (2026-11-22) stop the walker about 15px east of the line,
+ * its box on a spike's cell, which ends at y 272: it never climbed. The walk
+ * to the causeway's foot therefore arrives within `CAUSEWAY_AIM_PX`.
  *
  * No wall-clock: `leanInto` holds a key in short COMMANDS and reads the
  * walker at rest.
  */
+
+/**
+ * How close to the causeway's line (x 240) the walk to its foot must
+ * arrive: the walkable column there is x 232 to 248, so anything under 8px
+ * climbs, and 6 leaves two px for a body that rounds.
+ */
+const CAUSEWAY_AIM_PX = 6;
 
 interface CollisionApi {
     enterZone(slug: string): Promise<boolean>;
@@ -43,15 +60,24 @@ test('Volcanic Pit: the rock floor, the causeway and the dais are walkable, the 
     expect(east.x, 'the rock floor runs past the causeway').toBeGreaterThan(330);
     expect(east.x, 'and stops at the lava').toBeLessThan(420);
 
-    // Back to the causeway's foot, then north up it onto the dais.
-    await walkTo(page, { x: 240, y: east.y }, 'the foot of the causeway');
+    // Back to the causeway's foot, squared onto its line, then north up it
+    // onto the dais and over its heart to the rim (y 104, or 96 in the one
+    // notch exactly on the line). The dais's glowing seams stopped it at
+    // y 168 before they were opened.
+    const foot = await walkTo(page, { x: 240, y: east.y }, 'the foot of the causeway', CAUSEWAY_AIM_PX);
+    expect(Math.abs(foot.x - 240), 'squared onto the causeway (x 232 to 248)').toBeLessThan(8);
     const dais = await leanInto(page, 'ArrowUp', 'up the causeway');
     expect(dais.y, 'the causeway climbs onto the dais').toBeLessThan(200);
+    expect(dais.y, 'and the walker crosses the dais to its north rim').toBeLessThan(120);
     await testInfo.attach('volcanic-pit on the dais', { body: await page.screenshot(), contentType: 'image/png' });
 
-    // The dais's west edge: the lava sea lies past x 170.
+    // The dais's heart, then its west edge: the dais is open from x 184, so
+    // the walker parks at x 192 (200 at its narrower top), and the lava sea
+    // lies past it.
+    await walkTo(page, { x: 240, y: 150 }, "the dais's heart");
     const west = await leanInto(page, 'ArrowLeft', 'west across the dais');
     expect(west.x, 'the walker parks on the dais, short of the lava').toBeGreaterThan(170);
+    expect(west.x, 'at the dais\'s rim').toBeLessThanOrEqual(200);
     const north = await leanInto(page, 'ArrowUp', 'north across the dais');
     expect(north.y, 'and short of the lava north of it').toBeGreaterThan(96);
     await testInfo.attach('volcanic-pit at the dais edge', { body: await page.screenshot(), contentType: 'image/png' });

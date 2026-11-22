@@ -41,6 +41,7 @@ import {
     type Home3dDefLookup,
     type Home3dPiece,
 } from '../home/home-3d-layout';
+import type { Home3dGhostModel } from '../home/home-3d-cursor';
 import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../home/home-3d-room';
 import { Home3dStrips } from '../home/home-3d-strip';
 import { CampFire } from './camp-3d-fire';
@@ -859,13 +860,17 @@ export class Camp3dProps {
      */
     private seatSurfaceModels(): void {
         for (const stand of [...this.stands.values(), ...this.pending.values()]) {
-            const slot = stand.entry.model;
-            const on = slot?.spot?.on;
-            if (!slot?.spot || on === undefined || !stand.model) continue;
-            const host = this.stands.get(on)?.model ?? null;
-            const seat = home3dSeat(slot.spot, host && this.models.has(host) ? host : null, slot.y);
-            stand.model.position.set(seat.x, seat.y, seat.z);
+            const seat = stand.model && this.seatOn(stand.entry.model);
+            if (seat) stand.model?.position.copy(seat);
         }
+    }
+
+    /** Where a slot on a yard table stands (`home3dSeat` on its host's model, if one stands), or null for a slot on no table. */
+    private seatOn(slot: Camp3dModelSlot | null): { x: number; y: number; z: number } | null {
+        const spot = slot?.spot;
+        if (!spot || spot.on === undefined) return null;
+        const host = this.stands.get(spot.on)?.model ?? null;
+        return home3dSeat(spot, host && this.models.has(host) ? host : null, slot.y);
     }
 
     /** The lamps of the pieces standing now, in the save's order (`camp3dLampSources`). */
@@ -991,6 +996,46 @@ export class Camp3dProps {
         this.fadedPieces.clear();
         for (const id of faded) this.fadedPieces.add(id);
         for (const id of changed) this.showPiece(id);
+    }
+
+    /**
+     * The editor's piece in hand as its model (owner playtest 2026-11-21: a
+     * lifted piece must never switch to its 2D picture): the slot this yard
+     * would stand the placement on (`yardModelSlot`), stood by
+     * `camp3dStandYardModel` and dressed as a bed is (`dressFlowerModel`), a
+     * piece on a table seated on its host's model (`piece` is its picture,
+     * whose height bounds a fitted row's), moved by `-shift` from
+     * camp world space into the editor's cursor space (`Camp3dEditor`). Null
+     * for a piece the camp draws as its picture (a decal, a row with no yard
+     * model) or with no library.
+     */
+    ghostModel(item: PlacedItem, piece: Home3dPiece, shift: THREE.Vector3Like): Home3dGhostModel | null {
+        const models = this.options.models;
+        const yard = this.yardLayout;
+        const defs = this.options.defs ?? getFurnitureDef;
+        const flower = flowerLook(item, this.gardenDay);
+        const slot = yard && models && !this.disposed ? yardModelSlot(yard, item, flower, defs, this.yardOrigin, this.field, piece.h) : null;
+        if (!slot || !models) return null;
+        return {
+            // Its slot (a bed's stage with it) and heading decide its size and top (`home3dModelShapeKey`).
+            key: `${slot.id}:${slot.heading}:${slot.spot?.on}:${flower?.tint}`,
+            stand: async () => {
+                const placeholder = new THREE.Object3D();
+                const loaded = await models.load(slot.id, placeholder);
+                if (loaded === placeholder) return null;
+                const standing = camp3dStandYardModel(loaded, slot);
+                // Where it stands off its slot (a held top shrinks about its middle), kept as it moves.
+                standing.userData['ghostOffset'] = standing.position.clone().sub(slot);
+                if (flower) dressFlowerModel(standing, flower, flowerSpeciesOf(item.furnitureId), slot.cells, this.petalsMaterial);
+                return standing;
+            },
+            place: standing => {
+                // On a table, its host's top, as the placed piece is seated; else its slot.
+                const seat = this.seatOn(slot);
+                standing.position.copy(seat ?? slot).sub(shift);
+                if (!seat) standing.position.add(standing.userData['ghostOffset'] as THREE.Vector3);
+            },
+        };
     }
 
     /** The highlighted piece and the see-through ones, as drawn now: for a spec and the probe. */

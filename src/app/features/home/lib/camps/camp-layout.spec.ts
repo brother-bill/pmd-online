@@ -59,15 +59,15 @@ function ground(slug: string, view?: { width: number; height: number }): CampGro
  * Friend Area zoom is chosen for (#4613 item 1): the camera size over the
  * zoom `ZoneScene`'s viewport fit gives that painting there
  * (`devicePixelFitZoom`), which is what `mountResidents` hands
- * `campGroundOf`. A wider camera than before on a 2560×1440 screen (zoom 3)
- * and an upright phone (zoom 4, was 5).
+ * `campGroundOf`. The zoom always fills the view with the painting
+ * (operator 2026-11-22), so this window lies inside the painting.
  */
 function visitViews(slug: string): { screen: string; zoom: number; width: number; height: number }[] {
     const json = JSON.parse(readFileSync(`public/maps/zone-${slug}.json`, 'utf8')) as TiledMapJson;
     const painting = { width: json.width * json.tilewidth, height: json.height * json.tileheight };
     return FRIEND_AREA_SCREENS.map(screen => {
         const { view, renderScale } = screenGame(screen);
-        const zoom = devicePixelFitZoom(BALANCE.zoneZoom, view, painting, BALANCE.outdoorFitMaxZoomBoost, renderScale);
+        const zoom = devicePixelFitZoom(BALANCE.zoneZoom, view, painting, renderScale);
         return { screen: screen.name, zoom, width: view.width / zoom, height: view.height / zoom };
     });
 }

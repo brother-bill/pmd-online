@@ -25,10 +25,13 @@ import {
     WORKSHOP_STATIONS,
     dailyShopStock,
     scrollWareRecipe,
-    wardrobeShelf,
     wardrobeWareAccessory,
+    waresStockShelves,
     workshopShelf,
 } from '../../../../../shared/config/shops/shop.config';
+import { WaresStockService } from '../../../services/wares-stock.service';
+import type { WaresCheckResult, WaresStock } from '../../../services/wares-stock.service';
+import { waresStockFixture } from '../../../../../../testing/wares-stock.fixture';
 import { PendingGrantStore } from '../../../../../core/services/grant/pending-grant.store';
 import { WardrobeOwnershipService } from '../../../../../core/services/wardrobe/wardrobe-ownership.service';
 import type { PmdTownRecords } from '../../../../../core/services/database/database.service';
@@ -64,6 +67,22 @@ const BAG = [
     { itemId: 'oran-berry', qty: 12, stickyQty: 0 },
     { itemId: 'apple', qty: 4, stickyQty: 4 },
 ];
+
+/**
+ * A `WaresStockService` stand-in for the Wares counter: api-time's stock for
+ * `day` (`waresStockFixture`, rows from pmd-contracts), open, and every
+ * purchase check `'ok'`. Each spec that wants another answer swaps the mock.
+ */
+function waresStockStub(day: string) {
+    return {
+        load: vi.fn(async (): Promise<WaresStock> => ({ state: 'open', stock: waresStockFixture(day) })),
+        check: vi.fn(async (): Promise<WaresCheckResult> => 'ok'),
+    };
+}
+
+/** api-time's rows for `day`, shelved as the counter shelves them, nothing owned. */
+const serverShelves = (day: string) =>
+    waresStockShelves(waresStockFixture(day).rows, { ownedAccessories: new Set(), knownRecipes: new Set() });
 
 describe('KecleonShopDialogComponent', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
@@ -503,6 +522,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
             providers: [
                 { provide: DialogRef, useValue: { close: vi.fn() } },
                 { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
+                { provide: WaresStockService, useValue: waresStockStub(TODAY) },
                 { provide: TranslateService, useValue: { instant: (key: string) => key } },
                 {
                     provide: SaveService,
@@ -673,8 +693,8 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         openShelf(el, 'Wallpaper');
         expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-cleared');
         openShelf(el, 'Floor');
-        // The Floor shelf also carries the day's floor-decor roll; with
-        // nothing cleared it is only empty if that roll brought none.
+        // The Floor shelf also carries the day's floor decor from api-time's
+        // stock; with nothing cleared it is only empty if that stock has none.
         const floor = empty(el);
         if (floor !== null) expect(floor).toBe('story.shop.swatches.floor.none-cleared');
     });
@@ -902,7 +922,7 @@ describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
 });
 
 /**
- * The Wardrobe shelf (2026-10-04): today's roll of accessories, bought with
+ * The Wardrobe shelf (2026-10-04): today's pieces from api-time's stock, bought with
  * the counter's wallet and owned through the REAL `WardrobeOwnershipService`
  * on a save whose town records persist, so "a bought piece leaves the shelf
  * and stays bought" is asserted end to end.
@@ -954,6 +974,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
                 { provide: SaveService, useValue: save },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
                 { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: DAY }) } },
+                { provide: WaresStockService, useValue: waresStockStub(DAY) },
                 { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
                 { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
                 {
@@ -991,10 +1012,10 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
     const cells = (el: HTMLElement): HTMLButtonElement[] => [
         ...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button'),
     ];
-    const today = wardrobeShelf(DAY, new Set());
+    const today = serverShelves(DAY).wardrobe;
     const pieceOf = (index: number) => wardrobeWareAccessory(today[index].itemKey)!;
 
-    it("lists today's roll by translated name and price, each drawn from its own pixels", async () => {
+    it("lists today's server pieces by translated name and price, each drawn from its own pixels", async () => {
         const el = await openWardrobe();
         const labels = cells(el).map(b => b.getAttribute('aria-label')!);
         expect(labels).toHaveLength(today.length);
@@ -1112,6 +1133,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
                 { provide: SaveService, useValue: save },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
                 { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: DAY }) } },
+                { provide: WaresStockService, useValue: waresStockStub(DAY) },
                 { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
                 { provide: PendingGrantStore, useValue: {} },
                 { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
@@ -1167,8 +1189,11 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
     const ownCraftedStations = () => {
         save.storage = CRAFTED_STATIONS.map(itemId => ({ itemId, qty: 1, lockedQty: 0 }));
     };
-    const shelf = (known: ReadonlySet<string> = new Set()) =>
-        workshopShelf({ dateUtc: DAY, ownedStations: new Set(CRAFTED_STATIONS), ownedTools: new Set(), known });
+    /** What the Workshop tab shows with the crafted stations owned: the save's rows, then the server's scrolls. */
+    const shelf = () => [
+        ...workshopShelf({ ownedStations: new Set(CRAFTED_STATIONS), ownedTools: new Set() }),
+        ...serverShelves(DAY).scrolls,
+    ];
 
     it('stocks every station first, the Crafting Table leading', async () => {
         const today = labels(await openWorkshop());
@@ -1190,6 +1215,8 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         const el = await openWorkshop();
         const bundle = BALANCE.crafting.workshopBundle;
         await buy(el, `Wood ×${bundle}`);
+        // A row built from the save is not api-time's stock: no check.
+        expect((TestBed.inject(WaresStockService) as unknown as ReturnType<typeof waresStockStub>).check).not.toHaveBeenCalled();
         expect(save.canAddToBag).toHaveBeenCalledWith('wood', bundle);
         expect(save.addToBag).toHaveBeenCalledWith('wood', bundle);
         expect(save.money).toBe(5_000 - BALANCE.crafting.materialPrice.common.buy * bundle);
@@ -1212,8 +1239,8 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
     });
 
     it('buys back a piece Kecleon no longer sells, at its unchanged price (doc 53 §13 Q2)', async () => {
-        // The bed has a recipe, so it left the daily roll; owning one still sells.
-        expect(dailyShopStock(DAY, 20, 'wares').some(entry => entry.itemKey === 'bed')).toBe(false);
+        // The bed has a recipe, so api-time never stocks it; owning one still sells.
+        expect(waresStockFixture(DAY).rows.some(row => row.itemKey === 'bed')).toBe(false);
         save.bag = [{ itemId: 'bed', qty: 1 }];
         const el = await openWorkshop();
         [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === 'Sell')!.click();
@@ -1389,5 +1416,299 @@ describe('KecleonShopDialogComponent — the bag counter (#1580)', () => {
 
         expect(el.querySelector('.notice')!.textContent!.trim()).toBe('story.shop.bagFull');
         expect(counter(el).shown).toBe(`capacity.bag:2/${CAP}`);
+    });
+});
+
+/**
+ * Sudowoodo Wares on api-time's day stock (#4598): the furniture, Wardrobe
+ * and scroll rows come from `WaresStockService.load()`, never a roll on the
+ * device; there is no Refresh; a closed `load()` closes every tab, Sell
+ * included; and a server row is sold only after `check()` says `'ok'`.
+ *
+ * The stock here is HAND-PICKED (a bench, one Wardrobe piece, one scroll),
+ * not a day's roll, so "the shelf shows what the server sent" cannot pass by
+ * the server and a client roll happening to agree.
+ */
+describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4598)", () => {
+    let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
+    /** The server's game day, deliberately not `DailyCycleService`'s. */
+    const SERVER_DAY = '2026-11-23';
+    const CLIENT_DAY = '2026-11-22';
+
+    const fixtureRows = waresStockFixture(SERVER_DAY).rows;
+    const piece = fixtureRows.find(row => row.shelf === 'wardrobe')!;
+    const scroll = fixtureRows.find(row => row.shelf === 'workshop')!;
+    const bench = { itemKey: 'bench', shelf: 'seating', buyPrice: 850, qty: 3, seasonal: false };
+    const STOCK = { ...waresStockFixture(SERVER_DAY), rows: [bench, piece, scroll] };
+
+    class WaresSave {
+        money = 10_000;
+        bag: { itemId: string; qty: number; stickyQty: number }[] = [];
+        town = { id: 'main' } as PmdTownRecords;
+        profileChanges = () => NEVER;
+        getProfile = async () => ({ money: this.money, rankPoints: 0 });
+        getLeader = async () => null;
+        getBag = async () => this.bag;
+        /**
+         * The five stations the table can also make, owned, so the Workshop
+         * tab's save-built rows (the table, three tools, three bundles) leave
+         * the server's scroll on the grid's first window.
+         */
+        getStorage = async () =>
+            WORKSHOP_STATIONS.filter(id => id !== 'crafting_table').map(itemId => ({ itemId, qty: 1, lockedQty: 0 }));
+        getHome = async () => ({ id: 'main', rooms: [] });
+        canAddToBag = async () => true;
+        addToBag = vi.fn(async () => true);
+        removeFromBag = vi.fn(async () => true);
+        earnMoney = vi.fn(async () => undefined);
+        spendMoney = vi.fn(async (amount: number) => {
+            if (amount > this.money) return false;
+            this.money -= amount;
+            return true;
+        });
+        getTownRecords = async () => ({ ...this.town });
+        mutateTownRecords = async <T>(
+            mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
+        ): Promise<T> => {
+            const { patch, result } = mutate({ ...this.town });
+            this.town = { ...this.town, ...patch };
+            return result;
+        };
+    }
+    let save: WaresSave;
+    let wares: ReturnType<typeof waresStockStub>;
+
+    beforeEach(async () => {
+        save = new WaresSave();
+        wares = waresStockStub(SERVER_DAY);
+        wares.load.mockImplementation(async () => ({ state: 'open', stock: STOCK }));
+        await TestBed.configureTestingModule({
+            imports: [KecleonShopDialogComponent],
+            providers: [
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string, params?: object) =>
+                            params ? `${key} ${JSON.stringify(params)}` : key,
+                    },
+                },
+                { provide: SaveService, useValue: save },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: CLIENT_DAY }) } },
+                { provide: WaresStockService, useValue: wares },
+                { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
+                { provide: PendingGrantStore, useValue: {} },
+                { provide: ProgressService, useValue: { clearedIds: () => new Set<string>() } },
+                {
+                    provide: EmoteService,
+                    useValue: { owned: signal(new Set<string>()), isOwned: () => false },
+                },
+                { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
+                {
+                    provide: HomeTerrainService,
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                },
+            ],
+        }).compileComponents();
+    });
+    afterEach(() => fixture?.destroy());
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+    }
+
+    async function open(): Promise<HTMLElement> {
+        fixture?.destroy();
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        fixture.detectChanges();
+        await settle();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    function openShelf(el: HTMLElement, name: string): void {
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(b => b.textContent!.trim() === name)!.click();
+        fixture.detectChanges();
+    }
+
+    const labels = (el: HTMLElement): string[] =>
+        [...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')].map(
+            b => b.getAttribute('aria-label')!,
+        );
+    const empty = (el: HTMLElement): string | null =>
+        el.querySelector('.cell.empty')?.textContent?.trim() ?? null;
+    const notice = (el: HTMLElement): string => el.querySelector('.notice')?.textContent ?? '';
+
+    /** Buy the first cell of the open shelf through its panel. */
+    async function buyFirst(el: HTMLElement): Promise<void> {
+        el.querySelector<HTMLButtonElement>('.grid [role="gridcell"] button')!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+    }
+
+    const pieceName = `story.wardrobe.${wardrobeWareAccessory(piece.itemKey)!.id}`;
+
+    it('puts the server rows on their shelves, at the server price and quantity, and nothing rolled', async () => {
+        const el = await open();
+        expect(wares.load).toHaveBeenCalledOnce();
+        openShelf(el, 'Seating');
+        expect(labels(el)).toHaveLength(1);
+        expect(labels(el)[0]).toMatch(/^Bench, /);
+        expect(labels(el)[0]).toContain('"price":850');
+        expect(labels(el)[0]).toContain('"count":3');
+        openShelf(el, 'Tables');
+        expect(labels(el)).toEqual([]);
+        openShelf(el, 'Wardrobe');
+        expect(labels(el)).toHaveLength(1);
+        expect(labels(el)[0]).toContain(`${pieceName}, `);
+        openShelf(el, 'Workshop');
+        const scrolls = labels(el).filter(label => label.startsWith('story.shop.workshop.scroll.name'));
+        expect(scrolls).toHaveLength(1);
+        expect(scrolls[0]).toContain(`"price":${scroll.buyPrice}`);
+    });
+
+    it('checks a server row before the till, at its list price, and books the sale on the server day at index 0', async () => {
+        const el = await open();
+        openShelf(el, 'Seating');
+        await buyFirst(el);
+        expect(wares.check).toHaveBeenCalledWith({ dayKey: SERVER_DAY, itemKey: 'bench', qty: 1, buyPrice: 850 });
+        expect(save.money).toBe(10_000 - 850);
+        expect(save.addToBag).toHaveBeenCalledWith('bench', 1);
+        expect(save.town.shopSales).toEqual({ dateUtc: SERVER_DAY, sold: { wares: { '0': { bench: 1 } } } });
+
+        // Reopened: the same server rows, less what was sold. No restock.
+        const again = await open();
+        openShelf(again, 'Seating');
+        expect(labels(again)[0]).toContain('"count":2');
+    });
+
+    it('checks a Wardrobe piece and a scroll too, since both are rows of the server stock', async () => {
+        const el = await open();
+        openShelf(el, 'Wardrobe');
+        await buyFirst(el);
+        expect(wares.check).toHaveBeenLastCalledWith({
+            dayKey: SERVER_DAY,
+            itemKey: piece.itemKey,
+            qty: 1,
+            buyPrice: piece.buyPrice,
+        });
+        expect(notice(el)).toContain('story.shop.wardrobe.bought');
+        openShelf(el, 'Workshop');
+        const index = labels(el).findIndex(label => label.startsWith('story.shop.workshop.scroll.name'));
+        el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[index].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        await settle();
+        expect(wares.check).toHaveBeenLastCalledWith({
+            dayKey: SERVER_DAY,
+            itemKey: scroll.itemKey,
+            qty: 1,
+            buyPrice: scroll.buyPrice,
+        });
+        expect(notice(el)).toContain('story.shop.workshop.scroll.bought');
+    });
+
+    it("reloads the stock on 'stale-day', says it changed, and charges and books nothing", async () => {
+        wares.check.mockResolvedValueOnce('stale-day');
+        const el = await open();
+        openShelf(el, 'Seating');
+        await buyFirst(el);
+        expect(wares.load).toHaveBeenCalledTimes(2);
+        expect(notice(el)).toContain('story.shop.wares.changed');
+        expect(save.spendMoney).not.toHaveBeenCalled();
+        expect(save.addToBag).not.toHaveBeenCalled();
+        expect(save.town.shopSales).toBeUndefined();
+        expect(labels(el)[0]).toContain('"count":3');
+    });
+
+    it("refuses with the closed line on 'unreachable', and grants nothing", async () => {
+        wares.check.mockResolvedValueOnce('unreachable');
+        const el = await open();
+        openShelf(el, 'Wardrobe');
+        await buyFirst(el);
+        expect(notice(el)).toContain('story.shop.wares.closed');
+        expect(save.spendMoney).not.toHaveBeenCalled();
+        expect(save.town.wardrobe).toBeUndefined();
+        expect(labels(el)).toHaveLength(1);
+    });
+
+    it.each(['not-in-stock', 'price-mismatch', 'over-stock'] as const)(
+        "refuses '%s' with a line naming it",
+        async code => {
+            wares.check.mockResolvedValueOnce(code);
+            const el = await open();
+            openShelf(el, 'Seating');
+            await buyFirst(el);
+            expect(notice(el)).toContain(`story.shop.wares.refused {"code":"${code}"}`);
+            expect(save.spendMoney).not.toHaveBeenCalled();
+            expect(save.addToBag).not.toHaveBeenCalled();
+        },
+    );
+
+    it('asks api-time nothing when the player is short, and says so', async () => {
+        save.money = 10;
+        const el = await open();
+        openShelf(el, 'Seating');
+        await buyFirst(el);
+        expect(wares.check).not.toHaveBeenCalled();
+        expect(notice(el)).toContain('short on Poké');
+    });
+
+    it.each([
+        ['wares', false],
+        ['items', true],
+        ['tms', true],
+    ] as const)('draws a Refresh at the %s counter: %s', async (kind, refreshes) => {
+        TestBed.overrideProvider(DIALOG_DATA, { useValue: { kind } });
+        const el = await open();
+        expect(el.querySelector('.refresh') !== null).toBe(refreshes);
+        expect([...el.querySelectorAll('button')].some(b => /refresh/i.test(b.textContent ?? ''))).toBe(refreshes);
+        // Only the Wares ask api-time for their stock.
+        expect(wares.load).toHaveBeenCalledTimes(kind === 'wares' ? 1 : 0);
+    });
+
+    it.each(['unreachable', 'refused', 'malformed'] as const)(
+        'closes every tab, Sell included, when the stock is %s, and keeps its name',
+        async reason => {
+            wares.load.mockImplementation(async () => ({ state: 'closed', reason }));
+            save.bag = [{ itemId: 'bench', qty: 1, stickyQty: 0 }];
+            const el = await open();
+            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('Sudowoodo Wares');
+            expect(notice(el)).toContain('story.shop.wares.closed');
+            // Every shelf, the ones built from the save (Ground, Emotes,
+            // Workshop) as much as the server's, and the Sell side.
+            for (const shelf of ['Seating', 'Workshop', 'Ground', 'Wardrobe', 'Emotes', 'Sell']) {
+                openShelf(el, shelf);
+                expect(labels(el), shelf).toEqual([]);
+                expect(empty(el), shelf).toBe('story.shop.wares.closed');
+            }
+            expect(el.querySelector('.refresh')).toBeNull();
+            expect(save.removeFromBag).not.toHaveBeenCalled();
+            expect(wares.check).not.toHaveBeenCalled();
+        },
+    );
+
+    it('says the shelves are loading, Sell included, until the stock answers', async () => {
+        let answer!: (stock: WaresStock) => void;
+        wares.load.mockImplementation(() => new Promise<WaresStock>(resolve => (answer = resolve)));
+        save.bag = [{ itemId: 'bench', qty: 1, stickyQty: 0 }];
+        const el = await open();
+        openShelf(el, 'Ground');
+        expect(labels(el)).toEqual([]);
+        expect(empty(el)).toContain('story.shop.loading');
+        openShelf(el, 'Sell');
+        expect(labels(el)).toEqual([]);
+        answer({ state: 'open', stock: STOCK });
+        await settle();
+        expect(labels(el)).toHaveLength(1);
+        openShelf(el, 'Ground');
+        expect(labels(el).length).toBeGreaterThan(0);
     });
 });
