@@ -22,6 +22,17 @@ export interface PmdReadResult<T> {
     status?: number;
 }
 
+/** How the call form reads. */
+export interface PmdReadOptions {
+    /**
+     * The route is public (`security: []` in its contract: the Wares stock,
+     * Kecleon's stall), so a guest reads it too. Without it a signed-out read
+     * sends nothing. The cache still empties on every change of account, so a
+     * public answer is never kept across one either.
+     */
+    public?: boolean;
+}
+
 interface ReadEntry {
     data: unknown;
     freshUntil: number;
@@ -63,20 +74,29 @@ export class PmdReadService {
      * exactly as the path form would name it: the dedupe, the cache and
      * `invalidate()`'s prefixes all go by it, so the two forms of one read
      * share an entry. The path form goes once every reader has moved.
+     *
+     * Signed out, nothing is sent unless the call form says the route is
+     * public ({@link PmdReadOptions}).
      */
     read<T>(path: string, parse: (body: unknown) => T | null): Promise<PmdReadResult<T>>;
-    read<T>(key: string, send: PmdCallSend, parse: (body: unknown) => T | null): Promise<PmdReadResult<T>>;
+    read<T>(
+        key: string,
+        send: PmdCallSend,
+        parse: (body: unknown) => T | null,
+        options?: PmdReadOptions,
+    ): Promise<PmdReadResult<T>>;
     async read<T>(
         path: string,
         sendOrParse: PmdCallSend | ((body: unknown) => T | null),
         callParse?: (body: unknown) => T | null,
+        options?: PmdReadOptions,
     ): Promise<PmdReadResult<T>> {
         try {
             const parse = callParse ?? (sendOrParse as (body: unknown) => T | null);
-            const options = { schema: parsedBy(parse), timeoutMs: MARKET.requestTimeoutMs, session: this.auth };
+            const call = { schema: parsedBy(parse), timeoutMs: MARKET.requestTimeoutMs, session: this.auth };
             const request = callParse
-                ? () => pmdCall(sendOrParse as PmdCallSend, options)
-                : () => pmdRequest({ path, ...options });
+                ? () => pmdCall(sendOrParse as PmdCallSend, call)
+                : () => pmdRequest({ path, ...call });
             const account = this.currentAccount();
             if (this.account !== account) {
                 this.entries.clear();
@@ -85,7 +105,7 @@ export class PmdReadService {
                 this.backoffMs = MARKET.readBackoffMs;
                 this.rateLimited.set(false);
             }
-            if (account === null) return { data: null, source: 'local' };
+            if (account === null && !options?.public) return { data: null, source: 'local' };
             let entry = this.entries.get(path);
             if (!entry) {
                 // Bound the cache even when a player visits many different market queries.
@@ -140,7 +160,7 @@ export class PmdReadService {
 
     private async fetchRead<T>(
         path: string,
-        account: string,
+        account: string | null,
         request: () => Promise<PmdRequestResult<T>>,
         entry: ReadEntry,
     ): Promise<PmdReadResult<T>> {
