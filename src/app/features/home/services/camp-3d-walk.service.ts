@@ -10,6 +10,7 @@ import { HOME_3D_DEVICE } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
 import type { PlotFacts, PlotFrame, PlotPoint, PlotSceneSource, PlotTap } from './plot-scene-source';
+import type { CampCameraFraming } from '../lib/decorate-return';
 
 /**
  * The camp's frame vocabulary lives in `plot-scene-source.ts`, a types-only
@@ -76,6 +77,10 @@ export class Camp3dWalkService extends FullViewHost {
         inject(VIEW_3D_MOUNT_DEADLINE_MS), () => this.fail('timeout'), inject(VIEW_3D_DEADLINE_TIMER));
     /** The open view's camera azimuth, radians, as it last drew (`reportCameraYaw`). */
     private cameraYaw = 0;
+    /** The open view's camera framing as it last drew (`reportFraming`); null with none open. */
+    private framingNow: CampCameraFraming | null = null;
+    /** The framing the next walk view mounts on (`resumeFraming`), once. */
+    private resumeAt: CampCameraFraming | null = null;
     /** What the mounted view's first frame waits for before it counts as drawn (`holdFirstFrame`). */
     private firstFrameHold: Promise<void> | null = null;
 
@@ -187,6 +192,7 @@ export class Camp3dWalkService extends FullViewHost {
      */
     leavePlot(): Promise<void> {
         this.source.set(null);
+        this.resumeAt = null;
         this.interrupted.set(false);
         return this.close();
     }
@@ -255,6 +261,37 @@ export class Camp3dWalkService extends FullViewHost {
      */
     reportCameraYaw(az: number): void {
         this.cameraYaw = Number.isFinite(az) ? az : 0;
+    }
+
+    /**
+     * The mounted walk view, after each drawn frame: its camera's own
+     * framing (`StageSetCamera.stop` and its goal's distance). Null on its
+     * way out.
+     */
+    reportFraming(framing: CampCameraFraming | null): void {
+        this.framingNow = framing && Number.isFinite(framing.stop) && Number.isFinite(framing.dist) ? { ...framing } : null;
+    }
+
+    /** The open view's camera framing now, or null while the camp is not drawn in 3D. */
+    framing(): CampCameraFraming | null {
+        return untracked(this.isOpen) ? this.framingNow : null;
+    }
+
+    /**
+     * The next walk view mounts on this framing rather than the camera's
+     * start (the camp the yard's Decorate left, `decorate-return.ts`).
+     * Taken once by that view (`takeResumeFraming`), and dropped with the
+     * plot (`leavePlot`) if no view mounts before then.
+     */
+    resumeFraming(framing: CampCameraFraming | null): void {
+        this.resumeAt = framing;
+    }
+
+    /** The framing a walk view mounting now takes up, once; null for the camera's start. */
+    takeResumeFraming(): CampCameraFraming | null {
+        const framing = this.resumeAt;
+        this.resumeAt = null;
+        return framing;
     }
 
     /**

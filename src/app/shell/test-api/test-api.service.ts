@@ -2411,6 +2411,10 @@ export class TestApiService implements TestApiHookSink {
                     // handed the next one a square whose hub menu could not
                     // open (story-dev-panel, build-sites 41622249864).
                     if (this.worldMap.isOpen()) this.worldMap.close();
+                    // The reset's close is not the player's: the yard's
+                    // Decorate walk back out (`whenClosed`) would start a
+                    // scene change under the reset's own walk home.
+                    this.homeEditor.forgetWhenClosed();
                     this.homeEditor.close();
                     // The pond and the home view are AWAITED: each 3D view wakes
                     // Phaser's loop as it is destroyed, a change detection after

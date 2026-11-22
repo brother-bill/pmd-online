@@ -484,6 +484,29 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.inputYaw()).toBe(0);
     });
 
+    it('reports the open view\'s framing, and hands a resumed one to the next view once, dropped with the plot (owner 2026-11-21)', async () => {
+        const { walk, preference, flush } = setup();
+        walk.reportFraming({ stop: 2, dist: 9 });
+        expect(walk.framing()).toBeNull();
+        walk.attachSource(source());
+        flush();
+        walk.reportFraming({ stop: 2, dist: 9 });
+        expect(walk.framing()).toEqual({ stop: 2, dist: 9 });
+        walk.reportFraming({ stop: Number.NaN, dist: 9 });
+        expect(walk.framing()).toBeNull();
+        walk.reportFraming({ stop: 1, dist: 7 });
+        preference.setRenderer('2d');
+        flush();
+        expect(walk.framing()).toBeNull();
+
+        walk.resumeFraming({ stop: 1, dist: 7 });
+        expect(walk.takeResumeFraming()).toEqual({ stop: 1, dist: 7 });
+        expect(walk.takeResumeFraming()).toBeNull();
+        walk.resumeFraming({ stop: 1, dist: 7 });
+        await walk.leavePlot();
+        expect(walk.takeResumeFraming()).toBeNull();
+    });
+
     it('serves the facts and the frame the scene registered', () => {
         const frame: PlotFrame = {
             terrainId: 'forest',

@@ -186,6 +186,28 @@ describe('StageSetCamera — zoom', () => {
     });
 });
 
+describe('StageSetCamera — resume', () => {
+    it('takes up a stop and a distance at once, with no ease, within the stops and the clamps', () => {
+        const cam = camera();
+        cam.resume({ stop: C.stops.length - 1, dist: C.startDistance + 1 });
+        expect(cam.stop).toBe(C.stops.length - 1);
+        expect(cam.goal.dist).toBe(C.startDistance + 1);
+        expect(cam.isTurning).toBe(false);
+        const pose = cam.step(FRAME, null);
+        expect(pose.az).toBe(C.stops[C.stops.length - 1]);
+        expect(pose.dist).toBe(C.startDistance + 1);
+        cam.resume({ stop: 99, dist: 10_000 });
+        expect(cam.stop).toBe(C.stops.length - 1);
+        expect(cam.goal.dist).toBe(C.maxDistance);
+        cam.resume({ stop: Number.NaN, dist: Number.NaN });
+        expect(cam.stop).toBe(C.stops.length - 1);
+        expect(cam.goal.dist).toBe(C.maxDistance);
+        // recentre still goes back to the start, not to the resumed framing.
+        cam.recentre();
+        expect(cam.goal.dist).toBe(C.startDistance);
+    });
+});
+
 describe('StageSetCamera — follow', () => {
     it('holds still while the target stays inside the dead zone', () => {
         const cam = camera();

@@ -154,6 +154,22 @@ export class StageSetCamera {
         this.aim();
     }
 
+    /**
+     * Take up the player's framing at `stop` and `dist` at once, with no
+     * ease: a view of the same set mounting again where the last one left
+     * off (the camp after the yard's Decorate, `decorate-return.ts`). Within
+     * the stops and the clamps; a cinematic in charge keeps its own pose.
+     */
+    resume(framing: { readonly stop: number; readonly dist: number }): void {
+        if (Number.isFinite(framing.stop)) this.playerStop = this.clampStop(Math.round(framing.stop));
+        if (Number.isFinite(framing.dist)) this.playerDist = this.clampDistance(framing.dist);
+        if (this.scripted) return;
+        this.aimedAzimuth = this.config.stops[this.playerStop];
+        this.turning = null;
+        this.pose.az = this.aimedAzimuth;
+        this.pose.dist = this.playerDist;
+    }
+
     // ─── zoom: continuous, clamped ───
 
     /** Move the goal's distance by `delta` world units (positive = away). */

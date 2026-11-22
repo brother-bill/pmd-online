@@ -343,6 +343,32 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig = undefined;
         });
 
+        it('reports its stop and distance after each frame, and nothing on its way out (the yard\'s Decorate returns to it)', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const camera = rig.scene().stageCamera;
+            rig.draw();
+            expect(rig.reportFraming).toHaveBeenLastCalledWith({ stop: start, dist: camera.goal.dist });
+            camera.turn(1);
+            camera.zoomStep(1);
+            rig.draw();
+            expect(rig.reportFraming).toHaveBeenLastCalledWith({ stop: start + 1, dist: camera.goal.dist });
+            destroyCamp3dView(rig);
+            expect(rig.reportFraming).toHaveBeenLastCalledWith(null);
+            rig = undefined;
+        });
+
+        it('mounts on the framing the walk hands it, once, rather than the camera\'s start (owner 2026-11-21)', async () => {
+            const resumeFraming = { stop: start + 1, dist: STAGE_SET_CAMERA.startDistance + STAGE_SET_CAMERA.zoomPerPress };
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), resumeFraming });
+            await rig.settle();
+            const camera = rig.scene().stageCamera;
+            expect(rig.takeResumeFraming).toHaveBeenCalledOnce();
+            expect(camera.stop).toBe(start + 1);
+            expect(camera.goal.dist).toBe(resumeFraming.dist);
+            expect(camera.azimuth).toBe(STAGE_SET_CAMERA.stops[start + 1]);
+        });
+
         it('a desktop keeps the whole strip: no fold toggle, no pinch hint', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();

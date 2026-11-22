@@ -685,7 +685,10 @@ export class Camp3dViewComponent implements OnInit {
             uninstallProbe();
             this.scene?.dispose();
             this.scene = null;
-            if (!this.editing()) this.walk.reportCameraYaw(0);
+            if (!this.editing()) {
+                this.walk.reportCameraYaw(0);
+                this.walk.reportFraming(null);
+            }
             else this.toolbar.setAnchor(null);
             this.releasePhaser();
             this.unpage();
@@ -849,6 +852,10 @@ export class Camp3dViewComponent implements OnInit {
             scene.setCursor(this.cursorState());
             scene.setHighlight(this.highlighted());
         } else {
+            // Back on the camp the yard's Decorate left: the camera's stop
+            // and distance as they were (`decorate-return.ts`).
+            const resume = this.walk.takeResumeFraming();
+            if (resume) scene.stageCamera.resume(resume);
             // The first frame counts as drawn (the door's curtain lifts) once the
             // house and the yard have their models, never on their 2D-art stand-ins.
             this.walk.holdFirstFrame(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs);
@@ -893,7 +900,10 @@ export class Camp3dViewComponent implements OnInit {
             scene.setTimeOfDay(this.timeOfDay());
         }
         // The walker's keys turn with the camera the screen shows (doc 77 §6, W1).
-        if (!this.editSource) this.walk.reportCameraYaw(scene.stageCamera.azimuth);
+        if (!this.editSource) {
+            this.walk.reportCameraYaw(scene.stageCamera.azimuth);
+            this.walk.reportFraming({ stop: scene.stageCamera.stop, dist: scene.stageCamera.goal.dist });
+        }
         const frame = this.editSource ? this.editSource.frame() : this.walk.plotFrame();
         this.directCamera(scene, frame);
         this.updateFrame(scene, frame);

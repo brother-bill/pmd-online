@@ -459,6 +459,57 @@ describe('HomeEditorStore — the Decorate entry (decorate-entry.ts)', () => {
         expect(store.announcement()).toMatchObject({ key: 'story.home.editor.room-shown', itemKey: `story.home.room.${EXTERIOR_ID}` });
     });
 
+    it('the player\'s close runs what the yard\'s Decorate armed, once, after the editor is put away (owner 2026-11-21)', async () => {
+        const { store } = setup();
+        const room = {};
+        store.setHouseDoor(ROOM, room);
+        expect(await store.openOnYard()).toBe(true);
+        const back = vi.fn(() => expect(store.open()).toBe(false));
+        store.whenClosed(back, room);
+        // Switching tabs, Yard to the house and back, is not a close.
+        store.selectRoom(0);
+        store.nextRoom();
+        expect(back).not.toHaveBeenCalled();
+        store.close();
+        expect(back).toHaveBeenCalledOnce();
+        // Opened again from inside the house: its close stays inside.
+        expect(await store.openEditor()).toBe(true);
+        store.close();
+        expect(back).toHaveBeenCalledOnce();
+    });
+
+    it('a door shut under the editor, a forget by its own scene, or a reset drops the walk back; another scene\'s forget does not', async () => {
+        const { store } = setup();
+        const room = {};
+        store.setHouseDoor(ROOM, room);
+        await store.openEditor();
+        const shut = vi.fn();
+        store.whenClosed(shut, room);
+        store.setHouseDoor(null, room);
+        expect(store.open()).toBe(false);
+        expect(shut).not.toHaveBeenCalled();
+
+        store.setHouseDoor(ROOM, room);
+        await store.openEditor();
+        const kept = vi.fn();
+        store.whenClosed(kept, room);
+        store.forgetWhenClosed({});
+        store.close();
+        expect(kept).toHaveBeenCalledOnce();
+
+        await store.openEditor();
+        const forgotten = vi.fn();
+        store.whenClosed(forgotten, room);
+        store.forgetWhenClosed(room);
+        store.close();
+        await store.openEditor();
+        store.whenClosed(forgotten, room);
+        // The test API's reset: no owner, everything goes.
+        store.forgetWhenClosed();
+        store.close();
+        expect(forgotten).not.toHaveBeenCalled();
+    });
+
     it('openOnYard opens nothing at tier 0: a tent has no yard either', async () => {
         const { store } = setup(save => { save.home = { id: 'main', tier: 0 }; });
         expect(await store.openOnYard()).toBe(false);
