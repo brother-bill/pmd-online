@@ -101,3 +101,21 @@ manifest. These are the pieces that would replace a stand-in:
 - No e2e: a fleet job cannot run Playwright, and the night these files feed is
   covered by `zone-night.spec.ts`, `zone-lamps.spec.ts` and
   `zone-scene-night.spec.ts`.
+
+## Merge with main (job 6719)
+
+- Main's four zone sidecar specs (plains, sea, forest, mountains and sky)
+  imported `colliderCovers` and `zoneLampFootprint` from `zone-lamps.ts`, and
+  `objectSheetFor` from `district-props.ts`. They import them from
+  `zone-lamp-footprint.ts` and `object-sheet.ts` now, with no re-exports. The
+  plains spec's restated footprint copy is gone: the real module loads no
+  Phaser, so its reason for the copy no longer holds. It still restates
+  `zoneLampLights`, which lives beside `ZoneLamps`.
+- `pnpm run typecheck` and `pnpm run lint`: exit 0. `test:dir` over the zone,
+  district, hub-world and zone-ambience folders: 119 files, 2,565 tests green.
+- `pnpm run test`: 1,614 files, 28,447 passed, 1 failed:
+  `camp-3d-chunk.spec.ts`, whose gzip measure is 179,206 B against a
+  179,200 B budget. It is main's, not this branch's. With this branch's
+  `src/` changes taken back to main's merge parent (306163cd1), the spec
+  measures the same 179,206 B, and the camp chunk cannot import `town/`
+  (feature order).
