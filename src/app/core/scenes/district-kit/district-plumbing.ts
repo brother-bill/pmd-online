@@ -107,6 +107,19 @@ export const DISTRICT_LIGHTING_DEPTHS = {
     groundShadow: DISTRICT_DEPTHS.patch + 1,
     groundLight: DISTRICT_DEPTHS.patch + 2,
     windows: DISTRICT_DEPTHS.prop + 1,
+    /**
+     * A zone's night light map: over everything the world draws (the y-sorted
+     * band, `above`, a cutscene's cast at 40 to 42), under the world's UI
+     * (`stationLabel` signposts, then prompts, names and bubbles). The
+     * square's `SQUARE_V5_LIGHT_MAP_DEPTH` is the same band and the precedent.
+     */
+    lightMap: DISTRICT_DEPTHS.stationLabel - 0.5,
+    /**
+     * What GIVES light and so is not darkened by the map: lava's glow, a
+     * lamp's flame, an authored light's core. Above the light map, still
+     * under the world's UI.
+     */
+    emissive: DISTRICT_DEPTHS.stationLabel - 0.25,
 } as const;
 
 /**

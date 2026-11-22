@@ -97,6 +97,12 @@ export const BALANCE = {
             maxAtlasDimension: 4096, maxAtlasPixels: 4 * 1024 * 1024,
             maxTextures: 8, resourceBudgetBytes: 32 * 1024 * 1024,
             retainedBytesPerPixel: 8, maxParticles: 128,
+            /**
+             * Authored point lights and lamp props per sidecar (doc 61). Lava
+             * regions count toward `maxRegions` and `maxTotalVertices` with
+             * the water; a light's radius toward `maxPaintingDimension`.
+             */
+            maxLights: 24, maxLamps: 16,
         },
         maxDeltaMs: 100,
         water: {

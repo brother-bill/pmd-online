@@ -1,3 +1,6 @@
+import { YARD_PLOTS, yardHolds } from '../../config/home/yard-plots.config';
+import type { YardPlotId } from '../../config/home/yard-plots.config';
+
 /**
  * What to do about a home deed nobody finished paying for (doc 22 §1.1).
  *
@@ -100,6 +103,77 @@ export function decideDeedRepair(
     state: DeedWorldState,
 ): DeedRepair {
     return state.ownedTier >= receipt.tier
+        ? { action: 'clear', outcome: 'completed' }
+        : { action: 'refund', outcome: 'refunded' };
+}
+
+// ─── yard upgrades (#4606) ───
+
+/**
+ * The receipt for a yard upgrade bought at Persian's counter, in the SAME
+ * `pmdProfile.deedPurchase` field as a house deed's, for the same reason: a
+ * yard upgrade is a bank debit on the profile and a grown yard on the home,
+ * two documents again, and the debit and its receipt have to be one write.
+ *
+ * One field holds one purchase. The two never overlap, because every
+ * purchase settles whatever receipt it finds, of either kind, before it
+ * stamps its own (`SaveService.settleDeedPurchase`).
+ *
+ * `kind: 'yard'` and NO `tier` key. That is what keeps it out of
+ * `readDeedReceipt`, in this build and in every build already shipped: that
+ * reader wants an integer `tier`, so it reads a yard receipt as "nothing in
+ * flight" and can never refund one as a deed (`deed-recovery.spec.ts` pins
+ * it). A yard receipt must never grow a `tier` field.
+ */
+export interface YardPurchaseReceipt {
+    kind: 'yard';
+    /** The `YARD_PLOTS` row paid for. */
+    plot: YardPlotId;
+    /** What was actually taken out of the vault, so a refund is exact. */
+    price: number;
+    /** When the purchase started, for the line in the log. */
+    startedAt?: string;
+}
+
+/**
+ * Read a stored yard receipt back, or `undefined`. Like `readDeedReceipt`,
+ * anything this build cannot read (an unknown row, a bad price, a house
+ * receipt) is not one to act on: a repair credits real money.
+ */
+export function readYardReceipt(stored: unknown): YardPurchaseReceipt | undefined {
+    if (!stored || typeof stored !== 'object') return undefined;
+    const { kind, plot, price, startedAt } = stored as Record<string, unknown>;
+    if (kind !== 'yard') return undefined;
+    const row = YARD_PLOTS.find(entry => entry.id === plot);
+    if (!row || typeof price !== 'number' || !Number.isFinite(price) || price < 0) return undefined;
+    return {
+        kind: 'yard',
+        plot: row.id,
+        price,
+        ...(typeof startedAt === 'string' ? { startedAt } : {}),
+    };
+}
+
+/** The state of the save a resumed yard purchase is read against. */
+export interface YardWorldState {
+    /** The saved yard room's `w`×`h`, or null when the home has no yard room. */
+    yard: { w: number; h: number } | null;
+}
+
+/**
+ * The yard upgrade was paid for. Did the yard grow?
+ *
+ * Complete when the saved yard holds the row's whole size: the home write
+ * landed and only the receipt was lost, so nothing is owed. Anything else,
+ * a yard still the old size or no yard room at all, means the write never
+ * happened, and the money goes back. "Holds", not "equals", for the reason
+ * `decideDeedRepair` reads "at least": nothing can grow a yard past this row
+ * while the receipt stands, since every purchase settles it first.
+ */
+export function decideYardRepair(receipt: YardPurchaseReceipt, state: YardWorldState): DeedRepair {
+    const row = YARD_PLOTS.find(entry => entry.id === receipt.plot);
+    const landed = row !== undefined && state.yard !== null && yardHolds(state.yard, row);
+    return landed
         ? { action: 'clear', outcome: 'completed' }
         : { action: 'refund', outcome: 'refunded' };
 }

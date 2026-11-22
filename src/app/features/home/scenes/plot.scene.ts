@@ -37,7 +37,7 @@ import type { RoomFrameInput, RoomPeerFilter, WorldActor } from './room-frame';
 import { cameraShade } from './camera-shade';
 import { plotFrame } from './plot-frame';
 import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
-import { buildColliders, followWithFixedZoom } from '../../../core/scenes/district-kit/district-plumbing';
+import { buildColliders, followWithFixedZoom, obstacleShapes } from '../../../core/scenes/district-kit/district-plumbing';
 import { interactCells } from '../lib/home-interact';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { DistrictScene } from '../../town/scenes/district/district.scene';
@@ -87,6 +87,7 @@ import { campDressingItems } from '../config/camp-dressing.config';
 import { drawPlacedItem } from './placed-props';
 import { flowerStripLoads } from '../lib/flower-strip';
 import { fitHouseModel, plotPropColliders, scaleHouseModel, type PlotHouse } from './plot-prop-colliders';
+import { yardCellsWalkable, type YardCell } from './yard-walkable';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
@@ -3250,6 +3251,29 @@ export class PlotScene extends DistrictScene {
                 placed: this.yardRoom()?.placed.length ?? 0,
             },
         };
+    }
+
+    /**
+     * Which yard cells (grid coordinates, off the grid allowed) the walker
+     * can stand on, its feet box on the cell's centre, on ground joined to
+     * where it stands now (`yardCellsWalkable`), against what it bumps into
+     * here: the map's obstacles and the plot's prop boxes, the house and
+     * every standing yard piece (`propObstacles`). For
+     * `__pmdTestApi.plotYardWalkable` (#4606). Null with no map or walker.
+     */
+    debugYardWalkable(cells: readonly YardCell[]): boolean[] | null {
+        const sprite = this.player?.sprite;
+        if (!this.obstacles || !this.map || !sprite) return null;
+        return yardCellsWalkable(cells, {
+            origin: this.yardOrigin,
+            colliders: [
+                ...obstacleShapes(this.obstacles.getChildren()),
+                ...obstacleShapes(this.propObstacles?.getChildren() ?? []),
+            ],
+            width: this.map.widthPx,
+            height: this.map.heightPx,
+            home: { x: sprite.x, y: sprite.y },
+        });
     }
 
     /**

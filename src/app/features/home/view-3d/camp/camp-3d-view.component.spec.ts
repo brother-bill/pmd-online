@@ -734,6 +734,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             await rig.settle();
             const probe = api['camp3d'] as { state(): Record<string, unknown>; bench(ms: number): Promise<unknown> };
             expect(probe.state()).toMatchObject({ frames: 7, gpu: 'ANGLE (Test GPU)', terrain: 'forest', stop: start, inputYaw: STAGE_SET_CAMERA.stops[start], interrupted: false });
+            // The facts the camp was built from, its yard among them (#4606).
+            expect(probe.state()['facts']).toMatchObject({ terrainId: 'forest', yard: null, yardOrigin: { x: 96, y: 96 } });
             await expect(probe.bench(300)).resolves.toMatchObject({ drawCalls: 41, textures: 9, phaser: 'headless', preset: 'high', quality: 'full' });
             expect(rig.game.loop.sleep).not.toHaveBeenCalled();
             destroyCamp3dView(rig);
