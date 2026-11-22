@@ -1,13 +1,13 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    DestroyRef,
     ElementRef,
     Injector,
     afterNextRender,
     computed,
     effect,
     inject,
+    linkedSignal,
     signal,
     untracked,
     viewChild,
@@ -16,6 +16,8 @@ import type { Signal } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
+import { LibGameButtonDirective, LibGameStepperComponent } from '@singularity/ngx-ui';
+import type { LibGameStepperValueText } from '@singularity/ngx-ui';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -24,15 +26,27 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
+import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
+import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
+import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
+import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
+import {
+    PmdTradeSummaryComponent,
+    TRADE_SUMMARY_ITEM_GLYPH,
+} from '../../../../../shared/components/trade-summary/trade-summary.component';
+import type {
+    TradeSummaryLine,
+    TradeSummaryStatus,
+} from '../../../../../shared/components/trade-summary/trade-summary.component';
 import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { isTradeable } from '../../../../../shared/lib/items/item-trade';
 import { stackCapFor } from '../../../../../shared/lib/items/item-stacking';
 import { clampQty, pickerMax, stepQty } from '../../../../../shared/lib/items/storage-quantity';
+import { mintId } from '../../../../../shared/lib/util/mint-id';
 import type { TradeRow } from '../../../lib/trade-protocol';
 import type { TradeChange, TradePhase, TradeView } from '../../../lib/trade/trade-machine';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** One bag stack as the picker sees it. `stickyQty` copies can never be offered. */
 export interface TradeBagStack {
@@ -75,7 +89,7 @@ interface TradeCell {
     readonly blocked: 'untradeable' | 'sticky' | null;
 }
 
-/** One row on either side of the table, resolved for display. */
+/** One row of the partner's side, resolved for display. */
 interface TradeLine {
     readonly itemId: string;
     readonly name: string;
@@ -89,21 +103,32 @@ function itemName(itemId: string): string {
     return getItemDef(itemId)?.name ?? itemId;
 }
 
+function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
+    return rows.map(([itemId, qty]) => ({ kind: 'item', itemId, qty }));
+}
+
 /**
  * The trade table (doc 54 §6.3, TR-3). Presentational: it renders a
  * `TradeView` and a bag, and every press is a `TradeDialogActions` call. It
  * knows nothing of the party, the wire or the ledger, which is what lets
  * TR-5 adapt it to the session and this spec drive it with two signals.
  *
- * - **My side** is the bag as an icon grid (the storage dialog's shape).
- *   A stack that cannot be offered is dimmed and `aria-disabled`, never
- *   `disabled`, so it stays reachable and its reason is on focus: in the
- *   cell's own label and in the info line. A picked stack opens the shared
- *   quantity spinbutton over the grid; its bounds are `storage-quantity.ts`'s.
- *   What I offer is a cursor list under it, one Remove per row.
- * - **Their side** is a read-only cursor list.
- * - **Footer:** Ready (a toggle, `aria-pressed`, its name never changes),
- *   Cancel while nothing has moved, and Done once the trade has settled.
+ * - **The summary** (`app-pmd-trade-summary`) sits above both sides: what I
+ *   give, what I get, who with, and where the trade stands, in words.
+ * - **My side** is the bag as a shelf of item tiles with the detail pane
+ *   beside it (`app-pmd-item-shelf`, the Kecleon counter's and storage's
+ *   layout). A tile is the icon, the name, the count as a badge and, under
+ *   the name, how many are on the table. A stack that cannot be offered is
+ *   `tone="blocked"` with a lock marker and its reason in the label, never
+ *   `disabled`, so it stays reachable. The pane shows the CURSOR's stack:
+ *   its facts, its description, a `lib-game-stepper` bounded by
+ *   `storage-quantity.ts`'s `pickerMax`, and Put on the table (Change the
+ *   amount once it is there) and Remove. Pressing a tile moves focus into
+ *   the pane; Escape or B comes back to the tile.
+ * - **Their side** is a read-only cursor list of the same tiles.
+ * - **Footer:** Ready (a toggle, `aria-pressed`, its name never changes,
+ *   its description the whole trade in one sentence), Cancel while nothing
+ *   has moved, and Done once the trade has settled.
  * - **The live region** speaks the machine's `lastChange`, keyed by its
  *   `seq`, so the same words twice are announced twice.
  */
@@ -111,7 +136,9 @@ function itemName(itemId: string): string {
     selector: 'app-trade-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, 
+    imports: [
+        LibGameButtonDirective,
+        LibGameStepperComponent,
         PmdDialogFrameComponent,
         Grid,
         GridRow,
@@ -123,10 +150,26 @@ function itemName(itemId: string): string {
         PmdCursorRowDirective,
         PmdCursorRailComponent,
         ItemIconComponent,
+        PmdItemShelfComponent,
+        PmdItemTileComponent,
+        PmdItemTileFitDirective,
+        PmdTradeSummaryComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title()" size="full" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
+
+            <!-- The whole trade in four cells. Also where focus is parked
+                 when the buttons it was on go away (Ready and Cancel, once
+                 items move), so it carries a focus-target tabindex. -->
+            <app-pmd-trade-summary
+                class="summary"
+                tabindex="-1"
+                data-lib-focus-target
+                [give]="giveLines()"
+                [get]="getLines()"
+                [with]="view().peer.name"
+                [status]="status()" />
 
             <div class="sides">
                 <section class="side mine" [attr.aria-labelledby]="'trade-mine-' + view().id">
@@ -135,7 +178,7 @@ function itemName(itemId: string): string {
                         <span class="badge" [class.on]="view().myReady">{{ readyBadge(view().myReady) }}</span>
                     </h3>
 
-                    <div class="pane">
+                    <app-pmd-item-shelf [detail]="panelDetail()" (back)="returnToShelf()">
                         <ul
                             class="grid"
                             ngGrid
@@ -144,40 +187,40 @@ function itemName(itemId: string): string {
                             colWrap="continuous"
                             #grid="appPmdIconGrid"
                             [appPmdIconGrid]="cells()"
+                            [appPmdItemTileFit]="cells().length"
                             [ariaLabel]="t('story.trade.mine.bag')">
                             @for (row of grid.rows(); track row.index) {
                             <li class="grid-row" ngGridRow [rowIndex]="row.index">
                                 @for (slot of row.cells; track slot.item.itemId) {
                                 @let cell = slot.item;
                                 <span class="cell" ngGridCell [colIndex]="slot.column">
+                                    <!-- The tile every item list shares: the
+                                         icon (or a parcel glyph, never a
+                                         question mark), the name, the count
+                                         as the badge, and how many are on
+                                         the table under the name. A blocked
+                                         stack has the lock marker and the
+                                         reason in its label as well as the
+                                         dimming (WCAG 1.4.1). -->
                                     <button
                                         type="button"
                                         class="icon"
-                                        [class.pmd-cursor-active]="slot.active"
-                                        [class.dimmed]="cell.blocked !== null"
+                                        appPmdItemTile
+                                        [name]="cell.name"
+                                        [iconId]="hasIcon(cell.itemId) ? cell.itemId : null"
+                                        [glyph]="hasIcon(cell.itemId) ? null : itemGlyph"
+                                        [qty]="cell.qty"
+                                        [detail]="tileNote(cell)"
+                                        [mark]="cell.blocked !== null ? '🔒' : ''"
+                                        [tone]="cell.blocked !== null ? 'blocked' : 'plain'"
+                                        [active]="slot.active"
                                         [class.offered]="cell.offered > 0"
                                         ngGridCellWidget
-                                        [attr.aria-disabled]="cell.blocked !== null || !view().canEdit ? 'true' : null"
+                                        [attr.aria-disabled]="cell.blocked !== null ? 'true' : null"
                                         [attr.aria-label]="cellLabel(cell)"
-                                        (pointerenter)="hoverCell($event, grid, slot.index)"
+                                        (iconFailed)="iconFailed($event)"
                                         (focus)="point(slot.index)"
-                                        (click)="openPanel(cell, slot.index)">
-                                        @if (hasIcon(cell.itemId)) {
-                                        <app-item-icon
-                                            class="art"
-                                            [itemId]="cell.itemId"
-                                            (failed)="iconFailed(cell.itemId)" />
-                                        } @else {
-                                        <span class="art placeholder" aria-hidden="true">?</span>
-                                        }
-                                        <span class="qty" aria-hidden="true">{{ cell.qty }}</span>
-                                        <!-- A marker as well as the dimming, never
-                                             the dimming alone (WCAG 1.4.1); the
-                                             words are in the label. -->
-                                        @if (cell.blocked !== null) {
-                                        <span class="mark" aria-hidden="true">🔒</span>
-                                        }
-                                    </button>
+                                        (click)="openPanel(slot.index)"></button>
                                 </span>
                                 }
                             </li>
@@ -189,106 +232,66 @@ function itemName(itemId: string): string {
                         </ul>
                         <app-pmd-cursor-rail [list]="grid" />
 
-                        @if (panelCell(); as cell) {
-                        <!-- Over the grid, not instead of it: the storage
-                             dialog's reasoning (a flow sibling would shrink
-                             the box the grid measured). -->
+                        <!-- The pane's large icon and its moves: projected, so
+                             the slot elements stay outside every @if. -->
+                        <ng-container ngProjectAs="[pmdShelfArt]">
+                            @if (selected(); as cell) {
+                            @if (hasIcon(cell.itemId)) {
+                            <app-item-icon class="art" [itemId]="cell.itemId" (failed)="iconFailed(cell.itemId)" />
+                            } @else {
+                            <span class="art glyph">{{ itemGlyph }}</span>
+                            }
+                            }
+                        </ng-container>
+                        <!-- A page owner (appPmdPager): while focus is in
+                             here the triggers step the amount by ten and
+                             never turn the shelf behind it. -->
                         <div
-                            class="panel"
-                            role="group"
+                            class="moves"
+                            pmdShelfActions
                             appPmdPager
-                            (pmdPageTurn)="nudge($event * bigStep)"
-                            [attr.aria-label]="t('story.trade.pick.label', { item: cell.name })"
-                            (keydown)="onPanelKeydown($event)">
+                            (pmdPageTurn)="nudge($event * bigStep)">
+                            @if (selected(); as cell) {
+                            @if (canPick(cell)) {
+                            @if (pickMax() > 1) {
+                            <!-- The ngx-ui stepper: Up/Down by one,
+                                 PageUp/PageDown by ten, Home/End to the
+                                 ends. Enter on the number puts it on the
+                                 table; Left/Right go back to the dialog's
+                                 walk. -->
+                            <lib-game-stepper
+                                class="qty"
+                                [(value)]="pickQty"
+                                [min]="1"
+                                [max]="pickMax()"
+                                [bigStep]="bigStep"
+                                [label]="t('story.trade.qty.label')"
+                                [decreaseLabel]="t('story.trade.qty.less')"
+                                [increaseLabel]="t('story.trade.qty.more')"
+                                [valueText]="qtyText"
+                                [spinbuttonAttrs]="spinbuttonAttrs"
+                                (keydown)="onStepperKeydown($event, cell)" />
+                            }
                             <button
                                 type="button"
-                                libGameBtn variant="secondary" class="panel-close"
-                                [attr.aria-label]="t('story.trade.pick.back')"
-                                (click)="closePanel()">
-                                <span aria-hidden="true">×</span>
+                                libGameBtn variant="secondary" class="action put"
+                                [attr.aria-label]="t('story.trade.pick.putAria', { count: pickQty(), item: cell.name })"
+                                (click)="put(cell)">
+                                {{ cell.offered > 0 ? t('story.trade.pick.update') : t('story.trade.pick.put') }}
                             </button>
-                            <p class="panel-title">{{ cell.name }}</p>
-                            <!-- The shared spinbutton (storage-dialog.component.ts):
-                                 Up/Down by one, PageUp/PageDown and the triggers
-                                 by ten, Home/End to the ends, Enter puts it on the
-                                 table. The minus and plus say aria-disabled at an
-                                 end rather than dropping the focus they hold. -->
-                            <div class="qty-picker" role="group" [attr.aria-label]="t('story.trade.qty.label')">
-                                <button
-                                    type="button"
-                                    libGameBtn variant="secondary" class="qty-step"
-                                    [attr.aria-label]="t('story.trade.qty.less')"
-                                    [attr.aria-disabled]="pickQty() <= 1"
-                                    (click)="nudge(-1)">
-                                    <span aria-hidden="true">−</span>
-                                </button>
-                                <span
-                                    class="qty-value"
-                                    role="spinbutton"
-                                    tabindex="0"
-                                    data-pmd-arrow-owner
-                                    aria-keyshortcuts="PageUp PageDown Home End"
-                                    [attr.aria-label]="t('story.trade.qty.label')"
-                                    aria-valuemin="1"
-                                    [attr.aria-valuemax]="pickMax()"
-                                    [attr.aria-valuenow]="pickQty()"
-                                    [attr.aria-valuetext]="t('story.trade.qty.valuetext', { count: pickQty(), max: pickMax() })"
-                                    (keydown)="onQtyKeydown($event, cell)">
-                                    ×{{ pickQty() }}<span class="qty-max" aria-hidden="true">/{{ pickMax() }}</span>
-                                </span>
-                                <button
-                                    type="button"
-                                    libGameBtn variant="secondary" class="qty-step"
-                                    [attr.aria-label]="t('story.trade.qty.more')"
-                                    [attr.aria-disabled]="pickQty() >= pickMax()"
-                                    (click)="nudge(1)">
-                                    <span aria-hidden="true">+</span>
-                                </button>
-                            </div>
-                            <div class="panel-actions">
-                                <button
-                                    type="button"
-                                    libGameBtn variant="secondary" class="action put"
-                                    [attr.aria-label]="t('story.trade.pick.putAria', { count: pickQty(), item: cell.name })"
-                                    (click)="put(cell, pickQty())">
-                                    {{ cell.offered > 0 ? t('story.trade.pick.update') : t('story.trade.pick.put') }}
-                                </button>
-                            </div>
-                        </div>
-                        }
-                    </div>
-
-                    <p class="info" role="note">{{ infoText() }}</p>
-
-                    <div class="offer-pane">
-                        <ul
-                            class="rows offer"
-                            [appPmdCursorList]="mine()"
-                            pageSize="auto"
-                            #mineList="appPmdCursorList"
-                            [ariaLabel]="t('story.trade.mine.offer', { count: mine().length, max: maxRows })">
-                            @for (slot of mineList.window(); track slot.item.itemId) {
-                            @let line = slot.item;
-                            <li class="row" [appPmdCursorRow]="slot">
-                                <span class="line-name">{{ line.name }} <small>×{{ line.qty }}</small></span>
-                                <button
-                                    type="button"
-                                    libGameBtn variant="secondary" class="action remove"
-                                    [attr.aria-label]="t('story.trade.mine.removeAria', { count: line.qty, item: line.name })"
-                                    [attr.aria-disabled]="view().canEdit ? null : 'true'"
-                                    [attr.aria-current]="slot.active ? 'true' : null"
-                                    [attr.tabindex]="slot.active ? 0 : -1"
-                                    (focus)="mineList.pointTo(slot.index)"
-                                    (click)="remove(line.itemId)">
-                                    {{ t('story.trade.mine.remove') }}
-                                </button>
-                            </li>
-                            } @empty {
-                            <li class="row empty">{{ t('story.trade.mine.offerEmpty') }}</li>
                             }
-                        </ul>
-                        <app-pmd-cursor-rail [list]="mineList" />
-                    </div>
+                            @if (cell.offered > 0 && view().canEdit) {
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary" class="action remove"
+                                [attr.aria-label]="t('story.trade.mine.removeAria', { count: cell.offered, item: cell.name })"
+                                (click)="remove(cell.itemId)">
+                                {{ t('story.trade.mine.remove') }}
+                            </button>
+                            }
+                            }
+                        </div>
+                    </app-pmd-item-shelf>
                 </section>
 
                 <section class="side theirs" [attr.aria-labelledby]="'trade-theirs-' + view().id">
@@ -308,21 +311,18 @@ function itemName(itemId: string): string {
                             <!-- Read-only: the row itself is the stop, and
                                  there is nothing to press on it. -->
                             <li
-                                class="row their-row"
+                                class="their-row"
+                                appPmdItemTile
                                 data-lib-cursor
                                 [appPmdCursorRow]="slot"
+                                [name]="line.name"
+                                [iconId]="hasIcon(line.itemId) ? line.itemId : null"
+                                [glyph]="hasIcon(line.itemId) ? null : itemGlyph"
+                                [qty]="line.qty"
+                                [attr.aria-label]="t('story.tradeSummary.line.item', { name: line.name, qty: line.qty })"
                                 [attr.tabindex]="slot.active ? 0 : -1"
-                                (focus)="theirList.pointTo(slot.index)">
-                                <span class="thumb" aria-hidden="true">
-                                    @if (hasIcon(line.itemId)) {
-                                    <app-item-icon
-                                        class="art"
-                                        [itemId]="line.itemId"
-                                        (failed)="iconFailed(line.itemId)" />
-                                    } @else { ? }
-                                </span>
-                                <span class="line-name">{{ line.name }} <small>×{{ line.qty }}</small></span>
-                            </li>
+                                (iconFailed)="iconFailed($event)"
+                                (focus)="theirList.pointTo(slot.index)"></li>
                             } @empty {
                             <li class="row empty">{{ t('story.trade.theirs.empty', { name: view().peer.name }) }}</li>
                             }
@@ -333,13 +333,6 @@ function itemName(itemId: string): string {
             </div>
 
             <div class="footer" pmdDialogFooter>
-                <!-- Where the trade stands. Not live itself: the region
-                     below speaks every change, and two live regions saying
-                     one thing would say it twice. tabindex -1 so focus has
-                     somewhere to land when the buttons it was on go away. -->
-                @if (stateText(); as state) {
-                <p class="state" tabindex="-1" data-lib-focus-target>{{ state }}</p>
-                }
                 <div class="foot-row">
                     @if (stage() === 'negotiate') {
                     <button
@@ -348,9 +341,11 @@ function itemName(itemId: string): string {
                         [class.on]="view().myReady"
                         [attr.aria-pressed]="view().myReady"
                         [attr.aria-disabled]="readyBlocked() ? 'true' : null"
+                        [attr.aria-describedby]="readyDescId"
                         (click)="toggleReady()">
                         {{ t('story.trade.ready') }}
                     </button>
+                    <span class="sr-only" [id]="readyDescId">{{ readyDescription() }}</span>
                     }
                     @if (view().canCancel) {
                     <button type="button" libGameBtn variant="secondary" class="cancel" (click)="cancel()">
@@ -373,8 +368,8 @@ function itemName(itemId: string): string {
     `,
     styles: [
         `
+            /* The gap between tiles, the one the tile fit counts with. */
             app-pmd-dialog-frame {
-                --pmd-icon-cell: var(--ui-icon-grid-min, 44px);
                 --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
@@ -383,8 +378,14 @@ function itemName(itemId: string): string {
                 font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
-            /* Two columns side by side; stacked on a portrait screen, where
-               two columns would leave each grid two icons wide. */
+            .summary {
+                flex: 0 0 auto;
+                margin-bottom: var(--ui-space-4);
+            }
+
+            /* Two columns side by side; stacked on a portrait screen (a
+               390x844 phone), where two columns would leave each shelf one
+               tile wide. */
             .sides {
                 display: flex;
                 flex: 1;
@@ -395,6 +396,14 @@ function itemName(itemId: string): string {
             @media (orientation: portrait) {
                 .sides {
                     flex-direction: column;
+                }
+
+                .theirs {
+                    flex: 0 0 auto;
+                    padding-left: 0;
+                    padding-top: var(--ui-space-3);
+                    border-left: none;
+                    border-top: 1px solid rgba(255, 255, 255, 0.25);
                 }
             }
 
@@ -410,7 +419,7 @@ function itemName(itemId: string): string {
             }
 
             .theirs {
-                flex: 2 1 0;
+                flex: 1 1 0;
                 padding-left: calc(10px * var(--ui-chrome, 1));
                 border-left: 1px solid rgba(255, 255, 255, 0.25);
             }
@@ -439,16 +448,9 @@ function itemName(itemId: string): string {
                 opacity: 1;
             }
 
-            /* The grid's container, and the positioning context for the
-               quantity card. */
-            .pane {
-                position: relative;
-                display: flex;
-                flex-direction: column;
-                flex: 1 1 0;
-                min-height: 0;
-            }
-
+            /* No flex or overflow here: PmdIconGridDirective host-binds
+               flex: 1 1 0, min-height: 0 and overflow: hidden, so the
+               measured box is what the pane left. */
             .grid {
                 list-style: none;
                 margin: 0;
@@ -463,27 +465,22 @@ function itemName(itemId: string): string {
                 flex-wrap: nowrap;
                 column-gap: var(--pmd-icon-gap);
                 flex: 0 0 auto;
-                /* Centred once the cells stopped growing (appPmdIconGrid). */
+                /* Centered once the cells stopped growing (appPmdIconGrid). */
                 margin-inline-start: var(--pmd-icon-inset, 0);
             }
 
+            /* Only the tile's wrapper: the tile is a FIXED box the fit
+               directive sizes, so no min-width here. Padding stated: a
+               gridcell carries tabindex -1, which the global ring-clearance
+               floor matches, and the clearance belongs to the button. */
             .cell {
                 display: block;
                 flex: 0 0 auto;
                 box-sizing: border-box;
-                /* At least the minimum, and the row shared out once measured
-                   (--pmd-icon-fill, appPmdIconGrid): the column count is taken
-                   off min-width, so the filled width cannot feed back into it. */
-                min-width: var(--pmd-icon-cell);
-                width: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                height: var(--pmd-icon-fill, var(--pmd-icon-cell));
                 padding: 0;
             }
 
             .cell.empty {
-                width: auto;
-                min-width: 0;
-                height: auto;
                 flex: 1 1 auto;
                 padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
@@ -491,182 +488,47 @@ function itemName(itemId: string): string {
                 line-height: 1.2;
             }
 
-            .icon {
-                position: relative;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                box-sizing: border-box;
-                width: 100%;
-                height: 100%;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: var(--ui-radius-sm);
-                color: inherit;
-                font: inherit;
-                cursor: pointer;
-                image-rendering: pixelated;
-            }
-
-            .icon:hover {
-                background: rgba(255, 255, 255, 0.18);
-            }
-
+            /* On the table: a gold edge, beside the words under the name. */
             .icon.offered {
                 border-color: var(--pmd-gold);
             }
 
-            .icon.dimmed {
-                opacity: 0.45;
-                cursor: default;
-            }
-
-            .icon.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.22);
-                border-color: rgba(128, 216, 255, 0.65);
-            }
-
+            /* The pane's large icon, projected into the shelf's thumbnail. */
             .art {
                 width: 100%;
                 height: 100%;
-                object-fit: contain;
             }
 
-            .art.placeholder {
+            .art.glyph {
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                opacity: 0.45;
-                font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1;
+            }
+
+            /* The moves are projected through this wrapper (the page owner
+               the stepper needs); it draws no box of its own. */
+            .moves {
+                display: contents;
             }
 
             .qty {
-                position: absolute;
-                right: 1px;
-                bottom: 0;
-                padding: 0 1px;
-                background: rgba(0, 0, 0, 0.65);
-                border-radius: calc(2px * var(--ui-chrome, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
-                line-height: 1.1;
-                color: #ffe082;
-            }
-
-            /* line-height 1 against its own size: the lock is a glyph the
-               game font lacks, and its 0.625 box would clip the fallback. */
-            .mark {
-                position: absolute;
-                left: 0;
-                top: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
-                line-height: 1;
-            }
-
-            .panel {
-                position: absolute;
-                left: 0;
-                right: 0;
-                bottom: 0;
-                z-index: 2;
-                display: flex;
-                flex-direction: column;
-                gap: var(--ui-space-4);
-                box-sizing: border-box;
-                padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
-                background: rgba(12, 18, 38, 0.98);
-                border: 1px solid var(--pmd-gold, #d4af37);
-                border-radius: calc(6px * var(--ui-chrome, 1));
-            }
-
-            .panel-close {
-                position: absolute;
-                top: 4px;
-                right: 4px;
-                min-width: var(--ui-target-min, 24px);
-                min-height: var(--ui-target-min, 24px);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1;
-            }
-
-            .panel-title {
-                margin: 0;
-                font-size: calc(14px * var(--ui-font-scale, 1));
-                line-height: 1.1;
-            }
-
-            .panel-actions {
-                display: flex;
-                gap: var(--ui-space-3);
-            }
-
-            .qty-picker {
-                display: flex;
-                align-items: center;
-                gap: var(--ui-space-3);
-            }
-
-            /* 24px floor against WCAG 2.2 AA's target size (2.5.8). */
-            .qty-step {
-                min-width: calc(28px * var(--ui-font-scale, 1));
-                min-height: var(--ui-target-min, 24px);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1;
-            }
-
-            .qty-step[aria-disabled='true'] {
-                opacity: 0.45;
-                cursor: default;
-            }
-
-            .qty-value {
-                min-width: 7ch;
-                text-align: center;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.2;
-                color: #ffe082;
-                border-radius: var(--ui-radius-sm);
             }
 
-            .qty-max {
-                opacity: 0.7;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-            }
-
-            /* Two lines reserved, so the grid above does not re-measure as
-               the cursor's description changes length. */
-            .info {
-                flex: 0 0 auto;
-                height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
-                margin: var(--ui-space-2) 0;
-                overflow: hidden;
+            .action {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
-                opacity: 0.85;
-            }
-
-            /* A definite box for the offer list's measured window: it holds
-               a handful of rows and pages the rest. */
-            .offer-pane {
-                display: flex;
-                flex-direction: column;
-                flex: 0 0 auto;
-                height: calc(96px * var(--ui-font-scale, 1));
-                border-top: 1px solid rgba(255, 255, 255, 0.25);
-                padding-top: var(--ui-space-2);
+                line-height: 1;
+                padding: var(--ui-space-3) calc(10px * var(--ui-chrome, 1));
+                min-height: var(--ui-target-min, 24px);
             }
 
             .their-pane {
                 display: flex;
                 flex-direction: column;
                 flex: 1 1 0;
-                min-height: calc(72px * var(--ui-font-scale, 1));
+                min-height: calc(56px * var(--ui-font-scale, 1));
             }
 
             .rows {
@@ -678,69 +540,23 @@ function itemName(itemId: string): string {
                 gap: var(--ui-space-1);
             }
 
-            .row {
-                display: flex;
-                align-items: center;
-                gap: var(--ui-space-4);
-                min-height: calc(26px * var(--ui-font-scale, 1));
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-            }
-
-            /* Their row IS the focus stop, so it keeps the ring's band. */
+            /* The shared tile, as a full-width read-only row. */
             .their-row {
-                padding: var(--lib-game-ring-clearance);
+                width: 100%;
+                flex: 0 0 auto;
             }
 
             .row.empty {
+                padding: var(--ui-space-2);
                 opacity: 0.75;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-            }
-
-            .line-name {
-                padding-left: var(--ui-space-2);
-                flex: 1 1 auto;
-                min-width: 0;
-                overflow: hidden;
-                white-space: nowrap;
-                text-overflow: ellipsis;
-            }
-
-            .thumb {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                flex: 0 0 auto;
-                width: var(--ui-icon-md, 24px);
-                height: var(--ui-icon-md, 24px);
-                image-rendering: pixelated;
-            }
-
-            .action {
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1;
-                padding: var(--ui-space-3) calc(10px * var(--ui-chrome, 1));
-                min-height: var(--ui-target-min, 24px);
-            }
-
-            .action[aria-disabled='true'] {
-                opacity: 0.45;
-                cursor: default;
+                line-height: 1.2;
             }
 
             .footer {
                 display: flex;
                 flex-direction: column;
                 gap: var(--ui-space-2, 4px);
-                /* No rule of its own above it: the frame's foot band draws
-                   the divider and the padding (a second hr here doubled it). */
-            }
-
-            .state {
-                margin: 0;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.3;
-                color: var(--pmd-info);
             }
 
             .foot-row {
@@ -785,16 +601,20 @@ export class TradeDialogComponent {
     private readonly dialog = inject(DialogService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-    /**
-     * The card's big step. The triggers step by it too: the card is a page
-     * owner (`appPmdPager`), and while focus is in it, it is the ACTIVE one,
-     * so a trigger on the card does not also turn the grid behind it.
-     */
+
+    /** The stepper's big step (PageUp/PageDown, and the triggers through `appPmdPager`). */
     protected readonly bigStep = BALANCE.storageQtyBigStep;
-    private readonly destroyRef = inject(DestroyRef);
+    protected readonly itemGlyph = TRADE_SUMMARY_ITEM_GLYPH;
+    protected readonly readyDescId = `trade-ready-desc-${mintId()}`;
+    /** The dialog walk leaves Up/Down to the number (`DialogService`'s arrow owners). */
+    protected readonly spinbuttonAttrs = {
+        'data-pmd-arrow-owner': true,
+        'aria-keyshortcuts': 'PageUp PageDown Home End',
+    } as const;
+    protected readonly qtyText: LibGameStepperValueText = (count, { max }) =>
+        this.t('story.trade.qty.valuetext', { count, max: max ?? count });
 
     protected readonly view = this.data.view;
-    protected readonly maxRows = BALANCE.trade.maxRows;
 
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;
@@ -807,17 +627,13 @@ export class TradeDialogComponent {
     /** What is on my side of the table, by item. */
     private readonly offeredQty = computed(() => new Map(this.view().mine));
 
-    protected readonly mine = computed<TradeLine[]>(() =>
-        this.view().mine.map(([itemId, qty]) => ({ itemId, name: itemName(itemId), qty })),
-    );
-
     protected readonly theirs = computed<TradeLine[]>(() =>
         this.view().theirs.map(([itemId, qty]) => ({ itemId, name: itemName(itemId), qty })),
     );
 
     protected readonly cells = computed<TradeCell[]>(() => {
         const offered = this.offeredQty();
-        return this.data.bag().map(stack => {
+        const cells: TradeCell[] = this.data.bag().map(stack => {
             const loose = Math.max(0, stack.qty - stack.stickyQty);
             const blocked = !isTradeable(stack.itemId) ? 'untradeable' : loose <= 0 ? 'sticky' : null;
             return {
@@ -830,12 +646,76 @@ export class TradeDialogComponent {
                 blocked,
             };
         });
+        // A row on the table whose stack is no longer in the bag (the bag
+        // is re-read on each phase change) still needs a tile, or nothing
+        // could take it off again.
+        const inBag = new Set(cells.map(cell => cell.itemId));
+        for (const [itemId, qty] of this.view().mine) {
+            if (inBag.has(itemId)) continue;
+            cells.push({ itemId, name: itemName(itemId), qty: 0, stickyQty: 0, offerable: 0, offered: qty, blocked: null });
+        }
+        return cells;
     });
+
+    // ─── the summary and the Ready sentence ───
+
+    protected readonly giveLines = computed(() => summaryLines(this.view().mine));
+    protected readonly getLines = computed(() => summaryLines(this.view().theirs));
+
+    /**
+     * Where the trade stands, for the summary's status cell: not ready, ready
+     * and waiting, both ready and handing over, done, or the result line.
+     */
+    protected readonly status = computed<TradeSummaryStatus>(() => {
+        const view = this.view();
+        const name = view.peer.name;
+        if (view.handingOver) return { text: this.t('story.trade.summary.handingOver'), tone: 'ready' };
+        switch (view.phase) {
+            case 'asking':
+                return { text: this.t('story.trade.state.asking', { name }), tone: 'waiting' };
+            case 'asked':
+            case 'open':
+                if (view.myReady && view.theirReady) {
+                    return { text: this.t('story.trade.summary.handingOver'), tone: 'ready' };
+                }
+                if (view.myReady) return { text: this.t('story.trade.summary.waiting', { name }), tone: 'waiting' };
+                if (view.theirReady) {
+                    return { text: this.t('story.trade.summary.theirReady', { name }), tone: 'idle' };
+                }
+                return { text: this.t('story.trade.summary.notReady'), tone: 'idle' };
+            case 'escrowing':
+            case 'escrowed':
+            case 'committing':
+                return { text: this.t('story.trade.summary.handingOver'), tone: 'ready' };
+            case 'committed':
+            case 'done':
+                return { text: this.t('story.trade.summary.done'), tone: 'done' };
+            default:
+                return { text: this.phaseText(view.phase, name, true) ?? '', tone: 'refused' };
+        }
+    });
+
+    /** The Ready toggle's description: the whole trade in one sentence. */
+    protected readonly readyDescription = computed(() => {
+        const view = this.view();
+        return this.t('story.trade.readyLine.sentence', {
+            give: this.rowsText(view.mine),
+            get: this.rowsText(view.theirs),
+            name: view.peer.name,
+        });
+    });
+
+    private rowsText(rows: readonly TradeRow[]): string {
+        if (rows.length === 0) return this.t('story.trade.readyLine.nothing');
+        return rows
+            .map(([itemId, count]) => this.t('story.trade.readyLine.item', { count, item: itemName(itemId) }))
+            .join(', ');
+    }
 
     /**
      * Negotiating, items moving, or over. Ready shows only while
-     * negotiating, Done only once over; between them the state line says
-     * "Handing over…" and nothing can be pressed.
+     * negotiating, Done only once over; between them the summary says
+     * "Both ready, handing over" and nothing can be pressed.
      */
     protected readonly stage = computed<'negotiate' | 'moving' | 'settled'>(() => {
         const view = this.view();
@@ -849,48 +729,67 @@ export class TradeDialogComponent {
         return !view.canEdit || (view.mine.length === 0 && view.theirs.length === 0);
     });
 
-    // ─── the cursor, the info line and the quantity card ───
+    // ─── the cursor and the pane ───
 
     private readonly cursor = signal(0);
     private readonly grid = viewChild<PmdIconGridDirective<TradeCell>>('grid');
 
-    protected readonly panelCell = signal<TradeCell | null>(null);
-    private panelIndex = 0;
-    protected readonly pickQty = signal(1);
-    /** A side-message from the last press (the table is full). */
-    private readonly notice = signal('');
+    /** The stack the pane shows: the cursor's. Null for an empty bag (no pane). */
+    protected readonly selected = computed<TradeCell | null>(() => {
+        const cells = this.cells();
+        return cells[Math.min(this.cursor(), cells.length - 1)] ?? null;
+    });
 
     /**
-     * The ceiling for the open card: the loose copies, and never more than
-     * the receiving parser accepts for one row.
+     * The ceiling for the selected stack: the loose copies, and never more
+     * than the receiving parser accepts for one row.
      */
     protected readonly pickMax = computed(() => {
-        const cell = this.panelCell();
+        const cell = this.selected();
         if (!cell) return 0;
         return pickerMax(cell.offerable, stackCapFor(cell.itemId) * BALANCE.trade.maxRows);
     });
 
     /**
-     * The focused cell's name and, for a dimmed one, why. Written by
-     * `(focus)` as well as a mouse hover, so a keyboard and a pad see the
-     * reason a pointer does.
+     * The amount picked. It starts at what is on the table (or one) and
+     * starts again only when the cursor's stack, its amount on the table or
+     * its ceiling changes, so the partner editing their side does not reset
+     * a number the player is in the middle of choosing.
      */
-    protected readonly infoText = computed(() => {
-        const notice = this.notice();
-        if (notice) return notice;
-        const cell = this.cells()[this.cursor()];
-        if (!cell) return this.t('story.trade.mine.hint');
-        const reason = this.reasonText(cell);
-        return reason ? `${cell.name}: ${reason}` : `${cell.name} — ${describeItem(cell.itemId)}`;
+    protected readonly pickQty = linkedSignal({
+        source: computed(() => {
+            const cell = this.selected();
+            return cell ? `${cell.itemId}|${cell.offered}|${this.pickMax()}` : '';
+        }),
+        computation: () =>
+            untracked(() => {
+                const cell = this.selected();
+                return cell ? clampQty(cell.offered > 0 ? cell.offered : 1, this.pickMax()) : 0;
+            }),
+    });
+
+    /** The table holds `maxRows` kinds, and this stack is not one of them. */
+    private tableFullFor(cell: TradeCell): boolean {
+        return cell.offered === 0 && this.view().mine.length >= BALANCE.trade.maxRows;
+    }
+
+    /** Whether the pane offers the stepper and Put for this stack. */
+    protected canPick(cell: TradeCell): boolean {
+        return this.view().canEdit && cell.blocked === null && cell.offerable > 0 && !this.tableFullFor(cell);
+    }
+
+    protected readonly panelDetail = computed<ItemShelfDetail | null>(() => {
+        const cell = this.selected();
+        if (!cell) return null;
+        return {
+            label: this.t('story.trade.pane.label', { item: cell.name }),
+            title: cell.name,
+            sub: this.paneFacts(cell),
+            description: describeItem(cell.itemId),
+        };
     });
 
     constructor() {
-        // Editing ends (Ready from both, a cancel): the card goes, with
-        // nothing left to put on the table.
-        effect(() => {
-            if (!this.view().canEdit) untracked(() => this.panelCell.set(null));
-        });
-
         // Ready and Cancel leave the footer once items move, and Done
         // arrives when they settle. Focus on a button that went is focus on
         // <body>, so it is put where the trade now is.
@@ -906,7 +805,7 @@ export class TradeDialogComponent {
                     if (stage === 'settled') {
                         this.host.nativeElement.querySelector<HTMLElement>('.done')?.focus();
                     } else if (lost) {
-                        this.host.nativeElement.querySelector<HTMLElement>('.state')?.focus();
+                        this.host.nativeElement.querySelector<HTMLElement>('.summary')?.focus();
                     }
                 },
                 { injector: this.injector },
@@ -931,6 +830,14 @@ export class TradeDialogComponent {
         }
     }
 
+    /** The tile's line under the name: on the table, or why it cannot go. */
+    protected tileNote(cell: TradeCell): string {
+        if (cell.offered > 0) return this.t('story.trade.mine.onTable', { count: cell.offered });
+        if (cell.blocked === 'untradeable') return this.t('story.trade.mine.tile.untradeable');
+        if (cell.blocked === 'sticky') return this.t('story.trade.mine.tile.sticky');
+        return '';
+    }
+
     /** The whole cell in words: what a screen reader hears on focus. */
     protected cellLabel(cell: TradeCell): string {
         const parts = [`${cell.name}, ×${cell.qty}`];
@@ -943,12 +850,22 @@ export class TradeDialogComponent {
         return parts.join(' · ');
     }
 
-    /** The line under the buttons: where the trade stands, if not plain negotiation. */
-    protected readonly stateText = computed(() => {
-        const view = this.view();
-        if (view.handingOver) return this.t('story.trade.state.handingOver');
-        return this.phaseText(view.phase, view.peer.name, true);
-    });
+    /** The pane's facts under the name: the count, the table, and any reason. */
+    private paneFacts(cell: TradeCell): string {
+        const parts = [this.t('story.trade.pane.inBag', { count: cell.qty })];
+        if (cell.offered > 0) parts.push(this.t('story.trade.mine.onTable', { count: cell.offered }));
+        if (cell.blocked !== null) {
+            parts.push(this.reasonText(cell));
+        } else if (cell.stickyQty > 0) {
+            parts.push(this.t('story.trade.mine.looseOnly', { count: cell.offerable }));
+        }
+        if (cell.blocked === null && this.tableFullFor(cell)) {
+            parts.push(this.t('story.trade.notice.full', { max: BALANCE.trade.maxRows }));
+        } else if (cell.blocked === null && !this.view().canEdit && this.stage() === 'negotiate') {
+            parts.push(this.t('story.trade.pane.locked'));
+        }
+        return parts.join(' · ');
+    }
 
     /**
      * A phase in words. `standing` asks for the line that STAYS on screen,
@@ -1038,53 +955,40 @@ export class TradeDialogComponent {
         this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
-    // ─── the grid and the card ───
+    // ─── the shelf and the pane ───
 
+    /** Every way of reaching a tile ends here, so one cursor serves all of them. */
     protected point(index: number): void {
         this.cursor.set(index);
-        this.notice.set('');
         this.grid()?.pointTo(index);
     }
 
-    /** Mouse hover points the cursor; a tap does not (doc 29 §3.4). */
-    protected hoverCell(
-        event: PointerEvent,
-        grid: { hover(event: PointerEvent, index: number): void },
-        index: number,
-    ): void {
-        if (event.pointerType !== 'mouse') return;
-        grid.hover(event, index);
-        this.cursor.set(index);
-        this.notice.set('');
+    /**
+     * A tile was pressed (a click, a tap, Enter, Space or the pad's A):
+     * point at it and put focus in the pane, on the number when there is a
+     * choice of how many and on the first move otherwise. A stack with no
+     * move (blocked, the table full, nothing editable) keeps focus on its
+     * tile; the pane says why.
+     */
+    protected openPanel(index: number): void {
+        this.point(index);
+        // The READ phase: ngGrid puts focus back on its active cell in an
+        // afterRenderEffect of the same render a press causes, and a hook
+        // that ran before it would lose the focus to it.
+        afterNextRender({ read: () => this.focusPane() }, { injector: this.injector });
     }
 
-    protected openPanel(cell: TradeCell, index: number): void {
-        this.cursor.set(index);
-        // A dimmed cell answers with its reason, which focus already put in
-        // the info line; there is nothing to pick.
-        if (cell.blocked !== null || !this.view().canEdit) return;
-        if (cell.offered === 0 && this.view().mine.length >= BALANCE.trade.maxRows) {
-            this.notice.set(this.t('story.trade.notice.full', { max: BALANCE.trade.maxRows }));
-            return;
-        }
-        this.notice.set('');
-        this.panelIndex = index;
-        this.panelCell.set(cell);
-        this.pickQty.set(clampQty(cell.offered > 0 ? cell.offered : 1, this.pickMax()));
-        afterNextRender(
-            () => {
-                // Onto the number: how many is the one question the card asks.
-                this.host.nativeElement
-                    .querySelector<HTMLElement>('.panel [role="spinbutton"]')
-                    ?.focus();
-            },
-            { injector: this.injector },
-        );
+    private focusPane(): void {
+        const pane = this.host.nativeElement.querySelector('.panel-actions');
+        const target =
+            pane?.querySelector<HTMLElement>('lib-game-stepper [role="spinbutton"]') ??
+            pane?.querySelector<HTMLElement>('button.action');
+        target?.focus();
     }
 
-    protected closePanel(): void {
-        const index = this.panelIndex;
-        this.panelCell.set(null);
+    /** Focus back on the cursor's tile (Escape or B from the pane, or a move made). */
+    protected returnToShelf(): void {
+        const index = this.cursor();
         afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
     }
 
@@ -1093,41 +997,20 @@ export class TradeDialogComponent {
         this.pickQty.set(stepQty(this.pickQty(), delta, this.pickMax()));
     }
 
-    /** Escape closes the card, not the dialog; PageUp/PageDown step by ten. */
-    protected onPanelKeydown(event: KeyboardEvent): void {
-        if (event.key === 'PageUp' || event.key === 'PageDown') {
-            event.preventDefault();
-            event.stopPropagation();
-            this.nudge(event.key === 'PageUp' ? BALANCE.storageQtyBigStep : -BALANCE.storageQtyBigStep);
-            return;
-        }
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.closePanel();
-    }
-
-    /** The spinbutton's keys, as in storage; Left/Right go back to the dialog's walk. */
-    protected onQtyKeydown(event: KeyboardEvent, cell: TradeCell): void {
+    /**
+     * The keys the stepper leaves to its host, on its number only (the
+     * minus and plus are buttons the dialog already walks and presses):
+     * Enter puts that many on the table, Left/Right walk the dialog.
+     */
+    protected onStepperKeydown(event: KeyboardEvent, cell: TradeCell): void {
+        if ((event.target as HTMLElement | null)?.getAttribute('role') !== 'spinbutton') return;
         switch (event.key) {
-            case 'ArrowUp':
-                this.nudge(1);
-                break;
-            case 'ArrowDown':
-                this.nudge(-1);
-                break;
-            case 'Home':
-                this.pickQty.set(clampQty(1, this.pickMax()));
-                break;
-            case 'End':
-                this.pickQty.set(this.pickMax());
+            case 'Enter':
+                this.put(cell);
                 break;
             case 'ArrowLeft':
             case 'ArrowRight':
                 this.dialog.walkFocus(event.key === 'ArrowRight' ? 1 : -1);
-                break;
-            case 'Enter':
-                this.put(cell, this.pickQty());
                 break;
             default:
                 return;
@@ -1138,20 +1021,21 @@ export class TradeDialogComponent {
 
     // ─── the actions ───
 
-    /** Put `qty` of a stack on the table, replacing what of it was there. */
-    protected put(cell: TradeCell, qty: number): void {
-        if (!this.view().canEdit) return;
-        const amount = clampQty(qty, this.pickMax());
+    /** Put the picked amount of a stack on the table, replacing what of it was there. */
+    protected put(cell: TradeCell): void {
+        if (!this.canPick(cell)) return;
+        const amount = clampQty(this.pickQty(), this.pickMax());
         if (amount <= 0) return;
         const rows = this.view().mine.filter(([itemId]) => itemId !== cell.itemId);
         if (rows.length >= BALANCE.trade.maxRows) return;
         this.data.actions.setOffer([...rows, [cell.itemId, amount]]);
-        this.closePanel();
+        this.returnToShelf();
     }
 
     protected remove(itemId: string): void {
         if (!this.view().canEdit) return;
         this.data.actions.setOffer(this.view().mine.filter(([id]) => id !== itemId));
+        this.returnToShelf();
     }
 
     protected toggleReady(): void {

@@ -7319,9 +7319,6 @@
                 "heading": "Tu lado",
                 "bag": "Tu bolsa",
                 "bagEmpty": "Tu bolsa está vacía.",
-                "hint": "Elige un objeto de tu bolsa para ponerlo en la mesa.",
-                "offer": "Tu oferta, {{count}} de {{max}} filas",
-                "offerEmpty": "Aún no hay nada en tu lado.",
                 "remove": "Quitar",
                 "removeAria": "Quitar {{count}} {{item}} de tu oferta",
                 "onTable": "{{count}} en la mesa",
@@ -7337,8 +7334,6 @@
                 "sticky": "Todas las copias están pegadas a ti, así que no puedes darlas."
             },
             "pick": {
-                "label": "Cuántos {{item}} ofrecer",
-                "back": "Volver a tu bolsa",
                 "put": "Poner en la mesa",
                 "update": "Cambiar la cantidad",
                 "putAria": "Ofrecer {{count}} {{item}}"
