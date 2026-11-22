@@ -138,10 +138,13 @@ interface ModelVisual {
     /** Counts the asks: only the latest one's answer stands (`reloadModels`). */
     ask: number;
     /**
-     * The slot's first ask has not answered yet: its piece's picture is
-     * held hidden meanwhile, so a piece put down, moved or turned never
-     * shows its 2D picture before its model stands (owner playtest
-     * 2026-11-21). A miss stands the picture back.
+     * The slot's first ask has not answered yet, and it was asked after the
+     * room's first stand (a piece put down, moved or turned): its piece's
+     * picture is held hidden meanwhile, so it never shows its 2D picture
+     * before its model stands (owner playtest 2026-11-21). A miss stands the
+     * picture back, and so does the library's own download timeout. The
+     * room's first stand holds nothing: a load that never answers there
+     * still shows every picture.
      */
     held: boolean;
 }
@@ -439,6 +442,8 @@ export class Home3dRoom {
     private readonly seeThrough = new Set<string>();
     /** The models standing for pieces (`syncModels`), by `home3dModelKey`. */
     private readonly models = new Map<string, ModelVisual>();
+    /** Has `syncModels` run before? Only a later one holds a new slot's picture (`ModelVisual.held`). */
+    private modelsStood = false;
     /**
      * The garden's marks on the floor (`syncGarden`): each bed's soil, a
      * damp mark under a bed watered today (brighter on a bloom, the glint)
@@ -694,11 +699,12 @@ export class Home3dRoom {
      * Stand exactly these models (owner 2026-11-04: furniture as real 3D
      * models where they exist). A spot already standing is kept; a spot
      * gone is taken down (its file is the library's, never freed here); a
-     * new one is asked for, its piece's picture held hidden until the
-     * answer (the mesh stays, hidden, for the pick), so a piece put down,
-     * moved or turned never shows its 2D picture before its model (owner
-     * playtest 2026-11-21); only a miss stands the picture. Call it after
-     * `sync`, with the same room's spots.
+     * new one is asked for, and its piece's picture is hidden once the
+     * model is in (the mesh stays, hidden, for the pick). After the room's
+     * first stand, a new slot (a piece put down, moved or turned) holds its
+     * picture hidden until the answer, so it never shows its 2D picture
+     * before its model (owner playtest 2026-11-21; `ModelVisual.held`).
+     * Call it after `sync`, with the same room's spots.
      *
      * The model is the piece from then on: highlighted it is outlined, and
      * see-through it fades in place (`fadeModel`). The picture never comes
@@ -712,6 +718,8 @@ export class Home3dRoom {
         if (this.disposed) return;
         const standing = this.shell.outdoors ? spots.filter(spot => spot.flower) : spots;
         const wanted = new Map(standing.map(spot => [home3dModelKey(spot), spot]));
+        const held = this.modelsStood;
+        this.modelsStood = true;
         for (const [key, visual] of this.models) {
             if (wanted.has(key)) continue;
             visual.holder?.removeFromParent();
@@ -721,9 +729,9 @@ export class Home3dRoom {
         }
         for (const [key, spot] of wanted) {
             if (this.models.has(key)) continue;
-            const visual: ModelVisual = { spot, holder: null, model: null, copies: null, ask: 0, held: true };
+            const visual: ModelVisual = { spot, holder: null, model: null, copies: null, ask: 0, held };
             this.models.set(key, visual);
-            this.showModel(spot.instanceId);
+            if (held) this.showModel(spot.instanceId);
             void this.askModel(key, visual, source);
         }
         this.seatSurfaceModels();

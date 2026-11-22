@@ -183,8 +183,10 @@ describe('the piece in hand in 3D is its model, never its 2D picture (owner play
 });
 
 describe('the room never shows a placed piece\'s picture while its model is asked for', () => {
-    it('holds the picture hidden until the answer, and stands it only on a miss', async () => {
-        const room = build();
+    it('holds a piece put down after the first stand hidden until the answer, and stands it only on a miss', async () => {
+        const room = build({ ...ROOM, placed: [] });
+        room.syncModels([], { load: () => Promise.resolve(null) });
+        room.sync(home3dPieces(ROOM));
         let resolve!: (model: THREE.Object3D | null) => void;
         const pending: Home3dModelSource = { load: () => new Promise(r => { resolve = r; }) };
         room.syncModels(home3dModelSpots(ROOM), pending);
