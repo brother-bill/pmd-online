@@ -235,6 +235,32 @@ them from then on.
 - **Release:** the night destroys the lamps with itself (re-init, shutdown). The
   lamps also let go on the scene's own `shutdown` and `destroy`.
 
+### The forest sidecars (2026-11-22)
+
+The nine forest Friend Areas (registry tag `forest`, kind `friend-area`) each
+ship a sidecar: Healing, Mushroom, Transform, Secretive and Mist-Rise Forest,
+Jungle, and Flyaway, Overgrown and Energetic Forest. Every one has `mood:
+forest`, no `biome` (the tag already picks the leaves), two to four lamps, and
+the glows painted into its art as `lights`. Healing Forest's four pools,
+Jungle's root pool (in three reaches, to stay under 64 vertices a ring) and
+Mist-Rise's two ponds are `still` water.
+
+- **Water** is the painting's own water color window, cut away from every pixel
+  a walker's body can cover (the arrival's flood, all three roster bodies),
+  eroded by 1 px and simplified by 1.5–2 px, so the polygon stays on painted
+  water.
+- **Lamps** are art the objects manifest already carries: `Lantern_Stone`,
+  `Lantern_Paper`, `Crystal_Glow_Shroom` (Mushroom and Secretive),
+  `Cottage_Acorn_Lamp` (Transform and Energetic) and `Beach_Tiki_Torch`
+  (Jungle). `lightOffset` is the flame's place in each sheet, measured off the
+  art: Lantern_Stone (-1, -19), Lantern_Paper (0, -16), Crystal_Glow_Shroom
+  (0, -14), Cottage_Acorn_Lamp (0, -10), Beach_Tiki_Torch (0, -36).
+- **Placement** rules, which `forest-zone-ambience.spec.ts` holds every sidecar
+  to: a foot within 16 px of ground the arrival walks on, never on water, at
+  least 32 px from every station, exit and other lamp. The footprints the real
+  `ZoneLamps` stands up seal no ground and change no station's or exit's
+  approach, for every roster body.
+
 ## Parsing and coordinates
 
 Use `parseZoneAmbienceSpec(unknown, expectedSlug, actualImageDimensions)` before

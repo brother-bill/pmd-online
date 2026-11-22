@@ -1,0 +1,12 @@
+{
+    "version": 1,
+    "slug": "flyaway-forest",
+    "painting": { "width": 456, "height": 312 },
+    "water": [],
+    "lamps": [
+        { "id": "paper-stair-west", "sheet": "Lantern_Paper.None", "x": 176, "y": 232, "lightOffset": { "x": 0, "y": -16 }, "radius": 56, "color": "#ffb070" },
+        { "id": "paper-stair-east", "sheet": "Lantern_Paper.None", "x": 280, "y": 232, "lightOffset": { "x": 0, "y": -16 }, "radius": 56, "color": "#ffb070" },
+        { "id": "paper-west", "sheet": "Lantern_Paper.None", "x": 96, "y": 200, "lightOffset": { "x": 0, "y": -16 }, "radius": 56, "color": "#ffb070" }
+    ],
+    "mood": "forest"
+}

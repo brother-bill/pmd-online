@@ -1,0 +1,12 @@
+{
+    "version": 1,
+    "slug": "overgrown-forest",
+    "painting": { "width": 480, "height": 312 },
+    "water": [],
+    "lamps": [
+        { "id": "stone-west", "sheet": "Lantern_Stone.None", "x": 184, "y": 148, "lightOffset": { "x": -1, "y": -19 }, "radius": 52, "color": "#ffd890" },
+        { "id": "stone-east", "sheet": "Lantern_Stone.None", "x": 296, "y": 148, "lightOffset": { "x": -1, "y": -19 }, "radius": 52, "color": "#ffd890" },
+        { "id": "paper-west", "sheet": "Lantern_Paper.None", "x": 152, "y": 208, "lightOffset": { "x": 0, "y": -16 }, "radius": 56, "color": "#ffb070" }
+    ],
+    "mood": "forest"
+}
