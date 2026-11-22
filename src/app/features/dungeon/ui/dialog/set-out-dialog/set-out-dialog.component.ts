@@ -85,7 +85,7 @@ import {
 } from './gate-tabs';
 import { SetOutDetailComponent } from './detail/set-out-detail.component';
 import { dungeonBeatHomes, gateDetail, type GateDetail } from './detail/gate-detail';
-import { jirachiEventPanel, raidEventPanel, type EventPanel } from './detail/event-panel';
+import { jirachiEventPanel, raidEventPanel, raidTitle, type EventPanel } from './detail/event-panel';
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
 import { actDetail, visitDetail } from './detail/route-detail';
@@ -1039,7 +1039,7 @@ export class SetOutDialogComponent {
     protected readonly specialsOpen = computed(() => this.progress.isCleared(SPECIALS_OPEN_AFTER));
 
     private readonly raidWeek = computed(() => this.raidSchedule.current() ?? this.raidSchedule.localWeek());
-    protected readonly raidName = computed(() => `${this.raidWeek().raid.boss} Raid`);
+    protected readonly raidName = computed(() => raidTitle(this.translate, this.raidWeek().raid));
 
     private readonly actStates = computed<ReadonlyMap<number, RouteActState>>(() => {
         const played = this.playedBeats();
