@@ -1566,7 +1566,6 @@
                 "label": "Buscar",
                 "hint": "Busca el nombre completo de un objeto o especie, no una parte."
             },
-            "reference": "Importaciones Kecleon pide {{price}}P.",
             "guest": {
                 "hint": "Aquí solo se comercia con mercancía registrada: iniciar sesión es lo que permite a Pelipper registrar algo a tu nombre.",
                 "heading": "Este mostrador requiere una cuenta",
@@ -1630,7 +1629,6 @@
                 "fail": "Ese anuncio ya no está: alguien se te adelantó o el mensajero no llegó."
             },
             "list": {
-                "heading": "Poner a la venta desde tu cámara",
                 "pick": "Elegir",
                 "slots": "{{open}} de {{slots}} huecos del puesto en uso.",
                 "price": {

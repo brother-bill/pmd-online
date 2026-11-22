@@ -5733,6 +5733,14 @@ export const MARKET = {
      * locking the counter for a minute. Rows past it simply wait.
      */
     recoveryPerPass: 5,
+    /** Your stall's How many: PageUp/PageDown (and LT/RT in the pane) step by this. */
+    listQtyBigStep: 10,
+    /**
+     * Your stall's Asking price: PageUp/PageDown (and LT/RT in the pane) step
+     * by this many Poké. Home/End reach the Post's bounds, and the field
+     * takes typed digits for anything else.
+     */
+    listPriceBigStep: 100,
 } as const;
 
 /**
