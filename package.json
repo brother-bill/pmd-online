@@ -62,6 +62,8 @@
         "convert:wardrobe-art": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/convert-wardrobe-art.ts",
         "gate:thumbs": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/gate-thumbs.ts",
         "author:zone-collision": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/author-zone-collision.ts",
+        "render:zone-collision": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/render-zone-collision.ts",
+        "repaint:zone-collision": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/repaint-zone-collision.ts",
         "author:camp-heightmap": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/author-camp-heightmap.ts",
         "models:tiers": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/derive-model-tiers.ts",
         "emit:map-obstacles": "node --experimental-strip-types scripts/emit-map-obstacles.ts",

@@ -7,6 +7,7 @@ import { gateDetailIcon, type GateDetail } from './gate-detail';
 import { SetOutWildlifeComponent } from './set-out-wildlife.component';
 import type { GateWildlife } from './wildlife';
 import type { PlaceRequest } from './place-requests';
+import type { EventPanel } from './event-panel';
 import { provideInputGlyphDevice } from '../../../../../../core/services/input/input-glyph-device';
 
 /**
@@ -20,7 +21,9 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
  * scrolls itself.
  *
  * Local wildlife (G3) is `app-set-out-wildlife`, fed by `gateWildlife`;
- * requests for this place (G4) are `requests`, built by `placeRequests`.
+ * requests for this place (G4) are `requests`, built by `placeRequests`;
+ * the selected event's explanation and countdowns are `eventPanel`, built
+ * by `event-panel.ts`.
  */
 @Component({
     selector: 'app-set-out-detail',
@@ -91,6 +94,49 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
                 {{ actions.browse.label }}
             </button>
         </div>
+        }
+
+        @if (eventPanel(); as ev) {
+        <!-- The selected event, explained (owner playtest 2026-11-21): its
+             state and countdowns first, then what it is and why. The times
+             tick, so nothing here is a live region: a screen reader reads
+             them when it reaches them, not every second. -->
+        <section class="event" [attr.data-set-out-event]="ev.key" aria-labelledby="set-out-event-heading">
+            <h4 class="section" id="set-out-event-heading">{{ ev.heading }}</h4>
+            <p class="event-status" data-set-out-event-status>{{ ev.status }}</p>
+            @if (ev.timers.length > 0) {
+            <dl class="event-timers" [attr.aria-label]="t('set_out.event_panel.timers_label')">
+                @for (timer of ev.timers; track timer.key) {
+                <div class="event-timer" [attr.data-set-out-timer]="timer.key">
+                    <dt>{{ timer.label }}</dt>
+                    <dd>
+                        <span class="event-countdown">{{ timer.value }}</span>
+                        <time class="event-at" [attr.datetime]="timer.iso">{{ timer.at }}</time>
+                    </dd>
+                </div>
+                }
+            </dl>
+            }
+            @if (ev.next) {
+            <p class="event-next" data-set-out-event-next>{{ ev.next }}</p>
+            }
+            @for (note of ev.notes; track note) {
+            <p class="event-note">{{ note }}</p>
+            }
+            @for (paragraph of ev.paragraphs; track $index) {
+            <p class="event-text">{{ paragraph }}</p>
+            }
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="event-wiki"
+                data-set-out-event-wiki
+                [attr.aria-label]="ev.wiki.aria"
+                (click)="openWiki.emit(ev.wiki.section)">
+                <span aria-hidden="true">▤</span> {{ ev.wiki.label }}
+            </button>
+        </section>
         }
 
         @if (d.tiles.length > 0) {
@@ -375,6 +421,72 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
                 padding: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
             }
 
+            /* The event panel: one bordered block, its countdowns as a
+               two-column list (label, then time and local clock). */
+            .event {
+                margin-bottom: var(--ui-space-4);
+                padding: var(--ui-space-3) var(--ui-space-4);
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-left: 3px solid var(--pmd-gold);
+                border-radius: var(--ui-radius-sm);
+                background: rgba(255, 255, 255, 0.04);
+            }
+
+            .event .section {
+                margin-top: 0;
+            }
+
+            .event p {
+                margin: 0 0 var(--ui-space-2);
+            }
+
+            .event-status {
+                font-weight: bold;
+            }
+
+            .event-timers {
+                margin: 0 0 var(--ui-space-3);
+            }
+
+            .event-timer {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: 0 var(--ui-space-3);
+                padding: var(--ui-space-1, 2px) 0;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            }
+
+            .event-timer dt {
+                opacity: 0.85;
+            }
+
+            .event-timer dd {
+                margin: 0;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 0 var(--ui-space-3);
+            }
+
+            .event-countdown {
+                font-weight: bold;
+                color: var(--pmd-gold-bright);
+                font-variant-numeric: tabular-nums;
+            }
+
+            .event-at,
+            .event-next,
+            .event-note {
+                color: var(--pmd-info);
+            }
+
+            .event-wiki {
+                min-height: max(var(--ui-target-min), calc(44px * var(--ui-chrome, 1)));
+                padding: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
+            }
+
             .place-requests {
                 list-style: none;
                 margin: 0 0 var(--ui-space-4);
@@ -488,6 +600,10 @@ export class SetOutDetailComponent {
     });
     /** The Local wildlife section (G3), decided by `gateWildlife`; null leaves it out. */
     readonly wildlife = input<GateWildlife | null>(null);
+    /** The selected event explained (Jirachi's Week, the raid); null leaves it out. */
+    readonly eventPanel = input<EventPanel | null>(null);
+    /** The event panel's "Read more": the wiki section to open in the handbook. */
+    readonly openWiki = output<string>();
     /** Requests for this place (G4); shown only for a dungeon (`requestsShown`). */
     readonly requests = input<readonly PlaceRequest[]>([]);
     readonly requestsShown = input(false);

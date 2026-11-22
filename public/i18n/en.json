@@ -474,6 +474,44 @@
                 "blurb": "Day {{day}} of {{total}}"
             }
         },
+        "event_panel": {
+            "time": {
+                "days": "{{d}}d {{h}}h {{m}}m",
+                "hours": "{{h}}h {{m}}m",
+                "minutes": "{{m}}m {{s}}s",
+                "now": "any moment now"
+            },
+            "timers_label": "When",
+            "wiki": "Read more in the handbook",
+            "wiki_aria": "{{name}}: read more in the handbook",
+            "jirachi": {
+                "heading": "About Jirachi's Week",
+                "status": "Day {{day}} of {{total}} played · {{left}} to go",
+                "what": "Jirachi is a tiny Pokémon that grants wishes and sleeps for a thousand years at a time. The song from the sea woke it early, and it has picked the crossroads stone in Pokémon Square for its nap.",
+                "why": "Jirachi only stays awake for {{total}} days, so the week is {{total}} short scenes, one per game day. A new day starts at 2:00 AM New York time, when the daily board changes too.",
+                "reward": "Each day Jirachi grants a small wish for someone in town. Day 4 is the Lantern Festival at the Landing, and on the last day you walk Jirachi home through Wish Cave, with Jirachi along to heal the team.",
+                "end": "The week ends when you finish the last day: Jirachi goes back to sleep and the story moves on. Nothing can be missed. Days never skip, so if you are away, the next one waits for you.",
+                "next_day": "Day {{day}} starts in",
+                "last_day": "Day {{day}}, at the earliest, in",
+                "ready": "Day {{day}} is ready now: {{place}}.",
+                "place_square": "visit Pokémon Square",
+                "place_landing": "head to the pond at the Landing",
+                "place_cave": "walk Jirachi home through Wish Cave",
+                "sky_tower": "Day {{day}} also waits until you have climbed Sky Tower."
+            },
+            "raid": {
+                "heading": "About the weekly raid",
+                "name": "{{boss}} Raid",
+                "status": "This week: {{name}}",
+                "rotates": "The raid changes in",
+                "next": "Next week: {{name}}",
+                "what": "A raid is a {{floors}}-floor dungeon that looks like {{dungeon}}, with a shiny {{boss}} waiting at the bottom. Raid bosses are much tougher than story bosses, so bring a strong team or friends.",
+                "week": "Each raid lasts one week, from Monday 2:00 AM to the next Monday 2:00 AM New York time. Every player has the same boss that week, so a party always faces it together. Then a new legendary takes over.",
+                "reward": "Win, and one member of the team who has not claimed this week's raid takes the shiny {{boss}} home. Each player can claim once a week, and can still go back in to help friends.",
+                "claimed": "You have claimed this week's {{boss}}. You can still go in to help a friend claim theirs.",
+                "offline": "Offline: these times come from your device's clock until the server answers."
+            }
+        },
         "regions": {
             "blurb_open": "Walk its roads, or set out for one of its places.",
             "band_map": "Map open",
@@ -16699,6 +16737,49 @@
                 "size": "Box at the registry size: {{x}} × {{y}} × {{z}} (wide × tall × deep)",
                 "room": "Room fit: {{x}} × {{y}} × {{z}}, to a {{w}} × {{d}} footprint and a {{h}} picture height",
                 "noRoom": "No room stands this piece as a model."
+            }
+        },
+        "minimize": "Minimize",
+        "minimizeLabel": "Minimize Dev tools to a tab",
+        "restore": "Dev tools",
+        "restoreLabel": "Open Dev tools again",
+        "width": {
+            "label": "Panel width",
+            "narrow": "Narrow",
+            "wide": "Wide",
+            "wider": "Wider"
+        },
+        "mapPreview": {
+            "label": "Map preview",
+            "unsaved": "Preview · nothing here is saved",
+            "position": "{{group}} {{index}} of {{count}}",
+            "previous": "Previous",
+            "next": "Next",
+            "previousLabel": "Previous map: {{name}}",
+            "nextLabel": "Next map: {{name}}",
+            "category": "Category: {{group}}",
+            "categories": "Map categories",
+            "browse": "Maps",
+            "return": "Return to where you were"
+        },
+        "mapBrowser": {
+            "title": "Map browser",
+            "hint": "Preview a map: nothing is saved, no story plays, no fight starts.",
+            "hintReturn": "Return puts you back where you started.",
+            "stepHint": "While previewing, Previous and Next on the banner (or [ and ]) step through the same kind of map.",
+            "search": "Search",
+            "kinds": "Map kinds",
+            "all": "All",
+            "groupCount": "{{label}} ({{count}})",
+            "empty": "No map matches.",
+            "return": "Return to where you were",
+            "current": "(on screen)",
+            "refusal": {
+                "gate": "The map browser needs ?dev (or ?debug) and an admin account.",
+                "no-target": "This map cannot be previewed safely (see its note).",
+                "no-scene": "No scene is up yet.",
+                "origin": "Start a preview from the square, a district, your plot or your house, not mid-run or mid-scene.",
+                "busy": "A preview is still loading."
             }
         }
     }

@@ -54,6 +54,14 @@ export const BALANCE = {
     /** Native zone paintings use an integer camera zoom, including homes. */
     zoneZoom: 4,
     /**
+     * The lowest base zoom a Friend Area visit steps down to so its painting
+     * px land on whole device px (`devicePixelZoom`, district-letterbox.ts;
+     * owner #4613). Never below the town maps' own 3 (doc 32 §2), where the
+     * same sprites, prompts and nameplates already stand: a 2560×1440 screen
+     * at zoom 3 is exactly 4 device px a painting px, where zoom 4 was 5.33.
+     */
+    zoneZoomFloor: 3,
+    /**
      * An outdoor map smaller than the camera on an axis (owner, 2026-10-21:
      * "a black bar on the right" on some homes) zooms in to the next WHOLE
      * zoom that covers the view, but never past this many times the

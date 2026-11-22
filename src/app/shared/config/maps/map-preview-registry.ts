@@ -16,12 +16,13 @@ import { ZONE_REGISTRY } from '../zones/zone-registry';
  * inventory. Pure data: the scene work is `MapPreviewService`'s.
  */
 
-export const MAP_PREVIEW_GROUPS = ['town', 'camps', 'interiors', 'cutscene', 'boss', 'quest', 'other'] as const;
+export const MAP_PREVIEW_GROUPS = ['town', 'camps', 'friend', 'interiors', 'cutscene', 'boss', 'quest', 'other'] as const;
 export type MapPreviewGroup = (typeof MAP_PREVIEW_GROUPS)[number];
 
 export const MAP_PREVIEW_GROUP_LABELS: Readonly<Record<MapPreviewGroup, string>> = {
     town: 'Town',
     camps: 'Base camps',
+    friend: 'Friend Areas',
     interiors: 'Interiors',
     cutscene: 'Cutscene',
     boss: 'Boss arenas',
@@ -225,14 +226,19 @@ const QUEST: readonly MapPreviewEntry[] = [
         target: null, note: 'No quest has a map of its own: each points at a dungeon floor.' },
 ];
 
+/**
+ * The walkable Friend Areas, a group of their own (owner playtest
+ * 2026-11-21 named them beside base camps as a kind to step through).
+ */
+const FRIEND_AREAS: readonly MapPreviewEntry[] = WALKABLE_NON_HOME_ZONES.map(slug => ({
+    id: `friend:${slug}`,
+    name: zoneName(slug),
+    group: 'friend' as const,
+    reached: 'Friend Area: the plot sign, once bought',
+    target: { kind: 'zone' as const, slug },
+}));
+
 const OTHER: readonly MapPreviewEntry[] = [
-    ...WALKABLE_NON_HOME_ZONES.map(slug => ({
-        id: `other:${slug}`,
-        name: `${zoneName(slug)} (walkable zone)`,
-        group: 'other' as const,
-        reached: 'Friend Area: the plot sign, once bought',
-        target: { kind: 'zone' as const, slug },
-    })),
     ...ZONE_REGISTRY.filter(zone =>
         zone.kind !== 'boss-arena' &&
         !HOME_ZONES.some(home => home.id === zone.slug) &&
@@ -251,6 +257,7 @@ const OTHER: readonly MapPreviewEntry[] = [
 export const MAP_PREVIEW_ENTRIES: readonly MapPreviewEntry[] = [
     ...TOWN,
     ...CAMP_ROWS,
+    ...FRIEND_AREAS,
     ...INTERIORS,
     ...CUTSCENES,
     ...arenaRows(),
@@ -274,6 +281,37 @@ export function filterMapPreviewEntries(
     return entries.filter(entry => (group === 'all' || entry.group === group) &&
         (!needle || entry.name.toLowerCase().includes(needle) || entry.id.includes(needle)
             || entry.reached.toLowerCase().includes(needle)));
+}
+
+/** The rows of `group` a preview can stand in (a target), in list order: what the banner steps through. */
+export function previewableInGroup(group: MapPreviewGroup): MapPreviewEntry[] {
+    return MAP_PREVIEW_ENTRIES.filter(entry => entry.group === group && entry.target !== null);
+}
+
+/** The groups with at least one previewable row, in list order: the banner's category switcher. */
+export const MAP_PREVIEW_STEP_GROUPS: readonly MapPreviewGroup[] = MAP_PREVIEW_GROUPS.filter(
+    group => previewableInGroup(group).length > 0,
+);
+
+/** Where `id` stands among its group's previewable rows (0-based), or null for an unknown or unpreviewable id. */
+export function mapPreviewPosition(id: string): { group: MapPreviewGroup; index: number; count: number } | null {
+    const entry = mapPreviewEntry(id);
+    if (!entry) return null;
+    const rows = previewableInGroup(entry.group);
+    const index = rows.findIndex(row => row.id === id);
+    return index < 0 ? null : { group: entry.group, index, count: rows.length };
+}
+
+/**
+ * The previewable row `delta` steps from `id` within its group, wrapping at
+ * both ends (the last camp's Next is the first camp). Null when `id` is not
+ * a previewable row or its group holds only that one.
+ */
+export function mapPreviewStep(id: string, delta: number): MapPreviewEntry | null {
+    const at = mapPreviewPosition(id);
+    if (!at || at.count < 2) return null;
+    const rows = previewableInGroup(at.group);
+    return rows[(((at.index + delta) % at.count) + at.count) % at.count];
 }
 
 /** Where a target sends the preview: the scene, its entry data and the camp's ground. */
