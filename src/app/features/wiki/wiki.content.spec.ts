@@ -7,6 +7,7 @@ import {
     BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES,
     COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE,
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
+    FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence,
     MATERIAL_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
@@ -41,6 +42,11 @@ import { FINAL_BOUT, ladderRowFor } from '../colosseum/lib/colosseum-opponents';
 import { prizeFor, runCeiling } from '../colosseum/lib/colosseum-army-run';
 import { colosseumTurnLimit } from '../colosseum/lib/colosseum-sim';
 import { EVENTS_WIKI_SECTION } from '../dungeon/ui/dialog/set-out-dialog/detail/event-panel';
+import { PLANTING_GUIDE_WIKI_SECTION } from '../home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
+import { PLANTING_GUIDE_FURNITURE, plantingTimelapseFrames } from '../home/lib/planting-timelapse';
+import { FLOWER_SPECIES_DEFS } from '../../shared/config/flower-genetics';
+import { CROPS } from '../../shared/config/crops.config';
+import { HOUR_MS, growMsFor, thresholdMs } from '../../shared/lib/garden/garden-growth';
 
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const cwd = (): string => nodeProcess?.cwd() ?? '';
@@ -60,6 +66,7 @@ function everyString(): string[] {
         ...s.topics.flatMap(topic => [
             topic.title, ...(topic.paragraphs ?? []), ...(topic.bullets ?? []), topic.note ?? '', topic.difference ?? '',
             ...(topic.links ?? []).map(link => link.label),
+            ...(topic.figure ? [topic.figure.caption, topic.figure.journalAction ?? ''] : []),
             ...[topic.table, topic.extraTable].flatMap(t => t ? [t.caption, ...t.headings, ...t.rows.flat()] : []),
         ]),
     ]);
@@ -494,6 +501,122 @@ describe('player wiki claims', () => {
         expect(rules).toContain(`${BALANCE.coopTurnTimeoutMs / 1000}-second clock`);
         expect(rules).toContain('Cutscene readers are exempt');
         expect(rules).toContain('at least two players');
+    });
+});
+
+/** The flowers page (#4607): every number from `BALANCE` or the species rows, never typed. */
+describe('Growing flowers', () => {
+    const G = BALANCE.gardenGrowth;
+    const V2 = BALANCE.gardenV2;
+    const text = (): string => prose('flowers');
+    const topic = (title: string) => section('flowers').topics.find(t => t.title === title)!;
+    const words = (title: string): string => [...(topic(title).paragraphs ?? []), topic(title).note ?? ''].join(' ');
+    const h = (hours: number): string => String(Math.round(hours * 10) / 10);
+
+    it('keeps the id the planting guide opens', () => {
+        expect(PLANTING_GUIDE_WIKI_SECTION).toBe('flowers');
+        expect(WIKI_SECTIONS.map(s => s.id)).toContain(PLANTING_GUIDE_WIKI_SECTION);
+        const line = section('features').topics.flatMap(t => t.links ?? []).find(l => l.href === '/wiki#flowers')!;
+        expect(line.label).toMatch(/server’s clock/);
+    });
+
+    it('starts a planted seed as a mound and times each stage off BALANCE.gardenGrowth', () => {
+        expect(FLOWER_STAGE_HOURS).toEqual({
+            seed: 0, sprout: G.stageAt.sprout * G.growHours, bud: G.stageAt.bud * G.growHours, bloom: G.stageAt.bloom * G.growHours,
+        });
+        const grows = words('How a flower grows');
+        expect(grows).toContain('starts as a little dirt mound');
+        expect(grows).toContain(`a sprout ${h(G.stageAt.sprout * G.growHours)} hours after planting`);
+        expect(grows).toContain(`a bud at ${h(G.stageAt.bud * G.growHours)} hours`);
+        expect(grows).toContain(`in bloom at ${h(G.growHours)} hours`);
+        // The page's stages are the time-lapse's: one rule, drawn and written.
+        const frames = plantingTimelapseFrames(PLANTING_GUIDE_FURNITURE);
+        expect(growMsFor(PLANTING_GUIDE_FURNITURE)).toBe(G.growHours * HOUR_MS);
+        for (const stage of ['seed', 'sprout', 'bud', 'bloom'] as const) {
+            expect(frames.find(f => f.id === stage)!.hours, stage).toBe(Number(h(FLOWER_STAGE_HOURS[stage])));
+            expect(thresholdMs(stage, G.growHours * HOUR_MS) / HOUR_MS, stage).toBeCloseTo(FLOWER_STAGE_HOURS[stage], 6);
+        }
+        expect(FLOWER_STAGE_TABLE.rows.map(row => row[1])).toEqual([
+            'At planting', `${h(FLOWER_STAGE_HOURS.sprout)} hours`, `${h(FLOWER_STAGE_HOURS.bud)} hours`,
+            `${h(G.growHours)} hours`, `${BALANCE.flowerWiltDays} dry days in bloom`,
+        ]);
+    });
+
+    it('names every species that takes longer than the default, from the species rows', () => {
+        const slow = Object.values(FLOWER_SPECIES_DEFS)
+            .filter(def => (def.growHours ?? G.growHours) > G.growHours)
+            .map(def => ({ id: def.id, hours: def.growHours }));
+        expect(SLOW_FLOWER_SPECIES).toEqual(slow);
+        expect(words('How a flower grows')).toContain(FLOWER_GROW_TIME_SENTENCE);
+        if (slow.length === 0) {
+            expect(FLOWER_GROW_TIME_SENTENCE).toBe(`Every species takes the same ${h(G.growHours)} hours from seed to bloom.`);
+        } else {
+            for (const s of slow) expect(FLOWER_GROW_TIME_SENTENCE).toContain(`${s.id} takes ${h(s.hours!)}`);
+        }
+    });
+
+    it('grows on the server clock only, and says offline waits', () => {
+        const grows = words('How a flower grows');
+        expect(grows).toMatch(/game server’s clock, never your device’s/);
+        expect(topic('How a flower grows').note).toMatch(/^Offline, .*nothing grows/);
+    });
+
+    it('quotes the watering boost, once a game day, with rain and Grass-type residents', () => {
+        const water = words('Watering');
+        expect(water).toContain(`once a game day. Each day’s watering takes ${h(G.wateredBoostHours)} hours off`);
+        expect(water).toContain(`about ${Math.round(BALANCE.plotRainChance * 1000) / 10}% of days`);
+        expect(V2.helpers.grassWatersEach).toBe(1);
+        expect(water).toContain(`Up to ${V2.helpers.grassMax} of them help`);
+        expect(water).toContain('2 AM US Eastern');
+    });
+
+    it('quotes Compost’s boost and its once-a-day rule', () => {
+        expect(words('Compost')).toContain(`Compost takes ${h(V2.compostBoostHours)} hours off a seed, sprout or bud`);
+        expect(words('Compost')).toContain('Each flower takes one a day');
+    });
+
+    it('sends a picked plant back to the rung BALANCE names, with the hours left from there', () => {
+        expect(V2.pickRegrowStage).toBe('bud');
+        expect(PICK_REGROW_HOURS).toBeCloseTo((G.stageAt.bloom - G.stageAt.bud) * G.growHours, 6);
+        expect(words('Looking after a flower'))
+            .toContain(`goes back to a bud and opens again about ${h(PICK_REGROW_HOURS)} hours later`);
+    });
+
+    it('describes the watered look and what reduced motion shows', () => {
+        const look = words('How a watered flower looks');
+        expect(look).toMatch(/bloom wears a sparkle/);
+        expect(look).toMatch(/dark soil and a sparkle/);
+        expect(look).toMatch(/Reduce motion.*still row/);
+    });
+
+    it('holds wilt, death and weeds to BALANCE', () => {
+        const wilt = words('Wilting and weeds');
+        expect(wilt).toContain(`dry for ${BALANCE.flowerWiltDays} days wilts`);
+        expect(wilt).toContain(`dry for ${BALANCE.flowerDeathDays} days dies and turns to weeds`);
+        expect(wilt).toContain(`A flower dry for ${V2.weeds.neglectDays} days can sprout weeds`);
+        expect(wilt).toContain(`a ${Math.round(V2.weeds.chance * 1000) / 10}% chance a night`);
+        expect(wilt).toContain(`${V2.weeds.fiberYield} Plant Fiber`);
+        expect(wilt).toContain(`About ${Math.round(V2.weeds.luckyCloverChance * 1000) / 10}% of patches`);
+    });
+
+    it('still breeds at the 2 AM ET day roll, with its chances from BALANCE', () => {
+        const breed = words('Breeding and color');
+        expect(breed).toContain('when the game day turns, at 2 AM US Eastern');
+        expect(breed).toContain(`${Math.round(BALANCE.flowerBreedChance * 1000) / 10}% chance`);
+        expect(breed).toContain(`with a ${Math.round(BALANCE.flowerCloneChance * 1000) / 10}% chance`);
+        expect(breed).toContain(`at most ${BALANCE.flowerSpreadLimit} new seedlings a day`);
+        expect(words('Friends, residents and seasons')).toContain(`past ${Math.round(V2.breedChanceCap * 1000) / 10}%`);
+    });
+
+    it('carries the time-lapse figure, and no word of the old one-step-a-day rule', () => {
+        const figures = section('flowers').topics.flatMap(t => t.figure ? [t.figure] : []);
+        expect(figures).toEqual([expect.objectContaining({ kind: 'planting-timelapse', journalAction: 'Open the planting guide' })]);
+        expect(text()).not.toMatch(/one step a day|grows one step/);
+    });
+
+    it('times the Reviver Seed Bed off its crop row', () => {
+        expect(prose('home')).toContain(`It ripens ${h(CROPS.reviver.growHours ?? G.growHours)} hours of server time after planting`);
+        expect(prose('home')).not.toMatch(/Water it each game day \(rain counts\) and it ripens/);
     });
 });
 
