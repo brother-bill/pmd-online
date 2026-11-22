@@ -43,6 +43,7 @@ import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { MAIN_ROOM_ID, backRoomDoorCells } from '../../../../shared/lib/home-layout/placement';
 import { isOutdoorRoom } from '../../../../shared/lib/home-draw/yard-ground';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
@@ -770,7 +771,13 @@ export class Home3dViewComponent {
             wall: home3dSurfaceArt(surfaces.wall, 'wall', surfaces.wallIsFace, this.lookup),
             trim: homeStyleTrim(this.style.id),
             furniture,
+            backDoor: this.backDoor(room),
         };
+    }
+
+    /** The back room's door in this room's back wall (`backRoomDoor`): the main room of a house that has one. */
+    private backDoor(room: RoomLayout): Cell | null {
+        return this.facts?.backRoom && room.id === MAIN_ROOM_ID ? backRoomDoorCells(room).wall : null;
     }
 
     /**
@@ -818,7 +825,7 @@ export class Home3dViewComponent {
             const lot = this.lot();
             return JSON.stringify([room.id, room.w, room.h, this.facts?.yard, lot ? [lot.slot, lot.sold] : null]);
         }
-        return JSON.stringify([room.id, room.w, room.h, room.wallpaper ?? null, room.floor ?? null]);
+        return JSON.stringify([room.id, room.w, room.h, room.wallpaper ?? null, room.floor ?? null, this.backDoor(room)]);
     }
 
     private supportFailure(): void {

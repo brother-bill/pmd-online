@@ -123,6 +123,15 @@ export interface DistrictStationDef<Key extends string = string> {
      */
     swappable?: boolean;
     /**
+     * How near the walk-up prompt offers this station, world px, when nearer
+     * than the map's `BALANCE.walkUpPromptRadiusPx` (`nearestWithin`'s
+     * `reachPx`). For a station whose neighbour stands closer than two
+     * radii: the square's bulletin board is sized to its own art, so the
+     * walk to the Dungeon Gate past it names the gate and not the board
+     * (owner playtest 2026-11-22). Absent: the map's radius.
+     */
+    promptReachPx?: number;
+    /**
      * The keeper's sprite set when they do more than stand
      * (`sprite-animation-sets.ts`): Spinda walks her café between shifts
      * (`restaurant/ambience/spinda-rounds.ts`), so hers is

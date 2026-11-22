@@ -75,7 +75,7 @@ import type {
     StoryTextResult,
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
-import { PROMPT_LIFT_PX, nearestWithin, promptPosition } from '../../../../core/scenes/district-kit/district-map';
+import { PROMPT_LIFT_PX, nearestWithin, promptPosition, walkUpReach } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictDescriptor, DistrictExit, MountedDistrictMap } from '../../../../core/scenes/district-kit/district-descriptor';
 import { DistrictExitMarkers } from './district-exit-markers';
 import type { ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
@@ -208,6 +208,8 @@ export interface DistrictPromptTarget extends MapPoint {
      * swimmer is walked up to on the shore, out of reach.
      */
     onPlayer?: boolean;
+    /** Offered only this near, when nearer than the map's radius (`DistrictStationDef.promptReachPx`). */
+    reachPx?: number;
 }
 
 /** A station's live sprites, for cutscene reactions and chatter anchors. */
@@ -2147,6 +2149,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             ...this.districtStations().map(station => ({
                 key: station.key,
                 ...this.stationPoint(station),
+                ...(station.promptReachPx !== undefined ? { reachPx: station.promptReachPx } : {}),
             })),
             ...this.interactables.targets(),
             ...this.peerPromptTargets(),
@@ -2300,12 +2303,17 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             key: target.key,
             point: { x: target.x, y: target.y },
             box: this.walkUpBox(target.key),
+            ...(target.reachPx !== undefined ? { reachPx: target.reachPx } : {}),
         }));
         const hit = pickClickTarget(at, candidates);
         if (hit || !this.exitPromptsShown()) return hit;
         for (const sign of this.exitSignsHere) {
             if (!inRect(at, sign.trigger) && !inRect(at, sign.path)) continue;
-            return { key: exitPromptKey(sign.name), point: exitPromptPoint(sign, at.x, at.y) };
+            return {
+                key: exitPromptKey(sign.name),
+                point: exitPromptPoint(sign, at.x, at.y),
+                ...(sign.reachPx !== undefined ? { reachPx: sign.reachPx } : {}),
+            };
         }
         return null;
     }
@@ -2329,17 +2337,17 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const sprite = this.player?.sprite;
         if (!sprite) return;
         const point = this.offeredWalkUpPoint(target.key, sprite);
-        if (!point || Math.hypot(point.x - sprite.x, point.y - sprite.y) > BALANCE.walkUpPromptRadiusPx) return;
+        if (!point || Math.hypot(point.x - sprite.x, point.y - sprite.y) > walkUpReach(point, BALANCE.walkUpPromptRadiusPx)) return;
         if (point.x !== sprite.x || point.y !== sprite.y) {
             this.player.face(angleToDir8(Math.atan2(point.y - sprite.y, point.x - sprite.x)));
         }
         this.useWalkUp(target.key);
     }
 
-    /** Where the walk-up `key` measures from now, if this map offers it at all. */
-    private offeredWalkUpPoint(key: string, at: MapPoint): MapPoint | null {
+    /** Where the walk-up `key` measures from now, and its own reach, if this map offers it at all. */
+    private offeredWalkUpPoint(key: string, at: MapPoint): (MapPoint & { reachPx?: number }) | null {
         const sign = this.exitSignFor(key);
-        if (sign) return this.exitPromptsShown() ? exitPromptPoint(sign, at.x, at.y) : null;
+        if (sign) return this.exitPromptsShown() ? { ...exitPromptPoint(sign, at.x, at.y), reachPx: sign.reachPx } : null;
         return this.promptTargets().find(target => target.key === key) ?? null;
     }
 
@@ -2392,15 +2400,28 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** Draw this visit's exits: their signs from the rects the overlaps fire on. */
     protected mountExitMarkers(alive: () => boolean): void {
         this.exitMarkers?.destroy();
-        this.exitSignsHere = exitSigns(this.descriptor.exits, this.exitRects, {
-            width: this.map.widthPx,
-            height: this.map.heightPx,
-        });
+        this.exitSignsHere = [
+            ...exitSigns(this.descriptor.exits, this.exitRects, {
+                width: this.map.widthPx,
+                height: this.map.heightPx,
+            }),
+            ...this.moreExitSigns(),
+        ];
         this.exitMarkers = new DistrictExitMarkers(this, this.exitSignsHere, {
             reducedMotion: this.effectiveReducedMotion(),
             assetUrl: relative => this.assetService.getAssetUrl(relative),
             alive,
         });
+    }
+
+    /**
+     * Ways out this map has that are not a scene exit in `descriptor.exits`
+     * (the square's Dungeon Gate, which opens a dialog): drawn, prompted and
+     * announced like any road. Pressing at one is `useWalkUp`'s, so a map
+     * that adds one answers its key there. None by default.
+     */
+    protected moreExitSigns(): ExitSign[] {
+        return [];
     }
 
     /**
@@ -2419,6 +2440,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         return nearestWithin(x, y, BALANCE.walkUpPromptRadiusPx, this.exitSignsHere.map(sign => ({
             key: exitPromptKey(sign.name),
             ...exitPromptPoint(sign, x, y),
+            ...(sign.reachPx !== undefined ? { reachPx: sign.reachPx } : {}),
         })));
     }
 
@@ -2452,10 +2474,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (name === this.announcedExit) return;
         this.announcedExit = name;
         if (!sign) return;
-        void this.exitAnnouncer?.announce(this.storyText('story.district.exit.announce', {
+        void this.exitAnnouncer?.announce(this.exitAnnouncement(sign), 'polite');
+    }
+
+    /** What a screen reader hears as an exit comes into reach: where it goes, and which way, in words. */
+    protected exitAnnouncement(sign: ExitSign): string {
+        return this.storyText('story.district.exit.announce', {
             place: this.storyText(sign.placeKey),
             direction: this.storyText(exitDirectionKey(sign.dir)),
-        }), 'polite');
+        });
     }
 
     /**

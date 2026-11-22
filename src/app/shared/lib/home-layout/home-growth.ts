@@ -1,4 +1,4 @@
-import { EXTERIOR_ID, exteriorSize, roomDoor, roomsForTier, yardDoorCell } from './placement';
+import { BACK_ROOM_ID, EXTERIOR_ID, MAIN_ROOM_ID, exteriorSize, roomDoor, roomsForTier, yardDoorCell } from './placement';
 
 /**
  * Forward-only upgrade of the existing free-form room records. No new save
@@ -20,7 +20,7 @@ export function growHomeRooms(
     yardTarget?: { w: number; h: number },
 ): Record<string, unknown>[] {
     const shapes = roomsForTier(tier).map((size, index) => ({
-        id: index === 0 ? 'main' : 'ext', ...size,
+        id: index === 0 ? MAIN_ROOM_ID : BACK_ROOM_ID, ...size,
     }));
     if (shapes.length === 0) return [...saved];
     const tierYard = exteriorSize(tier);

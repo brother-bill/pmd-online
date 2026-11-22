@@ -229,7 +229,11 @@ function randomRoom(r: ReturnType<typeof stream>): RoomLayout {
         const side = r.pick([5, 7, 9, 11]);
         return { id: EXTERIOR_ID, w: side, h: side, placed: [] };
     }
-    return { id: 'main', w: r.int(5, 12), h: r.int(4, 8), placed: [] };
+    // Not the main room: from tier 3 its back-room door reserves two cells
+    // (owner playtest 2026-11-21, `backRoomDoor`), a rule that came after
+    // doc 73 and that the frozen oracle above never had. Its own spec is
+    // placement.spec.ts; this one compares geometry.
+    return { id: 'den', w: r.int(5, 12), h: r.int(4, 8), placed: [] };
 }
 
 function randomPiece(r: ReturnType<typeof stream>, room: RoomLayout, n: number): PlacedItem {
@@ -352,7 +356,10 @@ describe('integer layouts behave exactly as before doc 73 H1', () => {
             for (let n = 0; n < count; n++) room.placed.push(randomPiece(r, room, n));
         }
         const tier = r.int(1, 4);
-        expect(reconcileRooms(rooms, tier)).toEqual(legacy.reconcile(rooms, tier));
+        // `doorway` names evictions from the back room's door, which the oracle predates (and no room here has).
+        const { rooms: reconciled, evicted, doorway } = reconcileRooms(rooms, tier);
+        expect({ rooms: reconciled, evicted }).toEqual(legacy.reconcile(rooms, tier));
+        expect(doorway.size).toBe(0);
     });
 
     it.each(SEEDS)('clamps a snapshot row to the same piece (seed %s)', seed => {

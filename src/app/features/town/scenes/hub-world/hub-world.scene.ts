@@ -22,6 +22,9 @@ import type { MountedAnimLayer } from '../../../../core/scenes/district-kit/dist
 import { mountPaintedWater } from '../../../../core/scenes/district-kit/district-painted-water';
 import { DARK_BOARD_FACE, HUB_DESCRIPTOR, SQUARE_ROADS } from './square-stations';
 import { SQUARE_LAYOUT, gateTriggerHolds, pickSquareLayout } from './square-layout';
+import { SQUARE_GATE_ANNOUNCE_KEY, SQUARE_GATE_PROMPT_KEY, SQUARE_GATE_SIGN, squareGateSign } from './square-gate-sign';
+import { EXIT_ARROWS, exitDirectionKey, exitNameOfPromptKey } from '../../../../core/scenes/district-kit/district-exit-signs';
+import type { ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
 import { IDENTITY_PRESENCE } from './square-presence';
 import type { SquareLayout } from './square-layout';
 import {
@@ -1395,6 +1398,8 @@ export class HubWorldScene extends DistrictScene {
             // therefore ground on which they were walked THROUGH. Pushing
             // into them trades places instead (see `DistrictStationDef`).
             swappable: true,
+            // Ampharos is 77 px south on v5: neither zone reaches the other.
+            promptReachPx: BALANCE.squarePromptReachPx.visitor,
         };
         this.stations.push(station);
         await this.createStation(station);
@@ -2088,10 +2093,45 @@ export class HubWorldScene extends DistrictScene {
         return this.layout.gateTrigger ? this.gateArmed : null;
     }
 
-    /** The gate opens on touch where it has a trigger, so it offers no prompt. */
+    /**
+     * The gate opens on touch where it has a trigger, so its station offers
+     * no prompt there: its touch strip is a way out instead
+     * (`moreExitSigns`), named "Set Out Exploring →".
+     */
     protected override promptTargets(): DistrictPromptTarget[] {
         const targets = super.promptTargets();
         return this.layout.gateTrigger ? targets.filter(target => target.key !== 'gate') : targets;
+    }
+
+    /**
+     * The gate's touch strip, drawn and prompted like the square's roads
+     * (owner playtest 2026-11-22, `square-gate-sign.ts`), on a square that
+     * has one.
+     */
+    protected override moreExitSigns(): ExitSign[] {
+        const sign = squareGateSign(this.layout.gateTrigger, { width: this.map.widthPx, height: this.map.heightPx });
+        return sign ? [sign] : [];
+    }
+
+    /** "Set Out Exploring →" for the gate; a road's own words for a road. */
+    protected override exitPromptLabel(sign: ExitSign): string {
+        if (sign.name !== SQUARE_GATE_SIGN) return super.exitPromptLabel(sign);
+        return this.storyText(SQUARE_GATE_PROMPT_KEY, { arrow: EXIT_ARROWS[sign.dir] });
+    }
+
+    protected override exitAnnouncement(sign: ExitSign): string {
+        if (sign.name !== SQUARE_GATE_SIGN) return super.exitAnnouncement(sign);
+        return this.storyText(SQUARE_GATE_ANNOUNCE_KEY, { direction: this.storyText(exitDirectionKey(sign.dir)) });
+    }
+
+    /** `[E]` / pad X (or a click walk's arrival) at the gate's strip opens the gate, as stepping in does. */
+    protected override useWalkUp(key: string): void {
+        if (exitNameOfPromptKey(key) === SQUARE_GATE_SIGN && this.layout.gateTrigger) {
+            if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return;
+            void this.openStation('gate');
+            return;
+        }
+        super.useWalkUp(key);
     }
 
     /**

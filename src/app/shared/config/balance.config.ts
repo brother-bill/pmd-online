@@ -3807,6 +3807,15 @@ export const BALANCE = {
         sidePx: 3,
         lipPx: 3,
         door: { colour: 0xffe6b0, alpha: 0.28, sillAlpha: 0.55 },
+        /**
+         * The door to the back room (owner playtest 2026-11-21), drawn on
+         * its wall cell's column of the face (`backRoomDoor`): a frame in
+         * the style's trim `frame` px wide and `h` tall from the wall line,
+         * a lintel `lintel` px over it, a wooden leaf inset `inset` px
+         * inside it in the 3D room's lip wood with two darker `panel`s, a
+         * `knob`, and the front door's warm wash over its step at `stepAlpha`.
+         */
+        backDoor: { frame: 14, h: 26, lintel: 2, inset: 2, leaf: 0x9a6a40, panel: 0x7a4a2a, knob: 0xffd27a, stepAlpha: 0.18 },
         styles: {
             tent: { ambient: { colour: 0xffd9a0, alpha: 0.1 }, trim: 0x8a6a3e },
             house: { ambient: { colour: 0xffc98a, alpha: 0.08 }, trim: 0x5b3b21 },
@@ -4076,6 +4085,13 @@ export const BALANCE = {
      * one only "the can has been here".
      */
     flowerDampMarkScale: 0.66,
+    /**
+     * How long the planting guide's time-lapse holds each of its five frames
+     * (`PlantingTimelapseComponent`), ms. Long enough to read a caption
+     * aloud; the loop then runs 8 s, past WCAG 2.2.2's five, so it carries
+     * a Pause.
+     */
+    gardenGuideFrameMs: 1600,
     /**
      * Furniture that lights up at night (`FurnitureDef.emissive`,
      * `features/home/lib/furniture-glow.ts`). The row says the light's color
@@ -4613,6 +4629,42 @@ export const BALANCE = {
      */
     walkUpPromptRadiusPx: 56,
     /**
+     * Pokémon Square's walk-up reaches where a station's is not the radius
+     * above, world px (owner playtest 2026-11-22: "the bulletin board hitbox
+     * is too close to the edge of the map. it says press E to interact with
+     * the bulletin board when I walk all the way to the right where the Set
+     * Out Exploring section is"). `square-prompt-zones.spec.ts` holds every
+     * one: no two zones on the square overlap (the Kecleon brothers' shared
+     * frontage and the west road's own signpost excepted), and each zone
+     * stays within the radius of its own art.
+     *
+     * - `board`: the notice board's art is 50 px wide (`board.png`, x
+     *   839..889 on v5), so a 24 px zone round its walk-up point (864,298)
+     *   spans x 840..888: you stand at the board to read it.
+     * - `gate`: the Dungeon Gate's way out on v5 (its touch strip, x
+     *   920..944), offered within 16 px of the strip, from x 904: one walker
+     *   body (16 px) of road with no prompt at all between it and the board.
+     * - `party`, `guild`, `visitor`: the three keepers on the open
+     *   crossroads, whose radius zones overlapped their neighbours' (party
+     *   and the TM counter 96 px apart, Ampharos and the visitor 77).
+     */
+    squarePromptReachPx: {
+        board: 24,
+        gate: 16,
+        party: 40,
+        guild: 38,
+        visitor: 38,
+    },
+    /**
+     * The Dungeon Gate's way out on v5, drawn by `DistrictExitMarkers`
+     * (`square-gate-sign.ts`): its road patch runs this far west of the
+     * touch strip, world px (x 892..920), short of the roads' 40 so it ends
+     * clear of the bulletin board's zone (x 840..888). Two chevrons.
+     */
+    squareGateMarker: {
+        pathLengthPx: 28,
+    },
+    /**
      * Click (or tap) to walk on every outdoor map (owner 2026-11-20,
      * `click-walk.ts`): a click on the ground paths the walker there over
      * the map's collision; a click on a keeper, a townsfolk, a sign or a road
@@ -4628,6 +4680,12 @@ export const BALANCE = {
          * this, and the target is still used from anywhere in the radius.
          */
         interactStopPx: 26,
+        /**
+         * A target with a smaller reach of its own (`walkUpReach`, the
+         * square's bulletin board) is walked to this far inside it instead,
+         * world px, so the walk ends where its prompt is offered.
+         */
+        reachMarginPx: 4,
         /**
          * How far off a target's point (world px) a click still means it,
          * for a target with no sprite to hit (a point of interest, a sign
@@ -5830,6 +5888,8 @@ export const MARKET = {
      * the whole withdrawable balance, and the field takes typed digits.
      */
     withdrawPokeBigStep: 100,
+    /** Kecleon Imports' How many, buying or selling: PageUp/PageDown (and LT/RT in the pane) step by this. */
+    importQtyBigStep: 10,
 } as const;
 
 /**

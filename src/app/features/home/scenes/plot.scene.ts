@@ -12,8 +12,8 @@ import { tutorialCast } from '../../story/config/tutorial.config';
 import { TUTORIAL_LINES } from '../../story/config/tutorial-lines';
 import { rankBadgeView } from '../../../shared/config/rank.config';
 import { getItemDef } from '../../../shared/config/item-registry';
-import { HomeRoomsDialogComponent, type HomeRoomsData } from '../ui/dialog/home-rooms-dialog/home-rooms-dialog.component';
 import { Injector, effect, inject, signal, untracked } from '@angular/core';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import type { EffectRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-visit';
@@ -25,6 +25,9 @@ import { HOME_3D_WALK } from '../config/home-3d-walk.config';
 import {
     ROOM_ORIGIN,
     atRoomDoor,
+    houseHasBackRoom,
+    innerDoorOf,
+    onInnerDoor,
     roomCameraBounds,
     roomColliders,
     roomDescriptor,
@@ -32,6 +35,7 @@ import {
     roomWalkBounds,
     safeRoomCell,
 } from './room-map';
+import type { InnerDoor } from './room-map';
 import { roomFrame, roomPeers } from './room-frame';
 import type { RoomFrameInput, RoomPeerFilter, WorldActor } from './room-frame';
 import { cameraShade } from './camera-shade';
@@ -155,6 +159,7 @@ import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furn
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     EXTERIOR_ID,
+    MAIN_ROOM_ID,
     TENT_ROOM_ID,
     blockedCells,
     footprintBox,
@@ -315,6 +320,9 @@ const RESIDENT_WANDER_MS = 4200;
  * a number it cannot see.
  */
 const INTERIOR_DOOR_GUARD_MS = 400;
+
+/** A 3D tap's walk to the inner door (`roomWalkTap`): the one click walk that may go through it. */
+const INNER_DOOR_WALK_KEY = 'room-inner-door';
 const STAND_UP_GRACE_MS = 250;
 
 /** Each refusal's line — the union is exhaustive, so none can ship mute. */
@@ -786,7 +794,25 @@ export class PlotScene extends DistrictScene {
     private visitBusy = false;
     /** The pointing hand in a VISITED house (the editor's cursor is ours). */
     private visitCursor = { x: 1, y: 1 };
-    private readonly visitedRoomId = signal('main');
+    private readonly visitedRoomId = signal(MAIN_ROOM_ID);
+    /**
+     * The room the walker is standing in (owner playtest 2026-11-21): the
+     * one the front door or an inner door last put them in. The editor's
+     * room tabs may show another while Decorate is open; when it closes,
+     * the player is back in this one, where they stood (`standingCell`),
+     * not teleported to whichever room the editor was left on.
+     */
+    private standingRoomId: string = MAIN_ROOM_ID;
+    /** Where the walker stood in `standingRoomId` when the editor showed another room. */
+    private standingCell?: { x: number; y: number };
+    /**
+     * Where the next restage puts the walker, once (`refreshRoomPhysics`):
+     * the other side of an inner door, or the spot the editor took them from.
+     * Absent, a restage puts them on the room's front door.
+     */
+    private pendingRoomSpawn?: { cell: { x: number; y: number }; face?: 'up' | 'down' };
+    /** Says which room an inner door led to (`walkThroughInnerDoor`): the canvas changing says nothing to a screen reader. */
+    private readonly roomAnnouncer = inject(LiveAnnouncer);
 
     /** Room prompts share the interior label band; yard prompts use district depth. */
     protected override promptDepth = INTERIOR_DEPTH + 20;
@@ -812,7 +838,7 @@ export class PlotScene extends DistrictScene {
     protected override async resolveDescriptor(): Promise<DistrictDescriptor> {
         const stage = this.stagingTicket();
         if (this.roomScene) {
-            this.visitedRoomId.set('main');
+            this.visitedRoomId.set(MAIN_ROOM_ID);
             await this.editor.loadForView();
             try {
                 // Which structure we are inside decides the room's default
@@ -1837,6 +1863,19 @@ export class PlotScene extends DistrictScene {
         const piece = at.piece ? pieceWalkTarget(room, origin, at.piece) : null;
         if (piece) {
             this.walk3dTo(this.pieceUse(piece, room, origin, this.visits.readOnly() || !!this.lotView()));
+            return;
+        }
+        // The door to the other room (owner playtest 2026-11-21): a tap on it,
+        // or on its step, walks there and through it, as walking into it does.
+        const inner = this.innerDoor();
+        if (inner && onInnerDoor(inner, at.cell)) {
+            this.walk3dTo({
+                key: INNER_DOOR_WALK_KEY,
+                point: roomCellCentre(origin, inner.at),
+                arrive: end => {
+                    if (end !== 'stuck' && this.atInnerDoor()) void this.walkThroughInnerDoor();
+                },
+            });
             return;
         }
         if (atRoomDoor(room, at.cell)) {
@@ -3145,11 +3184,14 @@ export class PlotScene extends DistrictScene {
             this.nearestTarget = null;
             this.yardInteraction = undefined;
             const verb = this.interiorInteraction();
-            const label = this.atDoor() ? this.storyText(this.interiorRooms().length > 1 && !this.lotView()
-                ? 'story.home.room.travel' : 'story.home.plot.leave')
+            // The front door says Leave and leads outside, always; an inner
+            // door names the room it leads to (owner playtest 2026-11-21).
+            const inner = this.atInnerDoor();
+            const label = inner ? this.storyText(`story.home.room.go.${inner.to}`)
+                : this.atDoor() ? this.storyText('story.home.plot.leave')
                 : this.nearbyResident()?.name ?? (verb ? this.interactionLabel(verb) : '');
             // The piece the key reaches is what a 3D room outlines; the doorway and a resident are not pieces.
-            if (verb && !this.atDoor() && !this.nearbyResident()) this.promptTarget = { kind: 'piece', instanceId: verb.target.item.instanceId };
+            if (verb && !inner && !this.atDoor() && !this.nearbyResident()) this.promptTarget = { kind: 'piece', instanceId: verb.target.item.instanceId };
             this.interactPrompt.setText(this.interactionPrompt(label))
                 .setVisible(!!label && !this.isUiCaptured());
             return;
@@ -3302,12 +3344,21 @@ export class PlotScene extends DistrictScene {
         residentUnderCursor: boolean;
         yardOrigin: { x: number; y: number };
         yardPieces: number;
+        /**
+         * The door to the other room (`innerDoorOf`): the step to stand on,
+         * the way to walk into it, the back-wall cell it is drawn on (the
+         * main room's) and the room it leads to. Null without one.
+         */
+        innerDoor: { at: { x: number; y: number }; intent: 'up' | 'down'; wall: { x: number; y: number } | null; to: string } | null;
+        /** The cell the walker stands on in a room, or null outside. */
+        walkerCell: { x: number; y: number } | null;
     } {
         const interaction = this.interiorOpen
             ? this.interiorInteraction()
             : this.yardInteraction;
         const room = this.interiorOpen ? this.viewRoom() : this.yardRoom();
         const cursor = this.cursorCell();
+        const inner = this.interiorOpen ? this.innerDoor() : null;
         return {
             where: interaction ? (this.interiorOpen ? 'interior' : 'yard') : 'none',
             inside: this.interiorOpen,
@@ -3322,6 +3373,10 @@ export class PlotScene extends DistrictScene {
             residentUnderCursor: this.houseOpen && !!this.nearbyResident(),
             yardOrigin: { ...this.yardOrigin },
             yardPieces: this.yardSet?.count() ?? 0,
+            innerDoor: inner ? { at: { ...inner.at }, intent: inner.intent, wall: inner.wall ? { ...inner.wall } : null, to: inner.to } : null,
+            walkerCell: this.interiorOpen && this.player?.sprite
+                ? worldToCell(this.houseOrigin, this.player.sprite.x, this.player.sprite.y)
+                : null,
         };
     }
 
@@ -3569,9 +3624,13 @@ export class PlotScene extends DistrictScene {
         if (this.interiorOpen) {
             // The keypress that opened the door must not instantly close it
             if (Date.now() - this.interiorEnteredAt <= INTERIOR_DOOR_GUARD_MS) return;
+            const inner = this.atInnerDoor();
             interactInRoom({
-                atDoor: this.atDoor(),
-                leave: () => { void this.openRoomDoor(); },
+                atDoor: !!inner || this.atDoor(),
+                leave: () => {
+                    if (inner) void this.walkThroughInnerDoor();
+                    else void this.leaveInterior();
+                },
                 talk: () => this.houseOpen && this.talkToResidentUnderCursor(),
                 useFurniture: () => { if (this.houseOpen) this.dispatch(this.interiorInteraction(), this.houseOrigin); },
             });
@@ -4807,6 +4866,11 @@ export class PlotScene extends DistrictScene {
         try {
             const saved = this.viewRoom();
             const room = saved ?? tentRoom();
+            // In through the front door: standing in the room it opens on.
+            // The yard's Decorate opens the editor on the yard, but the
+            // player is still in the house's own first room.
+            this.standingRoomId = saved && !isOutdoorRoom(saved) ? saved.id : MAIN_ROOM_ID;
+            this.standingCell = undefined;
             await this.loadShadowArt();
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             await this.loadAnimatedProps(room);
@@ -4825,6 +4889,9 @@ export class PlotScene extends DistrictScene {
                 room: () => this.walkRoom(),
                 facts: () => ({
                     style: this.homeStyle().id,
+                    // The main room's door to the back room is drawn once the
+                    // house has one (`backRoomDoor`); a slot's lot has none.
+                    backRoom: !this.lotView() && houseHasBackRoom(this.interiorRooms()),
                     yard: this.home3dYardFacts(),
                     residents: [...this.residentSprites.values()].map(resident => ({
                         species: resident.name,
@@ -4918,31 +4985,100 @@ export class PlotScene extends DistrictScene {
         return this.visits.snapshot()?.rooms ?? this.editor.rooms();
     }
 
-    private async openRoomDoor(): Promise<void> {
-        // Straight out, the 3D room stays up until the curtain covers it
-        // (`leaveInterior`); only the rooms dialog takes it down first.
-        const rooms = this.interiorRooms();
-        if (this.lotView() || rooms.length <= 1) return this.leaveInterior();
-        await this.home3dWalk.leaveRoom();
-        this.dialogBusy = true;
+    /**
+     * The door to the other room on screen, or null (owner playtest
+     * 2026-11-21): the main room's in its back wall once the house has a
+     * back room, and the back room's way back. Never a slot's lot, which is
+     * one yard-shaped room, nor the tent.
+     */
+    private innerDoor(): InnerDoor | null {
+        if (this.lotView()) return null;
+        const room = this.viewRoom();
+        return room ? innerDoorOf(room, this.interiorRooms()) : null;
+    }
+
+    /** The inner door the walker is standing at, or null. */
+    private atInnerDoor(): InnerDoor | null {
+        const door = this.innerDoor();
+        if (!door) return null;
+        const cell = this.cursorCell();
+        return cell.x === door.at.x && cell.y === door.at.y ? door : null;
+    }
+
+    /**
+     * Walking INTO the inner door goes through it, as a road out of a map
+     * does (`DistrictScene.maybeDepart`): standing on its step never does,
+     * only walking the way it opens. The intent is the held direction, not
+     * the body's velocity, which the wall stops. A click walk goes through
+     * only when it was sent to the door, and never in the door's own grace
+     * after arriving, so the step you come in on does not send you back.
+     */
+    private maybeWalkIntoInnerDoor(): void {
+        if (this.departing || this.dialogBusy || this.visitBusy || this.editor.open() || this.sitting) return;
+        if (!this.player?.isMoving || this.isUiCaptured()) return;
+        if (Date.now() - this.interiorEnteredAt <= INTERIOR_DOOR_GUARD_MS) return;
+        const door = this.atInnerDoor();
+        if (!door || !this.player.direction.includes(door.intent)) return;
+        if (this.clickWalk.active && this.clickWalk.targetKey !== INNER_DOOR_WALK_KEY) return;
+        void this.walkThroughInnerDoor().catch(this.crashReports.reportRejection('PlotScene.walkThroughInnerDoor'));
+    }
+
+    /**
+     * Through the door to the other room (owner playtest 2026-11-21): the
+     * curtain the front door uses comes down, the room changes behind it,
+     * and the walker stands on the far side of the same door, facing on in.
+     * No dialog, no choice: a door goes where it is. Both rooms keep their
+     * own layouts; the 3D view is taken down and put up again on the new
+     * room, keeping the renderer the visit is in (`leaveRoom()` without
+     * `endVisit`), as a door between rooms always has.
+     */
+    private async walkThroughInnerDoor(): Promise<void> {
+        const door = this.innerDoor();
+        if (!door || !this.roomScene || this.departing || !this.player?.sprite) return;
+        const index = this.editor.rooms().findIndex(room => room.id === door.to);
+        if (!this.visits.readOnly() && index < 0) return;
+        this.departing = true;
+        this.player.inputLocked = true;
+        this.clickWalk.cancel();
+        const curtain = this.sceneLoading;
         try {
-            const ref = this.dialogService.open<HomeRoomsDialogComponent, HomeRoomsData, string>(
-                HomeRoomsDialogComponent,
-                { data: { rooms, currentId: this.viewRoom()?.id ?? 'main' } },
-            );
-            const destination = await firstValueFrom(ref.closed);
-            if (!this.scene.isActive()) return;
-            if (destination === 'outside') {
-                await this.leaveInterior();
-            } else if (destination && this.interiorRooms().some(room => room.id === destination)) {
-                // Visitors only change a local view selection; no save write.
-                if (this.visits.readOnly()) this.visitedRoomId.set(destination);
-                else this.editor.selectRoom(this.editor.rooms().findIndex(room => room.id === destination));
-                this.interiorEnteredAt = Date.now();
+            if (curtain) {
+                curtain.begin(this.scene.key, { cover: true });
+                await curtain.whenCoverPainted();
+            } else {
+                await this.fadeOut(BALANCE.homeRoomFadeMs);
             }
+            if (!this.scene.isActive()) return;
+            await this.home3dWalk.leaveRoom();
+            if (!this.scene.isActive()) return;
+            // Visitors only change a local view selection; no save write.
+            if (this.visits.readOnly()) this.visitedRoomId.set(door.to);
+            else this.editor.selectRoom(index);
+            // The editor refuses a switch while a save is in flight: then the
+            // door stays shut, and the curtain lifts on the room still here.
+            if (this.viewRoom()?.id !== door.to) return;
+            this.pendingRoomSpawn = { cell: door.arrive, face: door.face };
+            this.standingRoomId = door.to;
+            this.standingCell = undefined;
+            // Restage now, under the curtain, rather than on the watcher's
+            // next pass: the reveal must open on the room arrived in.
+            const next = this.viewRoom();
+            if (next && !this.sameShape(next)) {
+                this.stageRoom(next);
+                void this.respawnResidents(next);
+                this.applyRoomEffects();
+            }
+            this.interiorEnteredAt = Date.now();
+            void this.roomAnnouncer.announce(this.storyText(`story.home.room.${door.to}`), 'polite');
         } finally {
-            this.dialogBusy = false;
-            if (this.scene.isActive() && !this.departing) this.home3dWalk.enterRoom();
+            if (this.scene.isActive()) {
+                this.pendingRoomSpawn = undefined;
+                this.departing = false;
+                this.player.inputLocked = false;
+                this.enterWalk();
+                if (curtain) void curtain.arrive(this.scene.key);
+                else this.cameras.main.fadeIn(BALANCE.homeRoomFadeMs, 0, 0, 0);
+            }
         }
     }
 
@@ -4987,13 +5123,29 @@ export class PlotScene extends DistrictScene {
         if (!this.roomScene || !this.player?.sprite || !this.houseSet) return;
         if (this.sitting && this.editor.open()) this.standUp();
         if (this.sitting) return;
-        // The yard remains an editor view, never a room to walk around in.
-        // On the way out (`leaveInterior`) it stays drawn: switching would
-        // paint the house's inside under the closing fade.
-        if (!this.editor.open() && this.viewRoom()?.id === EXTERIOR_ID && !this.departing) {
-            this.editor.selectRoom(0);
-            return;
+        // The yard remains an editor view, never a room to walk around in,
+        // and another room the editor showed is not where the player stands
+        // (owner playtest 2026-11-21: rooms are walked to through their
+        // doors): with the editor shut, the room on screen is the one they
+        // stand in, at the spot they stood on. On the way out
+        // (`leaveInterior`) it stays drawn: switching would paint the
+        // house's inside under the closing fade.
+        if (!this.editor.open() && !this.departing) {
+            const shown = this.viewRoom()?.id;
+            if (this.lotView()) {
+                // A slot's lot is yard-shaped, and kept as it always was.
+                if (shown === EXTERIOR_ID) {
+                    this.editor.selectRoom(0);
+                    return;
+                }
+            } else if (!this.visits.readOnly() && shown && shown !== this.standingRoomId) {
+                const index = this.editor.rooms().findIndex(room => room.id === this.standingRoomId);
+                if (this.standingCell) this.pendingRoomSpawn = { cell: this.standingCell };
+                this.editor.selectRoom(index >= 0 ? index : 0);
+                return;
+            }
         }
+        this.maybeWalkIntoInnerDoor();
         const row = worldToCell(this.houseOrigin, this.player.sprite.x, this.player.sprite.y).y;
         this.player.sprite.setDepth(residentDepth(row));
         this.player.shadow?.setDepth(residentDepth(row) - 0.001);
@@ -5015,13 +5167,19 @@ export class PlotScene extends DistrictScene {
         const walk = roomWalkBounds(room);
         this.physics.world.setBounds(walk.x, walk.y, walk.width, walk.height);
         followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, roomCameraBounds(room));
-        const before = respawn ? roomDoor(room)
+        // A restage stands the walker on the front door, unless they came
+        // through an inner door or back from the editor's other room
+        // (`pendingRoomSpawn`, spent here).
+        const spawn = respawn ? this.pendingRoomSpawn : undefined;
+        if (respawn) this.pendingRoomSpawn = undefined;
+        const before = respawn ? (spawn?.cell ?? roomDoor(room))
             : worldToCell(this.houseOrigin, this.player.sprite.x, this.player.sprite.y);
         const cell = safeRoomCell(room, before);
         if (respawn || cell.x !== before.x || cell.y !== before.y) {
             const point = cellToWorld(this.houseOrigin, cell.x, cell.y);
             this.placeLeader(point.x + CELL_PX / 2, point.y + CELL_PX / 2);
         }
+        if (spawn?.face) this.player.face(spawn.face);
     }
 
     private teardownInterior(): void {
@@ -5090,7 +5248,13 @@ export class PlotScene extends DistrictScene {
                     // half of the playtest's dead clicks (2026-09-15).
                 // Restage instead, so the geometry is the room's own.
                 if (!this.houseSet || !this.sameShape(next)) {
+                    // The editor is leaving the room the player stands in:
+                    // remember where, for when it closes (`updateRoomWalker`).
+                    if (this.stagedRoom?.id === this.standingRoomId && next.id !== this.standingRoomId && this.player?.sprite) {
+                        this.standingCell = worldToCell(this.houseOrigin, this.player.sprite.x, this.player.sprite.y);
+                    }
                     this.stageRoom(next);
+                    if (next.id === this.standingRoomId) this.standingCell = undefined;
                     // The residents were stood on the OLD room's cells,
                     // and a restage moved the origin out from under them.
                     // They are part of the picture, so they move with it.
@@ -5191,6 +5355,7 @@ export class PlotScene extends DistrictScene {
             flowerSway: this.flowerSway,
             yardGround: () => this.yardGroundArt(this.viewRoom() ?? room),
             houseVisuals: this.houseVisuals,
+            backDoor: this.lotView() ? null : innerDoorOf(room, this.interiorRooms())?.wall ?? null,
         });
 
         // The cells you are placing ON, drawn only while the editor is open.
@@ -5983,6 +6148,7 @@ export class PlotScene extends DistrictScene {
     /** Free floor cells, walked deterministically so a resident keeps its spot. */
     private residentCells(room: RoomLayout, count: number): { x: number; y: number }[] {
         const door = roomDoor(room);
+        const inner = innerDoorOf(room, this.interiorRooms());
         // Every cell a standing piece's footprint overlaps (doc 73 §5, H1),
         // the same cells the walker's colliders are built from.
         const blocked = blockedCells(room.placed);
@@ -5991,6 +6157,7 @@ export class PlotScene extends DistrictScene {
             for (let x = 0; x < room.w && cells.length < count; x++) {
                 if (blocked.has(`${x},${y}`)) continue;
                 if (x === door.x && y === door.y) continue;
+                if (inner && x === inner.at.x && y === inner.at.y) continue;
                 cells.push({ x, y });
             }
         }
