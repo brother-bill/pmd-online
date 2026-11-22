@@ -1,5 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { BALANCE } from '../../config/balance.config';
-import { orderZoneWaterRegions, parseZoneAmbienceSpec } from './zone-ambience-contract';
+import { orderZoneWaterRegions, parseZoneAmbienceSpec, ZONE_MOODS, zoneAmbienceQuality } from './zone-ambience-contract';
 import type { ZoneWaterRegion } from './zone-ambience-contract';
 
 const rectangle = (x = 0, y = 0, width = 100, height = 100) => [
@@ -148,5 +149,154 @@ describe('zone ambience contract', () => {
         expect(parseZoneAmbienceSpec(spec(), 'test-zone', { width: 200, height: 100 })).toBeNull();
         expect(parseZoneAmbienceSpec({ ...spec(), painting: { width: 4097, height: 100 } }, 'test-zone')).toBeNull();
         expect(parseZoneAmbienceSpec({ ...spec([]), painting: { width: 4096, height: 4096 } }, 'test-zone')).toBeNull();
+    });
+});
+
+const pool = () => ({ id: 'magma', kind: 'pool', outline: rectangle(10, 10, 40, 40) });
+const lavaFlow = () => ({ ...pool(), id: 'lava-river', kind: 'flowing', direction: { x: 1, y: 0 }, speed: 6 });
+const lavaFall = () => ({ ...pool(), id: 'lava-fall', kind: 'falling', height: 30, footBand: rectangle(10, 45, 40, 5) });
+const light = () => ({ id: 'torch', x: 20, y: 30, radius: 24, color: '#ffaa33', strength: 0.8, flicker: 'flame' });
+const lamp = () => ({ id: 'post', sheet: 'Garden_Lantern_Post.None', x: 50, y: 80,
+    lightOffset: { x: 0, y: -20 }, radius: 32, color: '#FFE0A0' });
+const full = (extra: Record<string, unknown>): Record<string, unknown> => ({ ...spec([]), ...extra });
+
+describe('zone ambience contract: lava, lights, lamps and mood', () => {
+    it('accepts every new field together and returns it equal and freshly copied', () => {
+        const input = full({ water: [still()], lava: [{ ...pool(), glow: 0.6, pulse: 2.5, holes: [rectangle(20, 20, 5, 5)] }, lavaFlow(), lavaFall()],
+            lights: [light(), { ...light(), id: 'crystal', flicker: 'pulse' }, { ...light(), id: 'window', flicker: 'steady', strength: 1 }],
+            lamps: [lamp()], mood: 'volcanic' });
+        const result = parse(input)!;
+        expect(result).toStrictEqual(input);
+        expect(result.lava).not.toBe(input['lava']);
+        expect(result.lamps![0].lightOffset).not.toBe(lamp().lightOffset);
+    });
+
+    it('leaves each new field absent when it is absent, and empty when authored empty', () => {
+        const result = parse(spec())!;
+        for (const field of ['lava', 'lights', 'lamps', 'mood']) expect(result).not.toHaveProperty(field);
+        expect(parse(full({ lava: [], lights: [], lamps: [] }))).toStrictEqual(full({ lava: [], lights: [], lamps: [] }));
+    });
+
+    it.each([
+        ['an unknown root field beside the new ones', { lava: [], torches: [] }],
+        ['lava that is not an array', { lava: {} }],
+        ['lights that are not an array', { lights: null }],
+        ['lamps that are not an array', { lamps: 'post' }],
+        ['an unknown mood', { mood: 'gloomy' }],
+        ['a mood that is not a string', { mood: 1 }],
+        ['a null mood', { mood: null }],
+    ])('rejects %s', (_name, extra) => expect(parse(full(extra))).toBeNull());
+
+    it.each(ZONE_MOODS)('accepts the %s mood', mood => expect(parse(full({ mood }))?.mood).toBe(mood));
+
+    it.each([
+        { ...pool(), kind: 'still' }, { ...pool(), kind: 'unknown' }, { ...pool(), id: 'Bad Id' },
+        { ...pool(), shoreFoam: true }, { ...pool(), opacity: 0.5 }, { ...pool(), extra: 1 },
+        { ...pool(), glow: -0.01 }, { ...pool(), glow: 1.01 }, { ...pool(), glow: NaN }, { ...pool(), glow: '0.5' },
+        { ...pool(), pulse: 0 }, { ...pool(), pulse: -1 }, { ...pool(), pulse: Infinity }, { ...pool(), pulse: '2' },
+        { ...pool(), outline: rectangle(0, 0, 101) }, { ...pool(), holes: [rectangle(0, 0, 200, 200)] },
+        { ...pool(), holes: null },
+        { ...lavaFlow(), direction: { x: 0, y: 0 } }, { ...lavaFlow(), speed: 0 }, { ...lavaFlow(), pulse: 1 },
+        { ...lavaFall(), height: 0 }, { ...lavaFall(), footBand: undefined }, { ...lavaFall(), spray: true },
+        { ...lavaFall(), footBand: rectangle(60, 60, 10, 10) },
+    ])('rejects a bad lava region atomically %#', region =>
+        expect(parse(full({ water: [still()], lava: [{ ...pool(), id: 'good' }, region] }))).toBeNull());
+
+    it('accepts glow at both ends of its range', () => {
+        for (const glow of [0, 1]) expect(parse(full({ lava: [{ ...pool(), glow }] }))?.lava?.[0]).toMatchObject({ glow });
+    });
+
+    it('shares one id space between water and lava, and another between lights and lamps', () => {
+        expect(parse(full({ water: [still()], lava: [{ ...pool(), id: 'pond' }] }))).toBeNull();
+        expect(parse(full({ lights: [light()], lamps: [{ ...lamp(), id: 'torch' }] }))).toBeNull();
+        expect(parse(full({ lights: [light(), light()] }))).toBeNull();
+        expect(parse(full({ lamps: [lamp(), lamp()] }))).toBeNull();
+        // A region and a light may share a name: they are different things.
+        expect(parse(full({ lava: [{ ...pool(), id: 'torch' }], lights: [light()] }))).not.toBeNull();
+    });
+
+    it('counts lava toward the region and the total vertex limits with water', () => {
+        const limits = BALANCE.zoneAmbience.limits;
+        const water = Array.from({ length: limits.maxRegions - 1 }, (_, i) => ({ ...still(), id: `pond-${i}` }));
+        expect(parse(full({ water, lava: [pool()] }))).not.toBeNull();
+        expect(parse(full({ water, lava: [pool(), { ...pool(), id: 'magma-two' }] }))).toBeNull();
+        expect(parse(full({ lava: Array.from({ length: limits.maxRegions + 1 }, (_, i) => ({ ...pool(), id: `magma-${i}` })) }))).toBeNull();
+        const circle = Array.from({ length: limits.maxVerticesPerPolygon }, (_, i) => ({
+            x: 50 + 40 * Math.cos(i * 2 * Math.PI / limits.maxVerticesPerPolygon),
+            y: 50 + 40 * Math.sin(i * 2 * Math.PI / limits.maxVerticesPerPolygon),
+        }));
+        const rings = limits.maxTotalVertices / circle.length;
+        const waterRings = Array.from({ length: rings - 1 }, (_, i) => ({ ...still(), id: `pond-${i}`, outline: circle }));
+        expect(parse(full({ water: waterRings, lava: [{ ...pool(), outline: circle }] }))).not.toBeNull();
+        expect(parse(full({ water: waterRings, lava: [{ ...pool(), outline: circle }, { ...pool(), id: 'overflow' }] }))).toBeNull();
+    });
+
+    it.each([
+        { ...light(), x: -1 }, { ...light(), y: 101 }, { ...light(), x: NaN }, { ...light(), x: '20' },
+        { ...light(), radius: 0 }, { ...light(), radius: Infinity },
+        { ...light(), radius: BALANCE.zoneAmbience.limits.maxPaintingDimension + 1 },
+        { ...light(), color: 'orange' }, { ...light(), color: '#fa3' }, { ...light(), color: '#ffaa33ff' }, { ...light(), color: 0xffaa33 },
+        { ...light(), strength: 0 }, { ...light(), strength: 1.01 }, { ...light(), strength: NaN },
+        { ...light(), flicker: 'strobe' }, { ...light(), flicker: undefined },
+        { ...light(), id: '' }, { ...light(), id: '../torch' }, { ...light(), z: 1 }, { ...light(), sheet: 'Lantern_Stone.None' },
+        (({ strength: _strength, ...rest }) => rest)(light()),
+    ])('rejects a bad light atomically %#', bad => expect(parse(full({ lights: [{ ...light(), id: 'good' }, bad] }))).toBeNull());
+
+    it('accepts lights on the painting edge, and every flicker', () => {
+        expect(parse(full({ lights: [{ ...light(), x: 0, y: 0 }, { ...light(), id: 'corner', x: 100, y: 100 }] }))).not.toBeNull();
+        for (const flicker of ['flame', 'steady', 'pulse']) expect(parse(full({ lights: [{ ...light(), flicker }] }))).not.toBeNull();
+    });
+
+    it.each([
+        { ...lamp(), sheet: '' }, { ...lamp(), sheet: 'objects/Garden_Lantern_Post.None' }, { ...lamp(), sheet: '../x.None' },
+        { ...lamp(), sheet: 'Garden Lantern.None' }, { ...lamp(), sheet: 'Garden_Lantern_Post.' }, { ...lamp(), sheet: 'Garden_Lantern_Post.None.png' },
+        { ...lamp(), sheet: 7 }, { ...lamp(), x: 101 }, { ...lamp(), y: -1 },
+        { ...lamp(), lightOffset: { x: 0, y: -81 } }, { ...lamp(), lightOffset: { x: 0 } }, { ...lamp(), lightOffset: { x: 0, y: -2, z: 1 } },
+        { ...lamp(), radius: -4 }, { ...lamp(), color: '#ffe0a' }, { ...lamp(), strength: 1 }, { ...lamp(), flicker: 'flame' },
+        (({ lightOffset: _offset, ...rest }) => rest)(lamp()),
+    ])('rejects a bad lamp atomically %#', bad => expect(parse(full({ lamps: [{ ...lamp(), id: 'good' }, bad] }))).toBeNull());
+
+    it('accepts an objects-manifest key with or without its suffix', () => {
+        for (const sheet of ['Lantern_Stone.None', 'House_Hero_Torchic_V1.Night', 'Turn2_stump_table']) {
+            expect(parse(full({ lamps: [{ ...lamp(), sheet }] }))?.lamps?.[0].sheet).toBe(sheet);
+        }
+    });
+
+    it('bounds the number of lights and lamps', () => {
+        const limits = BALANCE.zoneAmbience.limits;
+        const lights = (n: number) => Array.from({ length: n }, (_, i) => ({ ...light(), id: `torch-${i}` }));
+        const lamps = (n: number) => Array.from({ length: n }, (_, i) => ({ ...lamp(), id: `post-${i}` }));
+        expect(parse(full({ lights: lights(limits.maxLights), lamps: lamps(limits.maxLamps) }))).not.toBeNull();
+        expect(parse(full({ lights: lights(limits.maxLights + 1) }))).toBeNull();
+        expect(parse(full({ lamps: lamps(limits.maxLamps + 1) }))).toBeNull();
+    });
+
+    it('reads quality as full when the caller supplies none', () => {
+        expect(zoneAmbienceQuality({})).toBe('full');
+        expect(zoneAmbienceQuality({ quality: () => 'light' })).toBe('light');
+        expect(zoneAmbienceQuality({ quality: () => 'full' })).toBe('full');
+    });
+});
+
+function canonical(value: unknown): string {
+    return JSON.stringify(value, (_key, item: unknown) => item && typeof item === 'object' && !Array.isArray(item)
+        ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
+}
+
+describe('shipped zone ambience sidecars', () => {
+    const files = readdirSync('public/zone-ambience').filter(name => name.endsWith('.json')).sort();
+
+    it('ships the four friend areas and eight boss arenas this contract was widened over', () => {
+        expect(files).toHaveLength(12);
+    });
+
+    it.each(files)('%s still parses to exactly what it says', name => {
+        const text = readFileSync(`public/zone-ambience/${name}`, 'utf8');
+        const input = JSON.parse(text) as { slug: string; painting: { width: number; height: number } };
+        const parsed = parseZoneAmbienceSpec(input, input.slug, input.painting);
+        expect(parsed).toStrictEqual(input);
+        expect(`${name}`).toBe(`${input.slug}.json`);
+        // Serialized key-sorted, the parse and the file are the same bytes: nothing added, dropped or retyped.
+        expect(canonical(parsed)).toBe(canonical(JSON.parse(text)));
     });
 });

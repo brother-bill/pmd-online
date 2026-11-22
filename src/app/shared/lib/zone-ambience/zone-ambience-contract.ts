@@ -19,14 +19,81 @@ export type ZoneWaterRegion = WaterRegionBase & (
     | { readonly kind: 'flowing'; readonly direction: ZoneAmbiencePoint; readonly speed: number }
     | { readonly kind: 'falling'; readonly height: number; readonly footBand: ZoneAmbiencePolygon; readonly spray?: boolean }
 );
+interface LavaRegionBase {
+    readonly id: string;
+    readonly outline: ZoneAmbiencePolygon;
+    readonly holes?: readonly ZoneAmbiencePolygon[];
+    /** How brightly the lava lights itself and its surroundings at night, [0, 1]; absent is the renderer's default. */
+    readonly glow?: number;
+}
+/** Molten rock, validated exactly like water (doc 61): same rings, holes, limits and foot-band rules. */
+export type ZoneLavaRegion = LavaRegionBase & (
+    | { readonly kind: 'pool'; /** Seconds per glow pulse, > 0; absent is the renderer's default. */ readonly pulse?: number }
+    | { readonly kind: 'flowing'; readonly direction: ZoneAmbiencePoint; readonly speed: number }
+    | { readonly kind: 'falling'; readonly height: number; readonly footBand: ZoneAmbiencePolygon }
+);
+/** `#rrggbb`, lowercase or uppercase; kept as authored so a sidecar round-trips unchanged. */
+export type ZoneAmbienceColor = string;
+export type ZoneLightFlicker = 'flame' | 'steady' | 'pulse';
+export const ZONE_LIGHT_FLICKERS: readonly ZoneLightFlicker[] = ['flame', 'steady', 'pulse'];
+/** A light painted into the art (a torch, a crystal, a lit window), in painting px. */
+export interface ZoneAmbienceLight {
+    readonly id: string;
+    readonly x: number;
+    readonly y: number;
+    readonly radius: number;
+    readonly color: ZoneAmbienceColor;
+    /** (0, 1]. */
+    readonly strength: number;
+    readonly flicker: ZoneLightFlicker;
+}
+/** A lamp PROP the night stands on the painting: its objects-manifest sheet, its foot, and the light it gives. */
+export interface ZoneAmbienceLamp {
+    readonly id: string;
+    /** An objects-manifest key, `Garden_Lantern_Post.None`. Format-checked only; the renderer resolves it. */
+    readonly sheet: string;
+    /** Where the lamp touches the ground, painting px. */
+    readonly x: number;
+    readonly y: number;
+    /** From the foot to the light's center, painting px (up is negative y). */
+    readonly lightOffset: ZoneAmbiencePoint;
+    readonly radius: number;
+    readonly color: ZoneAmbienceColor;
+}
+/**
+ * The zone's night grade family. The grades themselves belong to the night
+ * renderer; a sidecar without one gets `zoneMoodFor` (zone-mood.ts).
+ */
+export type ZoneMood =
+    | 'temperate' | 'forest' | 'volcanic' | 'arid' | 'coastal'
+    | 'underwater' | 'alpine' | 'underground' | 'eerie';
+export const ZONE_MOODS: readonly ZoneMood[] = [
+    'temperate', 'forest', 'volcanic', 'arid', 'coastal', 'underwater', 'alpine', 'underground', 'eerie',
+];
 export interface ZoneAmbienceSpec {
+    /** Still 1: every field after `biome` is optional, so every older sidecar parses unchanged (doc 61). */
     readonly version: 1;
     readonly slug: string;
     readonly painting: ZonePaintingDimensions;
     readonly water: readonly ZoneWaterRegion[];
     /** Absent: infer from zone tags. False: disable biome ambience. */
     readonly biome?: ZoneAmbienceBiome | false;
+    /** Counts toward the region and vertex limits with `water`, and shares its id space. */
+    readonly lava?: readonly ZoneLavaRegion[];
+    /** Shares one id space with `lamps`. */
+    readonly lights?: readonly ZoneAmbienceLight[];
+    readonly lamps?: readonly ZoneAmbienceLamp[];
+    /** Absent: `zoneMoodFor` infers one. */
+    readonly mood?: ZoneMood;
 }
+
+/**
+ * The video setting's two steps as the ambience reads them: the same strings
+ * as `GraphicsQuality`, declared here because importing that module's type
+ * closes an import cycle (graphics settings → model registry → terrain
+ * registry → district descriptor → district ambience → this contract).
+ */
+export type ZoneAmbienceQuality = 'full' | 'light';
 
 /** Runtime dependencies are deliberately separate from JSON; no injected services. */
 export interface ZoneAmbienceDependencies {
@@ -34,6 +101,18 @@ export interface ZoneAmbienceDependencies {
     readonly reducedMotion: () => boolean;
     readonly lightingFrame: () => LightingFrame;
     readonly registerLighting?: (target: LightingTarget) => LightingRegistration;
+    /**
+     * The video setting's two steps: `light` on Low and the software row,
+     * `full` otherwise (`ambienceQualityOfPreset`). Absent means `full`, so a
+     * caller with no video setting (the boss arena) is unchanged. Read it
+     * through `zoneAmbienceQuality`, live, never once at mount.
+     */
+    readonly quality?: () => ZoneAmbienceQuality;
+}
+
+/** The dependencies' quality, `full` when the caller supplies none. */
+export function zoneAmbienceQuality(dependencies: Pick<ZoneAmbienceDependencies, 'quality'>): ZoneAmbienceQuality {
+    return dependencies.quality?.() ?? 'full';
 }
 export interface ZoneAmbienceDiagnostics {
     readonly state: 'loading' | 'ready' | 'suspended' | 'destroyed' | 'failed';
@@ -119,17 +198,24 @@ function edgeInside(a: ZoneAmbiencePoint, b: ZoneAmbiencePoint, ring: ZoneAmbien
     });
 }
 
-/** Strict v1 parser. Unknown fields or ANY bad region reject the entire sidecar.
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const COLOR = /^#[0-9a-fA-F]{6}$/;
+/** An objects-manifest key: `Name_Parts` and an optional `.Suffix`, never a path. */
+const SHEET_KEY = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*(?:\.[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*)?$/;
+const ROOT_FIELDS = ['version', 'slug', 'painting', 'water', 'biome', 'lava', 'lights', 'lamps', 'mood'];
+
+/** Strict v1 parser. Unknown fields or ANY bad region, light or lamp reject the entire sidecar.
  * Pass actual image dimensions before mounting; mismatch preserves the original art.
  * Returns newly allocated data so later mutation of fetch/editor input cannot affect it.
+ * Optional fields absent from the input stay absent, so a shipped sidecar round-trips equal.
  */
 export function parseZoneAmbienceSpec(
     input: unknown, expectedSlug: string, image?: ZonePaintingDimensions,
 ): ZoneAmbienceSpec | null {
     const limits = BALANCE.zoneAmbience.limits;
-    if (!record(input) || !keys(input, ['version', 'slug', 'painting', 'water', 'biome']) ||
+    if (!record(input) || !keys(input, ROOT_FIELDS) ||
         input['version'] !== 1 || input['slug'] !== expectedSlug ||
-        !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(expectedSlug) || !record(input['painting'])) return null;
+        !SLUG.test(expectedSlug) || !record(input['painting'])) return null;
     const dimensions = input['painting'];
     if (!keys(dimensions, ['width', 'height']) || !positive(dimensions['width']) || !positive(dimensions['height']) ||
         !Number.isInteger(dimensions['width']) || !Number.isInteger(dimensions['height']) ||
@@ -137,10 +223,17 @@ export function parseZoneAmbienceSpec(
         dimensions['width'] * dimensions['height'] > limits.maxPaintingPixels) return null;
     const painting = { width: dimensions['width'], height: dimensions['height'] };
     if (image && (image.width !== painting.width || image.height !== painting.height)) return null;
-    if (!Array.isArray(input['water']) || input['water'].length > limits.maxRegions) return null;
+    if (!Array.isArray(input['water'])) return null;
+    if ('lava' in input && !Array.isArray(input['lava'])) return null;
+    const lavaInput = (input['lava'] ?? []) as unknown[];
+    if (input['water'].length + lavaInput.length > limits.maxRegions) return null;
     const biomes: readonly string[] = ['forest', 'ice', 'desert', 'swamp', 'volcano', 'cave', 'plains', 'beach', 'sky', 'relic'];
     if ('biome' in input && input['biome'] !== false && (typeof input['biome'] !== 'string' || !biomes.includes(input['biome']))) return null;
+    if ('mood' in input && (typeof input['mood'] !== 'string' || !(ZONE_MOODS as readonly string[]).includes(input['mood']))) return null;
     let totalVertices = 0;
+    function inPainting(p: ZoneAmbiencePoint): boolean {
+        return p.x >= 0 && p.y >= 0 && p.x <= painting.width && p.y <= painting.height;
+    }
     function polygon(value: unknown): ZoneAmbiencePoint[] | null {
         if (!Array.isArray(value) || value.length < 3 || value.length > limits.maxVerticesPerPolygon) return null;
         totalVertices += value.length;
@@ -148,7 +241,7 @@ export function parseZoneAmbienceSpec(
         const points: ZoneAmbiencePoint[] = [];
         for (const item of value) {
             const p = point(item);
-            if (!p || p.x < 0 || p.y < 0 || p.x > painting.width || p.y > painting.height) return null;
+            if (!p || !inPainting(p)) return null;
             points.push(p);
         }
         let area = 0;
@@ -166,15 +259,26 @@ export function parseZoneAmbienceSpec(
         }
         return area !== 0 && Number.isFinite(area) ? points : null;
     }
-    const water: ZoneWaterRegion[] = [];
-    const ids = new Set<string>();
-    for (const value of input['water']) {
-        if (!record(value) || typeof value['id'] !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value['id']) ||
-            ids.has(value['id']) || ('shoreFoam' in value && typeof value['shoreFoam'] !== 'boolean')) return null;
-        const common = ['id', 'outline', 'holes', 'shoreFoam', 'kind'];
-        const extra = value['kind'] === 'still' ? ['opacity'] : value['kind'] === 'flowing' ? ['direction', 'speed'] :
-            value['kind'] === 'falling' ? ['height', 'footBand', 'spray'] : null;
-        if (!extra || !keys(value, [...common, ...extra])) return null;
+    function unit(value: unknown): value is number {
+        return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+    }
+    function footBandFor(value: unknown, outline: ZoneAmbiencePolygon, holes: readonly ZoneAmbiencePolygon[]): ZoneAmbiencePoint[] | null {
+        const footBand = polygon(value);
+        if (!footBand || !footBand.every((p, i) => inside(p, outline) && edgeInside(p, footBand[(i + 1) % footBand.length], outline)) ||
+            holes.some(hole => ringsTouch(footBand, hole) || inside(footBand[0], hole) || inside(hole[0], footBand))) return null;
+        return footBand;
+    }
+    /** Water and lava share ids, the region count and the vertex budget. */
+    const regionIds = new Set<string>();
+    /**
+     * The fields every region shares: id, kind, outline and holes. `extras`
+     * names the fields its kind adds; anything else rejects.
+     */
+    function regionShape(value: unknown, extras: (kind: unknown) => readonly string[] | null, own: readonly string[]):
+        { value: Record<string, unknown>; outline: ZoneAmbiencePolygon; holes: ZoneAmbiencePolygon[] } | null {
+        if (!record(value) || typeof value['id'] !== 'string' || !SLUG.test(value['id']) || regionIds.has(value['id'])) return null;
+        const extra = extras(value['kind']);
+        if (!extra || !keys(value, ['id', 'outline', 'holes', 'kind', ...own, ...extra])) return null;
         const outline = polygon(value['outline']);
         if (!outline || ('holes' in value && (!Array.isArray(value['holes']) || value['holes'].length > limits.maxHolesPerRegion))) return null;
         const holes: ZoneAmbiencePolygon[] = [];
@@ -184,29 +288,100 @@ export function parseZoneAmbienceSpec(
                 holes.some(other => ringsTouch(hole, other) || inside(hole[0], other) || inside(other[0], hole))) return null;
             holes.push(hole);
         }
-        ids.add(value['id']);
-        const base: WaterRegionBase = { id: value['id'], outline,
+        regionIds.add(value['id']);
+        return { value, outline, holes };
+    }
+    function flow(value: Record<string, unknown>): { direction: ZoneAmbiencePoint; speed: number } | null {
+        const direction = point(value['direction']);
+        if (!direction || (direction.x === 0 && direction.y === 0) || !positive(value['speed'])) return null;
+        return { direction, speed: value['speed'] };
+    }
+
+    const water: ZoneWaterRegion[] = [];
+    for (const item of input['water']) {
+        if (record(item) && 'shoreFoam' in item && typeof item['shoreFoam'] !== 'boolean') return null;
+        const shape = regionShape(item, kind => kind === 'still' ? ['opacity'] : kind === 'flowing' ? ['direction', 'speed'] :
+            kind === 'falling' ? ['height', 'footBand', 'spray'] : null, ['shoreFoam']);
+        if (!shape) return null;
+        const { value, outline, holes } = shape;
+        const base: WaterRegionBase = { id: value['id'] as string, outline,
             ...('holes' in value ? { holes } : {}),
             ...('shoreFoam' in value ? { shoreFoam: value['shoreFoam'] as boolean } : {}) };
         if (value['kind'] === 'still') {
-            if ('opacity' in value && (typeof value['opacity'] !== 'number' || !Number.isFinite(value['opacity']) ||
-                value['opacity'] < 0 || value['opacity'] > 1)) return null;
+            if ('opacity' in value && !unit(value['opacity'])) return null;
             water.push({ ...base, kind: 'still', ...('opacity' in value ? { opacity: value['opacity'] as number } : {}) });
-        }
-        else if (value['kind'] === 'flowing') {
-            const direction = point(value['direction']);
-            if (!direction || (direction.x === 0 && direction.y === 0) ||
-                !positive(value['speed'])) return null;
-            water.push({ ...base, kind: 'flowing', direction, speed: value['speed'] });
+        } else if (value['kind'] === 'flowing') {
+            const motion = flow(value);
+            if (!motion) return null;
+            water.push({ ...base, kind: 'flowing', ...motion });
         } else {
-            const footBand = polygon(value['footBand']);
-            if (!positive(value['height']) || !footBand || ('spray' in value && typeof value['spray'] !== 'boolean') ||
-                !footBand.every((p, i) => inside(p, outline) && edgeInside(p, footBand[(i + 1) % footBand.length], outline)) ||
-                holes.some(hole => ringsTouch(footBand, hole) || inside(footBand[0], hole) || inside(hole[0], footBand))) return null;
+            const footBand = footBandFor(value['footBand'], outline, holes);
+            if (!positive(value['height']) || !footBand || ('spray' in value && typeof value['spray'] !== 'boolean')) return null;
             water.push({ ...base, kind: 'falling', height: value['height'], footBand,
                 ...('spray' in value ? { spray: value['spray'] as boolean } : {}) });
         }
     }
+
+    const lava: ZoneLavaRegion[] = [];
+    for (const item of lavaInput) {
+        const shape = regionShape(item, kind => kind === 'pool' ? ['pulse'] : kind === 'flowing' ? ['direction', 'speed'] :
+            kind === 'falling' ? ['height', 'footBand'] : null, ['glow']);
+        if (!shape) return null;
+        const { value, outline, holes } = shape;
+        if ('glow' in value && !unit(value['glow'])) return null;
+        const base: LavaRegionBase = { id: value['id'] as string, outline,
+            ...('holes' in value ? { holes } : {}),
+            ...('glow' in value ? { glow: value['glow'] as number } : {}) };
+        if (value['kind'] === 'pool') {
+            if ('pulse' in value && !positive(value['pulse'])) return null;
+            lava.push({ ...base, kind: 'pool', ...('pulse' in value ? { pulse: value['pulse'] as number } : {}) });
+        } else if (value['kind'] === 'flowing') {
+            const motion = flow(value);
+            if (!motion) return null;
+            lava.push({ ...base, kind: 'flowing', ...motion });
+        } else {
+            const footBand = footBandFor(value['footBand'], outline, holes);
+            if (!positive(value['height']) || !footBand) return null;
+            lava.push({ ...base, kind: 'falling', height: value['height'], footBand });
+        }
+    }
+
+    /** Lights and lamps share one id space: each is a source on the night's light map. */
+    const lightIds = new Set<string>();
+    function lightCommon(value: unknown, fields: readonly string[]): Record<string, unknown> | null {
+        if (!record(value) || !keys(value, fields) || typeof value['id'] !== 'string' || !SLUG.test(value['id']) ||
+            lightIds.has(value['id'])) return null;
+        const foot = point({ x: value['x'], y: value['y'] });
+        if (!foot || !inPainting(foot) || !positive(value['radius']) || value['radius'] > limits.maxPaintingDimension ||
+            typeof value['color'] !== 'string' || !COLOR.test(value['color'])) return null;
+        lightIds.add(value['id']);
+        return value;
+    }
+    if ('lights' in input && (!Array.isArray(input['lights']) || input['lights'].length > limits.maxLights)) return null;
+    const lights: ZoneAmbienceLight[] = [];
+    for (const item of (input['lights'] ?? []) as unknown[]) {
+        const value = lightCommon(item, ['id', 'x', 'y', 'radius', 'color', 'strength', 'flicker']);
+        if (!value || !positive(value['strength']) || value['strength'] > 1 ||
+            !(ZONE_LIGHT_FLICKERS as readonly unknown[]).includes(value['flicker'])) return null;
+        lights.push({ id: value['id'] as string, x: value['x'] as number, y: value['y'] as number,
+            radius: value['radius'] as number, color: value['color'] as string, strength: value['strength'],
+            flicker: value['flicker'] as ZoneLightFlicker });
+    }
+    if ('lamps' in input && (!Array.isArray(input['lamps']) || input['lamps'].length > limits.maxLamps)) return null;
+    const lamps: ZoneAmbienceLamp[] = [];
+    for (const item of (input['lamps'] ?? []) as unknown[]) {
+        const value = lightCommon(item, ['id', 'sheet', 'x', 'y', 'lightOffset', 'radius', 'color']);
+        const offset = value && point(value['lightOffset']);
+        if (!value || !offset || typeof value['sheet'] !== 'string' || !SHEET_KEY.test(value['sheet']) ||
+            !inPainting({ x: (value['x'] as number) + offset.x, y: (value['y'] as number) + offset.y })) return null;
+        lamps.push({ id: value['id'] as string, sheet: value['sheet'], x: value['x'] as number, y: value['y'] as number,
+            lightOffset: offset, radius: value['radius'] as number, color: value['color'] as string });
+    }
+
     return { version: 1, slug: expectedSlug, painting, water,
-        ...('biome' in input ? { biome: input['biome'] as ZoneAmbienceBiome | false } : {}) };
+        ...('biome' in input ? { biome: input['biome'] as ZoneAmbienceBiome | false } : {}),
+        ...('lava' in input ? { lava } : {}),
+        ...('lights' in input ? { lights } : {}),
+        ...('lamps' in input ? { lamps } : {}),
+        ...('mood' in input ? { mood: input['mood'] as ZoneMood } : {}) };
 }

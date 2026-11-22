@@ -8,7 +8,7 @@ import type { SquareV4Contract } from './square-v4-contract';
 import { v4Descriptor, v4JirachiStone } from './square-v4-layout';
 import type { SquareV5Ambient, SquareV5Contract, SquareV5Object, SquareV5Plant, SquareV5Window } from './square-v5-contract';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
-import { ACTOR_TIE_BREAK, DISTRICT_DEPTHS, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
+import { ACTOR_TIE_BREAK, DISTRICT_LIGHTING_DEPTHS, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { LightSource } from '../../../../shared/lib/lighting/light-map';
@@ -48,9 +48,10 @@ export const SQUARE_V5_MAP_KEY = 'square-v5:contract-map';
  * list, and a cast spawned after the night drew over it: Team Charm stood
  * daytime-bright among townsfolk in the dark (owner 2026-11-06). Anything a
  * script places between `above` and `stationLabel` is world, so the map takes
- * the whole band.
+ * the whole band. It is `DISTRICT_LIGHTING_DEPTHS.lightMap`, the band every
+ * zone's night light map shares.
  */
-export const SQUARE_V5_LIGHT_MAP_DEPTH = DISTRICT_DEPTHS.stationLabel - 0.5;
+export const SQUARE_V5_LIGHT_MAP_DEPTH = DISTRICT_LIGHTING_DEPTHS.lightMap;
 
 /**
  * How far under a walker on its own foot row an object sorts. A walker's
