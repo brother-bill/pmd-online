@@ -80,7 +80,12 @@ Neither ever wore the 9-slice.
 - `pnpm run test:dir` over `src/app/shared`, `src/app/features/dungeon/ui`,
   `src/app/features/town/ui/hub-menu`, the asset loader and `src/app/shell`:
   377 files, 6468 passed.
-- `pnpm run test` (full suite): see the job's final report.
+- `pnpm run test` (full suite): 1589 of 1590 files passed. The one failure
+  was on the base commit, not this change: `i18n-keys.spec.ts`'s
+  translation-state check. The Sudowoodo Wares keys (`story.shop.wares.*`,
+  #1704) had gone into the packs without `pnpm run i18n:state`. Fixed in its
+  own commit (23 records added, `--check` reconciled, the spec's 28 tests
+  green).
 - Playwright e2e not run (fleet job). The operator should check on screen
   at 2560x1440 and 390x844: the main menu, and in a dungeon Tab → Actions /
   Moves / Items / Party, by keyboard and by pad (the gold ring and the
