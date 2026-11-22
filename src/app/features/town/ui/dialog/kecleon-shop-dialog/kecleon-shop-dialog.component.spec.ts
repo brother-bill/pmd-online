@@ -7,6 +7,9 @@ import { PmdHoverDetailDirective } from '../../../../../shared/components/hover-
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { MediaMatcher } from '@angular/cdk/layout';
+import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
+import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { TranslateService } from '@ngx-translate/core';
 import {
     KecleonShopDialogComponent,
@@ -1753,6 +1756,44 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         const bare = await open();
         expect(bare.querySelector('.closed-state img')).toBeNull();
         expect(retryButton(bare)).not.toBeNull();
+    });
+
+    it('on a phone held sideways, the closed panel is one row: the line and Try again, no portrait, and the body scrolls', async () => {
+        // 844x390 (operator, 2026-11-22): stacked and centered, the panel was
+        // taller than the pane under the tabs, so it rose over the strip and
+        // Try again was cut off the bottom. The geometry is
+        // ui-scale-probe.spec.ts's; this is the switch it turns on.
+        const media = new FakeMediaMatcher({ [UI_SHORT_SCREEN_QUERY]: true });
+        TestBed.overrideProvider(MediaMatcher, { useValue: media });
+        wares.load.mockImplementation(async () => ({ state: 'closed', reason: 'unreachable' }));
+        const el = await open();
+        const panel = el.querySelector<HTMLElement>('.closed-state')!;
+        const frame = el.querySelector('app-pmd-dialog-frame')!;
+        expect(panel.classList.contains('compact')).toBe(true);
+        // Sudowoodo's face is on the CDN, and still left out of the row.
+        expect(portraits.getManifest).toHaveBeenCalledWith('0185');
+        expect(panel.querySelector('img')).toBeNull();
+        const row = [...panel.children];
+        expect(row).toHaveLength(2);
+        expect(row[0].matches('p.closed-message')).toBe(true);
+        expect(row[1].matches('button.closed-retry')).toBe(true);
+        expect(frame.classList.contains('scroll-none')).toBe(false);
+
+        // Sell is a grid again, windowed: nothing scrolls there.
+        openShelf(el, 'Sell');
+        await settle();
+        expect(frame.classList.contains('scroll-none')).toBe(true);
+        openShelf(el, CLOSED_TAB);
+        await settle();
+        expect(frame.classList.contains('scroll-none')).toBe(false);
+
+        // Turned upright (not short): the stacked panel, portrait first.
+        media.set(UI_SHORT_SCREEN_QUERY, false);
+        await settle();
+        const upright = el.querySelector<HTMLElement>('.closed-state')!;
+        expect(upright.classList.contains('compact')).toBe(false);
+        expect(upright.firstElementChild!.matches('img.closed-portrait')).toBe(true);
+        expect(frame.classList.contains('scroll-none')).toBe(true);
     });
 
     it('still buys back at a closed stall: Sell needs no stock list', async () => {
