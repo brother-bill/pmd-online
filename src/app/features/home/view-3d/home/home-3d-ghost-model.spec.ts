@@ -166,22 +166,6 @@ describe('the piece in hand in 3D is its model, never its 2D picture (owner play
         plain.dispose();
     });
 
-    it('tints the model where it is refused and gives it its colours back where it fits; the library\'s colour never moves', async () => {
-        const { model, material } = clone();
-        const ghosts = source(() => model);
-        const cursor = new Home3dCursor(ROOM, noArt, ghosts.models);
-        cursor.set(holding({ x: 2, y: 2 }, 0, false));
-        ghosts.answer();
-        await settle();
-        const own = model.material as THREE.MeshStandardMaterial;
-        const base = material.color.clone();
-        expect(own.color.equals(base.clone().multiply(new THREE.Color(HOME_3D.cursor.ghostBlocked)))).toBe(true);
-        cursor.set(holding({ x: 3, y: 2 }, 0, true));
-        expect(own.color.equals(base)).toBe(true);
-        expect(material.color.equals(base)).toBe(true);
-        cursor.dispose();
-    });
-
     it('frees its copies on dispose, never the library\'s geometry', async () => {
         const { model, geometry } = clone();
         const ghosts = source(() => model);

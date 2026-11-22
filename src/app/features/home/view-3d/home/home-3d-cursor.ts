@@ -37,9 +37,9 @@ export interface Home3dCursorState {
  */
 export interface Home3dGhostModel {
     /**
-     * Its identity as drawn, never its position: the same key is the same
-     * model, only moved (`place`); a new key (a turn, another stage of a
-     * bed, another piece) asks again.
+     * Its identity as drawn, never its position, led by its model slot
+     * (`slot:…`): the same key is the same model, only moved (`place`); a
+     * new key (a turn, another stage of a bed, another piece) asks again.
      */
     readonly key: string;
     /**
@@ -54,11 +54,12 @@ export interface Home3dGhostModel {
 }
 
 /**
- * The view's ghost model for a candidate placement, or null for a piece the
+ * The view's ghost model for a candidate placement (and the picture the
+ * room lays out for it, `home3dPiece`), or null for a piece the
  * view draws as its picture (a decal, a row with no model slot, or a yard
  * piece in the room's yard, which stands only its flower beds as models).
  */
-export type Home3dGhostModels = (item: PlacedItem) => Home3dGhostModel | null;
+export type Home3dGhostModels = (item: PlacedItem, piece: Home3dPiece) => Home3dGhostModel | null;
 
 /** What the ghost is drawn as now: the view's model of the piece, its picture, or nothing. */
 export type Home3dGhostKind = 'model' | 'picture' | null;
@@ -100,8 +101,8 @@ interface Bar {
  *   it is in the library); a turn keeps the model standing until the
  *   turned one lands. Only a piece the view draws as a picture (no slot,
  *   a placeholder, a miss) is a card turned to the camera or a box like
- *   the room's (`home3dPieceMesh`). Where it is refused it is tinted
- *   (`HOME_3D.cursor.ghostBlocked`), beside the fill's stripes and the cross.
+ *   the room's (`home3dPieceMesh`). Where it is refused, the fill's
+ *   stripes and the cross under it say so, model or picture alike.
  * - **Where it lands**, with a piece in hand: the outline is filled, solid
  *   green where it fits and red stripes where it is refused — a shape as
  *   well as a colour (1.4.1), as the 2D editor's fill is a colour. The
@@ -145,17 +146,10 @@ export class Home3dCursor {
     private ghost: THREE.Object3D | null = null;
     /** The ghost model's own copies of the library's materials; null while the ghost is a picture or nothing. */
     private ghostCopies: THREE.Material[] | null = null;
-    /** The furniture the ghost stands for: a turn of the same piece keeps it until its replacement lands. */
-    private ghostFurniture = '';
     /** Counts the model asks: only the latest one's answer stands. */
     private modelAsk = 0;
     /** The view's model for the piece in hand at the cursor now, or null. */
     private liveModel: Home3dGhostModel | null = null;
-    /** Is the ghost tinted as refused? */
-    private ghostTinted = false;
-    /** Each tinted material's colour before the tint. */
-    private readonly ghostBase = new WeakMap<THREE.Material, THREE.Color>();
-    private readonly blockedTint = new THREE.Color(HOME_3D.cursor.ghostBlocked);
     private ghostPiece: Home3dPiece | null = null;
     /** The back wall's face: fixed for this cursor's life (a different shell builds a new cursor). */
     private readonly wallZ: number;
@@ -209,27 +203,26 @@ export class Home3dCursor {
         this.state = state;
         this.group.visible = state !== null;
         const ghost = state?.ghost ?? null;
-        const model = ghost?.item && this.ghostModels ? this.ghostModels(ghost.item) : null;
+        const model = ghost?.item && this.ghostModels ? this.ghostModels(ghost.item, ghost.piece) : null;
         this.liveModel = model;
         // A box turns its vertices; a turnaround selects a different strip
         // frame. Both need a new ghost even with a square footprint.
         const turn = ghost ? home3dTurnKey(ghost.piece) : '';
         const picture = ghost ? `${ghost.piece.furnitureId}:${ghost.piece.kind}:${ghost.piece.w}x${ghost.piece.h}:${ghost.piece.flipX}${turn}` : '';
-        const key = model ? `model:${model.key}` : picture;
+        // Never equal: a picture's key names its kind where a model's names its heading.
+        const key = model?.key ?? picture;
         if (key !== this.ghostKey) {
+            // A turn of the same model keeps it up until the turned one lands (a
+            // key leads with its model slot); another model, a picture or empty
+            // hands drop it now.
+            if (!model || !this.ghostCopies || key.split(':')[0] !== this.ghostKey.split(':')[0]) this.dropGhost();
             this.ghostKey = key;
-            const furniture = ghost?.piece.furnitureId ?? '';
-            // A turn or a re-dress of the same piece keeps its model up until the
-            // replacement lands; another piece, a picture or empty hands drop it now.
-            if (!model || furniture !== this.ghostFurniture || !this.ghostCopies) this.dropGhost();
-            this.ghostFurniture = furniture;
             const ask = ++this.modelAsk;
             if (model) void this.askModel(model, ask);
             else if (ghost) this.standPicture(ghost.piece, ghost.art);
         }
         this.ghostPiece = ghost?.piece ?? null;
         this.placeGhost();
-        this.tintGhost(state?.valid !== false);
         const contact = this.ghostPiece && 'shadow' in this.ghostPiece ? this.ghostPiece.shadow : null;
         this.shadow.visible = contact !== null;
         if (contact) {
@@ -339,17 +332,12 @@ export class Home3dCursor {
         const stood = await model.stand().catch(() => null);
         if (this.disposed || ask !== this.modelAsk) return;
         this.dropGhost();
-        const ghost = this.state?.ghost ?? null;
+        const ghost = this.state?.ghost;
         if (stood) {
             this.ghostCopies = dressGhostModel(stood);
-            stood.name = 'home-3d-ghost-model';
-            this.ghost = stood;
-            this.group.add(stood);
-        } else if (ghost) {
-            this.standPicture(ghost.piece, ghost.art);
-        }
+            this.group.add((this.ghost = stood));
+        } else if (ghost) this.standPicture(ghost.piece, ghost.art);
         this.placeGhost();
-        this.tintGhost(this.state?.valid !== false);
     }
 
     /** The piece's picture as the ghost (`home3dPieceMesh`, see-through). */
@@ -365,47 +353,18 @@ export class Home3dCursor {
 
     /** The ghost where the piece in hand would stand now: a model by its view's rule, a picture on the piece's point. */
     private placeGhost(): void {
-        const ghost = this.ghost;
-        const piece = this.ghostPiece;
-        if (!ghost || !piece) return;
-        if (!this.ghostCopies) ghost.position.set(piece.x, piece.y, piece.z);
-        else this.liveModel?.place(ghost);
+        const { ghost, ghostPiece: piece } = this;
+        if (ghost && this.ghostCopies) this.liveModel?.place(ghost);
+        else if (ghost && piece) ghost.position.set(piece.x, piece.y, piece.z);
     }
 
     /** Take the ghost down: a model's copies freed (its geometry is the library's), a picture freed whole. */
     private dropGhost(): void {
         const ghost = this.ghost;
-        this.ghost = null;
-        this.ghostTinted = false;
-        if (!ghost) return;
-        if (this.ghostCopies) {
-            for (const material of this.ghostCopies) material.dispose();
-            this.ghostCopies = null;
-            ghost.removeFromParent();
-        } else {
-            disposeObject(ghost);
-        }
-    }
-
-    /** Tint the ghost as refused (`HOME_3D.cursor.ghostBlocked`, a multiply), or give it its own colours back. */
-    private tintGhost(valid: boolean): void {
-        const tinted = !valid && this.ghost !== null;
-        if (tinted === this.ghostTinted) return;
-        this.ghostTinted = tinted;
-        this.ghost?.traverse(node => {
-            if (isOutlineMesh(node)) return;
-            for (const material of [(node as THREE.Mesh).material ?? []].flat()) {
-                const colour = (material as Partial<THREE.MeshBasicMaterial>).color;
-                if (!colour?.isColor) continue;
-                if (tinted) {
-                    this.ghostBase.set(material, colour.clone());
-                    colour.multiply(this.blockedTint);
-                } else {
-                    const base = this.ghostBase.get(material);
-                    if (base) colour.copy(base);
-                }
-            }
-        });
+        if (this.ghostCopies) for (const material of this.ghostCopies) material.dispose();
+        else if (ghost) disposeObject(ghost);
+        ghost?.removeFromParent();
+        this.ghost = this.ghostCopies = null;
     }
 
     /** The fill over the footprint, its stripes `stripesPerCell` to a cell whatever its size. */
@@ -483,15 +442,15 @@ export class Home3dCursor {
 /**
  * A library clone made the ghost: every mesh in its own see-through copy of
  * each material (`HOME_3D.cursor.ghostOpacity`, the cut scaled with it as a
- * picture's is), drawn after the room and casting nothing. Returns the
+ * picture's is), drawn after the room (a library clone casts no shadow
+ * unless its holder is told to, and the cursor never tells it). Returns the
  * copies, which are the cursor's to free; the geometry stays the library's.
  */
 function dressGhostModel(model: THREE.Object3D): THREE.Material[] {
     const share = HOME_3D.cursor.ghostOpacity;
     const copies: THREE.Material[] = [];
+    model.name = 'home-3d-ghost-model';
     model.traverse(node => {
-        node.castShadow = false;
-        node.receiveShadow = false;
         const mesh = node as THREE.Mesh;
         if (!mesh.isMesh || isOutlineMesh(mesh)) return;
         mesh.renderOrder = 999;
@@ -506,7 +465,6 @@ function dressGhostModel(model: THREE.Object3D): THREE.Material[] {
         };
         mesh.material = Array.isArray(mesh.material) ? mesh.material.map(copy) : copy(mesh.material);
     });
-    model.userData['ghostModel'] = true;
     return copies;
 }
 

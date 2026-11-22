@@ -86,20 +86,15 @@ export function home3dEditorCursorState(editor: Home3dEditorReads, sheets: Home3
 function ghostItem(editor: Home3dEditorReads, def: FurnitureDef): PlacedItem {
     const cell = editor.cursor();
     const rot = editor.rot() as PlacedItem['rot'];
-    const lifted = editor.liftedItem?.() ?? null;
-    const own: Partial<PlacedItem> = lifted?.furnitureId === def.id ? { ...lifted } : {};
-    delete own.heading;
-    const heading = editor.heldHeading?.() ?? null;
-    return {
-        ...own,
-        instanceId: 'home-3d-ghost',
-        furnitureId: def.id,
-        x: cell.x,
-        y: cell.y,
-        rot,
-        layer: def.layer,
-        ...(heading !== null && heading !== rot * 90 ? { heading } : {}),
+    const lifted = editor.liftedItem?.();
+    const heading = editor.heldHeading?.() ?? rot * 90;
+    const item: PlacedItem = {
+        ...(lifted?.furnitureId === def.id ? lifted : {}),
+        instanceId: 'home-3d-ghost', furnitureId: def.id, x: cell.x, y: cell.y, rot, layer: def.layer, heading,
     };
+    // A quarter-turn writes no heading, as the store's candidate (`turnPose`).
+    if (heading === rot * 90) delete item.heading;
+    return item;
 }
 
 /**
