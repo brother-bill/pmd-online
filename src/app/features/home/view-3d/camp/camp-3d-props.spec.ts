@@ -911,6 +911,20 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
         props.dispose();
     });
 
+    it('stands the house\'s model with its front on the door line, at the size the camp fits it (owner 2026-11-21)', async () => {
+        const field = campTestField();
+        const models = modelSource({ house_house: () => fakeModel(2) });
+        const base = facts().house!;
+        const props = new Camp3dProps(facts({ house: { ...base, modelScale: 0.8, modelSetbacks: { house_house: 1.461 } } }), field, textures(), { sheets, defs, models });
+        await settle();
+        const house = props.group.getObjectByName('camp-3d-house')!;
+        const door = field.toWorld(144, 136);
+        expect(house.position.x).toBe(door.x);
+        expect(house.position.z).toBeCloseTo(door.z - 1.461 * 0.8, 9);
+        expect(house.scale.toArray()).toEqual([0.8, 0.8, 0.8]);
+        props.dispose();
+    });
+
     it('holds the house\'s 2D-art facade out of the scene while its model is asked for, and never shows it when the model comes', async () => {
         let release!: (model: THREE.Object3D) => void;
         const models: Camp3dModelSource = {

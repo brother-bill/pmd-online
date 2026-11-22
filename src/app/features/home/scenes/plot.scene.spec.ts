@@ -797,6 +797,8 @@ describe('the outdoor plot and the camp 3D view', () => {
             standingStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }),
             sheetLoader: { exists: (_kind: string, key: string) => key === 'Tent.None' },
             loadedHouseVisual: () => null,
+            // The house's fit reads the camp's map (`fitHouseModel`): full size here.
+            fittedHouse: () => ({ house: null, scale: 1 }),
             yardRoom: () => yard,
             yardSize: () => ({ w: 5, h: 5 }),
             dressingStanding: [],
@@ -813,7 +815,8 @@ describe('the outdoor plot and the camp 3D view', () => {
             yardOrigin: { x: 200, y: 120 },
             yard,
             dressing: [],
-            house: { structure: 'tent', sheet: 'Tent.None', w: 48, h: 48, door: { x: 260, y: 180 } },
+            // Its model's setback behind the door line rides along (`houseModelSetbackWorld`).
+            house: { structure: 'tent', sheet: 'Tent.None', w: 48, h: 48, door: { x: 260, y: 180 }, modelSetbacks: { house_tent: houseModelSetbackWorld('house_tent') } },
             sign: { x: 300, y: 200 },
             exits: [{ dir: 'right', trigger: { x: 383, y: 304, w: 8, h: 16 }, path: { x: 343, y: 304, w: 40, h: 16 } }],
             lotSigns: [
@@ -831,7 +834,10 @@ describe('the outdoor plot and the camp 3D view', () => {
             sheetLoader: { exists: (_kind: string, key: string) => key === 'House.None' },
         });
         expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene).house)
-            .toEqual({ structure: 'house', intended: 'h1s10', sheet: 'House.None', w: 112, h: 112, door: { x: 260, y: 180 } });
+            .toEqual({
+                structure: 'house', intended: 'h1s10', sheet: 'House.None', w: 112, h: 112, door: { x: 260, y: 180 },
+                modelSetbacks: { house_h1s10: houseModelSetbackWorld('house_h1s10'), house_house: houseModelSetbackWorld('house_house') },
+            });
         Object.assign(f.scene, { standingStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }) });
         // No sheet yet, no sign on this map, no yard: nulls, never a guess.
         Object.assign(f.scene, { sheetLoader: { exists: () => false }, anchors: {}, yardRoom: () => undefined });
@@ -1419,7 +1425,8 @@ describe('ground pickups on the plot (#3303 step 6)', () => {
 import { terrainObstacles } from '../../../../testing/home-zone-maps';
 import { getHouse } from '../../../shared/config/home/house-registry';
 import { yardOrigin } from './base-ground';
-import { houseColliderBoxes, plotPropColliders, yardPieceBox } from './plot-prop-colliders';
+import { houseColliderBoxes, plotPropColliders, yardPieceBox, type PlotHouse } from './plot-prop-colliders';
+import { houseModelSetbackWorld } from '../lib/house-model-footprint';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 describe('the outdoor plot stands its props up as solid on a pilot camp', () => {
@@ -1484,19 +1491,24 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
         });
         const refresh = () => Reflect.get(PlotScene.prototype, 'refreshPropColliders').call(scene);
         const drawDressing = Reflect.get(scene, 'drawDressing') as ReturnType<typeof vi.fn>;
-        return { scene, groups, colliders, physics, refresh, door, house, room, drawDressing };
+        // The house as the scene hands it to the colliders: its model's ground, fitted (`fittedHouse`).
+        const fitted = (Reflect.get(PlotScene.prototype, 'fittedHouse') as (h: typeof house) => { house: PlotHouse }).call(scene, house).house;
+        return { scene, groups, colliders, physics, refresh, door, house: fitted, room, drawDressing };
     }
 
     const crate = (x: number, y: number): PlacedItem => ({ instanceId: `crate-${x}-${y}`, furnitureId: 'crate', x, y, rot: 0, layer: 'object' });
+    /** Boxes to a micro-px, since the fake stands each up by its centre and back (the model's ground is not whole px). */
+    const near = (boxes: readonly ({ x: number; y: number; w: number; h: number } | null)[]) =>
+        boxes.map(box => box && { x: Math.round(box.x * 1e6) / 1e6, y: Math.round(box.y * 1e6) / 1e6, w: Math.round(box.w * 1e6) / 1e6, h: Math.round(box.h * 1e6) / 1e6 });
 
     it('on Forest: the house foot box and each standing piece, collided against the walker', () => {
         const f = propFixture({ placed: [crate(0, 4), { instanceId: 'bed', furnitureId: 'flowers_town_3', x: 4, y: 4, rot: 0, layer: 'floor' }] });
         f.refresh();
         expect(f.groups).toHaveLength(1);
-        expect(f.groups[0].boxes).toEqual([
+        expect(near(f.groups[0].boxes)).toEqual(near([
             ...houseColliderBoxes(f.door, f.house),
             yardPieceBox(crate(0, 4), Reflect.get(f.scene, 'yardOrigin')),
-        ]);
+        ]));
         expect(f.physics.add.collider).toHaveBeenCalledExactlyOnceWith(Reflect.get(f.scene, 'player').sprite, f.groups[0]);
         expect(Reflect.get(f.scene, 'propCollider')).toBe(f.colliders[0]);
     });
@@ -1517,7 +1529,7 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
         });
         // The doorway and porch crates yield; the corner one stands.
         expect(expected.skipped).toEqual(['crate-2-2', 'crate-2-3']);
-        expect(f.groups[0].boxes).toEqual(expected.colliders.map(({ x, y, w, h }) => ({ x, y, w, h })));
+        expect(near(f.groups[0].boxes)).toEqual(near(expected.colliders.map(({ x, y, w, h }) => ({ x, y, w, h }))));
     });
 
     it('the campfire is solid where it is drawn, and only the pieces that stand are drawn', () => {
@@ -1537,7 +1549,7 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
             dressing: [fire],
         });
         expect(expected.dressing.map(piece => piece.instanceId)).toEqual(['dressing:campfire']);
-        expect(f.groups[0].boxes).toEqual(expected.colliders.map(({ x, y, w, h }) => ({ x, y, w, h })));
+        expect(near(f.groups[0].boxes)).toEqual(near(expected.colliders.map(({ x, y, w, h }) => ({ x, y, w, h }))));
         expect(f.drawDressing).toHaveBeenLastCalledWith([fire]);
     });
 

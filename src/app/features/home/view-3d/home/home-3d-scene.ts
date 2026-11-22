@@ -1106,8 +1106,8 @@ export class Home3dScene {
             // Sorted upright, so the back wall never cuts a tall Pokémon's head (owner 2026-11-21).
             upright: PMD_BILLBOARD_SET_FRONT,
         });
-        // …and its drawn body kept inside the side walls, whatever its size.
-        const x = home3dActorInsideWalls(actor.anchor.x, billboard.drawnHalfWidths(this.camera), this.room.shell);
+        // …and its drawn body kept inside the side walls, whatever its size; a sitter stays on its seat.
+        const x = actor.seated ? actor.anchor.x : home3dActorInsideWalls(actor.anchor.x, billboard.drawnHalfWidths(this.camera), this.room.shell);
         this.drawnX.set(actor.id, x);
         billboard.setAnchor(this.anchor.set(x, 0, actor.anchor.z));
     };

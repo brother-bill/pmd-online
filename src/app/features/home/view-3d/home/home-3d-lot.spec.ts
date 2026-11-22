@@ -309,7 +309,9 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
         await vi.waitFor(() => expect(drawn(`home-3d-yard-house:${id}`)).not.toBeNull());
         expect(asked).toEqual([id]);
         const door = home3dYardShell(layout, null, house).house!;
-        expect(drawn(`home-3d-yard-house:${id}`)!.position.toArray()).toEqual([door.x, 0, door.z]);
+        // Its front on the door line, its body behind it (owner 2026-11-21: never half in front of the doorway).
+        expect(drawn(`home-3d-yard-house:${id}`)!.position.toArray()).toEqual([door.x, 0, door.z - (house.modelSetbacks?.[id] ?? 0)]);
+        expect(house.modelSetbacks?.[id]).toBeGreaterThan(0);
         expect(drawn('home-3d-yard-house')).toBeNull();
     });
 
