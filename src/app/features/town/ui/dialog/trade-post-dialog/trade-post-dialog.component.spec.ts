@@ -248,7 +248,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         expect(browse.mock.calls.at(-1)![0]).toMatchObject({ sort: 'price-asc', cursor: 'next-page' });
     });
 
-    it('tells the frame what each counter scrolls: none for the four that window', async () => {
+    it('tells the frame what each counter scrolls: none, since all five window', async () => {
         const fixture = await render(marketStub({ signedIn: true }));
         const element = fixture.nativeElement as HTMLElement;
         const frame = element.querySelector('app-pmd-dialog-frame')!;
@@ -258,7 +258,7 @@ describe('Trade Post dialog (doc 24 §8)', () => {
             await flush(fixture);
             modes[key] = frame.classList.contains('scroll-none');
         }
-        expect(modes).toEqual({ stall: true, vault: true, imports: true, parcels: false, market: true });
+        expect(modes).toEqual({ stall: true, vault: true, imports: true, parcels: true, market: true });
     });
 
     describe('the header', () => {
@@ -629,11 +629,12 @@ describe('Trade Post DOM, tab by tab (golden)', () => {
         return normalize(element);
     }
 
-    /** The first row's pick button, so the price/compose form is up. */
-    const pickFirst = (element: HTMLElement) =>
-        [...element.querySelectorAll<HTMLButtonElement>('.row button')]
-            .find(button => button.textContent?.includes(enText('story.market.list.pick')))!
-            .click();
+    /** The Parcels counter's Send a parcel, and the first good's pane open. */
+    const sendFirst = async (element: HTMLElement, settle: () => Promise<void>) => {
+        element.querySelector<HTMLButtonElement>('[role="toolbar"] button[data-mode="send"]')!.click();
+        await settle();
+        element.querySelector<HTMLButtonElement>('.grid [role="gridcell"] button')!.click();
+    };
 
     /** Your stall's List something new, and the first good's form open. */
     const listFirst = async (element: HTMLElement, settle: () => Promise<void>) => {
@@ -672,7 +673,7 @@ describe('Trade Post DOM, tab by tab (golden)', () => {
             imports: await face(richMarket(), 'imports'),
             'imports (sell to the brothers)': await face(richMarket(), 'imports', sellFirst),
             parcels: await face(richMarket(), 'parcels'),
-            'parcels (a pick chosen)': await face(richMarket(), 'parcels', pickFirst),
+            'parcels (send a parcel)': await face(richMarket(), 'parcels', sendFirst),
         };
         if (UPDATE_GOLDENS) {
             writeFileSync(GOLDEN_PATH, JSON.stringify(faces, null, 2) + '\n');

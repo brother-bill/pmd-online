@@ -29,6 +29,12 @@ longer filter by focus (§3.3), the pad pages with LT/RT rather than L1/R1,
 and the arrow's target size is doc 59 §3.6's 24px rule wherever this doc
 still says 44px._
 
+_Amended 2026-11-22: the sweep's one outstanding row is closed. The Trade
+Post's Parcels counter took §7b's second answer: Accept, Decline and Take
+back moved into the shop shelf's detail pane, so a parcel tile holds one
+control and the counter windows like the other four (§1's row, and the note
+in §7b)._
+
 ### Shared dialog foundation (2026-09-17)
 
 `pageSize` now defaults to `"auto"`; the existing explicit numeric form is
@@ -118,7 +124,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `trade-post-dialog` › `vault-counter` | `.tab-panel` | chooser (Vault tab) | **icon grid — shipped, §6c (2026-11-22).** The Kecleon shop's shelf (`app-pmd-item-shelf`): the wallet as its own coin tile ("250 P"), then the items and the Pokémon; the pane says what the good is, How many (an ngx-ui stepper bounded by the stack, or the balance, and the wire's cap), where it lands, and Withdraw one / ×n / all. Was a cursor list with the wallet folded in as its first row |
 | `trade-post-dialog` › `imports-counter` | `.tab-panel` | chooser ×2 (Imports tab) | **icon grid — shipped, §6c (2026-11-22).** The Kecleon shop's shelf (`app-pmd-item-shelf`), one at a time behind two `aria-pressed` toggles: Buy from the brothers (today's stock, the asking price in gold, how many are left as the badge, sold out a blocked tile in words) or Sell to the brothers (the vault's items with the buyback). The pane puts both prices side by side, How many (an ngx-ui stepper bounded by the stock or the stack, the wire's cap and, buying, the Post wallet), the total and one Buy or Sell. Was two cursor lists |
 | `trade-post-dialog` › `market-counter` | `.tab-panel` | chooser (Market tab) | **icon grid — shipped, §6c (2026-11-22).** The Kecleon shop's shelf (`app-pmd-item-shelf`): item tiles over the keyset page in hand with their rail, the detail pane beside them, and the keyset pager under them, which a page input reaches past the grid's last window (`pageEdge`). Kind and sort are toggles in a `libRovingToolbar` (doc 24 §8), not a `<table>`'s headers |
-| Parcels (`trade-post-dialog` › `parcels-counter`) | frame body | two-control rows | **not windowed.** Parcels has two-control rows (§7a's grid case) and keeps the body scroll. The Post is a shell over five counter components since 2026-11-22, so each of the four windowed tabs is a row of its own and the shell binds `[scroll]` to whichever counter is up |
+| `trade-post-dialog` › `parcels-counter` | `.tab-panel` | chooser ×4 (Parcels tab) | **icon grid — shipped, §6c (2026-11-22).** The Kecleon shop's shelf (`app-pmd-item-shelf`), one at a time behind three `aria-pressed` toggles: Inbox and Sent (a tile per parcel named for the other team, its status and expiry in words; the pane shows the offer and the ask side by side through `app-pmd-trade-summary`, with Accept and Decline, or Take back, which each confirm), and Send a parcel in three steps (a vault good with a How many stepper, a friend or a typed Player ID, then a review in the step header). Was rows with Accept **and** Decline (§7a's grid case) that kept the body scroll; the answers moved into the pane, so a tile holds one control (§7b's second answer) |
 | `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **icon grid, external pages — shipped, §6f** (an Aria grid of rows first, §6b). A party strip over a box of `PokemonIconComponent` cells; the box's measured window is the store's page size, and a press opens the row menu (§7c) |
 | `storage-dialog` | `.rows.bag` + `.rows.vault` | chooser ×2 | **icon grid — shipped, §6c** (was two cursor lists, §7b). One `appPmdIconGrid` per tab; the locked bin is still the vault grid's tail rather than a third rail, now a flag on a cell |
 | ~~`pokemon-selector-dialog`~~ | — | — | Deleted 2026-11-14: folded into the sprite viewer (Dev tools → Pokémon), which is not a windowed chooser |
@@ -1583,8 +1589,8 @@ instead, and the spec gained an assertion rather than losing one.
   `'▲'` collision this ticket was written around never fired: the assertion
   is scoped to `th[aria-sort]`, which the rail's chevrons are not, so the
   selector was already right. What the migration actually turned on was
-  reading §7a per TAB. The Parcels desk is the remainder — see the note in
-  §7b.
+  reading §7a per TAB. The Parcels desk was the remainder, closed
+  2026-11-22 — see the note in §7b.
 
 ---
 
@@ -1606,7 +1612,7 @@ from §3.4 wherever the dialog previews a row on hover.
 | `kecleon-shop-dialog` | icon grid ×1, three tabs (cursor list until 2026-09-20, §6c) | The three tabs share ONE list over one cell shape, which is what retires the `hovered` signal §7 named: the detail reads the list's CURSOR (the info line then, the Buy panel since §6g), so it finally moves for a keyboard player. Switching tabs sends the cursor home — a cursor left in a shorter shelf points at nothing, and the grid's page is derived from it |
 | `rescue-reward-dialog` | cursor list ×1 | One control a row. The dialog where a 92dvh panel would have been wrong: it is a three-item pick interrupting a run. `pageSize="auto"` needs a box that is not derived from its own rows, and *definite* is the whole requirement — so the `.pane` states the height and the panel stays content-sized around it. That idiom is the one for every small chooser in this sweep |
 | `team-log-dialog` | **neither** | The one dialog in this sweep that §7a sends to its THIRD row, and the table above was wrong about it. A Charter row is a `<button>` with no click handler and `cursor: default` — it exists so the roving walk has somewhere to land while you read — so a cursor there would select nothing (§8's first reason). It also cannot overflow (eight fixed entries), so windowing would ADD a rail and a "Page 1 / 1" to a list that fits, and a 210-character hint cannot be made uniform without clamping text that no page could then reach. It stops declaring a scroller of its own; the body keeps it |
-| `trade-post-dialog` | cursor list ×5 across three of five tabs | The dialog where §7a's table has to be read per TAB rather than per dialog. Stall, Vault and Imports are name + detail + one button, so they window. The Market counter is a sortable `<table>` with a keyset pager — it already answers this document's complaint, because its page is a place you are told you are on, and its aria-sorted headers are semantics a `role="list"` cannot carry. The Parcels desk has rows with Accept **and** Decline, which §7a sends to the Aria grid, not here. So `[scroll]` is bound, and the two that are not choosers keep the frame's body scroll. (Amended 2026-11-22: the Market is the Kecleon shop's shelf of tiles now, an icon grid over its keyset page with the detail pane beside it, and windows like the other three; doc 24 §8 had always asked for its sort as toolbar toggles rather than table headers.) The wallet folded into the Vault list's first row: a second 44px rail for one line of Poké is the trade §2 makes once. Since 2026-11-22 the dialog is a shell over five counter components, each setting the frame's scroll for itself, and `retro-list-sweep.spec.ts` audits the windowed ones (`stall-counter`, `vault-counter`, `imports-counter`, and `market-counter` since it became a shelf) as surfaces of their own. **Parcels is the one outstanding row of this sweep — see §7b's note below.** |
+| `trade-post-dialog` | cursor list ×5 across three of five tabs | The dialog where §7a's table has to be read per TAB rather than per dialog. Stall, Vault and Imports are name + detail + one button, so they window. The Market counter is a sortable `<table>` with a keyset pager — it already answers this document's complaint, because its page is a place you are told you are on, and its aria-sorted headers are semantics a `role="list"` cannot carry. The Parcels desk has rows with Accept **and** Decline, which §7a sends to the Aria grid, not here. So `[scroll]` is bound, and the two that are not choosers keep the frame's body scroll. (Amended 2026-11-22: the Market is the Kecleon shop's shelf of tiles now, an icon grid over its keyset page with the detail pane beside it, and windows like the other three; doc 24 §8 had always asked for its sort as toolbar toggles rather than table headers.) The wallet folded into the Vault list's first row: a second 44px rail for one line of Poké is the trade §2 makes once. Since 2026-11-22 the dialog is a shell over five counter components, each setting the frame's scroll for itself, and `retro-list-sweep.spec.ts` audits the windowed ones (`stall-counter`, `vault-counter`, `imports-counter`, and `market-counter` since it became a shelf) as surfaces of their own. Parcels was the one outstanding row of this sweep until 2026-11-22, when it became the shop's shelf too, its answers in the pane (§7b's note below), and the sweep audits it as `parcels-counter`. |
 | ~~`pokemon-selector-dialog`~~ | deleted 2026-11-14 | Folded into the sprite viewer (Dev tools → Pokémon); the chooser-beside-prose exception it carried is empty now |
 | `home-editor` palette | cursor list ×2 (one live at a time) | The second non-dialog adopter, and the one that needed a new seam. It steers the PLACEMENT cursor with Left/Right, and the directive's default is to hand those to `DialogService.walkFocus` — outside a dialog that would take a control away rather than give one back. `arrowsOut="pass"` leaves the event entirely alone instead. Its roving index becomes the list's cursor, so the highlight, the window and the counter cannot disagree; the palette CLAMPS where it used to wrap |
 | `hub-menu.component` | cursor list ×1, browse pages only | The first NON-dialog adopter, and the one that tests §7a's "no third roving model" rule from the awkward side. It sits over a Phaser canvas, not in a CDK pane, so it cannot hand DOM focus around and keeps its own `document:keydown` + pad handling (gated on `hasOpenDialogs()` and its own open state, exactly as §3.3 anticipated). The split is INPUT here, CURSOR in the directive: `navigate()` calls `moveCursor()` rather than keeping an index, so there is one cursor and one window. The five-entry main page is not windowed and still wraps; the browse pages clamp, because they have chevrons that would otherwise contradict themselves |
@@ -1646,6 +1652,13 @@ row with nothing visible. The panel is 70dvh now, a `.pane` states a floor
 that holds one row AND its rail, and the `@empty` placeholder — which is not
 a windowed row and nothing measures — wraps freely instead of being squeezed
 into a box built for one line.
+
+**Closed 2026-11-22: the Parcels desk.** It took the second answer below:
+the Parcels counter is the Kecleon shop's shelf, Inbox, Sent and the send
+flow's goods and recipients each an `appPmdIconGrid` of tiles, and Accept,
+Decline and Take back are buttons in the detail pane, so a tile holds one
+control and windows. The frame's scroll is `none` on every Trade Post tab
+now. The note as it stood:
 
 **Outstanding: the Parcels desk.** It is the one row in §1's table this
 sweep did not settle, and it is left undone on purpose rather than by
@@ -1857,10 +1870,10 @@ role. It is unverified, not verified-green.
 - [x] `home-editor` palette + swatches — the second, and the one that needed
       `arrowsOut="pass"`, `holdsFocus()`/`focusCursor()` and `moveTo()`
 - [x] `pokemon-selector-dialog` — a windowed chooser beside a kept prose pane
-- [x] `trade-post-dialog` — four counters of five; the Parcels desk keeps
-      the body scroll (one counter component per tab since 2026-11-22,
-      audited as `stall-counter`, `vault-counter`, `imports-counter` and,
-      once it became the shop's shelf that day, `market-counter`)
+- [x] `trade-post-dialog` — all five counters (one counter component per
+      tab since 2026-11-22, audited as `stall-counter`, `vault-counter`,
+      `imports-counter`, `market-counter` and `parcels-counter`, each once
+      it became the shop's shelf that day)
 - [x] `retro-list-sweep.spec.ts` — the source audit over all of them, plus
       "doc 29 §1 agrees with the code"
 - [x] `scripts/probe-list-keys.cjs` — the register's keys-only walk,
@@ -1875,8 +1888,9 @@ role. It is unverified, not verified-green.
       that drives the shop, storage and board dialogs end to end. Run
       serially: four parallel browsers exhaust the box's threads and every
       case fails to launch, which looks nothing like a selector break
-- [ ] **The Parcels desk** — §7a's grid case, and the sweep's one
-      outstanding row. See the note in §7b for the two real answers.
+- [x] **The Parcels desk** — §7a's grid case, and the sweep's one
+      outstanding row until 2026-11-22: the answers moved into the shelf's
+      pane (§7b's second answer), see the note in §7b.
 
 ## Ticket decomposition
 

@@ -1,0 +1,124 @@
+# Trade Post Parcels counter: send to a friend, both sides, confirmed answers
+
+Fleet job 6665. Code:
+`src/app/features/town/ui/dialog/trade-post-dialog/parcels-counter/`.
+
+## What was broken
+
+- To send a parcel you had to type the other team's numeric Player ID, and
+  no screen in the game shows one, so nobody could send a parcel.
+- `parcelLabel` named an outgoing parcel by its ASK. This client only sends
+  gifts, so every sent parcel read "nothing · to player N".
+- An incoming parcel did not show its ask.
+- Accept and Decline went through with no confirmation.
+- Neither list was windowed. Parcels was doc 29's one outstanding row.
+
+## What changed
+
+- The counter is now the Kecleon shop's shelf (`app-pmd-item-shelf`, an
+  `appPmdIconGrid` with its rail). Three `aria-pressed` toggles in a
+  `libRovingToolbar` pick what it shows: **Inbox**, **Sent** and
+  **Send a parcel**. `store.scroll` is `'none'` on every Trade Post tab now.
+- **Inbox / Sent.** One tile per parcel, named for the other team: the team
+  name from `FriendsService.friends()` (by userId), else "Player n". Under
+  the name, the status and the expiry date in words. A settled parcel is a
+  blocked tile with a marker. The tile's accessible name gives both sides
+  and the state, and an outgoing tile names its OFFER.
+- The pane shows offer and ask side by side in an `app-pmd-trade-summary`
+  (the step header's component), seen from the player's side. For an
+  incoming parcel, give is the ask and get is the offer. An empty ask reads
+  "Nothing (a gift)". The pane's description says what accepting does. When
+  the parcel asks for something, it says those goods leave the vault.
+- Accept and Decline (incoming) and Take back (outgoing) are buttons in the
+  pane, so a tile holds one control. That is doc 29 §7b's second answer.
+  Each one confirms first and restates both sides and who the parcel is
+  with. Accepting an ask says the goods are "taken out of your vault now".
+  A gift has its own wording.
+- **Send a parcel** has three steps, numbered in the step header
+  (`store.summary`):
+  1. Choose a good from the vault shelf. How many is a `lib-game-stepper`
+     from 1 to `min(stack, maxListingQty)`. Enter moves to Next.
+  2. Choose who. This step calls `FriendsService.refresh()` when it opens
+     (the counter also calls it when it opens, to name the tiles). Each
+     friend is a tile with the team name and the leader's portrait
+     (`leaderSpecies`, else `aliasAvatar`). The last tile is
+     "Someone else": a labeled numeric field (`inputmode="numeric"`) that
+     checks the typed ID out loud, refusing a non-number or the player's
+     own ID. The player's OWN Player ID (`PmdAuthService.user().id`) is
+     shown above the shelf so they can tell a friend.
+  3. Review: give the good ×n, get "Nothing (a gift)", with the team. Send
+     asks for confirmation (the good, who it goes to, and the day it expires
+     if not accepted). Then it lodges the parcel and switches to Sent.
+- `trade-post-labels.ts` gains `sideLines`, a parcel side as summary lines.
+  Pokémon stay one "n Pokémon" count line.
+- The harness (`src/testing/trade-post-harness.ts`) provides a
+  `FriendsService` stub (`friendsStub`, `friend`) and a `PmdAuthService`
+  stand-in (`authStub`) with `sessionStarted$` / `sessionChangedElsewhere$`
+  as `NEVER` and `whenSettled`. `render` / `renderTab` take them as an
+  optional fifth argument.
+- Sweep and docs: `retro-list-sweep.spec.ts` lists `parcels-counter` as a
+  windowed surface. Doc 29's §1 row, §7b note, intro and checklists now say
+  the row is closed, and doc 24's Parcels tab row records the counter.
+- `BALANCE.MARKET.parcelQtyBigStep` (10): the page step for How many.
+- Strings: new `story.market.parcels.*` keys in en (es and ja fall back to
+  English, and `i18n:state --report` counts them). Removed from all three
+  packs: `story.market.parcels.from`, `.to`, `.compose`,
+  `.confirm.body`, `.player.label`, `.player.hint`,
+  `story.market.list.pick`, `story.market.empty.parcels` and
+  `story.market.empty.vault` (none had any other user).
+- `.row.selected` allowlist: this counter never had an entry (the stall
+  counter's job removed the only one), so `lib-allowlist.mjs` is unchanged.
+- The golden `trade-post-tabs.golden.json` was regenerated. Only the
+  Parcels faces changed: `parcels`, and `parcels (send a parcel)`, which
+  replaced `parcels (a pick chosen)`.
+
+## Behavior (decided)
+
+- How many starts at one, as on the Vault counter, rather than the whole
+  stack the old form sent.
+- Three toggles (Inbox, Sent, Send a parcel), not two stacked shelves. That
+  matches Your stall and Kecleon Imports, and a portrait phone has no room
+  for two shelves.
+- The typed-ID fallback is a labeled text field with `inputmode="numeric"`,
+  not the editable stepper. A Player ID is a name, not a quantity, and has
+  no sensible start value or plus/minus. Enter in the field chooses it.
+  Anything above the wire's int range is refused as invalid.
+- A frozen account can still look at all three shelves and can Decline and
+  Take back. Accept and Next are disabled, and the pane says why.
+- If the chosen good leaves the vault (a refresh no longer lists it), the
+  flow goes back to step 1.
+- The step header shows only in Send a parcel. In Inbox and Sent the trade
+  summary sits in the pane, so the page never shows two summaries.
+- The flow (step, good, quantity, recipient, typed ID) lives in
+  `ParcelsCounterState`, so it survives a tab switch.
+
+## Not changed (contract and server)
+
+- A parcel side carries only Pokémon uuids, so the counter cannot name a
+  Pokémon on a parcel. It says "n Pokémon", and the pane explains why.
+  Naming them would need the contract to carry species (and level) per
+  uuid, or a lookup endpoint. That is a contract and api-time change, not
+  done here.
+- The client still sends gifts only (an empty ask). The contract supports
+  asks, and the inbox shows and accepts them.
+
+## Verification
+
+From `apps/pmd-online`:
+
+- `pnpm run test:dir src/app/features/town/ui/dialog/trade-post-dialog`
+  (with the sweep, `i18n-keys.spec.ts` and `features/town/services`, which
+  holds `market-save-isolation.spec.ts`): 30 files, 594 tests passed. The
+  parcels spec has 17 tests: tiles named from friends or Player n, the
+  outgoing label showing the offer, the incoming pane's offer and ask, the
+  text of the accept (ask and gift), decline and take-back confirmations,
+  frozen, the full keyboard walk (good → How many → Next → friend by arrow
+  → review → Send), the typed-ID fallback (own ID refused, invalid refused,
+  Enter chooses), loading and unknown-ID lines, steps across a tab switch,
+  a refused send, and the empty vault.
+- See the job's final message for lint, typecheck, validate:story-keys,
+  i18n:state --check, the town AOT run and the full suite.
+- Not run: Playwright, which a fleet job cannot run, so nothing was checked
+  on screen. The operator should look at the Parcels tab at 2560x1440 and
+  390x844: an empty inbox, a mix of pending and settled parcels, and each
+  send step, including Someone else on a phone keyboard.
