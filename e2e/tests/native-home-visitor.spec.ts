@@ -80,7 +80,7 @@ test('an anonymous account-home visit to a host still on a home zone stands on t
     });
     await page.waitForFunction(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.currentScene() === 'PlotScene');
     await waitForPlayerControl(page);
-    const own = await readyBase(page, 'spring', 5, 5);
+    const own = await readyBase(page, 'spring', 7, 7);
     await nativePainting(page, 'spring', 600, 600);
     const profileBefore = await page.evaluate(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.getProfile());
     const homeBefore = savedHomes(await page.context().storageState({ indexedDB: true }));
@@ -153,7 +153,7 @@ test('an anonymous account-home visit to a host still on a home zone stands on t
         expect(await page.evaluate(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.leaveHomeVisit())).toBe(true);
         await page.waitForFunction(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.currentScene() === 'PlotScene');
         await waitForPlayerControl(page);
-        expect(await readyBase(page, 'spring', 5, 5)).toMatchObject({ house: own.house, door: own.door });
+        expect(await readyBase(page, 'spring', 7, 7)).toMatchObject({ house: own.house, door: own.door });
         await nativePainting(page, 'spring', 600, 600);
         expect(await page.evaluate(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.getProfile())).toEqual(profileBefore);
         expect(savedHomes(await page.context().storageState({ indexedDB: true }))).toEqual(homeBefore);
@@ -166,7 +166,7 @@ test('an anonymous account-home visit to a host still on a home zone stands on t
         await waitForPlayerControl(page);
         await enterPlot(page);
         await waitForPlayerControl(page);
-        await readyBase(page, 'spring', 5, 5); await nativePainting(page, 'spring', 600, 600);
+        await readyBase(page, 'spring', 7, 7); await nativePainting(page, 'spring', 600, 600);
     } finally {
         await page.unroute('**/api/pmd/homes/42'); await page.unroute('**/api/**');
     }

@@ -8,9 +8,18 @@ with this audit.
 
 The screenshots that go with it are taken by
 [`scripts/capture-trade-post.cjs`](../../../scripts/capture-trade-post.cjs).
-That script launches Chromium, and a fleet job cannot run a browser, so the
-`before-*` images are not in this folder yet. The operator takes them on
-`main` before the shell ticket merges ([Capturing the baseline](#capturing-the-baseline)).
+That script launches Chromium, and a fleet job cannot run a browser, so
+neither the `before-*` nor the `after-*` images are in this folder yet. The
+operator takes and commits them ([Capturing the screenshots](#capturing-the-screenshots)).
+
+**The redesign has shipped** (#1702 to #1736, closed out by #4601). What it
+changed against each finding is [What changed against each
+finding](#what-changed-against-each-finding), the screenshots side by side
+are [Before and after](#before-and-after), and what is still open is [What
+stays](#what-stays). Doc 24 §6.3 and §8 now describe what shipped. The
+findings below are left as the audit wrote them: their line numbers cite
+`trade-post-dialog.component.ts` as it stood at f9453e312, before the shell
+split it into one component a counter.
 
 ## Files cited
 
@@ -500,7 +509,190 @@ confirmation that says the risk (`:579-589`).
 
 ---
 
-## Capturing the baseline
+## Before and after
+
+Each pair is the same step, the audit's state on the left and the redesign's
+on the right, at 2560x1440 and at a 390x844 touch phone. The links resolve
+once the operator commits the images ([Capturing the
+screenshots](#capturing-the-screenshots)). The `after-*` rows with no
+`before-*` partner are steps the old Post did not have.
+
+| Step | Before | After | Findings answered |
+|---|---|---|---|
+| The Market | [2560](before-market-2560x1440.png) · [390](before-market-390x844.png) | [2560](after-market-2560x1440.png) · [390](after-market-390x844.png) | O-1, M-1, M-2, M-3, M-4, M-7, M-9 |
+| A search | [2560](before-market-search-2560x1440.png) · [390](before-market-search-390x844.png) | [2560](after-market-search-2560x1440.png) · [390](after-market-search-390x844.png) | M-5, M-6 |
+| Buy's confirmation | [2560](before-market-buy-confirm-2560x1440.png) · [390](before-market-buy-confirm-390x844.png) | [2560](after-market-buy-confirm-2560x1440.png) · [390](after-market-buy-confirm-390x844.png) | M-3, M-11 |
+| Your stall | [2560](before-sell-2560x1440.png) · [390](before-sell-390x844.png) | [2560](after-stall-2560x1440.png) · [390](after-stall-390x844.png) | S-1, S-8 |
+| The listing form | [2560](before-sell-price-2560x1440.png) · [390](before-sell-price-390x844.png) | [2560](after-stall-new-2560x1440.png) · [390](after-stall-new-390x844.png) | S-2, S-5, S-6, S-7 |
+| A price over the band | (none: clamped silently) | [2560](after-stall-price-corrected-2560x1440.png) · [390](after-stall-price-corrected-390x844.png) | S-4 |
+| List's confirmation | [2560](before-sell-list-confirm-2560x1440.png) · [390](before-sell-list-confirm-390x844.png) | [2560](after-stall-list-confirm-2560x1440.png) · [390](after-stall-list-confirm-390x844.png) | S-4, S-5 |
+| The Vault | [2560](before-vault-2560x1440.png) · [390](before-vault-390x844.png) | [2560](after-vault-2560x1440.png) · [390](after-vault-390x844.png) | V-1, V-3 |
+| A withdrawal | (none: no amount to choose) | [2560](after-vault-withdraw-2560x1440.png) · [390](after-vault-withdraw-390x844.png) | V-4, V-5 |
+| Kecleon Imports | [2560](before-imports-2560x1440.png) · [390](before-imports-390x844.png) | [2560](after-imports-2560x1440.png) · [390](after-imports-390x844.png) | S-1, I-2, I-4 |
+| Selling to the brothers | (on the same tab) | [2560](after-imports-sell-2560x1440.png) · [390](after-imports-sell-390x844.png) | I-1, I-3, I-5 |
+| The sell confirmation | [2560](before-imports-sell-confirm-2560x1440.png) · [390](before-imports-sell-confirm-390x844.png) | [2560](after-imports-sell-confirm-2560x1440.png) · [390](after-imports-sell-confirm-390x844.png) | I-1 |
+| Parcels: the Inbox | [2560](before-parcels-2560x1440.png) · [390](before-parcels-390x844.png) | [2560](after-parcels-2560x1440.png) · [390](after-parcels-390x844.png) | P-3, P-5, P-6, P-7 |
+| Parcels: Sent | (one mixed list) | [2560](after-parcels-sent-2560x1440.png) · [390](after-parcels-sent-390x844.png) | P-2, P-6 |
+| Sending: who | [2560](before-parcels-compose-2560x1440.png) · [390](before-parcels-compose-390x844.png) | [2560](after-parcels-friend-2560x1440.png) · [390](after-parcels-friend-390x844.png) | P-1, P-10 |
+| Sending: the review | (none) | [2560](after-parcels-review-2560x1440.png) · [390](after-parcels-review-390x844.png) | P-4, P-9 |
+
+The e2e journey, `e2e/tests/trade-post.spec.ts`, attaches its own
+`after-market-*` and `after-parcels-sent-*` at the same two sizes to the
+Playwright report, so a `ci`-labeled run's `playwright-report-pmd-online`
+artifact carries them too. Its 390x844 is the test page's window resized,
+not a touch context, so the committed images are the script's.
+
+---
+
+## What changed against each finding
+
+**Fixed** means the finding's sentence is no longer true of the shipped
+Post; **partly** says which half still is; **stays** is in [What
+stays](#what-stays).
+
+### Opening the Post
+
+- **O-1** Fixed. **How the Post works** sits in the header of every counter
+  (ngx-ui's `lib-game-popover`) with the scene's three rules: only goods the
+  Post holds trade, where goods come from, and that withdrawing is one way.
+- **O-2** Stays. The Landing's return line is the scene's, and the redesign
+  was the dialog's.
+- **O-3** Stays. No tab carries a badge or a count yet.
+- **O-4** Fixed. A guest browses the Market and Kecleon Imports with no write
+  controls, and the other three counters show one sign-in state with the one
+  Sign in button in place of the counter.
+
+### Market
+
+- **M-1** Fixed. The table is the Kecleon shop's shelf of tiles, with a
+  detail pane beside it (under it on a phone held upright).
+- **M-2** Fixed. A tile says its state once: in its name, as a dimmed tile
+  with a marker, and in the pane, where a closed listing keeps its Buy,
+  disabled, with the reason above it.
+- **M-3** Fixed. The wallet line is in the header on every counter; the pane
+  says when the wallet is short; the confirmation says what is left after
+  the buy.
+- **M-4** Fixed. Kind is three `aria-pressed` toggles in the toolbar.
+- **M-5** Fixed. The search is there on every kind, Everything included.
+- **M-6** Partly. The hint now says "Press Enter to search", and a whole
+  item name filters under Everything. A part of a name still matches
+  nothing, and there is still no Search button.
+- **M-7** Fixed. Four sort toggles, Expiring soon among them, and the new
+  order is said in the live region.
+- **M-8** Partly. One pager says "Page 3" while the Post has another page
+  and "Page 3 / 3" at its end. Keyset paging still offers no total.
+- **M-9** Fixed. The pane gives the listed and the expiry dates.
+- **M-10** Stays. The seller is a team name, or "A quiet trader".
+- **M-11** Partly. The confirmation says the good lands in the Vault, and
+  How the Post works says withdrawing is one way. The success line still
+  says "Withdraw it whenever you like" without naming the Vault counter.
+
+### Your stall
+
+- **S-1** Fixed. The counter is **Your stall** and its buttons say List and
+  Take down; selling to Kecleon is **Kecleon Imports → Sell to the
+  brothers**. "Sell" no longer names two things.
+- **S-2** Fixed. Choosing a good is a tile press that opens its pane, the
+  form, beside the shelf with focus on How many. Your listings and List
+  something new are two shelves, one at a time.
+- **S-3** Fixed. How the Post works states the rule on every counter, and
+  the empty shelf still says it.
+- **S-4** Fixed. The price is an editable `lib-game-stepper` that corrects a
+  typed price and says so ("The highest ask the Post accepts is 300P. Set
+  to 300P.").
+- **S-5** Fixed. The fee and what a sale pays after the sale tax are live
+  lines on the form, they describe List, and the confirmation reads all of
+  it in one sentence with the expiry date.
+- **S-6** Fixed. "The Post accepts 15P to 300P each": a limit, said as one.
+- **S-7** Partly. The form still starts at Kecleon Imports' asking price,
+  now named as that ("Use Kecleon's price (150 P)", "Kecleon 150 P" on the
+  tile). The square's Kecleon Shop price is still a different number (I-7).
+- **S-8** Fixed. A listing tile says its status and the day it ends.
+- **S-9** Stays. The 20 listings a day are still a refusal after the fact.
+
+### Vault
+
+- **V-1** Partly. Every row's line says what it is ("12 in your vault."),
+  not "Ready to withdraw". A good on a listing or in a parcel still leaves
+  the Vault with no trace there.
+- **V-2** Stays. Provenance is not said in words.
+- **V-3** Fixed. The wallet is in the header at any balance, and its Vault
+  tile withdraws an amount the player chooses. The tile itself still shows
+  only above zero.
+- **V-4** Fixed. How many, and Withdraw one / ×n / all.
+- **V-5** Fixed. The pane says where the good lands before the press, and
+  the confirmation restates it.
+- **V-6** Stays. No "no deposit" line on the Vault; How the Post works says
+  the bag never goes in.
+
+### Kecleon Imports
+
+- **I-1** Fixed. The sell confirmation names the payout, and How many
+  chooses the amount.
+- **I-2** Fixed. Buy takes How many, bounded by the stock, the stack and
+  what the wallet covers.
+- **I-3** Fixed. Sell tiles carry the brothers' price, and an item they do
+  not buy says so.
+- **I-4** Fixed. **Buy from the brothers**, and the subtitle says the goods
+  land in the vault.
+- **I-5** Fixed. The sell shelf's empty line is its own, and says the
+  brothers never buy Pokémon or the bag.
+- **I-6** Stays. The daily buy cap is a refusal after the fact.
+- **I-7** Stays. Two Kecleon counters, two price sheets, and no word on why.
+
+### Parcels
+
+- **P-1** Fixed. Step 2 is a tile per friend from the friends list, with
+  "Someone else" for a typed Player ID, and the player's own Player ID is
+  shown there for a friend to use.
+- **P-2** Fixed. A Sent tile is named for the team it went to, and its label
+  and pane give the goods sent.
+- **P-3** Fixed. The pane shows offer and ask side by side, from the
+  player's side, and Accept's confirmation says what leaves the vault.
+- **P-4** Fixed. Accept, Decline and Take back each confirm both sides and
+  who with.
+- **P-5** Fixed. Every Parcels shelf windows its tiles, with the rail and a
+  pad cursor.
+- **P-6** Fixed. Inbox, Sent and Send a parcel are three toggles, one shelf
+  at a time.
+- **P-7** Fixed. Each tile gives the expiry date.
+- **P-8** Stays. A Pokémon on a parcel side is a count.
+- **P-9** Partly. How many chooses the amount and the review restates the
+  parcel before Send, but a parcel is still one good, sent as a gift.
+- **P-10** Fixed. Sending is three steps, the step header says which.
+
+### The party trade
+
+The party trade is doc 54's, and #1689 rebuilt its table: the bag on the
+item shelf with names on the tiles, a stepper in the pane instead of a card
+over the grid, and the give/get summary above both sides (T-4, T-5, T-6),
+and the request now restates who, what Look leads to and the timeout (T-2).
+T-1, T-3 and T-7 to T-10 were not part of this redesign.
+
+---
+
+## What stays
+
+- **Pokémon in parcels are unnamed.** A parcel side carries register uuids
+  only (`ParcelSideSchema` in `libs/pmd-contracts/src/market.ts`), so a
+  parcel's Pokémon is "1 Pokémon" on both ends (P-8). Naming them is a
+  contract change and an api-time change (the parcel routes would have to
+  return the register rows), not a client one.
+- **There is no two-player trade e2e.** `e2e/tests/trade-post.spec.ts` is
+  one signed-in player against a stubbed Post: every body is parsed through
+  the contract schemas, but no second player accepts the parcel, and
+  nothing is claimed about api-time's own rules. The party trade has no
+  e2e at all; its table is unit-tested (`trade-dialog.component.spec.ts`).
+- **The client sends gifts only.** The contract carries both sides of a
+  parcel and the Inbox shows an ask, but Send a parcel builds an empty ask
+  (P-9).
+- **Open findings:** O-2, O-3, M-10, S-9, V-2, V-6, I-6 and I-7, and the
+  halves of M-6, M-8, M-11, S-7 and V-1 above. The 15 s poll still says
+  nothing about new rows (doc 24 §8).
+
+---
+
+## Capturing the screenshots
 
 `scripts/capture-trade-post.cjs` boots the e2e build signed in by stub, the
 way `e2e/tests/home-friends.spec.ts` does: the last-user hint in
@@ -510,14 +702,22 @@ path is singular), `/api/pmd/parcels` and `/api/pmd/friends`, each body
 parsed through its `@singularity/pmd-contracts` schema first. The fixture is
 a vault with four item stacks, two Pokémon and 1840 Poké, a 15-row market
 (two pages), three of the player's own listings, four Kecleon stock rows,
-and four parcels: an incoming one with a hidden ask, an incoming accepted
-one, an outgoing gift, and an outgoing declined one.
+and four parcels: an incoming one with an ask, an incoming accepted one, an
+outgoing gift, and an outgoing declined one.
 
 It stands in the square, opens the Post with
 `__pmdTestApi.openHubStation('post')` (so the first-visit scene and the
-return line are not in the shots; see step 1), and shoots each state below at
-2560x1440 and at 390x844 (a touch context), into this folder, as
-`<prefix>-<state>-<size>.png`:
+return line are not in the shots; see step 1), and shoots each state of its
+walk at 2560x1440 and at 390x844 (a touch context), into this folder, as
+`<prefix>-<state>-<size>.png`. Nothing is written: every confirmation is
+shot and then dismissed with Not now.
+
+There are two walks, because the redesign replaced every control the first
+one presses. `--prefix before` runs the audit's walk, which needs a build
+from before the shell ticket (#1702); `--prefix after` runs the redesign's,
+on `main`. `--walk before|after` picks one for any other prefix.
+
+**The before walk's states** (only on a build of f9453e312):
 
 | State | What it shows | Findings |
 |---|---|---|
@@ -533,23 +733,55 @@ return line are not in the shots; see step 1), and shoots each state below at
 | `parcels` | Parcels: one mixed list | P-2, P-3, P-5, P-6 |
 | `parcels-compose` | A row chosen: the Player ID field | P-1, P-9 |
 
+**The after walk's states** (on `main`):
+
+| State | What it shows |
+|---|---|
+| `market` | The wallet header, the Market shelf and the first listing's pane |
+| `market-search` | "Oran Berry" searched under Everything |
+| `market-buy-confirm` | The second listing's Buy: the step header and the confirmation |
+| `stall` | Your stall: the slots meter and Your listings |
+| `stall-new` | List something new, the first Vault good's form: How many, the price, the fee and the proceeds |
+| `stall-price-corrected` | 99999 typed and Enter pressed: the corrected price, said |
+| `stall-list-confirm` | List's confirmation |
+| `vault` | The Vault shelf, the wallet tile first |
+| `vault-withdraw` | A stack's pane: How many, where it lands, Withdraw one / ×n / all |
+| `imports` | Buy from the brothers: today's stock |
+| `imports-sell` | Sell to the brothers, a stack's pane with both prices |
+| `imports-sell-confirm` | The sell confirmation, with the payout |
+| `parcels` | The Inbox, the parcel with an ask: both sides in the pane |
+| `parcels-sent` | Sent |
+| `parcels-friend` | Send a parcel, step 2: the friend tile, Someone else, your Player ID |
+| `parcels-review` | Step 3: the review sentence and Send |
+
 The party trade needs two clients in one party and is not in this script.
 Its table is `trade-dialog.component.ts`, and `scripts/mp-two-clients.mjs`
 puts two real clients side by side for a manual shot.
 
-**The command (the operator, on `main`, before the shell ticket merges).**
-From `apps/pmd-online/`:
+**The commands (the operator, outside a fleet job).** From
+`apps/pmd-online/`:
 
 ```bash
 # once per checkout, from the superproject root: the two libraries the script requires
 (cd ../.. && pnpm exec turbo run build --filter=@singularity/pmd-capture --filter=@singularity/pmd-contracts)
 
+# after: on main (or the branch that closes #4601)
 pnpm run e2e:build
 pnpm run e2e:serve &          # http://localhost:4201
-node scripts/capture-trade-post.cjs --prefix before
+node scripts/capture-trade-post.cjs --prefix after
+kill %1
+
+# before (once): the audit's walk on the audit's build, written outside the checkout
+git switch --detach f9453e312
+pnpm run e2e:build
+pnpm run e2e:serve &
+node scripts/capture-trade-post.cjs --prefix before --out /tmp/trade-post-before
+kill %1
+git switch -                  # back to the branch, then copy /tmp/trade-post-before/*.png here
 ```
 
-`--base <url>` serves from another address (default `http://localhost:4201`)
-and `--out <dir>` writes elsewhere (default this folder). The e2e ticket
-runs the same command with `--prefix after` on its branch. The script reads
-the live CDN, so a CDN outage shows as missing art, not as a failure.
+Then commit the `after-*.png` (and, the first time, the `before-*.png`)
+beside this README. `--base <url>` serves from another address (default
+`http://localhost:4201`) and `--out <dir>` writes elsewhere (default this
+folder). The script reads the live CDN, so a CDN outage shows as missing
+art, not as a failure.

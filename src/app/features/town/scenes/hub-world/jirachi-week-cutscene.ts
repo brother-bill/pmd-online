@@ -85,11 +85,28 @@ export function stageMark(stone: StagePoint, mark: StageOffset): StagePoint {
 }
 
 /**
- * Keepers who stand on the stone's rim and step out while a Week scene plays,
- * the way the townsfolk and the sitters do: Ampharos, on its south-west rim,
- * is where the pair walk in on day 1 and a step from the hero's mark.
+ * Keepers a square has stood on the stone's rim. Each steps out while a Week
+ * scene plays, the way the townsfolk and the sitters do, but only while
+ * they are actually on the stage (`jirachiStageClears`).
+ *
+ * Ampharos stood on its south-west rim, where the pair walk in on day 1 and
+ * a step from the hero's mark. Since 2026-11-22 his desk is at his own house
+ * in the south-east corner, ~285 px off, and nobody steps out on a square
+ * that stands him there. The live contract keeps him on the rim until its
+ * re-export is uploaded, and there he still steps out.
  */
-export const JIRACHI_STAGE_CLEARS: readonly string[] = ['guild'];
+export const JIRACHI_STAGE_RIM_KEEPERS: readonly string[] = ['guild'];
+
+/** How far from Jirachi's spot the Week's stage reaches, world px: every mark in `JIRACHI_STAGE` is inside it. */
+export const JIRACHI_STAGE_REACH_PX = 128;
+
+/** The keepers who step out for a Week scene: those of `JIRACHI_STAGE_RIM_KEEPERS` standing on its stage now. */
+export function jirachiStageClears(stone: StagePoint, npcAt: (stationKey: string) => StagePoint | null): string[] {
+    return JIRACHI_STAGE_RIM_KEEPERS.filter(key => {
+        const at = npcAt(key);
+        return at !== null && Math.hypot(at.x - stone.x, at.y - stone.y) <= JIRACHI_STAGE_REACH_PX;
+    });
+}
 
 /** The station a day's own visitor walks from, hidden while its staged twin acts (days 2 and 3). */
 export function jirachiDayStation(day: BuiltJirachiDay): string | null {
@@ -279,11 +296,12 @@ export function jirachiWeekDexNos(day: BuiltJirachiDay, script: StoryScript): nu
 /** Play Jirachi day `day` in the square. */
 export async function playJirachiDay(day: BuiltJirachiDay, ctx: JirachiWeekContext): Promise<void> {
     const play = { 1: playDay1, 2: playDay2, 3: playDay3, 5: playDay5, 6: playDay6 }[day];
-    for (const key of JIRACHI_STAGE_CLEARS) ctx.setStationNpcVisible(key, false);
+    const clears = jirachiStageClears(ctx.stone(), key => ctx.npcAt(key));
+    for (const key of clears) ctx.setStationNpcVisible(key, false);
     try {
         await play(ctx);
     } finally {
-        for (const key of JIRACHI_STAGE_CLEARS) ctx.setStationNpcVisible(key, true);
+        for (const key of clears) ctx.setStationNpcVisible(key, true);
     }
 }
 

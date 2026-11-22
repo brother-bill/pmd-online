@@ -81,7 +81,9 @@ function growingLine(stage: string, next: string, hours: number): string {
 }
 
 /** Every caption the time-lapse can show, in its order. */
-const CAPTIONS = (['seed', 'sprout', 'bud', 'bloom', 'watered'] as const).map(id => GUIDE.frame[id].caption);
+/** Each frame's caption carries its own hour count (`{{hours}}`), so a caption is matched by shape. */
+const CAPTIONS = (['seed', 'sprout', 'bud', 'bloom', 'watered'] as const).map(id =>
+    new RegExp(`^${GUIDE.frame[id].caption.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\\{\\{hours\\}\\}', '\\d+')}$`));
 
 /*
  * Serial, over the ONE page this worker booted: `fullyParallel` would spread
@@ -115,7 +117,7 @@ test.describe('#4607 — planting, growth, the watered look, inspection and the 
         // comes (each holds `gardenGuideFrameMs`). A wait on the caption,
         // not a timer.
         const first = (await caption.textContent())!.trim();
-        expect(CAPTIONS, 'the caption is one of the five frames').toContain(first);
+        expect(CAPTIONS.some(shape => shape.test(first)), `the caption is one of the five frames: ${first}`).toBe(true);
         await expect(caption, 'the time-lapse never moved on').not.toHaveText(first);
 
         // ── Pause holds it (WCAG 2.2.2: the loop runs past five seconds).

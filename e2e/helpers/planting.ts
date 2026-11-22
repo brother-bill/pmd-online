@@ -78,7 +78,7 @@ export async function buyWateringCan(page: Page): Promise<Locator> {
         await api.arrange(() => api.earnMoney(5_000));
     });
     await page.waitForFunction(() => !!(window as any).__pmdTestApi.hubStations(), undefined, { timeout: 60_000 });
-    const opened = await page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('wareshop'));
+    const opened = await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('wareshop'));
     expect(opened, 'the square is not the live scene').toBe(true);
     const shop = page.locator('app-kecleon-shop-dialog');
     await expect(shop.locator('h2.title')).toHaveText('Sudowoodo Wares');

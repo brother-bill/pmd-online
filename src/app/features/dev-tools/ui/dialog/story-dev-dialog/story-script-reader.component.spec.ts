@@ -65,7 +65,9 @@ describe('StoryScriptReaderComponent', () => {
         const lines = rows('team-alakazam');
         expect(lines).toContain(`Alakazam: ${instant('story.act1.alakazam.meet.1')}`);
         expect(lines).toContain(`Charizard: ${instant('story.act1.alakazam.walk.2')}`);
-        expect(lines.at(-1)).toBe(`Eevee: ${instant('story.act1.alakazam.after.1', { player: 'Pikachu', partner: 'Eevee' })}`);
+        expect(lines).toContain(`Eevee: ${instant('story.act1.alakazam.after.1', { player: 'Pikachu', partner: 'Eevee' })}`);
+        // It ends on the pointer to the guild desk (owner 2026-11-22).
+        expect(lines.at(-1)).toBe(`Eevee: ${instant('story.act1.alakazam.after.2', { player: 'Pikachu', partner: 'Eevee', way: 'southeast' })}`);
         expect(lines[0]).toMatch(/^\(A flash at the dungeon gate/);
     });
 

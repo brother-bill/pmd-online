@@ -14,10 +14,10 @@ import {
     BUILT_JIRACHI_DAYS,
     CHIMECHO,
     JIRACHI,
-    JIRACHI_STAGE_CLEARS,
     KECLEON,
     WHISCASH,
     jirachiDayStation,
+    jirachiStageClears,
     jirachiStageMarks,
 } from './jirachi-week-cutscene';
 import type { JirachiStageRole } from './jirachi-week-cutscene';
@@ -204,7 +204,8 @@ describe("Jirachi's Week: every mark clear of the keepers left in view", () => {
         const south = layout.roads.find(road => road.name === 'south')!.returnSpawn;
         for (const day of BUILT_JIRACHI_DAYS) {
             it(`day ${day} on the ${layout.id} square`, () => {
-                const hidden = new Set([...JIRACHI_STAGE_CLEARS, jirachiDayStation(day)].filter(Boolean));
+                const clears = jirachiStageClears(layout.jirachiStone, key => layout.stations.find(row => row.key === key) ?? null);
+                const hidden = new Set([...clears, jirachiDayStation(day)].filter(Boolean));
                 const keepers = squareActors(layout, { jirachi: false }).filter(
                     actor => actor.id === 'visitor' || (actor.id.startsWith('keeper:') && !hidden.has(actor.id.slice('keeper:'.length))),
                 );
