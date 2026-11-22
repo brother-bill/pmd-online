@@ -58,7 +58,10 @@ which put the editor away and left the player standing in the room.
   `step`, snapped with reduced motion on for that moment and then set back
   to the player's setting. All of this lives in the service (main chunk)
   because the camp 3D chunk sat 10 bytes under its 175 KB gzip cap. It now
-  measures 179,181 B, 9 B less than before (`camp-3d-chunk.spec.ts`).
+  measures 179,181 B, 9 B less than before (`camp-3d-chunk.spec.ts`). The
+  service writes the camera surface out (`WalkCamera`) rather than importing
+  `StageSetCamera`, so `shared/lib/three` stays reachable only from lazy
+  chunks (`lakeside-chunk.spec.ts`).
 
 ## Behavior (decided)
 

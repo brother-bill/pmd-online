@@ -11,7 +11,6 @@ import { Home3dOverlayService } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
 import type { PlotFacts, PlotFrame, PlotPoint, PlotSceneSource, PlotTap } from './plot-scene-source';
 import type { CampCameraFraming } from '../lib/decorate-return';
-import type { StageSetCamera } from '../../../shared/lib/three/stage-set-camera';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 
 /**
@@ -350,8 +349,21 @@ export class Camp3dWalkService extends FullViewHost {
     }
 }
 
-/** What the walk service reads and resumes of a walk view's `StageSetCamera`. */
-export type WalkCamera = Pick<StageSetCamera, 'azimuth' | 'stop' | 'goal' | 'turn' | 'zoomTo' | 'step' | 'setReducedMotion'>;
+/**
+ * What the walk service reads and resumes of a walk view's camera: the
+ * `StageSetCamera` surface it uses, written out rather than imported, since
+ * `shared/lib/three` is only ever reached from the lazy 3D chunks
+ * (`lakeside-chunk.spec.ts`).
+ */
+export interface WalkCamera {
+    readonly azimuth: number;
+    readonly stop: number;
+    readonly goal: { readonly dist: number };
+    turn(direction: -1 | 1): void;
+    zoomTo(dist: number): void;
+    step(dtSec: number, follow: null): unknown;
+    setReducedMotion(on: boolean): void;
+}
 
 /** Run `then` after `count` animation frames (at once where there is no `requestAnimationFrame`). */
 function afterFrames(count: number, then: () => void): void {

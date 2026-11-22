@@ -100,7 +100,7 @@ function setup() {
         progress: { reset: vi.fn(async () => {}) },
         storyState: { resetStory: vi.fn(async () => {}), markBeat: vi.fn(async () => {}) },
         progression: { refresh: vi.fn(async () => {}) }, featureGates: { refresh: vi.fn(async () => {}) },
-        gallery: { setOpen: vi.fn() }, worldMap: { isOpen: () => false, close: vi.fn() }, homeEditor: { close: vi.fn() },
+        gallery: { setOpen: vi.fn() }, worldMap: { isOpen: () => false, close: vi.fn() }, homeEditor: { close: vi.fn(), forgetWhenClosed: vi.fn() },
         pond: { close: vi.fn(async () => { loop.wake(); }) },
         fishing: { autoReelForTest: vi.fn() },
         home3dOverlay: { close: vi.fn(async () => {}), setForced: vi.fn() },
