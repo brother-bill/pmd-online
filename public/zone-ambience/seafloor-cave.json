@@ -1,0 +1,147 @@
+{
+    "version": 1,
+    "slug": "seafloor-cave",
+    "painting": {
+        "width": 360,
+        "height": 336
+    },
+    "water": [],
+    "lights": [
+        {
+            "id": "crown-crystal",
+            "x": 164,
+            "y": 9,
+            "radius": 44,
+            "color": "#e0f8f0",
+            "strength": 0.8,
+            "flicker": "pulse"
+        },
+        {
+            "id": "crown-west-crystal",
+            "x": 117,
+            "y": 24,
+            "radius": 36,
+            "color": "#e0f8f0",
+            "strength": 0.7,
+            "flicker": "pulse"
+        },
+        {
+            "id": "crown-east-crystal",
+            "x": 239,
+            "y": 24,
+            "radius": 36,
+            "color": "#e0f8f0",
+            "strength": 0.7,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-west-crystal",
+            "x": 45,
+            "y": 49,
+            "radius": 36,
+            "color": "#e0f8f0",
+            "strength": 0.7,
+            "flicker": "pulse"
+        },
+        {
+            "id": "north-east-crystal",
+            "x": 314,
+            "y": 49,
+            "radius": 36,
+            "color": "#e0f8f0",
+            "strength": 0.7,
+            "flicker": "pulse"
+        },
+        {
+            "id": "west-green-crystal",
+            "x": 80,
+            "y": 86,
+            "radius": 32,
+            "color": "#a8f8d8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "east-green-crystal",
+            "x": 284,
+            "y": 82,
+            "radius": 32,
+            "color": "#a8f8d8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "west-wall-crystal",
+            "x": 57,
+            "y": 133,
+            "radius": 36,
+            "color": "#e0f8f0",
+            "strength": 0.7,
+            "flicker": "pulse"
+        },
+        {
+            "id": "east-wall-crystal",
+            "x": 300,
+            "y": 133,
+            "radius": 36,
+            "color": "#e0f8f0",
+            "strength": 0.7,
+            "flicker": "pulse"
+        },
+        {
+            "id": "west-low-crystal",
+            "x": 84,
+            "y": 173,
+            "radius": 36,
+            "color": "#e0f8e8",
+            "strength": 0.7,
+            "flicker": "pulse"
+        },
+        {
+            "id": "east-low-crystal",
+            "x": 275,
+            "y": 173,
+            "radius": 36,
+            "color": "#e0f8e8",
+            "strength": 0.7,
+            "flicker": "pulse"
+        },
+        {
+            "id": "west-foot-crystal",
+            "x": 84,
+            "y": 223,
+            "radius": 32,
+            "color": "#b0f8e8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "east-foot-crystal",
+            "x": 273,
+            "y": 223,
+            "radius": 32,
+            "color": "#b0f8e8",
+            "strength": 0.6,
+            "flicker": "pulse"
+        },
+        {
+            "id": "small-west-crystal",
+            "x": 109,
+            "y": 207,
+            "radius": 20,
+            "color": "#98e8f8",
+            "strength": 0.5,
+            "flicker": "pulse"
+        },
+        {
+            "id": "small-east-crystal",
+            "x": 250,
+            "y": 207,
+            "radius": 20,
+            "color": "#98e8f8",
+            "strength": 0.5,
+            "flicker": "pulse"
+        }
+    ],
+    "mood": "underwater"
+}

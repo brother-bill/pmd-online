@@ -1,0 +1,30 @@
+{
+    "version": 1,
+    "slug": "bountiful-sea",
+    "painting": {
+        "width": 456,
+        "height": 240
+    },
+    "water": [],
+    "lamps": [
+        {
+            "id": "west-stair-shell-lamp",
+            "sheet": "Beach_Shell_Lamp.None",
+            "x": 200,
+            "y": 104,
+            "lightOffset": { "x": 0, "y": -28 },
+            "radius": 56,
+            "color": "#ffd890"
+        },
+        {
+            "id": "east-stair-shell-lamp",
+            "sheet": "Beach_Shell_Lamp.None",
+            "x": 256,
+            "y": 104,
+            "lightOffset": { "x": 0, "y": -28 },
+            "radius": 56,
+            "color": "#ffd890"
+        }
+    ],
+    "mood": "coastal"
+}
