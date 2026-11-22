@@ -19,7 +19,19 @@
  * on the Landing) are not in the shots.
  *
  * Writes `<prefix>-<state>-<size>.png` into the output folder, one per row of
- * STATES and size. `--prefix after` is the e2e ticket's rerun on its branch.
+ * the walk's states and size. There are two walks, because the redesign
+ * replaced every control the first one presses:
+ *
+ * - `before` (BEFORE_STATES): the Post as the audit found it, a select, a
+ *   table and per-tab forms. It only runs on a build from before the shell
+ *   ticket (#1702), so the operator checks out the audit's commit
+ *   (f9453e312) to take it.
+ * - `after` (AFTER_STATES): the shipped redesign, the shop's shelf of tiles
+ *   with its pane on every counter, the wallet header, the steppers, the
+ *   friend picker and the confirmations. Runs on `main` from #4601 on.
+ *
+ * `--prefix after` picks the after walk and `--prefix before` the before
+ * one; `--walk before|after` overrides that for any other prefix.
  *
  * It launches Chromium, so it cannot run in a fleet agent job
  * (config/fleet-e2e-guard.mjs's reason holds for any browser). From
@@ -27,11 +39,12 @@
  *
  *   (cd ../.. && pnpm exec turbo run build --filter=@singularity/pmd-capture --filter=@singularity/pmd-contracts)
  *   pnpm run e2e:build && pnpm run e2e:serve &
- *   node scripts/capture-trade-post.cjs --prefix before
+ *   node scripts/capture-trade-post.cjs --prefix after
  *
  * Options: --base <url> (default http://localhost:4201), --out <dir>
  * (default docs/review/trade-post-redesign), --prefix <label> (default
- * before). Reads the live CDN. Not a spec: nothing is asserted.
+ * before), --walk <before|after>. Reads the live CDN. Not a spec: nothing
+ * is asserted.
  */
 const path = require('node:path');
 const fs = require('node:fs');
@@ -59,6 +72,11 @@ function option(name, fallback) {
 const BASE = option('base', 'http://localhost:4201');
 const OUT = path.resolve(APP, option('out', 'docs/review/trade-post-redesign'));
 const PREFIX = option('prefix', 'before');
+const WALK = option('walk', PREFIX === 'after' ? 'after' : 'before');
+if (WALK !== 'before' && WALK !== 'after') {
+    console.error(`--walk is before or after, not ${WALK}`);
+    process.exit(2);
+}
 
 const SIZES = [
     { tag: '2560x1440', viewport: { width: 2560, height: 1440 } },
@@ -251,14 +269,31 @@ async function stubServer(context) {
 
 // ─── the walk ───
 
-/** Each state the audit points at, in the order the walk reaches them. */
-const STATES = [
+/** Each state the audit points at, in the order the before walk reaches them. */
+const BEFORE_STATES = [
     'market', 'market-search', 'market-buy-confirm',
     'sell', 'sell-price', 'sell-list-confirm',
     'vault',
     'imports', 'imports-sell-confirm',
     'parcels', 'parcels-compose',
 ];
+
+/**
+ * The same steps on the redesign, in the order the after walk reaches them.
+ * The README's before/after table pairs each with the before state it
+ * answers; the extra rows are steps the old Post did not have (a stall's
+ * listings and its form on separate shelves, the withdraw pane, the sell
+ * shelf, Sent, the friend picker and the review).
+ */
+const AFTER_STATES = [
+    'market', 'market-search', 'market-buy-confirm',
+    'stall', 'stall-new', 'stall-price-corrected', 'stall-list-confirm',
+    'vault', 'vault-withdraw',
+    'imports', 'imports-sell', 'imports-sell-confirm',
+    'parcels', 'parcels-sent', 'parcels-friend', 'parcels-review',
+];
+
+const STATES = WALK === 'after' ? AFTER_STATES : BEFORE_STATES;
 
 const M = EN.story.market;
 
@@ -297,7 +332,6 @@ async function captureAt(browser, size) {
         await page.evaluate(() => window.__pmdTestApi.openHubStation('post'));
         const dialog = page.getByRole('dialog', { name: M.title });
         await dialog.waitFor({ timeout: 30_000 });
-        const tab = name => dialog.getByRole('tab', { name, exact: true }).click();
         const confirm = async (title, state) => {
             const prompt = page.getByRole('alertdialog', { name: title });
             await prompt.waitFor({ timeout: 15_000 });
@@ -306,60 +340,159 @@ async function captureAt(browser, size) {
             await prompt.waitFor({ state: 'hidden', timeout: 15_000 });
         };
 
-        // Market: page 1, then a partial name under Items, then a Buy.
-        const firstListing = dialog.locator('table tbody th').first();
-        await firstListing.waitFor({ timeout: 30_000 });
-        await shot('market');
-        await dialog.locator('select').selectOption('item');
-        const search = dialog.locator('input[type="search"]');
-        await search.fill('Oran');
-        await search.press('Enter');
-        await dialog.getByText(M.empty.market, { exact: true }).waitFor({ timeout: 15_000 });
-        await shot('market-search');
-        await dialog.locator('select').selectOption('');
-        await firstListing.waitFor({ timeout: 15_000 });
-        await dialog.getByRole('button', { name: /^Buy .* for \d+ Poké$/ }).first().click();
-        await confirm(M.buy.confirm.title, 'market-buy-confirm');
-
-        // Sell: the stall, a chosen row's price form, and an over-the-band price.
-        await tab(M.tabs.stall);
-        await dialog.getByRole('button', { name: /^Take down the listing for / }).first().waitFor({ timeout: 15_000 });
-        await shot('sell');
-        await dialog.getByRole('button', { name: M.list.pick, exact: true }).first().click();
-        const price = dialog.locator('#post-price');
-        await price.waitFor({ timeout: 15_000 });
-        await price.scrollIntoViewIfNeeded();
-        await shot('sell-price');
-        await price.fill('99999');
-        await dialog.getByRole('button', { name: M.action.list, exact: true }).click();
-        await confirm(M.list.confirm.title, 'sell-list-confirm');
-
-        // Vault: the wallet row first, every row "Ready to withdraw".
-        await tab(M.tabs.vault);
-        await dialog.getByRole('button', { name: /^Withdraw .* from the vault$/ }).first().waitFor({ timeout: 15_000 });
-        await shot('vault');
-
-        // Imports: today's stock, the sell list, and a sell's confirmation.
-        await tab(M.tabs.imports);
-        await dialog.getByRole('button', { name: /^Import .* for \d+ Poké$/ }).first().waitFor({ timeout: 15_000 });
-        await shot('imports');
-        await dialog.getByRole('button', { name: /^Sell .* to Kecleon Imports$/ }).first().click();
-        await confirm(M.imports.sell.confirm.title, 'imports-sell-confirm');
-
-        // Parcels: the one mixed list, then Compose with the number a player
-        // CAN see typed in (the pseudonym's discriminator, not an id).
-        await tab(M.tabs.parcels);
-        await dialog.getByRole('button', { name: M.parcels.accept, exact: true }).first().waitFor({ timeout: 15_000 });
-        await shot('parcels');
-        await dialog.getByRole('button', { name: M.list.pick, exact: true }).first().click();
-        const recipient = dialog.locator('#post-player');
-        await recipient.waitFor({ timeout: 15_000 });
-        await recipient.fill('4821');
-        await recipient.scrollIntoViewIfNeeded();
-        await shot('parcels-compose');
+        if (WALK === 'after') await walkAfter(page, dialog, shot, confirm);
+        else await walkBefore(page, dialog, shot, confirm);
     } finally {
         await context.close();
     }
+}
+
+/** The Post as the audit found it (a build from before #1702). */
+async function walkBefore(page, dialog, shot, confirm) {
+    const tab = name => dialog.getByRole('tab', { name, exact: true }).click();
+
+    // Market: page 1, then a partial name under Items, then a Buy.
+    const firstListing = dialog.locator('table tbody th').first();
+    await firstListing.waitFor({ timeout: 30_000 });
+    await shot('market');
+    await dialog.locator('select').selectOption('item');
+    const search = dialog.locator('input[type="search"]');
+    await search.fill('Oran');
+    await search.press('Enter');
+    await dialog.getByText(M.empty.market, { exact: true }).waitFor({ timeout: 15_000 });
+    await shot('market-search');
+    await dialog.locator('select').selectOption('');
+    await firstListing.waitFor({ timeout: 15_000 });
+    await dialog.getByRole('button', { name: /^Buy .* for \d+ Poké$/ }).first().click();
+    await confirm(M.buy.confirm.title, 'market-buy-confirm');
+
+    // Sell: the stall, a chosen row's price form, and an over-the-band price.
+    await tab(M.tabs.stall);
+    await dialog.getByRole('button', { name: /^Take down the listing for / }).first().waitFor({ timeout: 15_000 });
+    await shot('sell');
+    await dialog.getByRole('button', { name: M.list.pick, exact: true }).first().click();
+    const price = dialog.locator('#post-price');
+    await price.waitFor({ timeout: 15_000 });
+    await price.scrollIntoViewIfNeeded();
+    await shot('sell-price');
+    await price.fill('99999');
+    await dialog.getByRole('button', { name: M.action.list, exact: true }).click();
+    await confirm(M.list.confirm.title, 'sell-list-confirm');
+
+    // Vault: the wallet row first, every row "Ready to withdraw".
+    await tab(M.tabs.vault);
+    await dialog.getByRole('button', { name: /^Withdraw .* from the vault$/ }).first().waitFor({ timeout: 15_000 });
+    await shot('vault');
+
+    // Imports: today's stock, the sell list, and a sell's confirmation.
+    await tab(M.tabs.imports);
+    await dialog.getByRole('button', { name: /^Import .* for \d+ Poké$/ }).first().waitFor({ timeout: 15_000 });
+    await shot('imports');
+    await dialog.getByRole('button', { name: /^Sell .* to Kecleon Imports$/ }).first().click();
+    await confirm(M.imports.sell.confirm.title, 'imports-sell-confirm');
+
+    // Parcels: the one mixed list, then Compose with the number a player
+    // CAN see typed in (the pseudonym's discriminator, not an id).
+    await tab(M.tabs.parcels);
+    await dialog.getByRole('button', { name: M.parcels.accept, exact: true }).first().waitFor({ timeout: 15_000 });
+    await shot('parcels');
+    await dialog.getByRole('button', { name: M.list.pick, exact: true }).first().click();
+    const recipient = dialog.locator('#post-player');
+    await recipient.waitFor({ timeout: 15_000 });
+    await recipient.fill('4821');
+    await recipient.scrollIntoViewIfNeeded();
+    await shot('parcels-compose');
+}
+
+/**
+ * The shipped redesign: the same counters in the same order, through the
+ * shelf and its pane. Clicks, as the before walk's: the keyboard journey is
+ * `e2e/tests/trade-post.spec.ts`. Nothing is written: each confirmation is
+ * shot and then dismissed with Not now.
+ */
+async function walkAfter(page, dialog, shot, confirm) {
+    const tab = name => dialog.getByRole('tab', { name, exact: true }).click();
+    const grid = name => dialog.getByRole('grid', { name, exact: true });
+    const tiles = name => grid(name).locator('button.icon');
+    const button = name => dialog.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
+
+    // Market: the wallet header, the shelf and the cursor's pane.
+    await dialog.getByText(M.wallet.line.replace('{{amount}}', String(VAULT.wallet)), { exact: true }).waitFor({ timeout: 30_000 });
+    const listings = tiles(M.grid.label);
+    await listings.first().waitFor({ timeout: 30_000 });
+    await shot('market');
+    // A whole item name filters under Everything now, on Enter as the hint says.
+    const search = dialog.getByRole('searchbox', { name: M.search.label });
+    await search.fill('Oran Berry');
+    await search.press('Enter');
+    await grid(M.grid.label).getByRole('button', { name: /^Reviver Seed/ }).first().waitFor({ state: 'detached', timeout: 15_000 });
+    await shot('market-search');
+    await search.fill('');
+    await search.press('Enter');
+    await grid(M.grid.label).getByRole('button', { name: /^Reviver Seed/ }).first().waitFor({ timeout: 15_000 });
+    // The second tile (the ten Oran Berries), its pane's Buy, the confirmation.
+    await listings.nth(1).click();
+    await button(/^Buy for \d+ Poké: /).click();
+    await confirm(M.buy.confirm.title, 'market-buy-confirm');
+
+    // Your stall: the listings shelf, then a Vault good's form.
+    await tab(M.tabs.stall);
+    await tiles(M.list.listings).first().waitFor({ timeout: 15_000 });
+    await shot('stall');
+    await button(M.stall.mode.new).click();
+    await tiles(M.stall.grid.picks).first().click();
+    const price = dialog.getByRole('spinbutton', { name: M.list.price.label, exact: true });
+    await price.waitFor({ timeout: 15_000 });
+    await shot('stall-new');
+    // Over the band: the stepper corrects it and says so (S-4), and Enter goes on to List.
+    await price.fill('99999');
+    await price.press('Enter');
+    await button(/^List for \d+P$/).waitFor({ timeout: 15_000 });
+    await shot('stall-price-corrected');
+    await button(/^List for \d+P$/).click();
+    await confirm(M.list.confirm.title, 'stall-list-confirm');
+
+    // Vault: the wallet tile first, then a stack's pane with How many.
+    await tab(M.tabs.vault);
+    const vault = tiles(M.tabs.vault);
+    await vault.first().waitFor({ timeout: 15_000 });
+    await shot('vault');
+    await vault.nth(2).click();
+    await button(/^Withdraw /).first().waitFor({ timeout: 15_000 });
+    await shot('vault-withdraw');
+
+    // Kecleon Imports: today's stock, then the sell shelf with its prices.
+    await tab(M.tabs.imports);
+    await tiles(M.imports.grid.buy).first().waitFor({ timeout: 15_000 });
+    await shot('imports');
+    await button(M.imports.mode.sell).click();
+    const sell = tiles(M.imports.grid.sell);
+    await sell.first().waitFor({ timeout: 15_000 });
+    await sell.nth(1).click();
+    await shot('imports-sell');
+    await button(/^Sell .* to Kecleon Imports for \d+ Poké$/).click();
+    await confirm(M.imports.sell.confirm.title, 'imports-sell-confirm');
+
+    // Parcels: the Inbox's parcel that asks 200 Poké (both sides in the pane),
+    // Sent, then a send as far as its review.
+    await tab(M.tabs.parcels);
+    const inbox = tiles(M.parcels.grid.inbox);
+    await inbox.first().waitFor({ timeout: 15_000 });
+    await inbox.first().click();
+    await shot('parcels');
+    await button(M.parcels.mode.sent).click();
+    await tiles(M.parcels.grid.sent).first().waitFor({ timeout: 15_000 });
+    await shot('parcels-sent');
+    await button(M.parcels.mode.send).click();
+    await tiles(M.parcels.grid.goods).first().click();
+    await button(/^Next: choose who gets /).click();
+    const who = tiles(M.parcels.grid.who);
+    await who.first().waitFor({ timeout: 15_000 });
+    await shot('parcels-friend');
+    await who.first().click();
+    await button(/^Send to /).click();
+    await button(/^Send (?!to ).+ to /).waitFor({ timeout: 15_000 });
+    await shot('parcels-review');
 }
 
 (async () => {
