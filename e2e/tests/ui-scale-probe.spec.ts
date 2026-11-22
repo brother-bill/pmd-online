@@ -28,6 +28,7 @@ import {
 } from '../helpers/readable-text';
 import { waitForSceneRevealed } from '../helpers/scene-reveal';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
+import { routeWaresStock } from '../helpers/wares-stock';
 
 /**
  * The UI magnification model, in a real layout engine: one desktop, one
@@ -1051,6 +1052,9 @@ test.describe('small phone, 360x640, every station', () => {
 
         const stations: string[] = await page.evaluate(() => (window as any).__pmdTestApi.hubStationKeys());
         expect(stations.length, 'the station table').toBeGreaterThanOrEqual(16);
+        // Sudowoodo's shelves are api-time's day stock (#4598): answered, so
+        // the floors are measured on his tiles rather than a closed stall.
+        await routeWaresStock(page);
         const frame = page.locator('.pmd-dialog-pane app-pmd-dialog-frame');
         const faults: string[] = [];
         for (const station of stations) {

@@ -22,6 +22,7 @@ import {
 } from './flower-genetics';
 import { ITEM_CONFIGS } from '../types/dungeon-item-types';
 import { SHOP_PRICING, dailyShopStock } from './shops/shop.config';
+import { waresStockForDayKey } from '@singularity/pmd-contracts';
 import { dungeonShopStock } from './shops/kecleon-shop.config';
 
 describe('item registry (doc 06)', () => {
@@ -247,10 +248,14 @@ describe('crafting materials and tools (doc 53 §1)', () => {
         expect(FLOOR_LOOT_POOL.filter(id => crafting.has(id))).toEqual([]);
         for (let day = 1; day <= 28; day++) {
             const date = `2026-10-${String(day).padStart(2, '0')}`;
-            for (const kind of ['items', 'tms', 'wares'] as const) {
+            for (const kind of ['items', 'tms'] as const) {
                 const stock = dailyShopStock(date, 9, kind);
                 expect(stock.filter(entry => crafting.has(entry.itemKey)), `${date} ${kind}`).toEqual([]);
             }
+            // Sudowoodo's day stock is api-time's (#4598), rolled from the
+            // same day key every client sends.
+            const wares = waresStockForDayKey(date) ?? [];
+            expect(wares.filter(row => crafting.has(row.itemKey)), `${date} wares`).toEqual([]);
         }
         for (let seed = 1; seed <= 200; seed++) {
             const stall = dungeonShopStock(seed * 7919, 30);
