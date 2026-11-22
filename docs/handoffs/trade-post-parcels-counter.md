@@ -116,8 +116,18 @@ From `apps/pmd-online`:
   → review → Send), the typed-ID fallback (own ID refused, invalid refused,
   Enter chooses), loading and unknown-ID lines, steps across a tab switch,
   a refused send, and the empty vault.
-- See the job's final message for lint, typecheck, validate:story-keys,
-  i18n:state --check, the town AOT run and the full suite.
+- `pnpm run lint` passed (no hits in the touched files; the warnings it
+  prints are the existing repo-wide `no-fixed-type` ones).
+  `lib-allowlist.mjs` was not edited, so the brief's `eslint . --no-cache`
+  was not required. One attempt ran out of Node's default 2 GiB heap
+  beside a running typecheck and was not repeated.
+- `pnpm run typecheck`, `pnpm run validate:story-keys` and
+  `pnpm run i18n:state -- --check` all passed. `pnpm run lint:spelling`
+  passed after this note was written.
+- The town AOT run, `ng test --include='src/app/features/town/**/*.spec.ts'`
+  with a 6 GiB heap: 174 files, 3,017 tests passed.
+- Full `pnpm run test`: 1,596 files, 27,577 tests passed (17 skipped), and
+  the script specs had no failures.
 - Not run: Playwright, which a fleet job cannot run, so nothing was checked
   on screen. The operator should look at the Parcels tab at 2560x1440 and
   390x844: an empty inbox, a mix of pending and settled parcels, and each
