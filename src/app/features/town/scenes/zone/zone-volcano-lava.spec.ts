@@ -195,12 +195,13 @@ describe.each(ZONES)('$slug volcano sidecar', zone => {
     it('keeps the walk the map gives: arrival to every station and exit, and no foot on lava', () => {
         const { ground, reach } = walk(zone.slug);
         expect(reach.size).toBe(zone.reach);
-        expect(ground.stations.map(station => station.name).sort()).toEqual(zone.stations);
-        for (const station of ground.stations) {
+        const map = readDistrictMap(JSON.parse(readFileSync(`public/maps/zone-${zone.slug}.json`, 'utf8')));
+        const stations = map.stations.filter(station => station.name !== 'spawn');
+        expect(stations.map(station => station.name).sort()).toEqual(zone.stations);
+        for (const station of stations) {
             const near = points(reach).some(([x, y]) => Math.hypot(x - station.x, y - station.y) <= BALANCE.walkUpPromptRadiusPx);
             expect(near, station.name).toBe(true);
         }
-        const map = readDistrictMap(JSON.parse(readFileSync(`public/maps/zone-${zone.slug}.json`, 'utf8')));
         expect([...map.exits.keys()].sort()).toEqual(zone.exits);
         for (const exit of ground.exits) {
             const touches = points(reach).some(([x, y]) => x + 8 > exit.x && x - 8 < exit.x + exit.w && y + 16 > exit.y && y < exit.y + exit.h);
