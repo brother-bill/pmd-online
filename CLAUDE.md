@@ -54,9 +54,11 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     breaking an importer in `e2e/`, all failed on a warm cache (2026-10-17).
     A repeat warm run over the same error exits 1 rather than 2, which is
     still a failure.
-  - The script exports a 4 GiB heap for its tsc runs. A COLD spec project
-    peaks at ~2.8 GiB, and Node's default heap on the fleet box is 2 GiB, so
-    without it a fresh worktree's first typecheck died with exit 134.
+  - The script exports a 6 GiB heap for its tsc runs, the same as `lint`
+    and `test`. A COLD spec project peaked at ~2.8 GiB on 2026-10-17 and
+    needs ~4.15 GB now (2026-11-23: singularity bump run 45068204399 died at
+    ~4075 MB under the old 4 GiB), and Node's default heap on the fleet box is
+    2 GiB, so without it a fresh worktree's first typecheck dies with exit 134.
   - **The eslint cache can hide a real failure.** It keys each file on that
     file's own content and the config, so two things go stale in silence:
     a typed rule's verdict on an IMPORTER when only the imported types
