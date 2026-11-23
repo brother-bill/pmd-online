@@ -516,6 +516,20 @@ export const MODEL_REGISTRY = {
     'kitchen_microwave': roomShipped('kitchen_microwave'),
     'kitchen_counter': roomShipped('kitchen_counter'),
     'trophy_shelf': roomShipped('trophy_shelf'),
+    // The flat pieces with something standing in their art (#4720, `FLAT_FURNITURE_3D`), one a
+    // floor, rug or wall furniture id; the art order is `docs/art/flat-pieces-3d/README.md`. Not in
+    // `ROOM_MODEL_FURNITURE`: the room and the yard look a slot up for object and surface rows only,
+    // so these stand nowhere until a view reads `flatModelSlot`.
+    'picnic_blanket': placeholder('picnic_blanket'),
+    'flowerbed': placeholder('flowerbed'),
+    'weeds_clover': placeholder('weeds_clover'),
+    'fairy_ring': placeholder('fairy_ring'),
+    'cushion': placeholder('cushion'),
+    'pokeball_cushion': placeholder('pokeball_cushion'),
+    'yarn_cushion': placeholder('yarn_cushion'),
+    'wall_plant_shelf': placeholder('wall_plant_shelf'),
+    'explorer_bag': placeholder('explorer_bag'),
+    'festival_wind_chime': placeholder('festival_wind_chime'),
     // The landscape (#3519), one a kind (`SCENERY_KINDS`): the pilot's Tripo
     // models, sized by their longest side in world units (a yard cell is 0.5).
     'scenery_conifer_a': scenery('conifer_a', 3.6, 0.5),
