@@ -235,6 +235,59 @@ them from then on.
 - **Release:** the night destroys the lamps with itself (re-init, shutdown). The
   lamps also let go on the scene's own `shutdown` and `destroy`.
 
+#### Shipped Friend Area nights: plains, badlands and desert (2026-11-22)
+
+Nine sidecars (#1747), every Friend Area tagged `plains`, `badlands` or
+`desert`. Each mood is the one its habitat tag already names, so writing it
+down changes no grade. None sets `biome` or `lava`.
+
+| Area | Mood | Water | Lights | Lamps |
+|---|---|---|---|---|
+| Beau Plains | temperate | the distant lake (1 still) | none | 2 `Garden_Lantern_Post`, a `Campfire_Set` |
+| Sky Blue Plains | temperate | none | none | 2 `Lantern_Stone`, a `Campfire_Set` |
+| Sacred Field | temperate | none | none | 2 `Lantern_Stone`, a `Campfire_Set` |
+| Safari | temperate | none | none | an `Explorer_Campfire_Set`, 2 `Crafted_Iron_Lantern` |
+| Wild Plains | temperate | none | none | a `Campfire_Set`, 2 `Garden_Lantern_Post` |
+| Ravaged Field | arid | none | none | a `Campfire_Set`, 2 `Crafted_Iron_Lantern` |
+| Magnetic Quarry | arid | none | none | 2 `Crafted_Iron_Lantern` at the quarry mouth |
+| Thunder Meadow | arid | none | none | a `Campfire_Set`, 2 `Lantern_Stone` |
+| Furnace Desert | arid | none | the sinkhole's glow (`pulse`) | an `Explorer_Campfire_Set`, a `Crafted_Iron_Lantern` |
+
+`features/town/scenes/zone/friend-area-sidecars-plains.spec.ts` holds every
+one to these rules. A later batch follows the same rules, in its own spec:
+
+- **The painting is checked by SHA-256** against the tracked reference
+  manifest (`docs/reference/zone-paintings/staging/feature/zone/manifest.json`),
+  both in the spec and in the manifest's row, at the native size, which is
+  also the sidecar's `painting` and the map's size.
+- **The parse is strict and byte for byte:** the file parses to exactly
+  itself (`toStrictEqual`), ends in a newline, and a wrong slug, a wrong
+  size, a stray top-level field or a stray lamp field rejects it.
+- **Flame offsets are measured per sheet** (the spec's `LAMP_ART` table: the
+  centroid of the frame's bright warm pixels, off the CDN art). A lamp's
+  `lightOffset` equals its sheet's row, and the head light lands inside the
+  art's frame. Every sheet is in the objects manifest fixture, one frame
+  each, and the art and the footprint stand wholly on the painting.
+- **Clearances:** a lamp's art and its footprint stay 32 px or more from
+  every exit rect (`EXIT_CLEARANCE`), and its footprint 32 px or more from
+  the spawn (`SPAWN_CLEARANCE`). No footprint covers a station marker. A lamp
+  that stands no footprint is measured with the one it would have, so being
+  on collision is no way round these.
+- **Reach is unchanged** for each of the roster's extreme bodies
+  (`rosterBodies`): with the footprints standing, the spawn still floods to
+  every cell it reached before (short of the footprints themselves), walks
+  into every exit, and stands where it stood on every station.
+- **A lamp that would wall ground off goes on the scenery's own collision
+  instead.** A foot inside one of the map's colliders adds no footprint, so
+  the lamp seals nothing. Magnetic Quarry's two lanterns and Ravaged Field's
+  west lantern stand that way.
+- **Every area lights its night:** at least one source, and every lamp and
+  painted glow brightens the ground under it at midnight, on the mood's own
+  ambient.
+- **Water only where the painting has some.** Beau Plains' lake is a quiet
+  `still` region (no foam), held inside the painted lake row by row, and is
+  the only water on the nine.
+
 ### Caves, ruins and glacier sidecars (2026-11-22)
 
 Ten Friend Areas ship a sidecar of mood, lights and lamps: the Caves (Echo,
