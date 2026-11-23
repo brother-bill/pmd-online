@@ -141,6 +141,27 @@ export interface CampBiomeRiver {
 }
 
 /**
+ * A camp's blade lawn (`CampBladeGrass`), each row absent the Forest's
+ * (`CAMP_3D.blades`): `height` multiplies every blade's (at most
+ * `CAMP_3D.blades.maxLook`); `tone` the soft colour patches' factors on
+ * the ground's grass colour (`sunlit`, `deep`: r, g, b, at a patch's heart);
+ * `dry` the share of straw tips, more in a dry patch (`patch`), and their
+ * `colour`; `kinds` the seed heads' and broad leaves' shares; `floor`
+ * the share of the density a thin patch keeps (`meadow.floor`: a
+ * bunchgrass low, a lawn high); `under` the share of the under-layer's
+ * count. None of them costs a triangle but `under`'s, and the camp's
+ * `share` scales both layers.
+ */
+export interface CampBiomeBlades {
+    readonly height?: number;
+    readonly tone?: { readonly sunlit: readonly [number, number, number]; readonly deep: readonly [number, number, number] };
+    readonly dry?: { readonly share: number; readonly patch: number; readonly colour: number };
+    readonly kinds?: { readonly seed: number; readonly broad: number };
+    readonly floor?: number;
+    readonly under?: number;
+}
+
+/**
  * A camp's lawn (`CampGrass`): `share` of `CAMP_3D.grass.tufts`; `mix` the
  * scatter's part of each tuft variant in `CAMP_3D.grass.variants`' order
  * (lawn, clump, tall; the tall wisps grow in patches, up to twice their
@@ -149,12 +170,13 @@ export interface CampBiomeRiver {
  * ground's grass color toward `colour` (sRGB hex) by `amount` (0..1),
  * absent none. Height and tint cost nothing: the triangles are the mix's.
  * `blades`: the camp grows the blade lawn (`CampBladeGrass`,
- * `CAMP_3D.blades`, `share` of its `count`) in place of the tufts, which
- * then read none of `mix`, `height` and `tint`; absent, the tufts.
+ * `CAMP_3D.blades`, `share` of its `count` and its under-layer's) in its
+ * own look (`CampBiomeBlades`, `{}` the Forest's) in place of the tufts,
+ * which then read none of `mix`, `height` and `tint`; absent, the tufts.
  */
 export interface CampBiomeGrass {
     readonly share: number;
-    readonly blades?: boolean;
+    readonly blades?: CampBiomeBlades;
     readonly mix?: readonly [number, number, number];
     readonly height?: number;
     readonly tint?: { readonly colour: number; readonly amount: number };
@@ -290,8 +312,8 @@ const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
     forest: CAMP_3D.forest,
     cover: { ...CAMP_3D.cover, shrubs: 120, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0 },
-    // Single blades, not tufts (owner 2026-11-23, `CAMP_3D.blades`).
-    grass: { share: 1, blades: true },
+    // Single blades, not tufts (owner 2026-11-23, `CAMP_3D.blades`, its own look).
+    grass: { share: 1, blades: {} },
     water: CAMP_3D.water,
     lightColumn: null,
     look: { times: CAMP_3D.look.times, fog: CAMP_3D.look.fog },
@@ -361,8 +383,17 @@ const CAVESTOP: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 9,
     },
-    // A shaded hollow: low mossy clumps over long wisps, a little shorter.
-    grass: { share: 0.7, mix: [0.45, 0.4, 0.15], height: 0.9 },
+    // A shaded hollow, in blades (2026-11-23): a little shorter, deep green in the shade, broad mossy leaves, few seed heads.
+    grass: {
+        share: 0.7, mix: [0.45, 0.4, 0.15], height: 0.9,
+        blades: {
+            height: 0.9,
+            tone: { sunlit: [1.06, 1.04, 0.9], deep: [0.66, 0.8, 0.9] },
+            dry: { share: 0.004, patch: 0.03, colour: 0xc2b47a },
+            kinds: { seed: 0.015, broad: 0.06 },
+            floor: 0.45,
+        },
+    },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
@@ -445,8 +476,17 @@ const SPRING: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 0,
     },
-    // Lush and damp: taller, more of it clumps and long wisps, in the same tufts.
-    grass: { share: 0.85, mix: [0.4, 0.3, 0.3], height: 1.12 },
+    // Lush and damp, in blades (2026-11-23): taller, blue-green to minty, thick everywhere, wet broad leaves, hardly a dry tip.
+    grass: {
+        share: 0.85, mix: [0.4, 0.3, 0.3], height: 1.12,
+        blades: {
+            height: 1.12,
+            tone: { sunlit: [1.1, 1.1, 0.96], deep: [0.68, 0.84, 0.98] },
+            dry: { share: 0.003, patch: 0.02, colour: 0xc8c08a },
+            kinds: { seed: 0.02, broad: 0.06 },
+            floor: 0.55,
+        },
+    },
     water: {
         ...CAMP_3D.water,
         // The painting's teal, a lit shallow over a deep green-blue; the shore
@@ -664,8 +704,18 @@ const GARDEN: CampBiome = {
             { points: [[312, 194], [282, 194], [270, 182], [264, 174]], spacing: 0.26, scale: 0.52 },
         ],
     },
-    // A full tended lawn: mostly lawn and clumps, a little taller, long wisps only in its patches.
-    grass: { share: 1, mix: [0.55, 0.3, 0.15], height: 1.06 },
+    // A full tended lawn, in blades (2026-11-23): even and a little short, bright green, clover-like broad leaves, few gone to seed.
+    grass: {
+        share: 1, mix: [0.55, 0.3, 0.15], height: 1.06,
+        blades: {
+            height: 0.9,
+            // The lawn's ground is light: both ends darker than it, so the blades read against it.
+            tone: { sunlit: [0.94, 0.92, 0.7], deep: [0.6, 0.75, 0.8] },
+            dry: { share: 0.003, patch: 0.02, colour: 0xd0c47c },
+            kinds: { seed: 0.008, broad: 0.06 },
+            floor: 0.65,
+        },
+    },
     water: CAMP_3D.water,
     lightColumn: {
         // The painting's green shaft into the Gracidea on the stump.
@@ -760,8 +810,17 @@ const CLIFF: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 6,
     },
-    // A ledge in the wind: as much lawn, more of it long wisps.
-    grass: { share: 0.5, mix: [0.5, 0.2, 0.3] },
+    // A ledge in the wind, in blades (2026-11-23): bright yellow-green, more of it going to seed and dry at the tips.
+    grass: {
+        share: 0.5, mix: [0.5, 0.2, 0.3],
+        blades: {
+            // The ledge's ground is pale: both ends darker than it, so the blades read against it.
+            tone: { sunlit: [0.9, 0.86, 0.64], deep: [0.56, 0.7, 0.76] },
+            dry: { share: 0.012, patch: 0.1, colour: 0xdcc98a },
+            kinds: { seed: 0.04, broad: 0.02 },
+            floor: 0.4,
+        },
+    },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
@@ -865,8 +924,19 @@ const CANYON: CampBiome = {
         bankFootprint: 1.2,
         viewClear: 6,
     },
-    // Sparse dry bunchgrass: fewer tufts, few of them lawn, leaning to straw.
-    grass: { share: 0.3, mix: [0.2, 0.45, 0.35], height: 0.95, tint: { colour: 0xd8c27a, amount: 0.35 } },
+    // Dry bunchgrass, in blades (2026-11-23): clumped (a low floor), leaning to straw and olive, many dry tips and seed heads, a thin under-layer.
+    grass: {
+        share: 0.4, mix: [0.2, 0.45, 0.35], height: 0.95, tint: { colour: 0xd8c27a, amount: 0.35 },
+        blades: {
+            height: 0.95,
+            // Its floor is light: both ends darker than it, straw in the sun and olive in the deep.
+            tone: { sunlit: [1.04, 0.9, 0.6], deep: [0.68, 0.74, 0.62] },
+            dry: { share: 0.06, patch: 0.2, colour: 0xd8c27a },
+            kinds: { seed: 0.05, broad: 0.01 },
+            floor: 0.15,
+            under: 0.6,
+        },
+    },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {

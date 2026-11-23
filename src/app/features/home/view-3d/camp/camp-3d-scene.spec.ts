@@ -654,9 +654,9 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         expect([scene.counts().grass, three.getObjectByName('camp-3d-grass')!.children]).toEqual([0, []]);
         scene.setGraphics(graphicsForQuality('full'));
         await scene.grassSettled();
-        // The Forest's lawn is single blades (owner 2026-11-23): one draw, where its tufts were one a variant.
+        // The Forest's lawn is single blades (owner 2026-11-23): the blades and their short under-layer, where its tufts were one draw a variant.
         const grass = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
-        expect(grass.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades']);
+        expect(grass.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under']);
         expect(scene.counts().grass).toBeGreaterThan(0);
         expect(grass.every(mesh => mesh.visible)).toBe(true);
         // Casting nothing into the shadow map, and kept from the AO pass.
@@ -680,7 +680,9 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         const ultra = scene.counts().grass;
         expect(ultra).toBeGreaterThan(0);
         scene.setGraphics(graphicsPreset('medium'));
-        expect(scene.counts().grass).toBe(Math.floor(ultra * graphicsPreset('medium').foliageDensity));
+        // Each layer floors its own share.
+        expect(Math.floor(ultra * graphicsPreset('medium').foliageDensity) - scene.counts().grass).toBeGreaterThanOrEqual(0);
+        expect(Math.floor(ultra * graphicsPreset('medium').foliageDensity) - scene.counts().grass).toBeLessThan(2);
         scene.dispose();
     });
 

@@ -561,19 +561,22 @@ export const CAMP_3D = {
     /**
      * The blade lawn (`camp-3d-blade-grass.ts`, owner 2026-11-23, after
      * spacejack/terra's idea): single thin blades, one strip of `segs`
-     * rows and a pointed tip (`2 × segs − 1` triangles), drawn as ONE
-     * instanced draw, a camp whose biome row asks for it
-     * (`CampBiomeGrass.blades`) growing them in place of the tufts.
+     * rows and a pointed tip (`2 × segs − 1` triangles), drawn as two
+     * instanced draws on one material, a camp whose biome row asks for it
+     * (`CampBiomeGrass.blades`) growing them in place of the tufts: the
+     * blades, and under them `under`, a short broad layer of two rows that
+     * covers the ground between them (owner, the same day: "less empty
+     * space between blades or more variance").
      *
-     * - **How many.** `count` scattered once at full density (Ultra) from
-     *   the camp's seed; a setting draws the first `foliageDensity` share
-     *   of them from `grass.fromDensity` up, none below (Low and the
-     *   software row). At 7 triangles and 9 vertices a blade, every preset
-     *   draws fewer of both than the tufts did there, the Forest's shrubs
-     *   counted in (Ultra's 230,000 are 1.61M triangles, under
-     *   `grass.triangleBudget`).
+     * - **How many.** `count` and `under.count` scattered at full density
+     *   (Ultra) from the camp's seed; a setting draws the first
+     *   `foliageDensity` share of each from `grass.fromDensity` up, none
+     *   below (Low and the software row). At 7 triangles a blade and 3 an
+     *   under-blade, grass and the Forest's shrubs stay within the old
+     *   lawn's triangles at every preset (`camp-3d-cover.spec.ts`), and
+     *   the vertices within the tufts' (9 and 5 a blade).
      * - **Where.** Grass ground off every keep-out, as the tufts. Dense
-     *   in meadows of `meadow` noise and thin between (`floor` of the
+     *   in meadows of `meadow` noise and thinner between (`floor` of the
      *   density there), full on the camp and `falloff.from` units round it,
      *   thinning to `falloff.floor` by `falloff.to`: the camera is pitched
      *   and at most `STAGE_SET_CAMERA.maxDistance` off its leader, so past
@@ -582,8 +585,21 @@ export const CAMP_3D = {
      *   shorter, so the lawn thins into the dirt.
      * - **Shape.** `width` and `height` (min and spread, world units,
      *   `meadowHeight` taller in a meadow), `lean` and `curve` (forward
-     *   over the blade's height, at most); a blade's colour is the ground's
-     *   grass colour jittered by `jitter` (hue turns, lightness, ±half).
+     *   over the blade's height, at most); `flare` widens a blade at its
+     *   root. `patches` is a noise of its own: short lawn (`short` of the
+     *   height, broader and upright) in some patches, tall wisps (`tall`,
+     *   thinner, curling and swaying more) in others. `kinds`: a share of
+     *   the blades are seed heads (a stem and a straw spike, more in the
+     *   tall patches) or broad leaves (short, wide and drooping, more in the
+     *   short ones). `maxLook` is the most a biome's `height` may lift it.
+     * - **Colour.** The ground's grass colour, times `tone` in soft
+     *   patches of its own noise: up to `sunlit` (r, g, b factors: a
+     *   lighter yellow-green) in some, `deep` (a darker, bluer green) in
+     *   others, the ground's own between, so the lawn keeps the ground's
+     *   green on the whole; then jittered per blade by `jitter` (hue turns,
+     *   lightness, ±half). `dry`: a share of the tips go to straw
+     *   (`colour`), more in `dry.scale` patches (`patch`). A biome may
+     *   give its own (`CampBiomeBlades`).
      * - **Shade.** Root to tip: the root is the ground's own colour, a
      *   little of the blade's, desaturated (`rootSat`) and darkened
      *   (`rootDark`); the tip is the blade's colour, lit (`tipLight`) and
@@ -595,21 +611,34 @@ export const CAMP_3D = {
      *   colour, so there is no line where the lawn stops.
      * - **Wind.** Value noise scrolling across the field at `wind.speed`
      *   along `wind.dir`, `wind.scale` gusts a unit: the tip bends down
-     *   wind by `bend` of its height at a full gust, plus a `flutter`.
-     *   Reduce Motion's `uWind` 0 holds every blade still.
+     *   wind by `bend` of its height at a full gust, plus a `flutter`,
+     *   times each blade's sway weight (`sway`: the under-layer and broad
+     *   leaves less, the tall wisps and seed heads more). Reduce Motion's
+     *   `uWind` 0 holds every blade still.
+     * - **Under.** Its own stream, `segs` 2: `height` and `width` (min,
+     *   spread), `lean`, `curve`; full on the camp and `falloff.from`
+     *   round it, none by `falloff.to` (where the camera sees it close);
+     *   `thin` of it gives way in a meadow, so it is densest where the
+     *   blades are thinnest; `shade` darkens it, as under the blades.
      */
     blades: {
-        count: 230000,
+        count: 200000,
         segs: 4,
-        width: { min: 0.018, spread: 0.016 },
-        height: { min: 0.12, spread: 0.18 },
-        meadowHeight: 0.35,
-        lean: 0.3,
-        curve: 0.45,
-        meadow: { scale: 0.16, floor: 0.22 },
-        falloff: { from: 2, to: 10, floor: 0 },
+        width: { min: 0.016, spread: 0.026 },
+        flare: 0.35,
+        height: { min: 0.1, spread: 0.16 },
+        meadowHeight: 0.3,
+        patches: { scale: 0.13, short: 0.55, tall: 1.75 },
+        lean: 0.42,
+        curve: 0.62,
+        kinds: { seed: 0.025, broad: 0.04 },
+        maxLook: 1.25,
+        meadow: { scale: 0.16, floor: 0.45 },
+        falloff: { from: 2, to: 9, floor: 0 },
         edge: 0.5,
-        jitter: { hue: 0.05, light: 0.3 },
+        tone: { scale: 0.21, sunlit: [1.2, 1.1, 0.82], deep: [0.74, 0.85, 0.92] },
+        dry: { share: 0.008, patch: 0.08, scale: 0.09, colour: 0xd2bd72 },
+        jitter: { hue: 0.04, light: 0.2 },
         rootSat: 0.6,
         rootDark: 0.78,
         tipLight: 1.35,
@@ -618,6 +647,18 @@ export const CAMP_3D = {
         back: 0.7,
         fade: { from: 5, to: 15 },
         wind: { speed: 1.3, dir: [0.8, 0.6], scale: 0.18, bend: 0.55, flutter: 0.06 },
+        sway: { blade: 1, tall: 1.5, seed: 1.4, broad: 0.6, under: 0.45 },
+        under: {
+            count: 88000,
+            segs: 2,
+            width: { min: 0.024, spread: 0.018 },
+            height: { min: 0.035, spread: 0.075 },
+            lean: 0.25,
+            curve: 0.3,
+            falloff: { from: 1, to: 4 },
+            thin: 0.6,
+            shade: 0.9,
+        },
     },
     /**
      * The draw-call budget (`camp-3d-scene.spec.ts`): the terrain is one,
@@ -628,7 +669,7 @@ export const CAMP_3D = {
      * a near and a far draw per tree variant and its bark, the ground
      * cover (flower heads and stems, ferns, three bushes, the camp's
      * three shrubs, four rocks) and the grass, one a tuft variant (the
-     * Forest's blades, one). Each ground pickup is one more, like a yard piece. A slot
+     * blades and their under-layer, two). Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
      * and `models`. The authored landscape (`CampScenery`) is not in
@@ -680,12 +721,16 @@ export const CAMP_3D = {
      * and none at Light (`shrubsFrom`). 2026-11-23 (owner, blade grass):
      * −2 main at Full, the Forest's lawn ONE draw of single blades
      * (`blades`) where its tufts were three; casting nothing, kept from
-     * GTAO, none at Light. Every other camp keeps its three tuft draws
-     * until the blades' look is approved, so its Full main pass is this
-     * one plus two at most (`worldCalls` still counts the three).
+     * GTAO, none at Light. 2026-11-23 (owner, "less empty space between
+     * blades"): +1 main at Full, the blades' short under-layer
+     * (`blades.under`), a second draw on the blades' one material; casting
+     * nothing, kept from GTAO, none at Light. The same day every camp
+     * with grass took the blades (the Snow keeps its bare field and builds
+     * no tuft), so no camp draws more grass than this case's two;
+     * `worldCalls` still counts three, the tufts' at most.
      */
     drawBudget: {
-        full: { main: 77, shadow: 44, ao: 18 },
+        full: { main: 78, shadow: 44, ao: 18 },
         light: { main: 76, shadow: 0, ao: 0 },
     },
     /**

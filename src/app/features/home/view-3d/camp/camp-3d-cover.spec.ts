@@ -39,9 +39,10 @@ import { campWorld } from './camp-world';
  * - No tuft or shrub stands in a keep-out (the yard's grid, a way off,
  *   the stall), and the same camp grows the same cover every build.
  *
- * The Forest grows single blades in place of tufts (owner 2026-11-23,
- * `CampBladeGrass`), built here as the scene builds it, so its row counts
- * blades: one draw, 7 triangles a blade.
+ * A camp whose biome grows single blades (owner 2026-11-23, the Forest
+ * first, `CampBladeGrass`) is built here as the scene builds it, so its row counts
+ * blades: the blades (7 triangles each) and the short under-layer under
+ * them (3 each), two draws.
  */
 
 const APP_ROOT = ['.', 'apps/pmd-online']
@@ -49,6 +50,11 @@ const APP_ROOT = ['.', 'apps/pmd-online']
     .find(root => existsSync(join(root, 'public/maps/heightmaps')))!;
 const PRESETS = ['software', 'low', 'medium', 'high', 'ultra'] as const satisfies readonly GraphicsPreset[];
 type Preset = (typeof PRESETS)[number];
+/**
+ * The Forest's first blade lawn (#1774) at High: 29,977 of its 195,500 blades on the camp's own
+ * 94 square units of grass ground, 317 a unit (measured 2026-11-23 on this spec's build).
+ */
+const FIRST_BLADES_PER_UNIT_HIGH = 317;
 /** The old lawn (until 2026-11-22): this many tufts of one 96-triangle shape, a camp's share of them, drawn from Medium up. */
 const OLD_LAWN = { tufts: 18000, triangles: 96 };
 
@@ -63,28 +69,28 @@ const BEFORE: Readonly<Partial<Record<TerrainId, { readonly share: number; reado
     canyon: { share: 0.45, shrubs: { software: 0, low: 0 } },
 };
 
-/** What each camp draws now, per preset: tufts (lawn/clump/tall), or the Forest's blades, and shrubs. */
+/** What each camp draws now, per preset: tufts (lawn/clump/tall), or blades (blades/under-layer), and shrubs. */
 const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readonly grass: readonly number[]; readonly shrubs: number }>>>>> = {
     forest: {
-        software: { grass: [0], shrubs: 14 },
-        low: { grass: [0], shrubs: 60 },
-        medium: { grass: [138000], shrubs: 71 },
-        high: { grass: [195500], shrubs: 101 },
-        ultra: { grass: [230000], shrubs: 120 },
+        software: { grass: [0, 0], shrubs: 14 },
+        low: { grass: [0, 0], shrubs: 60 },
+        medium: { grass: [120000, 52800], shrubs: 71 },
+        high: { grass: [170000, 74800], shrubs: 101 },
+        ultra: { grass: [200000, 88000], shrubs: 120 },
     },
     cavestop: {
-        software: { grass: [0, 0, 0], shrubs: 0 },
-        low: { grass: [0, 0, 0], shrubs: 0 },
-        medium: { grass: [5701, 5049, 1849], shrubs: 40 },
-        high: { grass: [8077, 7152, 2619], shrubs: 58 },
-        ultra: { grass: [9503, 8415, 3082], shrubs: 70 },
+        software: { grass: [0, 0], shrubs: 0 },
+        low: { grass: [0, 0], shrubs: 0 },
+        medium: { grass: [84000, 36960], shrubs: 40 },
+        high: { grass: [119000, 52360], shrubs: 58 },
+        ultra: { grass: [140000, 61600], shrubs: 70 },
     },
     spring: {
-        software: { grass: [0, 0, 0], shrubs: 0 },
-        low: { grass: [0, 0, 0], shrubs: 0 },
-        medium: { grass: [6075, 4779, 4444], shrubs: 53 },
-        high: { grass: [8607, 6771, 6296], shrubs: 75 },
-        ultra: { grass: [10126, 7966, 7408], shrubs: 90 },
+        software: { grass: [0, 0], shrubs: 0 },
+        low: { grass: [0, 0], shrubs: 0 },
+        medium: { grass: [102000, 44880], shrubs: 53 },
+        high: { grass: [144500, 63580], shrubs: 75 },
+        ultra: { grass: [170000, 74800], shrubs: 90 },
     },
     snow: {
         software: { grass: [0, 0, 0], shrubs: 0 },
@@ -94,25 +100,25 @@ const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readon
         ultra: { grass: [0, 0, 0], shrubs: 50 },
     },
     garden: {
-        software: { grass: [0, 0, 0], shrubs: 0 },
-        low: { grass: [0, 0, 0], shrubs: 0 },
-        medium: { grass: [9843, 5541, 2615], shrubs: 59 },
-        high: { grass: [13945, 7849, 3705], shrubs: 84 },
-        ultra: { grass: [16406, 9235, 4359], shrubs: 100 },
+        software: { grass: [0, 0], shrubs: 0 },
+        low: { grass: [0, 0], shrubs: 0 },
+        medium: { grass: [120000, 52800], shrubs: 59 },
+        high: { grass: [170000, 74800], shrubs: 84 },
+        ultra: { grass: [200000, 88000], shrubs: 100 },
     },
     cliff: {
-        software: { grass: [0, 0, 0], shrubs: 0 },
-        low: { grass: [0, 0, 0], shrubs: 0 },
-        medium: { grass: [4474, 2094, 2430], shrubs: 18 },
-        high: { grass: [6339, 2967, 3443], shrubs: 24 },
-        ultra: { grass: [7458, 3491, 4051], shrubs: 30 },
+        software: { grass: [0, 0], shrubs: 0 },
+        low: { grass: [0, 0], shrubs: 0 },
+        medium: { grass: [60000, 26400], shrubs: 18 },
+        high: { grass: [85000, 37400], shrubs: 24 },
+        ultra: { grass: [100000, 44000], shrubs: 30 },
     },
     canyon: {
-        software: { grass: [0, 0, 0], shrubs: 0 },
-        low: { grass: [0, 0, 0], shrubs: 0 },
-        medium: { grass: [1132, 2389, 1878], shrubs: 29 },
-        high: { grass: [1604, 3384, 2660], shrubs: 41 },
-        ultra: { grass: [1888, 3982, 3130], shrubs: 50 },
+        software: { grass: [0, 0], shrubs: 0 },
+        low: { grass: [0, 0], shrubs: 0 },
+        medium: { grass: [48000, 12672], shrubs: 29 },
+        high: { grass: [68000, 17952], shrubs: 41 },
+        ultra: { grass: [80000, 21120], shrubs: 50 },
     },
 };
 
@@ -131,7 +137,7 @@ function buildCamp(id: TerrainId) {
     const world = campWorld(field, facts, biome.world);
     const keepOut = campCoverKeepOut(facts, world);
     const grass = biome.grass.blades
-        ? new CampBladeGrass(world, foliageUniforms(), { seed: id, share: biome.grass.share, keepOut })
+        ? new CampBladeGrass(world, foliageUniforms(), { seed: id, share: biome.grass.share, keepOut, look: biome.grass.blades })
         : new CampGrass(world, foliageUniforms(), { seed: id, share: biome.grass.share, keepOut, look: biome.grass });
     const tuftMeshes = grass instanceof CampGrass ? grass.meshes : [];
     const foliage = new CampFoliage(world, foliageUniforms(), { cover: 1, reach: 40 }, biome, [], { seed: id, keepOut });
@@ -146,9 +152,11 @@ function buildCamp(id: TerrainId) {
     const draws = () => [...grass.meshes, ...shrubs].filter(mesh => mesh.visible).length;
     const matrices = () => [
         ...[...tuftMeshes, ...shrubs].map(mesh => Array.from(mesh.instanceMatrix.array.slice(0, mesh.count * 16))),
-        ...(grass instanceof CampBladeGrass ? [Array.from(grass.scatter.root.slice(0, grass.count * 4)), Array.from(grass.scatter.shape.slice(0, grass.count * 4))] : []),
+        ...(grass instanceof CampBladeGrass
+            ? [grass.scatter, grass.under].flatMap(of => [of.root, of.shape, of.colour, of.kind].map(array => Array.from(array.slice(0, of.count * 4))))
+            : []),
     ];
-    /** Every tuft's and shrub's point, and every blade's root. */
+    /** Every tuft's and shrub's point, and every blade's root, both layers. */
     const points = (): { name: string; x: number; z: number }[] => {
         const m = new THREE.Matrix4();
         const at = new THREE.Vector3();
@@ -161,8 +169,10 @@ function buildCamp(id: TerrainId) {
             }
         }
         if (grass instanceof CampBladeGrass) {
-            const { root } = grass.scatter;
-            for (let i = 0; i < grass.count; i++) out.push({ name: 'blade', x: root[i * 4], z: root[i * 4 + 2] });
+            for (const [name, of] of [['blade', grass.scatter], ['under-blade', grass.under]] as const) {
+                const n = name === 'blade' ? grass.counts[0] : grass.counts[1];
+                for (let i = 0; i < n; i++) out.push({ name, x: of.root[i * 4], z: of.root[i * 4 + 2] });
+            }
         }
         return out;
     };
@@ -181,7 +191,7 @@ describe.each(CAMP_3D_TERRAINS.map(id => [id]))('the %s camp\'s grass and shrubs
     it('draws the table\'s tufts and shrubs at every preset', () => {
         for (const preset of PRESETS) {
             camp.at(preset);
-            const grass = camp.grass instanceof CampBladeGrass ? [camp.grass.count] : camp.grass.meshes.map(mesh => mesh.count);
+            const grass = camp.grass instanceof CampBladeGrass ? [...camp.grass.counts] : camp.grass.meshes.map(mesh => mesh.count);
             expect({ grass, shrubs: camp.foliage.counts().shrubs }, preset).toEqual(after[preset]);
         }
     });
@@ -240,7 +250,7 @@ describe('the Forest camp, full size', () => {
         camp.at('ultra');
         expect(camp.grass).toBeInstanceOf(CampBladeGrass);
         let off = 0;
-        for (const { x, z } of camp.points().filter(p => p.name === 'blade')) if (!grassGround(camp.world, x, z)) off++;
+        for (const { x, z } of camp.points().filter(p => p.name === 'blade' || p.name === 'under-blade')) if (!grassGround(camp.world, x, z)) off++;
         expect(off).toBe(0);
     });
 
@@ -250,5 +260,20 @@ describe('the Forest camp, full size', () => {
             expect(camp.grass.count, preset).toBeGreaterThan(Math.floor(OLD_LAWN.tufts * graphicsPreset(preset).foliageDensity));
         }
         expect(camp.foliage.counts().shrubs).toBeGreaterThan(CAMP_3D.cover.bushes / 4);
+    });
+
+    it('grows half as many blades again or more on the camp\'s own grass at High as the first blade lawn did', () => {
+        camp.at('high');
+        // The camp's grass ground, on a quarter-unit grid.
+        const { camp: rect } = camp.world;
+        const step = 0.25;
+        let area = 0;
+        for (let x = rect.x0 + step / 2; x < rect.x1; x += step) {
+            for (let z = rect.z0 + step / 2; z < rect.z1; z += step) {
+                if (grassGround(camp.world, x, z) && clearOfKeepOut(camp.keepOut, x, z)) area += step * step;
+            }
+        }
+        const onCamp = camp.points().filter(p => (p.name === 'blade' || p.name === 'under-blade') && camp.world.campDistance(p.x, p.z) === 0).length;
+        expect(onCamp / area).toBeGreaterThan(1.5 * FIRST_BLADES_PER_UNIT_HIGH);
     });
 });
