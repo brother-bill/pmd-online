@@ -809,6 +809,8 @@ If a camp reads wrong, its fix is one `grass` row in
 - `pnpm run lint`: exit 0, 0 errors, the 143 warnings that were already
   there. Also `eslint src/app/features/home src/app/features/fishing
   --no-cache`, for the changed exported types: clean.
+- `pnpm run test`, the full unit suite on the final tree: 1,628 files,
+  28,931 passed, 17 skipped, exit 0.
 - e2e: NOT RUN. The guard refuses named specs on this runner too
   (`FLEET_E2E_STATE_DIR` is unset), and Auto's software row draws no grass
   there anyway.
