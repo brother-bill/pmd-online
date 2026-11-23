@@ -1,4 +1,4 @@
-import { Injectable, signal, type WritableSignal } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { DIALOG_RESIZE } from '../../../config/dialog-motion.config';
 import { prefersReducedMotion } from '../../../lib/motion/reduced-motion';
 
@@ -17,6 +17,15 @@ import { prefersReducedMotion } from '../../../lib/motion/reduced-motion';
 @Injectable()
 export class PmdDialogFrameMotion {
     readonly settling = signal(false);
+    /**
+     * Counts the times the frame came to REST at a height: a snap, the end
+     * of an ease, or a settle that found nothing to move. A list that
+     * windows itself against the frame's box (`PmdIconGridDirective`,
+     * `PmdItemTileFitDirective`) re-measures on every count, so the window
+     * it pages by is always counted in the box the frame ended up at, not
+     * in one it passed through (see `remeasureWhenLayoutSettles`).
+     */
+    readonly settled = signal(0);
 }
 
 /**
@@ -64,6 +73,16 @@ const WATCHED_ATTRIBUTES = ['class', 'hidden', 'open'];
  *   running transition, so a mid-flight re-measure would snap.
  * - A viewport resize re-measures at once and SNAPS: the frame's caps are in
  *   dvh, and 180ms of lag behind a window being dragged reads as broken.
+ *   It snaps AGAIN two animation frames later, because the first snap is
+ *   measured inside the `resize` event, before anything else has answered
+ *   the new size: the UI scale (`--ui-magnification`,
+ *   `--ui-dialog-zoom-inv`) is republished by the HUD overlay's
+ *   ResizeObserver later in that frame, and the media-query signals
+ *   (`PmdPointerMediaService`) fold or unfold rows on Angular's next render.
+ *   So the first snap is the new dvh over the OLD zoom: 1920x1080 shrunk to
+ *   1280x720 measured 220.8 authored px for a frame that is 331.2 at both
+ *   sizes, and a shelf windowed inside that held frame counted one row of
+ *   tiles where two fit (operator, 2026-11-23, the Trade Post Market).
  * - `prefers-reduced-motion`: every rule above except the ease. The frame
  *   still holds and still waits, then changes in ONE step.
  *
@@ -82,6 +101,8 @@ export class FrameHeightSmoother {
     private quiet: ReturnType<typeof setTimeout> | undefined;
     private deadline: ReturnType<typeof setTimeout> | undefined;
     private motionEnd: ReturnType<typeof setTimeout> | undefined;
+    /** The second snap after a viewport resize, two animation frames on. */
+    private viewportFrames: number[] = [];
 
     private readonly view: Window | null;
     private readonly resize: ResizeObserver | null;
@@ -89,10 +110,15 @@ export class FrameHeightSmoother {
     /** What the ResizeObserver is watching, and the height it last saw. */
     private readonly watched = new Map<Element, number | null>();
 
+    private readonly settling: PmdDialogFrameMotion['settling'];
+    private readonly settled: PmdDialogFrameMotion['settled'];
+
     constructor(
         private readonly host: HTMLElement,
-        private readonly settling: WritableSignal<boolean>,
+        motion: PmdDialogFrameMotion,
     ) {
+        this.settling = motion.settling;
+        this.settled = motion.settled;
         this.view = host.ownerDocument.defaultView;
         this.resize =
             typeof ResizeObserver === 'undefined'
@@ -123,6 +149,7 @@ export class FrameHeightSmoother {
 
     destroy(): void {
         this.clearTimers();
+        this.cancelViewportFrames();
         this.resize?.disconnect();
         this.mutate?.disconnect();
         this.view?.removeEventListener('resize', this.onViewport);
@@ -165,8 +192,31 @@ export class FrameHeightSmoother {
     }
 
     private readonly onViewport = (): void => {
+        this.snapToViewport();
+        // Again once the rest of the page has answered the new size (see
+        // "When it moves"): a requestAnimationFrame asked for inside the
+        // resize event runs in that same frame, BEFORE its ResizeObservers,
+        // so the first frame is still too early and the second one is not.
+        this.cancelViewportFrames();
+        const view = this.view;
+        if (!view || typeof view.requestAnimationFrame !== 'function') return;
+        this.viewportFrames = [
+            view.requestAnimationFrame(() => {
+                this.viewportFrames = [
+                    view.requestAnimationFrame(() => {
+                        this.viewportFrames = [];
+                        this.snapToViewport();
+                    }),
+                ];
+            }),
+        ];
+    };
+
+    /** Measure now and snap there, without a transition. */
+    private snapToViewport(): void {
         if (this.held === null) {
             this.hold();
+            this.rested();
             return;
         }
         this.clearTimers();
@@ -174,7 +224,20 @@ export class FrameHeightSmoother {
         const natural = this.natural();
         if (Number.isFinite(natural)) this.moveTo(natural, false);
         else this.release();
-    };
+    }
+
+    private cancelViewportFrames(): void {
+        const view = this.view;
+        if (view && typeof view.cancelAnimationFrame === 'function') {
+            for (const id of this.viewportFrames) view.cancelAnimationFrame(id);
+        }
+        this.viewportFrames = [];
+    }
+
+    /** The frame is at rest: tell whatever windows itself against its box. */
+    private rested(): void {
+        this.settled.update(count => count + 1);
+    }
 
     // ─── decisions ───
 
@@ -189,6 +252,7 @@ export class FrameHeightSmoother {
         if (Math.abs(natural - this.held) <= DIALOG_RESIZE.epsilonPx) {
             this.dirty = false;
             this.settling.set(false);
+            this.rested();
             return;
         }
         if (natural < this.held && !afterHold) {
@@ -214,6 +278,7 @@ export class FrameHeightSmoother {
         this.dirty = false;
         if (!ease) {
             this.settling.set(false);
+            this.rested();
             return;
         }
         this.moving = true;
@@ -224,7 +289,10 @@ export class FrameHeightSmoother {
             // of a flex-grown child the ease itself resized — is measured
             // now, from rest.
             if (this.dirty) this.schedule();
-            else this.settling.set(false);
+            else {
+                this.settling.set(false);
+                this.rested();
+            }
         }, DIALOG_RESIZE.durationMs);
     }
 
@@ -245,6 +313,7 @@ export class FrameHeightSmoother {
         this.host.style.height = '';
         this.host.style.transition = '';
         this.settling.set(false);
+        this.rested();
     }
 
     // ─── measurement ───

@@ -42,6 +42,9 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  * - default — the body. It is the flex-grow scroll region, so a
  *   fixed-height dialog scrolls its content while the frame stays put.
  * - `[pmdDialogFooter]` — pinned below the body (confirm rows, hints).
+ *   A footer that is only a live region with nothing in it right now (the
+ *   Trade Post's notice line) sets `quietFooter`: the band is not drawn and
+ *   takes no height, and the region stays in the DOM for the next notice.
  *
  * ## The X: the one Close
  *
@@ -263,6 +266,7 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
         '[class.size-full]': "size() === 'full'",
         '[class.closable]': 'showClose()',
         '[class.classic]': "variant() === 'classic'",
+        '[class.quiet-foot]': 'quietFooter()',
     },
     template: `
         <div class="frame-head">
@@ -589,6 +593,16 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 background: rgba(255, 255, 255, 0.04);
             }
 
+            /* quietFooter: a footer with nothing to show draws no band and
+               gives the body its height; what it projects stays in place
+               (a live region must be in the DOM before its text arrives). */
+            :host(.quiet-foot) .frame-foot:not(:empty) {
+                margin: 0;
+                padding: 0;
+                border: 0;
+                background: none;
+            }
+
             /* The classic frame keeps its old flat chrome: no bands. */
             :host(.classic) .frame-head-band {
                 display: none;
@@ -768,6 +782,13 @@ export class PmdDialogFrameComponent {
      * `disableClose` needs nothing. See "The X: the one Close".
      */
     readonly closable = input(true);
+    /**
+     * The projected footer has nothing to show right now (an empty live
+     * region): draw no footer band, so the body gets its height. The
+     * consumer keeps its footer element in place and collapses its own
+     * contents to nothing while this is true.
+     */
+    readonly quietFooter = input(false);
 
     private readonly regionName = inject(PmdDialogFrameName);
     private readonly motion = inject(PmdDialogFrameMotion);
@@ -815,7 +836,7 @@ export class PmdDialogFrameComponent {
         if (this.dialogRef) {
             let smoother: FrameHeightSmoother | null = null;
             afterNextRender(() => {
-                smoother = new FrameHeightSmoother(this.host, this.motion.settling);
+                smoother = new FrameHeightSmoother(this.host, this.motion);
                 smoother.start();
             });
             inject(DestroyRef).onDestroy(() => smoother?.destroy());

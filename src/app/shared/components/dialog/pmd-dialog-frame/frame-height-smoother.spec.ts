@@ -299,6 +299,72 @@ describe('PmdDialogFrameComponent — height changes are held, then eased once',
         expect(frame.style.transition).toBe('none');
     });
 
+    it('snaps AGAIN two frames after a viewport resize, once the UI scale is republished', () => {
+        // The resize event comes before the HUD overlay's ResizeObserver
+        // republishes --ui-magnification and --ui-dialog-zoom-inv, so the
+        // first snap is the new dvh over the old zoom: 1920x1080 shrunk to
+        // 1280x720 measured 220.8 for a frame that is 331.2 at both sizes
+        // (the Trade Post, operator 2026-11-23).
+        const { fixture, frame, held } = mount(FixedDialogComponent);
+        // After mount: its fake timers install a requestAnimationFrame of their own.
+        const due: FrameRequestCallback[] = [];
+        const realRaf = window.requestAnimationFrame;
+        const realCancel = window.cancelAnimationFrame;
+        window.requestAnimationFrame = (callback: FrameRequestCallback) => due.push(callback);
+        window.cancelAnimationFrame = () => undefined;
+        const runFrame = () => {
+            for (const callback of due.splice(0)) callback(0);
+        };
+        try {
+            const motion = fixture.debugElement
+                .query(By.directive(PmdDialogFrameComponent))
+                .injector.get(PmdDialogFrameMotion);
+            const rests = motion.settled();
+
+            natural = 220.8;
+            window.dispatchEvent(new Event('resize'));
+            expect(frame.style.height).toBe('220.8px');
+            expect(motion.settled()).toBe(rests + 1);
+
+            // The overlay republishes the scale later in that frame.
+            natural = 331.2;
+            runFrame();
+            expect(frame.style.height).toBe('220.8px');
+            runFrame();
+            expect(held.concat(frame.style.height)).toEqual(['400px', '331.2px']);
+            expect(frame.style.transition).toBe('none');
+            expect(motion.settled()).toBe(rests + 2);
+        } finally {
+            window.requestAnimationFrame = realRaf;
+            window.cancelAnimationFrame = realCancel;
+        }
+    });
+
+    it('counts a rest after an eased move and after a settle that found nothing to move', async () => {
+        const { fixture, render, wait } = mount(TabbedDialogComponent);
+        const motion = fixture.debugElement
+            .query(By.directive(PmdDialogFrameComponent))
+            .injector.get(PmdDialogFrameMotion);
+        const rests = motion.settled();
+
+        // Content that changes at the same height: no move, still a rest
+        // (a window inside may have been counted mid-change).
+        fixture.componentInstance.tab.set('vault');
+        await render();
+        wait(DIALOG_RESIZE.maxWaitMs);
+        expect(motion.settled()).toBe(rests + 1);
+
+        // A taller panel: one eased move, one rest at its end.
+        natural = 520;
+        fixture.componentInstance.loading.set(true);
+        await render();
+        wait(DIALOG_RESIZE.maxWaitMs);
+        expect(motion.settled()).toBe(rests + 1);
+        wait(DIALOG_RESIZE.durationMs + 20);
+        expect(motion.settled()).toBe(rests + 2);
+        expect(motion.settling()).toBe(false);
+    });
+
     it('holds the scrollbar where it was while the frame settles, then re-reads it', async () => {
         const { fixture, render, wait } = mount(TabbedDialogComponent);
         const body = fixture.debugElement.query(By.css('.frame-body'));

@@ -147,6 +147,51 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         expect(live[0].getAttribute('role')).toBe('status');
     });
 
+    it('draws no footer band while the live region has nothing to say, and keeps the region in place', async () => {
+        // At 1920x1080 the empty band was ~95 CSS px under Your stall's
+        // shelf while its price form scrolled beside it (operator,
+        // 2026-11-23). The region stays in the DOM, so a notice is still
+        // announced when it lands.
+        // Every read answered by the server, so there is no saved-copy line.
+        const fixture = await render(
+            marketStub({
+                signedIn: true,
+                browse: vi.fn().mockResolvedValue({ data: emptyMarketPage, source: 'server' }),
+                vault: async () => ({ data: { ...emptyVault, wallet: 1000 }, source: 'server' as const }),
+            }),
+            false,
+            withdrawalsStub(),
+        );
+        const element = fixture.nativeElement as HTMLElement;
+        const frame = element.querySelector('app-pmd-dialog-frame')!;
+        const footer = element.querySelector('.footer')!;
+        const live = footer.querySelector('[role="status"][aria-live="polite"]');
+        expect(live).not.toBeNull();
+        expect(footer.querySelector('.delayed')).toBeNull();
+        expect(frame.classList.contains('quiet-foot')).toBe(true);
+        expect(footer.classList.contains('quiet')).toBe(true);
+
+        // A notice brings the band back, in the same region.
+        const store = fixture.debugElement.injector.get(TradePostStore);
+        store.notice.set('Bought Oran Berry ×10.');
+        await flush(fixture);
+        expect(frame.classList.contains('quiet-foot')).toBe(false);
+        expect(footer.classList.contains('quiet')).toBe(false);
+        expect(footer.querySelector('[role="status"]')).toBe(live);
+        expect(live!.textContent).toContain('Bought Oran Berry ×10.');
+
+        store.notice.set('');
+        await flush(fixture);
+        expect(frame.classList.contains('quiet-foot')).toBe(true);
+    });
+
+    it('keeps the band for the delayed line: a saved copy is said, notice or not', () => {
+        // The default stub is the offline face (a cached page).
+        const frame = host.querySelector('app-pmd-dialog-frame')!;
+        expect(host.querySelector('.footer .delayed')).not.toBeNull();
+        expect(frame.classList.contains('quiet-foot')).toBe(false);
+    });
+
     describe('entry-time recovery (doc 24 §3.5)', () => {
         const claimedPoke: Withdrawal = {
             id: 88,
