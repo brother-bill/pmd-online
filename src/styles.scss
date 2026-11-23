@@ -126,17 +126,49 @@
     --pmd-ok: #a5d6a7;
     --pmd-warn: #ffcc80;
 
-    // HUD panel chrome shared by the dungeon/hub overlays (status panel,
-    // ground menu, sidebars, logs) — one dark translucent panel language.
-    --hud-panel-bg: rgba(0, 0, 0, 0.8);
-    --hud-panel-border: 2px solid rgba(255, 255, 255, 0.28);
+    // THE panel surface: every menu, notice and HUD panel the game draws
+    // over its canvas paints from this one set (owner 2026-11-23, after the
+    // Action menu moved onto the dungeon HUD's navy: "Same color should be
+    // used for main menu options too, the black dark color should be
+    // retired"). It is the dungeon HUD family's own night blue (layout B of
+    // #3114), and the --dhud-* panel tokens below are aliases of it, so the
+    // HUD, the main menu, the Tab menus and the banners cannot drift apart.
+    //
+    // - --pmd-panel-bg: the flat fill, opaque. A chip, a track, a tip, or
+    //   anything a gradient cannot be (a border colour, a color-mix).
+    // - --pmd-panel-top: the gradient's light end, at a panel's top edge.
+    // - --pmd-panel-surface: a panel's fill, the gradient from the light end
+    //   down to the flat fill (owner 2026-11-03: "a more gradient looking
+    //   dark blue"). It is computed here, on :root, from the two above.
+    // - --pmd-panel-frame: the panel's soft blue hairline.
+    // - --pmd-panel-header-bg / -text: a title row's separate tone, a white
+    //   wash over the panel with the title in gold.
+    //
+    // The black panel this replaces (rgba(0, 0, 0, 0.8), the old
+    // --hud-panel-bg) is retired: panel-surface-retired.spec.ts fails if the
+    // token or the value comes back as a fill anywhere in src/. Every text
+    // pair a panel draws is held to AA on both gradient ends and the header
+    // wash in ui-colours.config.spec.ts and menu-panel.layout.spec.ts; the
+    // flat fill is darker than the old black over a white floor, so a light
+    // text colour that held there holds here.
+    --pmd-panel-bg: #0b1633;
+    --pmd-panel-top: #18306b;
+    --pmd-panel-surface: linear-gradient(175deg, var(--pmd-panel-top) 0%, var(--pmd-panel-bg) 70%);
+    --pmd-panel-frame: rgba(140, 176, 255, 0.45);
+    --pmd-panel-header-bg: rgba(255, 255, 255, 0.08);
+    --pmd-panel-header-text: var(--pmd-gold);
+    // The 2px frame the main menu, the rhythm game and the notices wear: its
+    // width is in the main menu's height budget (ui-scale.config.spec), and
+    // its colour is the panel family's hairline.
+    --hud-panel-border: 2px solid var(--pmd-panel-frame);
     --hud-text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.85);
     // The dungeon HUD's own panel family (layout B of #3114, owner
     // 2026-10-29): the leader strip, the ally pills, the map plate, the rail's
     // cards, the job tracker and the floor banner are one frame. Colours
     // only; the geometry (frame width, radius, drop) and the mixins that put
-    // these together are dungeon-hud-overlay/_dungeon-hud-chrome.scss. Kept
-    // apart from --hud-panel-* above, which ~29 other overlays read.
+    // these together are features/dungeon/ui/hud/_dungeon-hud-chrome.scss.
+    // Its panel, frame and header colours are the shared --pmd-panel-* set
+    // above (2026-11-23), aliased here so the mixins keep their names.
     // Opaque since the owner's 2026-11-04 playtest ("I don't like the
     // transparency in this container [...] a nicer dark blue color instead
     // of this washed out navy"): a deep, saturated night blue, so the panel
@@ -144,7 +176,7 @@
     // text pair in ui-colours.config.spec.ts is measured on these exact
     // colours. Canvas/TS mirror: DHUD_PANEL_BG in ui-colours.config.ts (the
     // move cards mix their type tint into it).
-    --dhud-panel-bg: #0b1633;
+    --dhud-panel-bg: var(--pmd-panel-bg);
     // The minimap's plate: lighter, so the floor shows under the walls.
     --dhud-plate-bg: rgba(14, 20, 44, 0.7);
     // The panel gradient's light end (owner 2026-11-03: "a more gradient
@@ -152,7 +184,7 @@
     // to --dhud-panel-bg. Opaque too (2026-11-04); every text pair the
     // family draws holds AA here (ui-colours.config.spec.ts), the darker
     // end only raising it.
-    --dhud-panel-top: #18306b;
+    --dhud-panel-top: var(--pmd-panel-top);
     // The family's personality (owner 2026-11-04: "All the UI lacks
     // personality [...] Levels should be a different color. Better looking
     // dividers with a little gem piece in the middle"): a level reads in
@@ -194,11 +226,11 @@
     --dhud-frame: rgba(168, 192, 255, 0.55);
     // The panel's own hairline edge, softer than --dhud-frame (which stays
     // the divider and ring colour): a card's edge, not a box's.
-    --dhud-frame-soft: rgba(140, 176, 255, 0.45);
+    --dhud-frame-soft: var(--pmd-panel-frame);
     // A header strip (the floor plate, a card's title row) is a wash of
     // white over the panel, not a second fill.
-    --dhud-header-bg: rgba(255, 255, 255, 0.08);
-    --dhud-header-text: var(--pmd-gold);
+    --dhud-header-bg: var(--pmd-panel-header-bg);
+    --dhud-header-text: var(--pmd-panel-header-text);
     --dhud-text: #ffffff;
     // Secondary text: a level, a meter's key, a teammate's whereabouts.
     --dhud-text-dim: #c6d0e8;
@@ -219,18 +251,10 @@
     // The MEGA tag's fill, white text on it. Opaque: the old gradient's light
     // end (#e040fb) held white to 3.0:1.
     --dhud-mega-bg: #7b1fa2;
-    // The Tab menus' panel (hub + dungeon ground menu, pmd-menu-panel.scss):
-    // the dialog frame's navy, translucent so the floor shows through.
-    // 0.9 is the floor for AA: composited over pure white it is still dark
-    // enough for every text colour the menus use (menu-panel.layout.spec).
-    --pmd-menu-panel-bg: rgba(16, 24, 48, 0.9);
-    // The same navy, solid: the hub's Tab menu, where the town's canvas text
-    // (world labels, chat bubbles) read through the 0.9 fill.
-    --pmd-menu-panel-solid-bg: rgb(16, 24, 48);
     // A native <select>'s open list (see "Native select popups" below). It
     // has to be OPAQUE: the popup is drawn by the browser outside the page,
     // over nothing, so a translucent value shows whatever the OS puts there.
-    // The menu panel's navy, solid; white on it is ~17:1, the disabled grey ~7:1.
+    // The dialog frame's navy, solid; white on it is ~17:1, the disabled grey ~7:1.
     --pmd-option-bg: #101830;
     --pmd-option-fg: #ffffff;
     // The chosen row: a lighter navy, so it reads as picked without the

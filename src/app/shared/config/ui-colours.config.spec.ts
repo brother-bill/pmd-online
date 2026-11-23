@@ -44,7 +44,10 @@ function withoutComments(text: string): string {
     return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
 
+/** A hex token, through any `var(--other)` it is spelled as (--dhud-panel-bg is --pmd-panel-bg). */
 function token(name: string): string {
+    const alias = new RegExp(`^\\s*--${name}:\\s*var\\(--([a-z0-9-]+)\\);`, 'im').exec(STYLES)?.[1];
+    if (alias) return token(alias);
     const value = new RegExp(`^\\s*--${name}:\\s*(#[0-9a-f]{6});`, 'im').exec(STYLES)?.[1];
     expect(value, `styles.scss declares --${name}`).toBeDefined();
     return value!.toLowerCase();
@@ -390,9 +393,11 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         return alias ? solid(alias[1]) : rgb(value);
     }
 
-    /** A fill token laid over an opaque `under`: an `rgba()`, or an opaque hex (alpha 1). */
+    /** A fill token laid over an opaque `under`: an `rgba()`, or an opaque hex (alpha 1), through any alias. */
     function over(name: string, under: Rgb): Rgb {
         const value = raw(name);
+        const alias = /^var\(--([a-z0-9-]+)\)$/.exec(value);
+        if (alias) return over(alias[1], under);
         if (/^#[0-9a-f]{6}$/i.test(value)) return rgb(value);
         const parts = /^rgba\(([^)]+)\)$/.exec(value)?.[1].split(',').map(Number);
         expect(parts, `--${name} is an rgba() or hex fill`).toHaveLength(4);
@@ -416,9 +421,13 @@ describe('dungeon HUD panel family over a pure white floor', () => {
 
     // Opaque since 2026-11-04 (owner: no transparency, a richer dark blue):
     // the floor no longer reaches the text at all.
+    // The HUD's panel is the shared panel surface (2026-11-23): the same two
+    // opaque colours every menu and notice paints.
     it('paints the panel opaque, whatever the floor', () => {
-        expect(raw('dhud-panel-bg')).toMatch(/^#[0-9a-f]{6}$/i);
-        expect(raw('dhud-panel-top')).toMatch(/^#[0-9a-f]{6}$/i);
+        expect(raw('dhud-panel-bg')).toBe('var(--pmd-panel-bg)');
+        expect(raw('dhud-panel-top')).toBe('var(--pmd-panel-top)');
+        expect(raw('pmd-panel-bg')).toMatch(/^#[0-9a-f]{6}$/i);
+        expect(raw('pmd-panel-top')).toMatch(/^#[0-9a-f]{6}$/i);
         expect(over('dhud-panel-bg', [0, 0, 0])).toEqual(PANEL);
     });
 
@@ -482,7 +491,7 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         const wheel = FILES.find(file => file.path.endsWith('dungeon-move-wheel.component.ts'))!.text;
         const spoke = /\n\s*\.spoke\s*\{([^}]*)\}/.exec(wheel)?.[1] ?? '';
         expect(spoke).toContain('@include chrome.panel-frame;');
-        // The black --hud-panel-bg and the info-blue frame it drew before.
+        // The black panel fill and the info-blue frame it drew before.
         expect(spoke).not.toMatch(/background:|border:|color:/);
         expect(wheel).toMatch(/\.move\.no-pp\s*\{[^}]*color:\s*var\(--dhud-pp-out\)/);
         expect(wheel).toMatch(/\.ally-warn\.armed\s*\{[^}]*color:\s*var\(--dhud-ally-armed\)/);
@@ -537,9 +546,27 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         },
     );
 
-    it('leaves the --hud-panel-* tokens the other overlays read as they were', () => {
-        expect(raw('hud-panel-bg')).toBe('rgba(0, 0, 0, 0.8)');
-        expect(raw('hud-panel-border')).toBe('2px solid rgba(255, 255, 255, 0.28)');
+    // The ~40 menus, notices and overlays that drew the retired black panel
+    // paint the flat --pmd-panel-bg now (owner 2026-11-23), and the main
+    // menu and the row menu the gradient from --pmd-panel-top down to it.
+    // What they draw on it: white text, the status accents, the 0.5 white
+    // edge of a notice and the emote wheel's info-blue edge (1.4.11).
+    it.each<[string, (surface: Rgb) => Rgb, number]>([
+        ['white text', () => WHITE, 4.5],
+        ['--pmd-info', () => solid('pmd-info'), 4.5],
+        ['--pmd-ok', () => solid('pmd-ok'), 4.5],
+        ['--pmd-warn', () => solid('pmd-warn'), 4.5],
+        ['--pmd-gold-bright', () => solid('pmd-gold-bright'), 4.5],
+        // A blend over the surface it sits on.
+        ['a notice’s white edge at 0.5', surface => surface.map(c => 255 * 0.5 + c * 0.5) as Rgb, 3],
+    ])('%s holds on the flat panel and on the gradient’s light end', (_name, ink, ratio) => {
+        for (const surface of [PANEL, PANEL_TOP]) {
+            expect(contrast(ink(surface), surface)).toBeGreaterThanOrEqual(ratio);
+        }
+    });
+
+    it('keeps the 2px frame and the text shadow the menus and notices wear', () => {
+        expect(raw('hud-panel-border')).toBe('2px solid var(--pmd-panel-frame)');
         expect(raw('hud-text-shadow')).toBe('1px 1px 0 rgba(0, 0, 0, 0.85)');
     });
 });

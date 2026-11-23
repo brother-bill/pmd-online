@@ -158,7 +158,7 @@ interface Neighbour {
                 padding: 0.5em 0.85em;
                 border: max(1px, 0.08em) solid var(--pmd-warn);
                 border-radius: 0.5em;
-                background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
+                background: var(--pmd-panel-bg);
                 color: #fff;
                 font-family: var(--font-family-base);
             }

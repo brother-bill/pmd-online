@@ -61,9 +61,9 @@ const panel = {
         /\.ground-menu\s*\{[^}]*width:\s*min\(\d+px,\s*calc\(var\(--ui-box-w, 1920px\) - (\d+)px\)\)/,
         'panel gutter',
     ),
-    // The dungeon HUD family's frame (owner 2026-11-23: the Action menu
-    // wears chrome.panel-frame), a design px width.
-    border: number(CHROME, /\$frame-width:\s*(\d+)px;/, 'HUD chrome frame width'),
+    // The panel surface's hairline (owner 2026-11-23: every Tab menu wears
+    // the dungeon HUD's navy), a design px width.
+    border: number(PANEL, /\.ground-menu\s*\{[^}]*border:\s*(\d+)px solid var\(--pmd-panel-frame\)/, 'panel frame width'),
     titlePadRight: number(PANEL, /\n\.menu-title\s*\{[^}]*padding:\s*\d+px (\d+)px \d+px var\(--pmd-menu-inset\)/, 'title padding'),
     // The shared left inset: the arrow's offset, its box (font-scaled), the gap.
     cursorLeft: number(PANEL, /--pmd-menu-cursor-left:\s*(\d+)px/, 'cursor offset'),
@@ -179,7 +179,7 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
         // all read the panel's one --pmd-menu-inset, and the blinking arrow
         // sits in the gutter it leaves (its offset is the inset's own first
         // term), so a label can never start right of the title again.
-        expect(PANEL).toMatch(/\.ground-menu\s*\{[^}]*border:\s*var\(--hud-panel-border\)/);
+        expect(PANEL).toMatch(/\.ground-menu\s*\{[^}]*border:\s*1px solid var\(--pmd-panel-frame\)/);
         expect(PANEL).toMatch(/\n\.menu-title\s*\{[^}]*padding:\s*\d+px \d+px \d+px var\(--pmd-menu-inset\);/);
         expect(PANEL).toMatch(/\n\.menu-item\s*\{[^}]*padding:\s*\d+px \d+px \d+px var\(--pmd-menu-inset\);/);
         expect(PANEL).toMatch(/\n\.menu-info\s*\{[^}]*padding:\s*\d+px \d+px \d+px var\(--pmd-menu-inset\);/);
@@ -187,13 +187,10 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
         expect(rows).toMatch(/--lib-game-menu-item-padding:\s*\d+px \d+px \d+px var\(--pmd-menu-inset\);/);
         expect(rows).toMatch(/--lib-game-menu-cursor-offset-left:\s*var\(--pmd-menu-cursor-left\);/);
         expect(rows).toMatch(/--lib-game-menu-cursor-width:\s*var\(--pmd-menu-cursor-box\);/);
-        // No page of the ground menu restates a row padding of its own, and
-        // the one padding it does set (the title as a header strip, flush with
-        // the panel's top) keeps the shared inset on its left.
+        // No page of the ground menu restates a padding of its own: the
+        // title's header strip is the shared sheet's too.
         expect(MENU).not.toMatch(/--lib-game-menu-item-padding/);
-        const paddings = [...MENU.matchAll(/\.menu-(?:title|item|info)\s*\{[^}]*?padding:\s*([^;]+);/g)].map(m => m[1]);
-        expect(paddings).toEqual(['8px 16px 8px var(--pmd-menu-inset)']);
-        expect(MENU).not.toMatch(/\.menu-(?:item|info)\s*\{[^}]*padding/);
+        expect(MENU).not.toMatch(/\.menu-(?:title|item|info)\s*\{[^}]*padding/);
     });
 
     it('gives the list pages and the bag one row height', () => {
@@ -295,94 +292,62 @@ function contrast(a: Rgb, b: Rgb): number {
 }
 
 function token(name: string): string {
-    const value = new RegExp(`--${name}:\\s*([^;]+);`).exec(STYLES)?.[1];
+    // A declaration, at the start of its line: never a comment naming the token.
+    const value = new RegExp(`^\\s*--${name}:\\s*([^;]+);`, 'm').exec(STYLES)?.[1];
     if (!value) throw new Error(`styles.scss no longer declares --${name}`);
     return value.trim();
 }
 
 /**
- * The shared panel's own fill: what the hub's Tab menu (and any other wearer
- * of pmd-menu-panel.scss that does not restate its surface) still draws on.
+ * Both Tab menus, the hub's and the dungeon's Action menu, on the panel
+ * surface (owner 2026-11-23: the Action menu "is not matching the UI of the
+ * rest of the dungeon HUD which is this more dark blue navy feel with a
+ * slightly separate header color", then "the black dark color should be
+ * retired"). The shared sheet paints the opaque --pmd-panel-* gradient and
+ * its title as a header strip, so the text sits on both gradient ends, the
+ * header's wash over the light end, and either cursor wash over either end.
+ * Opaque, so the floor or the town under it no longer matters.
  */
-describe('the shared menu panel’s colours on its translucent fill', () => {
-    const fill = /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(token('pmd-menu-panel-bg'));
-    if (!fill) throw new Error('--pmd-menu-panel-bg is no longer an rgba() fill');
-    const rgb = fill.slice(1, 4).map(Number) as Rgb;
-    const alpha = Number(fill[4]);
+describe('the Tab menus’ colours on the panel surface', () => {
     const WHITE: Rgb = [255, 255, 255];
-    const BLACK: Rgb = [0, 0, 0];
-    // The floor under the panel is anything, so both extremes.
-    const grounds = [WHITE, BLACK].map(under => over(rgb, alpha, under));
-    // ...and the cursor row's wash over each (`.menu-item.selected`).
-    const wash = number(PANEL, /\.menu-item\.selected\s*\{[^}]*rgba\(255, 255, 255, ([\d.]+)\)/, 'wash');
-    const surfaces = [...grounds, ...grounds.map(ground => over(WHITE, wash, ground))];
-
-    it('reads the panel fill from the shared stylesheet', () => {
-        expect(PANEL).toMatch(/\.ground-menu\s*\{[^}]*background:\s*var\(--pmd-menu-panel-bg\)/);
-    });
-
-    const TEXT: [string, Rgb][] = [
-        ['row text (white)', WHITE],
-        ['info line (--pmd-info)', hex(token('pmd-info'))],
-        ['bag counter (--pmd-gold-bright)', hex(token('pmd-gold-bright'))],
-        ['sticky / hits-allies (--pmd-warn)', hex(token('pmd-warn'))],
-    ];
-
-    it.each(TEXT)('%s is at least 4.5:1 wherever the panel sits', (_name, colour) => {
-        for (const surface of surfaces) {
-            expect(contrast(colour, surface)).toBeGreaterThanOrEqual(4.5);
-        }
-    });
-
-    it('rings the cursor row in a colour at least 3:1 against the panel (SC 1.4.11)', () => {
-        expect(PANEL).toMatch(
-            /\.menu-item\.selected\s*\{[^}]*outline:\s*2px solid var\(--pmd-gold\)/,
-        );
-        for (const surface of surfaces) {
-            expect(contrast(hex(token('pmd-gold')), surface)).toBeGreaterThanOrEqual(3);
-        }
-    });
-});
-
-/**
- * The dungeon's Action menu (owner 2026-11-23: "the Action dialog menu
- * background color is not matching the UI of the rest of the dungeon HUD").
- * It wears the HUD family's panel, chrome.panel-frame, and its title is a
- * chrome.header-strip, so its text sits on the opaque --dhud-panel-* gradient
- * (both ends), the header's wash over the light end, and the cursor row's
- * wash over either end. Opaque, so the floor under it no longer matters.
- */
-describe('the Action menu’s colours on the dungeon HUD panel', () => {
-    const WHITE: Rgb = [255, 255, 255];
+    /** A token's value, through any `var(--other)` it is spelled as. */
+    const resolve = (name: string): string => {
+        const value = token(name);
+        const alias = /^var\(--([\w-]+)\)$/.exec(value);
+        return alias ? resolve(alias[1]) : value;
+    };
     const alphaOf = (name: string) => {
-        const parts = /^rgba\(255, 255, 255, ([\d.]+)\)$/.exec(token(name));
+        const parts = /^rgba\(255, 255, 255, ([\d.]+)\)$/.exec(resolve(name));
         if (!parts) throw new Error(`--${name} is no longer a white wash`);
         return Number(parts[1]);
     };
-    const ends = [hex(token('dhud-panel-top')), hex(token('dhud-panel-bg'))];
-    const header = over(WHITE, alphaOf('dhud-header-bg'), ends[0]);
+    const ends = [hex(resolve('pmd-panel-top')), hex(resolve('pmd-panel-bg'))];
+    const header = over(WHITE, alphaOf('pmd-panel-header-bg'), ends[0]);
     const rowWash = number(MENU, /--lib-game-menu-item-active-bg:\s*rgba\(255, 255, 255, ([\d.]+)\)/, 'row wash');
     const bagWash = number(PANEL, /\.menu-item\.selected\s*\{[^}]*rgba\(255, 255, 255, ([\d.]+)\)/, 'bag wash');
     const rows = [...ends, ...[rowWash, bagWash].flatMap(wash => ends.map(end => over(WHITE, wash, end)))];
 
-    it('draws the panel and its title from the HUD chrome, not a colour of its own', () => {
-        expect(MENU).toContain("@use './dungeon-hud-chrome' as chrome;");
-        expect(MENU).toContain('class="ground-menu dhud-surface lib-game-focus-strong"');
-        expect(MENU).toMatch(/\.ground-menu\.dhud-surface\s*\{\s*@include chrome\.panel-frame;/);
-        expect(MENU).toMatch(/\.ground-menu\.dhud-surface \.menu-title\s*\{\s*@include chrome\.header-strip\(16px, top\);/);
-        // The mixin paints the gradient from the tokens this suite measures.
+    it('draws the panel and its title from the shared surface, not a colour of their own', () => {
+        expect(PANEL).toMatch(/\.ground-menu\s*\{[^}]*background:\s*var\(--pmd-panel-bg\);\s*background:\s*var\(--pmd-panel-surface\);/);
+        expect(PANEL).toMatch(/\n\.menu-title\s*\{[^}]*background:\s*var\(--pmd-panel-header-bg\);[^}]*color:\s*var\(--pmd-panel-header-text\);/);
+        // The surface is the gradient this suite measures, from these ends.
+        expect(token('pmd-panel-surface')).toBe('linear-gradient(175deg, var(--pmd-panel-top) 0%, var(--pmd-panel-bg) 70%)');
+        // ...and it is the dungeon HUD's own: its chrome paints the same two.
         expect(CHROME).toMatch(/linear-gradient\(175deg, var\(--dhud-panel-top\) 0%, var\(--dhud-panel-bg\) 70%\)/);
-        // No literal fill, frame or text colour in the menu's own sheet.
+        expect(token('dhud-panel-top')).toBe('var(--pmd-panel-top)');
+        expect(token('dhud-panel-bg')).toBe('var(--pmd-panel-bg)');
+        // No literal fill, frame or text colour in the Action menu's own sheet.
         expect(MENU).not.toMatch(/(?<![-\w])(?:background|border(?:-[a-z]+)?|color):\s*(?:#[0-9a-f]{3,8}|rgba?\()/i);
     });
 
     const TEXT: [string, Rgb][] = [
-        ['row text (--dhud-text)', hex(token('dhud-text'))],
-        ['info line (--pmd-info)', hex(token('pmd-info'))],
-        ['sticky / hits-allies (--pmd-warn)', hex(token('pmd-warn'))],
-        ['hits allies, armed (--dhud-ally-armed)', hex(token('dhud-ally-armed'))],
-        ['empty PP (--dhud-pp-out)', hex(token('dhud-pp-out'))],
-        ['chain bracket (--pmd-gold)', hex(token('pmd-gold'))],
+        ['row text (white)', WHITE],
+        ['info line (--pmd-info)', hex(resolve('pmd-info'))],
+        ['sticky / hits-allies (--pmd-warn)', hex(resolve('pmd-warn'))],
+        ['hits allies, armed (--dhud-ally-armed)', hex(resolve('dhud-ally-armed'))],
+        ['empty PP (--dhud-pp-out)', hex(resolve('dhud-pp-out'))],
+        ['chain bracket (--pmd-gold)', hex(resolve('pmd-gold'))],
+        ['rank line (--pmd-gold-bright)', hex(resolve('pmd-gold-bright'))],
     ];
 
     it('reads the spent-move and armed colours from those tokens', () => {
@@ -397,12 +362,10 @@ describe('the Action menu’s colours on the dungeon HUD panel', () => {
     });
 
     it.each([
-        ['the title (--dhud-header-text)', 'dhud-header-text'],
-        ['the bag counter (--pmd-gold-bright)', 'pmd-gold-bright'],
+        ['the title (--pmd-panel-header-text)', 'pmd-panel-header-text'],
+        ['the bag counter and the hub’s rank line (--pmd-gold-bright)', 'pmd-gold-bright'],
     ])('%s is at least 4.5:1 on the header strip', (_name, name) => {
-        // --dhud-header-text is an alias of another token.
-        const value = token(name).replace(/^var\(--([\w-]+)\)$/, (_m, alias: string) => token(alias));
-        expect(contrast(hex(value), header)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(hex(resolve(name)), header)).toBeGreaterThanOrEqual(4.5);
     });
 
     it('dims secondary text (counts, PP) no further than 4.5:1', () => {
@@ -413,8 +376,23 @@ describe('the Action menu’s colours on the dungeon HUD panel', () => {
     });
 
     it('rings the cursor row in a colour at least 3:1 against the panel (SC 1.4.11)', () => {
+        expect(PANEL).toMatch(
+            /\.menu-item\.selected\s*\{[^}]*outline:\s*2px solid var\(--pmd-gold\)/,
+        );
         for (const surface of rows) {
-            expect(contrast(hex(token('pmd-gold')), surface)).toBeGreaterThanOrEqual(3);
+            expect(contrast(hex(resolve('pmd-gold')), surface)).toBeGreaterThanOrEqual(3);
+        }
+    });
+
+    it('keeps a disabled row apart from a live one, and still 3:1 on the panel', () => {
+        // .menu-item:disabled is opacity 0.4 (with the cursor that says
+        // not-allowed); its white text at that opacity against the panel is
+        // the difference a player sees between it and a live row.
+        const dim = number(PANEL, /\.menu-item:disabled\s*\{[^}]*opacity:\s*([\d.]+)/, 'disabled opacity');
+        for (const end of ends) {
+            const text = over(WHITE, dim, end);
+            expect(contrast(WHITE, text)).toBeGreaterThan(2);
+            expect(contrast(text, end)).toBeGreaterThanOrEqual(3);
         }
     });
 });

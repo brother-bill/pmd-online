@@ -529,7 +529,7 @@ const SCENE_KEYS = {
                 align-items: center;
                 justify-content: center;
                 padding: 8px;
-                background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
+                background: var(--pmd-panel-bg);
             }
             .interrupted-card {
                 max-width: min(360px, 90%);

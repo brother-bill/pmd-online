@@ -60,10 +60,10 @@ const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tut
             bottom: var(--skip-bottom); max-width: calc(100% - 24px); }
         .tutorial-menu { position: absolute; right: var(--skip-right); bottom: calc(var(--skip-bottom) + 64px); padding: 12px;
             max-width: calc(100% - 24px); max-height: calc(100% - var(--skip-bottom) - 80px); overflow: auto;
-            background: var(--hud-panel-bg); color: var(--pmd-button-text); border: var(--hud-panel-border); }
+            background: var(--pmd-panel-bg); color: var(--pmd-button-text); border: var(--hud-panel-border); }
         .tutorial-menu h2, .tutorial-menu p { margin: 0 0 8px; line-height: 1.2; }
         .tutorial-menu button { display: block; margin: 8px 0; }
-        .tutorial-skip-failure { position: absolute; right: var(--skip-right); bottom: calc(var(--skip-bottom) + 64px); max-width: min(320px, calc(100% - 24px)); padding: 8px; line-height: 1.2; background: var(--hud-panel-bg); color: var(--pmd-button-text); border: var(--hud-panel-border); }
+        .tutorial-skip-failure { position: absolute; right: var(--skip-right); bottom: calc(var(--skip-bottom) + 64px); max-width: min(320px, calc(100% - 24px)); padding: 8px; line-height: 1.2; background: var(--pmd-panel-bg); color: var(--pmd-button-text); border: var(--hud-panel-border); }
     `,
 })
 export class TutorialSkipComponent {

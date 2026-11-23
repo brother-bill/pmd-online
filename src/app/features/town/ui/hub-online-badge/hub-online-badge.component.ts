@@ -73,7 +73,7 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
                 right: var(--hub-clock-edge);
                 margin: 0;
                 padding: 2px 10px;
-                background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
+                background: var(--pmd-panel-bg);
                 border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
                 border-radius: 4px;
                 color: #fff;

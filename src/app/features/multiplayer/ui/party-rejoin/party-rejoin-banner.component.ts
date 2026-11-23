@@ -97,11 +97,11 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
                 /* A colour, not --pmd-menu-border: that token is a
                    border-IMAGE value (url(...) 8), which makes a border
                    shorthand invalid, so the declaration was dropped and no
-                   edge drawn. White at 0.5 over --hud-panel-bg is >= 4.4:1
+                   edge drawn. White at 0.5 over --pmd-panel-bg is 5.2:1
                    (WCAG 1.4.11); --hud-panel-border, at 0.28, is only 2.4:1. */
                 border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
                 border-radius: 0.5em;
-                background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
+                background: var(--pmd-panel-bg);
                 color: #fff;
                 /* UI_FONT_LINE_HEIGHT. Spelled out rather than interpolated:
                    a styles template literal has to be statically analyzable,
