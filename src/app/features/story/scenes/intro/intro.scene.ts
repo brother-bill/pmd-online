@@ -44,6 +44,10 @@ export class IntroScene extends BaseScene {
         // A mid-playback decode failure is not worth a black screen: the
         // title screen is the destination either way.
         this.video.onError(() => this.finish.fire('error'));
+        // The Skip button (IntroSkipComponent): a click, a tap, or Enter or
+        // Space with it focused. Enter and Space also reach the keydown
+        // below; the one-shot runs whichever lands first.
+        this.video.onSkip(() => this.finish.fire('skip'));
 
         // Generic 'keydown' rather than Phaser's per-key events: this binds
         // no key and captures none, so nothing here can preventDefault a key
@@ -60,7 +64,7 @@ export class IntroScene extends BaseScene {
 
         this.time.delayedCall(BALANCE.titleSequence.skipHintDelayMs, () => {
             if (this.finish.fired) return;
-            this.video.showHint(
+            this.video.showSkip(
                 `${this.trans.instant('title.intro.skip')} ▸`,
                 String(this.trans.instant('title.intro.skip_aria')),
             );

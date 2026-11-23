@@ -39,6 +39,8 @@ import type { Population } from '../../../shared/lib/population/population';
 import { GraphicsNoticeService } from '../../../core/services/graphics-notice/graphics-notice.service';
 import { phaserRendererInfo } from '../../../shared/lib/rendering/software-renderer';
 import { graphicsNoticeKeys } from '../../../shared/lib/rendering/graphics-advice';
+import { filmRect } from '../../../shared/lib/video/film-fit';
+import type { FilmRect } from '../../../shared/lib/video/film-fit';
 
 /** What the preloader or the intro says this screen should open from. */
 interface TitleData {
@@ -92,6 +94,11 @@ export class TitleScene extends BaseScene {
     /** The count the footer last drew (undefined: not drawn yet). */
     private footerPopulation: Population | null | undefined;
     private layoutLines: () => void = () => {};
+    /** The film's poster and loop, and the black behind them: `fitFilm` places all three. */
+    private poster?: Phaser.GameObjects.Image;
+    private loop?: Phaser.GameObjects.Video;
+    private loopPlaying = false;
+    private bars?: Phaser.GameObjects.Rectangle;
     private stopWatchingPopulation: () => void = () => {};
 
     constructor() {
@@ -123,8 +130,17 @@ export class TitleScene extends BaseScene {
         camera.setBackgroundColor(this.fadeFrom === 'white' ? '#ffffff' : '#000000');
         this.confirm = new OneShot<void>(() => this.leave());
         this.padWasDown = false;
+        this.poster = undefined;
+        this.loop = undefined;
+        this.loopPlaying = false;
+        this.bars = undefined;
 
         this.drawPicture(camera, still);
+        // The game widens with the window (game-aspect.ts), so the film is
+        // re-placed on every resize, exactly as the intro's layer is.
+        const refit = (): void => this.fitFilm();
+        this.scale.on('resize', refit);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off('resize', refit));
 
         // Under the film's wordmark, in the same cream: who made it. The
         // name is GAME_AUTHOR in every language; the full credits stay in
@@ -257,10 +273,23 @@ export class TitleScene extends BaseScene {
      * loop's first frame, so the crossfade is invisible wherever it lands;
      * a load that missed the poster falls back to the menu's painting under
      * a scrim, and one that missed both gets the plain backdrop.
+     *
+     * The poster and the loop are CONTAINED in the camera (`filmRect`), on
+     * black, by the rule the intro's `<video>` follows, so the intro's last
+     * frame and this loop's first land on the same rectangle (owner
+     * 2026-11-23). They used to be `setDisplaySize(camera.width,
+     * camera.height)`: exact while the game was always 1920x1080 (#577,
+     * 2026-10-03), a stretch since the game started widening to the window
+     * (#1184, 2026-10-29). The menu's painting is a backdrop, not the film,
+     * and keeps its cover scale.
      */
     private drawPicture(camera: Phaser.Cameras.Scene2D.Camera, still: boolean): void {
         if (this.textures.exists(TITLE_SCREEN_POSTER_KEY)) {
-            this.add.image(camera.centerX, camera.centerY, TITLE_SCREEN_POSTER_KEY).setDisplaySize(camera.width, camera.height);
+            // The bars: black, as the intro's layer is behind its picture.
+            // Under the poster, and under the white the camera fades in from.
+            this.bars = this.add.rectangle(camera.centerX, camera.centerY, camera.width, camera.height, 0x000000);
+            this.poster = this.add.image(camera.centerX, camera.centerY, TITLE_SCREEN_POSTER_KEY);
+            this.fitFilm();
         } else if (this.textures.exists(MENU_BACKGROUND_KEY)) {
             const bg = this.add.image(camera.centerX, camera.centerY, MENU_BACKGROUND_KEY);
             bg.setScale(Math.max(camera.width / bg.width, camera.height / bg.height));
@@ -271,6 +300,7 @@ export class TitleScene extends BaseScene {
         if (still) return;
 
         const video = this.add.video(camera.centerX, camera.centerY);
+        this.loop = video;
         video.setAlpha(0);
         // No audio track, so it may autoplay muted; CORS so WebGL may sample it.
         video.loadURL(this.assets.getAssetUrl(titleScreenVideoPath()), true, 'anonymous');
@@ -280,13 +310,61 @@ export class TitleScene extends BaseScene {
         // fade in), while its PLAYING handler is wired late enough to miss
         // the element's own `playing` event — the loop then played at alpha 0.
         video.once(Phaser.GameObjects.Events.VIDEO_PLAY, () => {
-            video.setDisplaySize(camera.width, camera.height);
+            // Placed only now: before its first frame the object has no
+            // frame size for a display size to scale.
+            this.loopPlaying = true;
+            this.fitFilm();
             this.tweens.add({ targets: video, alpha: 1, duration: BALANCE.titleSequence.fadeMs, ease: 'Sine.easeOut' });
         });
         // Any failure keeps the poster; the screen works without the loop.
-        video.once(Phaser.GameObjects.Events.VIDEO_ERROR, () => video.destroy());
-        video.once(Phaser.GameObjects.Events.VIDEO_UNSUPPORTED, () => video.destroy());
+        const drop = (): void => {
+            this.loop = undefined;
+            this.loopPlaying = false;
+            video.destroy();
+        };
+        video.once(Phaser.GameObjects.Events.VIDEO_ERROR, drop);
+        video.once(Phaser.GameObjects.Events.VIDEO_UNSUPPORTED, drop);
         video.play(true);
+    }
+
+    /** The film's picture in the camera, in game px: the intro's rule (`filmRect`). */
+    private filmInCamera(): FilmRect {
+        const camera = this.cameras.main;
+        return filmRect(camera.width, camera.height);
+    }
+
+    /** Place the black, the poster and (once it plays) the loop on the camera as it is now. */
+    private fitFilm(): void {
+        const camera = this.cameras.main;
+        const rect = this.filmInCamera();
+        const cx = rect.x + rect.width / 2;
+        const cy = rect.y + rect.height / 2;
+        if (this.bars?.active) this.bars.setPosition(camera.centerX, camera.centerY).setSize(camera.width, camera.height);
+        if (this.poster?.active) this.poster.setPosition(cx, cy).setDisplaySize(rect.width, rect.height);
+        if (this.loop?.active && this.loopPlaying) this.loop.setPosition(cx, cy).setDisplaySize(rect.width, rect.height);
+    }
+
+    /**
+     * The poster's and the loop's boxes in CLIENT px, with the canvas's
+     * (`__pmdTestApi.titleFilmRects`): what a layout probe holds equal to
+     * the intro's `<video>`. Null for a part that is not drawn (no poster
+     * texture, a loop that is not playing or was refused).
+     */
+    filmClientRects(): { canvas: FilmRect; poster: FilmRect | null; loop: FilmRect | null } | null {
+        const canvas = this.game.canvas?.getBoundingClientRect();
+        if (!canvas || !(this.scale.width > 0) || !(this.scale.height > 0)) return null;
+        const sx = canvas.width / this.scale.width;
+        const sy = canvas.height / this.scale.height;
+        const toClient = (o: Phaser.GameObjects.Image | Phaser.GameObjects.Video | undefined): FilmRect | null => {
+            if (!o?.active || !o.visible) return null;
+            const b = o.getBounds();
+            return { x: canvas.left + b.x * sx, y: canvas.top + b.y * sy, width: b.width * sx, height: b.height * sy };
+        };
+        return {
+            canvas: { x: canvas.left, y: canvas.top, width: canvas.width, height: canvas.height },
+            poster: toClient(this.poster),
+            loop: this.loopPlaying ? toClient(this.loop) : null,
+        };
     }
 
     /**

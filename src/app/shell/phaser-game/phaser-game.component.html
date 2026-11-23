@@ -34,8 +34,12 @@
          one place that says what sits above the canvas; the <video> inside
          is built and torn down by TitleVideoService, because it outlives
          the three Phaser scenes that hand it between them. Empty and
-         invisible on every load after the intro has finished. -->
-    <div #introLayer class="intro-layer-host"></div>
+         invisible on every load after the intro has finished. Its Skip
+         button is a template component in the same host, one step above the
+         film, laid over the film's own picture (never across a bar). -->
+    <div #introLayer class="intro-layer-host">
+        <app-intro-skip />
+    </div>
 </div>
 <!-- Virtual gamepad, touch devices only. Portrait: sibling below the canvas
      (flex column, see SCSS). Landscape: fixed translucent overlays. -->

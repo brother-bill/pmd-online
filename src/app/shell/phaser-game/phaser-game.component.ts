@@ -19,6 +19,7 @@ import {
 import { BootScene } from '../scenes/boot/boot.scene';
 import { PreloaderScene } from '../scenes/preloader/preloader.scene';
 import { IntroScene } from '../../features/story/scenes/intro/intro.scene';
+import { IntroSkipComponent } from '../../features/story/ui/intro-skip/intro-skip.component';
 import { TitleScene } from '../scenes/title/title.scene';
 import { CommonModule } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -110,6 +111,7 @@ import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon
         Camp3dWalkHostComponent,
         Colosseum3dHostComponent,
         IssueReportShortcutComponent,
+        IntroSkipComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
