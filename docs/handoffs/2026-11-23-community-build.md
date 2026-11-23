@@ -114,3 +114,36 @@ Epic 74 preparation. Nothing was made public and no repository setting changed.
   - typecheck, lint and the full unit suite (1636 files, 29126 tests) pass;
   - the spec lists under `--list`.
 - The spec itself was still not run (this runner refuses Playwright runs).
+
+## Follow-up: a robust asset fetch (PR 1786, third review)
+
+- The spec passed once in three (49 s, zero outbound requests). The two red
+  runs could not fetch 4 and 10 ordinary files: `fetch failed`,
+  `terminated`, timeouts. Every request fired its own fetch at once, with
+  no retry.
+- `e2e/helpers/node-asset-fetch.ts` now has two parts:
+  - `AssetFetchQueue`: at most 8 fetches in flight, a shared fetch for
+    duplicate URLs, 30 s an attempt, and 3 retries with backoff (0.5 s,
+    1.5 s, 4 s). It retries on a network error, a timeout, a 5xx, a 429 or
+    a 408, and never on a 404 or other 4xx. A file waiting to retry gives
+    its slot back.
+  - `CommunityAssetSource`: reads the regular mirror's disk copy first
+    (`PMD_E2E_ASSET_CACHE` or `~/.cache/pmd-online-e2e-assets`) and writes
+    every 200 back, so a second run fetches nothing it already has. A 404
+    is passed through and remembered. A Range is answered as a 206, and a
+    HEAD has no body.
+  - A file still failing after its retries keeps the clear error, now with
+    every attempt listed.
+- Behavior (decided): the disk copy is used under `PMD_E2E_ASSETS=live`
+  too, and is not revalidated. This spec's subject is the community build,
+  not the CDN's freshness. The rest of the suite's mirror and live modes
+  are unchanged.
+- `src/testing/node-asset-fetch.spec.ts` (16 tests) drives the queue and
+  the source with a fake fetch and a recorded sleep: the concurrency bound,
+  retries and backoff, the 404 rule, giving up, the slot given back, the
+  second run from disk, Range and HEAD. One test runs against a real HTTP
+  server.
+- Verified here:
+  - typecheck, lint and the full unit suite (1636 files, 29134 tests) pass;
+  - the spec lists under `--list`.
+- The spec itself was not run here (this runner refuses Playwright runs).
