@@ -979,7 +979,8 @@ too: the blades read the first two, and the cover spec caps on the third.
 - **Chunk:** the camp chunk measured 177,380 B gzip, against 178,253 B on
   `main` (−873 B: −1,131 B for the tufts, after +258 B for
   `dirtClearance`), under the 179,200 B ceiling and above the 174,080 B
-  step.
+  step. After merging #1782 (the procedural flower heads gone), it is
+  176,889 B against `main`'s 177,769 B (−880 B).
 
 ### Before and after, per camp
 
@@ -1021,3 +1022,28 @@ the construction above. Software and Low draw none anywhere.
   passed, 17 skipped, exit 0.
 - e2e: **NOT RUN.** No e2e spec changed, and a fleet box renders with
   software GL, which draws no grass.
+
+### Merge pass (2026-11-23, after #1782)
+
+PR 1783 conflicted with `main` after #1782, which took the bloom-model
+flowers to five camps and removed the procedural flower heads.
+
+- **Merge:** `origin/main` is merged in. The four conflicts were all
+  prose, the draw count and an import:
+  - the `worldCalls` prose and sum, now `2 + 8 * 3 + 8 + 3 + 2 + 2 * 5 + 1`:
+    #1782's −2 for the heads and stems, and this branch's −1 for the third
+    grass draw;
+  - `camp-3d-foliage.ts`'s header;
+  - `camp-3d-foliage.spec.ts`'s `FOREST_CALLS` note;
+  - `camp-3d-biome.spec.ts`'s import, which keeps #1782's
+    `campCoverKeepOut` and drops `CampGrass`.
+- **The look is still unchanged by construction.** #1782 touched no grass
+  input: no `grass` or `blades` row, `camp-world.ts`, `camp-3d-grass.ts` or
+  `camp-3d-blade-grass.ts`. So the blade-by-blade comparison above still
+  stands.
+- **No probe or debug code is in the tree.** The timing and dump probe
+  never left the worktree, and the diff against `main` carries no
+  `console`, file write or timer.
+- **Verification:** `pnpm run typecheck` and `pnpm run lint` exit 0.
+  `pnpm run test:dir src/app/features/home/view-3d src/app/features/fishing/view-3d`:
+  89 files, 1,674 tests green.
