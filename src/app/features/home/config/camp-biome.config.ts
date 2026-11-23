@@ -208,7 +208,7 @@ export interface CampBiomeWildFlower {
 
 /** The scatter's numbers a camp may set for itself (`CAMP_3D.wildFlowers`'s, by name): its colonies' count, sizes and spread. */
 export type CampBiomeWildFlowerScatter = Partial<Pick<Widen<typeof CAMP_3D.wildFlowers>,
-    'colonies' | 'colonyDrifts' | 'colonyRadius' | 'inCamp' | 'meadowFloor' | 'plants' | 'radius' | 'gap' | 'waterDrifts' | 'waterPlants'>>;
+    'colonies' | 'colonyDrifts' | 'colonyRadius' | 'inCamp' | 'meadowFloor' | 'plants' | 'radius' | 'gap' | 'waterDrifts' | 'waterPlants' | 'shoreDrifts'>>;
 
 /**
  * A camp's wild flowers: the kinds of its meadows, the kinds that float on
@@ -531,6 +531,17 @@ const SPRING: CampBiome = {
         moss: true,
         bankFootprint: 2.2,
         viewClear: 0,
+        // A spring's (owner 2026-11-23): lotus afloat in the pool's shallows, lilies on its shore,
+        // hyacinths and orchids on the banks, all in the painting's cool white, blue and lilac.
+        wildFlowers: {
+            meadow: [
+                { species: 'hyacinth', colours: ['blue', 'white', 'purple'], weight: 2 },
+                { species: 'orchid', colours: ['white', 'purple', 'pink'], weight: 2 },
+            ],
+            water: [{ species: 'lotus', colours: ['pink', 'white'], weight: 1 }],
+            shore: [{ species: 'lily', colours: ['white', 'yellow'], weight: 1 }],
+            scatter: { colonies: 18, waterDrifts: 5, shoreDrifts: 9 },
+        },
     },
     // Lush and damp, in blades (2026-11-23): taller, blue-green to minty, thick everywhere, wet broad leaves, hardly a dry tip.
     grass: {

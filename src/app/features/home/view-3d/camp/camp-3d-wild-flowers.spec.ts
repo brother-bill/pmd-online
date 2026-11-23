@@ -400,7 +400,8 @@ describe('the Forest\'s wild flowers, full size', () => {
  * (2026-11-23, the procedural heads of 28 triangles, two draws at every
  * preset), heads per preset software / low / medium / high / ultra: Garden
  * 170 / 681 / 1,022 / 1,448 / 1,704 (4,760 / 19,068 / 28,616 / 40,544 /
- * 47,712 triangles).
+ * 47,712 triangles); Spring 29 / 116 / 174 / 246 / 290 (812 / 3,248 /
+ * 4,872 / 6,888 / 8,120).
  */
 const CAMPS: Readonly<Partial<Record<TerrainId, Readonly<Record<(typeof PRESETS)[number], { readonly plants: number; readonly triangles: number }>>>>> = {
     forest: FOREST,
@@ -410,6 +411,13 @@ const CAMPS: Readonly<Partial<Record<TerrainId, Readonly<Record<(typeof PRESETS)
         medium: { plants: 130, triangles: 178_074 },
         high: { plants: 180, triangles: 244_678 },
         ultra: { plants: 214, triangles: 292_256 },
+    },
+    spring: {
+        software: { plants: 0, triangles: 0 },
+        low: { plants: 0, triangles: 0 },
+        medium: { plants: 104, triangles: 127_426 },
+        high: { plants: 145, triangles: 178_151 },
+        ultra: { plants: 172, triangles: 211_588 },
     },
 };
 
@@ -458,6 +466,21 @@ describe.each(CAMP_3D_TERRAINS.filter(id => campBiome(id).cover.wildFlowers))('t
             } else {
                 expect(under, `${plant.species} at ${plant.x.toFixed(2)},${plant.z.toFixed(2)}`).toBeLessThan(0);
             }
+        }
+    });
+
+    it('stands its shore kinds on the dry lawn at the water\'s edge, where it has them', () => {
+        const shore = new Set((wild.shore ?? []).map(kind => kind.species));
+        const mine = plants.filter(plant => shore.has(plant.species));
+        expect(mine.length > 0, id).toBe(shore.size > 0);
+        const wet = (x: number, z: number) => world.waters.some(body => x >= body.rect.x && x <= body.rect.x + body.rect.w
+            && z >= body.rect.z && z <= body.rect.z + body.rect.h && world.heightAt(x, z) < body.waterY);
+        const { shoreWithin } = CAMP_3D.wildFlowers;
+        for (const plant of mine) {
+            expect(wet(plant.x, plant.z)).toBe(false);
+            const near = Array.from({ length: 32 * 4 }, (_, i) => [((i % 32) / 32) * Math.PI * 2, (shoreWithin * (1 + Math.floor(i / 32))) / 4])
+                .some(([a, d]) => wet(plant.x + Math.cos(a) * d, plant.z + Math.sin(a) * d));
+            expect(near, `${plant.species} at ${plant.x.toFixed(2)},${plant.z.toFixed(2)}`).toBe(true);
         }
     });
 
