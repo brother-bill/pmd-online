@@ -44,6 +44,8 @@ import {
 import type { Home3dGhostModel } from '../home/home-3d-cursor';
 import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../home/home-3d-room';
 import { Home3dStrips } from '../home/home-3d-strip';
+import { Home3dDecalSampling, type Home3dDecalGround } from '../home/home-3d-decal';
+import { campDecalRelief } from './camp-3d-decal-relief';
 import { CampFire } from './camp-3d-fire';
 import { burnsAsCampFire, camp3dLampSources, type Camp3dLampSource } from './camp-3d-lights';
 import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
@@ -161,6 +163,8 @@ export function camp3dYardPieces(
 ): Camp3dYardPiece[] {
     const { dx, dz } = camp3dYardOffset(yard, origin, field.worldPerPx);
     const defs = options.defs ?? getFurnitureDef;
+    // A floor piece lies on the drawn ground (`campDecalRelief`), which it follows from its centre out.
+    const relief = campDecalRelief(field);
     const items = new Map(yard.placed.map(item => [item.instanceId, item]));
     const out: Camp3dYardPiece[] = [];
     for (const piece of home3dPieces(yard, defs)) {
@@ -169,18 +173,19 @@ export function camp3dYardPieces(
         const flower = item ? flowerLook(item, options.gardenDay) : null;
         const model = item ? yardModelSlot(yard, item, flower, defs, origin, field, piece.h) : null;
         const x = piece.x + dx;
-        const z = piece.z + dz;
-        const ground = field.heightAt(x / field.worldPerPx, z / field.worldPerPx);
         const scale = flower && piece.kind !== 'box' ? flower.scale : 1;
+        // A flat bed's centre moves back towards its front edge; it stands on the drawn ground there.
+        const z = piece.z + dz + (piece.kind === 'floor' ? (piece.h * (1 - scale)) / 2 : 0);
+        const ground = piece.kind === 'floor' ? relief.heightAt(x, z) : field.heightAt(x / field.worldPerPx, z / field.worldPerPx);
         const shadow = piece.kind !== 'floor' && piece.shadow
             ? { ...piece.shadow, x: piece.shadow.x + dx, z: piece.shadow.z + dz }
             : null;
         const moved = {
             ...piece,
             x,
-            // A flat bed's `y` is its lift, never scaled; its centre moves back towards its front edge.
+            // A flat bed's `y` is its lift, never scaled.
             y: ground + (piece.kind === 'floor' ? piece.y : piece.y * scale),
-            z: piece.kind === 'floor' ? z + (piece.h * (1 - scale)) / 2 : z,
+            z,
             w: piece.w * scale,
             h: piece.h * scale,
             ...(piece.kind === 'floor' ? {} : { shadow }),
@@ -573,6 +578,10 @@ export class Camp3dProps {
     private readonly flowerSway = new CampFlowerSway();
     /** The yard's animated strips on their cards and decals (a carpet's gust, a sway bed with no model), stepped by `stepStrips`. */
     private readonly strips = new Home3dStrips();
+    /** The yard's floor pieces' sampled pictures, at the tier's anisotropy (`setSurfaceAnisotropy`). */
+    private readonly decalSampling = new Home3dDecalSampling();
+    /** What a floor piece lies on: the drawn ground's relief (`campDecalRelief`), which takes the sun's shadow map. */
+    private readonly decalGround: Home3dDecalGround;
     private readonly petalsMaterial: PetalsMaterialSource = (source, tint) => {
         const key = `${source.uuid}:${tint}`;
         let material = this.petals.get(key);
@@ -591,6 +600,7 @@ export class Camp3dProps {
         private readonly options: Camp3dPropsOptions,
     ) {
         this.group.name = 'camp-3d-props';
+        this.decalGround = { relief: campDecalRelief(field) };
         const alive = () => !this.disposed;
 
         // The camp's own pieces (the campfire) stand on the yard's grid
@@ -786,7 +796,9 @@ export class Camp3dProps {
         // An animated strip plays as 2D plays it (gap 14), but a seed or a
         // wilted bloom holds its frame (`FlowerLook.still`), as 2D holds it.
         const strips = flower?.still ? undefined : this.strips;
-        const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, this.options.sheets), this.textures, alive, { lit: true, strips });
+        const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, this.options.sheets), this.textures, alive, {
+            lit: true, strips, ground: this.decalGround, sampling: this.decalSampling,
+        });
         if (flower) this.dressFlower(mesh, flower);
         this.pieceKinds.set(mesh, piece.kind);
         mesh.userData['pieceKind'] = piece.kind;
@@ -1366,6 +1378,20 @@ export class Camp3dProps {
         return this.shadowMapped;
     }
 
+    /**
+     * The anisotropy the yard's floor pieces are sampled with: the tier's,
+     * under the GPU's cap (`home3dSurfaceAnisotropy`), as the room's floor
+     * and its rugs are. Live: every picture already drawn moves with it.
+     */
+    setSurfaceAnisotropy(anisotropy: number): void {
+        if (!this.disposed) this.decalSampling.setAnisotropy(anisotropy);
+    }
+
+    /** The floor pieces' sampling now: their anisotropy and how many pictures are drawn at it. For a spec. */
+    decalSamplingState(): { readonly anisotropy: number; readonly pictures: number } {
+        return { anisotropy: this.decalSampling.anisotropy, pictures: this.decalSampling.size };
+    }
+
     /** The blobs' one mesh: not a surface, so GTAO's normal pass must not see it. */
     shadowMesh(): THREE.InstancedMesh {
         return this.shadows.mesh;
@@ -1530,6 +1556,7 @@ export class Camp3dProps {
         this.petals.clear();
         this.flowerSway.clear();
         this.strips.dispose();
+        this.decalSampling.dispose();
         this.pieceKinds.clear();
         this.rocking.clear();
         this.modelRest.clear();

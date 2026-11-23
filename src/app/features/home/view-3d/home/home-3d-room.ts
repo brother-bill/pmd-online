@@ -9,7 +9,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
 import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
-import { crispSurfaceSampling, crispSurfaceTexture } from '../../../../shared/lib/three/crisp-surface';
+import { crispDecalSampling, crispSurfaceSampling, crispSurfaceTexture } from '../../../../shared/lib/three/crisp-surface';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
@@ -22,6 +22,7 @@ import { Camp3dGardenMarks, type Camp3dGardenGround, type Camp3dSparkleSource } 
 import type { PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dTurnaroundArt } from './home-3d-art';
 import { Home3dStrips } from './home-3d-strip';
+import { home3dDecalGeometry, Home3dDecalSampling, type Home3dDecalGround } from './home-3d-decal';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
 import { home3dModelKey, home3dSeat, home3dStandFlower, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
 import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
@@ -231,6 +232,18 @@ export interface Home3dPieceLook {
     readonly strips?: Home3dStrips;
     /** While true the strip holds frame one (`Home3dStripPiece.held`): a bed whose flower is a seed or wilted. */
     readonly stripHeld?: () => boolean;
+    /**
+     * What a floor piece lies on (`home-3d-decal.ts`): the camp's relief,
+     * the room floor's occlusion. Absent (the cursor's ghost), a flat plane
+     * with no shade of its own. Read by a floor piece only.
+     */
+    readonly ground?: Home3dDecalGround;
+    /**
+     * The floor pieces' sampled pictures at the view's tier
+     * (`Home3dDecalSampling`, which the view moves with its anisotropy).
+     * Absent, the piece keeps its own at anisotropy 1. Read by a floor piece only.
+     */
+    readonly sampling?: Home3dDecalSampling;
 }
 
 /** Where a piece's picture is cut, in its texels' own alpha: the GPU compares it with alpha times opacity. */
@@ -243,9 +256,15 @@ export function home3dBoxGeometry(box: Home3dBox): THREE.BufferGeometry {
 
 /**
  * One piece's mesh — a card, a box, a floor decal or a wall decal,
- * positioned — shared by the room and the cursor's ghost so the two cannot
- * draw a piece differently. Invisible until its picture is in (a flash of
- * tint reads as a bug), its tint if the picture never comes.
+ * positioned — shared by the room, the camp and the cursor's ghost so they
+ * cannot draw a piece differently. Invisible until its picture is in (a
+ * flash of tint reads as a bug), its tint if the picture never comes.
+ *
+ * A FLOOR piece (a rug, a mat, a flower row) is drawn as a piece of its
+ * ground (#4720, `home-3d-decal.ts`): it receives shadows and casts none,
+ * rides the ground's relief and takes its occlusion where `look.ground`
+ * has them, and is sampled as the room's floor is (`crispDecalSampling`,
+ * over a copy from `look.sampling`).
  */
 export function home3dPieceMesh(
     piece: Home3dPiece,
@@ -274,9 +293,21 @@ export function home3dPieceMesh(
         vertexColors: piece.kind === 'box',
     };
     const material = look.lit ? new THREE.MeshLambertMaterial(params) : new THREE.MeshBasicMaterial(params);
-    const geometry = piece.kind === 'box' ? home3dBoxGeometry(piece) : new THREE.PlaneGeometry(piece.w, piece.h);
+    const floor = piece.kind === 'floor';
+    const geometry = piece.kind === 'box'
+        ? home3dBoxGeometry(piece)
+        : piece.kind === 'floor' ? home3dDecalGeometry(piece, look.ground ?? null) : new THREE.PlaneGeometry(piece.w, piece.h);
     if (look.lit && piece.kind === 'box') faceNormalsUp(geometry);
+    // Sampled as its ground's surface is, and shaded by its occlusion (read on `uv1`, which the geometry carries then).
+    const sampling = floor ? look.sampling ?? new Home3dDecalSampling() : null;
+    if (floor) {
+        crispDecalSampling(material);
+        if (look.ground?.occlusion) material.aoMap = look.ground.occlusion.map;
+    }
     const mesh = new THREE.Mesh(geometry, material);
+    // A floor piece lies on its ground: it takes the ground's shadows and casts none of its own.
+    mesh.receiveShadow = floor && look.ground?.shadowed !== false;
+    mesh.castShadow = false;
     mesh.name = `home-3d-${piece.kind}:${piece.instanceId}`;
     mesh.userData['furnitureId'] = piece.furnitureId;
     mesh.userData['instanceId'] = piece.instanceId;
@@ -285,21 +316,28 @@ export function home3dPieceMesh(
     if (piece.kind === 'card' || piece.kind === 'turnaround') {
         // Pivot on the bottom-centre, so the card turns about its feet.
         geometry.translate(0, piece.h / 2, 0);
-    } else if (piece.kind === 'floor') {
-        // Flat, the art's top reaching back (-z), as it reads from above in 2D.
-        geometry.rotateX(-Math.PI / 2);
     }
     mesh.position.set(piece.x, piece.y, piece.z);
 
     let disposed = false;
     let boxTexture: THREE.Texture | null = null;
     let unstrip = (): void => undefined;
+    /** A floor piece's sampled copies (its picture and each strip frame), freed with it. */
+    const copies: THREE.Texture[] = [];
+    const sampled = (texture: THREE.Texture): THREE.Texture => {
+        if (!sampling || disposed) return texture;
+        const copy = sampling.copy(texture);
+        copies.push(copy);
+        return copy;
+    };
     // disposeObject also disposes materials for removed pieces and cursor ghosts.
-    // Only this generated atlas belongs to the mesh; the source stays cached.
+    // Only this generated atlas and the sampled copies belong to the mesh; the sources stay cached.
     material.addEventListener('dispose', () => {
         if (disposed) return;
         disposed = true;
         boxTexture?.dispose();
+        for (const copy of copies) sampling?.release(copy);
+        copies.length = 0;
         unstrip();
     });
     const fail = () => {
@@ -325,13 +363,13 @@ export function home3dPieceMesh(
                     mesh.geometry = composed;
                     material.map = boxTexture;
                 } else {
-                    material.map = texture;
+                    material.map = sampled(texture);
                     // An animated strip plays on its card or decal (a box keeps its frame-0 faces).
                     const strip = piece.strip;
                     if (look.strips && strip && drawn.region && drawn.stripFrames !== undefined && drawn.stripFrames > 1) {
                         unstrip = look.strips.add({
                             mesh, material, art: drawn, frames: drawn.stripFrames, play: strip,
-                            load: frame => textures.load(frame),
+                            load: frame => textures.load(frame).then(sampled),
                             ...(look.stripHeld ? { held: look.stripHeld } : {}),
                         });
                     }
@@ -404,7 +442,11 @@ export function home3dTurnKey(piece: Home3dPiece): string {
  * - …or BOXES, for a boxy row (doc 58 §2.3): cut from the same picture,
  *   turned with the piece and never towards the camera.
  * - Floor and rug pieces are decals on the floor, wall pieces decals on the
- *   face.
+ *   face. A floor piece is drawn as a piece of the floor (#4720,
+ *   `home-3d-decal.ts`): it takes the key light's shadow map and casts none,
+ *   reads the floor's own occlusion map where it lies (`uv1`, channel 1 on
+ *   both), and is sampled crisp, mipmapped and anisotropic as the floor is,
+ *   at the same tier's anisotropy (`setSurfaceAnisotropy`).
  * - Every piece is LIT (Lambert, the builder's `lit` path: a card's
  *   normals leaned up as the camp's are, a box's up), so the scene's
  *   ambient and key, and a lamp's point light, fall on the cards and boxes
@@ -431,6 +473,13 @@ export class Home3dRoom {
     private readonly occlusion: THREE.Texture[] = [];
     /** The surfaces' anisotropy (`setSurfaceAnisotropy`): 1 until the scene gives its tier's. */
     private surfaceAnisotropy = 1;
+    /** The floor pieces' sampled pictures, at the surfaces' anisotropy (`home-3d-decal.ts`). */
+    private readonly decalSampling = new Home3dDecalSampling();
+    /**
+     * What a floor piece lies on: the floor's occlusion indoors
+     * (`buildFloor`); outdoors the yard's flat grass, which takes no shadow map.
+     */
+    private decalGround: Home3dDecalGround = { shadowed: false };
     /** The town's tint in the yard (`setLightTint`), on the slot's unlit sign: white indoors. */
     private readonly lightTint = new THREE.Color(0xffffff);
     /** The town's tint as given and its dusk, for the authored house (`setDuskMix`). */
@@ -893,11 +942,12 @@ export class Home3dRoom {
         if (this.disposed || next === this.surfaceAnisotropy) return;
         this.surfaceAnisotropy = next;
         for (const texture of this.repeats) crispSurfaceTexture(texture, next);
+        this.decalSampling.setAnisotropy(next);
     }
 
-    /** The surfaces' anisotropy now: for a spec and the probe. */
-    surfaceSampling(): { readonly anisotropy: number; readonly surfaces: number } {
-        return { anisotropy: this.surfaceAnisotropy, surfaces: this.repeats.length };
+    /** The surfaces' anisotropy now, and how many floor pieces' pictures are sampled at it: for a spec and the probe. */
+    surfaceSampling(): { readonly anisotropy: number; readonly surfaces: number; readonly decals: number; readonly decalAnisotropy: number } {
+        return { anisotropy: this.surfaceAnisotropy, surfaces: this.repeats.length, decals: this.decalSampling.size, decalAnisotropy: this.decalSampling.anisotropy };
     }
 
     /** How much daylight comes through the window, 0 (night) to 1: the shaft and the glass. A yard has none. */
@@ -1103,6 +1153,7 @@ export class Home3dRoom {
         this.petals.clear();
         this.garden.dispose();
         this.strips.dispose();
+        this.decalSampling.dispose();
         this.stillFlowers.clear();
         this.flowerTints.clear();
         this.diorama?.dispose();
@@ -1391,8 +1442,13 @@ export class Home3dRoom {
 
     private buildFloor(surface: Home3dSurfaceArt): void {
         const { floor } = this.shell;
-        const material = this.surfaceMaterial(HOME_3D.fallback.floor, home3dOcclusionTexture(home3dFloorOcclusion(this.shell)));
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(floor.w, floor.d), material);
+        const occlusion = home3dOcclusionTexture(home3dFloorOcclusion(this.shell));
+        // Read on uv channel 1, which the floor and every floor piece on it carry: one map for both.
+        occlusion.channel = 1;
+        const material = this.surfaceMaterial(HOME_3D.fallback.floor, occlusion);
+        const geometry = new THREE.PlaneGeometry(floor.w, floor.d);
+        geometry.setAttribute('uv1', geometry.getAttribute('uv').clone());
+        const mesh = new THREE.Mesh(geometry, material);
         mesh.name = 'home-3d-floor';
         // The models' shadows fall on it where the preset draws a shadow map.
         mesh.receiveShadow = true;
@@ -1400,6 +1456,10 @@ export class Home3dRoom {
         mesh.position.set(floor.x, 0, floor.z);
         this.group.add(mesh);
         this.paint(material, surface.art, floor.cells.w, floor.cells.h);
+        // A rug on it reads the same map where it lies (the plane's u from the left, v from the front).
+        const left = floor.x - floor.w / 2;
+        const front = floor.z + floor.d / 2;
+        this.decalGround = { occlusion: { map: occlusion, uvAt: (x, z) => [(x - left) / floor.w, (front - z) / floor.d] } };
     }
 
     private buildWalls(surface: Home3dSurfaceArt, trim: number): void {
@@ -1492,6 +1552,8 @@ export class Home3dRoom {
             lit: true,
             strips: this.strips,
             stripHeld: () => this.stillFlowers.has(piece.instanceId),
+            ground: this.decalGround,
+            sampling: this.decalSampling,
         });
         let shadow: ContactBlob | null = null;
         if (piece.kind === 'card' || piece.kind === 'turnaround') {

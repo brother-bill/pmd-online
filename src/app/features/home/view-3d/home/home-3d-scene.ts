@@ -1,3 +1,4 @@
+import { home3dQualityOf as decalQualityOf, home3dSurfaceAnisotropy } from './home-3d-decal';
 import * as THREE from 'three';
 
 import { HOME_3D, type Home3dQuality } from '../../../../shared/config/home-3d.config';
@@ -156,7 +157,7 @@ const NO_MODEL = new THREE.Object3D();
  * and walls are sampled (`HOME_3D.surfaces.anisotropy`).
  */
 export function home3dQualityOf(settings: Pick<GraphicsSettings, 'modelTier'>): Home3dQuality {
-    return settings.modelTier === 'phone' ? 'light' : 'full';
+    return decalQualityOf(settings);
 }
 
 /** Where the key light stands and the box its shadow map covers, for one room. */
@@ -858,7 +859,7 @@ export class Home3dScene {
 
     /** The floor's and walls' anisotropy on this tier, within the GPU's cap (`HOME_3D.surfaces.anisotropy`). */
     private surfaceAnisotropy(): number {
-        return Math.min(this.maxAnisotropy, HOME_3D.surfaces.anisotropy[this.stage.quality]);
+        return home3dSurfaceAnisotropy(this.stage.quality, this.maxAnisotropy);
     }
 
     get currentQuality(): Home3dQuality {

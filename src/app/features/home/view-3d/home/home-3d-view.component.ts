@@ -31,6 +31,7 @@ import { PageOwnerService, type PageOwner } from '../../../../core/services/inpu
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
+import type { GraphicsChoicePreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
@@ -1341,6 +1342,8 @@ export class Home3dViewComponent {
                 const rect = this.canvasRect();
                 return rect && this.scene ? this.scene.cellToClient(rect, { x, y }) : null;
             },
+            /** Pin one preset (or 'auto', the software row under SwiftShader), as Settings → Video does: the flat-piece probe's sweep. */
+            setPreset: (preset: GraphicsChoicePreset | 'auto') => this.graphics.setMode(preset),
             /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
             bench: async (ms = 500, phaserParked = false) => {
                 if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
