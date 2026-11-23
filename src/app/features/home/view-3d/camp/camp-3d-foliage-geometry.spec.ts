@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import {
-    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, FERN, fern, flowerHead, flowerStem, grassTuft, leafClusterPixels, leafClusterTexture,
+    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, FERN, fern, grassTuft, leafClusterPixels, leafClusterTexture,
     OAK_PALETTES, oak, rock, shrub, solidBush,
 } from './camp-3d-foliage-geometry';
 
@@ -26,7 +26,7 @@ describe('foliage builders', () => {
     const spruce = conifer(301, CONIFER_PALETTES[0]);
     const all: [string, THREE.BufferGeometry][] = [
         ['oak bark', tree.bark], ['oak leaves', tree.leaves], ['conifer bark', spruce.bark], ['conifer leaves', spruce.leaves],
-        ['bush', bush(11, BUSH_PALETTES[0])], ['grass', grassTuft(9)], ['flower head', flowerHead()],
+        ['bush', bush(11, BUSH_PALETTES[0])], ['grass', grassTuft(9)],
         ['fern', fern(4)], ['rock', rock(1)],
     ];
 
@@ -36,9 +36,6 @@ describe('foliage builders', () => {
             const count = geometry.getAttribute('position').count;
             for (const attribute of ATTRIBUTES) expect(geometry.getAttribute(attribute).count, `${name}.${attribute}`).toBe(count);
         }
-        const stem = flowerStem();
-        expect(stem.getAttribute('sway')).toBeDefined();
-        expect(stem.getAttribute('color')).toBeDefined();
     });
 
     it('weigh the wind from the roots up: a trunk\'s foot barely sways, a canopy does', () => {

@@ -321,8 +321,11 @@ export interface CampBiome {
          */
         readonly hedges?: readonly CampBiomeHedge[];
         /**
-         * Painting-px rectangles where flower patches may grow (the Garden's
-         * meadows, never its path); absent, anywhere the ground allows.
+         * Painting-px rectangles the retired flower patches were seeded in
+         * (the Garden's beds). No head is drawn any more; the patches' draws
+         * are still spent from the cover's stream (`spendRetiredFlowerDraws`)
+         * so the ferns, bushes and rocks stand where they did, and the
+         * Garden's wild flowers keep to the same beds (`wildFlowers.areas`).
          */
         readonly flowerAreas?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
         /**
@@ -331,10 +334,7 @@ export interface CampBiome {
          * were measured keeps those rows as they were (`CAMP_3D.grass.fromDensity`).
          */
         readonly shrubsFrom?: number;
-        /**
-         * The flower models it grows wild (`CampWildFlowers`), in place of the
-         * procedural heads; absent, the heads in `flowerColours`.
-         */
+        /** The flower models it grows wild (`CampWildFlowers`); absent, no flowers (the Snow's). */
         readonly wildFlowers?: CampBiomeWildFlowers;
     };
     readonly grass: CampBiomeGrass;
@@ -432,7 +432,6 @@ const CAVESTOP: CampBiome = {
         shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 420,
         pondRocks: 0,
-        flowerColours: [0xf4f1ea, 0x9fc6f0, 0xf5c53a],
         rockScale: { min: 0.35, spread: 0.85 },
         rockColour: 0x9aa8ae,
         moss: true,
@@ -535,7 +534,6 @@ const SPRING: CampBiome = {
         shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 90,
         pondRocks: 0,
-        flowerColours: [0xe8f6f2, 0x8fd6e0, 0xb6a8f0],
         rockScale: { min: 0.3, spread: 0.6 },
         rockColour: 0x8a9ea2,
         moss: true,
@@ -656,7 +654,6 @@ const SNOW: CampBiome = {
         shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 160,
         pondRocks: 0,
-        flowerColours: [0xffffff],
         rockScale: { min: 0.3, spread: 0.7 },
         // The painting's lumps: pale blue ice-rock under a white cap.
         rockColour: 0x8aa2c4,
@@ -764,7 +761,6 @@ const GARDEN: CampBiome = {
         shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 70,
         pondRocks: 0,
-        flowerColours: [0xf08cb0, 0xf6f2ea, 0x7aa6ee, 0xf4d64a],
         rockScale: { min: 0.3, spread: 0.6 },
         rockColour: 0x9a9284,
         moss: true,
@@ -900,7 +896,6 @@ const CLIFF: CampBiome = {
         shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 30,
         pondRocks: 0,
-        flowerColours: [0xf6f2ea, 0xf4d64a, 0xf08cb0],
         rockScale: { min: 0.3, spread: 0.5 },
         rockColour: 0xa49e8c,
         moss: false,
@@ -1025,7 +1020,6 @@ const CANYON: CampBiome = {
         shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 70,
         pondRocks: 0,
-        flowerColours: [0xf4d64a, 0xf6f2ea, 0xe89a5a],
         rockScale: { min: 0.3, spread: 0.6 },
         rockColour: 0xb27a5e,
         moss: false,

@@ -6,7 +6,7 @@ import { campBiome, type CampBiome, type CampBiomeHedge } from '../../config/cam
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { ContactShadows } from '../../../../shared/lib/three/contact-shadows';
 import {
-    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, flowerHead, flowerStem, leafClusterTexture, solidBush,
+    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, leafClusterTexture, solidBush,
     OAK_PALETTES, oak, palette, rock, shrub, SHRUB_PALETTES, type Palette, type ShrubKind, type TreeGeometry,
 } from './camp-3d-foliage-geometry';
 import type { FoliageBound } from './camp-3d-camera-clear';
@@ -20,16 +20,15 @@ import type { CampWorld, WorldRect } from './camp-world';
  * meshes, which are baked billboards and which are past the draw distance.
  *
  * Draws: per tree variant one bark, one canopy and one billboard draw;
- * flower heads, flower stems and ferns one each; three bushes and four
- * rocks. Every one an `InstancedMesh`, hidden when it draws nothing. The
- * grass is `CampGrass` (`camp-3d-grass.ts`), the scene's own draw, because
- * the phone tier drops it whole. A camp whose biome grows the flower MODELS
- * (`cover.wildFlowers`, the Forest's) has no flower heads or stems here:
- * its flowers are `CampWildFlowers`, the scene's own lazy chunk.
+ * the ferns one; three bushes, the camp's three shrubs and four rocks.
+ * Every one an `InstancedMesh`, hidden when it draws nothing. The grass is
+ * `CampGrass` (`camp-3d-grass.ts`), the scene's own draw, because the phone
+ * tier drops it whole. The flowers are the bloom MODELS a biome lists
+ * (`cover.wildFlowers`): `CampWildFlowers`, the scene's own lazy chunk.
  *
  * The forest grows where the 2D camp cannot be walked: off the camp's edge,
  * and inside it only on the tree bank under the map's edge trees
- * (`CampWorld.onBank`). Flowers and `CampGrass`'s tufts are the only
+ * (`CampWorld.onBank`). The flowers and the grass are the only
  * cover inside the walkable camp: things you walk through, never a thing
  * you would walk into. Nothing here collides: the walker is the 2D plot's, in float
  * coordinates, and the 3D view draws what it is told.
@@ -78,7 +77,7 @@ export interface FoliageKeepOut {
     readonly r: number;
 }
 
-/** A flower or fern as scattered: its matrix and its colour, written by `writeCover`. */
+/** A fern as scattered: its matrix and its colour, written by `writeCover`. */
 interface PlacedCover {
     readonly matrix: THREE.Matrix4;
     readonly colour: THREE.Color;
@@ -90,8 +89,6 @@ type FoliageSettings = Pick<GraphicsSettings,
 export interface FoliageCounts {
     readonly nearTrees: number;
     readonly farTrees: number;
-    /** The procedural flower heads drawn: none where the biome grows the flower models (`Camp3dCounts.wildFlowers`). */
-    readonly flowers: number;
     readonly ferns: number;
     readonly bushes: number;
     /** The other shrubs (`cover.shrubs`, `CampFoliageScatter`). */
@@ -149,6 +146,59 @@ export function hedgeBushes(hedges: readonly CampBiomeHedge[], worldPerPx: numbe
         }
     }
     return out;
+}
+
+/**
+ * The retired procedural flower patches' draws (until 2026-11-23 every
+ * camp's flower heads, now the bloom models of `CampWildFlowers`): spent
+ * from the cover's stream exactly as the patches drew them, building
+ * nothing, so the ferns, bushes and rocks scattered after them stand where
+ * they always stood. `patches` seeds in `cover.flowerAreas` by area where a
+ * biome has them, else within `flowerPatchWithin` of the centre; each seed
+ * two colour picks, a count of 10 to 39 tries, two draws a try and one
+ * more for each that `groundOk` and the areas take; then a size and a turn
+ * for each taken.
+ */
+export function spendRetiredFlowerDraws(
+    rng: () => number,
+    world: Pick<CampWorld, 'centre' | 'field'>,
+    cover: Pick<CampBiome['cover'], 'flowerAreas' | 'flowerPatchWithin'>,
+    patches: number,
+    groundOk: (x: number, z: number) => boolean,
+    scatter: (max: number, accept: (x: number, z: number) => boolean) => [number, number][],
+): void {
+    const wpp = world.field.worldPerPx;
+    const areas = cover.flowerAreas;
+    const ok = (x: number, z: number) => groundOk(x, z)
+        && (!areas || areas.some(r => x >= r.x * wpp && x <= (r.x + r.w) * wpp && z >= r.y * wpp && z <= (r.y + r.h) * wpp));
+    let seeds: [number, number][];
+    if (areas) {
+        const total = areas.reduce((sum, r) => sum + r.w * r.h, 0);
+        seeds = [];
+        for (let i = 0; i < patches * 6 && seeds.length < patches; i++) {
+            let pick = rng() * total;
+            const r = areas.find(area => (pick -= area.w * area.h) <= 0) ?? areas[areas.length - 1];
+            const x = (r.x + rng() * r.w) * wpp;
+            const z = (r.y + rng() * r.h) * wpp;
+            if (ok(x, z)) seeds.push([x, z]);
+        }
+    } else {
+        seeds = scatter(patches, (x, z) => ok(x, z) && Math.hypot(x - world.centre.x, z - world.centre.z) < cover.flowerPatchWithin);
+    }
+    let taken = 0;
+    for (const [cx, cz] of seeds) {
+        rng();
+        rng();
+        const n = 10 + Math.floor(rng() * 30);
+        for (let i = 0; i < n; i++) {
+            const x = cx + (rng() - 0.5) * 2.2;
+            const z = cz + (rng() - 0.5) * 2.2;
+            if (!ok(x, z)) continue;
+            rng();
+            taken++;
+        }
+    }
+    for (let i = 0; i < taken * 2; i++) rng();
 }
 
 /** A rock standing in for a solid scenery piece's model: its centre and the half of its box's narrow side, world units. */
@@ -305,9 +355,6 @@ export class CampFoliage {
     private readonly contacts: ContactShadows;
     private readonly trees: TreeMeshes[] = [];
     private readonly placed: PlacedTree[][] = [];
-    /** The procedural heads and stems, or null where the biome grows the flower models (`cover.wildFlowers`). */
-    private readonly flowerHeads: THREE.InstancedMesh | null;
-    private readonly flowerStems: THREE.InstancedMesh | null;
     private readonly ferns: THREE.InstancedMesh;
     private readonly bushes: THREE.InstancedMesh[] = [];
     private readonly bushMax: number[] = [];
@@ -327,8 +374,7 @@ export class CampFoliage {
     private readonly rocks: THREE.InstancedMesh[] = [];
     /** Each rock variant's rocks, in the order they were placed. */
     private readonly rockPlaced: PlacedRock[][] = [];
-    private readonly coverMax = { flowers: 0, ferns: 0 };
-    private readonly flowersPlaced: PlacedCover[] = [];
+    private readonly coverMax = { ferns: 0 };
     private readonly fernsPlaced: PlacedCover[] = [];
     private keepOut: readonly FoliageKeepOut[] = [];
     private settings: FoliageSettings | null = null;
@@ -382,57 +428,15 @@ export class CampFoliage {
             }
             return out;
         };
-        // A kind the biome grows none of (the Snow's flowers and ferns) stays at none.
+        // A kind the biome grows none of (the Snow's ferns) stays at none.
         const scaled = (n: number) => (n > 0 ? Math.max(1, Math.round(n * detail.cover)) : 0);
         const groundOk = (x: number, z: number) => world.dirtWeight(x, z) < 0.25 && world.pondField(x, z) > 1.12 && world.fallAt(x, z) === 0;
         const wild = (x: number, z: number) => world.campDistance(x, z) > 0 || world.onBank(x, z);
 
-        // Flowers: patches of one or two colours.
-        const flowerColours = cover.flowerColours.map(hex => new THREE.Color(hex));
-        const flowersAt: [number, number, number][] = [];
-        const reachOf = (x: number, z: number) => Math.hypot(x - world.centre.x, z - world.centre.z);
-        // A biome may keep its flowers to painted areas (the Garden's meadows, never its path).
-        const wpp = world.field.worldPerPx;
-        const inFlowerArea = (x: number, z: number) => !cover.flowerAreas
-            || cover.flowerAreas.some(r => x >= r.x * wpp && x <= (r.x + r.w) * wpp && z >= r.y * wpp && z <= (r.y + r.h) * wpp);
-        const flowerOk = (x: number, z: number) => groundOk(x, z) && inFlowerArea(x, z);
-        // A camp whose flowers keep to its areas (the Garden's meadows) seeds
-        // its patches in them, by area; any other scatters them round the camp.
-        const areas = cover.flowerAreas;
-        const seeds = areas
-            ? (() => {
-                const total = areas.reduce((sum, r) => sum + r.w * r.h, 0);
-                const out: [number, number][] = [];
-                for (let i = 0; i < scaled(cover.flowerPatches) * 6 && out.length < scaled(cover.flowerPatches); i++) {
-                    let pick = rng() * total;
-                    const r = areas.find(area => (pick -= area.w * area.h) <= 0) ?? areas[areas.length - 1];
-                    const x = (r.x + rng() * r.w) * wpp;
-                    const z = (r.y + rng() * r.h) * wpp;
-                    if (flowerOk(x, z)) out.push([x, z]);
-                }
-                return out;
-            })()
-            : scatter(scaled(cover.flowerPatches), (x, z) => flowerOk(x, z) && reachOf(x, z) < cover.flowerPatchWithin);
-        for (const [cx, cz] of seeds) {
-            const k = Math.floor(rng() * flowerColours.length);
-            const k2 = Math.floor(rng() * flowerColours.length);
-            const n = 10 + Math.floor(rng() * 30);
-            for (let i = 0; i < n; i++) {
-                const x = cx + (rng() - 0.5) * 2.2;
-                const z = cz + (rng() - 0.5) * 2.2;
-                if (flowerOk(x, z)) flowersAt.push([x, z, rng() < 0.75 ? k : k2]);
-            }
-        }
-        // A camp that grows the flower models builds no heads, but its patches
-        // still draw from the stream, so its ferns, bushes and rocks stand as before.
-        const procedural = !cover.wildFlowers;
-        this.flowerHeads = procedural ? this.add('flower-heads', instanced(flowerHead(), this.materials.plants, flowersAt.length, false, true), true) : null;
-        this.flowerStems = procedural ? this.add('flower-stems', instanced(flowerStem(), this.materials.plants, flowersAt.length, false, true), true) : null;
-        for (const [x, z, k] of flowersAt) {
-            const s = 0.8 + rng() * 0.6;
-            const matrix = compose(x, world.heightAt(x, z), z, rng() * Math.PI * 2, s);
-            if (procedural) this.flowersPlaced.push({ matrix, colour: flowerColours[k] });
-        }
+        // The procedural flower patches are gone (owner 2026-11-23: every camp's flowers are the
+        // bloom models, `CampWildFlowers`), but their draws from this stream are still spent, the
+        // same draws in the same order, so every fern, bush and rock after them stands where it did.
+        spendRetiredFlowerDraws(rng, world, cover, scaled(cover.flowerPatches), groundOk, scatter);
 
         const fernsAt = scatter(scaled(cover.ferns), (x, z) => groundOk(x, z) && wild(x, z));
         const fernGeometry = fern(4);
@@ -457,7 +461,7 @@ export class CampFoliage {
             return edge > 0 && edge < cover.viewClear && toward > view.toward;
         };
         const bushesAt = scatter(scaled(cover.bushes), (x, z) => groundOk(x, z) && wild(x, z) && !inView(x, z));
-        const hedgesAt = hedgeBushes(cover.hedges ?? [], wpp);
+        const hedgesAt = hedgeBushes(cover.hedges ?? [], world.field.worldPerPx);
         (palettesOf(biome.forest.palettes?.bushes) ?? BUSH_PALETTES).forEach((pal, v) => {
             const geometry = bush(11 + v, pal);
             this.bushes.push(this.add(`bush:${v}`, instanced(geometry, this.materials.bush, bushesAt.length + hedgesAt.length, true, false), true));
@@ -552,9 +556,6 @@ export class CampFoliage {
         const density = settings.foliageDensity;
         const share = settings.coverShare;
         const { cover } = this.biome;
-        const flowers = Math.floor(this.coverMax.flowers * Math.max(cover.flowerFloor, density) * share);
-        if (this.flowerHeads) show(this.flowerHeads, flowers);
-        if (this.flowerStems) show(this.flowerStems, flowers);
         show(this.ferns, Math.floor(this.coverMax.ferns * density * share));
         this.showRocks(share);
         this.cardFade.value = settings.impostorFrom <= 0 ? 1 : 0;
@@ -728,7 +729,6 @@ export class CampFoliage {
         return {
             nearTrees: this.nearTrees,
             farTrees: this.farTrees,
-            flowers: this.flowerHeads?.count ?? 0,
             ferns: this.ferns.count,
             bushes: this.bushes.slice(0, this.bushKinds).reduce((sum, mesh) => sum + mesh.count, 0) + (this.hedgeSolid?.count ?? 0),
             shrubs: this.bushes.slice(this.bushKinds).reduce((sum, mesh) => sum + mesh.count, 0),
@@ -750,8 +750,7 @@ export class CampFoliage {
             tree.target.dispose();
         }
         for (const geometry of geometries) geometry.dispose();
-        const flowerMeshes = [this.flowerHeads, this.flowerStems].filter((mesh): mesh is THREE.InstancedMesh => mesh !== null);
-        for (const mesh of [...this.trees.flatMap(t => [t.bark, t.leaves, t.far]), ...flowerMeshes, this.ferns, ...this.bushes, ...this.rocks]) {
+        for (const mesh of [...this.trees.flatMap(t => [t.bark, t.leaves, t.far]), this.ferns, ...this.bushes, ...this.rocks]) {
             mesh.dispose();
         }
         this.contacts.dispose();
@@ -785,22 +784,18 @@ export class CampFoliage {
     }
 
     /**
-     * Write the flowers and ferns clear of the keep-out first, so a
-     * setting's share (the first of them) never counts one that is hidden.
+     * Write the ferns clear of the keep-out first, so a setting's share
+     * (the first of them) never counts one that is hidden.
      */
     private writeCover(): void {
-        const write = (placed: readonly PlacedCover[], meshes: readonly THREE.InstancedMesh[]): number => {
-            let count = 0;
-            for (const { matrix, colour } of placed) {
-                if (!this.clearOf(matrix)) continue;
-                for (const mesh of meshes) mesh.setMatrixAt(count, matrix);
-                meshes[0].setColorAt(count, colour);
-                count++;
-            }
-            return count;
-        };
-        this.coverMax.flowers = this.flowerHeads && this.flowerStems ? write(this.flowersPlaced, [this.flowerHeads, this.flowerStems]) : 0;
-        this.coverMax.ferns = write(this.fernsPlaced, [this.ferns]);
+        let count = 0;
+        for (const { matrix, colour } of this.fernsPlaced) {
+            if (!this.clearOf(matrix)) continue;
+            this.ferns.setMatrixAt(count, matrix);
+            this.ferns.setColorAt(count, colour);
+            count++;
+        }
+        this.coverMax.ferns = count;
     }
 
     /** Name a draw (`camp-3d-<what>`), add it, and keep it from the AO pass if it is a card. */
