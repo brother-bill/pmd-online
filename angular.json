@@ -144,7 +144,7 @@
                     "builder": "@angular-devkit/build-angular:dev-server",
                     "options": {
                         "allowedHosts": [
-                            "local1.pmd-online.com",
+                            ".pmd-online.com",
                             "localhost"
                         ]
                     },

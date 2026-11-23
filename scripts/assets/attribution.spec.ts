@@ -28,6 +28,18 @@ test('every CDN variant retains snapshot-scoped contributor IDs and pinned sourc
     assert.equal(shiny.snapshots[0].sourcePath, 'sprite/0025/0000/0001');
 });
 
+test('contributor records keep a display name and nothing else (no contact details)', () => {
+    // credit_names.txt also lists each artist's email, handle or profile link.
+    // The credits show only the name, so the generator does not copy the rest.
+    const inventory = read('spritecollab');
+    for (const snapshot of inventory.snapshots) {
+        for (const [id, artist] of Object.entries(snapshot.artists as Record<string, object>)) {
+            assert.deepEqual(Object.keys(artist), ['name'], `${snapshot.commit}: ${id}`);
+        }
+    }
+    assert.doesNotMatch(readFileSync('public/asset-attribution/spritecollab.json', 'utf8'), /"contact"/);
+});
+
 test('audio metadata never turns missing recordings or uncredited roles into named contributors', () => {
     const inventory = read('audio');
     for (const row of inventory.assets) {

@@ -24,6 +24,10 @@ members are emotion names. The species root in SpriteCollab becomes variant
 upstream hierarchy but use the manifest's flattened CDN path. Artist IDs are
 snapshot-scoped: resolve them against the corresponding `snapshots[].artists`,
 not today's `credit_names.txt`. A missing display name retains its upstream ID.
+Each artist record holds the display name only: `credit_names.txt` also lists
+a contact (an email, a handle or a profile link) per contributor, and the
+generator does not copy it, because the credits never show it and it is
+third parties' personal data (`namesSha256` still pins the file it came from).
 When the tracker truncates secondary credits, the generator reads all `CUR`
 contributors from the pinned `credits.txt` rather than dropping artists.
 
