@@ -647,16 +647,20 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
     it('draws the grass on Full only: its share at High, none at Low, back at Full', async () => {
         const { scene, three } = build({ graphics: graphicsForQuality('light') });
         await run(scene, 1);
-        const grass = three.getObjectByName('camp-3d-grass') as THREE.InstancedMesh;
-        expect([scene.counts().grass, grass.visible]).toEqual([0, false]);
+        const grass = three.getObjectByName('camp-3d-grass')!.children as THREE.InstancedMesh[];
+        expect(grass).toHaveLength(CAMP_3D.grass.variants.length);
+        expect([scene.counts().grass, grass.some(mesh => mesh.visible)]).toEqual([0, false]);
         scene.setGraphics(graphicsForQuality('full'));
         expect(scene.counts().grass).toBeGreaterThan(0);
-        expect(grass.visible).toBe(true);
-        // One draw, casting nothing into the shadow map, and kept from the AO pass.
-        expect(grass.castShadow).toBe(false);
-        expect((scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo()).toContain(grass);
+        expect(grass.every(mesh => mesh.visible)).toBe(true);
+        // One draw a variant, casting nothing into the shadow map, and kept from the AO pass.
+        const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
+        for (const mesh of grass) {
+            expect(mesh.castShadow).toBe(false);
+            expect(hidden).toContain(mesh);
+        }
         scene.setGraphics(graphicsForQuality('light'));
-        expect([scene.counts().grass, grass.visible]).toEqual([0, false]);
+        expect([scene.counts().grass, grass.some(mesh => mesh.visible)]).toEqual([0, false]);
         scene.dispose();
     });
 
@@ -683,7 +687,9 @@ describe('Camp3dScene — video settings (#3531)', () => {
         expect(ultra.grass).toBeGreaterThan(0);
 
         scene.setGraphics(graphicsPreset('high'));
-        expect(scene.counts().grass).toBe(Math.floor(ultra.grass * 0.85));
+        // Each variant floors its own share.
+        expect(Math.floor(ultra.grass * 0.85) - scene.counts().grass).toBeGreaterThanOrEqual(0);
+        expect(Math.floor(ultra.grass * 0.85) - scene.counts().grass).toBeLessThan(CAMP_3D.grass.variants.length);
         expect(scene.counts().foliage.ferns).toBe(Math.floor(ultra.foliage.ferns * 0.85));
 
         scene.setGraphics(graphicsPreset('low'));
@@ -954,7 +960,7 @@ describe('Camp3dScene — the look', () => {
 
     it('draws every plant opaque: cut-out leaves, never a transparent sort', () => {
         const { scene, three } = build();
-        for (const child of [...three.getObjectByName('camp-3d-foliage')!.children, three.getObjectByName('camp-3d-grass')!]) {
+        for (const child of [...three.getObjectByName('camp-3d-foliage')!.children, ...three.getObjectByName('camp-3d-grass')!.children]) {
             expect(child).toBeInstanceOf(THREE.Mesh);
             for (const material of [(child as THREE.Mesh).material].flat()) {
                 expect(material.transparent, child.name).toBe(false);

@@ -355,23 +355,40 @@ export function solidBush(seed: number, pal: Palette): THREE.BufferGeometry {
     return geometry;
 }
 
-export function grassTuft(seed: number): THREE.BufferGeometry {
+/**
+ * A tuft's build (`CAMP_3D.grass.variants`): its blade count and segments
+ * (2 triangles a segment), its footprint's radius, each blade's height
+ * (`height` plus up to `heightSpread`), outward lean and base width.
+ */
+export interface GrassTuftShape {
+    readonly blades: number;
+    readonly segs: number;
+    readonly spread: number;
+    readonly height: number;
+    readonly heightSpread: number;
+    readonly lean: number;
+    readonly width: number;
+}
+
+/** The slice's one tuft: 12 blades of 4 segments, 96 triangles. */
+export const SLICE_TUFT: GrassTuftShape = { blades: 12, segs: 4, spread: 0.13, height: 0.18, heightSpread: 0.2, lean: 0.1, width: 0.045 };
+
+export function grassTuft(seed: number, shape: GrassTuftShape = SLICE_TUFT): THREE.BufferGeometry {
     const r = mulberry32(seed);
     const soup = new Soup();
-    const blades = 12;
-    const segs = 4;
+    const { blades, segs } = shape;
     const up = { x: 0, y: 1, z: 0 };
     const c = new THREE.Color();
     const p = new THREE.Vector3();
     for (let b = 0; b < blades; b++) {
         const a = r() * Math.PI * 2;
-        const d = r() * 0.13;
+        const d = r() * shape.spread;
         const bx = Math.cos(a) * d;
         const bz = Math.sin(a) * d;
-        const h = 0.18 + r() * 0.2;
-        const leanBy = 0.1 + r() * 0.16;
+        const h = shape.height + r() * shape.heightSpread;
+        const leanBy = shape.lean + r() * shape.lean * 1.6;
         const leanAt = Math.atan2(bz, bx) + (r() - 0.5) * 0.8;
-        const w = 0.045 + r() * 0.02;
+        const w = shape.width + r() * 0.02;
         const face = r() * Math.PI * 2;
         const base = soup.count;
         for (let s = 0; s <= segs; s++) {

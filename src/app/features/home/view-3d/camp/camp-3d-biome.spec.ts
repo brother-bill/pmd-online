@@ -367,10 +367,12 @@ describe('the Cliff\'s own world (doc 67 §14.7)', () => {
         foliage.dispose();
         const grass = new CampGrass(world, foliageUniforms(), { seed: 'cliff', share: biome.grass.share });
         grass.applyGraphics(graphicsPreset('ultra'));
-        for (let i = 0; i < grass.mesh.count; i++) {
-            grass.mesh.getMatrixAt(i, m);
-            at.setFromMatrixPosition(m);
-            expect(world.fallAt(at.x, at.z)).toBe(0);
+        for (const mesh of grass.meshes) {
+            for (let i = 0; i < mesh.count; i++) {
+                mesh.getMatrixAt(i, m);
+                at.setFromMatrixPosition(m);
+                expect(world.fallAt(at.x, at.z)).toBe(0);
+            }
         }
         grass.dispose();
     });

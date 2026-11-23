@@ -45,7 +45,7 @@ import type { Camp3dEditor, Camp3dEditorDrawn, Camp3dPlotRect } from './camp-3d-
 import type * as Camp3dEditorChunk from './camp-3d-editor';
 import { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
-import { CampGrass } from './camp-3d-grass';
+import { campCoverKeepOut, CampGrass } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
 import { CampLook } from './camp-3d-look';
 import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
@@ -473,9 +473,10 @@ export class Camp3dScene {
             this.grass = new CampGrass(this.world, this.uniforms, {
                 seed: this.facts.terrainId,
                 share: (options.foliage ?? FULL_FOLIAGE).cover * biome.grass.share,
+                keepOut: campCoverKeepOut(this.facts, this.world),
             });
             built.push(this.grass);
-            this.scene.add(this.grass.mesh);
+            this.scene.add(this.grass.group);
             // The actors' contact shadows: one draw for the whole party, laid every draw.
             const actorShadows = this.actors.shadowGroup;
             if (actorShadows) this.scene.add(actorShadows);
@@ -997,7 +998,7 @@ export class Camp3dScene {
             ...(this.snowfall ? [this.snowfall.points] : []),
             ...(this.clouds ? [this.clouds.mesh] : []),
             ...this.foliage.hiddenFromAo,
-            this.grass.mesh,
+            ...this.grass.meshes,
             ...this.props.cardMeshes(),
             ...this.scenery.hiddenFromAo(),
             ...(this.editor?.hiddenFromAo() ?? []),

@@ -516,23 +516,35 @@ export const CAMP_3D = {
         flowerColours: [0xe8433f, 0xf5c53a, 0x5a7fe0, 0xf4f1ea, 0xb16ad8, 0xff8a4a],
     },
     /**
-     * The grass (`camp-3d-grass.ts`, #3303 step 7): one instanced draw of
-     * 12-blade tufts, `tufts` of them scattered once within `reach` of the
-     * camp's centre, seeded by the camp, on grass ground only (never the
-     * yard's dirt, the path, the pond or the camp's tree bank).
+     * The grass (`camp-3d-grass.ts`, #3303 step 7; denser, owner 2026-11-21):
+     * one instanced draw per tuft variant, `tufts` of them scattered once
+     * within `reach` of the camp's centre, seeded by the camp, on grass
+     * ground only (never the yard's dirt, the path, the pond or the camp's
+     * tree bank) and clear of the yard, the ways off and Sudowoodo's stall.
      *
      * It is the phone tier's biggest single saving, so it is Full's alone:
      * a setting draws its share of the tufts only from `fromDensity` of
      * cover up. Low (Light, 0.35) draws none; Medium (0.6), High (Full)
-     * and Ultra draw theirs. A tuft is 96 triangles. Measured on the
-     * budget's case below (2026-11-02): High draws 15,300 tufts, 1.47M of
-     * the camp's 3.43M triangles; Light draws 0.70M, and Low's share of
-     * the tufts would have put 0.60M more on top of it.
+     * and Ultra draw theirs. Until 2026-11-22 it was 18,000 tufts of one
+     * 96-triangle shape (High 15,300 tufts, 1.47M of the camp's 3.43M
+     * triangles); `triangleBudget` is that Ultra lawn, and the denser lawn
+     * of cheaper tufts stays under it at every setting
+     * (`camp-3d-grass.spec.ts`), so more tufts cost no more triangles.
+     * A variant's `share` is its part of the scatter, `tall` grown in
+     * the noise's patches; `jitter` is each tuft's color (hue and
+     * lightness, ±half) and height (±half).
      */
     grass: {
-        tufts: 18000,
+        tufts: 30000,
         reach: 34,
         fromDensity: 0.5,
+        triangleBudget: 18000 * 96,
+        variants: [
+            { name: 'lawn', share: 0.5, blades: 9, segs: 3, spread: 0.13, height: 0.13, heightSpread: 0.14, lean: 0.07, width: 0.042 },
+            { name: 'clump', share: 0.3, blades: 14, segs: 2, spread: 0.17, height: 0.09, heightSpread: 0.09, lean: 0.05, width: 0.05 },
+            { name: 'tall', share: 0.2, blades: 7, segs: 4, spread: 0.1, height: 0.3, heightSpread: 0.24, lean: 0.12, width: 0.034 },
+        ],
+        jitter: { hue: 0.04, light: 0.16, height: 0.3 },
     },
     /**
      * The draw-call budget (`camp-3d-scene.spec.ts`): the terrain is one,
@@ -542,7 +554,7 @@ export const CAMP_3D = {
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
      * a near and a far draw per tree variant and its bark, the ground
      * cover (flower heads and stems, ferns, three bushes, four rocks) and
-     * the grass. Each ground pickup is one more, like a yard piece. A slot
+     * the grass, one a tuft variant. Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
      * and `models`. The authored landscape (`CampScenery`) is not in
@@ -552,7 +564,7 @@ export const CAMP_3D = {
      */
     houseCalls: 1,
     sceneryCalls: 2,
-    worldCalls: 2 + 8 * 3 + 10 + 1,
+    worldCalls: 2 + 8 * 3 + 10 + 3,
     /**
      * The phone tiers' measured budget (#3303 step 7, doc 58 §1.7), held
      * EXACTLY by `camp-3d-scene.spec.ts`, so a new draw is a decision that
@@ -562,8 +574,8 @@ export const CAMP_3D = {
      * and the Forest's 3 ground pickups. `main` is the scene's own pass;
      * `shadow` the sun's shadow map (every shadow caster, so at most);
      * `ao` GTAO's normal pass (everything not hidden from it). Full is
-     * High, Light is Low. Light's main pass is Full's less one: it
-     * drops the grass (until 2026-11-19 it was a swap, the contact blobs
+     * High, Light is Low. Light's main pass is Full's less the grass's
+     * draws: it drops the grass (until 2026-11-19 it was a swap, the contact blobs
      * shown in the grass's place). Measured 2026-11-02 on placeholder
      * props: a shipped model adds its meshes less one, as above. +1 main
      * on 2026-11-04: the garden's damp marks (`camp-3d-garden.ts`), one
@@ -583,9 +595,13 @@ export const CAMP_3D = {
      * ONE flipbook draw for every watered bed in the damp marks' place once
      * the particle sheet is in. The case has no particle manifest, so it
      * draws no sparkle; a flipbook casts nothing and is kept from GTAO.
+     * 2026-11-22 (owner, denser grass): +2 main at Full, the grass one draw
+     * per tuft variant (three, `grass.variants`) where it was one; it casts
+     * nothing and is kept from GTAO, and Light draws none of it, so Light's
+     * main pass is Full's less three now.
      */
     drawBudget: {
-        full: { main: 74, shadow: 41, ao: 18 },
+        full: { main: 76, shadow: 41, ao: 18 },
         light: { main: 73, shadow: 0, ao: 0 },
     },
     /**
