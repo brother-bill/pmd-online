@@ -164,7 +164,12 @@ How to read it, `picnic_blanket` first (the clean one):
 `docs/review/flat-pieces-3d/`, from the e2e build via the probe, at High:
 `before-camp-day.png`, `before-camp-night.png`, `before-room.png` (main),
 and `after-camp-day.png`, `after-camp-night.png`, `after-room.png` (this
-branch).
+branch). The camera follows the leader, so the camp's framing shifts a
+little between the two runs (the probe reads every piece through
+`plotToClient`, so the numbers do not depend on it). The after camp stills
+carry the e2e build's "Connection to the game servers is slow" banner: the
+build's `/api` answers 405 by design (`e2e-serve.mjs`), and the banner sits
+over the house, not the pieces.
 
 ## Specs
 
@@ -194,4 +199,16 @@ branch).
 
 ## Validation
 
-VALIDATION
+From `apps/pmd-online/`, on this branch:
+
+- `pnpm run test:dir src/app/features/home/view-3d`: 77 files, 1,548 tests passed.
+- `pnpm run test:dir src/app/features/dev-tools/lib/model-viewer`: 3 files, 40 tests passed.
+- `pnpm run test` (once, at the end of the code changes): 1,635 files,
+  29,102 passed, 17 skipped, exit 0, the combat goldens included.
+- `pnpm run lint`: 0 errors (142 warnings, none in a file this touches).
+- `pnpm run typecheck`: exit 0.
+- `pnpm run lint:spelling`: run after this note was written, clean.
+- No e2e spec was added or changed. The probe is a script, not a spec, and
+  ran against the e2e build of main (with the two probe hooks) and of this
+  branch, under SwiftShader. Ultra was not read in the camp (see above); the
+  room read every preset.
