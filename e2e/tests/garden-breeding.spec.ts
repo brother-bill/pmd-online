@@ -251,10 +251,8 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         // cells the rule happened to leave free: the pair moved when W5a
         // (doc 33 §3) made the yard the ground around the door, and a spec
         // that pins coordinates has to be re-derived every time the grid does.
-        const parents = [
-            { x: 1, y: 4 },
-            { x: 2, y: 4 },
-        ];
+        // Read from the planting itself, not pinned: the pair moves whenever the yard grid does (7x7 since 2026-11-22).
+        const parents: { x: number; y: number }[] = initial.flowers.map((f: any) => ({ x: f.x, y: f.y }));
         expect(
             parents.some(
                 parent =>

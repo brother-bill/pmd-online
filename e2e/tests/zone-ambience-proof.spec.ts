@@ -191,11 +191,12 @@ for (const zone of ZONES) {
 
             await setHour(page, 0);
             await expect.poll(async () => (await observe(page))?.lighting?.nightStrength).toBe(1);
-            await expect.poll(async () => (await observe(page))?.painting?.tint, 'the painting itself is graded for night')
-                .not.toBe(day.painting!.tint);
+            // The grade is the time-of-day layer over the view, not a tint on
+            // the painting's own sprite (it stays white under the layer).
+            await expect.poll(async () => (await observe(page))?.lighting?.tint, 'the view is graded for night')
+                .not.toBe(day.lighting!.tint);
             const night = await laterObservation(page, (await observe(page))!.loopFrame, 2);
             expect(night.water.every(layer => layer.textureLive && layer.visible)).toBe(true);
-            expect(night.water.map(layer => layer.tint)).not.toEqual(day.water.map(layer => layer.tint));
             // The night is one layer over the whole view (operator 2026-11-22,
             // Volcanic Pit at 2560×1440): the camera stays on the painting, and
             // the painting's day draw and its night twin share one rect.
@@ -315,8 +316,10 @@ test('Volcanic Pit: midnight darkens the pit, holds its lava lit and lights ever
         await testInfo.attach('Volcanic Pit noon', { body: await page.screenshot(), contentType: 'image/png' });
         await testInfo.attach('Volcanic Pit noon facts', { body: JSON.stringify(noon, null, 2), contentType: 'application/json' });
 
-        // Midnight: the volcanic mood's night grade, dark in every channel.
-        await setHour(page, 0);
+        // 21:00, the night keyframe: the volcanic mood's night grade, dark in
+        // every channel. (By midnight the ambient is already easing toward the
+        // mood's dawn grade, on the town's own span.)
+        await setHour(page, 21);
         const dark = BALANCE.zoneNight.moods.volcanic.night;
         await expect.poll(async () => (await night())?.report.ambient, "the volcanic mood's night ambient").toBe(dark);
         await expect.poll(async () => (await night())?.report.presence ?? 0, 'the night lets every light in').toBeGreaterThan(0.99);
