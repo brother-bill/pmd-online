@@ -182,7 +182,7 @@ spot:
   `pnpm run lint:spelling`: pass after this note.
 - `pnpm run test:dir src/app/features/home`: 206 files, 6,316 passed, 15
   skipped. The camp chunk spec passes.
-- `pnpm run test` (full suite): see the final run in the job's report.
+- `pnpm run test` (full suite): 1,629 files, 29,043 tests passed, 17 skipped.
 - e2e: not run. No e2e spec was added or changed.
 - The numbers above come from a throwaway probe spec (not committed) that
   builds each camp as the scene does, and its Forest rows reproduced #1778's
