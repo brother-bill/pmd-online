@@ -445,8 +445,8 @@ const SPRING: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 0,
     },
-    // Lush and damp: taller, more of it clumps and long wisps, in the same tufts.
-    grass: { share: 0.85, mix: [0.4, 0.3, 0.3], height: 1.12 },
+    // Lush and damp: single blades (owner 2026-11-23), taller.
+    grass: { share: 0.85, blades: true, height: 1.12 },
     water: {
         ...CAMP_3D.water,
         // The painting's teal, a lit shallow over a deep green-blue; the shore
