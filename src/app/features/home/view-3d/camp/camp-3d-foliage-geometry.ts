@@ -540,7 +540,7 @@ export function flowerStem(): THREE.BufferGeometry {
  * mass; dark at the heart to light at the tips, darkest at the foot. The
  * wind weighs the tips (`sway`, t² × 0.3, as before).
  */
-export const FERN = { fronds: 7, pairs: 8, leaflet: 0.12, width: 0.36 } as const;
+export const FERN = { fronds: 7, pairs: 6, leaflet: 0.13, width: 0.36 } as const;
 
 export function fern(seed: number): THREE.BufferGeometry {
     const r = mulberry32(seed);
