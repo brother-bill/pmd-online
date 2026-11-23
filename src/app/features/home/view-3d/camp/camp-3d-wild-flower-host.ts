@@ -1,0 +1,115 @@
+import * as THREE from 'three';
+
+import { CAMP_3D } from '../../config/camp-3d.config';
+import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
+import type { FoliageKeepOut } from './camp-3d-foliage';
+
+/**
+ * The camp's wild flowers as the scene holds them (`CAMP_3D.wildFlowers`):
+ * the flower MODELS a biome row lists, scattered in drifts. Their scatter,
+ * their draws and their fit live in a chunk of their own
+ * (`camp-3d-wild-flowers.ts`), asked for the first time a setting shows
+ * them, so Low and the software row neither download it nor fetch a model.
+ */
+
+/** Does a setting draw the wild flowers? From `CAMP_3D.wildFlowers.fromDensity` of foliage density up. */
+export function campWildFlowersShown(settings: Pick<GraphicsSettings, 'foliageDensity'>): boolean {
+    return settings.foliageDensity >= CAMP_3D.wildFlowers.fromDensity;
+}
+
+/** What the scene asks of the wild flowers once their chunk has landed (`CampWildFlowers`). */
+export interface CampWildFlowerDraws {
+    readonly group: THREE.Group;
+    /** Every instanced draw: none is a shadow caster, and the AO pass sees none. */
+    readonly meshes: readonly THREE.Mesh[];
+    /** Settles once every kind's model has landed or failed. */
+    readonly ready: Promise<void>;
+    /** Plants drawn now. */
+    readonly count: number;
+    /** Their triangles, off the files that landed. */
+    readonly triangles: number;
+    applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): void;
+    setKeepOut(circles: readonly FoliageKeepOut[]): void;
+    /** The library's models the draws were built from: what stands, for `PmdModelLibrary.releaseUnused`. */
+    modelObjects(): readonly THREE.Object3D[];
+    dispose(): void;
+}
+
+/**
+ * The wild flowers before and after their chunk lands: nothing drawn and
+ * nothing asked for until a setting shows them, then the chunk's draws,
+ * given every setting and keep-out asked of this meanwhile. A chunk that
+ * fails to arrive is asked for again by the next setting that shows them.
+ */
+export class CampLazyWildFlowers {
+    readonly group = new THREE.Group();
+    private flowers: CampWildFlowerDraws | null = null;
+    private loading: Promise<void> | null = null;
+    private settings: Pick<GraphicsSettings, 'foliageDensity'> | null = null;
+    private keepOut: readonly FoliageKeepOut[] = [];
+    private disposed = false;
+
+    constructor(private readonly load: () => Promise<CampWildFlowerDraws>) {
+        this.group.name = 'camp-3d-wild-flowers';
+    }
+
+    /** Settles once the chunk and every model have landed or failed; at once while none was asked for. */
+    get ready(): Promise<void> {
+        return this.loading ?? Promise.resolve();
+    }
+
+    get meshes(): readonly THREE.Mesh[] {
+        return this.flowers?.meshes ?? [];
+    }
+
+    get count(): number {
+        return this.flowers?.count ?? 0;
+    }
+
+    get triangles(): number {
+        return this.flowers?.triangles ?? 0;
+    }
+
+    modelObjects(): readonly THREE.Object3D[] {
+        return this.flowers?.modelObjects() ?? [];
+    }
+
+    applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): void {
+        this.settings = settings;
+        if (this.flowers) this.flowers.applyGraphics(settings);
+        else if (!this.loading && !this.disposed && campWildFlowersShown(settings)) this.loading = this.land();
+    }
+
+    /** The ground standing scenery models have taken (`CampScenery.keepOut`): no flower there. */
+    setKeepOut(circles: readonly FoliageKeepOut[]): void {
+        this.keepOut = circles;
+        this.flowers?.setKeepOut(circles);
+    }
+
+    dispose(): void {
+        this.disposed = true;
+        this.group.removeFromParent();
+        this.flowers?.dispose();
+        this.flowers = null;
+    }
+
+    private land(): Promise<void> {
+        return this.load().then(
+            flowers => {
+                if (this.disposed) {
+                    flowers.dispose();
+                    return undefined;
+                }
+                this.flowers = flowers;
+                flowers.setKeepOut(this.keepOut);
+                if (this.settings) flowers.applyGraphics(this.settings);
+                this.group.add(flowers.group);
+                return flowers.ready;
+            },
+            // No chunk, no flowers: the next setting that shows them asks again.
+            () => {
+                this.loading = null;
+            },
+        );
+    }
+}

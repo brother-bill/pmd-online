@@ -524,6 +524,61 @@ export const CAMP_3D = {
         flowerColours: [0xe8433f, 0xf5c53a, 0x5a7fe0, 0xf4f1ea, 0xb16ad8, 0xff8a4a],
     },
     /**
+     * The wild flowers (`camp-3d-wild-flowers.ts`, owner 2026-11-23: the
+     * procedural star heads were "ugly and too jagged", and the flower beds'
+     * seventeen Tripo blooms already ship): a camp whose biome row lists
+     * kinds (`CampBiome.cover.wildFlowers`) grows those MODELS in place of the
+     * star heads, in small drifts of one species, from the camp's own seed.
+     *
+     * - **Where.** `drifts` drifts seeded on the blade lawn's ground
+     *   (`grassGround`, clear of every keep-out: the yard's grid, the paths,
+     *   the ways off, Sudowoodo's stall), in the camp or up to `offEdge`
+     *   units off it, where the lawn is thick (`blades.falloff`). A drift is
+     *   `plants.min` to `plants.min + plants.spread` plants within `radius`
+     *   of its seed, at least `gap` apart. A biome's water kind (the lotus)
+     *   floats in `waterDrifts` drifts of `waterPlants` on its water, where
+     *   the ground lies `depth.min` to `depth.max` under the surface: the
+     *   shallows, never the dry bank.
+     * - **Size.** A meadow bloom's top stands `height` (min and spread)
+     *   over its foot: above the tallest blade (`BLADE_MAX_HEIGHT`, 0.405),
+     *   so the heads show over the lawn. A floating one is `floatWidth` across.
+     * - **Colour.** A drift wears one of its kind's colours
+     *   (`FLOWER_COLOUR_TINT`, on the model's white petals), each plant's
+     *   turned by up to `jitter.hue` (± half) and lit by `jitter.light`
+     *   (± half); the stem takes `jitter.stem` of lightness.
+     * - **Cost.** Every model at its PHONE tier (about 1,200 to 1,400
+     *   triangles a plant, measured 2026-11-23): at camp zoom a bloom is a
+     *   few dozen pixels tall and the desktop tier's 4,500 read no better.
+     *   One instanced draw per material of a file (petals, stem), so two a
+     *   kind; none cast a shadow, none in the AO pass. Shown from
+     *   `fromDensity` of foliage density up (`grass.fromDensity`, which the
+     *   spec holds equal): Medium, High and Ultra. Low and the software row
+     *   draw none and fetch none. A setting keeps its density's share of
+     *   the DRIFTS, whole (`keptAtShare`), and never more than
+     *   `triangleBudget` times its density, read off the files that landed.
+     * - **Wind.** The lawn's (`stylize`'s `field`) at `wind` of its bend,
+     *   weighted from 0 at the foot to 1 at the top; a floating bloom rides
+     *   still. Reduce Motion holds them.
+     */
+    wildFlowers: {
+        drifts: 36,
+        offEdge: 6,
+        plants: { min: 3, spread: 4 },
+        radius: 0.8,
+        gap: 0.3,
+        waterDrifts: 3,
+        waterPlants: { min: 2, spread: 2 },
+        depth: { min: 0.06, max: 0.4 },
+        height: { min: 0.44, spread: 0.14 },
+        floatWidth: { min: 0.32, spread: 0.12 },
+        jitter: { hue: 0.03, light: 0.16, stem: 0.14 },
+        fromDensity: 0.5,
+        triangleBudget: 300_000,
+        wind: 0.45,
+        /** The most kinds a camp lists, meadow and water together: `worldCalls` counts two draws each. */
+        maxKinds: 5,
+    },
+    /**
      * The grass (`camp-3d-grass.ts`, #3303 step 7; denser, owner 2026-11-21):
      * one instanced draw per tuft variant, `tufts` of them scattered once
      * within `reach` of the camp's centre, seeded by the camp, on grass
@@ -627,8 +682,10 @@ export const CAMP_3D = {
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
      * a near and a far draw per tree variant and its bark, the ground
      * cover (flower heads and stems, ferns, three bushes, the camp's
-     * three shrubs, four rocks) and the grass, one a tuft variant (the
-     * Forest's blades, one). Each ground pickup is one more, like a yard piece. A slot
+     * three shrubs, four rocks), the grass, one a tuft variant (the
+     * Forest's blades, one), and the wild flowers where their models stand
+     * (`wildFlowers`: two a kind, `maxKinds` at most, in place of the heads
+     * and stems). Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
      * and `models`. The authored landscape (`CampScenery`) is not in
@@ -638,7 +695,7 @@ export const CAMP_3D = {
      */
     houseCalls: 1,
     sceneryCalls: 2,
-    worldCalls: 2 + 8 * 3 + 10 + 3 + 3,
+    worldCalls: 2 + 8 * 3 + 10 + 3 + 3 + 2 * 5,
     /**
      * The phone tiers' measured budget (#3303 step 7, doc 58 §1.7), held
      * EXACTLY by `camp-3d-scene.spec.ts`, so a new draw is a decision that
@@ -683,10 +740,31 @@ export const CAMP_3D = {
      * GTAO, none at Light. Every other camp keeps its three tuft draws
      * until the blades' look is approved, so its Full main pass is this
      * one plus two at most (`worldCalls` still counts the three).
+     * 2026-11-23 (owner, wild flowers): −2 main at both, the Forest's
+     * procedural flower heads and stems gone; its flowers are the bloom
+     * MODELS (`wildFlowers`), which the case does not stand (its models are
+     * placeholders), so they are `wildFlowerDrawBudget`, on top of this, once
+     * their files land. Heads and stems cast nothing and were kept from GTAO,
+     * so the shadow and AO passes are unchanged. Every other camp keeps its
+     * two (`worldCalls` still counts them).
      */
     drawBudget: {
-        full: { main: 77, shadow: 44, ao: 18 },
-        light: { main: 76, shadow: 0, ao: 0 },
+        full: { main: 75, shadow: 44, ao: 18 },
+        light: { main: 74, shadow: 0, ao: 0 },
+    },
+    /**
+     * What the Forest's wild flowers add to `drawBudget` once every kind's
+     * model stands (`CampWildFlowers`), held EXACTLY by the same spec on
+     * models of the shipped files' shape (a stem, and heads of petals and
+     * a centre): one call per MATERIAL of a file a kind (its petals, its
+     * stem), however many plants or heads, so its five kinds are ten. None
+     * casts the sun's shadow and GTAO sees none. Light draws none (none
+     * below `wildFlowers.fromDensity`, and none fetched). The heads and stems
+     * they replace were two; recorded 2026-11-23.
+     */
+    wildFlowerDrawBudget: {
+        full: { main: 10, shadow: 0, ao: 0 },
+        light: { main: 0, shadow: 0, ao: 0 },
     },
     /**
      * What the Forest's authored scenery adds to `drawBudget` once every

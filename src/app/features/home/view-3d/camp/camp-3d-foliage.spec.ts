@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import { campBiome, type CampBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
@@ -16,6 +17,14 @@ import { campWorld } from './camp-world';
 
 const world = campWorld(campTestField(), { yard: { id: EXTERIOR_ID, w: 6, h: 6, placed: [] }, yardOrigin: FLAT_YARD_ORIGIN });
 const DETAIL = { cover: 0.1, reach: 40 };
+/**
+ * The Forest's rows with the procedural flower heads, as every camp that
+ * grows no flower models draws them: the Forest itself grows its flowers as
+ * models now (`cover.wildFlowers`, `CampWildFlowers`), so no heads.
+ */
+const HEADS: CampBiome = { ...campBiome('forest'), cover: { ...campBiome('forest').cover, wildFlowers: undefined } };
+/** The forest's own draws in `CAMP_3D.worldCalls`: less the sky, the pond, the grass's variants and the wild flowers (two a kind). */
+const FOREST_CALLS = CAMP_3D.worldCalls - 2 - CAMP_3D.grass.variants.length - 2 * CAMP_3D.wildFlowers.maxKinds;
 
 function instances(mesh: THREE.InstancedMesh): THREE.Vector3[] {
     const m = new THREE.Matrix4();
@@ -42,7 +51,7 @@ function fakeRenderer(): ImpostorRenderer & { render: ReturnType<typeof vi.fn>; 
 }
 
 describe('CampFoliage', () => {
-    const foliage = new CampFoliage(world, foliageUniforms(), DETAIL);
+    const foliage = new CampFoliage(world, foliageUniforms(), DETAIL, HEADS);
     foliage.applyGraphics(graphicsPreset('ultra'));
     const all = meshes(foliage);
     const named = (prefix: string) => all.filter(mesh => mesh.name.startsWith(`camp-3d-${prefix}`));
@@ -56,8 +65,8 @@ describe('CampFoliage', () => {
     };
 
     it('draws everything as named instanced meshes, opaque, culled by setting rather than by frustum', () => {
-        // The world's draws less the sky, the pond and the grass's variants (`CampGrass`).
-        expect(all).toHaveLength(CAMP_3D.worldCalls - 2 - CAMP_3D.grass.variants.length);
+        // The world's draws less the sky, the pond, the grass's variants (`CampGrass`) and the wild flowers.
+        expect(all).toHaveLength(FOREST_CALLS);
         expect([named('tree-bark').length, named('tree-leaves').length, named('tree-far').length]).toEqual([variants, variants, variants]);
         expect([named('bush').length, named('rock').length]).toEqual([3, 4]);
         for (const mesh of all) {
@@ -65,6 +74,22 @@ describe('CampFoliage', () => {
             expect(mesh.visible).toBe(mesh.count > 0);
         }
         for (const material of foliage.allMaterials()) expect(material.transparent).toBe(false);
+    });
+
+    it('grows no flower heads where the biome grows the flower models, and every other piece of cover where it stood', () => {
+        const models = new CampFoliage(world, foliageUniforms(), DETAIL);
+        models.applyGraphics(graphicsPreset('ultra'));
+        const theirs = meshes(models);
+        expect(theirs.map(mesh => mesh.name)).toEqual(all.map(mesh => mesh.name).filter(name => !/flower-(heads|stems)/.test(name)));
+        expect(models.counts()).toEqual({ ...foliage.counts(), flowers: 0 });
+        // The heads' patches still draw from the stream, so the ferns, bushes and rocks after them stand as they did.
+        for (const mesh of theirs) {
+            const mine = all.find(other => other.name === mesh.name)!;
+            expect(Array.from(mesh.instanceMatrix.array.slice(0, mesh.count * 16)), mesh.name)
+                .toEqual(Array.from(mine.instanceMatrix.array.slice(0, mine.count * 16)));
+        }
+        expect(theirs).toHaveLength(FOREST_CALLS - 2);
+        models.dispose();
     });
 
     it('lets canopies cast shadows but not take them, and keeps cut-out cards from the AO pass', () => {
@@ -234,7 +259,7 @@ describe('CampFoliage', () => {
     });
 
     it('grows the same camp every time', () => {
-        const again = new CampFoliage(world, foliageUniforms(), DETAIL);
+        const again = new CampFoliage(world, foliageUniforms(), DETAIL, HEADS);
         again.applyGraphics(graphicsPreset('ultra'));
         expect(again.counts()).toEqual(foliage.counts());
         const a = meshes(again);

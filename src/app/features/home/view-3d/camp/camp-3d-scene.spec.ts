@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PlotFacts, PlotFrame, PlotGardenFrame, PlotSceneSource } from '../../services/camp-3d-walk.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { campBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
@@ -13,7 +14,7 @@ import { plantedFlower } from '../../../../shared/lib/garden/garden';
 import { EXTERIOR_ID, exteriorSize, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard, type BillboardView } from '../../../../shared/lib/three/pmd-billboard';
-import { CAMP_SCENERY_KINDS, MODEL_REGISTRY, sceneryModelId, type ModelRow } from '../../../../shared/config/model-registry';
+import { CAMP_SCENERY_KINDS, flowerModelId, MODEL_REGISTRY, sceneryModelId, type ModelRow } from '../../../../shared/config/model-registry';
 import type { ModelParser } from '../../../../shared/lib/three/pmd-model-library';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
 import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
@@ -647,6 +648,49 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         scene.dispose();
     });
 
+    it('keeps the wild flowers to one draw a material a kind once their models stand, none at Light', async () => {
+        const wild = campBiome('forest').cover.wildFlowers!;
+        const kinds = [...wild.meadow, ...wild.water].map(kind => flowerModelId(kind.species, 'bloom') as keyof typeof MODEL_REGISTRY);
+        const fetch = vi.fn(async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) }) as Response);
+        const createParser = vi.fn(async () => ({ parse: vi.fn(async () => flowerTree()), dispose: vi.fn() }));
+        const { scene, three } = build({
+            yard: fullestYard(), frame: fullestFrame, foliage: FULL_FOLIAGE, ground: CAMP_3D.world,
+            models: { registry: registryWith(...kinds), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+        });
+        await run(scene);
+        await scene.wildFlowersSettled();
+        const group = three.getObjectByName('camp-3d-wild-flowers')!;
+        const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
+        for (const quality of ['full', 'light'] as const) {
+            scene.setGraphics(graphicsForQuality(quality));
+            expect(passes(group as THREE.Scene, hidden, graphicsForQuality(quality)), quality).toEqual(CAMP_3D.wildFlowerDrawBudget[quality]);
+        }
+        scene.setGraphics(graphicsForQuality('full'));
+        expect(scene.counts().wildFlowers).toBeGreaterThan(0);
+        // Every model at its phone tier, whatever the preset's (High's is desktop).
+        const urls = (fetch.mock.calls as unknown as [string][]).map(([url]) => url).filter(url => url.includes('_bloom'));
+        // (The yard's two daisy beds ask for theirs at the preset's own tier: High's is desktop.)
+        const wildUrls = urls.filter(url => !url.includes('flower_daisy_bloom.desktop'));
+        expect(wildUrls.length).toBeGreaterThan(0);
+        for (const url of wildUrls) expect(url).toMatch(/\.phone\.glb$/);
+        expect(CAMP_3D.wildFlowerDrawBudget.full.main).toBe(2 * kinds.length);
+        scene.dispose();
+    });
+
+    it('asks for no wild flower chunk, so no model, while a setting shows none; the first that does asks once', async () => {
+        const load = vi.spyOn(Camp3dScene.prototype as unknown as { loadWildFlowers(): Promise<unknown> }, 'loadWildFlowers');
+        const { scene } = build({ graphics: graphicsForQuality('light') });
+        await run(scene, 1);
+        await scene.wildFlowersSettled();
+        expect(load).not.toHaveBeenCalled();
+        expect(scene.counts().wildFlowers).toBe(0);
+        scene.setGraphics(graphicsPreset('medium'));
+        scene.setGraphics(graphicsPreset('high'));
+        await scene.wildFlowersSettled();
+        expect(load).toHaveBeenCalledTimes(1);
+        scene.dispose();
+    });
+
     it('draws the grass on Full only: its share at High, none at Low, back at Full', async () => {
         const { scene, three } = build({ graphics: graphicsForQuality('light') });
         await run(scene, 1);
@@ -1116,6 +1160,24 @@ function shippedModels(meshes: number) {
     const fetch = vi.fn(async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) }) as Response);
     const createParser = vi.fn(async () => parser);
     return { parser, fetch, createParser, geometry };
+}
+
+/**
+ * A flower file's shape (`camp-3d-flower.ts`): a stem, and a head at its
+ * pivot holding white petals and a centre that wears the stem's material.
+ */
+function flowerTree(): THREE.Group {
+    const stemMaterial = new THREE.MeshStandardMaterial({ name: 'stem' });
+    const petalsMaterial = new THREE.MeshStandardMaterial({ name: 'petals' });
+    const root = new THREE.Group();
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6), stemMaterial);
+    stem.position.y = 0.3;
+    const head = new THREE.Group();
+    head.name = 'head';
+    head.position.y = 0.6;
+    head.add(new THREE.Mesh(new THREE.CircleGeometry(0.2, 8), petalsMaterial), new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), stemMaterial));
+    root.add(stem, head);
+    return root;
 }
 
 /** The real registry's rows with exactly these shipped, and every other a placeholder. */

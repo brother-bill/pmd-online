@@ -12,7 +12,7 @@ import { footprintSize, type RoomLayout } from '../../../../shared/lib/home-layo
 import type { ParticleFlipbookSheet, ParticleFlipbookSpot } from '../../../../shared/lib/three/particle-flipbook';
 import { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
-import { CAMP_GROUND_NOISE_GLSL } from './camp-3d-ground';
+import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
 import type { CampHeightfield } from './camp-heightfield';
 
 /**
