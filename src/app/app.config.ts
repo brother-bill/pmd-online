@@ -51,6 +51,7 @@ import { provideRunRest } from './core/services/town-ledger/town-records.service
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
 import { provideRhythmParty } from './features/rhythm/services/rhythm-transport';
 import { provideGameClock } from './core/services/clock/game-clock';
+import { provideOnlineUnavailableDialog } from './shared/components/dialog/online-unavailable-dialog/online-unavailable-dialog.component';
 import { apiBase, apiConfigured, NO_API_BASE, offlineBuildInterceptor } from './shared/lib/http/online-features';
 
 export const appConfig: ApplicationConfig = {
@@ -135,6 +136,8 @@ export const appConfig: ApplicationConfig = {
         provideControlsDialog(),
         provideIssueReportDialog(),
         providePlantingGuideDialog(),
+        // What an online-only dialog opens as in the community build (`online-only.ts`).
+        provideOnlineUnavailableDialog(),
         // Menus list the live party's members (`PARTY_ROSTER`).
         providePartyRoster(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).

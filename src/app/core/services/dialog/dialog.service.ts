@@ -10,11 +10,8 @@ import {
     ConfirmDialogComponent,
     type ConfirmData,
 } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
-import {
-    OnlineUnavailableDialogComponent,
-    onlineOnlyMark,
-    type OnlineUnavailableDialogData,
-} from '../../../shared/components/dialog/online-unavailable-dialog/online-unavailable-dialog.component';
+import { ONLINE_UNAVAILABLE_DIALOG, onlineOnlyMark } from './online-only';
+import type { OnlineUnavailableDialogData } from './online-only';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 import { PMD_SCROLL_REGION_ATTR } from '../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -221,6 +218,7 @@ export class DialogService {
     private readonly pageInput = inject(DialogPageInputService);
     /** False in the community build, where an online-only dialog opens as its notice. */
     private readonly online = inject(ONLINE_FEATURES);
+    private readonly onlineStandIn = inject(ONLINE_UNAVAILABLE_DIALOG);
     /** The dialogs opened by key (`openDialog`), by the key's identity. */
     private readonly keyed = new Map<DialogKey<unknown, unknown>, DialogRegistration>(
         (inject(DIALOG_REGISTRATIONS, { optional: true }) ?? []).map(registration => [registration.key, registration]),
@@ -391,10 +389,10 @@ export class DialogService {
         // its notice instead, so the dialog is never built and asks nothing.
         // It closes with no result, which every caller already handles (the
         // player's Escape does the same), and its instance is the notice's.
-        const onlineOnly = this.online ? null : onlineOnlyMark(component);
-        if (onlineOnly) {
-            const notice = this.open<OnlineUnavailableDialogComponent, OnlineUnavailableDialogData, void>(
-                OnlineUnavailableDialogComponent,
+        const onlineOnly = this.online || !this.onlineStandIn ? null : onlineOnlyMark(component);
+        if (onlineOnly && this.onlineStandIn) {
+            const notice = this.open<unknown, OnlineUnavailableDialogData, void>(
+                this.onlineStandIn,
                 { data: { titleKey: onlineOnly.titleKey } },
             );
             return notice as unknown as DialogRef<R, T>;

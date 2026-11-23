@@ -5,7 +5,11 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { OnlineUnavailableDialogComponent, onlineOnlyMark } from '../../components/dialog/online-unavailable-dialog/online-unavailable-dialog.component';
+import { onlineOnlyMark } from '../../../core/services/dialog/online-only';
+import {
+    OnlineUnavailableDialogComponent,
+    provideOnlineUnavailableDialog,
+} from '../../components/dialog/online-unavailable-dialog/online-unavailable-dialog.component';
 import { OnlineUnavailableComponent } from '../../components/online-unavailable/online-unavailable.component';
 import { pmdCall } from './pmd-call';
 import { apiBase, apiConfigured, isNoApiUrl, NO_API_BASE, offlineBuildInterceptor, ONLINE_FEATURES } from './online-features';
@@ -99,13 +103,13 @@ describe('online-only dialogs', () => {
     });
 
     it('opens as itself in a build with a server', () => {
-        TestBed.configureTestingModule({ providers: [KEYS] });
+        TestBed.configureTestingModule({ providers: [KEYS, provideOnlineUnavailableDialog()] });
         const ref = TestBed.inject(DialogService).open(OnlineOnlyStubComponent);
         expect(ref.componentInstance).toBeInstanceOf(OnlineOnlyStubComponent);
     });
 
     it('opens as the notice, titled for the feature, in a build with no server', () => {
-        TestBed.configureTestingModule({ providers: [KEYS, { provide: ONLINE_FEATURES, useValue: false }] });
+        TestBed.configureTestingModule({ providers: [KEYS, provideOnlineUnavailableDialog(), { provide: ONLINE_FEATURES, useValue: false }] });
         const dialogs = TestBed.inject(DialogService);
         const ref = dialogs.open(OnlineOnlyStubComponent);
         expect(ref.componentInstance).toBeInstanceOf(OnlineUnavailableDialogComponent);

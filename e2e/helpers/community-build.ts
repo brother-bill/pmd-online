@@ -160,6 +160,7 @@ export async function communityContext(browser: Browser): Promise<{ context: Bro
 
 export const test = base.extend<object, { communityApp: { origin: string }; isolatedBrowser: Browser }>({
     communityApp: [
+        // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
         async ({}, use) => {
             await buildCommunity();
             const server = createE2eServer({ root: COMMUNITY_E2E_DIST, port: COMMUNITY_PORT });
