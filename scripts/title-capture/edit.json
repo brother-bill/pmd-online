@@ -210,38 +210,30 @@
         },
         "home": {
             "seconds": 3.6,
-            "swatches": [
-                "swatch_wall_tinywoods",
-                "swatch_floor_tinymeadow"
-            ],
+            "swatches": [],
             "pieces": [
                 {
-                    "id": "flowers_town_1",
+                    "id": "flowerpot_pink",
                     "x": 1,
                     "y": 1
                 },
                 {
-                    "id": "flowers_town_2",
+                    "id": "plant_tall",
                     "x": 3,
                     "y": 1
                 },
                 {
-                    "id": "flowerpot_pink",
+                    "id": "flowerpot_white",
                     "x": 5,
                     "y": 1
                 },
                 {
-                    "id": "flowers_town_3",
-                    "x": 7,
+                    "id": "cottage_fern",
+                    "x": 8,
                     "y": 1
                 },
                 {
-                    "id": "flowers_town_4",
-                    "x": 9,
-                    "y": 1
-                },
-                {
-                    "id": "flowerpot_white",
+                    "id": "plant_tall",
                     "x": 10,
                     "y": 1
                 },
@@ -268,36 +260,36 @@
                 {
                     "id": "bench",
                     "x": 2,
-                    "y": 4
-                },
-                {
-                    "id": "flowers_tropical_1",
-                    "x": 1,
-                    "y": 3
-                },
-                {
-                    "id": "flowers_tropical_2",
-                    "x": 10,
-                    "y": 3
-                },
-                {
-                    "id": "flowers_tropical_3",
-                    "x": 10,
-                    "y": 4
+                    "y": 5
                 },
                 {
                     "id": "berry_basket_red",
                     "x": 8,
+                    "y": 5
+                },
+                {
+                    "id": "lantern_paper",
+                    "x": 1,
+                    "y": 3
+                },
+                {
+                    "id": "extra_succulent",
+                    "x": 10,
                     "y": 4
                 },
                 {
-                    "id": "flowers_town_5",
+                    "id": "cottage_mushroom_stool",
+                    "x": 10,
+                    "y": 6
+                },
+                {
+                    "id": "barrel",
                     "x": 1,
-                    "y": 4
+                    "y": 6
                 }
             ],
             "settleMs": 4000,
-            "$comment": "Round 3 (2026-10-02): the owner asked for a higher-quality home 'with flowers, so we can see a lovely setup'. A garden room: Tiny Woods grass and trees on the floor and walls, flower beds along the back wall, a tea table in the middle, pots and tropical beds in the corners."
+            "$comment": "2026-11-23 (owner: the dungeon-tile wall and repeating floor are ugly): no swatches, so the house's own plank walls and floor; only pieces with shipped models (no floor beds, which stand as seed mounds, no rugs or wall pieces, which are flat)."
         },
         "bosses": {
             "lineBefore": "YOU WILL PAY",
@@ -307,10 +299,22 @@
             "afterSeconds": 0.6,
             "list": [
                 {
-                    "dungeon": "sky-tower"
+                    "dungeon": "sky-tower",
+                    "lineBefore": "tower this tall",
+                    "roarSeconds": 2.0,
+                    "afterSeconds": 0.8
                 },
                 {
-                    "dungeon": "magma-cavern"
+                    "dungeon": "magma-cavern",
+                    "lineBefore": "Shifting about",
+                    "roarSeconds": 2.2,
+                    "afterSeconds": 0.8
+                },
+                {
+                    "dungeon": "stormy-sea",
+                    "lineBefore": "sulk about it later",
+                    "roarSeconds": 2.2,
+                    "afterSeconds": 0.8
                 },
                 {
                     "dungeon": "temporal-tower"
@@ -472,51 +476,66 @@
             ]
         },
         "camp3d": {
-            "terrain": "forest",
+            "terrain": "garden",
             "tier": 4,
             "pieces": [
                 {
-                    "id": "campfire_set",
-                    "x": 0,
-                    "y": 8
+                    "id": "cottage_log_stool",
+                    "x": 5,
+                    "y": 9
                 },
                 {
                     "id": "garden_lantern_post",
                     "x": 3,
-                    "y": 8
-                },
-                {
-                    "id": "picnic_blanket",
-                    "x": 1,
-                    "y": 10
+                    "y": 7
                 },
                 {
                     "id": "market_stall",
-                    "x": 4,
-                    "y": 10
+                    "x": 5,
+                    "y": 11
                 },
                 {
                     "id": "fountain_stone",
+                    "x": 6,
+                    "y": 7
+                },
+                {
+                    "id": "garden_sunflower",
                     "x": 7,
-                    "y": 10
-                },
-                {
-                    "id": "flowerbed",
-                    "x": 9,
-                    "y": 6
-                },
-                {
-                    "id": "statue_pikachu",
-                    "x": 9,
-                    "y": 3
+                    "y": 9
                 },
                 {
                     "id": "bench",
-                    "x": 2,
+                    "x": 3,
+                    "y": 12
+                },
+                {
+                    "id": "statue_pikachu",
+                    "x": 7,
+                    "y": 12
+                },
+                {
+                    "id": "garden_bird_bath",
+                    "x": 4,
                     "y": 6
+                },
+                {
+                    "id": "garden_wheelbarrow",
+                    "x": 6,
+                    "y": 13
+                },
+                {
+                    "id": "well",
+                    "x": 4,
+                    "y": 4
+                },
+                {
+                    "id": "hammock",
+                    "x": 6,
+                    "y": 4
                 }
             ],
-            "settleMs": 15000,
+            "settleMs": 25000,
             "preButtons": [
                 "Zoom out"
             ],
@@ -527,9 +546,12 @@
             "betweenSeconds": 2.0,
             "tailSeconds": 1.0,
             "walker": [
-                236,
-                262
-            ]
+                230,
+                450
+            ],
+            "timeOfDay": "day",
+            "starterGarden": true,
+            "$comment": "2026-11-23 (owner: no 2D art among the 3D pieces, a flattering camp): every piece is an object-layer row with a shipped model (no rugs or floor beds, which draw as flat decals), the starter garden planted in bloom, the Garden camp by day."
         },
         "colosseum": {
             "bout": 8,

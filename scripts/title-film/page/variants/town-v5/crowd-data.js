@@ -36,6 +36,9 @@ const later = ([who, at, ...rest]) => [who, stretched(at), ...rest];
 export const LINES = SQUARE_LINES.map(later);
 // Munchlax's '…' at 12.2 s ran into its 'Not me.' line at 12.8 s (the bubble
 // and the emote shared the same head). It now ends just as the line opens.
+/** The chase's emotes pop past the fountain, clear of Lucario's and Machop's bubbles by the road, and are gone before Meowth's stall (owner 2026-11-23). */
+export const CHASE_FROM = 0.5;
+export const CHASE_FOR = 1.0;
 export const EMOTES = SQUARE_EMOTES.map(e => (e[0] === 'Munchlax' && e[3] === '…' ? ['Munchlax', 11.9, 0.8, '…'] : e)).map(later);
 
 const S = 0, SE = 1, E = 2, N = 4, W = 6, SW = 7;
