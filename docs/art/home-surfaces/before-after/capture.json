@@ -1,0 +1,203 @@
+{
+ "ticket": "#4727 T2",
+ "before": {
+  "build": "main 40051cd18",
+  "results": [
+   {
+    "tileset": "TinyWoods",
+    "section": "both",
+    "wall": "applied",
+    "floor": "applied",
+    "atlasFetched": true,
+    "shot": "TinyWoods-both.png",
+    "state": {
+     "quality": "light",
+     "wallpaper": {
+      "tileset": "TinyWoods",
+      "variant": "0"
+     },
+     "floor": {
+      "tileset": "TinyWoods",
+      "variant": "0"
+     }
+    }
+   },
+   {
+    "tileset": "FrostyForest",
+    "section": "both",
+    "wall": "applied",
+    "floor": "applied",
+    "atlasFetched": true,
+    "shot": "FrostyForest-both.png",
+    "state": {
+     "quality": "light",
+     "wallpaper": {
+      "tileset": "FrostyForest",
+      "variant": "0"
+     },
+     "floor": {
+      "tileset": "FrostyForest",
+      "variant": "0"
+     }
+    }
+   },
+   {
+    "tileset": "MtBlaze",
+    "section": "both",
+    "wall": "applied",
+    "floor": "applied",
+    "atlasFetched": true,
+    "shot": "MtBlaze-both.png",
+    "state": {
+     "quality": "light",
+     "wallpaper": {
+      "tileset": "MtBlaze",
+      "variant": "0"
+     },
+     "floor": {
+      "tileset": "MtBlaze",
+      "variant": "0"
+     }
+    }
+   },
+   {
+    "tileset": "BuriedRelic1",
+    "section": "both",
+    "wall": "applied",
+    "floor": "applied",
+    "atlasFetched": true,
+    "shot": "BuriedRelic1-both.png",
+    "state": {
+     "quality": "light",
+     "wallpaper": {
+      "tileset": "BuriedRelic1",
+      "variant": "0"
+     },
+     "floor": {
+      "tileset": "BuriedRelic1",
+      "variant": "0"
+     }
+    }
+   },
+   {
+    "tileset": "SurroundedSea",
+    "section": "both",
+    "wall": "applied",
+    "floor": "applied",
+    "atlasFetched": true,
+    "shot": "SurroundedSea-both.png",
+    "state": {
+     "quality": "light",
+     "wallpaper": {
+      "tileset": "SurroundedSea",
+      "variant": "0"
+     },
+     "floor": {
+      "tileset": "SurroundedSea",
+      "variant": "0"
+     }
+    }
+   }
+  ]
+ },
+ "after": {
+  "build": "this branch",
+  "results": [
+   {
+    "tileset": "TinyWoods",
+    "section": "both",
+    "wall": "applied",
+    "floor": "applied",
+    "atlasFetched": true,
+    "shot": "TinyWoods-both.png",
+    "state": {
+     "quality": "light",
+     "wallpaper": {
+      "tileset": "TinyWoods",
+      "variant": "0"
+     },
+     "floor": {
+      "tileset": "TinyWoods",
+      "variant": "0"
+     }
+    }
+   },
+   {
+    "tileset": "FrostyForest",
+    "section": "both",
+    "wall": "applied",
+    "floor": "applied",
+    "atlasFetched": false,
+    "shot": "FrostyForest-both.png",
+    "state": {
+     "quality": "light",
+     "wallpaper": {
+      "tileset": "FrostyForest",
+      "variant": "0"
+     },
+     "floor": {
+      "tileset": "FrostyForest",
+      "variant": "0"
+     }
+    }
+   },
+   {
+    "tileset": "MtBlaze",
+    "section": "both",
+    "wall": "applied",
+    "floor": "applied",
+    "atlasFetched": false,
+    "shot": "MtBlaze-both.png",
+    "state": {
+     "quality": "light",
+     "wallpaper": {
+      "tileset": "MtBlaze",
+      "variant": "0"
+     },
+     "floor": {
+      "tileset": "MtBlaze",
+      "variant": "0"
+     }
+    }
+   },
+   {
+    "tileset": "BuriedRelic1",
+    "section": "both",
+    "wall": "applied",
+    "floor": "applied",
+    "atlasFetched": false,
+    "shot": "BuriedRelic1-both.png",
+    "state": {
+     "quality": "light",
+     "wallpaper": {
+      "tileset": "BuriedRelic1",
+      "variant": "0"
+     },
+     "floor": {
+      "tileset": "BuriedRelic1",
+      "variant": "0"
+     }
+    }
+   },
+   {
+    "tileset": "SurroundedSea",
+    "section": "both",
+    "wall": "applied",
+    "floor": "applied",
+    "atlasFetched": false,
+    "shot": "SurroundedSea-both.png",
+    "state": {
+     "quality": "light",
+     "wallpaper": {
+      "tileset": "SurroundedSea",
+      "variant": "0"
+     },
+     "floor": {
+      "tileset": "SurroundedSea",
+      "variant": "0"
+     }
+    }
+   }
+  ]
+ }
+}
