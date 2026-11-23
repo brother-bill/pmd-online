@@ -680,3 +680,135 @@ If the look needs tuning, it is all in `CAMP_3D.blades`:
   software row, which draws no grass.
 - `git push` answered 403 (the container's token is read-only), so the
   runner publishes the branch and opens the pull request.
+
+## Blade grass on every camp (2026-11-23, after the owner's approval)
+
+The owner approved the Forest's blades and asked for them on the other six
+camps ("I approve", on "Approve the Forest camp's new blade grass ...?
+Then roll it to the other six camps"). One commit per camp, then the tuft
+lawn came out.
+
+### What changed
+
+- A camp's own `height` and `tint` (`CampBladeLook`, from its
+  `CampBiomeGrass` row):
+  - `height` is a uniform on the blade material, so the scatter is the same
+    blade for blade and every camp shares one shader program.
+  - `tint` leans each blade's own color from the ground's grass toward the
+    hex. The root keeps the ground's color, so the base still melts in.
+  - The Forest has neither, and its blades are unchanged byte for byte.
+- The tufts' `mix` has no blade counterpart. Each camp keeps its `share`,
+  `height` and `tint`:
+
+| Camp | `share` | `height` | `tint` | Blades medium / high / ultra |
+|---|---|---|---|---|
+| Forest | 1 | 1 | none | 138,000 / 195,500 / 230,000 |
+| Cliff | 0.5 | 1 | none | 69,000 / 97,750 / 115,000 |
+| Cave Stop | 0.7 | 0.9 | none | 96,600 / 136,850 / 161,000 |
+| Canyon | 0.3 | 0.95 | straw `0xd8c27a`, 0.35 | 41,400 / 58,650 / 69,000 |
+| Spring | 0.85 | 1.12 | none | 117,300 / 166,175 / 195,500 |
+| Garden | 1 | 1.06 | none | 138,000 / 195,500 / 230,000 |
+| Snow | 0 | none | none | 0 / 0 / 0 (never fetches the chunk) |
+
+Low and the software row draw no grass on any camp, as before.
+
+- The tuft lawn is gone:
+  - Removed `CampGrass`, `scatterCampGrass`, the biome's `blades` switch
+    and `mix`, and `CAMP_3D.grass.tufts` and `jitter`.
+  - The lake's near bank still grows its tufts (`lakeside-grass.ts`), so
+    `grassTuft`, `grassMaterial` and `CAMP_3D.grass.variants` stay for it.
+  - `CampLazyLawn` takes a null loader for a camp with no grass.
+- **A real bug the rollout caught.** `camp-3d-cover.spec.ts` now holds
+  every blade of every real camp to the whole `grassGround` rule. That
+  found 38 blades on the Spring's pool shore, and 4 on the Garden and 7 on
+  the Canyon on specks of tree bank one heightmap texel across: the grid's
+  corner test had let them slip between its nodes.
+  - Grass ground is now two parts. The dirt's costly test
+    (`grassOffDirt`) still runs only in a grid cell with a closed corner
+    (a strip of dirt is wider than a cell's diagonal). The pond, pool, bank
+    and drop tests (`grassGroundBesideDirt`) run for every blade.
+  - Every camp still reaches its share.
+
+### Cost per camp, grass and shrubs together
+
+Triangles before are the tufts plus the shrubs (step 4's "after" columns,
+and the Forest's step 2 row plus its shrubs). Vertices are the grass's
+alone: tufts are 72 / 84 / 70 a tuft (lawn / clump / tall), and a blade
+is 9.
+
+| Camp | Triangles before (medium / high / ultra) | Triangles after | Grass vertices before | Grass vertices after |
+|---|---|---|---|---|
+| Forest | 1,027,378 / 1,455,664 / 1,713,362 | 1,003,260 / 1,421,528 / 1,673,072 | 1,357,080 / 1,922,490 / 2,261,926 | 1,242,000 / 1,759,500 / 2,070,000 |
+| Cliff | 504,120 / 713,506 / 840,384 | 492,180 / 696,490 / 820,300 | 668,124 / 946,646 / 1,113,790 | 621,000 / 879,750 / 1,035,000 |
+| Cave Stop | 714,302 / 1,012,710 / 1,192,418 | 696,360 / 987,326 / 1,162,424 | 964,018 / 1,365,642 / 1,606,816 | 869,400 / 1,231,650 / 1,449,000 |
+| Canyon | 315,632 / 447,040 / 526,936 | 305,352 / 432,510 / 509,712 | 413,640 / 585,944 / 689,524 | 372,600 / 527,850 / 621,000 |
+| Spring | 872,654 / 1,236,238 / 1,455,448 | 849,216 / 1,202,933 / 1,416,200 | 1,149,916 / 1,629,188 / 1,916,776 | 1,055,700 / 1,495,575 / 1,759,500 |
+| Garden | 1,018,714 / 1,443,434 / 1,698,848 | 996,456 / 1,411,880 / 1,661,660 | 1,357,190 / 1,922,706 / 2,262,102 | 1,242,000 / 1,759,500 / 2,070,000 |
+| Snow | 15,120 / 21,348 / 26,100 | 15,120 / 21,348 / 26,100 | 0 | 0 |
+
+Every camp draws fewer of both at every preset. The cover spec caps each
+camp at its own old lawn.
+
+Building the lawn on this box (vitest, Node): 190 to 370 ms per camp and
+preset, the Forest's Ultra the most. The full per-blade pond and bank
+tests cost about 15 to 25% over the Forest-only figure above. Frame time
+is still unmeasured (no GPU).
+
+### Draw budget and chunk
+
+- Every camp's lawn is one draw now, so `CAMP_3D.worldCalls` goes from 42
+  to 40. `drawBudget` (the Forest's case) stays at 77 / 44 / 18 at Full.
+- The camp chunk is 175,185 B gzip (−1,115 B with the tuft lawn gone).
+  The blades' own chunk is 4,594 B gzip alone (+186 B for the height and
+  tint). Even now they would not fit back in the camp chunk under its
+  ceiling, so they stay lazy.
+
+### Looked at
+
+The same SwiftShader harness, rebuilt in `/tmp` (not committed), rendered
+the other six camps at High, noon and night, distance 8, from each real
+heightmap and map, all with no shader error:
+- **Canyon.** Sparse straw-tinted blades on its dry ground, none in the
+  river cut.
+- **Spring.** Lush, taller blades that stop at the pool's shore, none in
+  the water.
+- **Cliff.** Bright, a little pale.
+- **Snow.** Bare, as before.
+
+Not a GPU, the post chain or the real camera.
+
+### What the operator should screenshot
+
+For each camp (Cliff, Cave Stop, Canyon, Spring, Garden; the Snow should
+show none):
+- High at noon and at night, at zoom 6 and 14;
+- the Spring by its pool, the Canyon along its river, the Cliff at its
+  ledge.
+
+If a camp reads wrong, its fix is one `grass` row in
+`camp-biome.config.ts` (`share`, `height`, `tint`) and its row in
+`camp-3d-cover.spec.ts`.
+
+### Behavior (decided, the rollout)
+
+- "Roll it to the other six camps" includes the Snow. It grows no grass
+  (share 0), as before, and the lazy lawn never fetches the blades' chunk
+  for it.
+- The tufts' `mix` is dropped rather than mapped onto the blades: a blade
+  lawn has one shape. Each camp keeps the `height` and `tint` it was given
+  in step 4, so no camp was retuned without being looked at.
+- The tuft lawn is removed once no camp grows it (the brief's step 4).
+  The lake's tufts stay: they are the lake's own look, not the camp's.
+
+### Verification (the rollout)
+
+- `pnpm run test:dir src/app/features/home`: 205 files, 6,235 passed,
+  15 skipped. `pnpm run test:dir src/app/features/fishing`: 24 files,
+  251 passed.
+- `pnpm run typecheck`: all five projects clean.
+- `pnpm run lint`: exit 0, 0 errors, the 143 warnings that were already
+  there. Also `eslint src/app/features/home src/app/features/fishing
+  --no-cache`, for the changed exported types: clean.
+- e2e: NOT RUN. The guard refuses named specs on this runner too
+  (`FLEET_E2E_STATE_DIR` is unset), and Auto's software row draws no grass
+  there anyway.
