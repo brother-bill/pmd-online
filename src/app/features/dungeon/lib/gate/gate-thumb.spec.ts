@@ -39,13 +39,27 @@ describe('gate thumbnails (G7)', () => {
 
     it('picks each section tile, secondary falling back to floor', () => {
         const frames: ThumbAtlasFrames = {
-            tileset_a_wall_0: { x: 0, y: 0, w: 24, h: 24 },
-            tileset_a_floor_0: { x: 24, y: 0, w: 24, h: 24 },
+            tileset_a_wall_7: { x: 0, y: 0, w: 24, h: 24 },
+            tileset_a_floor_7: { x: 24, y: 0, w: 24, h: 24 },
             tileset_a_floor_1: { x: 48, y: 0, w: 24, h: 24 },
         };
-        expect(thumbFrameFor(frames, 'wall')).toEqual(frames['tileset_a_wall_0']);
-        expect(thumbFrameFor(frames, 'secondary')).toEqual(frames['tileset_a_floor_0']);
+        expect(thumbFrameFor(frames, 'wall')).toEqual(frames['tileset_a_wall_7']);
+        expect(thumbFrameFor(frames, 'secondary')).toEqual(frames['tileset_a_floor_7']);
         expect(gateThumbTilesets([{ tileset: 'A' }, { tileset: 'B' }, { tileset: 'A' }])).toEqual(['A', 'B']);
+    });
+
+    it('takes the solid middle (index 7), never the top-left corner at index 0', () => {
+        // #4727 T1's survey: `_0` carries the rim along its top and left.
+        const frames: ThumbAtlasFrames = {
+            tileset_0_wall_0: { x: 0, y: 0, w: 24, h: 24 },
+            tileset_0_wall_7: { x: 24, y: 0, w: 24, h: 24 },
+            tileset_1_wall_7: { x: 48, y: 0, w: 24, h: 24 },
+            tileset_0_floor_0: { x: 72, y: 0, w: 24, h: 24 },
+        };
+        expect(thumbFrameFor(frames, 'wall')).toEqual(frames['tileset_0_wall_7']);
+        // A section with only the corner has no tile to cut.
+        expect(thumbFrameFor(frames, 'floor')).toBeNull();
+        expect(thumbFrameFor(frames, 'secondary')).toBeNull();
     });
 
     it('cuts an opaque 128 x 96 room: wall on top, floor below; no wall tile throws', () => {
@@ -59,14 +73,14 @@ describe('gate thumbnails (G7)', () => {
             }
         }
         const frames: ThumbAtlasFrames = {
-            tileset_a_wall_0: { x: 0, y: 0, w: 24, h: 24 },
-            tileset_a_floor_0: { x: 24, y: 0, w: 24, h: 24 },
+            tileset_a_wall_7: { x: 0, y: 0, w: 24, h: 24 },
+            tileset_a_floor_7: { x: 24, y: 0, w: 24, h: 24 },
         };
         const out = composeGateThumb({ width, height: 24, data }, frames);
         expect([out.width, out.height]).toEqual([GATE_THUMB.w, GATE_THUMB.h]);
         const px = (x: number, y: number) => [...out.data.slice((y * out.width + x) * 4, (y * out.width + x) * 4 + 4)];
         expect(px(5, 5)).toEqual([200, 0, 0, 255]);
         expect(px(5, 90)).toEqual([0, 200, 0, 255]);
-        expect(() => composeGateThumb({ width, height: 24, data }, { tileset_a_floor_0: frames['tileset_a_floor_0'] })).toThrow();
+        expect(() => composeGateThumb({ width, height: 24, data }, { tileset_a_floor_7: frames['tileset_a_floor_7'] })).toThrow();
     });
 });

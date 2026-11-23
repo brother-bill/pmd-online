@@ -12,6 +12,7 @@ import type { HouseDef } from '../../../shared/config/home/house-registry';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import { atlasSwatch, isSheetSwatch } from '../../../shared/config/swatch-registry';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
+import { solidMiddleTileIndex } from '../../dungeon/lib/dungeon-renderer/dungeon-tile-selector';
 import {
     cellPhase,
     playAnimatedProp,
@@ -92,6 +93,9 @@ export { CELL_PX };
 
 /** Depth origin in the dedicated room scene. */
 export const INTERIOR_DEPTH = 0;
+
+/** The atlas tile a skinned wall or floor cell draws (`skinFor`). */
+const SOLID_MIDDLE = solidMiddleTileIndex();
 
 /**
  * Depth bands inside the room, so a walker passes behind tall objects.
@@ -351,10 +355,12 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
         if (!atlas) return null;
         const key = options.atlasKey(atlas.tileset);
         if (!scene.textures.exists(key)) return null;
-        // Index 0 is every atlas's "solid middle" tile — the one a flat
-        // wall or floor fill wants. The autotiled edges are doc 22 §3.3's
-        // Final; this is the interim skin, and it is still 104 themes.
-        const frame = `tileset_${atlas.variant}_${section}_0`;
+        // The solid middle tile, the one a flat wall or floor fill wants:
+        // index 7 by the 47-rule table, never index 0, which is a mass's
+        // top-left corner (#4727 T1's survey). One tile per cell; the
+        // autotiled edges are doc 22 §3.3's Final, and this is the interim
+        // skin, still 104 themes.
+        const frame = `tileset_${atlas.variant}_${section}_${SOLID_MIDDLE}`;
         return scene.textures.get(key).has(frame) ? { kind: 'atlas', key, frame } : null;
     };
 

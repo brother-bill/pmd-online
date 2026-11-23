@@ -186,3 +186,17 @@ export class DungeonTileSelector {
         );
     }
 }
+
+/** Every one of a cell's eight neighbors its own terrain. */
+export const DMA_ALL_NEIGHBORS = 0xff;
+
+/**
+ * The DTEF index of the SOLID MIDDLE tile: a cell inside a mass of its own
+ * terrain, the tile a flat wall or floor fill wants. It is whatever the
+ * 47-rule table answers for `DMA_ALL_NEIGHBORS` (7), never a typed number,
+ * and never index 0: that is a mass's top-left corner (east, south and
+ * south-east the same; `docs/art/home-surfaces/survey.md`, #4727 T1).
+ */
+export function solidMiddleTileIndex(selector = new DungeonTileSelector()): number {
+    return selector.getTileIndexFromMask(DMA_ALL_NEIGHBORS);
+}
