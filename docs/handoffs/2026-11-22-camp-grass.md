@@ -205,5 +205,8 @@ was needed.
   needed a 6 GiB heap: the script's 4 GiB died with exit 134, so I ran
   each `tsc -p` by hand with `--max-old-space-size=6144`.
 - `pnpm run lint`: exit 0, with only the warnings that were already there.
+- `pnpm run test` (the full unit suite, once at the end): 1,623 files,
+  28,799 passed, 17 skipped, exit 0.
+- No e2e run: a fleet job cannot run Playwright (`fleet-e2e-guard`).
 - The push and the PR are the runner's job: the container's token is
   read-only (`git push` answered 403).
