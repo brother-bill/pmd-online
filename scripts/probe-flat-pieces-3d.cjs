@@ -39,7 +39,14 @@ const OUT = process.argv[3] || '.';
 const LABEL = process.argv[4] || 'probe';
 const VIEWPORT = { width: 1600, height: 900 };
 /** Auto first: under SwiftShader it is the software row. */
-const PRESETS = ['auto', 'low', 'medium', 'high', 'ultra'];
+const PRESETS = (process.env.PROBE_PRESETS || 'auto,low,medium,high,ultra').split(',');
+/**
+ * Which views to read (`camp,room`). Under SwiftShader a read at High takes
+ * minutes, and Ultra never drew its 12 frames inside the 5-minute wait on the
+ * fleet box (2026-11-23), so a run can be split: `PROBE_PRESETS=auto,low,medium,high`,
+ * `PROBE_VIEWS=room`. The room is reached through the plot either way.
+ */
+const VIEWS = (process.env.PROBE_VIEWS || 'camp,room').split(',');
 const TIMES = ['day', 'golden', 'night'];
 /** The yard's pieces (a tier-2 yard is 7×7; the house stands at its top) and the room's. */
 // `rug_round` is refused outdoors (`outdoors-only`), so the yard's second rug is the one other outdoor rug row.
@@ -191,7 +198,7 @@ function table(title, rows, refKey) {
     }
     const campClient = (cx, cy) => page.evaluate(([x, y]) => window.__pmdTestApi.camp3d.plotToClient(x, y), [origin.x + cx * 16, origin.y + cy * 16]);
     const camp = {};
-    for (const preset of PRESETS) {
+    for (const preset of VIEWS.includes('camp') ? PRESETS : []) {
         console.log('camp preset', preset, '→', await pinPreset(page, 'camp3d', preset));
         for (const time of TIMES) {
             await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
@@ -228,7 +235,7 @@ function table(title, rows, refKey) {
         return { x: top.x + (bottom.x - top.x) * fy, y: top.y + (bottom.y - top.y) * fy };
     }, [cx, cy]);
     const room = {};
-    for (const preset of PRESETS) {
+    for (const preset of VIEWS.includes('room') ? PRESETS : []) {
         console.log('room preset', preset, '→', await pinPreset(page, 'home3d', preset));
         const still = preset === 'high' ? path.join(OUT, `${LABEL}-room.png`) : null;
         // The painting's "ground" is the wall face round it, read on the floor grid's row 0 (the wall row).
