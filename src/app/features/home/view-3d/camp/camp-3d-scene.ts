@@ -46,7 +46,7 @@ import type * as Camp3dEditorChunk from './camp-3d-editor';
 import { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
-import { campCoverKeepOut, CampLazyLawn, type CampLawn } from './camp-3d-grass';
+import { campCoverKeepOut, CampLazyLawn } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
 import { CampLook } from './camp-3d-look';
 import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
