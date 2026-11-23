@@ -15,8 +15,9 @@ import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson } from '../../../../../testing/home-zone-maps';
 import { yardOrigin } from '../../scenes/base-ground';
 import { campGround } from '../../scenes/yard-camp-view';
+import { CampBladeGrass } from './camp-3d-blade-grass';
 import { CampFoliage, clearOfKeepOut } from './camp-3d-foliage';
-import { CampGrass, campCoverKeepOut } from './camp-3d-grass';
+import { CampGrass, campCoverKeepOut, grassGround } from './camp-3d-grass';
 import { foliageUniforms } from './camp-3d-materials';
 import { decodeCampHeightfield } from './camp-heightfield';
 import { campWorld } from './camp-world';
@@ -37,6 +38,10 @@ import { campWorld } from './camp-world';
  *   Forest's lawn as its cap, the budget every camp shares.
  * - No tuft or shrub stands in a keep-out (the yard's grid, a way off,
  *   the stall), and the same camp grows the same cover every build.
+ *
+ * The Forest grows single blades in place of tufts (owner 2026-11-23,
+ * `CampBladeGrass`), built here as the scene builds it, so its row counts
+ * blades: one draw, 7 triangles a blade.
  */
 
 const APP_ROOT = ['.', 'apps/pmd-online']
@@ -58,14 +63,14 @@ const BEFORE: Readonly<Partial<Record<TerrainId, { readonly share: number; reado
     canyon: { share: 0.45, shrubs: { software: 0, low: 0 } },
 };
 
-/** What each camp draws now, per preset: tufts (lawn/clump/tall) and shrubs. */
-const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readonly grass: readonly [number, number, number]; readonly shrubs: number }>>>>> = {
+/** What each camp draws now, per preset: tufts (lawn/clump/tall), or the Forest's blades, and shrubs. */
+const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readonly grass: readonly number[]; readonly shrubs: number }>>>>> = {
     forest: {
-        software: { grass: [0, 0, 0], shrubs: 14 },
-        low: { grass: [0, 0, 0], shrubs: 60 },
-        medium: { grass: [8913, 5666, 3420], shrubs: 71 },
-        high: { grass: [12626, 8027, 4845], shrubs: 101 },
-        ultra: { grass: [14855, 9444, 5701], shrubs: 120 },
+        software: { grass: [0], shrubs: 14 },
+        low: { grass: [0], shrubs: 60 },
+        medium: { grass: [138000], shrubs: 71 },
+        high: { grass: [195500], shrubs: 101 },
+        ultra: { grass: [230000], shrubs: 120 },
     },
     cavestop: {
         software: { grass: [0, 0, 0], shrubs: 0 },
@@ -125,7 +130,10 @@ function buildCamp(id: TerrainId) {
     const biome = campBiome(id);
     const world = campWorld(field, facts, biome.world);
     const keepOut = campCoverKeepOut(facts, world);
-    const grass = new CampGrass(world, foliageUniforms(), { seed: id, share: biome.grass.share, keepOut, look: biome.grass });
+    const grass = biome.grass.blades
+        ? new CampBladeGrass(world, foliageUniforms(), { seed: id, share: biome.grass.share, keepOut })
+        : new CampGrass(world, foliageUniforms(), { seed: id, share: biome.grass.share, keepOut, look: biome.grass });
+    const tuftMeshes = grass instanceof CampGrass ? grass.meshes : [];
     const foliage = new CampFoliage(world, foliageUniforms(), { cover: 1, reach: 40 }, biome, [], { seed: id, keepOut });
     const shrubs = foliage.group.children.filter((c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh && c.name.startsWith('camp-3d-shrub:'));
     const at = (preset: Preset) => {
@@ -136,12 +144,33 @@ function buildCamp(id: TerrainId) {
     const trianglesOf = (geometry: THREE.BufferGeometry) => (geometry.index ?? geometry.getAttribute('position')).count / 3;
     const shrubTriangles = () => shrubs.reduce((sum, mesh) => sum + mesh.count * trianglesOf(mesh.geometry), 0);
     const draws = () => [...grass.meshes, ...shrubs].filter(mesh => mesh.visible).length;
-    const matrices = () => [...grass.meshes, ...shrubs].map(mesh => Array.from(mesh.instanceMatrix.array.slice(0, mesh.count * 16)));
+    const matrices = () => [
+        ...[...tuftMeshes, ...shrubs].map(mesh => Array.from(mesh.instanceMatrix.array.slice(0, mesh.count * 16))),
+        ...(grass instanceof CampBladeGrass ? [Array.from(grass.scatter.root.slice(0, grass.count * 4)), Array.from(grass.scatter.shape.slice(0, grass.count * 4))] : []),
+    ];
+    /** Every tuft's and shrub's point, and every blade's root. */
+    const points = (): { name: string; x: number; z: number }[] => {
+        const m = new THREE.Matrix4();
+        const at = new THREE.Vector3();
+        const out: { name: string; x: number; z: number }[] = [];
+        for (const mesh of [...tuftMeshes, ...shrubs]) {
+            for (let i = 0; i < mesh.count; i++) {
+                mesh.getMatrixAt(i, m);
+                at.setFromMatrixPosition(m);
+                out.push({ name: mesh.name, x: at.x, z: at.z });
+            }
+        }
+        if (grass instanceof CampBladeGrass) {
+            const { root } = grass.scatter;
+            for (let i = 0; i < grass.count; i++) out.push({ name: 'blade', x: root[i * 4], z: root[i * 4 + 2] });
+        }
+        return out;
+    };
     const dispose = () => {
         grass.dispose();
         foliage.dispose();
     };
-    return { field, ground, biome, world, keepOut, grass, foliage, shrubs, at, shrubTriangles, draws, matrices, dispose };
+    return { field, ground, biome, world, keepOut, grass, foliage, shrubs, at, shrubTriangles, draws, matrices, points, dispose };
 }
 
 describe.each(CAMP_3D_TERRAINS.map(id => [id]))('the %s camp\'s grass and shrubs, full size', id => {
@@ -152,7 +181,8 @@ describe.each(CAMP_3D_TERRAINS.map(id => [id]))('the %s camp\'s grass and shrubs
     it('draws the table\'s tufts and shrubs at every preset', () => {
         for (const preset of PRESETS) {
             camp.at(preset);
-            expect({ grass: camp.grass.meshes.map(mesh => mesh.count), shrubs: camp.foliage.counts().shrubs }, preset).toEqual(after[preset]);
+            const grass = camp.grass instanceof CampBladeGrass ? [camp.grass.count] : camp.grass.meshes.map(mesh => mesh.count);
+            expect({ grass, shrubs: camp.foliage.counts().shrubs }, preset).toEqual(after[preset]);
         }
     });
 
@@ -178,18 +208,12 @@ describe.each(CAMP_3D_TERRAINS.map(id => [id]))('the %s camp\'s grass and shrubs
     it('stands no tuft and no shrub in a keep-out: the yard\'s grid, a way off, the stall', () => {
         expect(camp.keepOut).toHaveLength(camp.ground.exits.length + 1 + (camp.ground.wares ? 1 : 0));
         camp.at('ultra');
-        const m = new THREE.Matrix4();
-        const at = new THREE.Vector3();
-        let checked = 0;
-        for (const mesh of [...camp.grass.meshes, ...camp.shrubs]) {
-            for (let i = 0; i < mesh.count; i++) {
-                mesh.getMatrixAt(i, m);
-                at.setFromMatrixPosition(m);
-                expect(clearOfKeepOut(camp.keepOut, at.x, at.z), `${mesh.name} ${at.x},${at.z}`).toBe(true);
-                checked++;
-            }
+        const points = camp.points();
+        for (const { name, x, z } of points) {
+            // `expect` a point only when it fails: a quarter of a million blades are too many to assert one by one.
+            if (!clearOfKeepOut(camp.keepOut, x, z)) expect.fail(`${name} at ${x},${z} stands in a keep-out`);
         }
-        expect(checked).toBe(camp.grass.count + camp.foliage.counts().shrubs);
+        expect(points.length).toBe(camp.grass.count + camp.foliage.counts().shrubs);
     });
 
     it('grows the same cover from the same camp, every build', () => {
@@ -210,6 +234,14 @@ describe('the Forest camp, full size', () => {
         const k = camp.field.worldPerPx;
         const stall = camp.ground.wares!;
         expect(clearOfKeepOut(camp.keepOut, stall.x * k, (stall.y - WARES_STALL_MODEL_DY + WARES_STALL_BOX.dy + 1) * k)).toBe(false);
+    });
+
+    it('grows every blade on grass ground: the grid\'s open cells hold no path, pond or bank on the real map', () => {
+        camp.at('ultra');
+        expect(camp.grass).toBeInstanceOf(CampBladeGrass);
+        let off = 0;
+        for (const { x, z } of camp.points().filter(p => p.name === 'blade')) if (!grassGround(camp.world, x, z)) off++;
+        expect(off).toBe(0);
     });
 
     it('grows a denser lawn than the old one at every preset that draws grass', () => {
