@@ -18,11 +18,11 @@ import { friendPlotSigns } from '../../config/friend-plots';
 import { yardOrigin } from '../../scenes/base-ground';
 import { campGround, campPlotFacts } from '../../scenes/yard-camp-view';
 import { BLADE_MAX_HEIGHT, CampBladeGrass } from './camp-3d-blade-grass';
-import { clearOfKeepOut } from './camp-3d-foliage';
+import { clearOfKeepOut, hedgeBushes } from './camp-3d-foliage';
 import { campCoverKeepOut, grassGround } from './camp-3d-grass';
 import { lawnNoiseAt, lawnPatch, lawnTopAt } from './camp-3d-lawn-height';
 import { foliageUniforms } from './camp-3d-materials';
-import { campFlowerKeepOut, CampLazyWildFlowers, campWildFlowersShown, type CampWildFlowerDraws } from './camp-3d-wild-flower-host';
+import { campFlowerKeepOut, CampLazyWildFlowers, campWildFlowersShown, HEDGE_BUSH_REACH, type CampWildFlowerDraws } from './camp-3d-wild-flower-host';
 import { CampWildFlowers, scatterWildFlowers, wildFlowerParts, type WildFlowerPlant } from './camp-3d-wild-flowers';
 import { decodeCampHeightfield } from './camp-heightfield';
 import { campWorld } from './camp-world';
@@ -118,7 +118,7 @@ function buildCamp(id: TerrainId) {
     const biome = campBiome(id);
     const world = campWorld(field, facts, biome.world);
     const keepOut = campCoverKeepOut(facts, world);
-    const clear = campFlowerKeepOut(facts, field.worldPerPx);
+    const clear = campFlowerKeepOut(facts, field.worldPerPx, biome.cover.hedges);
     const plants = biome.cover.wildFlowers
         ? scatterWildFlowers(world, biome.cover.wildFlowers, { seed: id, keepOut, clear, lawn: biome.grass.blades })
         : [];
@@ -135,8 +135,9 @@ describe('the camps\' wild flower rows', () => {
             const wild = campBiome(id).cover.wildFlowers;
             if (!wild) continue;
             camps++;
-            const kinds = [...wild.meadow, ...wild.water];
-            expect(kinds.length, id).toBeGreaterThanOrEqual(3);
+            const kinds = [...wild.meadow, ...wild.water, ...(wild.shore ?? [])];
+            // The Cave Stop's shade grows two (owner 2026-11-23); every other camp three to five.
+            expect(kinds.length, id).toBeGreaterThanOrEqual(2);
             expect(kinds.length, id).toBeLessThanOrEqual(CAMP_3D.wildFlowers.maxKinds);
             expect(new Set(kinds.map(kind => kind.species)).size, id).toBe(kinds.length);
             for (const kind of kinds) {
@@ -149,11 +150,14 @@ describe('the camps\' wild flower rows', () => {
                 expect(PHONE_TRIANGLES[kind.species], `${kind.species}: its phone tier measured`).toBeGreaterThan(0);
             }
             // The lotus floats, and only it.
-            expect(wild.meadow.map(kind => kind.species), id).not.toContain('lotus');
+            expect([...wild.meadow, ...(wild.shore ?? [])].map(kind => kind.species), id).not.toContain('lotus');
             for (const kind of wild.water) expect(kind.species, id).toBe('lotus');
+            // A camp lists water kinds only where it has water to float them on.
+            if (wild.water.length || wild.shore?.length) expect(campBiome(id).world.hasPond || campBiome(id).world.pools.length > 0, id).toBe(true);
         }
-        expect(camps).toBeGreaterThan(0);
-        expect(campBiome('forest').cover.wildFlowers).toBeDefined();
+        // Every pilot camp grows them but the Snow, which stays bare.
+        expect(CAMP_3D_TERRAINS.filter(id => !campBiome(id).cover.wildFlowers)).toEqual(['snow']);
+        expect(camps).toBe(CAMP_3D_TERRAINS.length - 1);
     });
 
     it('shows from the lawn\'s own density', () => {
@@ -389,6 +393,173 @@ describe('the Forest\'s wild flowers, full size', () => {
         expect(flowers.count).toBe(FOREST.ultra.plants - plants.filter(plant => plant.species === 'poppy').length);
         expect(flowers.modelObjects()).toHaveLength(4);
         flowers.dispose();
+    });
+});
+
+/**
+ * Every camp's wild flowers per preset, at the phone tiers' counts. Before
+ * (2026-11-23, the procedural heads of 28 triangles, two draws at every
+ * preset), heads per preset software / low / medium / high / ultra: Garden
+ * 170 / 681 / 1,022 / 1,448 / 1,704 (4,760 / 19,068 / 28,616 / 40,544 /
+ * 47,712 triangles); Spring 29 / 116 / 174 / 246 / 290 (812 / 3,248 /
+ * 4,872 / 6,888 / 8,120); Cliff 52 / 210 / 315 / 446 / 525 (1,456 /
+ * 5,880 / 8,820 / 12,488 / 14,700); Cave Stop 13 / 54 / 82 / 116 / 137
+ * (364 / 1,512 / 2,296 / 3,248 / 3,836); Canyon 51 / 205 / 308 / 436 / 514
+ * (1,428 / 5,740 / 8,624 / 12,208 / 14,392). The Snow grew none and grows
+ * none.
+ */
+const CAMPS: Readonly<Partial<Record<TerrainId, Readonly<Record<(typeof PRESETS)[number], { readonly plants: number; readonly triangles: number }>>>>> = {
+    forest: FOREST,
+    garden: {
+        software: { plants: 0, triangles: 0 },
+        low: { plants: 0, triangles: 0 },
+        medium: { plants: 130, triangles: 178_074 },
+        high: { plants: 180, triangles: 244_678 },
+        ultra: { plants: 214, triangles: 292_256 },
+    },
+    spring: {
+        software: { plants: 0, triangles: 0 },
+        low: { plants: 0, triangles: 0 },
+        medium: { plants: 104, triangles: 127_426 },
+        high: { plants: 145, triangles: 178_151 },
+        ultra: { plants: 172, triangles: 211_588 },
+    },
+    cliff: {
+        software: { plants: 0, triangles: 0 },
+        low: { plants: 0, triangles: 0 },
+        medium: { plants: 60, triangles: 126_605 },
+        high: { plants: 84, triangles: 175_592 },
+        ultra: { plants: 98, triangles: 209_996 },
+    },
+    cavestop: {
+        software: { plants: 0, triangles: 0 },
+        low: { plants: 0, triangles: 0 },
+        medium: { plants: 17, triangles: 20_349 },
+        high: { plants: 25, triangles: 29_925 },
+        ultra: { plants: 29, triangles: 34_713 },
+    },
+    canyon: {
+        software: { plants: 0, triangles: 0 },
+        low: { plants: 0, triangles: 0 },
+        medium: { plants: 28, triangles: 40_088 },
+        high: { plants: 41, triangles: 60_327 },
+        ultra: { plants: 45, triangles: 65_120 },
+    },
+};
+
+describe.each(CAMP_3D_TERRAINS.filter(id => campBiome(id).cover.wildFlowers))('the %s camp\'s wild flowers, full size', id => {
+    const camp = buildCamp(id);
+    const { plants, world, keepOut } = camp;
+    const wild = camp.biome.cover.wildFlowers!;
+    const kinds = [...wild.meadow, ...wild.water, ...(wild.shore ?? [])];
+
+    it('grows every kind of its row, a drift one species and one colour, each on the lawn off every keep-out, sign and hedge', () => {
+        expect(new Set(plants.map(plant => plant.species))).toEqual(new Set(kinds.map(kind => kind.species)));
+        const drifts = new Map<number, WildFlowerPlant[]>();
+        for (const plant of plants) drifts.set(plant.drift, [...(drifts.get(plant.drift) ?? []), plant]);
+        for (const [drift, mine] of drifts) {
+            expect(new Set(mine.map(plant => plant.species)).size, `drift ${drift}`).toBe(1);
+            expect(new Set(mine.map(plant => plant.colour)).size, `drift ${drift}`).toBe(1);
+        }
+        const k = camp.field.worldPerPx;
+        const points = [...camp.facts.stations!, camp.facts.sign!, camp.facts.wares!];
+        for (const plant of plants) {
+            const at = `${plant.species} at ${plant.x.toFixed(2)},${plant.z.toFixed(2)}`;
+            expect(clearOfKeepOut(keepOut, plant.x, plant.z), at).toBe(true);
+            for (const circle of camp.clear) expect(Math.hypot(plant.x - circle.x, plant.z - circle.z), at).toBeGreaterThanOrEqual(circle.r);
+            for (const point of points) expect(Math.hypot(plant.x - point.x * k, plant.z - point.y * k), at).toBeGreaterThanOrEqual(CAMP_3D.wildFlowers.stationClear);
+            if (plant.floating) continue;
+            expect(grassGround(world, plant.x, plant.z), at).toBe(true);
+            expect(world.riverCutAt(plant.x, plant.z), at).toBe(0);
+            expect(plant.size, at).toBeGreaterThanOrEqual(lawnTopAt(world.centre, plant.x, plant.z, camp.biome.grass.blades) + CAMP_3D.wildFlowers.clearance - 1e-9);
+        }
+        // No bloom in a hedge row's bush: past its reach and a margin.
+        for (const [x, z, scale] of hedgeBushes(camp.biome.cover.hedges ?? [], k)) {
+            for (const plant of plants) expect(Math.hypot(plant.x - x, plant.z - z)).toBeGreaterThan(HEDGE_BUSH_REACH * scale);
+        }
+    });
+
+    it('stands no bloom in the water but the floating kinds, and those only in the shallows', () => {
+        const waterKinds = new Set(wild.water.map(kind => kind.species));
+        for (const plant of plants) {
+            const body = world.waters.find(water => plant.x >= water.rect.x && plant.x <= water.rect.x + water.rect.w
+                && plant.z >= water.rect.z && plant.z <= water.rect.z + water.rect.h);
+            const under = body ? body.waterY - world.heightAt(plant.x, plant.z) : -Infinity;
+            expect(plant.floating, plant.species).toBe(waterKinds.has(plant.species));
+            if (plant.floating) {
+                expect(under).toBeGreaterThanOrEqual(CAMP_3D.wildFlowers.depth.min);
+                expect(under).toBeLessThanOrEqual(CAMP_3D.wildFlowers.depth.max);
+            } else {
+                expect(under, `${plant.species} at ${plant.x.toFixed(2)},${plant.z.toFixed(2)}`).toBeLessThan(0);
+            }
+        }
+    });
+
+    it('stands its shore kinds on the dry lawn at the water\'s edge, where it has them', () => {
+        const shore = new Set((wild.shore ?? []).map(kind => kind.species));
+        const mine = plants.filter(plant => shore.has(plant.species));
+        expect(mine.length > 0, id).toBe(shore.size > 0);
+        const wet = (x: number, z: number) => world.waters.some(body => x >= body.rect.x && x <= body.rect.x + body.rect.w
+            && z >= body.rect.z && z <= body.rect.z + body.rect.h && world.heightAt(x, z) < body.waterY);
+        const { shoreWithin } = CAMP_3D.wildFlowers;
+        for (const plant of mine) {
+            expect(wet(plant.x, plant.z)).toBe(false);
+            const near = Array.from({ length: 32 * 4 }, (_, i) => [((i % 32) / 32) * Math.PI * 2, (shoreWithin * (1 + Math.floor(i / 32))) / 4])
+                .some(([a, d]) => wet(plant.x + Math.cos(a) * d, plant.z + Math.sin(a) * d));
+            expect(near, `${plant.species} at ${plant.x.toFixed(2)},${plant.z.toFixed(2)}`).toBe(true);
+        }
+    });
+
+    it('keeps its meadow to its painted beds, where it has them', () => {
+        if (!wild.areas) return;
+        const k = camp.field.worldPerPx;
+        for (const plant of plants.filter(p => !p.floating && !wild.shore?.some(kind => kind.species === p.species))) {
+            const [x, y] = [plant.x / k, plant.z / k];
+            expect(wild.areas.some(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h), `(${x.toFixed(0)},${y.toFixed(0)})`).toBe(true);
+        }
+    });
+
+    it('draws its table\'s plants and triangles at every preset, two draws a kind, none at Low or on the software row, never past the cap', async () => {
+        const table = CAMPS[id];
+        expect(table, `${id}: a row in CAMPS`).toBeDefined();
+        const flowers = new CampWildFlowers(plants, foliageUniforms(), phoneModels());
+        await flowers.ready;
+        for (const preset of PRESETS) {
+            const settings = graphicsPreset(preset);
+            flowers.applyGraphics(settings);
+            expect({ plants: flowers.count, triangles: flowers.triangles }, preset).toEqual(table![preset]);
+            expect(flowers.triangles, preset).toBeLessThanOrEqual(CAMP_3D.wildFlowers.triangleBudget * settings.foliageDensity);
+            expect(flowers.meshes.filter(mesh => mesh.visible).length, preset).toBe(flowers.count > 0 ? 2 * kinds.length : 0);
+        }
+        flowers.dispose();
+    });
+});
+
+describe('the Garden, the most flowered camp', () => {
+    it('stands more blooms in its camp than any other camp, at every preset that draws them', async () => {
+        const inCamp = async (id: TerrainId, preset: GraphicsPreset): Promise<number> => {
+            const { plants, world } = buildCamp(id);
+            const flowers = new CampWildFlowers(plants, foliageUniforms(), phoneModels());
+            await flowers.ready;
+            flowers.applyGraphics(graphicsPreset(preset));
+            const m = new THREE.Matrix4();
+            const at = new THREE.Vector3();
+            let n = 0;
+            for (const mesh of flowers.meshes.filter(mesh => mesh.name.endsWith(':petals')) as THREE.InstancedMesh[]) {
+                for (let i = 0; i < mesh.count; i++) {
+                    mesh.getMatrixAt(i, m);
+                    at.setFromMatrixPosition(m);
+                    if (world.campDistance(at.x, at.z) === 0) n++;
+                }
+            }
+            flowers.dispose();
+            return n;
+        };
+        const others = CAMP_3D_TERRAINS.filter(id => id !== 'garden' && campBiome(id).cover.wildFlowers);
+        for (const preset of ['medium', 'high', 'ultra'] as const) {
+            const garden = await inCamp('garden', preset);
+            for (const id of others) expect(garden, `${preset}: garden over ${id}`).toBeGreaterThan(await inCamp(id, preset));
+        }
     });
 });
 

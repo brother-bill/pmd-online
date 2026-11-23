@@ -21,10 +21,9 @@ import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
  *   fuller cores, fewer leaf cards hugging them, cut out of the ROUND leaf
  *   texture, normals bent out from the canopy's heart, dark inside to light
  *   outside, darkest at the foot. **Grass** 12-blade tufts with up normals
- *   (they light like the ground); **flowers** a 6-petal head on a stem (the
- *   camps that grow no flower models); **ferns** arching fronds of rounded
+ *   (they light like the ground); **ferns** arching fronds of rounded
  *   leaflets; **rocks** noise-bumped icospheres with a moss cap and dark
- *   undersides.
+ *   undersides. The flowers are the bloom models (`camp-3d-wild-flowers.ts`).
  *
  * Deterministic: each builder takes a seed and draws from its own
  * `mulberry32` stream, so a camp grows the same forest every visit.
@@ -489,45 +488,6 @@ export function grassTuft(seed: number, shape: GrassTuftShape = SLICE_TUFT): THR
         }
     }
     return soup.geometry();
-}
-
-/** A 6-petal head: white petals (the instance colour tints them) round a yellow eye. */
-export function flowerHead(): THREE.BufferGeometry {
-    const soup = new Soup();
-    const petals = 6;
-    const y = 0.24;
-    const up = { x: 0, y: 1, z: 0 };
-    const eye = new THREE.Color().setRGB(1, 0.85, 0.2);
-    const white = new THREE.Color(1, 1, 1);
-    for (let i = 0; i < petals; i++) {
-        const a = (i / petals) * Math.PI * 2;
-        const b = ((i + 0.5) / petals) * Math.PI * 2;
-        const c2 = ((i + 1) / petals) * Math.PI * 2;
-        const pts = [
-            { x: 0, y: y + 0.01, z: 0 },
-            { x: Math.cos(a) * 0.05, y: y + 0.005, z: Math.sin(a) * 0.05 },
-            { x: Math.cos(b) * 0.085, y: y - 0.01, z: Math.sin(b) * 0.085 },
-            { x: Math.cos(c2) * 0.05, y: y + 0.005, z: Math.sin(c2) * 0.05 },
-        ];
-        for (const q of [0, 1, 2, 0, 2, 3]) soup.vertex(pts[q], up, q === 0 ? eye : white, 0.5, 0.5, 0.12);
-    }
-    return soup.geometry();
-}
-
-export function flowerStem(): THREE.BufferGeometry {
-    const geometry = new THREE.CylinderGeometry(0.008, 0.012, 0.25, 4, 2, true);
-    geometry.translate(0, 0.125, 0);
-    const position = geometry.getAttribute('position');
-    const colour = new Float32Array(position.count * 3);
-    const sway = new Float32Array(position.count);
-    const green = new THREE.Color().setRGB(0.25, 0.5, 0.18);
-    for (let i = 0; i < position.count; i++) {
-        colour.set([green.r, green.g, green.b], i * 3);
-        sway[i] = (position.getY(i) / 0.25) * 0.12;
-    }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
-    geometry.setAttribute('sway', new THREE.BufferAttribute(sway, 1));
-    return geometry;
 }
 
 /**

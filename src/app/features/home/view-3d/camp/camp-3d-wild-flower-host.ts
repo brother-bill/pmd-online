@@ -3,7 +3,11 @@ import * as THREE from 'three';
 import type { PlotFacts } from '../../services/plot-scene-source';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
-import type { FoliageKeepOut } from './camp-3d-foliage';
+import type { CampBiomeHedge } from '../../config/camp-biome.config';
+import { hedgeBushes, type FoliageKeepOut } from './camp-3d-foliage';
+
+/** A palette bush's reach at scale 1 (`bush()`'s widest leaf card off its axis; the spec measures it). */
+export const HEDGE_BUSH_REACH = 0.61;
 
 /**
  * The camp's wild flowers as the scene holds them (`CAMP_3D.wildFlowers`):
@@ -24,15 +28,25 @@ export function campWildFlowersShown(settings: Pick<GraphicsSettings, 'foliageDe
  * arrival): a circle of `CAMP_3D.wildFlowers.stationClear` round every walk-up
  * and arrival point of the map (`PlotFacts.stations`), the road sign, each
  * friend-plot slot's sign and Sudowoodo's stand, and round each way off's
- * trigger that far past its corners. World units; `worldPerPx` the field's.
+ * trigger that far past its corners; and `hedgeClear` past the reach of
+ * each bush of the biome's hedge rows (`cover.hedges`, the Garden's), so a
+ * bed's drifts run along a hedge, never into it. World units; `worldPerPx`
+ * the field's.
  */
-export function campFlowerKeepOut(facts: Pick<PlotFacts, 'stations' | 'sign' | 'lotSigns' | 'wares' | 'exits'>, worldPerPx: number): FoliageKeepOut[] {
+export function campFlowerKeepOut(
+    facts: Pick<PlotFacts, 'stations' | 'sign' | 'lotSigns' | 'wares' | 'exits'>,
+    worldPerPx: number,
+    hedges: readonly CampBiomeHedge[] = [],
+): FoliageKeepOut[] {
     const r = CAMP_3D.wildFlowers.stationClear;
     const points = [...(facts.stations ?? []), ...(facts.sign ? [facts.sign] : []), ...(facts.lotSigns ?? []), ...(facts.wares ? [facts.wares] : [])];
     const out: FoliageKeepOut[] = points.map(point => ({ x: point.x * worldPerPx, z: point.y * worldPerPx, r }));
     for (const { trigger } of facts.exits ?? []) {
         const half = Math.hypot(trigger.w, trigger.h) / 2;
         out.push({ x: (trigger.x + trigger.w / 2) * worldPerPx, z: (trigger.y + trigger.h / 2) * worldPerPx, r: half * worldPerPx + r });
+    }
+    for (const [x, z, scale] of hedgeBushes(hedges, worldPerPx)) {
+        out.push({ x, z, r: HEDGE_BUSH_REACH * scale + CAMP_3D.wildFlowers.hedgeClear });
     }
     return out;
 }
