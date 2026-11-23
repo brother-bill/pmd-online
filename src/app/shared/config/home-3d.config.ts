@@ -401,7 +401,10 @@ export const HOME_3D = {
      * (owner playtest 2026-11-21, `Home3dGhostModel`): 167,925 B before,
      * 11 B under 164, and 168,656 B after. 166 KB since the back room's
      * door in the main room's back wall (owner playtest 2026-11-21,
-     * `addBackDoor`): 169,047 B after, 87 B over 165.
+     * `addBackDoor`): 169,047 B after, 87 B over 165. 168 KB since the
+     * room's faces are woven from the tileset's varied frames (#4727, the
+     * weave, its loader and `PmdAssetTextures.atlasTiles`): 169,481 B
+     * before, 171,053 B after, 1,069 B over 166.
      */
-    maxGzipBytes: 166 * 1024,
+    maxGzipBytes: 168 * 1024,
 } as const;
