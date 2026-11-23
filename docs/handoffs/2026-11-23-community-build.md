@@ -95,3 +95,22 @@ Epic 74 preparation. Nothing was made public and no repository setting changed.
     served the index (200) and refused a POST (405).
 - The spec itself was still not run here. This runner refuses Playwright
   test runs; the operator runs it after the push.
+
+## Follow-up: asset fetches in Node (PR 1786, second review)
+
+- Under `PMD_E2E_ASSETS=live` the spec failed 3 runs of 3 on
+  `route.fetch: read ECONNRESET`. `route.fetch` goes out through the browser
+  context, and that browser resolves nothing but localhost.
+- Every `/assets-local` file is now fetched by the test process with Node's
+  own `fetch` (`e2e/helpers/node-asset-fetch.ts`), then answered with
+  `route.fulfill` (status, headers, body). This covers both the live
+  branch and the mirror's CDN fetch.
+- A file it cannot get is recorded, and the test fails with a message
+  naming the files and the step. Closing an already-closed context is no
+  longer an error.
+- `src/testing/node-asset-fetch.spec.ts` (8 tests) drives the helper
+  against a real HTTP server on 127.0.0.1.
+- Verified here:
+  - typecheck, lint and the full unit suite (1636 files, 29126 tests) pass;
+  - the spec lists under `--list`.
+- The spec itself was still not run (this runner refuses Playwright runs).
