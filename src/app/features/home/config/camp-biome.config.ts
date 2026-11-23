@@ -924,8 +924,19 @@ const CANYON: CampBiome = {
         bankFootprint: 1.2,
         viewClear: 6,
     },
-    // Sparse dry bunchgrass: fewer tufts, few of them lawn, leaning to straw.
-    grass: { share: 0.3, mix: [0.2, 0.45, 0.35], height: 0.95, tint: { colour: 0xd8c27a, amount: 0.35 } },
+    // Dry bunchgrass, in blades (2026-11-23): clumped (a low floor), leaning to straw and olive, many dry tips and seed heads, a thin under-layer.
+    grass: {
+        share: 0.4, mix: [0.2, 0.45, 0.35], height: 0.95, tint: { colour: 0xd8c27a, amount: 0.35 },
+        blades: {
+            height: 0.95,
+            // Its floor is light: both ends darker than it, straw in the sun and olive in the deep.
+            tone: { sunlit: [1.04, 0.9, 0.6], deep: [0.68, 0.74, 0.62] },
+            dry: { share: 0.06, patch: 0.2, colour: 0xd8c27a },
+            kinds: { seed: 0.05, broad: 0.01 },
+            floor: 0.15,
+            under: 0.6,
+        },
+    },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
