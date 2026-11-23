@@ -145,6 +145,17 @@ class Crowd {
         Object.assign(this.fx.style, { position: 'absolute', left: '0', top: '0' });
         root.insertBefore(this.fx, town.rim);
         this.fctx = this.fx.getContext('2d');
+        // An apparition's particles (Mew's sparkles, Darkrai's mist) get a
+        // canvas of their own: they belong to someone who stands IN the town,
+        // so whatever stands in front of that someone (a house Mew drifts
+        // behind) is cut out of them too (owner 2026-11-23). Fliers' trails
+        // stay on `fx`: they are in the air, over every roof.
+        this.afx = document.createElement('canvas');
+        this.afx.width = W;
+        this.afx.height = H;
+        Object.assign(this.afx.style, { position: 'absolute', left: '0', top: '0' });
+        root.insertBefore(this.afx, this.fx);
+        this.actx = this.afx.getContext('2d');
         /**
          * Sheet url → its decoded image, for `cutOut`. Asked for here, at
          * build, and `build` waits for them (`sheetsReady`): a still is one
@@ -249,7 +260,7 @@ class Crowd {
      * original ×`sprite.k`). The sheet's image is the engine's cached one,
      * asked for at build (`sheets`).
      */
-    cutOut(anim, name) {
+    cutOut(anim, name, fx = this.fctx) {
         const sprite = this.town.actors[name]?.sprite;
         const opacity = Number(sprite?.box.style.opacity || 1);
         const url = sprite?.anim(anim)?.url;
@@ -265,12 +276,35 @@ class Crowd {
         const canvas = this.fx.getBoundingClientRect();
         if (!(canvas.width > 0 && at.width > 0)) return;
         const scale = W / canvas.width;
-        const fx = this.fctx;
         fx.save();
         fx.globalCompositeOperation = 'destination-out';
         fx.globalAlpha = Math.min(1, opacity);
         fx.imageSmoothingEnabled = false;
         fx.drawImage(img, bx, by, sw, sh, (at.left - canvas.left) * scale, (at.top - canvas.top) * scale, at.width * scale, at.height * scale);
+        fx.restore();
+    }
+
+    /**
+     * Erase from `fx` every town object drawn in front of actor `name` (a
+     * higher z-index among the town's y-sorted objects), so particles that
+     * belong to the actor pass behind a house the actor passes behind.
+     */
+    cutOutInFront(name, fx) {
+        const sprite = this.town.actors[name]?.sprite;
+        if (!sprite || !(Number(sprite.box.style.opacity || 1) > 0)) return;
+        const z = Number(sprite.box.style.zIndex);
+        const canvas = this.afx.getBoundingClientRect();
+        if (!(canvas.width > 0) || Number.isNaN(z)) return;
+        const scale = W / canvas.width;
+        fx.save();
+        fx.globalCompositeOperation = 'destination-out';
+        fx.imageSmoothingEnabled = false;
+        for (const node of this.town.sprites.children) {
+            if (node.dataset?.order == null || !(Number(node.style.zIndex) > z)) continue;
+            const at = node.getBoundingClientRect();
+            if (!(at.width > 0) || at.right < canvas.left || at.left > canvas.right || at.bottom < canvas.top || at.top > canvas.bottom) continue;
+            fx.drawImage(node, (at.left - canvas.left) * scale, (at.top - canvas.top) * scale, at.width * scale, at.height * scale);
+        }
         fx.restore();
     }
 
@@ -313,6 +347,9 @@ class Crowd {
         const fx = this.fctx;
         fx.setTransform(1, 0, 0, 1, 0, 0);
         fx.clearRect(0, 0, W, H);
+        const afx = this.actx;
+        afx.setTransform(1, 0, 0, 1, 0, 0);
+        afx.clearRect(0, 0, W, H);
 
         for (const [name, x, y] of KEEPERS_EXTRA) {
             A[name].draw('Idle', DIR.S, 16.5 + t + 0.9, x, y);
@@ -400,18 +437,18 @@ class Crowd {
                     const [sx, sy] = this.scr(x + Math.cos(s.a) * rr, y - 14 - lift + Math.sin(s.a) * rr * 0.6 - k * 10);
                     const alpha = strength * Math.sin(k * Math.PI);
                     if (ap.kind === 'mist') {
-                        const g = fx.createRadialGradient(sx, sy, 0, sx, sy, 22 * s.s * (1 + k));
+                        const g = afx.createRadialGradient(sx, sy, 0, sx, sy, 22 * s.s * (1 + k));
                         g.addColorStop(0, `rgba(36,20,58,${(0.75 * alpha).toFixed(3)})`);
                         g.addColorStop(1, 'rgba(36,20,58,0)');
-                        fx.fillStyle = g;
-                        fx.fillRect(sx - 60, sy - 60, 120, 120);
+                        afx.fillStyle = g;
+                        afx.fillRect(sx - 60, sy - 60, 120, 120);
                     } else {
-                        fx.globalAlpha = alpha;
-                        fx.fillStyle = '#FFC3E6';
+                        afx.globalAlpha = alpha;
+                        afx.fillStyle = '#FFC3E6';
                         const z = Math.round(6 * s.s);
-                        fx.fillRect(Math.round(sx - z / 2), Math.round(sy - 1), z, 3);
-                        fx.fillRect(Math.round(sx - 1), Math.round(sy - z / 2), 3, z);
-                        fx.globalAlpha = 1;
+                        afx.fillRect(Math.round(sx - z / 2), Math.round(sy - 1), z, 3);
+                        afx.fillRect(Math.round(sx - 1), Math.round(sy - z / 2), 3, z);
+                        afx.globalAlpha = 1;
                     }
                 }
             };
@@ -426,7 +463,10 @@ class Crowd {
         // or sparkle is still unlit and passes over roofs; each owner's own
         // frame is cut out of it instead, at the sprite's opacity.
         for (const f of FLYERS) if (f.trail) this.cutOut('Walk', f.name);
-        for (const ap of APPARITIONS) this.cutOut('Idle', ap.name);
+        for (const ap of APPARITIONS) {
+            this.cutOut('Idle', ap.name, afx);
+            this.cutOutInFront(ap.name, afx);
+        }
 
         // bubbles: pop in, hold, fade
         for (const b of this.bubbles) {
