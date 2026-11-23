@@ -153,14 +153,15 @@ indices animate in any variant. The per-variant lists are in [`survey.json`](sur
 
 ## Totals
 
-- **wall**: solid-middle variants 1 with 1, 3 with 2, 100 with 3; the south edge in 104 of 104,
+- **wall**: solid-middle variants: 100 tilesets have 3, 3 tilesets have 2, 1 tileset has 1. The south edge in 104 of 104,
   the north edge in 104 of 104; animated at one of the three indices in 11 (MtBlaze, DeepDarkCrater, SurroundedSea, StormySea1, MagmaCavern2, MagmaCavern3, MiracleSea, DarkCrater, WaterMaze, PoisonMaze, HowlingForest2).
-- **floor**: solid-middle variants 3 with 1, 18 with 2, 83 with 3; the south edge in 104 of 104,
+- **floor**: solid-middle variants: 83 tilesets have 3, 18 tilesets have 2, 3 tilesets have 1. The south edge in 104 of 104,
   the north edge in 104 of 104; animated at one of the three indices in 9 (DeepDarkCrater, SurroundedSea, StormySea1, MagmaCavern3, MiracleSea, DarkCrater, WaterMaze, PoisonMaze, HowlingForest2).
 
 ## Before captures
 
 [`before/`](before/) holds the 3D room as it drew each swatch on the day of this survey
-(`scripts/capture-home-3d-surfaces.cjs`, contact sheets `wall-NN.jpg` and `floor-NN.jpg`,
-and `capture.json` with what each apply returned). They are the "before" the later tickets
+(`scripts/capture-home-3d-surfaces.cjs`): contact sheets `sheet-both-NN.jpg`, each room
+wearing one tileset's wall AND floor swatch, so every wall and floor swatch is on a sheet;
+and `capture.json` with what each apply returned. They are the "before" the later tickets
 compare against.

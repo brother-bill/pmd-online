@@ -82,6 +82,9 @@ const PER_SHEET = 24;
 const SHEET_COLUMNS = 4;
 const THUMB_W = 440;
 const VIEWPORT = { width: 1280, height: 720 };
+/** Rooms per page before it is replaced, and how long one room may take. */
+const RECYCLE_AFTER = 25;
+const ROOM_TIMEOUT_MS = 90000;
 
 const ALL = SURVEY.tilesets.map(t => t.tileset);
 const swatchId = (section, tileset) => `swatch_${section}_${tileset.toLowerCase()}`;
@@ -132,7 +135,9 @@ async function roomClip(page) {
     };
 
     const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-    if (todo.length > 0) {
+
+    /** A fresh page standing in the empty tier-2 room, 3D editor open, with these tilesets' swatches in the Bag. */
+    async function openRoom(tilesets) {
         const page = await browser.newPage({ baseURL: ARGS.base, viewport: VIEWPORT, deviceScaleFactor: 1 });
         // Reduced motion snaps the camera to its framing (doc 56 §4).
         await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -143,7 +148,7 @@ async function roomClip(page) {
                 await window.__pmdTestApi.setHomeTier(2);
                 for (const id of ids) await window.__pmdTestApi.addToBag(id, 1);
             },
-            todo.flatMap(t => SECTIONS.map(s => swatchId(s, t))),
+            tilesets.flatMap(t => SECTIONS.map(s => swatchId(s, t))),
         );
         await auto.enterPlot(page);
         for (let i = 0; i < 60; i++) {
@@ -171,42 +176,74 @@ async function roomClip(page) {
             e.cursor(0, size ? size.h - 1 : 7);
         });
         await settle(page, 1500);
-
-        for (const tileset of todo) {
-            // Both halves of the atlas, read to the end: the texture is cut from the PNG once
-            // the JSON names the frame. A cached file asks for nothing, hence the timeout.
-            const arrived = file =>
-                page
-                    .waitForResponse(r => r.url().includes(`/tilesets/${tileset}/${file}`), { timeout: 20000 })
-                    .then(r => r.finished())
-                    .then(() => true, () => false);
-            const atlas = Promise.all([arrived('dungeon-atlas.json'), arrived('dungeon-atlas.png')]).then(both => both.every(Boolean));
-            const applied = {};
-            for (const section of SECTIONS) {
-                const id = swatchId(section, tileset);
-                applied[section] = await page.evaluate(async id => {
-                    const e = window.__pmdTestApi.homeEditor;
-                    const ok = await e.swatch(id);
-                    return ok ? 'applied' : `refused: ${e.state().announcement}`;
-                }, id);
-            }
-            const fetched = await atlas;
-            await settle(page, ARGS.hold);
-            const result = { tileset, section: ARGS.section, ...applied, atlasFetched: fetched, shot: null };
-            const clip = await roomClip(page);
-            await page.screenshot({ path: path.join(ARGS.shots, shotFile(tileset)), ...(clip ? { clip } : {}) });
-            result.shot = shotFile(tileset);
-            result.state = await page.evaluate(() => {
-                const s = window.__pmdTestApi.home3d.state();
-                const e = window.__pmdTestApi.homeEditor.state();
-                return { quality: s.quality, wallpaper: e.wallpaper, floor: e.floor };
-            });
-            console.log(tileset, JSON.stringify(applied), fetched ? '' : '(atlas not fetched: cached or never asked for)');
-            results.push(result);
-            writeLedger();
-        }
-        await page.close();
+        return page;
     }
+
+    async function shootRoom(page, tileset) {
+        // Both halves of the atlas, read to the end: the texture is cut from the PNG once
+        // the JSON names the frame. A cached file asks for nothing, hence the timeout.
+        const arrived = file =>
+            page
+                .waitForResponse(r => r.url().includes(`/tilesets/${tileset}/${file}`), { timeout: 20000 })
+                .then(r => r.finished())
+                .then(() => true, () => false);
+        const atlas = Promise.all([arrived('dungeon-atlas.json'), arrived('dungeon-atlas.png')]).then(both => both.every(Boolean));
+        const applied = {};
+        for (const section of SECTIONS) {
+            const id = swatchId(section, tileset);
+            applied[section] = await page.evaluate(async id => {
+                const e = window.__pmdTestApi.homeEditor;
+                const ok = await e.swatch(id);
+                return ok ? 'applied' : `refused: ${e.state().announcement}`;
+            }, id);
+        }
+        const fetched = await atlas;
+        await settle(page, ARGS.hold);
+        const result = { tileset, section: ARGS.section, ...applied, atlasFetched: fetched, shot: null };
+        const clip = await roomClip(page);
+        await page.screenshot({ path: path.join(ARGS.shots, shotFile(tileset)), timeout: 30000, ...(clip ? { clip } : {}) });
+        result.shot = shotFile(tileset);
+        result.state = await page.evaluate(() => {
+            const s = window.__pmdTestApi.home3d.state();
+            const e = window.__pmdTestApi.homeEditor.state();
+            return { quality: s.quality, wallpaper: e.wallpaper, floor: e.floor };
+        });
+        console.log(tileset, JSON.stringify(applied), fetched ? '' : '(atlas not fetched: cached or never asked for)');
+        return result;
+    }
+
+    const withTimeout = (promise, ms, what) =>
+        Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${what}: over ${ms} ms`)), ms))]);
+
+    // A software-rendered page has wedged mid-run after ~50 rooms (an evaluate that never
+    // returns), so every room has a watchdog, a wedged page is replaced and the room tried
+    // once more, and the page is replaced every RECYCLE_AFTER rooms anyway.
+    let page = null;
+    let since = 0;
+    const replace = async rest => {
+        if (page) await withTimeout(page.close(), 10000, 'close').catch(() => undefined);
+        page = await withTimeout(openRoom(rest), 180000, 'boot');
+        since = 0;
+    };
+    for (let i = 0; i < todo.length; i++) {
+        const tileset = todo[i];
+        let result = null;
+        for (let attempt = 0; attempt < 2 && !result; attempt++) {
+            try {
+                if (!page || since >= RECYCLE_AFTER) await replace(todo.slice(i));
+                result = await withTimeout(shootRoom(page, tileset), ROOM_TIMEOUT_MS, tileset);
+                since++;
+            } catch (error) {
+                console.log(`${tileset}: ${error.message}; replacing the page`);
+                if (page) await withTimeout(page.close(), 10000, 'close').catch(() => undefined);
+                page = null;
+            }
+        }
+        if (!result) result = { tileset, section: ARGS.section, error: 'timed out twice', shot: null };
+        results.push(result);
+        writeLedger();
+    }
+    if (page) await withTimeout(page.close(), 10000, 'close').catch(() => undefined);
 
     // Contact sheets over every room shot so far, in registry order, so they do not depend on the runs.
     const done = JSON.parse(fs.readFileSync(ledger, 'utf8')).results.filter(r => r.section === ARGS.section);
