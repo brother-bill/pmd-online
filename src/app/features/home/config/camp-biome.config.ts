@@ -805,6 +805,12 @@ const CANYON: CampBiome = {
                 [0x2a641c, 0x4a9028, 0x84c03a],
             ],
             bushes: [[0x4a6a24, 0x6a8a30, 0x98b048], [0x506e28, 0x728e34, 0xa0b44c], [0x466422, 0x66842e, 0x8ea844]],
+            // Dry scrub: a gray-green sage, an olive saltbush, rabbitbrush in yellow flower.
+            shrubs: {
+                upright: [0x4a5440, 0x76846a, 0xb0ba98],
+                spreading: [0x56562e, 0x86823e, 0xbcb05a],
+                flowering: [0x4c5a30, 0x7a8a3c, 0xf0c840],
+            },
         },
     },
     cover: {
@@ -812,6 +818,9 @@ const CANYON: CampBiome = {
         flowerPatches: 18,
         ferns: 10,
         bushes: 60,
+        // Scattered on the floor's wild edges and along the wood, from Medium up.
+        shrubs: 50,
+        shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 70,
         pondRocks: 0,
         flowerColours: [0xf4d64a, 0xf6f2ea, 0xe89a5a],
@@ -821,7 +830,8 @@ const CANYON: CampBiome = {
         bankFootprint: 1.2,
         viewClear: 6,
     },
-    grass: { share: 0.45 },
+    // Sparse dry bunchgrass: fewer tufts, few of them lawn, leaning to straw.
+    grass: { share: 0.3, mix: [0.2, 0.45, 0.35], height: 0.95, tint: { colour: 0xd8c27a, amount: 0.35 } },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
