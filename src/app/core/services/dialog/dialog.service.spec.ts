@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 
 import { DialogService } from './dialog.service';
 
@@ -53,6 +54,29 @@ class FrameCloseDialogComponent {}
     `,
 })
 class CursorListDialogComponent {}
+
+/**
+ * A horizontal toolbar (ngx-ui's roving one: one Tab stop, every other item
+ * `tabindex="-1"`) between a control above and a control below, and a
+ * vertical toolbar, which claims Up/Down and not Left/Right.
+ */
+@Component({
+    standalone: true,
+    imports: [LibRovingToolbarDirective, LibRovingToolbarItemDirective],
+    template: `
+        <button type="button" class="above">above</button>
+        <div libRovingToolbar aria-label="shelf">
+            <button type="button" libRovingToolbarItem class="first">first</button>
+            <button type="button" libRovingToolbarItem class="second">second</button>
+        </div>
+        <button type="button" class="below">below</button>
+        <div role="toolbar" aria-orientation="vertical" aria-label="column">
+            <button type="button" class="column">column</button>
+        </div>
+        <button type="button" class="last">last</button>
+    `,
+})
+class ToolbarDialogComponent {}
 
 /**
  * A listbox that does NOT handle arrows — partner-select-dialog was exactly
@@ -216,6 +240,44 @@ describe('DialogService', () => {
             // A cursor list drives its own window off the cursor; the walk
             // must not move focus out from under it.
             expect(press(row, 'ArrowDown').defaultPrevented).toBe(false);
+        });
+
+        /**
+         * Trade Post, 2026-11-23: Right on the stall's "Your listings" put
+         * focus on the grid below. The walk counts only Tab stops, and the
+         * roving toolbar keeps one, so the toolbar's other items were
+         * unreachable by arrow. A horizontal toolbar owns Left/Right now;
+         * Up/Down are still the walk.
+         */
+        it('leaves Left/Right to a horizontal toolbar, and still walks Up/Down off it', () => {
+            makeElementsVisible();
+            service.open(ToolbarDialogComponent);
+            TestBed.tick();
+            const first = document.querySelector<HTMLElement>('.first')!;
+            const second = document.querySelector<HTMLElement>('.second')!;
+            expect(second.tabIndex).toBe(-1);
+            first.focus();
+            press(first, 'ArrowRight');
+            expect(document.activeElement).toBe(second);
+            press(second, 'ArrowLeft');
+            expect(document.activeElement).toBe(first);
+            // A typed direction is the same key.
+            press(first, 'd');
+            expect(document.activeElement).toBe(second);
+            expect(press(second, 'ArrowDown').defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(document.querySelector('.below'));
+            second.focus();
+            press(second, 'ArrowUp');
+            expect(document.activeElement).toBe(document.querySelector('.above'));
+        });
+
+        it('still walks Left/Right off a vertical toolbar', () => {
+            makeElementsVisible();
+            service.open(ToolbarDialogComponent);
+            const column = document.querySelector<HTMLElement>('.column')!;
+            column.focus();
+            expect(press(column, 'ArrowRight').defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(document.querySelector('.last'));
         });
 
         it('still walks focus inside a plain role="listbox" that owns no arrows', () => {
