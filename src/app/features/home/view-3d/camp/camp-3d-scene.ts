@@ -480,11 +480,12 @@ export class Camp3dScene {
             const grassShare = (options.foliage ?? FULL_FOLIAGE).cover * biome.grass.share;
             const ground = options.ground ?? CAMP_3D.world;
             const mesh = { size: ground.size, coarseStep: ground.coarseStep * this.groundStepScale };
-            // The Forest grows single blades (owner 2026-11-23), their own chunk; every
-            // other camp keeps its tufts until that look is approved.
-            this.grass = biome.grass.blades
+            // A camp whose biome grows single blades (owner 2026-11-23) loads them as
+            // their own chunk, in its own look; a camp without keeps its tufts.
+            const blades = biome.grass.blades;
+            this.grass = blades
                 ? new CampLazyLawn(() => this.loadBladeGrass().then(chunk => new chunk.CampBladeGrass(this.world, this.uniforms, {
-                    seed: this.facts.terrainId, share: grassShare, keepOut, mesh,
+                    seed: this.facts.terrainId, share: grassShare, keepOut, mesh, look: blades,
                 })))
                 : new CampGrass(this.world, this.uniforms, { seed: this.facts.terrainId, share: grassShare, keepOut, look: biome.grass });
             built.push(this.grass);

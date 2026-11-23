@@ -141,6 +141,27 @@ export interface CampBiomeRiver {
 }
 
 /**
+ * A camp's blade lawn (`CampBladeGrass`), each row absent the Forest's
+ * (`CAMP_3D.blades`): `height` multiplies every blade's (at most
+ * `CAMP_3D.blades.maxLook`); `tone` the soft colour patches' factors on
+ * the ground's grass colour (`sunlit`, `deep`: r, g, b, at a patch's heart);
+ * `dry` the share of straw tips, more in a dry patch (`patch`), and their
+ * `colour`; `kinds` the seed heads' and broad leaves' shares; `floor`
+ * the share of the density a thin patch keeps (`meadow.floor`: a
+ * bunchgrass low, a lawn high); `under` the share of the under-layer's
+ * count. None of them costs a triangle but `under`'s, and the camp's
+ * `share` scales both layers.
+ */
+export interface CampBiomeBlades {
+    readonly height?: number;
+    readonly tone?: { readonly sunlit: readonly [number, number, number]; readonly deep: readonly [number, number, number] };
+    readonly dry?: { readonly share: number; readonly patch: number; readonly colour: number };
+    readonly kinds?: { readonly seed: number; readonly broad: number };
+    readonly floor?: number;
+    readonly under?: number;
+}
+
+/**
  * A camp's lawn (`CampGrass`): `share` of `CAMP_3D.grass.tufts`; `mix` the
  * scatter's part of each tuft variant in `CAMP_3D.grass.variants`' order
  * (lawn, clump, tall; the tall wisps grow in patches, up to twice their
@@ -149,12 +170,13 @@ export interface CampBiomeRiver {
  * ground's grass color toward `colour` (sRGB hex) by `amount` (0..1),
  * absent none. Height and tint cost nothing: the triangles are the mix's.
  * `blades`: the camp grows the blade lawn (`CampBladeGrass`,
- * `CAMP_3D.blades`, `share` of its `count`) in place of the tufts, which
- * then read none of `mix`, `height` and `tint`; absent, the tufts.
+ * `CAMP_3D.blades`, `share` of its `count` and its under-layer's) in its
+ * own look (`CampBiomeBlades`, `{}` the Forest's) in place of the tufts,
+ * which then read none of `mix`, `height` and `tint`; absent, the tufts.
  */
 export interface CampBiomeGrass {
     readonly share: number;
-    readonly blades?: boolean;
+    readonly blades?: CampBiomeBlades;
     readonly mix?: readonly [number, number, number];
     readonly height?: number;
     readonly tint?: { readonly colour: number; readonly amount: number };
@@ -290,8 +312,8 @@ const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
     forest: CAMP_3D.forest,
     cover: { ...CAMP_3D.cover, shrubs: 120, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0 },
-    // Single blades, not tufts (owner 2026-11-23, `CAMP_3D.blades`).
-    grass: { share: 1, blades: true },
+    // Single blades, not tufts (owner 2026-11-23, `CAMP_3D.blades`, its own look).
+    grass: { share: 1, blades: {} },
     water: CAMP_3D.water,
     lightColumn: null,
     look: { times: CAMP_3D.look.times, fog: CAMP_3D.look.fog },
