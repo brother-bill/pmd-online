@@ -16,6 +16,8 @@
         "vitest.colosseum.config.ts",
         "vitest-recycling-pool.ts",
         "vitest-profile-reporter.ts",
-        "src/testing/colosseum/*.run.ts"
+        "src/testing/colosseum/*.run.ts",
+        "src/testing/zone-pixels/*.derive.ts",
+        "vitest.zone-pixels.config.ts"
     ]
 }

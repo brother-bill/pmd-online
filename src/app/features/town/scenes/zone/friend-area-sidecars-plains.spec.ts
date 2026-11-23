@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
 import OBJECTS from '../../../../../testing/fixtures/objects-manifest.json';
+import ZONE_MANIFEST from '../../../../../testing/fixtures/zone-manifest.json';
+import { decodeRuns, loadPixelFixture, paintingFacts } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { zoneObstacles } from '../../../../../testing/home-zone-maps';
 import { mapReach, reachGrid } from '../../../../../testing/station-reach';
 import { rosterBodies } from '../../../../../testing/sprite-frames';
@@ -17,7 +17,6 @@ import { lightLuma, lightMapAt, presentLights } from '../../../../shared/lib/lig
 import type { LightSource } from '../../../../shared/lib/lighting/light-map';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
 import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
-import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import type { ZoneAmbienceLamp, ZoneAmbienceSpec, ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodAmbientAt, zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
@@ -50,9 +49,9 @@ const zoneLampLights: typeof ZoneLampLights = (lamp, level, reach = 1) => {
  * sidecar each under `public/zone-ambience/`, held here to the painting it
  * was authored over and to the map the player walks.
  *
- * - **The painting** is the tracked reference (`docs/reference/zone-paintings`),
- *   pinned by SHA-256 here AND in its manifest row, at the sidecar's size and
- *   the map's.
+ * - **The painting** is the one the CDN serves, pinned by SHA-256 here AND
+ *   in its manifest row (the bytes behind the pin are the zone pixel
+ *   generator's audit), at the sidecar's size and the map's.
  * - **The parse** is strict and exact: the file parses to itself, a stray
  *   field or the wrong size rejects it, and its mood is the one its habitat
  *   tag already names (`temperate` for plains, `arid` for badlands and
@@ -112,11 +111,8 @@ const MIDNIGHT = 23 * 60;
 
 const SHEETS = new Map((OBJECTS.sheets as SheetEntry[]).map(sheet => [sheet.key, sheet]));
 const BODIES = rosterBodies(FRAMES as SpriteFrameSizes);
-const STAGING = 'docs/reference/zone-paintings/staging/feature/zone';
-const APP_ROOT = ['.', 'apps/pmd-online'].map(base => join(process.cwd(), base)).find(root => existsSync(join(root, STAGING)))!;
-const MANIFEST = JSON.parse(readFileSync(join(APP_ROOT, STAGING, 'manifest.json'), 'utf8')) as {
-    zones: { slug: string; width: number; height: number; sha256: string }[];
-};
+const APP_ROOT = ['.', 'apps/pmd-online'].map(base => join(process.cwd(), base)).find(root => existsSync(join(root, 'angular.json')))!;
+const MANIFEST: { zones: { slug: string; width: number; height: number; sha256: string }[] } = ZONE_MANIFEST;
 
 function sidecarText(slug: string): string {
     return readFileSync(join(APP_ROOT, 'public/zone-ambience', `${slug}.json`), 'utf8');
@@ -161,8 +157,8 @@ describe('plains, badlands and desert Friend Area sidecars (parent #4613)', () =
 });
 
 describe.each(Object.entries(AREAS))('%s at night', (slug, area) => {
-    const bytes = readFileSync(join(APP_ROOT, STAGING, `${slug}.png`));
-    const image = decodePng(bytes, input => new Uint8Array(inflateSync(input)));
+    const facts = paintingFacts(slug);
+    const image = { width: facts.width, height: facts.height };
     const text = sidecarText(slug);
     const input = JSON.parse(text) as ZoneAmbienceSpec;
     const spec = parseZoneAmbienceSpec(input, slug, image)!;
@@ -172,7 +168,6 @@ describe.each(Object.entries(AREAS))('%s at night', (slug, area) => {
     const exits = fixture.exits ?? [];
 
     it('is authored over the tracked painting at its native size, the size of its map', () => {
-        expect(createHash('sha256').update(bytes).digest('hex')).toBe(area.sha256);
         const record = MANIFEST.zones.find(zone => zone.slug === slug)!;
         expect(record.sha256).toBe(area.sha256);
         expect([image.width, image.height]).toEqual([record.width, record.height]);
@@ -284,34 +279,27 @@ describe.each(Object.entries(AREAS))('%s at night', (slug, area) => {
 });
 
 describe('Beau Plains: the distant lake', () => {
-    const bytes = readFileSync(join(APP_ROOT, STAGING, 'beau-plains.png'));
-    const image = decodePng(bytes, input => new Uint8Array(inflateSync(input)));
+    const image = paintingFacts('beau-plains');
     const spec = parseZoneAmbienceSpec(JSON.parse(sidecarText('beau-plains')), 'beau-plains', image)!;
     /**
-     * The lake's own inks: its blues, the pale band along its far shore and
-     * the rainbow's reflected stripes. The rainbow's green stripe is the
-     * bank's ink (#40c8a0), so it is not here; the lake is read as this
-     * palette's component and everything it encloses, row by row.
+     * The lake as the zone pixel generator read it off the painting
+     * (`src/testing/zone-pixels/friend-area-sidecars-plains.derive.ts`): the
+     * lake's own inks (its blues, the pale band along its far shore and the
+     * rainbow's reflected stripes; the rainbow's green stripe is the bank's
+     * ink, #40c8a0, so it is not one) flooded from a seed in its open water,
+     * below the rainbow's reflection, as runs.
      */
-    const LAKE = new Set([0x28a8f8, 0x58c8f8, 0xa0d8f8, 0x4888d8, 0x9888f0, 0xc890b0, 0x98a078, 0xb0d0a0, 0x88d8f8]);
-    const rgb = (x: number, y: number) => {
-        const p = (y * image.width + x) * 4;
-        return (image.data[p] << 16) | (image.data[p + 1] << 8) | image.data[p + 2];
-    };
-    // The lake's open water, below the rainbow's reflection.
+    const derived = loadPixelFixture<Record<'beau-plains', {
+        width: number;
+        height: number;
+        seed: { x: number; y: number; onLakeInk: boolean };
+        lakePx: number;
+        lake: number[];
+    }>>('friend-area-sidecars-plains')['beau-plains'];
     const seed = { x: 300, y: 85 };
-    const lake = new Uint8Array(image.width * image.height);
-    const queue = [seed.y * image.width + seed.x];
-    lake[queue[0]] = 1;
-    for (let head = 0; head < queue.length; head++) {
-        const p = queue[head], x = p % image.width, y = (p - x) / image.width;
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const nx = x + dx, ny = y + dy, next = ny * image.width + nx;
-            if (nx < 0 || ny < 0 || nx >= image.width || ny >= image.height || lake[next] || !LAKE.has(rgb(nx, ny))) continue;
-            lake[next] = 1;
-            queue.push(next);
-        }
-    }
+    const lake = decodeRuns(derived.lake);
+    let lakePx = 0;
+    for (const on of lake) lakePx += on;
     const spans = new Map<number, [number, number]>();
     for (let p = 0; p < lake.length; p++) if (lake[p]) {
         const x = p % image.width, y = (p - x) / image.width, span = spans.get(y);
@@ -319,8 +307,13 @@ describe('Beau Plains: the distant lake', () => {
     }
 
     it('finds the painted lake where the art has it, walled in by its banks', () => {
-        expect(LAKE.has(rgb(seed.x, seed.y))).toBe(true);
-        expect(queue.length).toBeGreaterThan(3000);
+        expect([derived.width, derived.height]).toEqual([image.width, image.height]);
+        expect(lake.length).toBe(image.width * image.height);
+        expect({ x: derived.seed.x, y: derived.seed.y }).toEqual(seed);
+        expect(derived.seed.onLakeInk).toBe(true);
+        expect(lake[seed.y * image.width + seed.x]).toBe(1);
+        expect(derived.lakePx).toBe(lakePx);
+        expect(lakePx).toBeGreaterThan(3000);
         expect(Math.min(...spans.keys())).toBeGreaterThan(60);
         expect(Math.max(...spans.keys())).toBeLessThan(100);
     });
@@ -338,7 +331,7 @@ describe('Beau Plains: the distant lake', () => {
         }
         expect(outside, 'masked pixels beyond the lake row by row').toBe(0);
         // The mask is the lake bar its staircase rim, and the lake is most of the mask.
-        expect(onLake / queue.length).toBeGreaterThan(0.9);
+        expect(onLake / lakePx).toBeGreaterThan(0.9);
         expect(onLake / masked).toBeGreaterThan(0.9);
     });
 

@@ -11,7 +11,7 @@
  * (`castFishing`, `fishingPress`, `fishingHold`, `fishingAutoReel`,
  * `fishingState`), waiting on the session's phase rather than a clock. Not a
  * spec: nothing is asserted. It launches Chromium, so it cannot run in a
- * fleet agent job (config/fleet-e2e-guard.mjs's reason holds for any
+ * automated agent job (config/fleet-e2e-guard.mjs's reason holds for any
  * browser); run it from the operator's shell:
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &

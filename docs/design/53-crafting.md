@@ -1,6 +1,6 @@
 # 53 — Crafting: materials, tools, recipes and the stations that make them
 
-_Provenance: written 2026-10-04 by the fleet planning run of ticket #1438,
+_Provenance: written 2026-10-04 by the planning run of ticket #1438,
 from the owner's request of 2026-10-04 for an Animal Crossing / Hello Kitty
 Island Adventure-style crafting table. **Plan only. No code has changed.**
 (Written as a plan. **Since built — 2026-10-12 note:** the record and schema
@@ -18,7 +18,7 @@ makes are the planning run's, and each one is marked **Decided**. The two
 questions in §13 are the owner's, and this doc answers neither. The build
 keeps today's behavior on both until the owner answers. (The owner answered
 both on 2026-10-04 and reversed Q2 on 2026-10-05; §13 records it.) The ticket body of
-#1438 could not be read from the planning worktree (the fleet CLI is not
+#1438 could not be read from the planning worktree (the job CLI is not
 signed in there), so §10's art list is built from the brief's own nouns plus
 what §1–§4 add. The art child reconciles it against #1438 before it generates
 anything. `apps/api-time` is an empty submodule in this worktree, so what this

@@ -1,6 +1,6 @@
 /**
  * Browser-free policy guard: parse source without importing either config,
- * which must continue to refuse execution inside a fleet agent job.
+ * which must continue to refuse execution inside an automated agent job.
  * Run with node --test scripts/playwright-ci-policy.test.mjs.
  */
 import assert from 'node:assert/strict';
@@ -142,7 +142,8 @@ test('main: the webServer only serves; the e2e build is a step of its own', () =
     // proxied every POST to itself until ~8,000 connections later (run 41575993168).
     assert.equal(scripts['e2e:serve'], 'node scripts/e2e-serve.mjs');
     const serve = readFileSync(new URL('./e2e-serve.mjs', import.meta.url), 'utf8');
-    assert.match(serve, /checkBuilt\(\)/);
+    // The same check for either build it serves (`--community` is the community spec's).
+    assert.match(serve, /if \(checkBuilt\(\{ dist: root, build \}\) !== 0\) return 1;/);
     assert.match(serve, /before: \[refuseUnservedMethods\]/);
     assert.doesNotMatch(scripts['e2e:serve'], /ng build|e2e:build/);
     assert.match(scripts['e2e:build'], /node scripts\/e2e-build\.mjs$/);

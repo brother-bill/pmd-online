@@ -50,7 +50,7 @@ import EN from '../../public/i18n/en.json';
  * The two pages pair through a TURN relay on 127.0.0.1 that this worker
  * runs (`helpers/turn-relay.ts`), relay candidates only, and the test
  * asserts ICE selected a relay pair on both. Pairing over whatever the box
- * offers failed on the brobot-mc1 runner three ways (mDNS `.local` names,
+ * offers failed on a self-hosted CI runner three ways (mDNS `.local` names,
  * then its LAN address, which the runner's nftables egress table rejects,
  * then 127.0.0.1 host candidates; deploy runs 39845957888, 39867864014,
  * 39875566606), and none of that is the seat seal this test is for. A relay

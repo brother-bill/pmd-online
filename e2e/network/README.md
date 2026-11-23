@@ -40,7 +40,7 @@ blocked (TURN over TCP), 150 ms RTT, 2% and 10% loss, and a link drop
 - **Not a nominated pair** (#1347 asserted on the controlling page's pair
   and its nominated mirror): Chromium marks several pairs nominated, so a
   nomination does not say what carries the traffic.
-- **Not one page's selection either.** In rtt-150 of singularity run
+- **Not one page's selection either.** In rtt-150 of CI run
   42256351626, B sent srflx -> srflx while A sent to B's relay, both pages
   connected. Pages that are not on one pair fail the row and say so.
 - **On a red row, both pages' whole pair tables are logged**
@@ -117,7 +117,7 @@ It needs unprivileged user namespaces and, for the degraded rows,
 `sch_netem`. Where either is missing a row fails with the reason
 (`requireNetworkLab`) and never skips. A container whose `/proc/sys` is
 read-only cannot build a topology either (`sysctl: permission denied`), and
-fleet agent jobs cannot run Playwright at all (`config/fleet-e2e-guard.mjs`).
+automated agent jobs cannot run Playwright at all (`config/fleet-e2e-guard.mjs`).
 
 A red row explains itself in the run (`diagnostics.ts`): a timeline, each
 connection's state history and selected pair, and the party log.

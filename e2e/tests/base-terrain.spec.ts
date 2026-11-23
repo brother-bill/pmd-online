@@ -25,7 +25,7 @@ import { friendPlotKey, friendPlotSigns } from '../../src/app/features/home/conf
  * …and then the other half of doc 33 §3's promise: a visit to a base on a
  * DIFFERENT camp puts you on THEIR ground. That is driven through a model
  * home (`model-homes.ts` gives each of the three a camp), because doc 23 §10
- * keeps two-context P2P probes deploy-time rather than in the fleet suite —
+ * keeps two-context P2P probes deploy-time rather than in the everyday suite —
  * and the visit path treats a model home exactly as it treats a peer's
  * snapshot, which is the whole reason model homes exist.
  *

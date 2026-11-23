@@ -1,6 +1,6 @@
 # 19 — The Square Remembers: town features, the charter, and shared social infrastructure
 
-_Provenance: **written by the owner** (PR #18, 2026-09-11 — an owner-written PR body, no fleet-runner footer; folds in the owner's decisions of 2026-09-09). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (PR #18, 2026-09-11 — an owner-written PR body, no job-runner footer; folds in the owner's decisions of 2026-09-09). Automated jobs have since edited it in place as each part shipped._
 
 **Status (2026-11-03): current.** The thread, the Charter and the feature
 registry are built as written (`shared/config/town/town-features.ts`,
@@ -443,7 +443,7 @@ key, both of which fall back to the local day key identically.
 - Fishing rolls consume exactly one seeded draw per roll and the shiny rate
   is asserted statistically in a spec with a fixed seed.
 - Offline: every row in §7 has an airplane-mode e2e case; the Playwright
-  suite runs at deploy time, not in fleet jobs.
+  suite runs at deploy time, not in automated jobs.
 - Accessibility: each feature document ends with a WCAG 2.2 AA list; the
   cross-cutting ones are keyboard + gamepad + touch parity on every new
   surface, live-region announcements for every result, adjustable or absent

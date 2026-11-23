@@ -1,51 +1,66 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import MANIFEST from '../../../../../testing/fixtures/zone-manifest.json';
+import { decodeRuns, loadPixelFixture, paintingFacts } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { BEACH_PAINTING_URL, BEACH_STAGE, BEACH_ZONE_SLUG, beachCoverRect } from './beach-stage';
 import { planBeachExit } from './beach-plea-cutscene';
 import { centredWorldView, offViewPoint } from '../../../../shared/lib/cutscene-stage/off-view';
 import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { GAME_HEIGHT, gameWidthForViewport } from '../../../../core/components/phaser-game/game-aspect';
-import { extractWaterMask, isWaterPixel, rgbToHsl } from '../../../../core/scenes/district-kit/district-water-mask';
-import { waterShimmerFrame } from '../../../../core/scenes/district-kit/district-water-shimmer';
+import { isWaterPixel, type WaterMaskSpec } from '../../../../core/scenes/district-kit/district-water-mask';
+import type { MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
 
 /**
- * The Explorers beach, judged on the committed PNG the CDN serves (the
- * staging copy, held to the manifest's hash): the stage window has to fit
- * inside it, the water window has to find the lit sea and nothing else, and
- * every spot the cast stands on, and every line it walks, has to be sand.
+ * The Explorers beach, judged on the painting the CDN serves: the stage
+ * window has to fit inside it, the water window has to find the lit sea and
+ * nothing else, and every spot the cast stands on, and every line it walks,
+ * has to be sand. The pixel claims read what the zone pixel generator
+ * derived from the painting (`src/testing/zone-pixels/beach-stage.derive.ts`):
+ * its sand mask, its water window summed, and the deep band's color.
  */
 const { width, height, backdrop } = BEACH_STAGE;
-/** The CDN's tree as staged for upload: a key under it is the CDN key. */
-const STAGING = 'docs/reference/explorers-backgrounds/staging';
-const bytes = readFileSync(`${STAGING}/${BEACH_PAINTING_URL}`);
-const painting = decodePng(bytes, inflateSync);
-const pixel = (x: number, y: number): [number, number, number] => {
-    const at = (y * painting.width + x) * 4;
-    return [painting.data[at], painting.data[at + 1], painting.data[at + 2]];
-};
-/** The painting pixel under stage px (x, y). */
-const stagePixel = (x: number, y: number) => pixel(backdrop.crop.x + Math.round(x), backdrop.crop.y + Math.round(y));
-
+interface BeachPixels {
+    width: number;
+    height: number;
+    /** Sand by the generator's floor rule, as runs. */
+    floor: number[];
+    water: {
+        mask: WaterMaskSpec;
+        surface: [number, number, number];
+        regions: number;
+        largestRegionPx: number;
+        px: number;
+        bounds: MapRect | null;
+        /** Lowest and highest blue under the mask. */
+        blue: [number, number];
+        minHue: number;
+        /** The mask's most common color, and how many of its pixels have it. */
+        modeColor: [number, number, number];
+        modePx: number;
+        /** Pixels the shimmer moves between frame 0 and the half loop. */
+        shimmerMoving: number;
+    };
+    deepBand: { x: number; y: number; rgb: [number, number, number] };
+}
+const PIXELS = loadPixelFixture<BeachPixels>('beach-stage');
+const painting = paintingFacts(BEACH_PAINTING_URL);
+const floorMask = decodeRuns(PIXELS.floor);
 /**
- * Sand, wet or dry, and the pale trail of the west cliffs: warm (red over
- * green over blue) and light, with green at least 0.7 of red. The beach's
- * rocks are the same warm family but redder (green ≤ 0.64 of red, their
- * highlights included), the sea is blue and the palms and grass are green,
- * so none of them passes.
+ * Sand, wet or dry, and the pale trail of the west cliffs (the generator's
+ * rule: warm and light, green at least 0.7 of red), at painting px (x, y).
  */
-const isFloor = ([r, g, b]: readonly number[]): boolean => r >= 160 && r > g && g > b && g / r >= 0.7;
+const isFloor = (x: number, y: number): boolean =>
+    x >= 0 && y >= 0 && x < PIXELS.width && y < PIXELS.height && floorMask[y * PIXELS.width + x] === 1;
+/** Sand under stage px (x, y). */
+const stageFloor = (x: number, y: number) => isFloor(backdrop.crop.x + Math.round(x), backdrop.crop.y + Math.round(y));
 
 /** The ground under a sprite's feet: a tile wide, a few px deep. */
 function standsOnSand(point: StagePoint): string[] {
     const off: string[] = [];
     for (let dy = -2; dy <= 1; dy++) {
         for (let dx = -6; dx <= 6; dx++) {
-            if (!isFloor(stagePixel(point.x + dx, point.y + dy))) off.push(`(${point.x + dx},${point.y + dy})`);
+            if (!stageFloor(point.x + dx, point.y + dy)) off.push(`(${point.x + dx},${point.y + dy})`);
         }
     }
     return off;
@@ -59,7 +74,7 @@ function walkOffSand(a: StagePoint, b: StagePoint): string[] {
         const x = a.x + ((b.x - a.x) * i) / Math.max(1, steps);
         const y = a.y + ((b.y - a.y) * i) / Math.max(1, steps);
         if (x < 0 || x > width - 1) continue;
-        if (!isFloor(stagePixel(x, y))) off.push(`(${Math.round(x)},${Math.round(y)})`);
+        if (!stageFloor(x, y)) off.push(`(${Math.round(x)},${Math.round(y)})`);
     }
     return off;
 }
@@ -69,13 +84,12 @@ describe('the Explorers beach painting', () => {
         const row = ZONE_REGISTRY.find(entry => entry.slug === BEACH_ZONE_SLUG);
         expect(row?.image).toBe('feature/zone/eos/d01p11a-png-878/frame0.png');
         expect(backdrop.url).toBe(row?.image);
-        const manifest = JSON.parse(readFileSync(`${STAGING}/feature/zone/manifest.json`, 'utf8')) as {
-            zones: { slug: string; image: string; width: number; height: number; sha256: string }[];
-        };
-        const record = manifest.zones.find(entry => entry.slug === BEACH_ZONE_SLUG);
+        // The bytes behind the manifest's sha256 are the zone pixel generator's audit.
+        const record = MANIFEST.zones.find(entry => entry.slug === BEACH_ZONE_SLUG);
         expect(record?.image).toBe(backdrop.url);
-        expect(createHash('sha256').update(bytes).digest('hex')).toBe(record?.sha256);
+        expect(record?.sha256).toMatch(/^[0-9a-f]{64}$/);
         expect([painting.width, painting.height]).toEqual([backdrop.width, backdrop.height]);
+        expect([PIXELS.width, PIXELS.height]).toEqual([backdrop.width, backdrop.height]);
         expect([record?.width, record?.height]).toEqual([backdrop.width, backdrop.height]);
     });
 
@@ -93,8 +107,11 @@ describe('the Explorers beach painting', () => {
     });
 
     it('the water window finds the lit sea inside the stage, and nothing else', () => {
-        const mask = extractWaterMask(painting, BEACH_STAGE.water.mask);
-        expect(mask.regions.length).toBeGreaterThanOrEqual(1);
+        // Derived with the stage's own water window and surface, so a retuned window is a regenerated fixture.
+        const mask = PIXELS.water;
+        expect(mask.mask).toEqual(BEACH_STAGE.water.mask);
+        expect(mask.surface).toEqual(BEACH_STAGE.water.surface);
+        expect(mask.regions).toBeGreaterThanOrEqual(1);
         expect(mask.bounds).not.toBeNull();
         const bounds = mask.bounds!;
         // Inside the stage's window of the painting, and above the shallows.
@@ -103,42 +120,30 @@ describe('the Explorers beach painting', () => {
         expect(bounds.x + bounds.w).toBeLessThanOrEqual(backdrop.crop.x + width);
         expect(bounds.y + bounds.h).toBeLessThanOrEqual(121);
         // Most of it is one sea, not specks.
-        expect(mask.regions[0].px).toBeGreaterThan(mask.px * 0.9);
-        let sea = 0;
-        let surface = 0;
-        const [sr, sg, sb] = BEACH_STAGE.water.surface;
-        for (let i = 0; i < mask.data.length; i++) {
-            if (!mask.data[i]) continue;
-            const [r, g, b] = pixel(i % painting.width, Math.floor(i / painting.width));
-            const [hue] = rgbToHsl(r, g, b);
-            // Blue with no red to speak of: never a rock, the sand or a palm.
-            expect(b).toBe(255);
-            expect(hue).toBeGreaterThanOrEqual(190);
-            sea++;
-            if (r === sr && g === sg && b === sb) surface++;
-        }
+        expect(mask.largestRegionPx).toBeGreaterThan(mask.px * 0.9);
+        // Blue with no red to speak of, under every masked pixel: never a rock, the sand or a palm.
+        expect(mask.blue).toEqual([255, 255]);
+        expect(mask.minHue).toBeGreaterThanOrEqual(190);
         // The surface is the sea's own flat colour: nearly all of it.
-        expect(surface).toBeGreaterThan(sea * 0.85);
+        expect(mask.modeColor).toEqual(BEACH_STAGE.water.surface);
+        expect(mask.modePx).toBeGreaterThan(mask.px * 0.85);
         // The lit sea across the stage moves (rows 46-120 of the painting
         // hold it from cliff to cliff in the middle of the window).
         expect(mask.px).toBeGreaterThan(20_000);
     });
 
     it('leaves the deep band along the top painted, so no two blues breathe into each other', () => {
-        const deep = pixel(backdrop.crop.x + width / 2, backdrop.crop.y + 4);
+        const { x, y, rgb: deep } = PIXELS.deepBand;
+        expect([x, y]).toEqual([backdrop.crop.x + width / 2, backdrop.crop.y + 4]);
         expect(deep).toEqual([31, 151, 207]);
         expect(isWaterPixel(...deep, BEACH_STAGE.water.mask)).toBe(false);
         expect(isWaterPixel(...BEACH_STAGE.water.surface, BEACH_STAGE.water.mask)).toBe(true);
     });
 
     it('has glints and wave lines for the shimmer to breathe', () => {
-        const mask = extractWaterMask(painting, BEACH_STAGE.water.mask);
-        const frames = [0, BALANCE.districtWaterShimmerFrames / 2].map(frame =>
-            waterShimmerFrame(painting, mask, BEACH_STAGE.water.surface, frame),
-        );
-        let moving = 0;
-        for (let at = 0; at < frames[0].length; at++) if (frames[0][at] !== frames[1][at]) moving++;
-        expect(moving).toBeGreaterThan(1000);
+        // Frame 0 against the half loop, baked over the painting on the stage's surface.
+        expect(PIXELS.water.surface).toEqual(BEACH_STAGE.water.surface);
+        expect(PIXELS.water.shimmerMoving).toBeGreaterThan(1000);
     });
 });
 
@@ -149,7 +154,7 @@ describe('the cast on the beach', () => {
         // Painting px, read off the art: the western cliff, the rock in the
         // middle of the sand, the lit sea, a palm frond and the grass.
         for (const [x, y] of [[40, 120], [448, 233], [396, 80], [360, 262], [396, 330]]) {
-            expect(isFloor(pixel(x, y)), `(${x},${y})`).toBe(false);
+            expect(isFloor(x, y), `(${x},${y})`).toBe(false);
         }
     });
 

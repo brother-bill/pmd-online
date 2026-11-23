@@ -36,7 +36,7 @@ import {
  * and each 2D shot again as `…-close-<w>x<h>.png`, the middle third of the
  * screen, where the camera has the walker and the bed above it.
  *
- * Run it from `e2e/`, outside a fleet job, against the live CDN so the art
+ * Run it from `e2e/`, outside an automated agent job, against the live CDN so the art
  * is today's:
  *
  *     PMD_E2E_ASSETS=live PMD_REVIEW_SHOTS=1 npx playwright test review-planting

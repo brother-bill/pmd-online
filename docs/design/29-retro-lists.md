@@ -1,6 +1,6 @@
 # 29 — Retro lists: cursor-driven windows, chevrons, and no scrollbars
 
-_Provenance: **written by a fleet job as a proposal**, not by the owner — PR #52, 2026-09-12, opened by the fleet runner for fleet job #518 / ticket #150. Written from the owner's complaint of the same day, and its §6 prototype SHIPPED with the doc, so this one is a proposal that became code — verify against `libs/ngx-ui` before treating any section as unbuilt_
+_Provenance: **written by an automated job as a proposal**, not by the owner — PR #52, 2026-09-12, opened by the job runner for automated job #518 / ticket #150. Written from the owner's complaint of the same day, and its §6 prototype SHIPPED with the doc, so this one is a proposal that became code — verify against `libs/ngx-ui` before treating any section as unbuilt_
 
 _Status: first pass, 2026-09-12, from the owner's complaint of the same
 day; the prototype in §6 ships with it. Builds on the scroll-ownership
@@ -1783,7 +1783,7 @@ role. It is unverified, not verified-green.
 - [x] `BALANCE.cursorListWindow`; `list_nav.*` + `dungeon_select.list` in en/es/ja
 - [x] `dialog-scroll-ownership.spec.ts` third branch
 - [x] This document + the README index row
-- [ ] Playwright `dungeon-run.spec.ts` re-run (out of scope for the fleet job that shipped this)
+- [ ] Playwright `dungeon-run.spec.ts` re-run (out of scope for the automated job that shipped this)
 
 ### Adopter #2 — `team-management-dialog` (2026-09-14, §6b / §7a)
 

@@ -1,6 +1,6 @@
 # 54 — Player trade: handing items to a partied player, exactly once
 
-_Provenance: written 2026-10-04 by the fleet planning run of ticket #1467,
+_Provenance: written 2026-10-04 by the planning run of ticket #1467,
 from the owner's decision of 2026-10-04 recorded in
 [doc 53 §13](53-crafting.md) ("materials should not be tradeable on the
 market, but players can trade between each other in a session"). **Plan only.
@@ -752,7 +752,7 @@ What it decided:
 - **Settled for B in `--trade-reload` is `committed` or `done`.** The
   reloaded B's `fin` may be lost (§3.4).
 
-The fleet runner gives a ticket ONE predecessor, so the pure machine rides
+The job runner gives a ticket ONE predecessor, so the pure machine rides
 with the protocol (TR-1) rather than being its own ticket. The dialog is
 presentational, so it needs only TR-1 and runs beside the ledger and the
 session.

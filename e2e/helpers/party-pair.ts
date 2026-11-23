@@ -39,7 +39,7 @@ export const test = base.extend<object, { pair: PairOption }>({
 /**
  * Launch one player's browser. WebKit honours `PMD_WEBKIT_EXECUTABLE`, a
  * launcher for a box whose host libraries Playwright's own check refuses
- * (the fleet box, which has no root to install them: the libraries are
+ * (a development container, which has no root to install them: the libraries are
  * extracted beside the browser instead). That launcher skips the check.
  */
 export async function launchEngine(engine: EngineName): Promise<Browser> {

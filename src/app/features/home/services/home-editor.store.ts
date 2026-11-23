@@ -29,6 +29,9 @@ import {
     swatchRef,
 } from '../../../shared/config/swatch-registry';
 import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registry';
+import { compareSwatchFit, swatchOffered } from '../../../shared/config/swatch-fit.config';
+import { hiddenIn3d } from '../../../shared/config/flat-furniture-3d.config';
+import { SWATCH_FIT_TABLE } from '../../../shared/lib/home-layout/swatch-fit.token';
 import { SHOVEL_ITEM_ID, isFlowerRow } from '../../../shared/config/flower-genetics';
 import { sanitizeFlowerState, sownBedState } from '../../../shared/lib/garden/garden';
 import { headingPose, isGardenPiece, placementCoord, quantizeTile } from '../../../shared/lib/home-snapshot/placement-pose';
@@ -181,6 +184,8 @@ export class HomeEditorStore {
     private readonly loans = inject(PlotLoansService);
     /** The network half of plot mode: only a plot editor talks to the plot routes. */
     private readonly plots = inject(FriendPlotsService);
+    /** What the editor offers of the owned swatches (#4727). */
+    private readonly swatchFit = inject(SWATCH_FIT_TABLE);
 
     // ─── state ───
 
@@ -1134,6 +1139,26 @@ export class HomeEditorStore {
         // A palette piece goes back into the Bag, so the Bag opens on its row.
         this._bag.set({ row: held });
         this.announce('story.home.editor.empty-hands');
+    }
+
+    /**
+     * The 3D view's rule for the hand (#4720): a piece 3D draws nothing for
+     * (`hiddenIn3d`) cannot be carried there, so it is put back as
+     * `cancelHeld` puts it (a palette piece into the Bag, a lifted one onto
+     * its cell) and the line says why. Nothing while a save is in flight:
+     * the docked editor asks again once it lands. Returns whether a piece
+     * went back.
+     */
+    putBackHiddenIn3d(): boolean {
+        const held = this._held();
+        if (this._saving() || !held || !hiddenIn3d({ id: held })) return false;
+        const lifted = this.putLiftedBack();
+        this._held.set(null);
+        this._pieceMenu.set(null);
+        this.setTurn(0);
+        if (!lifted) this._bag.set({ row: held });
+        this.announce('story.home.editor.2d-only');
+        return true;
     }
 
     /**
@@ -2136,12 +2161,16 @@ export class HomeEditorStore {
                 .sort((a, b) => a.def.label.localeCompare(b.def.label)),
         );
 
+        // What the fit table does not offer (#4727) is left out, so it cannot
+        // be applied; it stays owned (and sells back at the Wares counter),
+        // and a room already wearing one keeps it, undo included.
         this._swatches.set(plotting ? [] :
             [...counts.keys()]
                 .map(id => ({ id, def: getSwatchDef(id) }))
                 .filter((row): row is { id: string; def: SwatchDef } => !!row.def)
+                .filter(row => swatchOffered(row.def, this.swatchFit))
                 .map(row => ({ swatchId: row.id, def: row.def }))
-                .sort((a, b) => a.def.id.localeCompare(b.def.id)),
+                .sort((a, b) => compareSwatchFit(a.def, b.def, this.swatchFit)),
         );
     }
 

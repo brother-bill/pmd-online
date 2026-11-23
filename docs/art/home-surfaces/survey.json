@@ -1,0 +1,7127 @@
+{
+ "ticket": "#4727 T1",
+ "source": "https://assets.tahatime.com",
+ "date": "2026-11-23",
+ "indices": {
+  "solidMiddle": 7,
+  "openSouth": 13,
+  "openNorth": 1
+ },
+ "count": 104,
+ "failed": [],
+ "tilesets": [
+  {
+   "tileset": "TinyWoods",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "FrostyForest",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MtThunder",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MtBlaze",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": [
+       "1",
+       "2"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": [
+       "2"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     13
+    ]
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "WesternCave1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "BuriedRelic1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "LightningField",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "DeepDarkCrater",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": [
+      "0",
+      "1",
+      "2"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "1",
+       "2"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "1",
+       "2"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": [
+      "0",
+      "1",
+      "2"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   }
+  },
+  {
+   "tileset": "NorthwindField",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SurroundedSea",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "1",
+       "2"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "1",
+       "2"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     13
+    ]
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0"
+     ],
+     "animatedVariants": [
+      "0"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   }
+  },
+  {
+   "tileset": "MtFaraway2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "PurityForest2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "RockAegisCave",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "IceAegisCave",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SteelAegisCave",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "PitfallValley1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "NorthernRange1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "StormySea1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "2"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "2"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     13
+    ]
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0"
+     ],
+     "animatedVariants": [
+      "0"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   }
+  },
+  {
+   "tileset": "MagmaCavern2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": [
+      "1",
+      "2"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "2"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "2"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SkyTower",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "WishCave1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MeteorCave",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "FoggyForest",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "more"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "QuicksandCave",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "CrystalCrossing",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "TemporalTower",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SpacialRift1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MagmaCavern3",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": [
+      "0",
+      "1",
+      "2"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "1",
+       "2"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "2"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": [
+      "0",
+      "1",
+      "2"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   }
+  },
+  {
+   "tileset": "ConcealedRuins",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "WorldAbyss2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "TheNightmare",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MiracleSea",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "1",
+       "2"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "1",
+       "2"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     13
+    ]
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0"
+     ],
+     "animatedVariants": [
+      "0"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   }
+  },
+  {
+   "tileset": "WaterfallPond",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "DarkCrater",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": [
+      "0",
+      "1",
+      "2"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "1",
+       "2"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "1",
+       "2"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": [
+      "0",
+      "1",
+      "2"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   }
+  },
+  {
+   "tileset": "SkyPeakSummitPass",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "HiddenLand",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "FinalMaze2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MtSteel2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "GreatCanyon",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "LushPrairie",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SkyPeak4thPass",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "AmpPlains",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "WyvernHill",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "FarAmpPlains",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "NorthernDesert1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "more"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "VastIceMountain",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "more"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "CraggyCoast",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MystifyingForest",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "DarknightRelic",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "TreeshroudForest1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "DarkWasteland",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "more"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SouthernCavern1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "CrystalCave1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "DeepSealedRuin",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SteamCave",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "ElectricMaze",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "JoyousTower",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "GrassMaze",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "WaterMaze",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "2"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     13
+    ]
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": [
+      "0",
+      "1",
+      "2"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": [
+       "0",
+       "1"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": [
+       "0",
+       "1"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   }
+  },
+  {
+   "tileset": "SkyPeak7thPass",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SpacialCliffs",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "more"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SolarCave1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "more"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MoonlitCourtyard",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "PoisonMaze",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "2"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     13
+    ]
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": [
+      "0",
+      "1",
+      "2"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": [
+       "0",
+       "1"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": [
+       "0",
+       "1"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   }
+  },
+  {
+   "tileset": "SouthernJungle",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MysteryJungle1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "more"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "ThunderwaveCave",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "HiddenHighland",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "TreeshroudForest2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MurkyCave",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "DarkHill1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "BuriedRelic2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MurkyForest",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "ChasmCave1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "ChasmCave2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "RockMaze",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "DarkHill2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "NorthernRange2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MtSteel1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "DeepBoulderQuarry",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "HowlingForest1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "HowlingForest2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": [
+      "0",
+      "1",
+      "2"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "1",
+       "2"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": [
+       "0",
+       "2"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": [
+      "0",
+      "1",
+      "2"
+     ]
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": [
+       "0"
+      ]
+     }
+    },
+    "animatedIndices": [
+     1,
+     7,
+     13
+    ]
+   }
+  },
+  {
+   "tileset": "BarrenValley",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MtTravail",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MtHorn",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "more"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "MysteryJungle2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SealedRuin",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SouthernCavern2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SnowPath",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "DuskForest1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "more"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "AppleWoods",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "TinyMeadow",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "DeepDuskForest1",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "more"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "IceMaze",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "DesertRegion",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "GoldenChamber",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "DeepLimestoneCavern",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "FutureTemporalTower",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "more"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "RockPathTDS",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SidePath",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "more"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "ForestPath",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "UproarForest",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "CrystalCave2",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "2"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  },
+  {
+   "tileset": "SilentChasm",
+   "tileSize": {
+    "w": 24,
+    "h": 24
+   },
+   "wall": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1",
+       "2"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   },
+   "floor": {
+    "solidMiddle": {
+     "index": 7,
+     "variants": [
+      "0",
+      "1",
+      "2"
+     ],
+     "animatedVariants": []
+    },
+    "edges": {
+     "openSouth": {
+      "index": 13,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     },
+     "openNorth": {
+      "index": 1,
+      "variants": [
+       "0",
+       "1"
+      ],
+      "animatedVariants": []
+     }
+    },
+    "animatedIndices": []
+   }
+  }
+ ]
+}

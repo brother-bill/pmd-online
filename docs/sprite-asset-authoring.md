@@ -20,10 +20,10 @@ The premise that nothing is documented is partly outdated. Read these first:
   palette, prompt workflow and intended art specification.
 - [Town districts, §2](design/32-town-districts.md): painted maps and collision.
 - [September 15 handoff, §4](archive/handoffs/2026-09-15-districts-and-west.md): locations
-  of the operator's custom-art tools and upload authentication.
+  of the operator's custom-art tools.
 
 The last handoff locates the asset workspace at `~/pokemon-assets` and says
-it is not a git repo. It was **not available in this fleet checkout**.
+it is not a git repo. It was **not available in this documentation checkout**.
 Consequently `custom/PROMPTS.md`, `pixelize.py`, `crop-decor.py`, `sheet.py`,
 `genAtlasV2.js` and the pipeline shell scripts could not be read or run here.
 Their behavior below is attributed to the documents above. Before producing
@@ -303,35 +303,22 @@ mean four independently drawn viewing directions.
 
 Preview the chair in a home using the existing editor; verify its feet,
 shadow, mirror behavior, occupancy and approach for sitting. Gallery success
-alone cannot prove placement scale. These are human visual checks; fleet
+alone cannot prove placement scale. These are human visual checks; automated
 jobs leave Playwright/e2e to CI.
 
 ### 4. Diff, upload, then refresh the fixture
 
-Run on the operator's asset machine after accepting the staged result:
-
-```bash
-cd ~/pokemon-assets
-pipeline/bin/diff-cdn.sh objects
-pipeline/bin/upload.sh objects
-# Review the dry-run's complete file list before the live upload.
-pipeline/bin/upload.sh --live objects
-pipeline/bin/upload.sh --live meta
-```
-
-The runbook targets R2 bucket `pmd-online-images`; the September handoff
-documents `r2-prod` via `pipeline/bin/r2-auth.sh`. Use the local README's
-credential setup. Uploads default to dry-run and do not delete remote files.
-Review the whole category diff: this can include other staged objects, not
-only the chair. Upload PNG, atlas JSON and manifest together. Source images
-are not bundled into the app by committing a file under `public/`.
+A maintainer diffs the accepted staged result against the CDN and uploads
+it; contributors cannot write to the CDN. The upload is the category's PNG,
+atlas JSON and manifest together, after a review of the whole category diff
+(it can include other staged objects, not only the chair). Uploads never
+delete remote files. Source images are not bundled into the app by
+committing a file under `public/`.
 
 Both development and production normally use `https://assets.tahatime.com`.
 New image names need no cache purge, but an existing **manifest** changed to
-include one can be stale too. Purge replaced URLs in the Cloudflare
-`tahatime.com` zone after uploading. Expected public CORS is
-`Access-Control-Allow-Origin: *`, per asset-cdn.md's policy section (its older
-debugging snippet saying to expect an echoed origin is inconsistent).
+include one can be stale at the edge until its URL is purged. Expected
+public CORS is `Access-Control-Allow-Origin: *`.
 
 ```bash
 # From apps/pmd-online/, AFTER upload and any manifest cache purge
@@ -354,7 +341,7 @@ them with the registry change. `audit:items` checks live asset URLs;
 `validate:market-items` confirms this art-only edit did not change the shared
 market contract. If a new story/i18n key was added, also run
 `pnpm run validate:story-keys`; dungeon registry changes warrant
-`pnpm run validate:content`. Leave e2e to CI for fleet jobs.
+`pnpm run validate:content`. Automated jobs leave e2e to CI.
 
 Finally clear the staging override and verify the same chair loads from the
 CDN in the gallery and home. Preserve the editable source in the operator's

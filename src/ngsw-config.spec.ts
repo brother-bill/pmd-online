@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { BASIS_TRANSCODER_PATH, DRACO_DECODER_PATH } from './app/shared/lib/three/pmd-model-library';
+import { environment as prod } from './environments/environment.prod';
 
 /**
  * The offline app shell's manifest (2026-10-28). What it must cache, and the
@@ -80,12 +81,23 @@ describe('ngsw-config.json', () => {
         expect(packs?.urls).toEqual(['/i18n/**']);
     });
 
+    it('names the production build\'s asset host and no other, so a CDN move edits both files', () => {
+        // The worker matches these URLs literally, and the client asks for
+        // assets at environment.prod.ts's assetBaseUrl. A fork (or a move)
+        // that changes one and not the other leaves the front door uncached
+        // offline with nothing failing, so the two are held equal here.
+        const external = allPatterns().filter(url => /^[a-z]+:\/\//.test(url));
+        expect(external.length).toBeGreaterThan(0);
+        expect(prod.assetBaseUrl).toMatch(/^https:\/\/[^/]+$/);
+        for (const url of external) expect(new URL(url.replace(/\*/g, 'x')).origin).toBe(prod.assetBaseUrl);
+    });
+
     it('leaves the CDN\'s films alone: a range request cannot be cached', () => {
         const cdn = config.dataGroups.flatMap(group => group.urls).filter(url => url.startsWith('https://'));
         expect(cdn.length).toBeGreaterThan(0);
         for (const url of cdn) {
-            expect(url.startsWith('https://assets.tahatime.com/')).toBe(true);
-            expect(url).not.toBe('https://assets.tahatime.com/**');
+            expect(url.startsWith(`${prod.assetBaseUrl}/`)).toBe(true);
+            expect(url).not.toBe(`${prod.assetBaseUrl}/**`);
             expect(url).not.toMatch(/\.mp4|\.webm|video\/\*\*|\.mp3|\.ogg|sound\/\*\*/);
         }
     });

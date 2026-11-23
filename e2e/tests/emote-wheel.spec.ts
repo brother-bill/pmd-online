@@ -9,7 +9,7 @@ import { waitForChatLayer } from '../helpers/boot';
  * pick Happy, assert the bubble sprite; solo and in a two-client probe the
  * peer sees it."* This file is the solo half, plus the keyboard loop — the
  * two-client half needs the mp-probe recipe and a second context and is a
- * deploy-time run, not a fleet one.
+ * deploy-time run, not an automated agent's.
  *
  * **What is actually being proved.** Not "a component rendered": that is
  * `emote-wheel.component.spec.ts`'s job and it does it with no Phaser at all.
@@ -20,7 +20,7 @@ import { waitForChatLayer } from '../helpers/boot';
  *
  * Canvas + CDN test (the square has to actually load), so it skips itself
  * when the asset host is unreachable, like the rest of the canvas suite.
- * Fleet agent jobs are exempt from the e2e SUITE (guidelines/PROJECT.md);
+ * Automated agent jobs are exempt from the e2e SUITE;
  * this file is the one probe W7b asks to be run by hand:
  *
  *   cd apps/pmd-online/e2e && npx playwright test emote-wheel.spec.ts

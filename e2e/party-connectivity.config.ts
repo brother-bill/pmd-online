@@ -23,7 +23,7 @@ refuseE2eInFleetAgentJob();
  *
  * One PAIR at a time, whatever `--workers` says (two is the ceiling): the
  * projects run in a chain through `dependencies`, so at most two clients
- * exist at once. Measured 2026-10-04 on the fleet box: one client standing in
+ * exist at once. Measured 2026-10-04 on the development box: one client standing in
  * the square is ~100 tasks (threads count), and the container's pids cgroup
  * allows 512. Two pairs side by side ran out of threads (`failed to create
  * thread: Resource temporarily unavailable`) and WebKit's page died in boot.

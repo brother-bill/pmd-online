@@ -1349,7 +1349,7 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
-             * The game clock, as the simulation sees it (fleet/job-608).
+             * The game clock, as the simulation sees it.
              *
              * `simSecondsPerSecond` is the number that matters: the world's
              * own delta times the frames it gets, i.e. how many seconds the
@@ -1392,7 +1392,7 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
-             * Who owns the arrow keys right now (fleet/job-608).
+             * Who owns the arrow keys right now.
              *
              * A walk probe pressing into a cutscene looks exactly like a walk
              * probe pressing into a wall — both stand still — and the pond's

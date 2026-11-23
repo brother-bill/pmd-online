@@ -1,15 +1,14 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import OBJECTS from '../../../../../testing/fixtures/objects-manifest.json';
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
 import { mapReach, reachGrid, STATION_RADIUS, type ObstacleFixture } from '../../../../../testing/station-reach';
 import { rosterBodies, type SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { mountedWaterDiagnostics } from '../../../../../testing/zone-water-mount';
+import { decodeRuns, loadPixelFixture, paintingFacts, standInPainting } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
+import type { RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { parseZoneAmbienceSpec, type ZoneAmbienceLamp, type ZoneAmbiencePolygon, type ZoneAmbienceSpec, type ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
 import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
@@ -18,79 +17,66 @@ import { pointInWaterPolygon, rasterWaterRegions } from '../../../../core/scenes
 
 // The beach and isle Friend Areas' sidecars (parent #4613): surf and sea as
 // water, lamps for the night and a mood, each held against the unchanged
-// native art it was traced on. Every pixel claim reads the decoded painting,
-// never a copy of the authored numbers, by that painting's own palette below.
-const ART = 'docs/reference/zone-paintings/staging/feature/zone';
-const manifest = JSON.parse(readFileSync(`${ART}/manifest.json`, 'utf8')) as {
-    zones: { slug: string; image: string; width: number; height: number; sha256: string; source: string }[];
+// native art it was traced on. Every pixel claim reads what the zone pixel
+// generator derived from that painting by its own palette
+// (`src/testing/zone-pixels/zone-coast-real-zones.derive.ts`: the painted
+// water and lava, and the specks painted on them), never a copy of the
+// authored numbers. Sizes and alpha come from the paintings fixture.
+const manifest = JSON.parse(readFileSync('src/testing/fixtures/zone-manifest.json', 'utf8')) as {
+    zones: { slug: string; image: string; width: number; height: number; source: string }[];
 };
-
-type Rgb = readonly [number, number, number];
+const PAINTED = loadPixelFixture<Record<string, { width: number; height: number; water: number[]; lava?: number[] }>>('zone-coast-real-zones');
 
 interface Coast {
     slug: string;
     tag: 'beach' | 'island';
     mood: ZoneMood;
-    /** Painted water in this painting's palette; `y` lets a palette shared with the sky be read by place. */
-    wet: (colour: Rgb, x: number, y: number) => boolean;
-    /** A speck painted ON the water (a sparkle, a glint) counts as water where water rings it. */
-    speck?: { maxPx: number; colour: (colour: Rgb) => boolean };
     /** The share of painted water the regions own (the rest is the traced margin off every shore). */
     coverage: number;
     /** The regions that foam: the ones whose water meets painted ground all along their shore. */
     foam: readonly string[];
-    lava?: { painted: (colour: Rgb) => boolean; speck: { maxPx: number; colour: (colour: Rgb) => boolean }; coverage: number };
+    /** Where the art paints lava: the share of it the lava regions own. */
+    lava?: { coverage: number };
 }
 
+// Each painting's palette (what is water, what is a speck on it, what is
+// lava) is the generator's; the comments say what it reads.
 const COAST: readonly Coast[] = [
     {
         // Sand, dark rock and palms; the sea runs from deep turquoise to the pale mint surf.
         slug: 'shallow-beach', tag: 'beach', mood: 'coastal',
-        wet: ([r, g, b]) => g >= 128 && g >= r + 30 && b >= 100 && b >= r - 20,
         coverage: 0.85, foam: ['surf-1', 'surf-2', 'inlet-1', 'inlet-2', 'inlet-3'],
     },
     {
         // Deep blue sea between pale ice floes; a few white glints on the water.
         slug: 'ice-floe-beach', tag: 'beach', mood: 'alpine',
-        wet: ([r, , b]) => b - r >= 60 && r <= 64,
-        speck: { maxPx: 20, colour: ([r]) => r >= 240 },
         coverage: 0.85, foam: ['sea-1', 'sea-2', 'sea-3', 'sea-4', 'sea-5'],
     },
     {
         // The sky and the sea below the bridge share one blue: the cove is read by place, under the bridge.
         slug: 'legendary-island', tag: 'island', mood: 'coastal',
-        wet: ([r, g, b], _x, y) => (r <= 100 && g >= 180 && b >= 220 && b <= 240) || (y >= 200 && r <= 40 && g >= 90 && b >= 200),
-        speck: { maxPx: 30, colour: ([r]) => r >= 150 },
         coverage: 0.74, foam: ['cove-1', 'cove-2'],
-        lava: {
-            painted: ([r, g, b]) => r >= 180 && r - g >= 80 && r - b >= 80,
-            speck: { maxPx: 12, colour: ([r]) => r >= 200 },
-            coverage: 0.75,
-        },
+        lava: { coverage: 0.75 },
     },
     {
         // Deep sea, a ring of shallows round the island and sand; white glints on the sea.
         slug: 'southern-island', tag: 'island', mood: 'coastal',
-        wet: ([r, g, b]) => g >= 220 && b >= 170 && r <= 180 && g - r >= 60,
-        speck: { maxPx: 40, colour: ([, g, b]) => g >= 200 && b >= 190 },
         coverage: 0.9, foam: ['surf-1', 'surf-2'],
     },
     {
         // A floating island over a transparent void: no painted water at all.
         slug: 'final-island', tag: 'island', mood: 'coastal',
-        wet: () => false,
         coverage: 0, foam: [],
     },
     {
         // Open sea, the whirlpool's froth ring and its dark depths round the basalt island.
         slug: 'enclosed-island', tag: 'island', mood: 'coastal',
-        wet: ([r, g, b]) => (r <= 16 && b >= 56) || (r <= 32 && g >= 100 && b >= 140) || (g >= 160 && b >= 184 && b - r >= 60),
-        speck: { maxPx: 30, colour: ([, g, b]) => g >= 150 && b >= 170 },
         coverage: 0.95, foam: ['whirlpool-1', 'whirlpool-2', 'whirlpool-3'],
     },
 ];
 
 interface Art {
+    /** The painting's size and real alpha (`standInPainting`); its colors are not here. */
     image: RgbaImage;
     spec: ZoneAmbienceSpec;
     input: unknown;
@@ -102,35 +88,13 @@ interface Art {
     lavaOwned: Uint8Array;
 }
 
-const rgbAt = (image: RgbaImage, p: number): Rgb => [image.data[p * 4], image.data[p * 4 + 1], image.data[p * 4 + 2]];
 const opaque = (image: RgbaImage, p: number) => image.data[p * 4 + 3] > 0;
 
-/** 2 where painted, 1 on a speck the painted pixels ring (8-connected, off the edge), else 0. */
-function paintedMask(image: RgbaImage, painted: (colour: Rgb, x: number, y: number) => boolean, speck?: Coast['speck']): Uint8Array {
-    const { width, height } = image;
-    const mask = new Uint8Array(width * height);
-    for (let p = 0; p < mask.length; p++) if (opaque(image, p) && painted(rgbAt(image, p), p % width, Math.floor(p / width))) mask[p] = 2;
-    if (!speck) return mask;
-    const seen = new Uint8Array(mask.length);
-    for (let start = 0; start < mask.length; start++) {
-        if (mask[start] || seen[start]) continue;
-        const group = [start];
-        seen[start] = 1;
-        let edge = false;
-        for (let i = 0; i < group.length; i++) {
-            const x = group[i] % width, y = Math.floor(group[i] / width);
-            if (x === 0 || y === 0 || x === width - 1 || y === height - 1) edge = true;
-            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-                const nx = x + dx, ny = y + dy, q = ny * width + nx;
-                if (nx < 0 || ny < 0 || nx >= width || ny >= height || mask[q] || seen[q]) continue;
-                seen[q] = 1;
-                group.push(q);
-            }
-        }
-        if (!edge && group.length <= speck.maxPx && group.every(p => opaque(image, p) && speck.colour(rgbAt(image, p)))) {
-            for (const p of group) mask[p] = 1;
-        }
-    }
+/** A derived mask, held to the painting's size: 2 painted, 1 a speck painted on it, 0 dry ground. */
+function paintedMask(slug: string, runs: readonly number[] | undefined, width: number, height: number): Uint8Array {
+    if (!runs) return new Uint8Array(width * height);
+    const mask = decodeRuns(runs);
+    expect(mask, `${slug} derived mask covers the painting`).toHaveLength(width * height);
     return mask;
 }
 
@@ -140,11 +104,14 @@ function insideRegion(x: number, y: number, region: { outline: ZoneAmbiencePolyg
 
 function readArt(coast: Coast): Art {
     const { slug } = coast;
-    const bytes = readFileSync(`${ART}/${slug}.png`);
     const record = manifest.zones.find(row => row.slug === slug)!;
-    expect(createHash('sha256').update(bytes).digest('hex'), `${slug} painting is the one it was traced on`).toBe(record.sha256);
-    const image = decodePng(bytes, inflateSync);
+    const facts = paintingFacts(slug);
+    const stand = standInPainting(slug);
+    const image: RgbaImage = { width: stand.width, height: stand.height, data: new Uint8Array(stand.data.buffer) };
     expect([image.width, image.height]).toEqual([record.width, record.height]);
+    expect([facts.width, facts.height]).toEqual([record.width, record.height]);
+    const painted = PAINTED[slug]!;
+    expect([painted.width, painted.height], `${slug} masks were derived at the native size`).toEqual([image.width, image.height]);
     const input: unknown = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8'));
     const spec = parseZoneAmbienceSpec(input, slug, { width: image.width, height: image.height });
     expect(spec, `${slug} sidecar parses strictly against its native painting`).not.toBeNull();
@@ -156,8 +123,8 @@ function readArt(coast: Coast): Art {
     }
     return {
         image, spec: spec!, input, owner, lavaOwned,
-        water: paintedMask(image, coast.wet, coast.speck),
-        lava: coast.lava ? paintedMask(image, coast.lava.painted, coast.lava.speck) : new Uint8Array(owner.length),
+        water: paintedMask(slug, painted.water, image.width, image.height),
+        lava: paintedMask(slug, coast.lava ? painted.lava : undefined, image.width, image.height),
     };
 }
 

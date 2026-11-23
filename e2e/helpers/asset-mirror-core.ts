@@ -59,7 +59,7 @@ import path from 'node:path';
  *
  * This file is the policy, over a structural route, with nothing imported
  * from Playwright, so `src/testing/asset-mirror.spec.ts` drives it without a
- * browser (fleet jobs cannot run Playwright) and the spec program never sees
+ * browser (automated agent jobs cannot run Playwright) and the spec program never sees
  * Playwright's types. `asset-mirror.ts` is the one function that puts it on a
  * `BrowserContext`.
  */

@@ -6,6 +6,8 @@ import { PlayerAliasService } from '../../../../../core/services/alias/player-al
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
+import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
+import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 
 /**
  * What the section says about this device's account.
@@ -57,10 +59,13 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
     selector: 'app-account-settings-section',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, OnlineUnavailableComponent],
     template: `
         <section aria-labelledby="account-section-title">
             <h2 id="account-section-title" class="title">{{ t('story.settings.account.title') }}</h2>
+            @if (!online) {
+            <app-online-unavailable class="account-row" data-state="unavailable" />
+            } @else {
             <div class="account-row">
                 <p
                     id="account-section-state"
@@ -83,6 +88,7 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
                     {{ actionLabel() }}
                 </button>
             </div>
+            }
         </section>
     `,
     styles: [
@@ -122,6 +128,8 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
 })
 export class AccountSettingsSectionComponent {
     protected readonly auth = inject(PmdAuthService);
+    /** False in the community build: no account to show, only the notice. */
+    protected readonly online = inject(ONLINE_FEATURES);
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
     private readonly aliases = inject(PlayerAliasService);

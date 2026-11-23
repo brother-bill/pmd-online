@@ -1,6 +1,6 @@
 # The title sequence
 
-_Provenance: **written by a fleet job**, implementing an owner-written ticket (fleet job #1022, 2026-09-22). The sequence, the autoplay gate and the `title=0` bypass are the ticket's; the title ART is explicitly a placeholder and an open question (§7)._
+_Provenance: **written by an automated job**, implementing an owner-written ticket (automated job #1022, 2026-09-22). The sequence, the autoplay gate and the `title=0` bypass are the ticket's; the title ART is explicitly a placeholder and an open question (§7)._
 
 Every page load of pmd-online — the first visit and every refresh after it —
 now goes:

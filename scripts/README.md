@@ -84,6 +84,7 @@ to act on.
 | [`audit-rank-badges.ts`](audit-rank-badges.ts) | `audit:rank-badges` | Whether the CDN carries art for every team rank badge |
 | [`audit-move-vfx.ts`](audit-move-vfx.ts) | `audit:move-vfx` | Which visual-effect tier each Explorers of Sky move lands in (doc 30 §1.7) |
 | [`score-redraw-candidates.ts`](score-redraw-candidates.ts) | `score:redraw-candidates` | Scores a furniture redraw batch's candidates before the pick |
+| [`survey-home-surfaces.ts`](survey-home-surfaces.ts) | `survey:home-surfaces` (`--from <dir>`, `--out <dir>`, `--cut a,b`) | Every tileset's atlas (live CDN or a local copy) for the wall and floor tiles a 3D room surface could use: tile size, solid-middle variants, the straight edges, which animate (`home-3d-surface-frames.ts`), into [`docs/art/home-surfaces/`](../docs/art/home-surfaces/survey.md), with a cut of indices 0 and 7 as evidence of which is the solid middle (#4727) |
 
 ## Measurements (`measure-*`)
 
@@ -122,6 +123,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`probe-placeholder-ledger.cjs`](probe-placeholder-ledger.cjs) | The F3 asset gallery's placeholder tab |
 | [`capture-friend-areas.cjs`](capture-friend-areas.cjs) | Every one of the 57 Friend Areas at noon and midnight (`__pmdLighting.setHour`), at 2560×1440 and a 390×844 phone at DPR 3 in its own browser, with each area's requestAnimationFrame frame times (p50, p95, frames over 20 ms) in `frame-times.json` ([`docs/review/friend-area-lighting/`](../docs/review/friend-area-lighting/README.md)) |
 | [`capture-home-3d-perspective.cjs`](capture-home-3d-perspective.cjs) | Every standing furniture piece in the 3D editor, at both camera pitches |
+| [`capture-home-3d-surfaces.cjs`](capture-home-3d-surfaces.cjs) | The empty tier-2 room in the 3D editor wearing each tileset's wall and floor swatch (`--only`, `--section wall\|floor\|both`), resumable, into labeled contact sheets and `capture.json` under `docs/art/home-surfaces/before/` (#4727) |
 | [`capture-home-editor.cjs`](capture-home-editor.cjs) | The home editor in 2D and 3D, desktop and phone |
 | [`capture-home-yard.cjs`](capture-home-yard.cjs) | The home yard at noon and at night, in 2D and 3D |
 | [`capture-camp-3d-table.cjs`](capture-camp-3d-table.cjs) | The 3D yard at 2560×1440: a driftwood table a crate high and a candle on its top |

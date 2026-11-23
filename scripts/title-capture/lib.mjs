@@ -18,7 +18,7 @@ export const HERE = dirname(fileURLToPath(import.meta.url));
 /** `apps/pmd-online` — wherever this checkout is. */
 export const APP_DIR = resolve(HERE, '..', '..');
 /**
- * `apps/pmd-online` in the TOP-LEVEL checkout. A fleet job runs in a git
+ * `apps/pmd-online` in the TOP-LEVEL checkout. An automated agent job runs in a git
  * worktree under `.claude/worktrees/<job>/`, which is deleted afterwards, so
  * outputs (and the unpacked ffmpeg) live in the checkout the worktree hangs
  * off. Outside a worktree this is just `APP_DIR`.
@@ -241,6 +241,9 @@ export async function setHudHidden(page, hidden, { overlays = false, hud = true 
             tag.id = 'title-capture-hide-hud';
             const sel = [
                 'app-chat-widget',
+                // the slow-link banner (a capture box is always slow): never in a shot
+                'app-connection-banner',
+                'lib-connection-health-banner',
                 ...(u ? ['.overlay-wrapper'] : []),
                 ...(o ? ['app-toast-host', '.cdk-overlay-container'] : []),
             ];

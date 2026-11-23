@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { BOSS_ARENAS } from '../../../../shared/config/maps/boss-arenas.config';
 import { BOSS_ARENA_AMBIENCE } from '../../../dungeon/config/boss-arena-ambience.config';
@@ -7,6 +6,8 @@ import { selectBiome } from '../../../../core/scenes/district-kit/ambience/biome
 import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import type Phaser from 'phaser';
 import BG_MANIFEST from '../../../../../testing/fixtures/bg-manifest.json';
+import ZONE_MANIFEST from '../../../../../testing/fixtures/zone-manifest.json';
+import { paintingFacts } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { sheetFrameName, sheetTextureKey } from '../../../../shared/lib/rendering/sheet-manifest';
 import { bossArenaRoom } from '../../../dungeon/lib/boss/boss-arena-backdrop';
 import { buildBossArena } from '../../../dungeon/lib/boss/boss-arena-builder';
@@ -15,9 +16,9 @@ import { BiomeRenderer } from '../../../../core/scenes/district-kit/ambience/bio
 import type { BiomeRendererOptions } from '../../../../core/scenes/district-kit/ambience/biome/biome-renderer';
 import { ZoneAmbienceBudget } from '../../../../core/scenes/district-kit/ambience/water';
 
-const manifest = JSON.parse(readFileSync('docs/reference/zone-paintings/staging/feature/zone/manifest.json', 'utf8')) as {
-    zones: { slug: string; width: number; height: number; sha256: string; source: string }[];
-};
+// The zone manifest pins each painting's bytes (the generator's audit holds
+// the CDN to it); `paintings.json` is what the decoded file says of its size.
+const manifest = ZONE_MANIFEST;
 
 describe('real boss-zone ambience sidecars', () => {
     it('strictly parses each shipped sidecar against its unchanged native painting provenance and selects its authored biome', () => {
@@ -28,10 +29,8 @@ describe('real boss-zone ambience sidecars', () => {
         expect(Object.keys(BOSS_ARENA_AMBIENCE).sort()).toEqual(Object.keys(expected).sort());
         for (const [slug, biome] of Object.entries(expected)) {
             const record = manifest.zones.find(row => row.slug === slug)!;
-            const path = `docs/reference/zone-paintings/staging/feature/zone/${slug}.png`;
-            const image = readFileSync(path);
-            expect(createHash('sha256').update(image).digest('hex')).toBe(record.sha256);
-            expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([record.width, record.height]);
+            const image = paintingFacts(record.image);
+            expect([image.width, image.height]).toEqual([record.width, record.height]);
 
             const input: unknown = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8'));
             const row = ZONE_REGISTRY.find(candidate => candidate.slug === slug)!;

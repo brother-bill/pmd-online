@@ -4,6 +4,7 @@ import { SKIP_SESSION_REFRESH } from '@singularity/ngx-auth';
 import { Subscription, catchError, defer, from, switchMap, throwError } from 'rxjs';
 import type { Observable } from 'rxjs';
 import type { PmdApiSession } from './pmd-api';
+import { apiConfigured } from './online-features';
 import { refusalForStatus, type PmdRefusal, type PmdRequestRefused, type PmdRequestResult, type PmdResponseSchema } from './pmd-request';
 
 /**
@@ -29,7 +30,9 @@ import { refusalForStatus, type PmdRefusal, type PmdRequestRefused, type PmdRequ
  * refreshing anything, keeps the clock's round trip free of a renewal, and
  * leaves the 401 as `signed-out` when the renewal fails or cannot be reached.
  *
- * Never throws and never rejects.
+ * Never throws and never rejects. In a build with no server
+ * (`apiConfigured()` false) it answers `offline` at once, without calling
+ * `send`.
  */
 
 export interface PmdCallOptions<T> {
@@ -49,6 +52,9 @@ export type PmdCallSend = (context: HttpContext) => Observable<HttpResponse<unkn
 export function pmdCall<T = unknown>(send: PmdCallSend, options: PmdCallOptions<T>): Promise<PmdRequestResult<T>> {
     const { schema, timeoutMs, session, signal } = options;
     if (signal?.aborted) return Promise.resolve(unanswered('aborted'));
+    // The community build has no server: `send` is never called, so no
+    // request is even built (`offlineBuildInterceptor` would refuse it).
+    if (!apiConfigured()) return Promise.resolve(unanswered('offline'));
     return new Promise<PmdRequestResult<T>>(resolve => {
         let settled = false;
         const subscription = new Subscription();

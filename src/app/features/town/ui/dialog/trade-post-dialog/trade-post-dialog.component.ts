@@ -460,6 +460,13 @@ let nextId = 0;
     ],
 })
 export class TradePostDialogComponent {
+    /**
+     * Online only (the Post is api-time's market): in the community build `DialogService.open`
+     * shows the "not available in this build" notice instead
+     * (`OnlineOnlyDialog`).
+     */
+    static readonly onlineOnly = { titleKey: 'story.market.title' } as const;
+
     protected readonly store = inject(TradePostStore);
     private readonly withdrawals = inject(VaultWithdrawalService);
     private readonly dialogs = inject(DialogService);

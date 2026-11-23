@@ -10,12 +10,10 @@ first commit (2024-11-25) to the last release before the notes began.
 
 **From the first tagged release onward, GitHub Releases on
 `brother-bill/pmd-online` are the source, not this folder.** A release is a
-deploy: singularity's **Build Site Images** (`build-sites.yml`,
-`site=pmd-online`, dispatched from `main` or a `hotfix/*` branch) cuts the
-`YYYY.MM.DD+<sha7>` tag and drafts its GitHub Release
-(`scripts/pmd-release.mjs`), and once Flux has rolled the image out,
-**Sites Deployed** (`sites-deployed.yml`) publishes the draft, rewritten for
-players, as the patch notes. Do not add new notes here — this folder is
+deploy: the maintainers' deploy pipeline (dispatched from `main` or a
+`hotfix/*` branch) cuts the `YYYY.MM.DD+<sha7>` tag and drafts its GitHub
+Release (`scripts/pmd-release.mjs`), and once the new build is live it
+publishes the draft, rewritten for players, as the patch notes. Do not add new notes here — this folder is
 finished once it has been published.
 
 The release train this folder was written under (singularity
@@ -60,9 +58,8 @@ honest.
     no commits at all — 2024-12, 2025-03, 2025-04, 2025-10, 2026-04 — have no
     note, because there is nothing to pin one to.
 -   **One note per singularity release from 2026-09-04 onward** — the
-    `Merge pull request #N from brother-bill/develop` commits on singularity's
-    `main` — pinned to the `apps/pmd-online` pointer that commit records. A
-    release that did **not** move the pointer shipped no game change, so it
+    release merge commits on singularity's `main` — pinned to the
+    `apps/pmd-online` pointer that commit records. A release that did **not** move the pointer shipped no game change, so it
     has no note of its own: its content, if any, is the next note that did
     move it. (The train's own rule for such releases is "delete the draft if
     there is nothing to tell players".) Eight releases fell into that case:
@@ -73,7 +70,7 @@ honest.
 -   **The last note is singularity #409 (2026-09-23).** pmd-online commits
     merged after the pointer it records belong to the next release, whose
     draft the tagger writes (then the release train's, since 2026-09-29 the
-    deploy's cut in `build-sites.yml`): it finds the previous release by the
+    deploy's cut): it finds the previous release by the
     _singularity_ sha7 in the tag name, so once these tags exist its range
     starts exactly where this folder stops.
 

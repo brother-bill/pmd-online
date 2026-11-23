@@ -1126,7 +1126,7 @@ dev and e2e saves can.
 unchanged; #3268 has since regenerated it at `c756b77b`, §11.6, and the
 knobs were re-measured on it in §9.6), 2,000 runs a bot and 150 for the oracle, every bot on the same
 run seeds, every bout really simulated through the receipt. Reproduce with
-`pnpm sim:colosseum runs --shards 3` (41 minutes on the fleet box, the
+`pnpm sim:colosseum runs --shards 3` (41 minutes on the build machine, the
 oracle most of it; `COLOSSEUM_BOTS` without `oracle` takes about 4).
 The bots are §13.2's. The full report is `node_modules/.cache/colosseum/runs.txt`.
 
@@ -1687,7 +1687,7 @@ untouched.
   pinned spec stand: no probe matchup sets `sideCap`, and the sim loop is
   untouched), the bank file, the presenter, hop-in, consumables.
 - **e2e** (`colosseum-solo`, `colosseum-reload`): edited to pay in rather
-  than draft; not run here (a fleet job cannot run Playwright), so #3138 and
+  than draft; not run here (an automated job cannot run Playwright), so #3138 and
   the nightly are their check.
 - **Merged with child 5** (#1196, seeds and orbs in play) on 2026-10-30:
   the pouch, the Spoils pouch and the stall's stacks run on the v2.1 card
@@ -1939,7 +1939,7 @@ replays and settles once.
 
 Hearts, bust and the Final are **unit** specs (the reducer), not browser
 journeys (the app's "a browser test has to need a browser" rule). No new e2e
-file. A fleet job cannot run Playwright, so the lane states that, and the
+file. An automated job cannot run Playwright, so the lane states that, and the
 nightly is the check.
 
 ### §10.9 Launch (2026-11-04)
@@ -2497,7 +2497,7 @@ cutover had left them for the harness):
 
 `pnpm sim:colosseum <command> [--shards N] [--check]`
 (`scripts/colosseum-sim.mjs` → `src/testing/colosseum/colosseum-harness.run.ts`
-under vitest; a shard is about 1.5 GB, at most 10; on the fleet box's
+under vitest; a shard is about 1.5 GB, at most 10; on the build machine's
 4-CPU, 8 GB cgroup use `--shards 3`). As built by #3137:
 
 | Command | v2 |

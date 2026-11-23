@@ -54,7 +54,10 @@ interface Tracker {
     portrait_credit: Credit;
     subgroups: Record<string, Tracker>;
 }
-interface Artist { name: string; contact: string }
+// Only the display name is kept. credit_names.txt's third column is each
+// contributor's contact (an email, a handle or a profile link): third
+// parties' personal data the credits never show, so it is not copied.
+interface Artist { name: string }
 interface Variant {
     metadata?: { path: string };
     path?: string;
@@ -83,8 +86,8 @@ for (const commit of commits) {
     ]);
     const artists: Record<string, Artist> = {};
     for (const line of namesText.trimEnd().split('\n').slice(1)) {
-        const [name, id, contact = ''] = line.replace(/\r$/, '').split('\t');
-        if (id) artists[id] = { name: name || id, contact };
+        const [name, id] = line.replace(/\r$/, '').split('\t');
+        if (id) artists[id] = { name: name || id };
     }
     snapshots.push({ commit, tracker: JSON.parse(trackerText) as Record<string, Tracker>, artists,
         evidence: { trackerSha256: hash(trackerText), namesSha256: hash(namesText) } });
@@ -126,7 +129,7 @@ for (let offset = 0; offset < tasks.length; offset += 8) {
                     if (credited.size < credit.total) throw new Error(`Incomplete credits: ${creditsUrl}`);
                 }
                 for (const artist of credited) {
-                    snapshot.artists[artist] ??= { name: artist, contact: '' };
+                    snapshot.artists[artist] ??= { name: artist };
                 }
                 attributions.push({ sourcePath, artists: [...credited], total: credit.total, creditsUrl });
             }

@@ -751,7 +751,7 @@ async function placeInYard(page: Page, furnitureId: string): Promise<{ x: number
  * The draw rate a camp test holds the open camp to once its drawing is
  * proven (`__pmdTestApi.camp3d.pace`, `Camp3dScene.pace`). CI draws it on
  * SwiftShader (`--disable-gpu`), which renders as fast as the CPUs let it
- * and so takes both of hub-eu-1's whatever the camp's rate. Phaser's
+ * and so takes both of the 2-CPU CI runner's whatever the camp's rate. Phaser's
  * frames, every key press and every round trip were what was left. That
  * made a walk's length the runner's load: build-sites 42007713370 timed the
  * Forest journey out at 180s still in its last click, and its re-run passed.
@@ -825,7 +825,7 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     // back; Settings → Video is the next test) on CI's software GL, where the
     // open camp, drawing flat out, takes both CPUs. With Settings in it,
     // `leanInto`'s bursts and one read a fact it took 138s under
-    // `taskset -c 0,1` (hub-eu-1 runs this file ~2.2x slower, and timed it
+    // `taskset -c 0,1` (the 2-CPU CI runner runs this file ~2.2x slower, and timed it
     // out at 180s in build-sites 41867545624); ~58s with in-page waits
     // (`holdUntilBlocked`) and merged reads. It still timed out at 180s on
     // 2026-11-05 (build-sites 42007713370, passed on re-run), so the camp
@@ -1116,7 +1116,7 @@ async function campTo2dByKey(page: Page, canvas: Locator): Promise<void> {
 test('Settings → Video swaps the open camp\'s model tier live, then Reset to Auto', async ({ game }) => {
     // Its own test since 2026-11-04: inside the journey above, even with
     // that journey's round trips cut, the two ran ~80s under `taskset -c 0,1`,
-    // ~175s of its 180s on hub-eu-1 (build-sites 41867545624 timed out). This
+    // ~175s of its 180s on the CI runner (build-sites 41867545624 timed out). This
     // half takes ~30s; the warm reset between them is a few seconds and no
     // page boot.
     const { page } = game;

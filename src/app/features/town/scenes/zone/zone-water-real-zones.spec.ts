@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import LAKE_MAP from '../../../../../../public/maps/zone-waterfall-lake.json';
@@ -9,9 +7,9 @@ import LAKE from '../../../../../testing/fixtures/zone-waterfall-lake-obstacles.
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
 import { mapReach, reachGrid, type ObstacleFixture } from '../../../../../testing/station-reach';
 import { rosterBodies, type SpriteFrameSizes } from '../../../../../testing/sprite-frames';
+import { decodeRuns, loadPixelFixture, paintingFacts, standInPainting } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import type { ZoneAmbienceDependencies, ZoneAmbienceSpec, ZoneWaterRegion } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
@@ -22,19 +20,40 @@ import { zoneDescriptor } from '../../../../core/scenes/district-kit/zone-descri
 
 // The two shipped water sidecars, held against the unchanged native art they
 // were traced on (doc 61-zone-ambience-proof). Every pixel claim below reads
-// the decoded painting itself, never a copy of the authored numbers.
-const ART = 'docs/reference/zone-paintings/staging/feature/zone';
-const manifest = JSON.parse(readFileSync(`${ART}/manifest.json`, 'utf8')) as {
-    zones: { slug: string; image: string; width: number; height: number; sha256: string; source: string }[];
+// the classes the zone pixel generator gave each of the painting's pixels
+// (`src/testing/zone-pixels/zone-water-real-zones.derive.ts`), never a copy of
+// the authored numbers: `wet` is painted water in both palettes (saturated
+// blue, or the near-white foam and sparkle family), `land` is grass, sand,
+// rock, timber and the wheel (all carry more red or green than blue), `foam`
+// is the falls' pure painted white (248, 248, 248) and `wheel` the river's
+// red water-wheel timber. The renderer mounts over the painting's stand-in
+// (its size and real alpha).
+const manifest = JSON.parse(readFileSync('src/testing/fixtures/zone-manifest.json', 'utf8')) as {
+    zones: { slug: string; image: string; width: number; height: number; source: string }[];
 };
+type PixelClass = 'wet' | 'land' | 'foam' | 'wheel';
+const CLASSES = loadPixelFixture<Record<string, { width: number; height: number } & Partial<Record<PixelClass, number[]>>>>('zone-water-real-zones');
 
-interface Painting { image: RgbaImage; spec: ZoneAmbienceSpec; rasters: RasterWaterRegion[]; owner: Int16Array }
+interface Painting {
+    image: { width: number; height: number; data: Uint8ClampedArray };
+    classes: Partial<Record<PixelClass, Uint8Array>>;
+    spec: ZoneAmbienceSpec; rasters: RasterWaterRegion[]; owner: Int16Array;
+}
 function painting(slug: string): Painting {
-    const bytes = readFileSync(`${ART}/${slug}.png`);
     const record = manifest.zones.find(row => row.slug === slug)!;
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe(record.sha256);
-    const image = decodePng(bytes, inflateSync);
+    const facts = paintingFacts(slug);
+    const image = standInPainting(slug);
+    expect([facts.width, facts.height]).toEqual([record.width, record.height]);
     expect([image.width, image.height]).toEqual([record.width, record.height]);
+    const derived = CLASSES[slug]!;
+    expect([derived.width, derived.height], `${slug} classes were derived at the native size`).toEqual([image.width, image.height]);
+    const classes: Painting['classes'] = {};
+    for (const name of ['wet', 'land', 'foam', 'wheel'] as const) {
+        const runs = derived[name];
+        if (!runs) continue;
+        classes[name] = decodeRuns(runs);
+        expect(classes[name], `${slug} ${name}`).toHaveLength(image.width * image.height);
+    }
     const input: unknown = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8'));
     const spec = parseZoneAmbienceSpec(input, slug, { width: image.width, height: image.height });
     expect(spec, `${slug} sidecar parses strictly against its native painting`).not.toBeNull();
@@ -43,14 +62,15 @@ function painting(slug: string): Painting {
     const rasters = rasterWaterRegions(spec!);
     const owner = new Int16Array(image.width * image.height).fill(-1);
     rasters.forEach((raster, index) => raster.mask.data.forEach((on, p) => { if (on) owner[p] = index; }));
-    return { image, spec: spec!, rasters, owner };
+    return { image, classes, spec: spec!, rasters, owner };
 }
 
-const rgb = ({ image }: Painting, p: number) => [image.data[p * 4], image.data[p * 4 + 1], image.data[p * 4 + 2]] as const;
-/** Painted water in both palettes: saturated blue, or the near-white foam/sparkle family. */
-const wet = ([r, g, b]: readonly number[]) => (b >= 150 && b - r >= 100) || (r >= 144 && g >= 200 && b >= 240);
-/** Grass, sand, rock, timber and the wheel all carry more red or green than blue. */
-const land = ([r, g, b]: readonly number[]) => g > b + 8 || r > b + 8;
+/** Is pixel `p` of the class, as the generator classed it? */
+const is = (art: Painting, name: PixelClass, p: number): boolean => {
+    const mask = art.classes[name];
+    if (!mask) throw new Error(`no ${name} class derived for ${art.spec.slug}`);
+    return mask[p] === 1;
+};
 const regionAt = (art: Painting, x: number, y: number) => {
     const index = art.owner[y * art.image.width + x];
     return index < 0 ? null : art.rasters[index].region;
@@ -61,17 +81,17 @@ const holeAround = (region: ZoneWaterRegion, x: number, y: number) =>
 function containment(art: Painting) {
     let owned = 0, ownedLand = 0, ownedUnpainted = 0, water = 0, waterOwned = 0;
     for (let p = 0; p < art.owner.length; p++) {
-        const colour = rgb(art, p);
-        if (wet(colour)) { water++; if (art.owner[p] >= 0) waterOwned++; }
+        const wet = is(art, 'wet', p);
+        if (wet) { water++; if (art.owner[p] >= 0) waterOwned++; }
         if (art.owner[p] < 0) continue;
         owned++;
-        if (land(colour)) ownedLand++;
-        if (!wet(colour)) ownedUnpainted++;
+        if (is(art, 'land', p)) ownedLand++;
+        if (!wet) ownedUnpainted++;
     }
     return { owned, ownedLand, ownedUnpainted, coverage: waterOwned / water };
 }
 
-/** Mount the shipped renderer on the decoded art: the visit budget, not arithmetic, decides what mounts. */
+/** Mount the shipped renderer on the painting's stand-in: the visit budget, not arithmetic, decides what mounts. */
 async function mountedDiagnostics(art: Painting) {
     const sprite = () => {
         const object = {
@@ -143,7 +163,7 @@ describe('Waterfall Lake water sidecar', () => {
         for (let y = 150; y < 220; y++) for (let x = 190; x < 270; x++) {
             if (!pointInWaterPolygon(x + 0.5, y + 0.5, island)) continue;
             inside++;
-            if (!wet(rgb(art, y * art.image.width + x))) dry++;
+            if (!is(art, 'wet', y * art.image.width + x)) dry++;
         }
         expect(inside).toBeGreaterThan(600);
         expect(dry / inside).toBeGreaterThan(0.9);
@@ -154,8 +174,7 @@ describe('Waterfall Lake water sidecar', () => {
         expect(fall.mask.bounds).toEqual({ x: 192, y: 0, w: 72, h: 79 });
         let foam = 0, footFoam = 0;
         for (let p = 0; p < art.owner.length; p++) {
-            const [r, g, b] = rgb(art, p);
-            if (r !== 248 || g !== 248 || b !== 248 || !fall.mask.data[p]) continue;
+            if (!is(art, 'foam', p) || !fall.mask.data[p]) continue;
             foam++;
             if (fall.foot[p]) footFoam++;
         }
@@ -198,8 +217,7 @@ describe('Rub-a-Dub River water sidecar', () => {
             expect(fall.mask.bounds?.y, fall.region.id).toBe(0);
             let white = 0;
             for (let p = 0; p < art.owner.length; p++) {
-                const [r, g, b] = rgb(art, p);
-                if (fall.foot[p] && r === 248 && g === 248 && b === 248) white++;
+                if (fall.foot[p] && is(art, 'foam', p)) white++;
             }
             expect(white, `${fall.region.id} foot band holds its painted foam`).toBeGreaterThan(10);
         }
@@ -231,8 +249,7 @@ describe('Rub-a-Dub River water sidecar', () => {
         expect(holeAround(reach, 310, 175)).toBeDefined();
         let wheel = 0;
         for (let p = 0; p < art.owner.length; p++) {
-            const [r, g, b] = rgb(art, p);
-            if (r > 100 && r > g + 40 && r > b + 40) {
+            if (is(art, 'wheel', p)) {
                 wheel++;
                 expect(art.owner[p], `wheel pixel ${p % art.image.width},${Math.floor(p / art.image.width)}`).toBe(-1);
             }

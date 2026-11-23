@@ -1,6 +1,6 @@
 # 59 — Menus and entry points: one door per surface
 
-_Provenance: written 2026-10-12 by fleet job #2712 (docs only, no code). Every
+_Provenance: written 2026-10-12 by automated job #2712 (docs only, no code). Every
 `file:line` was read at `ee3ca58c`. Line numbers drift, so a child ticket
 re-reads its lines first. Code paths are under `src/app/`. Each decision in
 §3 is **Decided** by this doc and names the alternative the owner can pick

@@ -1,6 +1,6 @@
 # 75 — Zosma's café: one public café per world
 
-_Provenance: fleet job 6076, 2026-11-14. This is the first child of #4189. The
+_Provenance: automated job 6076, 2026-11-14. This is the first child of #4189. The
 #4189 planner could not read pmd-online, which is a submodule outside that
 sandbox, so this doc does the reading the plan could not. **Docs only: no
 code changed.** The café design in §2 is the #4189 plan's. It is written down
@@ -766,8 +766,8 @@ typecheck with "has no exported member" until `pnpm run build` there.
 Every client ticket runs `pnpm run lint`, `pnpm run typecheck`,
 `pnpm run test:dir` while iterating, and `pnpm run test` once.
 `combat-replay.golden.spec.ts` and the kitchen goldens must stay green with
-identical outputs. A fleet job cannot run Playwright
-(`config/fleet-e2e-guard.mjs`), so the one e2e journey below is written in
+identical outputs. An automated job cannot run Playwright
+(the monorepo's e2e guard refuses it), so the one e2e journey below is written in
 the ticket and proven in CI.
 
 ### §6.1 client-cafe-state: the café's world state on the client

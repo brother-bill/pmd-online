@@ -1,6 +1,6 @@
 # 09 — Persistence & API (RxDB + api-time)
 
-_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Automated jobs have since edited it in place as each part shipped._
 
 **Model (decided):** the client is authoritative for the player's own
 progress, held in RxDB (IndexedDB via Dexie — already wired in

@@ -1,6 +1,6 @@
 # PixelLab jobs and assets: Spinda's Café concept (2026-11-06)
 
-**Generations used: 332** (balance went from 1,397 to 1,065 subscription generations; $0 of paid credit). Breakdown: 31 `create_image_pro` calls at 10 each, of which one failed and was not charged (`chair16`), plus 2 `create_ui_asset` at 10 each, 1 `create_tiles_pro` at 10, and 2 `create_topdown_tileset` at 1 each.
+**Generations used: 332.** Breakdown: 31 `create_image_pro` calls at 10 each, of which one failed and was not charged (`chair16`), plus 2 `create_ui_asset` at 10 each, 1 `create_tiles_pro` at 10, and 2 `create_topdown_tileset` at 1 each.
 
 **How to re-fetch:**
 
@@ -67,7 +67,7 @@
 
 The steak and the hotcakes at their five doneness stages, 12x12 each (`food_<dish>_<stage>`, `inventory.md` "Timed food and the doneness gauge"). A preview of the ten as shipped, with a red-green color-blind simulation under each row, is `food-frames.png`.
 
-**Generations used: 140** (balance went from 647 to 507 subscription generations; $0 of paid credit): 14 `create_image_pro` calls at 16x16, 10 generations and 64 candidates each.
+**Generations used: 140:** 14 `create_image_pro` calls at 16x16, 10 generations and 64 candidates each.
 
 **Every call:** 16x16, transparent, `style_copy` outline + detail + shading from the style reference, and a sub-palette of `style-guide.md`'s 29 hexes (ink and oak for all; the reds and creams for the steak; the creams and brass for the hotcakes; no metal, green or water).
 

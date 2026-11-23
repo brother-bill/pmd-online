@@ -21,7 +21,7 @@ import { recyclingForks, workerHeapLimitBytes } from './vitest-recycling-pool';
  * sizing is shared by every vitest config in the workspace and lives in the
  * superproject's `config/test-workers.mjs`, which says why 23 workers on a
  * 4-CPU quota turned 65ms specs into 5s timeouts, and why 23 workers on a box
- * with no quota killed two fleet jobs with exit 134. It prints one
+ * with no quota killed two automated agent jobs with exit 134. It prints one
  * `[vitest.config]` line per run, ending in which limit won: a log showing 23
  * workers on a quota-capped box is the regression, and a missing line means
  * this file was not loaded at all (a wrong `runnerConfig` path is accepted in
@@ -63,8 +63,8 @@ const MiB = 1024 ** 2;
  * above every measured tree peak (8.75 ≥ 8.56, 9.75 ≥ 9.55, 10.75 ≥ 9.89).
  * The line is conservative past 4 workers, where each worker costs less.
  *
- * The previous figures (6 GiB + 832 MiB, 2026-10-24, RSS) gave brobot-mc1's
- * 12 GiB slice 4 workers. These give it 2 (peak 8.6 GiB with the runner's own
+ * The previous figures (6 GiB + 832 MiB, 2026-10-24, RSS) gave a self-hosted
+ * runner's 12 GiB slice 4 workers. These give it 2 (peak 8.6 GiB with the runner's own
  * ~1.4 GiB beside it). Under #1241's toolchain (esbuild 0.28) the same suite
  * peaked at 13.8 GiB with 4 workers and the slice thrashed until the runner
  * dropped. Re-measure after any Angular or esbuild bump, or when the suite
@@ -74,7 +74,7 @@ const MiB = 1024 ** 2;
  * swaps for a quarter of an hour and then fails as if a test had. So when the
  * cgroup's memory LIMIT is under it, `vitestWorkers` exits 10 with
  * `[vitest.config] refusing to start: …` (the need and the limit) instead.
- * hub-eu-1's 5 GiB runner unit is that case. `VITEST_IGNORE_MEMORY_LIMIT=1`
+ * A CI runner with a 5 GiB unit is that case. `VITEST_IGNORE_MEMORY_LIMIT=1`
  * runs it anyway. The bump gate's `scripts/unit-memory-fit.mjs` reads these
  * two numbers from this file to refuse the same box before it typechecks.
  *
@@ -91,7 +91,7 @@ const MiB = 1024 ** 2;
  * at 2 workers, under 8.75), and above two workers the pool only shrinks what
  * each one held. What moved is the BUILD. It had grown with the suite (+28%
  * spec files since 2026-11-03) to ~8.5 GiB, past the "main + one worker
- * covers the build" rule (7.75), and the 8 GiB fleet containers passed only
+ * covers the build" rule (7.75), and the 8 GiB development containers passed only
  * by swapping.
  *
  * Most of that was not the build's work. @angular/build keeps the spec

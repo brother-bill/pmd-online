@@ -1,30 +1,42 @@
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { inflateSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import PEANUT from '../../../../../../public/zone-ambience/peanut-swamp.json';
 import TURTLE from '../../../../../../public/zone-ambience/turtleshell-pond.json';
 import { TestEventEmitter } from '../../../../../testing/phaser.mock';
+import { decodeRuns, loadPixelFixture, paintingFacts, standInPainting } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { parseZoneAmbienceSpec, type ZoneAmbienceDependencies } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
-import { isWaterPixel } from '../../../../core/scenes/district-kit/district-water-mask';
 import { rasterWaterRegions } from '../../../../core/scenes/district-kit/ambience/water/water-regions';
 import { bakeWaterFrame } from '../../../../core/scenes/district-kit/ambience/water/water-frame';
 import { WaterRenderer, ZoneAmbienceBudget } from '../../../../core/scenes/district-kit/ambience/water/water-renderer';
 
+// Each painting's reviewed water rule (`isWaterPixel`), its painted
+// reflection colors and the shipped bake over its real pixels are the zone
+// pixel generator's (`src/testing/zone-pixels/native-home-pond-ambience.derive.ts`);
+// this spec reads their verdicts. The renderer itself bakes and mounts over
+// the painting's stand-in: its size and real alpha, each pixel its own
+// hashed color, so a frame that copies or lifts the wrong pixel still fails.
+interface DerivedPond {
+    width: number; height: number;
+    /** Opaque native water by the zone's reviewed rule, as runs. */
+    water: number[];
+    /** Turtleshell Pond's four painted reflection colors, as runs. */
+    reflection?: number[];
+    /** `bakeWaterFrame` over the real painting: frames 0 and 4 differ per region; the lift bound over every frame. */
+    shimmer: { regions: { id: string; changes: boolean }[]; outside: number; worst: number };
+}
+const DERIVED = loadPixelFixture<Record<string, DerivedPond>>('native-home-pond-ambience');
+const MANIFEST = JSON.parse(readFileSync('src/testing/fixtures/zone-manifest.json', 'utf8')) as { zones: { slug: string; sha256?: string }[] };
+
 const ZONES = [
     { slug: 'peanut-swamp', sidecar: PEANUT, width: 528, height: 336, regions: 7,
         hash: '93cf8932dad8aad28f7a5231cc3ebec8a0a4f64beee3ee171fddf23f4812e0c6',
-        water: { hue: [180, 230] as const, minSaturation: 0.2, minLightness: 0.12, maxLightness: 0.5, erode: 0, minRegionPx: 1 },
         protected: [[0, 0, 100, 46], [30, 72, 75, 62], [428, 66, 80, 62], [472, 196, 56, 68], [0, 286, 82, 50],
             [170, 8, 105, 105], [237, 110, 80, 53], [320, 87, 73, 60], [172, 293, 112, 43], [404, 278, 88, 58], [0, 154, 41, 75]],
     },
     { slug: 'turtleshell-pond', sidecar: TURTLE, width: 480, height: 336, regions: 4,
         hash: '86ced91b86f4b46f0a7fdfd7aa22d08b12496c9884c40cd95e8f710a726b07c2',
-        water: { hue: [155, 215] as const, minSaturation: 0.2, minLightness: 0.6, maxLightness: 1, erode: 0, minRegionPx: 1 },
         protected: [[0, 0, 480, 48], [174, 8, 106, 80], [208, 56, 132, 160], [112, 100, 52, 56],
             [336, 184, 60, 62], [78, 190, 98, 54], [172, 148, 72, 70]],
     },
@@ -69,16 +81,20 @@ function rendererScene() {
 }
 
 for (const zone of ZONES) describe(`${zone.slug} genuine native pond masks`, () => {
-    const relative = `docs/reference/zone-paintings/staging/feature/zone/${zone.slug}.png`;
-    const path = ['.', 'apps/pmd-online'].map(base => join(process.cwd(), base, relative)).find(existsSync)!;
-    const bytes = readFileSync(path);
-    const image = decodePng(bytes, input => new Uint8Array(inflateSync(input)));
+    const image = standInPainting(zone.slug, 'pattern');
+    const derived = DERIVED[zone.slug]!;
+    const water = decodeRuns(derived.water);
     const spec = parseZoneAmbienceSpec(zone.sidecar, zone.slug, image)!;
     const regions = rasterWaterRegions(spec);
 
     it('matches the immutable native painting and strict dimensions without disabling the existing biome', () => {
-        expect(createHash('sha256').update(bytes).digest('hex')).toBe(zone.hash);
+        // The generator reads the painting held to this pin, the zone manifest's.
+        expect(MANIFEST.zones.find(row => row.slug === zone.slug)?.sha256).toBe(zone.hash);
+        const facts = paintingFacts(zone.slug);
+        expect([facts.width, facts.height]).toEqual([zone.width, zone.height]);
         expect([image.width, image.height]).toEqual([zone.width, zone.height]);
+        expect([derived.width, derived.height]).toEqual([zone.width, zone.height]);
+        expect(water).toHaveLength(zone.width * zone.height);
         expect(spec).not.toBeNull();
         expect(spec.biome).toBeUndefined();
         expect(regions).toHaveLength(zone.regions);
@@ -97,8 +113,8 @@ for (const zone of ZONES) describe(`${zone.slug} genuine native pond masks`, () 
             for (let i = 0; i < mask.data.length; i++) if (mask.data[i]) {
                 if (selected[i]) overlap++;
                 selected[i] = 1;
-                const p = i * 4;
-                if (image.data[p + 3] !== 255 || !isWaterPixel(image.data[p], image.data[p + 1], image.data[p + 2], zone.water)) wrong++;
+                // Opaque and native water by the zone's reviewed rule, as the generator classed it.
+                if (!water[i]) wrong++;
             }
         }
         expect(wrong, 'a destination pixel must be actual native water, not a blue shrub or land').toBe(0);
@@ -120,9 +136,11 @@ for (const zone of ZONES) describe(`${zone.slug} genuine native pond masks`, () 
     });
 
     if (zone.slug === 'turtleshell-pond') it('never splits a painted reflection component across animated and static water', () => {
-        const colours = new Set(['208,232,240', '184,232,240', '176,248,224', '224,248,224']);
+        // The painted reflection colors (208,232,240 184,232,240 176,248,224 224,248,224), as the generator classed each pixel.
+        const reflection = decodeRuns(derived.reflection!);
+        expect(reflection).toHaveLength(image.width * image.height);
         const visited = new Uint8Array(image.width * image.height);
-        const colourAt = (i: number) => colours.has(Array.from(image.data.subarray(i * 4, i * 4 + 3)).join(','));
+        const colourAt = (i: number) => reflection[i] === 1;
         let checked = 0;
         for (let i = 0; i < visited.length; i++) {
             if (visited[i] || !colourAt(i)) continue;
@@ -161,6 +179,8 @@ for (const zone of ZONES) describe(`${zone.slug} genuine native pond masks`, () 
         }
         expect(regions.length + 1).toBeLessThanOrEqual(BALANCE.zoneAmbience.limits.maxTextures);
         expect(retained + 4096).toBeLessThanOrEqual(BALANCE.zoneAmbience.limits.resourceBudgetBytes);
+        // The same bake over the real painting's colors changes too, region for region.
+        expect(derived.shimmer.regions).toEqual(regions.map(({ region }) => ({ id: region.id, changes: true })));
     });
 
     it('only lifts native water colour within the shared translucent shimmer, so a mask edge cannot recolour it', () => {
@@ -189,7 +209,10 @@ for (const zone of ZONES) describe(`${zone.slug} genuine native pond masks`, () 
         }
         expect(outside, 'composited pixels that darken, recolour or exceed the translucent lift').toBe(0);
         expect(worst, 'the shimmer is visible at all').toBeGreaterThan(1);
-        expect(worst, 'quiet native pond shimmer stays within eight RGB levels').toBeLessThanOrEqual(8);
+        // The same bound and the size of the lift over the real painting's colors.
+        expect(derived.shimmer.outside, 'native composited pixels that darken, recolour or exceed the translucent lift').toBe(0);
+        expect(derived.shimmer.worst, 'the shimmer is visible at all on the native water').toBeGreaterThan(1);
+        expect(derived.shimmer.worst, 'quiet native pond shimmer stays within eight RGB levels').toBeLessThanOrEqual(8);
     });
 
     it('mounts all actual atlases, freezes live motion, suspends and releases owned resources', async () => {

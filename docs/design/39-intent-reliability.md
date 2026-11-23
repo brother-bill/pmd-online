@@ -1,6 +1,6 @@
 # 39 — Intent reliability (peer → host: seq, ack, resend)
 
-_Provenance: written as a fleet proposal in PR #240 (2026-09-21), with the
+_Provenance: written as an automated job's proposal in PR #240 (2026-09-21), with the
 owner's §6 decisions folded in by PR #242. The dungeon-floor channel was
 implemented on 2026-09-25, the dojo lobby and the table channel on
 2026-09-28._
@@ -478,7 +478,7 @@ cannot see (a *rejected* move, a warp, a knockback).
   `intentsSeen` advances. So the watermark regresses with the effects, and
   each sender re-sends exactly the intents whose effects were lost — no
   more, no less. The comment at `:1357-1362` names "a lost `defeatEnemy`
-  the hash structurally cannot notice" as the shape the fleet has already
+  the hash structurally cannot notice" as the shape the project has already
   hit; this is the mechanism that closes it.
 - `FloorHost.resumeFrom` (`floor-host.ts:75-77`) is unchanged. The
   event-seq space and the intent-seq space are independent by design; only
@@ -863,7 +863,7 @@ regression for `damageEnemy`). 6, 7, 8 and 9 can land in any order after 5.
 line). 12's table half depends only on 2; its dojo half is independent of
 the floor work entirely.
 
-Steps 5, 11 and 12 touch service files other fleet work also edits
+Steps 5, 11 and 12 touch service files other parallel work also edits
 (`floor-sync.service.ts`, `table-session.service.ts`); the audit's
 parallelism note applies — the table half of 12 does not touch
 `party-session.service.ts` if the seq rides the existing envelope, but its

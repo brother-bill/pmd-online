@@ -1,7 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import RIDGE_MAP from '../../../../../../public/maps/zone-darkness-ridge.json';
@@ -20,6 +18,8 @@ import RAINBOW from '../../../../../testing/fixtures/zone-rainbow-peak-obstacles
 import STRATOS from '../../../../../testing/fixtures/zone-stratos-lookout-obstacles.json';
 import OBJECTS from '../../../../../testing/fixtures/objects-manifest.json';
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
+import ZONE_MANIFEST from '../../../../../testing/fixtures/zone-manifest.json';
+import { decodeRuns, loadPixelFixture, paintingFacts, type PaintingFacts } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { STATION_RADIUS, mapReach, reachGrid, type ObstacleFixture } from '../../../../../testing/station-reach';
 import { rosterBodies, type SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { readDistrictMap, type ColliderSpec, type MapPoint, type MapRect } from '../../../../core/scenes/district-kit/district-map';
@@ -28,7 +28,6 @@ import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { lightLuma, lightMapAt, presentLights } from '../../../../shared/lib/lighting/light-map';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
 import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
-import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { parseZoneAmbienceSpec, type ZoneAmbienceLamp, type ZoneAmbienceSpec, type ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodAmbientAt, zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
 import { objectSheetFor } from '../district/object-sheet';
@@ -44,17 +43,26 @@ vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock'
  * The mountain and sky Friend Areas' ambience sidecars (parent #4613): each
  * one's mood, its placed lamps, the glows painted into the art, and open
  * water where the painting has any (only Rainbow Peak's sea). Every claim is
- * held against the tracked native painting it was authored on (SHA-256
- * checked), the objects manifest fixture the lamp art comes from, and the
+ * held against the native painting it was authored on, through what the zone
+ * pixel generator derived from it
+ * (`src/testing/zone-pixels/zone-ambience-mountains-sky.derive.ts`: its size,
+ * the crystal cyan and sea masks, the color under the moon light), the zone
+ * manifest whose byte pins the generator audits, the objects manifest
+ * fixture the lamp art comes from, and the
  * map's own collision, flooded with the lamps' runtime footprints as
  * `extra` (a runtime solid has to reach `station-reach.ts`, says
  * `DistrictScene.addSolidRect`).
  */
 
-const ART = 'docs/reference/zone-paintings/staging/feature/zone';
-const MANIFEST = JSON.parse(readFileSync(`${ART}/manifest.json`, 'utf8')) as {
-    zones: { slug: string; image: string; width: number; height: number; sha256: string; source: string }[];
-};
+const MANIFEST = ZONE_MANIFEST;
+const DERIVED = loadPixelFixture<{
+    /** Which pixels are the crystal tops' painted cyan (green and blue at least 180, red under 140), as runs. */
+    'darkness-ridge': { width: number; height: number; cyan: number[] };
+    /** The moon light's place as the generator read it, and the painted color there. */
+    'mt-moonview': { moon: { x: number; y: number; rgb: [number, number, number] } };
+    /** Which pixels are the painted sea's blue, or the pale crest band along its edge and in its wisps, as runs. */
+    'rainbow-peak': { width: number; height: number; sea: number[] };
+}>('zone-ambience-mountains-sky');
 const SHEETS = new Map((OBJECTS.sheets as SheetEntry[]).map(sheet => [sheet.key, sheet]));
 const BODIES = rosterBodies(FRAMES as SpriteFrameSizes);
 const MIDNIGHT = 23 * 60;
@@ -88,15 +96,13 @@ const AREAS: readonly Area[] = [
     { slug: 'stratos-lookout', mood: 'alpine', fixture: STRATOS as ObstacleFixture, map: STRATOS_MAP },
 ];
 
-interface Painting { image: RgbaImage; input: unknown; spec: ZoneAmbienceSpec }
+interface Painting { image: PaintingFacts; input: unknown; spec: ZoneAmbienceSpec }
 
-/** The tracked native painting (its bytes are the manifest's), and the sidecar parsed strictly against it. */
+/** The native painting's facts (its size is the manifest's), and the sidecar parsed strictly against it. */
 function painting(slug: string): Painting {
-    const bytes = readFileSync(`${ART}/${slug}.png`);
     const record = MANIFEST.zones.find(row => row.slug === slug)!;
-    expect(createHash('sha256').update(bytes).digest('hex'), `${slug} painting bytes`).toBe(record.sha256);
-    const image = decodePng(bytes, inflateSync);
-    expect([image.width, image.height]).toEqual([record.width, record.height]);
+    const image = paintingFacts(record.image);
+    expect([image.width, image.height], `${slug} painting`).toEqual([record.width, record.height]);
     const input: unknown = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8'));
     const spec = parseZoneAmbienceSpec(input, slug, { width: image.width, height: image.height });
     expect(spec, `${slug} sidecar parses strictly against its native painting`).not.toBeNull();
@@ -300,27 +306,31 @@ describe('the painted glows the mountain and sky nights light', () => {
 
     it('centers Darkness Ridge\'s crystal lights on the painted cyan crystal tops', () => {
         const { image, spec } = painting('darkness-ridge');
+        const derived = DERIVED['darkness-ridge'];
+        expect([derived.width, derived.height]).toEqual([image.width, image.height]);
+        const mask = decodeRuns(derived.cyan);
         for (const id of ['west-crystal', 'east-crystal']) {
             const light = spec.lights!.find(entry => entry.id === id)!;
             let cyan = 0;
             for (let y = light.y - 12; y <= light.y + 12; y++) for (let x = light.x - 12; x <= light.x + 12; x++) {
-                const p = (y * image.width + x) * 4;
-                const [r, g, b] = [image.data[p], image.data[p + 1], image.data[p + 2]];
-                if (g >= 180 && b >= 180 && r < 140) cyan++;
+                if (mask[y * image.width + x] === 1) cyan++;
             }
             expect(cyan, id).toBeGreaterThan(60);
         }
     });
 
     it('centers Mt. Moonview\'s moon light on the painted moon', () => {
-        const { image, spec } = painting('mt-moonview');
+        const { spec } = painting('mt-moonview');
         const moon = spec.lights!.find(entry => entry.id === 'moon')!;
-        const p = (moon.y * image.width + moon.x) * 4;
+        // The generator sampled the painting where the sidecar put the moon; a moved moon is sampled again first.
+        const sampled = DERIVED['mt-moonview'].moon;
+        expect({ x: sampled.x, y: sampled.y }).toEqual({ x: moon.x, y: moon.y });
+        const [r, g, b] = sampled.rgb;
         // The pale yellow disc, not the night sky round it.
-        expect(image.data[p]).toBeGreaterThan(220);
-        expect(image.data[p + 1]).toBeGreaterThan(220);
-        expect(image.data[p + 2]).toBeGreaterThan(150);
-        expect(image.data[p + 2]).toBeLessThan(image.data[p]);
+        expect(r).toBeGreaterThan(220);
+        expect(g).toBeGreaterThan(220);
+        expect(b).toBeGreaterThan(150);
+        expect(b).toBeLessThan(r);
     });
 });
 
@@ -328,9 +338,9 @@ describe('Rainbow Peak sea', () => {
     const { image, spec } = painting('rainbow-peak');
     const owner = new Int16Array(image.width * image.height).fill(-1);
     rasterWaterRegions(spec).forEach((raster, index) => raster.mask.data.forEach((on, p) => { if (on) owner[p] = index; }));
-    const rgb = (p: number) => [image.data[p * 4], image.data[p * 4 + 1], image.data[p * 4 + 2]] as const;
-    /** The painted sea's blue, and the pale crest band along its edge and in its wisps. */
-    const sea = ([r, g, b]: readonly number[]) => (b >= 200 && b - r >= 30) || (b >= 200 && g >= 230 && r >= 150 && b < 240);
+    /** The painted sea's blue, and the pale crest band along its edge and in its wisps (the generator's mask). */
+    const seaMask = decodeRuns(DERIVED['rainbow-peak'].sea);
+    const sea = (p: number) => seaMask[p] === 1;
 
     it('is the one painting of the seven with open water: two still reaches either side of the summit', () => {
         for (const area of AREAS) {
@@ -340,9 +350,11 @@ describe('Rainbow Peak sea', () => {
     });
 
     it('owns painted sea only, and nearly all of it', () => {
+        expect([DERIVED['rainbow-peak'].width, DERIVED['rainbow-peak'].height]).toEqual([image.width, image.height]);
+        expect(seaMask.length).toBe(owner.length);
         let owned = 0, ownedSea = 0, seaTop = 0, seaTopOwned = 0;
         for (let p = 0; p < owner.length; p++) {
-            const wet = sea(rgb(p));
+            const wet = sea(p);
             if (owner[p] >= 0) { owned++; if (wet) ownedSea++; }
             // The band above the cloud bank; the summit's own sky-blue rock shading is below it.
             if (wet && Math.floor(p / image.width) < 60) { seaTop++; if (owner[p] >= 0) seaTopOwned++; }

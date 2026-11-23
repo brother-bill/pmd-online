@@ -33,7 +33,7 @@
  * `--prefix after` picks the after walk and `--prefix before` the before
  * one; `--walk before|after` overrides that for any other prefix.
  *
- * It launches Chromium, so it cannot run in a fleet agent job
+ * It launches Chromium, so it cannot run in an automated agent job
  * (config/fleet-e2e-guard.mjs's reason holds for any browser). From
  * apps/pmd-online, in the operator's shell:
  *

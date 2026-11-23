@@ -443,6 +443,13 @@ let nextDialogId = 0;
     ],
 })
 export class PartyStatusDialogComponent {
+    /**
+     * Online only (co-op parties pair over public signaling relays): in the
+     * community build `DialogService.open` shows the "not available in this
+     * build" notice instead (`OnlineOnlyDialog`).
+     */
+    static readonly onlineOnly = { titleKey: 'story.party.status.title' } as const;
+
     private readonly trans = inject(TranslationService);
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);

@@ -1,6 +1,6 @@
 // A guard on Phaser's OWN `GamepadPlugin` prototype, not on a patch of ours.
 //
-// fleet/job-344 ("losing a raid, then re-entering, crashes"): Phaser 3.90's
+// The bug report ("losing a raid, then re-entering, crashes"): Phaser 3.90's
 // `GamepadPlugin.stopListeners()` and `disconnectAll()` dereferenced every
 // slot of `this.gamepads`, which `refreshPads()` fills at the BROWSER's
 // `Gamepad.index` — so after a reconnect, an idle-timed-out pad or a device

@@ -1,5 +1,5 @@
 /**
- * The 2026-11-21 recapture (fleet job 6605): the v5 cuts brought up to the
+ * The 2026-11-21 recapture: the v5 cuts brought up to the
  * game as it is now. Review cuts `v-town-v6` (intro) and `v-town-v6-title`
  * (the loop); the live cuts stay `v-town-v5*` until the owner approves.
  *

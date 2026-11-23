@@ -376,6 +376,13 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
     ],
 })
 export class GiftsDialogComponent {
+    /**
+     * Online only (gifts are sent through api-time): in the community build `DialogService.open`
+     * shows the "not available in this build" notice instead
+     * (`OnlineOnlyDialog`).
+     */
+    static readonly onlineOnly = { titleKey: 'story.gift.title.mailbox' } as const;
+
     private readonly trans = inject(TranslationService);
     private readonly gifts = inject(GiftService);
     private readonly story = inject(StoryStateService);

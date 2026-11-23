@@ -1,13 +1,13 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
+import { hashString } from '@singularity/pmd-contracts';
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
+import MANIFEST from '../../../../../testing/fixtures/zone-manifest.json';
+import { decodeRuns, loadPixelFixture, paintingFacts, standInPainting } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { lightLuma, lightMapAt, type LightSource } from '../../../../shared/lib/lighting/light-map';
-import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
-import { parseZoneAmbienceSpec, type ZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import { parseZoneAmbienceSpec, type ZoneAmbienceSpec, type ZoneLavaRegion } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
 import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
 import { safeGroundSurfaces, supportedGroundColliders } from '../../../../core/scenes/district-kit/district-ground-surfaces';
@@ -15,16 +15,19 @@ import { rasterLavaRegions } from '../../../../core/scenes/district-kit/ambience
 import { LavaRenderer } from '../../../../core/scenes/district-kit/ambience/lava/lava-renderer';
 import { ZoneAmbienceBudget } from '../../../../core/scenes/district-kit/ambience/water/water-renderer';
 import { campCell, campGroundOf, campReach, type CampGround } from '../../../home/lib/camps/camp-layout';
-import { proposeLava, type LavaRgb } from '../district/ambience/authoring/lava-proposal';
+import type { LavaRgb } from '../district/ambience/authoring/lava-proposal';
 import {
-    CRATER_CORE, CRATER_LAVA_PALETTE, SCORCHED_CAP_HEART, SCORCHED_CAP_RIM, VOLCANIC_PIT_LAVA_PALETTE, VOLCANO_LAVA_TRACES,
+    CRATER_CORE, CRATER_LAVA_PALETTE, SCORCHED_CAP_HEART, SCORCHED_CAP_RIM, VOLCANIC_PIT_LAVA_PALETTE,
 } from '../district/ambience/authoring/volcano-lava-traces';
 import { zoneLavaLights, zoneSidecarLights, type ZoneNightLight } from './zone-night-lights';
 
 /*
  * The three Volcanoes friend areas' sidecars (parent #4613), held against the
- * native paintings they were traced on. Every pixel claim reads the decoded
- * painting, never a copy of the authored numbers.
+ * native paintings they were traced on. Every pixel claim reads what the zone
+ * pixel generator derived from the painting
+ * (`src/testing/zone-pixels/zone-volcano-lava.derive.ts`): the lava
+ * proposal's output over it, and each pixel's class against the zone's traced
+ * palettes (below). Never a copy of the authored numbers.
  *
  * Thresholds, the same for all three:
  * - a sidecar's lava owns at least 97% of the painting's molten pixels;
@@ -34,10 +37,22 @@ import { zoneLavaLights, zoneSidecarLights, type ZoneNightLight } from './zone-n
  *   needed for that (take any one away and some ground goes dark);
  * - the map's walk is the map's: the sidecar draws, it never collides.
  */
-const ART = 'docs/reference/zone-paintings/staging/feature/zone';
-const manifest = JSON.parse(readFileSync(`${ART}/manifest.json`, 'utf8')) as {
-    zones: { slug: string; width: number; height: number; sha256: string }[];
-};
+const manifest: { zones: { slug: string; width: number; height: number; sha256: string }[] } = MANIFEST;
+/**
+ * Per zone: the lava proposal's issues and regions over the painting with the
+ * shipped traces, and each pixel's class as runs (`MOLTEN` set where it is one
+ * of `Zone.molten`, `ALLOWED` where it is one of `Zone.allowed`).
+ */
+const DERIVED = loadPixelFixture<Record<Zone['slug'], {
+    width: number;
+    height: number;
+    /** `hashString` of the JSON of the palettes the classes were drawn with. */
+    palettes: { molten: number; allowed: number };
+    proposal: { issues: string[]; lava: ZoneLavaRegion[] | null };
+    classes: number[];
+}>>('zone-volcano-lava');
+const MOLTEN = 1;
+const ALLOWED = 2;
 const MIN_COVERAGE = 0.97;
 const MAX_STRAY = 0.03;
 /** The light map's luma at a foot, the volcanic night's ambient alone being ~0.19. */
@@ -68,14 +83,11 @@ const ZONES: readonly Zone[] = [
         lights: ['plain-heat', 'west-embers', 'east-ember'], stations: ['house', 'sign'], exits: ['hub'], reach: 2819 },
 ];
 
-const rgbKey = ([r, g, b]: readonly number[]) => (r << 16) | (g << 8) | b;
-
 function load(slug: Zone['slug']) {
-    const bytes = readFileSync(`${ART}/${slug}.png`);
-    const image = decodePng(bytes, inflateSync);
+    const image = paintingFacts(slug);
     const input: unknown = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8'));
     const spec = parseZoneAmbienceSpec(input, slug, { width: image.width, height: image.height });
-    return { bytes, image, input, spec: spec as ZoneAmbienceSpec };
+    return { image, input, spec: spec as ZoneAmbienceSpec };
 }
 
 /** What a visit walks on: the map's obstacles after its bridges, flooded from `spawn` (as friend-area-collision.spec.ts). */
@@ -123,16 +135,17 @@ function rendererScene(): Phaser.Scene {
 }
 
 describe.each(ZONES)('$slug volcano sidecar', zone => {
-    const { bytes, image, input, spec } = load(zone.slug);
+    const { image, input, spec } = load(zone.slug);
+    const derived = DERIVED[zone.slug];
     const rasters = rasterLavaRegions(spec);
     const owner = new Int16Array(image.width * image.height).fill(-1);
     rasters.forEach((raster, index) => raster.mask.forEach((on, p) => { if (on) owner[p] = index; }));
-    const color = (p: number) => rgbKey([image.data[p * 4], image.data[p * 4 + 1], image.data[p * 4 + 2]]);
+    const classes = decodeRuns(derived.classes);
 
     it('is read against the manifest painting and parses strictly to exactly what it says', () => {
         const record = manifest.zones.find(row => row.slug === zone.slug)!;
-        expect(createHash('sha256').update(bytes).digest('hex')).toBe(record.sha256);
         expect([image.width, image.height]).toEqual([record.width, record.height]);
+        expect([derived.width, derived.height]).toEqual([record.width, record.height]);
         expect(spec).not.toBeNull();
         expect(spec).toStrictEqual(input);
         expect(parseZoneAmbienceSpec(input, zone.slug, { width: image.width + 1, height: image.height })).toBeNull();
@@ -146,26 +159,28 @@ describe.each(ZONES)('$slug volcano sidecar', zone => {
     });
 
     it('ships exactly what the lava proposal traces off the painting', () => {
-        const result = proposeLava(zone.slug, image, VOLCANO_LAVA_TRACES[zone.slug]);
-        expect(result.issues).toEqual([]);
-        expect(result.proposal?.lava).toEqual(spec.lava);
+        expect(derived.proposal.issues).toEqual([]);
+        expect(derived.proposal.lava).toEqual(spec.lava);
     });
 
     it(`owns at least ${MIN_COVERAGE * 100}% of the painted lava, and at most ${MAX_STRAY * 100}% of anything else`, () => {
-        const molten = new Set(zone.molten.map(rgbKey)), allowed = new Set(zone.allowed.map(rgbKey));
+        const molten = (p: number) => (classes[p]! & MOLTEN) !== 0, allowed = (p: number) => (classes[p]! & ALLOWED) !== 0;
+        expect(classes.length).toBe(owner.length);
+        // Classed with this zone's palettes, not some other list.
+        expect(derived.palettes).toEqual({ molten: hashString(JSON.stringify(zone.molten)), allowed: hashString(JSON.stringify(zone.allowed)) });
         let painted = 0, covered = 0, owned = 0, stray = 0;
         for (let p = 0; p < owner.length; p++) {
-            if (molten.has(color(p))) { painted++; if (owner[p] >= 0) covered++; }
+            if (molten(p)) { painted++; if (owner[p] >= 0) covered++; }
             if (owner[p] < 0) continue;
             owned++;
-            if (!allowed.has(color(p))) stray++;
+            if (!allowed(p)) stray++;
         }
         expect(covered / painted).toBeGreaterThanOrEqual(MIN_COVERAGE);
         expect(stray / owned).toBeLessThanOrEqual(MAX_STRAY);
         // No region is mostly rock: a small vent's edge is the most any carries (Crater's ring vents, 86% their own).
         for (const raster of rasters) {
             let own = 0;
-            raster.mask.forEach((on, p) => { if (on && allowed.has(color(p))) own++; });
+            raster.mask.forEach((on, p) => { if (on && allowed(p)) own++; });
             expect(own / raster.px, raster.region.id).toBeGreaterThan(0.8);
         }
     });
@@ -214,7 +229,7 @@ describe.each(ZONES)('$slug volcano sidecar', zone => {
             const renderer = new LavaRenderer(rendererScene(), spec, {
                 isVisitValid: () => true, reducedMotion: () => false, quality: () => quality,
                 lightingFrame: () => ({ tint: 0xffffff, duskMix: 0, nightStrength: 0, emissiveStrength: 0, shadow: { x: 0, y: 0 }, lightModulation: 1 }),
-            }, { pixels: { width: image.width, height: image.height, data: new Uint8ClampedArray(image.data) }, budget: new ZoneAmbienceBudget() });
+            }, { pixels: standInPainting(zone.slug), budget: new ZoneAmbienceBudget() });
             expect(await renderer.ready).toBe(true);
             const diagnostics = renderer.diagnostics();
             expect(diagnostics).toMatchObject({ state: 'ready', regionCount: zone.regions, textureCount: 2, issues: [] });

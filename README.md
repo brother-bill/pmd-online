@@ -45,6 +45,21 @@ pnpm run test         # every unit spec
 cd e2e && npx playwright test
 ```
 
+### The community build (fully offline)
+
+```bash
+pnpm run build:community                         # into dist/apps/pmd-online-community
+npx ng serve --configuration community --port 4201   # or serve it while you work
+```
+
+It has no server, sign-in, crash reporting or online play: those features say
+they are not available in this build, and the game is saved in the browser.
+Sprites, maps and sounds load from `/assets-local` on the same origin, so put
+a copy of the asset tree (the CDN's folder layout) in
+`apps/pmd-online/assets-local/` before building (that folder is gitignored).
+`e2e/tests/community-build.spec.ts` plays it with every host but localhost
+blocked.
+
 `CLAUDE.md` and `AGENTS.md` are the working notes for contributors, human or
 agent: the verification checklist, the shared helpers, and the rules the
 specs enforce.

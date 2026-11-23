@@ -1,6 +1,6 @@
 # 21 — The Progression Web: Story Gates, Regions, Revisits
 
-_Provenance: **written by a fleet job as a proposal**, not by the owner — PR #9, 2026-09-08, opened by the fleet runner for fleet job #350 / ticket #151. Largely shipped (regions, gates, revisits — #213); the unshipped parts are still proposals_
+_Provenance: **written by an automated job as a proposal**, not by the owner — PR #9, 2026-09-08, opened by the job runner for automated job #350 / ticket #151. Largely shipped (regions, gates, revisits — #213); the unshipped parts are still proposals_
 
 **Status (2026-11-03): partly stale.** Current and built: gates, regions and
 travel (§2.1–§2.2, #213), the `index` decision (§3), the offline rules (§6).

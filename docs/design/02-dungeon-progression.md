@@ -1,6 +1,6 @@
 # 02 — Dungeon Progression: The 104-Dungeon Main Quest
 
-_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Automated jobs have since edited it in place as each part shipped._
 
 **Status (2026-11-03): partly stale.** The mapping, spawn rules, terrain,
 bonus pool and validators (§4–§7) are current. The linear chain and the

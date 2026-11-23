@@ -116,6 +116,7 @@ import { readGateNoticesOnly, writeGateNoticesOnly } from './gate-prefs';
 import { SetOutFooterComponent } from './footer/set-out-footer.component';
 import { settingOutMembers, type SettingOutMember } from './footer/setting-out';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
+import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 
 /** Visit [region] (doc 68 §5, doc 69 R2): walk to the region's own map. */
 export interface SetOutVisit {
@@ -940,6 +941,8 @@ export class SetOutDialogComponent {
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly crashReports = inject(CrashReportService);
+    /** False in the community build: the raid panel notes there is no server. */
+    private readonly online = inject(ONLINE_FEATURES);
     private readonly serverClock = inject(ServerClock);
     private readonly handbook = inject(HANDBOOK);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -1457,7 +1460,9 @@ export class SetOutDialogComponent {
                 clock,
                 weekKey: week.weekKey,
                 raid: week.raid,
-                source: week.source,
+                // No server in the community build: say so, not "until the
+                // server answers".
+                source: this.online ? week.source : 'build',
                 claimed: this.raidClaimed(),
                 lookOf: id => {
                     const def = getDungeonById(id);

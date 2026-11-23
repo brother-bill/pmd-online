@@ -1,6 +1,6 @@
 # 01 — Difficulty & Balance Tuning Layer
 
-_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Automated jobs have since edited it in place as each part shipped._
 
 ## Problem
 

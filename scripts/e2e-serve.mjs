@@ -9,13 +9,13 @@
 // 405s it into the proxy again. http-proxy opens a fresh connection per hop
 // (`agent: false`) and every hop stays open until the one below answers, so
 // the chain only ends when the URL, one `/?` longer per hop, passes Node's
-// 16 KiB header limit and the last hop gets a 431. One POST measured on the
-// fleet box: 8,113 loopback connections open at once and 6.7s to the 431.
+// 16 KiB header limit and the last hop gets a 431. One POST measured on a
+// development box: 8,113 loopback connections open at once and 6.7s to the 431.
 //
 // Since #1249 every page past the title POSTs a presence heartbeat at once
 // (and each minute), and its install id once a boot, so each boot opened
 // ~16,000 connections. The host has ~28,000 ephemeral ports
-// (32768-60999), and brobot-mc1's runners share them, so at four workers a
+// (32768-60999), and the CI runners on one host share them, so at four workers a
 // connect failed with EADDRNOTAVAIL: Chromium's net::ERR_ADDRESS_INVALID on
 // a page.goto to localhost:4201 (build-sites run 41575993168), api-time's
 // port-0 binds on the deploy runner beside it (Deploy Backend run
@@ -27,16 +27,22 @@
 // like any refused call. GETs are untouched: a file is served, anything else
 // is index.html through the proxy, as before.
 //
-// Usage (from apps/pmd-online/): node scripts/e2e-serve.mjs
+// Usage (from apps/pmd-online/): node scripts/e2e-serve.mjs [--community]
 // Tests: node --test scripts/e2e-serve.test.mjs (also `test:e2e-config`)
 
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import httpServer from 'http-server';
-import { E2E_DIST, checkBuilt } from './e2e-build.mjs';
+import { COMMUNITY_E2E_DIST, E2E_DIST, checkBuilt } from './e2e-build.mjs';
 
 /** Playwright's baseURL and webServer url (`e2e/playwright.config.ts`). */
 export const E2E_PORT = 4201;
+
+/**
+ * `--community`'s port: the community build (`e2e/tests/community-build.spec.ts`,
+ * which starts this script as a child process) beside the suite's 4201.
+ */
+export const COMMUNITY_PORT = 4202;
 
 /** What a static build answers. Everything else is refused before the core sees it. */
 export const SERVED_METHODS = Object.freeze(['GET', 'HEAD']);
@@ -70,17 +76,22 @@ export function createE2eServer({ root = E2E_DIST, port = E2E_PORT } = {}) {
     });
 }
 
-function main() {
-    if (checkBuilt() !== 0) return 1;
-    const server = createE2eServer();
-    server.listen(E2E_PORT, '0.0.0.0', () => {
-        process.stdout.write(`[e2e:serve] Listening on http://localhost:${E2E_PORT} (GET and HEAD only).\n`);
+function main(argv) {
+    // `--community`: the community-e2e build on its own port (the spec's server).
+    const community = argv.includes('--community');
+    const root = community ? COMMUNITY_E2E_DIST : E2E_DIST;
+    const port = community ? COMMUNITY_PORT : E2E_PORT;
+    const build = community ? 'pnpm run e2e:build:community' : 'pnpm run e2e:build';
+    if (checkBuilt({ dist: root, build }) !== 0) return 1;
+    const server = createE2eServer({ root, port });
+    server.listen(port, '0.0.0.0', () => {
+        process.stdout.write(`[e2e:serve] Listening on http://localhost:${port} (GET and HEAD only).\n`);
     });
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit());
     return 0;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-    const code = main();
+    const code = main(process.argv.slice(2));
     if (code !== 0) process.exit(code);
 }

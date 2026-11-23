@@ -606,6 +606,13 @@ interface VisitRow {
     ],
 })
 export class HomeVisitDialogComponent {
+    /**
+     * Online only (friends and the home directory are api-time's): in the community build `DialogService.open`
+     * shows the "not available in this build" notice instead
+     * (`OnlineOnlyDialog`).
+     */
+    static readonly onlineOnly = { titleKey: 'story.home.visit.title' } as const;
+
     protected readonly dialogRef = inject<DialogRef<HomeVisitResult | undefined>>(DialogRef);
     private readonly homes = inject(HomeService);
     private readonly visits = inject(HomeVisitStore);

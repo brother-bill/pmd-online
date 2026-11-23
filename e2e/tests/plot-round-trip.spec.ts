@@ -72,7 +72,7 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
         // Against the camp's DECLARED spawn, never a copy of it. This assertion
         // used to carry `{ x: 252, y: 440 }` and silently went stale the day the
         // reciprocal-arrivals change moved every camp — the unit specs moved
-        // with it and this one did not, because fleet agent jobs skip e2e.
+        // with it and this one did not, because automated agent jobs skip e2e.
         await expect(async () => {
             expect(await playerPos(page)).toEqual(base.spawn);
         }).toPass({ timeout: 30_000 });
@@ -84,7 +84,7 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
         // hard-coded ArrowDown; the forest camp's `hub` rect has been on its
         // EAST side since the camps were re-cut, so the walker spent its whole
         // budget pressed against the southern tree line — green unit specs the
-        // whole time, because fleet agent jobs skip e2e.
+        // whole time, because automated agent jobs skip e2e.
         // Read AFTER the spawn assertion above: `spawn` comes off the
         // descriptor and is there the moment the scene is, but the exit rects
         // are mounted with the map a beat later.

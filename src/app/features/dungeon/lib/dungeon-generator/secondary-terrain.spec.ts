@@ -74,7 +74,7 @@ describe('secondary terrain generation', () => {
                 ),
             );
         }
-        // 96 floors, ~0.6s on the fleet box. The ceiling is for a loaded
+        // 96 floors, ~0.6s on the development box. The ceiling is for a loaded
         // runner, not the budget.
     }, 30_000);
 

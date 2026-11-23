@@ -86,6 +86,56 @@
                                     "with": "src/environments/environment.e2e.ts"
                                 }
                             ]
+                        },
+                        "community": {
+                            "outputPath": "../../dist/apps/pmd-online-community",
+                            "outputHashing": "all",
+                            "assets": [
+                                {
+                                    "glob": "**/*",
+                                    "input": "public"
+                                },
+                                {
+                                    "glob": "*",
+                                    "input": "node_modules/three/examples/jsm/libs/draco/gltf",
+                                    "output": "draco"
+                                },
+                                {
+                                    "glob": "basis_transcoder.*",
+                                    "input": "node_modules/three/examples/jsm/libs/basis",
+                                    "output": "basis"
+                                },
+                                {
+                                    "glob": "**/*",
+                                    "input": "assets-local",
+                                    "output": "assets-local"
+                                }
+                            ],
+                            "fileReplacements": [
+                                {
+                                    "replace": "src/environments/environment.ts",
+                                    "with": "src/environments/environment.community.ts"
+                                },
+                                {
+                                    "replace": "../../libs/ngx-utils/src/lib/crash-report/sentry-sdk.ts",
+                                    "with": "src/environments/sentry-sdk.community.ts"
+                                }
+                            ]
+                        },
+                        "community-e2e": {
+                            "outputPath": "../../dist/apps/pmd-online-community-e2e",
+                            "outputHashing": "all",
+                            "extractLicenses": false,
+                            "fileReplacements": [
+                                {
+                                    "replace": "src/environments/environment.ts",
+                                    "with": "src/environments/environment.community-e2e.ts"
+                                },
+                                {
+                                    "replace": "../../libs/ngx-utils/src/lib/crash-report/sentry-sdk.ts",
+                                    "with": "src/environments/sentry-sdk.community.ts"
+                                }
+                            ]
                         }
                     },
                     "defaultConfiguration": "production"
@@ -94,7 +144,7 @@
                     "builder": "@angular-devkit/build-angular:dev-server",
                     "options": {
                         "allowedHosts": [
-                            "local1.pmd-online.com",
+                            ".pmd-online.com",
                             "localhost"
                         ]
                     },
@@ -104,6 +154,9 @@
                         },
                         "development": {
                             "buildTarget": "pmd-online:build:development"
+                        },
+                        "community": {
+                            "buildTarget": "pmd-online:build:community"
                         }
                     },
                     "defaultConfiguration": "development"

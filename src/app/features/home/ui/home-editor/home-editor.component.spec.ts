@@ -3092,3 +3092,122 @@ describe('HomeEditorComponent — one Bag drawer (#4474 part 3)', () => {
         expect(status()?.classList.contains('bad')).toBe(true);
     });
 });
+
+/**
+ * #4720: "A row that cannot be made right in 3D is hidden from the 3D editor
+ * rather than drawn flat." The DOCKED copy's palette leaves out every row
+ * `hiddenIn3d` is true for, and one plain line says so; the 2D copy lists
+ * them all. `carpet_blossom` (Blossom Mat) is the table's `hidden` row and
+ * sorts first; a round rug is drawn flat in 3D and stays.
+ */
+describe('HomeEditorComponent — the docked palette leaves out what 3D cannot draw (#4720)', () => {
+    const NOTE = 'story.home.editor.2d-only';
+    const STOCK = [{ itemId: 'carpet_blossom', qty: 1 }, { itemId: 'rug_round', qty: 2 }];
+
+    function dockedCopy() {
+        const docked = TestBed.createComponent(HomeEditorComponent);
+        docked.componentRef.setInput('docked', true);
+        docked.detectChanges();
+        const root: HTMLElement = docked.nativeElement;
+        return {
+            docked,
+            root,
+            ids: () => docked.componentInstance['paletteRows']().map(row => row.furnitureId),
+            items: () => Array.from(root.querySelectorAll<HTMLElement>('.rows li.row:not(.empty)')),
+            note: () => root.querySelector<HTMLElement>('.palette-note'),
+            liveLine: () => root.querySelector<HTMLElement>('.footer .announce')!,
+        };
+    }
+
+    it('omits a hidden row and keeps a flat one; the 2D copy keeps both', async () => {
+        const ui = await setup(STOCK);
+        const root: HTMLElement = ui.fixture.nativeElement;
+        expect(ui.fixture.componentInstance['paletteRows']().map(row => row.furnitureId))
+            .toEqual(['carpet_blossom', 'rug_round']);
+        expect(root.querySelectorAll('.rows li.row')).toHaveLength(2);
+
+        const copy = dockedCopy();
+        expect(copy.ids()).toEqual(['rug_round']);
+        // The cursor list's own count follows the filtered list, not the catalogue.
+        const items = copy.items();
+        expect(items).toHaveLength(1);
+        expect(items[0].getAttribute('aria-posinset')).toBe('1');
+        expect(items[0].getAttribute('aria-setsize')).toBe('1');
+        expect(items[0].querySelector('img')?.getAttribute('src')).toContain(getFurnitureDef('rug_round')!.baseTexture);
+        // "Yes" on the cursor's row takes what is shown, not row 0 of the catalogue.
+        copy.docked.componentInstance['activate']();
+        expect(ui.store.heldFurnitureId()).toBe('rug_round');
+        copy.docked.destroy();
+    });
+
+    it('draws no line when nothing owned was left out', async () => {
+        await setup([{ itemId: 'rug_round', qty: 1 }, { itemId: 'table', qty: 1 }]);
+        const copy = dockedCopy();
+        expect(copy.ids()).toEqual(['rug_round', 'table'].sort((a, b) =>
+            getFurnitureDef(a)!.label.localeCompare(getFurnitureDef(b)!.label)));
+        expect(copy.note()).toBeNull();
+        copy.docked.destroy();
+    });
+
+    it('shows the one line when an owned row was left out, and only in the docked copy', async () => {
+        const ui = await setup(STOCK);
+        // Never in the 2D copy, which leaves nothing out.
+        expect((ui.fixture.nativeElement as HTMLElement).querySelector('.palette-note')).toBeNull();
+        const copy = dockedCopy();
+        expect(copy.note()?.textContent?.trim()).toBe(NOTE);
+        // A plain line: no role, no control, nothing focusable.
+        expect(copy.note()!.tagName).toBe('P');
+        expect(copy.note()!.hasAttribute('tabindex')).toBe(false);
+        // The last copy of the hidden piece leaving the catalogue takes the line with it.
+        ui.save.storage = ui.save.storage.filter(row => row.itemId !== 'carpet_blossom');
+        await ui.store.refreshCatalogue();
+        copy.docked.detectChanges();
+        expect(copy.note()).toBeNull();
+        copy.docked.destroy();
+    });
+
+    it('with only hidden rows owned, says the line rather than "No furniture yet"', async () => {
+        await setup([{ itemId: 'carpet_blossom', qty: 1 }]);
+        const copy = dockedCopy();
+        expect(copy.ids()).toEqual([]);
+        expect(copy.note()?.textContent?.trim()).toBe(NOTE);
+        expect(copy.root.textContent).not.toContain('story.home.editor.palette-empty');
+        copy.docked.destroy();
+    });
+
+    it('puts a held hidden row back into the Bag on the switch, and the docked live region says why', async () => {
+        const ui = await setup(STOCK);
+        ui.store.select('carpet_blossom');
+        ui.fixture.detectChanges();
+        expect(ui.store.heldFurnitureId()).toBe('carpet_blossom');
+        const home3d = TestBed.inject(Home3dOverlayService);
+        void home3d.open();
+
+        const copy = dockedCopy();
+        TestBed.tick();
+        copy.docked.detectChanges();
+
+        expect(ui.store.heldFurnitureId()).toBeNull();
+        expect(ui.store.bagOpen()).toBe(true);
+        expect(ui.store.announcement()?.key).toBe(NOTE);
+        const line = copy.liveLine();
+        expect(line.textContent).toContain(NOTE);
+        expect(line.getAttribute('role')).toBe('status');
+        expect(line.getAttribute('aria-live')).toBe('polite');
+        // Still owned: the 2D copy offers it again.
+        expect(ui.store.catalogue().some(row => row.furnitureId === 'carpet_blossom')).toBe(true);
+        copy.docked.destroy();
+        await home3d.close();
+    });
+
+    it('leaves a held flat row in hand on the switch', async () => {
+        const ui = await setup(STOCK);
+        ui.store.select('rug_round');
+        const copy = dockedCopy();
+        TestBed.tick();
+        copy.docked.detectChanges();
+        expect(ui.store.heldFurnitureId()).toBe('rug_round');
+        expect(ui.store.announcement()?.key).not.toBe(NOTE);
+        copy.docked.destroy();
+    });
+});

@@ -1,7 +1,7 @@
 # 10 — Multiplayer (Trystero + RxDB)
 
 _Provenance: written by the owner (2026-07-05, `ade57a0`); §2.1, §2.2 and the
-2026-07 reconciliations were added by fleet jobs against shipped code._
+2026-07 reconciliations were added by automated jobs against shipped code._
 
 > **Reconciled 2026-09-21** ([audit](../audit/2026-09-21-docs-passthrough.md)).
 > §1 and §3 are the ORIGINAL 2026-07 plan and are **superseded by §2.1 rule
@@ -274,7 +274,7 @@ The installed Trystero source is the evidence: `nostr/dist/index.mjs` sets
 from the app id, and `peer.mjs` constructs the `RTCPeerConnection` with three
 Google STUN endpoints plus Cloudflare STUN. At the time, this app supplied
 neither `relayConfig` nor `turnConfig`. It now supplies both: a pinned relay
-list, and TURN on hub-eu-1 for signed-in players. Doc 49 §7 has the state on
+list, and TURN in the EU for signed-in players. Doc 49 §7 has the state on
 2026-10-06.
 
 Therefore an owned EU/NA **signaling** service can reduce discovery variance
