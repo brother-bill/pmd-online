@@ -241,6 +241,9 @@ export async function setHudHidden(page, hidden, { overlays = false, hud = true 
             tag.id = 'title-capture-hide-hud';
             const sel = [
                 'app-chat-widget',
+                // the slow-link banner (a capture box is always slow): never in a shot
+                'app-connection-banner',
+                'lib-connection-health-banner',
                 ...(u ? ['.overlay-wrapper'] : []),
                 ...(o ? ['app-toast-host', '.cdk-overlay-container'] : []),
             ];

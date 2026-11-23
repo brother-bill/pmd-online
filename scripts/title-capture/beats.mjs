@@ -310,10 +310,13 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
     }
 
     /** Click the story box on until `pred(text)` holds. */
-    async function readStoryUntil(page, pred, { maxClicks = 60 } = {}) {
+    async function readStoryUntil(page, pred, { maxClicks = 400 } = {}) {
+        let seen;
         for (let i = 0; i < maxClicks; i++) {
             const text = await page.evaluate(() => document.querySelector('.story-box')?.textContent ?? null);
             if (text !== null && pred(text)) return text;
+            if (text !== seen) log(`   story: ${JSON.stringify(text)?.slice(0, 120)} scene=${await page.evaluate(() => JSON.stringify([window.__pmdTestApi.currentScene(), window.__pmdTestApi.runState?.()]).slice(0, 200))}`);
+            seen = text;
             if (text !== null) await page.locator('.story-box').first().click({ timeout: 2_000 }).catch(() => {});
             await sleep(text === null ? 400 : 700);
         }
@@ -420,13 +423,15 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
         const { page } = await boot(browser, url);
         await setHudHidden(page, true, { hud: false });
         await takeRoad(page, 'south', 'DistrictSouthScene');
-        const film = await startFilm(page, { fps: FPS });
-        // Opening the pond starts its only fishing view and automatically
-        // casts. The film clock steps through the wait to the bite.
+        // The lake opens on a wide camera and snaps in to the dock (owner
+        // 2026-11-23: "cut too abruptly to another fishing camera scene"), so
+        // the view is opened and left to settle on the real clock, and the
+        // film starts on the resting dock camera.
         await page.evaluate(() => window.__pmdTestApi.openHubStation('pond'));
-        // The 3D lake (2026-09-27) opens at rest: it no longer casts on its
-        // own, so cast once the view is up, then step to the bite.
-        await film.seconds(1.2);
+        await until(page, () => !!window.__pmdTestApi.fishingState?.(), { label: 'the pond', timeout: 60_000 });
+        await sleep(12_000);
+        const film = await startFilm(page, { fps: FPS });
+        await film.seconds(0.8);
         await page.evaluate(() => window.__pmdTestApi.castFishing());
         if (!(await film.settle(() => window.__pmdTestApi.fishingState().phase === 'bite', { maxFrames: 40 * FPS }))) {
             const st = await page.evaluate(() => window.__pmdTestApi.fishingState());

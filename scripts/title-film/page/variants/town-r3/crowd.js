@@ -178,6 +178,9 @@ class Crowd {
         this.bubbles = LINES.map(([who, at, dur, text]) => ({ who, at, dur, box: this.bubble(text) }));
         this.emotes = EMOTES.map(([who, at, dur, sym]) => ({ who, at, dur, box: this.emote(sym) }));
         for (let i = 0; i < SPINDA_NOTES; i++) this.emotes.push({ who: 'Spinda', at: (i + 0.3) * (PERIOD / SPINDA_NOTES), dur: 1.3, box: this.emote('♪') });
+        // Where along their run the chasers' emotes pop (a cast may move it clear of a bubble).
+        this.chaseFrom = cast.CHASE_FROM ?? 0.3;
+        this.chaseFor = cast.CHASE_FOR ?? 2.4;
         this.chase = { shinx: this.emote('!'), skitty: this.emote('♥'), phanpy: this.emote('♪') };
         this.pos = {};
         const r = rng(1729);
@@ -521,7 +524,7 @@ class Crowd {
         const pass = (name, box) => {
             const w = where[name];
             if (!w) return showEmote(box, name, -1, 1);
-            showEmote(box, name, (w[0] / w[1] - 0.3) * 6, 2.4);
+            showEmote(box, name, (w[0] / w[1] - this.chaseFrom) * 6, this.chaseFor);
         };
         pass('Shinx', this.chase.shinx);
         pass('Skitty', this.chase.skitty);

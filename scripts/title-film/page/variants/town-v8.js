@@ -1,51 +1,56 @@
 /**
- * The intro re-scripted (owner 2026-11-22): review cut `v-town-v8` (v7 with Kyogre in Stormy Sea's own boss room).
+ * The intro on today's game (owner 2026-11-23): review cut `v-town-v8`.
  *
- * What the owner asked for after v6: less of the plaza up front (the title
- * loop already is the plaza), no notice-board cards ("tacky"), more of the
- * game as it is now (3D base building and rooms, story scenes), Kyogre
- * beside Rayquaza and Groudon if the song has room, and shots that flow
- * into each other instead of cutting to black.
+ * After v7 the owner asked for the legendaries in their real boss rooms
+ * (not a drawn sea), for party play, cooking and dancing, and for every
+ * shot re-filmed on the current build with nothing 2D in a 3D view. Every
+ * gameplay shot here is a title-capture clip from 2026-11-23, full screen,
+ * framed clear of the HUD (`town-v7/shot.js`).
  *
- * The song and its grid are v6's. Its long notes land at 7.14, 8.14, 9.10,
- * 10.07 and 11.05, and its one silence is 7.9–8.0; the build starts at 12.94.
+ * The song and its grid are unchanged: long notes at 7.14, 8.14, 9.10,
+ * 10.07 and 11.05, a beat every 0.4875 s, the build from 12.94.
  *
- *    0.00– 1.46  the square by day: Pelipper flies the letter in (was 3.4 s)
- *    1.46– 2.44  a base camp in 3D, the camera turning round the yard
- *    2.44– 3.36  a room at home in 3D (it plays on under 100+'s way in)
- *    3.30– 5.90  100+ DUNGEONS (unchanged)
- *    5.85– 7.07  the story: Bidoof, "You have come here to destroy me"
- *    6.95– 7.92  Rayquaza; the bolt behind him; down to black in the silence
- *    7.88– 9.25  Groudon, out of the black; the roar on 8.11
- *    9.02–10.07  Kyogre, dissolved in over Groudon's heat; the surge on 9.10
- *   10.05–11.05  Whiscash Pond, the cast and the bite
- *   11.03–12.30  Marowak's Colosseum, the lines meeting; dissolves to the town
- *   12.0 –19.0   evening, dusk, the lamps, the wordmark, night (unchanged)
+ *    0.00– 1.46  the square by day: Pelipper flies the letter in
+ *    1.46– 2.44  the Garden base camp in 3D, the camera turning round the yard
+ *    2.44– 3.36  a room at home in 3D (the house's own plank walls)
+ *    3.30– 5.90  100+ DUNGEONS
+ *    5.85– 7.00  the story: Bidoof, "You have come here to destroy me"
+ *    6.95– 8.00  Rayquaza on Sky Tower's summit
+ *    7.95– 9.00  Groudon in Magma Cavern's chamber
+ *    8.95–10.07  Kyogre in Stormy Sea's chamber
+ *   10.07–12.30  one beat each: a party on a dungeon floor, Spinda's Café,
+ *                Stadium Rave, Whiscash Pond; the pond dissolves to the town
+ *   12.0 –19.0   evening, dusk, the lamps, the wordmark, night
  *
- * Every gameplay shot is a title-capture clip at full screen, framed clear
- * of the HUD (`town-v7/shot.js`), and each one cross-dissolves in over the
- * shot before it. No captions (the owner cut them on 2026-10-03).
+ * The three boss rooms are the game's own arenas, filmed during each
+ * guardian's cutscene and framed on the guardian, above the story box.
+ * Each dissolves in over the one before it; the montage cuts on the beat.
  */
 
 import { makeIntroV5 } from './town-v5/intro.js';
 import { wordmark as mark } from './town-r3/core.js';
-import { bidoof, hundred, rayquaza } from './town-r3/final.js';
-import { makeMagma } from './town-r3/magma.js';
-import { makeStormySea } from './town-v8/sea.js';
+import { bidoof, hundred } from './town-r3/final.js';
 import { shot } from './town-v7/shot.js';
 export { title } from './town-v6.js';
 
+const BEAT = 0.4875;
+/** A boss room: on the guardian, clear of the story box (below 0.72) and its portrait (right of 0.86). */
+const ROOM = { from: [0.46, 0.35, 1.45], to: [0.46, 0.347, 1.5], fadeIn: 0.22 };
+
 export function v8Inserts() {
+    const m = 10.07;
     return [
-        shot({ id: 'camp3d', at: 1.46, end: 2.5, clip: 'camp3d', clipIn: 0.3, from: [0.5, 0.5, 1.02], to: [0.5, 0.48, 1.1], fadeIn: 0.25 }),
-        shot({ id: 'home3d', at: 2.44, end: 3.8, clip: 'home', clipIn: 0.4, from: [0.45, 0.5, 1.5], to: [0.45, 0.49, 1.62] }),
+        shot({ id: 'camp3d', at: 1.46, end: 2.5, clip: 'camp3d', clipIn: 0.3, from: [0.5, 0.52, 1.0], to: [0.5, 0.5, 1.08], fadeIn: 0.25 }),
+        shot({ id: 'home3d', at: 2.44, end: 3.8, clip: 'home', clipIn: 0.4, from: [0.47, 0.52, 1.4], to: [0.47, 0.51, 1.5] }),
         hundred({ at: 3.3, glyphsAt: 3.9, zoomAt: 5.36, end: 5.9 }),
-        bidoof({ at: 5.85, whip: 6.95, end: 7.07 }),
-        rayquaza({ at: 6.95, strike: 7.32, dark: 7.7, end: 7.92 }),
-        makeMagma({ at: 7.88, roar: 8.11, out: 8.85, end: 9.25 }),
-        makeStormySea({ at: 9.02, roar: 9.1, out: 9.75, end: 10.2 }),
-        shot({ id: 'pond', at: 10.05, end: 11.1, clip: 'fishing', clipIn: 0.45, rate: 0.9, from: [0.45, 0.63, 1.32], to: [0.45, 0.64, 1.4] }),
-        shot({ id: 'colosseum', at: 11.03, end: 12.3, clip: 'colosseum', clipIn: 2.5, from: [0.5, 0.47, 1.3], to: [0.5, 0.47, 1.4], fadeOut: 0.32 }),
+        bidoof({ at: 5.85, whip: 6.9, end: 7.02 }),
+        shot({ id: 'sky-tower', at: 6.95, end: 8.05, clip: 'boss-sky-tower', clipIn: 0.9, from: [0.46, 0.385, 1.35], to: [0.46, 0.38, 1.4], fadeIn: 0.12 }),
+        shot({ id: 'magma-cavern', at: 7.95, end: 9.05, clip: 'boss-magma-cavern', clipIn: 0.9, ...ROOM }),
+        shot({ id: 'stormy-sea', at: 8.95, end: m + 0.05, clip: 'boss-stormy-sea', clipIn: 0.2, ...ROOM }),
+        shot({ id: 'party', at: m, end: m + BEAT + 0.05, clip: 'mp-dungeon', clipIn: 2.95, from: [0.47, 0.43, 1.65], to: [0.47, 0.43, 1.72], fadeIn: 0.1 }),
+        shot({ id: 'cafe', at: m + BEAT, end: m + 2 * BEAT + 0.05, clip: 'cafe', clipIn: 1.2, from: [0.5, 0.53, 1.22], to: [0.5, 0.53, 1.27], fadeIn: 0.08 }),
+        shot({ id: 'stadium', at: m + 2 * BEAT, end: m + 3 * BEAT + 0.05, clip: 'stadium', clipIn: 6.4, from: [0.5, 0.52, 1.25], to: [0.5, 0.52, 1.3], fadeIn: 0.08 }),
+        shot({ id: 'pond', at: m + 3 * BEAT, end: 12.3, clip: 'fishing', clipIn: 0.95, from: [0.45, 0.63, 1.32], to: [0.45, 0.64, 1.38], fadeIn: 0.08, fadeOut: 0.32 }),
     ];
 }
 
