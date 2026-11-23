@@ -59,6 +59,7 @@
         "unreachable_title": "Can't reach the game servers, retrying",
         "unreachable_description": "Your adventure on this device keeps working. Online features come back on their own.",
         "status_link": "What's going on?",
+        "dismiss": "Hide this notice",
         "dialog": {
             "title": "What's going on?",
             "slow": "Files and online requests are taking much longer than usual to reach the game servers. The game keeps trying, and this notice goes away by itself once the connection recovers.",

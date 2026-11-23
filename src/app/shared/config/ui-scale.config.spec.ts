@@ -692,16 +692,11 @@ describe('UI magnification — the CSS reads the model rather than restating it'
 
         /**
          * Siblings that are knowingly not magnified by this app, each with the
-         * reason. The connection banner is ngx-ui's, sized in rem: the root
-         * scale is the lib's to own (ngx-ui epic #55), and a `zoom` from here
-         * would multiply its env(safe-area-inset-top).
+         * reason. None today: the connection banner was here (ngx-ui's alert
+         * banner, rem-sized) until it took the lib's game look on 2026-11-23,
+         * whose notice is em-sized off the one magnified length its host sets.
          */
-        const NOT_MAGNIFIED_HERE: Record<string, { template: string; why: string }> = {
-            'app-connection-banner': {
-                template: '<lib-connection-health-banner [statusHint]="hint()" />',
-                why: 'ngx-ui-owned, rem-sized until the lib owns the root scale (epic #55)',
-            },
-        };
+        const NOT_MAGNIFIED_HERE: Record<string, { template: string; why: string }> = {};
 
         interface Sibling {
             selector: string;
@@ -2096,7 +2091,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     };
 
     it('runs bottom to top in the order styles.scss documents, under CDK\'s dialogs', () => {
-        const order = ['hud-readout', 'hud', 'intro', 'dock', 'touch-deck', 'wheel', 'banner', 'full-view', 'dev-tools', 'boot-notice'];
+        const order = ['hud-readout', 'hud', 'intro', 'dock', 'touch-deck', 'wheel', 'banner', 'full-view', 'connection', 'dev-tools', 'boot-notice'];
         expect([...scale.keys()]).toEqual(order);
         for (let i = 1; i < order.length; i++) {
             expect(z(order[i]), `${order[i]} over ${order[i - 1]}`).toBeGreaterThan(z(order[i - 1]));
@@ -2115,6 +2110,15 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
         // could lift it over the chat log.
         expect(read('src/app/shell/phaser-game/phaser-game.component.html')).toContain('<app-debug-menu>');
         expect(read('src/app/shell/phaser-game/base-ui/base-ui-overlay.component.html')).not.toContain('app-debug-menu');
+    });
+
+    it('puts the connection notice over every scene and full view, under the dev tools and the dialogs (2026-11-23)', () => {
+        // ngx-ui's banner defaults to the top of everything, which drew it
+        // over a modal's buttons; the app hands it this rung instead.
+        const banner = read('src/app/features/multiplayer/ui/connection-banner/connection-banner.component.ts');
+        expect(banner).toMatch(/--lib-connection-health-banner-z:\s*var\(--pmd-z-connection\);/);
+        expect(z('connection')).toBeGreaterThan(z('full-view'));
+        expect(z('connection')).toBeLessThan(z('dev-tools'));
     });
 
     it('puts the hub clock on the bottom layer: every other piece of UI paints over it', () => {

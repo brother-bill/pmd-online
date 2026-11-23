@@ -77,6 +77,7 @@
         "connection_health.dialog.slow": ["97ff2065141ad9b0","97ff2065141ad9b0"],
         "connection_health.dialog.title": ["91c063b961c86912","91c063b961c86912"],
         "connection_health.dialog.unreachable": ["d499ee0c3b21f4e2","d499ee0c3b21f4e2"],
+        "connection_health.dismiss": ["4dfad868fc764f2b","4dfad868fc764f2b"],
         "connection_health.slow_description": ["6f1b37bb7de326db","6f1b37bb7de326db"],
         "connection_health.slow_title": ["383725d8c63645b5","383725d8c63645b5"],
         "connection_health.status_link": ["91c063b961c86912","91c063b961c86912"],

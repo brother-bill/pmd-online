@@ -59,6 +59,7 @@
         "unreachable_title": "No se puede conectar con los servidores del juego, reintentando",
         "unreachable_description": "Tu aventura en este dispositivo sigue funcionando. Las funciones en línea volverán por sí solas.",
         "status_link": "¿Qué está pasando?",
+        "dismiss": "Ocultar este aviso",
         "dialog": {
             "title": "¿Qué está pasando?",
             "slow": "Los archivos y las peticiones en línea tardan mucho más de lo normal en llegar a los servidores del juego. El juego sigue intentándolo, y este aviso desaparecerá solo cuando la conexión se recupere.",
