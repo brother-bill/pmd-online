@@ -608,6 +608,8 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         await run(scene);
         // Every slot's answer in: a placeholder waits out of the scene until then.
         await scene.propsSettled();
+        // …and the Forest's blades, their own chunk.
+        await scene.grassSettled();
         const counts = scene.counts();
         expect([counts.pieces, counts.pickups, counts.actorsShown, counts.models]).toEqual([12, 3, 16, 0]);
         const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
@@ -628,6 +630,7 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         });
         await run(scene);
         await scene.propsSettled();
+        await scene.grassSettled();
         const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
         const shown = { full: 30, light: 22 };
         for (const quality of ['full', 'light'] as const) {
@@ -647,13 +650,16 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
     it('draws the grass on Full only: its share at High, none at Low, back at Full', async () => {
         const { scene, three } = build({ graphics: graphicsForQuality('light') });
         await run(scene, 1);
-        const grass = three.getObjectByName('camp-3d-grass')!.children as THREE.InstancedMesh[];
-        expect(grass).toHaveLength(CAMP_3D.grass.variants.length);
-        expect([scene.counts().grass, grass.some(mesh => mesh.visible)]).toEqual([0, false]);
+        await scene.grassSettled();
+        expect([scene.counts().grass, three.getObjectByName('camp-3d-grass')!.children]).toEqual([0, []]);
         scene.setGraphics(graphicsForQuality('full'));
+        await scene.grassSettled();
+        // The Forest's lawn is single blades (owner 2026-11-23): one draw, where its tufts were one a variant.
+        const grass = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
+        expect(grass.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades']);
         expect(scene.counts().grass).toBeGreaterThan(0);
         expect(grass.every(mesh => mesh.visible)).toBe(true);
-        // One draw a variant, casting nothing into the shadow map, and kept from the AO pass.
+        // Casting nothing into the shadow map, and kept from the AO pass.
         const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
         for (const mesh of grass) {
             expect(mesh.castShadow).toBe(false);
@@ -662,6 +668,43 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         scene.setGraphics(graphicsForQuality('light'));
         expect([scene.counts().grass, grass.some(mesh => mesh.visible)]).toEqual([0, false]);
         scene.dispose();
+    });
+
+    it('draws the setting it was last given once the blades\' chunk lands, and nothing before', async () => {
+        const { scene, three } = build({ graphics: graphicsForQuality('full') });
+        // Built, not yet landed: the lawn's group stands, empty.
+        expect(three.getObjectByName('camp-3d-grass')!.children).toEqual([]);
+        expect(scene.counts().grass).toBe(0);
+        scene.setGraphics(graphicsPreset('ultra'));
+        await scene.grassSettled();
+        const ultra = scene.counts().grass;
+        expect(ultra).toBeGreaterThan(0);
+        scene.setGraphics(graphicsPreset('medium'));
+        expect(scene.counts().grass).toBe(Math.floor(ultra * graphicsPreset('medium').foliageDensity));
+        scene.dispose();
+    });
+
+    it('frees a lawn whose chunk lands after the scene is gone', async () => {
+        const { scene, three } = build();
+        scene.dispose();
+        await scene.grassSettled();
+        expect(three.getObjectByName('camp-3d-grass')).toBeUndefined();
+    });
+
+    it('never asks for the blades\' chunk at Low or on the software row', async () => {
+        const load = vi.spyOn(Camp3dScene.prototype as unknown as { loadBladeGrass(): Promise<unknown> }, 'loadBladeGrass');
+        const { scene } = build({ graphics: graphicsForQuality('light') });
+        await run(scene, 1);
+        scene.setGraphics(graphicsPreset('software'));
+        await scene.grassSettled();
+        expect(load).not.toHaveBeenCalled();
+        expect(scene.counts().grass).toBe(0);
+        scene.setGraphics(graphicsPreset('medium'));
+        await scene.grassSettled();
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(scene.counts().grass).toBeGreaterThan(0);
+        scene.dispose();
+        load.mockRestore();
     });
 
     it('never turns the shadow map on at Light, and Light never loads the post chain', async () => {
@@ -678,6 +721,7 @@ describe('Camp3dScene — video settings (#3531)', () => {
     it('applies a preset: render scale, fog at the draw distance, the cover\'s share and the trees\' split', async () => {
         const { scene, three } = build({ graphics: graphicsPreset('ultra') });
         await run(scene, 1);
+        await scene.grassSettled();
         scene.resize(1920, 1080, 3);
         expect(HeadlessCamp3dScene.gpu.setPixelRatio).toHaveBeenLastCalledWith(3);
         expect(HeadlessCamp3dScene.gpu.shadowMap.enabled).toBe(true);
@@ -958,8 +1002,10 @@ describe('Camp3dScene — the look', () => {
         scene.dispose();
     });
 
-    it('draws every plant opaque: cut-out leaves, never a transparent sort', () => {
+    it('draws every plant opaque: cut-out leaves, never a transparent sort', async () => {
         const { scene, three } = build();
+        await scene.grassSettled();
+        expect(three.getObjectByName('camp-3d-grass')!.children.length).toBeGreaterThan(0);
         for (const child of [...three.getObjectByName('camp-3d-foliage')!.children, ...three.getObjectByName('camp-3d-grass')!.children]) {
             expect(child).toBeInstanceOf(THREE.Mesh);
             for (const material of [(child as THREE.Mesh).material].flat()) {

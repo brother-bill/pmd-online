@@ -559,6 +559,67 @@ export const CAMP_3D = {
         jitter: { hue: 0.04, light: 0.16, height: 0.3 },
     },
     /**
+     * The blade lawn (`camp-3d-blade-grass.ts`, owner 2026-11-23, after
+     * spacejack/terra's idea): single thin blades, one strip of `segs`
+     * rows and a pointed tip (`2 × segs − 1` triangles), drawn as ONE
+     * instanced draw, a camp whose biome row asks for it
+     * (`CampBiomeGrass.blades`) growing them in place of the tufts.
+     *
+     * - **How many.** `count` scattered once at full density (Ultra) from
+     *   the camp's seed; a setting draws the first `foliageDensity` share
+     *   of them from `grass.fromDensity` up, none below (Low and the
+     *   software row). At 7 triangles and 9 vertices a blade, every preset
+     *   draws fewer of both than the tufts did there, the Forest's shrubs
+     *   counted in (Ultra's 230,000 are 1.61M triangles, under
+     *   `grass.triangleBudget`).
+     * - **Where.** Grass ground off every keep-out, as the tufts. Dense
+     *   in meadows of `meadow` noise and thin between (`floor` of the
+     *   density there), full on the camp and `falloff.from` units round it,
+     *   thinning to `falloff.floor` by `falloff.to`: the camera is pitched
+     *   and at most `STAGE_SET_CAMERA.maxDistance` off its leader, so past
+     *   that it sees the far blades fade (`fade`) before it sees the lawn
+     *   end. A blade within `edge` of a path, the pond or a keep-out is
+     *   shorter, so the lawn thins into the dirt.
+     * - **Shape.** `width` and `height` (min and spread, world units,
+     *   `meadowHeight` taller in a meadow), `lean` and `curve` (forward
+     *   over the blade's height, at most); a blade's colour is the ground's
+     *   grass colour jittered by `jitter` (hue turns, lightness, ±half).
+     * - **Shade.** Root to tip: the root is the ground's own colour, a
+     *   little of the blade's, desaturated (`rootSat`) and darkened
+     *   (`rootDark`); the tip is the blade's colour, lit (`tipLight`) and
+     *   warmed (`tipWarm`: r, g, b factors). `rib` darkens the blade's
+     *   edges against its midrib. `back`: the sun (or moon) behind a blade
+     *   lights it through, at its tip most, shadowed as the ground is.
+     * - **Fade.** A blade past its leader by `fade.from` to `fade.to`
+     *   units (along the camera's distance) shrinks and takes the ground's
+     *   colour, so there is no line where the lawn stops.
+     * - **Wind.** Value noise scrolling across the field at `wind.speed`
+     *   along `wind.dir`, `wind.scale` gusts a unit: the tip bends down
+     *   wind by `bend` of its height at a full gust, plus a `flutter`.
+     *   Reduce Motion's `uWind` 0 holds every blade still.
+     */
+    blades: {
+        count: 230000,
+        segs: 4,
+        width: { min: 0.018, spread: 0.016 },
+        height: { min: 0.12, spread: 0.18 },
+        meadowHeight: 0.35,
+        lean: 0.3,
+        curve: 0.45,
+        meadow: { scale: 0.16, floor: 0.22 },
+        falloff: { from: 2, to: 10, floor: 0 },
+        edge: 0.5,
+        jitter: { hue: 0.05, light: 0.3 },
+        rootSat: 0.6,
+        rootDark: 0.78,
+        tipLight: 1.35,
+        tipWarm: [1.1, 1.04, 0.82],
+        rib: 0.16,
+        back: 0.7,
+        fade: { from: 5, to: 15 },
+        wind: { speed: 1.3, dir: [0.8, 0.6], scale: 0.18, bend: 0.55, flutter: 0.06 },
+    },
+    /**
      * The draw-call budget (`camp-3d-scene.spec.ts`): the terrain is one,
      * the house at most `houseCalls` (one unlit plane for both of its
      * sheets), each yard piece and each actor one, and `sceneryCalls` for
@@ -566,7 +627,8 @@ export const CAMP_3D = {
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
      * a near and a far draw per tree variant and its bark, the ground
      * cover (flower heads and stems, ferns, three bushes, the camp's
-     * three shrubs, four rocks) and the grass, one a tuft variant. Each ground pickup is one more, like a yard piece. A slot
+     * three shrubs, four rocks) and the grass, one a tuft variant (the
+     * Forest's blades, one). Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
      * and `models`. The authored landscape (`CampScenery`) is not in
@@ -615,11 +677,15 @@ export const CAMP_3D = {
      * (upright, spreading, flowering), one leaf-card draw each like a
      * bush, casting the sun's shadow and kept from GTAO. 2026-11-23:
      * every other camp grows its own three, the same three draws at Full
-     * and none at Light (`shrubsFrom`), so the Forest's case still holds
-     * the most.
+     * and none at Light (`shrubsFrom`). 2026-11-23 (owner, blade grass):
+     * −2 main at Full, the Forest's lawn ONE draw of single blades
+     * (`blades`) where its tufts were three; casting nothing, kept from
+     * GTAO, none at Light. Every other camp keeps its three tuft draws
+     * until the blades' look is approved, so its Full main pass is this
+     * one plus two at most (`worldCalls` still counts the three).
      */
     drawBudget: {
-        full: { main: 79, shadow: 44, ao: 18 },
+        full: { main: 77, shadow: 44, ao: 18 },
         light: { main: 76, shadow: 0, ao: 0 },
     },
     /**
@@ -707,8 +773,13 @@ export const CAMP_3D = {
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the yard editor's layer
      * (`camp-3d-editor.ts`, `Camp3dScene.loadEditor`) and the model loaders
-     * (GLTF and Draco, `PmdModelLibrary`'s dynamic imports). Measured
-     * 175,476 B (2026-11-23: every camp's own lawn mix and shrub
+     * (GLTF and Draco, `PmdModelLibrary`'s dynamic imports), and so is the
+     * Forest's blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone,
+     * `Camp3dScene.loadBladeGrass`, asked for by a setting that draws grass).
+     * Measured 176,300 B (2026-11-23: the lazy lawn and the scene's choice
+     * of lawn, +293 B over 176,007 B on `main` the same day, the blades
+     * themselves left out: in the chunk they measured 179,405 B, over the
+     * ceiling); 175,476 B (2026-11-23: every camp's own lawn mix and shrub
      * palettes, the tufts' sway weights; +158 B); 175,318 B (2026-11-22: the denser grass, its three tuft variants and
      * keep-outs, and the Forest's three shrubs, owner 2026-11-21; 3,882 B
      * under the 175 KB ceiling); 174,082 B (2026-11-22: the yard editor's layer, the room's cursor,
