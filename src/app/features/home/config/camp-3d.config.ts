@@ -511,8 +511,9 @@ export const CAMP_3D = {
         /**
          * The other shrubs (`camp-3d-foliage-geometry.ts`'s `shrub`: upright,
          * spreading, flowering), scattered from the camp's own seed beside
-         * the bushes and shown as they are: none here, the Forest's own row
-         * grows them (`camp-biome.config.ts`).
+         * the bushes and shown as they are: none here, each camp's own row
+         * grows them in its own palettes (`camp-biome.config.ts`; every
+         * camp but the Forest only from Medium up, `shrubsFrom`).
          */
         shrubs: 0,
         rocks: 110,
@@ -564,7 +565,7 @@ export const CAMP_3D = {
      * the rest: the road sign, and every contact shadow as ONE instanced
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
      * a near and a far draw per tree variant and its bark, the ground
-     * cover (flower heads and stems, ferns, three bushes, the Forest's
+     * cover (flower heads and stems, ferns, three bushes, the camp's
      * three shrubs, four rocks) and the grass, one a tuft variant. Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
@@ -612,7 +613,10 @@ export const CAMP_3D = {
      * main pass is Full's less three now. The same day, +3 main and +3
      * shadow at Full and +3 main at Light: the Forest's three shrubs
      * (upright, spreading, flowering), one leaf-card draw each like a
-     * bush, casting the sun's shadow and kept from GTAO.
+     * bush, casting the sun's shadow and kept from GTAO. 2026-11-23:
+     * every other camp grows its own three, the same three draws at Full
+     * and none at Light (`shrubsFrom`), so the Forest's case still holds
+     * the most.
      */
     drawBudget: {
         full: { main: 79, shadow: 44, ao: 18 },
@@ -704,7 +708,8 @@ export const CAMP_3D = {
      * chain is its own lazy chunk, and so are the yard editor's layer
      * (`camp-3d-editor.ts`, `Camp3dScene.loadEditor`) and the model loaders
      * (GLTF and Draco, `PmdModelLibrary`'s dynamic imports). Measured
-     * 175,318 B (2026-11-22: the denser grass, its three tuft variants and
+     * 175,476 B (2026-11-23: every camp's own lawn mix and shrub
+     * palettes, the tufts' sway weights; +158 B); 175,318 B (2026-11-22: the denser grass, its three tuft variants and
      * keep-outs, and the Forest's three shrubs, owner 2026-11-21; 3,882 B
      * under the 175 KB ceiling); 174,082 B (2026-11-22: the yard editor's layer, the room's cursor,
      * picker and see-through, left the chunk for one of its own, which the
