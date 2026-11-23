@@ -37,7 +37,7 @@ import { TranslationService } from '@singularity/ngx-utils';
             margin-top: 0.6em;
             padding: 0.4em 0.8em;
             max-width: min(90%, 36em);
-            background: var(--hud-panel-bg);
+            background: var(--pmd-panel-bg);
             color: #fff;
             font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
             line-height: 1.35;

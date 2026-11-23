@@ -114,7 +114,7 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
             gap: 0.4em;
             box-sizing: border-box;
             padding: 0.28em 0.6em;
-            background: var(--hud-panel-bg);
+            background: var(--pmd-panel-bg);
             border: var(--hud-panel-border);
             border-radius: 0.45em;
             box-shadow: 0 0.12em 0.5em rgba(0, 0, 0, 0.45);
@@ -128,7 +128,7 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
             height: 0;
             border-left: 0.32em solid transparent;
             border-right: 0.32em solid transparent;
-            border-top: 0.32em solid var(--hud-panel-bg);
+            border-top: 0.32em solid var(--pmd-panel-bg);
         }
 
         /* A slot's sign: a little board on a post, square-cornered, lettered
@@ -142,7 +142,7 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
             width: 0.18em;
             height: 0.4em;
             border: 0;
-            background: var(--hud-panel-bg);
+            background: var(--pmd-panel-bg);
         }
 
         /* A piece's name in the editor: plain white words. */

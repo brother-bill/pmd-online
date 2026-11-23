@@ -187,9 +187,9 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                 align-items: center;
                 gap: 4px 8px;
                 padding: 4px 8px;
-                background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
+                background: var(--pmd-panel-bg);
                 /* A colour, not --pmd-menu-border (a border-IMAGE value).
-                   White at 0.5 over --hud-panel-bg is >= 4.4:1 (WCAG 1.4.11). */
+                   White at 0.5 over --pmd-panel-bg is 5.2:1 (WCAG 1.4.11). */
                 border-bottom: 1px solid rgba(255, 255, 255, 0.5);
             }
             .bar-info {

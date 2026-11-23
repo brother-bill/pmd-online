@@ -42,7 +42,7 @@ import { RestaurantTutorialCoachStore } from './restaurant-tutorial-coach.store'
                 gap: 2px;
                 max-width: 1100px;
                 padding: 6px 16px;
-                background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
+                background: var(--pmd-panel-bg);
                 border: 2px solid var(--pmd-gold, #f8d030);
                 border-radius: 4px;
                 text-align: center;

@@ -167,7 +167,7 @@ const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
                 padding: 0.55em 0.9em;
                 border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
                 border-radius: 0.5em;
-                background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
+                background: var(--pmd-panel-bg);
                 color: #fff;
                 font-family: var(--font-family-base);
             }

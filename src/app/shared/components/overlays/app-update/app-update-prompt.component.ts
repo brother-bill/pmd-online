@@ -60,7 +60,7 @@ import { AppUpdateService } from '../../../../core/services/app-update/app-updat
                 /* The rejoin banner's panel (WCAG 1.4.11 for the edge). */
                 border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
                 border-radius: 0.5em;
-                background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
+                background: var(--pmd-panel-bg);
                 color: #fff;
                 line-height: 1.2;
                 /* Only its two buttons take clicks: it can sit over a corner

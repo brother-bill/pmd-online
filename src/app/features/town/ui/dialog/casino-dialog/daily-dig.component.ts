@@ -347,7 +347,7 @@ interface Hole {
                    --hud-panel-border, at 0.28, is only 2.5:1. */
                 border: 2px solid rgba(255, 255, 255, 0.5);
                 border-radius: 6px;
-                background: color-mix(in srgb, var(--hud-panel-bg, #2b2118) 85%, black);
+                background: color-mix(in srgb, var(--pmd-panel-bg) 85%, black);
                 cursor: pointer;
                 overflow: hidden;
             }

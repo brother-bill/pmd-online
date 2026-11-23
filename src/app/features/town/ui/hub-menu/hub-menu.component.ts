@@ -469,20 +469,6 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         `
             /* Hub-only additions over the shared pmd-menu-panel rules */
 
-            /* Opaque, unlike the dungeon's panel: the town's world labels,
-               walk-up prompts and chat bubbles are canvas text, and through
-               a 0.9 fill they read across the rows (hub UI audit
-               2026-11-06: a townsfolk line over Moves at 1440x900). The
-               floor under the ground menu is tiles, which a 0.9 fill hides
-               well enough; a sentence is not.
-
-               The frame is the shared panel's HUD line (--hud-panel-border,
-               owner 2026-11-20 here first, then the dungeon's menu
-               2026-11-22). Only the fill differs. */
-            .ground-menu {
-                background: var(--pmd-menu-panel-solid-bg);
-            }
-
             .menu-title {
                 display: flex;
                 justify-content: space-between;
@@ -587,7 +573,9 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                end: the title reserves its width, and is as tall as it. */
             .ground-menu.sheet .menu-title {
                 box-sizing: border-box;
-                min-height: 44px;
+                /* 44px of row under the sheet's old 8px top padding, which
+                   the header strip now covers (pmd-menu-panel.scss). */
+                min-height: 52px;
                 align-items: center;
                 padding-right: calc(24px + 5em);
             }

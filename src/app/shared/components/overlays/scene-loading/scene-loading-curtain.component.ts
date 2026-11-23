@@ -195,7 +195,7 @@ const PAD = {
                border, over the HUD panel's dark track. */
             .bar {
                 --lib-pb-color: var(--pmd-gold, #e8b848);
-                --lib-pb-track: var(--hud-panel-bg, rgba(36, 36, 36, 0.9));
+                --lib-pb-track: var(--pmd-panel-bg);
                 width: 360px;
                 height: 12px;
                 border: 2px solid var(--pmd-gold, #e8b848);

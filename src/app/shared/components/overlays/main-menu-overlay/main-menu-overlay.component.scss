@@ -13,9 +13,9 @@
 // so "shorter than the inset" is arithmetic, not a measurement, and
 // ui-scale.config.spec.ts holds it: 30 x 0.625 + 2 x 1 = 20.75 < 24.
 //
-// Contrast comes from the plate, never the painting: white on
-// --hud-panel-bg (black at 0.8) is at least 12.6:1 over a pure white
-// painting and 21:1 over black, so every one of the six clears AA.
+// Contrast comes from the plate, never the painting: white on the panel
+// surface's flat navy (--pmd-panel-bg, opaque) is 17.8:1 whatever the
+// painting is, so every one of the six clears AA.
 .build-version {
     position: absolute;
     bottom: 0;
@@ -34,7 +34,7 @@
     line-height: 0.625;
     white-space: nowrap;
     color: #ffffff;
-    background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
+    background: var(--pmd-panel-bg);
     border-radius: 8px 8px 0 0;
     // Never a click target: taps go through to the menu and canvas.
     pointer-events: none;

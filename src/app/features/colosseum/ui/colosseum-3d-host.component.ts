@@ -65,7 +65,7 @@ import { Colosseum3dViewComponent } from '../view-3d/colosseum-3d-view.component
             .status {
                 margin: auto;
                 padding: 0.85em 1.15em;
-                background: var(--hud-panel-bg);
+                background: var(--pmd-panel-bg);
             }
             .note {
                 position: absolute;
@@ -77,7 +77,7 @@ import { Colosseum3dViewComponent } from '../view-3d/colosseum-3d-view.component
                 align-items: center;
                 gap: 1em;
                 padding: 0.85em 1.15em;
-                background: var(--hud-panel-bg);
+                background: var(--pmd-panel-bg);
                 pointer-events: auto;
             }
             .note p {

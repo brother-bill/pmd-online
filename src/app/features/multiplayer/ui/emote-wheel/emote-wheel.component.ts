@@ -249,13 +249,13 @@ interface Spoke {
                 min-height: 44px;
                 box-sizing: border-box;
                 padding: 0.45em;
-                background: var(--hud-panel-bg);
+                background: var(--pmd-panel-bg);
                 /* A colour, not a token nested in a shorthand:
                    --hud-panel-border here is itself a whole border shorthand,
                    and --pmd-menu-border below is a border-IMAGE value
                    (url(...) 8); either makes the declaration invalid, so these
                    edges were not drawn. --pmd-info, the colour the fallbacks
-                   named, is >= 7.9:1 over --hud-panel-bg (WCAG 1.4.11). */
+                   named, is 11.2:1 over --pmd-panel-bg (WCAG 1.4.11). */
                 border: max(2px, 0.08em) solid var(--pmd-info);
                 border-radius: 0.6em;
                 color: white;
@@ -304,7 +304,7 @@ interface Spoke {
                 overflow-y: auto;
                 box-sizing: border-box;
                 padding: 0.75em;
-                background: var(--hud-panel-bg);
+                background: var(--pmd-panel-bg);
                 border: max(2px, 0.08em) solid var(--pmd-info);
                 border-radius: 0.75em;
                 display: grid;
@@ -373,7 +373,7 @@ interface Spoke {
                 font-size: 1.1em;
                 line-height: 1;
                 color: white;
-                background: var(--hud-panel-bg);
+                background: var(--pmd-panel-bg);
                 border: max(2px, 0.08em) solid var(--pmd-info);
                 border-radius: 0.45em;
             }

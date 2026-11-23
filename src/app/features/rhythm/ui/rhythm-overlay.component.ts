@@ -186,11 +186,12 @@ function rowGone(status: RhythmRowStatus): boolean {
  *   three lines every HUD panel and `pmd-menu-panel.scss` carry.
  * - **The in-play surfaces are HUD panels**, not bespoke ones: the topbar,
  *   the highway, the two towers and the legend are all
- *   `var(--hud-panel-bg)` + `var(--hud-panel-border)` + a 4px radius +
- *   `var(--hud-text-shadow)`, which is exactly what `dungeon-status-panel`,
- *   `dungeon-floor-banner`, `party-sidebar` and the fishing panel are. The
- *   0.8-black token is also *more* opaque than the purple wash it replaces,
- *   so the notes read better over a room full of spotlights, not worse.
+ *   `var(--pmd-panel-bg)` + `var(--hud-panel-border)` + a 4px radius +
+ *   `var(--hud-text-shadow)`, the panel surface's flat navy the menus and
+ *   notices share (styles.scss --pmd-panel-*; the black 0.8 fill it had is
+ *   retired, owner 2026-11-23). It is opaque, *more* than the purple wash it
+ *   first replaced, so the notes read better over a room full of
+ *   spotlights, not worse.
  * - **The results panel is a DIALOG**, because that is what it is: the
  *   `PmdDialogFrame` chrome — `rgba(16, 24, 48, 0.97)` fill, the
  *   `--pmd-menu-border` 9-slice over a `#f8f8f8` fallback, an 8px radius,
@@ -767,11 +768,11 @@ function rowGone(status: RhythmRowStatus): boolean {
                 --rh-ring: clamp(84px, calc(var(--rh-bh) * 0.126), 136px);
 
                 /* The one panel language, from styles.scss. */
-                --rh-panel-bg: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
-                --rh-panel-border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
+                --rh-panel-bg: var(--pmd-panel-bg);
+                --rh-panel-border: var(--hud-panel-border);
                 --rh-radius: 4px;
-                /* #dfe4f2 on this panel over the worst case behind it (a
-                   white spotlight) is 9.4:1 — 1.4.3 with room to spare. */
+                /* #dfe4f2 on this opaque panel is 14:1, whatever spotlight
+                   is behind it — 1.4.3 with room to spare. */
                 --rh-ink-dim: #dfe4f2;
 
                 position: absolute;

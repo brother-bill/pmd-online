@@ -93,11 +93,11 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
                 box-sizing: border-box;
                 width: min(43em, 92vw);
                 padding: 0.85em 1.15em;
-                /* The rejoin banner's panel: white at 0.5 over --hud-panel-bg
-                   is >= 4.4:1 for the edge (WCAG 1.4.11). */
+                /* The rejoin banner's panel: white at 0.5 over --pmd-panel-bg
+                   is 5.2:1 for the edge (WCAG 1.4.11). */
                 border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
                 border-radius: 0.5em;
-                background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
+                background: var(--pmd-panel-bg);
                 color: #fff;
                 /* UI_FALLBACK_LINE_HEIGHT: the dash and the Japanese lines
                    come from the fallback face. */
