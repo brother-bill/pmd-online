@@ -438,6 +438,16 @@ const CAVESTOP: CampBiome = {
         moss: true,
         bankFootprint: 2.2,
         viewClear: 9,
+        // A shaded hollow's (owner 2026-11-23): a few bellflowers and orchids in the shade, sparse,
+        // small drifts and few of them.
+        wildFlowers: {
+            meadow: [
+                { species: 'bellflower', colours: ['blue', 'purple', 'white'], weight: 3 },
+                { species: 'orchid', colours: ['white', 'purple'], weight: 2 },
+            ],
+            water: [],
+            scatter: { colonies: 10, colonyDrifts: { min: 1, spread: 1 }, plants: { min: 2, spread: 1 } },
+        },
     },
     // A shaded hollow, in blades (2026-11-23): a little shorter, deep green in the shade, broad mossy leaves, few seed heads.
     grass: {
