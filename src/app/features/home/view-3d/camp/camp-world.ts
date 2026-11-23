@@ -120,8 +120,8 @@ export interface CampWorld {
      * trail's distance less its band and the most its edge noise can pull
      * the dirt out (`fbmBound`); a distance moves no faster than the point,
      * so dirt nearer than that would put the dirt's own clearance below 0.
-     * Far from the path it reads the coarse line, less the most the fine
-     * one strays from it, so it is a bound there and never more. A scatter
+     * More than a unit clear of the path it reads the coarse line, less the
+     * most the fine one strays from it: a looser bound there, never more. A scatter
      * reads it on a grid to skip the dirt's test where the grid proves
      * there is none (`CampBladeGround`).
      */
@@ -422,7 +422,7 @@ export function campWorld(
     }
     const dirtClearance = (x: number, z: number): number => {
         const coarse = polylineDistance(pathCoarse, x, z) - pathStray;
-        let clear = (coarse > 5 ? coarse : polylineDistance(pathFine, x, z)) - pathClearOut;
+        let clear = (coarse > pathClearOut + 1 ? coarse : polylineDistance(pathFine, x, z)) - pathClearOut;
         if (yard) clear = Math.min(clear, roundedRectDistance(yard, edgeRule.yardCornerRadius, x, z) - yardClearOut);
         for (const trail of trails) clear = Math.min(clear, polylineDistance(trail.points, x, z) - trail.halfWidth - trailClearOut);
         return clear;

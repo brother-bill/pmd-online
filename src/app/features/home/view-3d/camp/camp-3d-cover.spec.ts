@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
@@ -247,6 +248,34 @@ describe.each(CAMP_3D_TERRAINS.map(id => [id]))('the %s camp\'s grass and shrubs
         expect({ off, first }).toEqual({ off: {}, first: [] });
     });
 
+    it('bares no dirt within a point\'s dirt clearance, the bound the blades skip the dirt\'s test by', () => {
+        const rng = mulberry32(hashString(`dirt-clearance:${id}`));
+        const { camp: rect } = camp.world;
+        const pad = CAMP_3D.blades.falloff.to;
+        let clear = 0;
+        let tried = 0;
+        for (let n = 0; n < 4000; n++) {
+            const x = rect.x0 - pad + rng() * (rect.x1 - rect.x0 + 2 * pad);
+            const z = rect.z0 - pad + rng() * (rect.z1 - rect.z0 + 2 * pad);
+            const reach = camp.world.dirtClearance(x, z);
+            if (camp.world.dirtWeight(x, z) > 0) expect(reach, `${x},${z} on dirt`).toBeLessThanOrEqual(0);
+            if (reach <= 0) continue;
+            tried++;
+            // A step in quarter-unit cells needs half a cell's diagonal; most of the lawn has it.
+            if (reach > 0.18) clear++;
+            for (let k = 0; k < 6; k++) {
+                // Out to the bound's very edge, in any direction: toward the dirt is the hard one.
+                const a = rng() * Math.PI * 2;
+                const r = reach * (k === 0 ? 0.999 : Math.sqrt(rng()));
+                const qx = x + Math.cos(a) * r;
+                const qz = z + Math.sin(a) * r;
+                if (camp.world.dirtWeight(qx, qz) !== 0) expect.fail(`dirt at ${qx},${qz}, ${r} from ${x},${z} whose clearance is ${reach}`);
+            }
+        }
+        expect(clear / 4000).toBeGreaterThan(0.5);
+        expect(tried).toBeGreaterThan(0);
+    });
+
     it('grows the same cover from the same camp, every build', () => {
         camp.at('ultra');
         const again = buildCamp(id);
@@ -265,14 +294,6 @@ describe('the Forest camp, full size', () => {
         const k = camp.field.worldPerPx;
         const stall = camp.ground.wares!;
         expect(clearOfKeepOut(camp.keepOut, stall.x * k, (stall.y - WARES_STALL_MODEL_DY + WARES_STALL_BOX.dy + 1) * k)).toBe(false);
-    });
-
-    it('grows every blade on grass ground: the grid\'s open cells hold no path, pond or bank on the real map', () => {
-        camp.at('ultra');
-        expect(camp.grass).toBeInstanceOf(CampBladeGrass);
-        let off = 0;
-        for (const { x, z } of camp.points().filter(p => p.name === 'blade' || p.name === 'under-blade')) if (!grassGround(camp.world, x, z)) off++;
-        expect(off).toBe(0);
     });
 
     it('grows a denser lawn than the old one at every preset that draws grass', () => {
