@@ -72,3 +72,26 @@ Epic 74 preparation. Nothing was made public and no repository setting changed.
 - Superproject `deploy/github/`: have the nightly e2e job run
   `pnpm run e2e:build:community` after "Build pmd-online for e2e", so the spec
   does not spend about a minute building inside a part.
+
+## Follow-up: the spec now loads under Playwright (PR 1786 review)
+
+- On the merged tree the spec did not load: Playwright transpiles the e2e
+  tree to CommonJS, and the helper used `import.meta.url`
+  ("exports is not defined in ES module scope", then "No tests found").
+  It also imported `e2e-build.mjs`, whose top-level `await` a `require`
+  cannot load.
+- The fix:
+  - The helper's paths come from `__dirname`.
+  - The server is a child process, `node scripts/e2e-serve.mjs --community`
+    (port 4202, the community-e2e build).
+  - The two `.d.mts` files are gone.
+  - With no build on disk, `e2e-serve.mjs` now names the right build command.
+- Proved here:
+  - `pnpm exec playwright test --config=e2e/playwright.config.ts
+    e2e/tests/community-build.spec.ts --list` lists the test. Before the fix
+    the same command printed the reported error and "No tests found".
+  - The e2e typecheck and `pnpm run test:e2e-config` (21 tests) pass.
+  - `e2e-serve.mjs --community` started over a fresh community-e2e build,
+    served the index (200) and refused a POST (405).
+- The spec itself was still not run here. This runner refuses Playwright
+  test runs; the operator runs it after the push.
