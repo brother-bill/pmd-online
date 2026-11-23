@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { CAMP_PICKUP_ITEMS } from './camp/camp-pickups.config';
+import { FLAT_FURNITURE_3D } from './flat-furniture-3d.config';
 import { FLOWER_SPECIES } from './flower-genetics';
 import { FURNITURE_REGISTRY } from './furniture-registry';
 import { heroHouseFor, HOUSES } from './home/house-registry';
@@ -117,6 +118,9 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         lake: LAKE_MODEL_IDS,
         // Sudowoodo's stand on the base (owner playtest 2026-11-21, `WARES_STALL_MODEL`): one camp station, its own family.
         stall: ['sudowoodo_stand'],
+        // The flat pieces with something standing in their art (#4720): each slot named by its own
+        // furniture id. A row borrowing another family's slot (the weeds' grass clump) is that family's.
+        flat: Object.entries(FLAT_FURNITURE_3D).flatMap(([id, entry]) => entry.kind === 'model' && entry.modelId === id ? [id] : []),
     };
 
     it.each(Object.keys(families))('every %s slot has its row', family => {
