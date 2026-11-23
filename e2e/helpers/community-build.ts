@@ -1,11 +1,9 @@
 import { spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Route } from '@playwright/test';
 import { test as base } from '@playwright/test';
-import { COMMUNITY_E2E_DIST, E2E_DIST, builtIndex } from '../../scripts/e2e-build.mjs';
-import { createE2eServer } from '../../scripts/e2e-serve.mjs';
 import { CDN_ORIGIN, processAssetMirror } from './asset-mirror-core';
 import type { MirrorRoute } from './asset-mirror-core';
 
@@ -21,9 +19,12 @@ import type { MirrorRoute } from './asset-mirror-core';
  *   workflow runs before Playwright, so a stale copy is caught there), or
  *   when `PMD_E2E_COMMUNITY_BUILD=always`. About a minute on the fleet box,
  *   on the worker's own clock (`BUILD_TIMEOUT_MS`), never a test's.
- * - **The server.** `scripts/e2e-serve.mjs`'s server over that build (GET
- *   and HEAD only, the SPA fallback) on `COMMUNITY_PORT`, beside the suite's
- *   own 4201.
+ * - **The server.** `node scripts/e2e-serve.mjs --community`, a child process
+ *   (GET and HEAD only, the SPA fallback, as for the suite's own 4201) on
+ *   `COMMUNITY_PORT`. A child, not an import: Playwright transpiles the e2e
+ *   tree to CommonJS, and `e2e-build.mjs` (which the server imports) ends in
+ *   a top-level `await`, which `require` cannot load. Paths here are
+ *   `__dirname`'s for the same reason (`import.meta` is ESM-only).
  * - **The assets.** The build loads them from `/assets-local` on its own
  *   origin. The context answers that path from the suite's asset mirror
  *   (`asset-mirror-core.ts`), as the CDN path of the same name, so the
@@ -37,7 +38,7 @@ import type { MirrorRoute } from './asset-mirror-core';
  *   spec asserts is empty.
  */
 
-/** The community server's port: beside 4201, which the suite's webServer holds. */
+/** The community server's port, beside 4201: `e2e-serve.mjs`'s `COMMUNITY_PORT`. */
 export const COMMUNITY_PORT = 4202;
 
 /** The origin the community build is served from, and the only one the page may reach. */
@@ -54,7 +55,23 @@ export const LOCAL_ASSET_PATH = '/assets-local';
  */
 const BUILD_TIMEOUT_MS = 10 * 60_000;
 
-const APP_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+/** `apps/pmd-online/`. */
+const APP_ROOT = path.resolve(__dirname, '../..');
+
+/** What `pnpm run e2e:build:community` writes: `e2e-build.mjs`'s `COMMUNITY_E2E_DIST`. */
+const COMMUNITY_E2E_DIST = path.resolve(APP_ROOT, '../../dist/apps/pmd-online-community-e2e/browser');
+
+/** The suite's own build: `e2e-build.mjs`'s `E2E_DIST`. */
+const E2E_DIST = path.resolve(APP_ROOT, '../../dist/apps/pmd-online-e2e/browser');
+
+/** How long the server child may take to say it is listening. */
+const SERVER_START_MS = 30_000;
+
+/** A build's index.html, or null when there is none (`e2e-build.mjs`'s `builtIndex`). */
+function builtIndex(dist: string): string | null {
+    const index = path.join(dist, 'index.html');
+    return existsSync(index) ? index : null;
+}
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -98,6 +115,41 @@ async function buildCommunity(): Promise<void> {
     if (code !== 0 || !existsSync(path.join(COMMUNITY_E2E_DIST, 'index.html'))) {
         throw new Error(`pnpm run e2e:build:community failed (exit ${code}); run it from apps/pmd-online/ to see why`);
     }
+}
+
+/**
+ * `node scripts/e2e-serve.mjs --community`, resolved once it prints that it
+ * is listening; rejected with what it printed if it exits or stays quiet.
+ */
+function startServer(): Promise<ChildProcess> {
+    return new Promise((resolve, reject) => {
+        const child = spawn(process.execPath, ['scripts/e2e-serve.mjs', '--community'], {
+            cwd: APP_ROOT,
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        let said = '';
+        let settled = false;
+        const fail = (why: string) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            child.kill('SIGTERM');
+            reject(new Error(`the community server ${why}:\n${said}`));
+        };
+        const timer = setTimeout(() => fail(`did not start in ${SERVER_START_MS / 1000}s`), SERVER_START_MS);
+        const hear = (chunk: Buffer) => {
+            said += chunk.toString('utf8');
+            if (!settled && said.includes('Listening on')) {
+                settled = true;
+                clearTimeout(timer);
+                resolve(child);
+            }
+        };
+        child.stdout?.on('data', hear);
+        child.stderr?.on('data', hear);
+        child.on('error', error => fail(`could not be started (${error.message})`));
+        child.on('exit', code => fail(`exited (code ${code})`));
+    });
 }
 
 /** `/assets-local/<path>` on the community origin, as the CDN URL the mirror keys its copy on. */
@@ -163,12 +215,11 @@ export const test = base.extend<object, { communityApp: { origin: string }; isol
         // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern
         async ({}, use) => {
             await buildCommunity();
-            const server = createE2eServer({ root: COMMUNITY_E2E_DIST, port: COMMUNITY_PORT });
-            await new Promise<void>(resolve => server.listen(COMMUNITY_PORT, '127.0.0.1', resolve));
+            const server = await startServer();
             try {
                 await use({ origin: COMMUNITY_ORIGIN });
             } finally {
-                server.close();
+                server.kill('SIGTERM');
             }
         },
         { scope: 'worker', timeout: BUILD_TIMEOUT_MS },
