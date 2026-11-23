@@ -19,6 +19,8 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { PortraitLoaderService } from '../../../lib/portraits/portrait-loader.service';
 import { loadSpeciesPortraitUrl } from '../../../lib/portraits/species-portrait';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { OnlineUnavailableComponent } from '../../online-unavailable/online-unavailable.component';
+import { ONLINE_FEATURES } from '../../../lib/http/online-features';
 
 /**
  * Google sign-in + save sync (doc 09 §2). After a successful INTERACTIVE
@@ -37,7 +39,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     selector: 'app-sign-in-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
+    imports: [LibGameButtonDirective, OnlineUnavailableComponent, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'authSignIn.label' | translate">
             <h2 class="title" pmdDialogHeader>{{ 'authSignIn.title' | translate }}</h2>
@@ -62,7 +64,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 <p class="body">{{ 'authSignIn.loadingLink' | translate }}</p>
                 }
 
-                @if (!auth.pendingLink() && !auth.flowBusy()) {
+                @if (!online) {
+                <app-online-unavailable class="body" />
+                } @else if (!auth.pendingLink() && !auth.flowBusy()) {
                 @if (!auth.signInAvailable && !auth.twitchAvailable()) {
                 <p class="body">
                     {{ 'authSignIn.unconfigured' | translate }}
@@ -236,6 +240,8 @@ export class SignInDialogComponent {
 
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly auth = inject(PmdAuthService);
+    /** False in the community build: no server, so nothing here but the notice. */
+    protected readonly online = inject(ONLINE_FEATURES);
     protected readonly alias = inject(PlayerAliasService);
     private readonly sync = inject(SyncService);
     private readonly portraits = inject(PortraitLoaderService);
@@ -266,7 +272,7 @@ export class SignInDialogComponent {
     protected readonly portraitUrl = signal<string | null>(null);
 
     constructor() {
-        void this.auth.loadAuthProviders();
+        if (this.online) void this.auth.loadAuthProviders();
         const onSignedIn = () => void this.resolveSaves();
         this.auth.onSignedIn = onSignedIn;
         inject(DestroyRef).onDestroy(() => {

@@ -10,6 +10,7 @@ import type { AuthService, SessionStore, CurrentUser, GoogleSignInAuthResult, Lo
 import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PmdApiSession } from '../../../shared/lib/http/pmd-api';
+import { apiConfigured } from '../../../shared/lib/http/online-features';
 import { clearGoogleRedirect, markGoogleRedirect } from './browser-auth-callback';
 
 /**
@@ -202,8 +203,15 @@ export class PmdAuthService implements PmdApiSession {
     private readonly _hint = signal<LastUserHint | null>(null);
     private readonly sessionStarts = new Subject<void>();
 
-    /** The session's status (ngx-auth's `SessionStatus`); `restoring` until `start()`. */
-    readonly status = computed<SessionStatus>(() => this.store()?.status() ?? 'restoring');
+    /** Set by `startOffline()`: this build has no server, so there is no session to restore. */
+    private readonly offlineBuild = signal(false);
+
+    /**
+     * The session's status (ngx-auth's `SessionStatus`); `restoring` until
+     * `start()`, and `signed-out` for good after `startOffline()`.
+     */
+    readonly status = computed<SessionStatus>(() =>
+        this.offlineBuild() ? 'signed-out' : this.store()?.status() ?? 'restoring');
 
     /**
      * Where the player's last Sign out is (ngx-auth's `LogoutState`):
@@ -350,6 +358,18 @@ export class PmdAuthService implements PmdApiSession {
     }
 
     /**
+     * The community build's start (no server, `ONLINE_FEATURES` false): a
+     * guest for good. Nothing is restored, renewed or asked, `sessionReady`
+     * resolves at once, and a last-user hint left by another build is read
+     * as nobody (it is not deleted: this device may run that build again).
+     */
+    startOffline(): void {
+        if (this.store() || this.offlineBuild()) return;
+        this.offlineBuild.set(true);
+        this.resolveReady();
+    }
+
+    /**
      * The endpoints `SessionStore` drives, as `providePmdAuth()` installs
      * them: api-time's, through the generated client, with two changes.
      *
@@ -385,8 +405,9 @@ export class PmdAuthService implements PmdApiSession {
         await this.settled();
     }
 
+    /** Google sign-in is configured, and there is a server to sign in to. */
     get signInAvailable(): boolean {
-        return !!environment.googleClientId;
+        return !!environment.googleClientId && apiConfigured();
     }
 
     async loadAuthProviders(): Promise<void> {

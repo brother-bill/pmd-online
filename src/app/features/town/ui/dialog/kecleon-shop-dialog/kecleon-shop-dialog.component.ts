@@ -109,6 +109,8 @@ import { PmdItemTileComponent } from '../../../../../shared/components/item-icon
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
 import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
+import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
+import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
 
 interface BagRow {
@@ -410,7 +412,9 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
     selector: 'app-kecleon-shop-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, 
+    imports: [
+        OnlineUnavailableComponent,
+        LibGameButtonDirective,
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         Grid,
@@ -492,6 +496,11 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                     @if (!closedShort()) { @if (keeperPortrait(); as url) {
                     <img class="closed-portrait" [src]="url" alt="" />
                     } }
+                    <!-- The community build has no server to stock the stall:
+                         it says so, and there is nothing to try again. -->
+                    @if (!online) {
+                    <app-online-unavailable class="closed-message" />
+                    } @else {
                     <p class="closed-message" role="status">
                         {{ t(retrying() ? 'story.shop.wares.closed_state.retrying' : 'story.shop.wares.closed_state.message') }}
                     </p>
@@ -503,6 +512,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                         (click)="retryWares()">
                         {{ t('story.shop.wares.closed_state.retry') }}
                     </button>
+                    }
                 </div>
                 } @else {
                 <!-- The shelf and its Buy panel: the ONE item-shelf layout
@@ -1006,6 +1016,8 @@ export class KecleonShopDialogComponent {
     protected readonly shopRefresh = inject(ShopRefreshService);
     private readonly daily = inject(DailyCycleService);
     private readonly waresStock = inject(WaresStockService);
+    /** False in the community build: the Wares stall stays closed, and says why. */
+    protected readonly online = inject(ONLINE_FEATURES);
     private readonly plantingGuide = inject(PlantingGuideService);
     private readonly crashReports = inject(CrashReportService);
     private readonly portraits = inject(PortraitLoaderService);

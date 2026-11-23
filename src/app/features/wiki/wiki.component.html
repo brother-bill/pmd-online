@@ -14,7 +14,7 @@
         @if (!embedded()) {
             <div class="header-links">
                 <a class="game-link" href="/">Play PMD Online</a>
-                <ng-container [ngTemplateOutlet]="discussionLinks" [ngTemplateOutletContext]="{ $implicit: 'discussion-links' }"></ng-container>
+                @if (online) { <ng-container [ngTemplateOutlet]="discussionLinks" [ngTemplateOutletContext]="{ $implicit: 'discussion-links' }"></ng-container> }
             </div>
         }
         <p class="eyebrow">PMD Online · Player handbook</p>
@@ -33,7 +33,7 @@
             <!-- First, not last: the nav can be taller than the screen, so
                  links at its end may start below the fold. -->
             @if (!embedded()) {
-                <ng-container [ngTemplateOutlet]="discussionLinks" [ngTemplateOutletContext]="{ $implicit: 'nav-discussion' }"></ng-container>
+                @if (online) { <ng-container [ngTemplateOutlet]="discussionLinks" [ngTemplateOutletContext]="{ $implicit: 'nav-discussion' }"></ng-container> }
             }
             <ul class="nav-sections">
                 @for (section of sections; track section.id) {
@@ -123,7 +123,17 @@
                 content is derived from WIKI_SECTIONS and this is the part of
                 it that players and releases write.
             -->
-            @if (!embedded()) { <app-wiki-discussion /> }
+            <!-- Comments and patch notes are api-time's: the community build
+                 (no server) says so in their place. -->
+            @if (!embedded()) {
+                @if (online) { <app-wiki-discussion /> }
+                @else {
+                    <section class="wiki-discussion-offline" aria-labelledby="wiki-discussion-offline-title">
+                        <h2 id="wiki-discussion-offline-title">{{ t('story.wiki.discussion.title') }}</h2>
+                        <app-online-unavailable />
+                    </section>
+                }
+            }
         </main>
     </div>
     <footer><p>This is an unofficial fan game. Thanks to the artists, tool makers, and players who make it possible.</p></footer>

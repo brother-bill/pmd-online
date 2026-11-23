@@ -110,8 +110,12 @@ export interface RaidPanelInput {
     readonly clock: EventPanelClock;
     readonly weekKey: string;
     readonly raid: RaidWeek;
-    /** 'local' while the server has not answered (offline): the device's clock is the one in use. */
-    readonly source: 'server' | 'local';
+    /**
+     * 'local' while the server has not answered (offline): the device's
+     * clock is the one in use. 'build' in a build with no server at all (the
+     * community build), where it never will.
+     */
+    readonly source: 'server' | 'local' | 'build';
     readonly claimed: boolean;
     /** The source dungeon's name in the player's language. */
     readonly lookOf: (dungeonId: string) => string;
@@ -136,6 +140,7 @@ export function raidEventPanel(input: RaidPanelInput): EventPanel {
     const notes: string[] = [];
     if (input.claimed) notes.push(t('set_out.event_panel.raid.claimed', { boss: raid.boss }));
     if (input.source === 'local') notes.push(t('set_out.event_panel.raid.offline'));
+    if (input.source === 'build') notes.push(t('online_unavailable.title'));
     return {
         key: 'raid',
         heading: t('set_out.event_panel.raid.heading'),

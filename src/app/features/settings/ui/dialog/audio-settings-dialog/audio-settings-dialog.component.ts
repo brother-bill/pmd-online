@@ -19,6 +19,7 @@ import { openIssueReport } from '../../../../../core/dialogs/issue-report.dialog
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { openCredits } from '../../../../../shared/components/dialog/credits-dialog/credits-dialog.component';
 import { PAGE_RELOAD } from '../../../../../shared/lib/page/page-reload';
+import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import {
     BrobotTransferService,
     linkStartKey,
@@ -331,6 +332,10 @@ import type { Provider } from '@angular/core';
                 <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
             }
 
+            <!-- Sign-in methods, Twitch and Minecraft all need the server: the
+                 community build (no server) has none of them, and the
+                 account section above already says why. -->
+            @if (online) {
             <h2 id="signin-methods-title" tabindex="-1" data-lib-focus-target class="title controls-title">{{ t('accountMethods.title') }}</h2>
             @if (auth.isSignedIn()) {
                 @if (auth.identities(); as identities) {
@@ -380,6 +385,7 @@ import type { Provider } from '@angular/core';
             <p class="chat-hint account-hint">{{ t('transfer.settings.hint') }}</p>
             <p class="chat-hint account-hint" role="status" aria-live="polite" aria-atomic="true">{{ linkNotice() }}</p>
             <app-minecraft-link-row />
+            }
 
             <app-save-slots-section />
 
@@ -682,6 +688,8 @@ export class AudioSettingsDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
     protected readonly auth = inject(PmdAuthService);
+    /** False in the community build: no sign-in methods, Twitch or Minecraft rows. */
+    protected readonly online = inject(ONLINE_FEATURES);
     private readonly injector = inject(Injector);
     private readonly brobot = inject(BrobotTransferService);
     private readonly dialogs = inject(DialogService);
@@ -703,7 +711,7 @@ export class AudioSettingsDialogComponent {
     }
 
     constructor() {
-        void this.auth.loadAuthProviders();
+        if (this.online) void this.auth.loadAuthProviders();
     }
 
     protected providerName(provider: AuthProviderName): string {

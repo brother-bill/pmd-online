@@ -218,6 +218,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     ],
 })
 export class WorldRosterDialogComponent {
+    /**
+     * Online only (Zosma is the world relay): in the community build `DialogService.open`
+     * shows the "not available in this build" notice instead
+     * (`OnlineOnlyDialog`).
+     */
+    static readonly onlineOnly = { titleKey: 'story.zosma.roster.title' } as const;
+
     private readonly trans = inject(TranslationService);
     private readonly chat = inject(ChatService);
     protected readonly session = inject(PartySessionService);

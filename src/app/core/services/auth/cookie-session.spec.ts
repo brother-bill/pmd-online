@@ -34,10 +34,12 @@ describe('the cookie session, app-wide', () => {
         expect(offenders).toEqual([]);
     });
 
-    it('installs authInterceptor, first, and the session, for the same-origin API', () => {
+    it('installs authInterceptor first after the offline build\'s refusal, and the session, for the same-origin API', () => {
         expect(PMD_AUTH_CONFIG.apiBaseUrl).toBe('/api');
         const config = readFileSync(join(APP, 'app.config.ts'), 'utf-8');
-        expect(config).toMatch(/provideHttpClient\(withInterceptors\(\[authInterceptor,/);
+        // `offlineBuildInterceptor` passes every request through in a build
+        // with a server, so authInterceptor is the first that acts on one.
+        expect(config).toMatch(/provideHttpClient\(withInterceptors\(\[\s*offlineBuildInterceptor,\s*authInterceptor,/);
         expect(config).toContain('providePmdAuth()');
     });
 });

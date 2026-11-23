@@ -1,4 +1,4 @@
-import { environment } from '../../../../environments/environment';
+import { apiBase, apiConfigured, OnlineFeaturesUnavailableError } from './online-features';
 
 /**
  * Every fetch-based api-time call: where it goes, and that it goes with the
@@ -20,9 +20,13 @@ import { environment } from '../../../../environments/environment';
  * {@link PmdApiSession}, so nothing in here injects it.
  */
 
-/** `path` (leading slash, query included) on api-time's base URL. */
+/**
+ * `path` (leading slash, query included) on api-time's base URL. In a build
+ * with no server that base is `NO_API_BASE` (`online-features.ts`), which
+ * nothing ever fetches.
+ */
 export function pmdApiUrl(path: string): string {
-    return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
+    return `${apiBase().replace(/\/+$/, '')}${path}`;
 }
 
 /**
@@ -47,9 +51,15 @@ export interface PmdApiSession {
  *
  * `init.body` is sent twice on a retry, so it must be a string, FormData or
  * the like, never a stream.
+ *
+ * In a build with no server (`apiConfigured()` false) it rejects with
+ * `OnlineFeaturesUnavailableError` and sends nothing.
  */
 export async function pmdApiFetch(path: string, init: RequestInit = {}, session?: PmdApiSession): Promise<Response> {
     const url = pmdApiUrl(path);
+    // The community build has no server: refuse here, before the network,
+    // the way an unreachable server would (`pmdRequest` reads it `offline`).
+    if (!apiConfigured()) throw new OnlineFeaturesUnavailableError(url);
     const send = () => fetch(url, { ...init, credentials: 'include' });
     const res = await send();
     if (res.status !== 401 || !session) return res;

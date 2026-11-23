@@ -10,6 +10,7 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { appRoutes } from './app.routes';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
+    API_AVAILABILITY_CONFIG,
     apiAvailabilityInterceptor,
     connectionHealthInterceptor,
     provideApiAvailability,
@@ -50,6 +51,8 @@ import { provideRunRest } from './core/services/town-ledger/town-records.service
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
 import { provideRhythmParty } from './features/rhythm/services/rhythm-transport';
 import { provideGameClock } from './core/services/clock/game-clock';
+import { provideOnlineUnavailableDialog } from './shared/components/dialog/online-unavailable-dialog/online-unavailable-dialog.component';
+import { apiBase, apiConfigured, NO_API_BASE, offlineBuildInterceptor } from './shared/lib/http/online-features';
 
 export const appConfig: ApplicationConfig = {
     providers: [
@@ -70,18 +73,31 @@ export const appConfig: ApplicationConfig = {
             enabled: environment.serviceWorker,
             registrationStrategy: 'registerWhenStable:30000',
         }),
-        // authInterceptor first, so its one refresh-and-retry on a 401 passes
-        // through the availability and health interceptors like any request.
-        provideHttpClient(withInterceptors([authInterceptor, apiAvailabilityInterceptor, connectionHealthInterceptor])),
+        // offlineBuildInterceptor first: in the community build (no server) it
+        // refuses every API request before anything else sees it, and passes
+        // everything through in every other build. Then authInterceptor, so
+        // its one refresh-and-retry on a 401 passes through the availability
+        // and health interceptors like any request.
+        provideHttpClient(withInterceptors([
+            offlineBuildInterceptor,
+            authInterceptor,
+            apiAvailabilityInterceptor,
+            connectionHealthInterceptor,
+        ])),
         // The account session: ngx-auth's cookies, same-origin (doc 09 §3).
         providePmdAuth(),
-        provideApiAvailability({ apiBaseUrl: environment.apiBaseUrl, monitorFetch: true }),
+        // The API-down banner's monitor. A build with no server has no API to
+        // watch: the config names a base nothing requests, and the monitor
+        // never starts (no fetch wrapper, no probe on an `online` event).
+        apiConfigured()
+            ? provideApiAvailability({ apiBaseUrl: environment.apiBaseUrl, monitorFetch: true })
+            : { provide: API_AVAILABILITY_CONFIG, useValue: { apiBaseUrl: NO_API_BASE } },
         // Slow or failing links, not only outages (2026-10-28: an edge that
         // took 5-20s per file left players on the loading screen, told
         // nothing). The API, the game's own files and the asset CDN all
         // count; the banner is ConnectionBannerComponent.
         provideConnectionHealth({
-            apiBaseUrl: environment.apiBaseUrl,
+            apiBaseUrl: apiBase(),
             watchOrigins: [environment.assetBaseUrl],
             monitorFetch: true,
             observeResources: true,
@@ -120,6 +136,8 @@ export const appConfig: ApplicationConfig = {
         provideControlsDialog(),
         provideIssueReportDialog(),
         providePlantingGuideDialog(),
+        // What an online-only dialog opens as in the community build (`online-only.ts`).
+        provideOnlineUnavailableDialog(),
         // Menus list the live party's members (`PARTY_ROSTER`).
         providePartyRoster(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).

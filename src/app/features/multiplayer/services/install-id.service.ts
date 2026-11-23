@@ -10,6 +10,7 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
 import { DatabaseService } from '../../../core/services/database/database.service';
 import type { PmdInstall } from '../../../core/services/database/database.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 
 const INSTALL_ROW = 'main';
 
@@ -41,6 +42,7 @@ export class InstallIdService {
     private readonly crashReports = inject(CrashReportService);
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly online = inject(ONLINE_FEATURES);
 
     private readonly id = signal<string | null>(null);
     /** This install's id once it has been read or minted; null before. */
@@ -53,7 +55,8 @@ export class InstallIdService {
     private linking = false;
 
     start(): void {
-        if (this.started) return;
+        // The community build has no server to count installs on.
+        if (this.started || !this.online) return;
         this.started = true;
         const firstSave = this.save
             .profileChanges()

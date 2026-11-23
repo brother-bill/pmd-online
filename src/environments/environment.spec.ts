@@ -2,6 +2,20 @@ import { describe, it, expect } from 'vitest';
 import { environment as dev } from './environment';
 import { environment as prod } from './environment.prod';
 import { environment as e2e } from './environment.e2e';
+import { environment as community } from './environment.community';
+import { environment as communityE2e } from './environment.community-e2e';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** angular.json's build configurations, read from the app root (ng test, test:dir) or the superproject's. */
+function buildConfigurations(): Record<string, { fileReplacements?: { replace: string; with: string }[] }> {
+    const cwd = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+    const file = ['angular.json', 'apps/pmd-online/angular.json'].map(path => join(cwd, path)).find(existsSync)!;
+    const workspace = JSON.parse(readFileSync(file, 'utf8')) as {
+        projects: Record<string, { architect: { build: { configurations: Record<string, never> } } }>;
+    };
+    return Object.values(workspace.projects)[0].architect.build.configurations;
+}
 
 /**
  * `debugHooks` opens `__pmdTestApi` on a build where
@@ -71,5 +85,51 @@ describe('environments', () => {
     it('the e2e build is a non-production build on the real CDN', () => {
         expect(e2e.production).toBe(false);
         expect(e2e.assetBaseUrl).toBe(prod.assetBaseUrl);
+    });
+
+    it('the builds with a server keep their server, sign-in, tracker and CDN (the community build changes none of them)', () => {
+        for (const env of [dev, e2e, prod]) {
+            expect(env.apiBaseUrl).toBe('/api');
+            expect(env.googleClientId).not.toBe('');
+            expect(env.assetBaseUrl).toBe('https://assets.tahatime.com');
+        }
+    });
+
+    it('the community build talks to nobody: no API, sign-in, tracker or world, assets from its own origin', () => {
+        for (const env of [community, communityE2e]) {
+            expect(env.apiBaseUrl).toBe('');
+            expect(env.googleClientId).toBe('');
+            expect(env.sentryDsn).toBe('');
+            expect(env.sentryTunnel).toBe('');
+            expect(env.worldUrl).toBe('');
+            expect(env.serviceWorker).toBe(false);
+            // A same-origin path, never a host.
+            expect(env.assetBaseUrl).toMatch(/^\/[a-z-]+$/);
+            expect(Object.values(env).join(' ')).not.toMatch(/tahatime|pmd-online\.com|sentry|google/i);
+        }
+        expect(community.assetBaseUrl).toBe('/assets-local');
+        expect(community.debugHooks).toBe(false);
+    });
+
+    it('the community e2e build is the community build plus the test hooks, nothing else', () => {
+        expect(communityE2e).toEqual({ ...community, debugHooks: true });
+    });
+
+    it('angular.json builds the community configurations on their environment, with no Sentry SDK bundled', () => {
+        const configurations = buildConfigurations();
+        const replaced = (name: string) => Object.fromEntries(
+            (configurations[name]?.fileReplacements ?? []).map(entry => [entry.replace, entry.with]),
+        );
+        const sdk = '../../libs/ngx-utils/src/lib/crash-report/sentry-sdk.ts';
+        expect(replaced('community')).toEqual({
+            'src/environments/environment.ts': 'src/environments/environment.community.ts',
+            [sdk]: 'src/environments/sentry-sdk.community.ts',
+        });
+        expect(replaced('community-e2e')).toEqual({
+            'src/environments/environment.ts': 'src/environments/environment.community-e2e.ts',
+            [sdk]: 'src/environments/sentry-sdk.community.ts',
+        });
+        // The shipped build keeps its SDK.
+        expect(replaced('production')[sdk]).toBeUndefined();
     });
 });

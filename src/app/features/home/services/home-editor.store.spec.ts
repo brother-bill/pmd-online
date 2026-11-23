@@ -2529,3 +2529,83 @@ describe('HomeEditorStore — the Bag drawer (#4474 part 3)', () => {
         expect(store.bagOpening()?.row).toBe('table');
     });
 });
+
+/**
+ * #4720: "A row that cannot be made right in 3D is hidden from the 3D editor
+ * rather than drawn flat." The docked editor asks the store to put back a
+ * piece in hand that 3D draws nothing for (`hiddenIn3d`); these are that
+ * rule's halves. `carpet_blossom` is the table's one `hidden` row, a rug is
+ * drawn flat and a table stands.
+ */
+describe('HomeEditorStore — a piece 3D cannot draw goes back on the switch (#4720)', () => {
+    it('puts a held palette piece back into the Bag, on its row, and says why', async () => {
+        const { store } = setup(s => { stock(s, 'carpet_blossom'); stock(s, 'rug_round'); });
+        await store.openEditor();
+        store.select('carpet_blossom');
+        expect(store.bagOpen()).toBe(false);
+
+        expect(store.putBackHiddenIn3d()).toBe(true);
+
+        expect(store.heldFurnitureId()).toBeNull();
+        expect(store.bagOpen()).toBe(true);
+        expect(store.bagOpening()?.row).toBe('carpet_blossom');
+        expect(store.announcement()).toMatchObject({ key: 'story.home.editor.2d-only', tone: 'info' });
+        // Nothing left the inventory: the row is still offered, still owned.
+        expect(store.catalogue().find(row => row.furnitureId === 'carpet_blossom')?.owned).toBe(1);
+    });
+
+    it('leaves a piece 3D draws (flat or standing) in hand, and empty hands alone', async () => {
+        const { store } = setup(s => { stock(s, 'rug_round'); stock(s, 'table'); });
+        await store.openEditor();
+        expect(store.putBackHiddenIn3d()).toBe(false);
+        for (const id of ['rug_round', 'table']) {
+            store.select(id);
+            const said = store.announcement();
+            expect(store.putBackHiddenIn3d(), id).toBe(false);
+            expect(store.heldFurnitureId()).toBe(id);
+            expect(store.announcement()).toBe(said);
+        }
+    });
+
+    it('sets a lifted one down on its own cell, with no write', async () => {
+        const { save, store } = setup(s => stock(s, 'carpet_blossom'));
+        await store.openEditor();
+        store.select('carpet_blossom');
+        expect(await store.placeAt({ x: 2, y: 2 })).toBe(true);
+        const placed = store.room()!.placed;
+        expect(placed).toHaveLength(1);
+        store.setCursor({ x: 2, y: 2 });
+        expect(store.lift()).toBe(true);
+        store.setCursor({ x: 4, y: 3 });
+        const update = vi.spyOn(save, 'updateHome');
+
+        expect(store.putBackHiddenIn3d()).toBe(true);
+
+        expect(store.lifting()).toBe(false);
+        expect(store.heldFurnitureId()).toBeNull();
+        expect(store.room()!.placed).toEqual(placed);
+        expect(store.announcement()?.key).toBe('story.home.editor.2d-only');
+        expect(update).not.toHaveBeenCalled();
+    });
+
+    it('waits out a save in flight, which the hand belongs to', async () => {
+        const { save, store } = setup(s => stock(s, 'carpet_blossom', 2));
+        await store.openEditor();
+        store.select('carpet_blossom');
+        store.setCursor({ x: 2, y: 2 });
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        const update = save.updateHome.bind(save);
+        vi.spyOn(save, 'updateHome').mockImplementationOnce(async patch => {
+            await gate;
+            return update(patch);
+        });
+        const placing = store.place();
+        expect(store.putBackHiddenIn3d()).toBe(false);
+        expect(store.heldFurnitureId()).toBe('carpet_blossom');
+        release();
+        expect(await placing).toBe(true);
+        expect(store.putBackHiddenIn3d()).toBe(true);
+        expect(store.heldFurnitureId()).toBeNull();
+    });
+});

@@ -30,6 +30,7 @@ import {
     pickMenuBackground,
 } from '../../../shared/config/title-registry';
 import { frontDoorSource } from '../../../core/boot/front-door-textures';
+import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 
 export class MainMenuScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -44,6 +45,7 @@ export class MainMenuScene extends BaseScene {
     private readonly homeArrival = inject(HomeArrivalService);
     private readonly graphicsNotice = inject(GraphicsNoticeService);
     private readonly gifts = inject(GiftService);
+    private readonly online = inject(ONLINE_FEATURES);
 
     private readonly skipRecovery = inject(TutorialSkipService);
     private readonly recoveryDb = inject(DatabaseService);
@@ -89,14 +91,16 @@ export class MainMenuScene extends BaseScene {
                     window.location.assign('/wiki');
                 },
             },
-            {
+            // No Account row in a build with no server to sign in to (the
+            // community build): there is nothing behind it.
+            ...(this.online ? [{
                 label: 'Account',
                 description: 'Sign in with Google to back up your team and enable rescues.',
                 action: () => {
                     this.playSfx('menuClick');
                     this.dialogService.open(SignInDialogComponent);
                 },
-            },
+            }] : []),
             {
                 label: this.trans.instant('common_settings'),
                 description:
