@@ -336,8 +336,11 @@ After the review (this push):
   went just past vitest's default 5 s. Each builds a second 200,000-blade
   camp, 1.4 to 3.2 s alone. They pass alone and in the folder run, so that
   is load, not a changed result.
-- Not rerun: the full `pnpm run test` and e2e (the operator asked for
-  typecheck, lint and the camp specs before this push).
+- `pnpm run test` (full suite, one worker): 1,629 files, 28,992 tests
+  passed, 17 skipped.
+- e2e: not run. No e2e spec was added or changed.
+- `git push`: refused again (read-only token, HTTP 403). The runner
+  publishes the branch.
 
 Before the review:
 
