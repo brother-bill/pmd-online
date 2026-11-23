@@ -88,9 +88,10 @@ describe('CAMP_BIOMES', () => {
         expect(forest.look.times).toBe(CAMP_3D.look.times);
         expect(forest.look.fog).toBe(CAMP_3D.look.fog);
         expect(forest.world).toEqual({ ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] });
-        // The rocks as `rock()` drew them, scattered at the old scale, unchecked.
+        // The rocks as `rock()` drew them, scattered at the old scale, unchecked;
+        // and the Forest's own shrubs (2026-11-22), which no other camp grows.
         expect(forest.cover).toEqual({
-            ...CAMP_3D.cover, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0,
+            ...CAMP_3D.cover, shrubs: 120, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0,
         });
         expect(forest.grass.share).toBe(1);
     });
@@ -367,10 +368,12 @@ describe('the Cliff\'s own world (doc 67 §14.7)', () => {
         foliage.dispose();
         const grass = new CampGrass(world, foliageUniforms(), { seed: 'cliff', share: biome.grass.share });
         grass.applyGraphics(graphicsPreset('ultra'));
-        for (let i = 0; i < grass.mesh.count; i++) {
-            grass.mesh.getMatrixAt(i, m);
-            at.setFromMatrixPosition(m);
-            expect(world.fallAt(at.x, at.z)).toBe(0);
+        for (const mesh of grass.meshes) {
+            for (let i = 0; i < mesh.count; i++) {
+                mesh.getMatrixAt(i, m);
+                at.setFromMatrixPosition(m);
+                expect(world.fallAt(at.x, at.z)).toBe(0);
+            }
         }
         grass.dispose();
     });
