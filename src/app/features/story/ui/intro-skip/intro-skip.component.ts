@@ -84,8 +84,15 @@ import { TitleVideoService } from '../../../../core/services/title-video/title-v
                 display: inline-flex;
                 align-items: center;
                 gap: 0.4em;
+                /* Out here nothing sets the game face (the HUD sets it inside
+                   the overlay), so the button would fall back to serif. */
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 font-size: 1em;
                 line-height: 1.2;
+                /* A dark plate under the button's own translucent fill: the
+                   film's brightness is not ours to assume, and 4.5:1 has to
+                   hold over every frame of it (the old hint's plate). */
+                background-color: rgb(0 0 0 / 70%);
                 pointer-events: auto;
                 transition-property: opacity;
                 transition-timing-function: linear;
