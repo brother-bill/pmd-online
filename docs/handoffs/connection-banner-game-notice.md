@@ -82,7 +82,16 @@ and the camp's camera bar.
   `typecheck`, and the storybook tsconfig for the two story files are clean.
 - pmd: `pnpm run lint` and `pnpm run typecheck` are clean. `test:dir` over
   the connection-banner folder (13 tests) and `src/app/shared/config` passed.
-  The full `pnpm run test` result is in the job's final message.
+  Full `pnpm run test`, the second run after the translate fix: 28,915
+  passed, 1 failed, 17 skipped. The failure was `tutorial-floor.spec.ts`'s
+  50-seed test, which timed out at its 5s limit under the full run's load.
+  It passes alone (`test:dir`, 12 of 12) and passed in the first full run,
+  and this change does not touch it. The first full run's 8 failures (7 in
+  `app.component.spec.ts`, which has no `TranslateStore`, and 1 in this
+  spec's CSS regex against AOT output) are fixed; both files pass.
+- The probe captures predate two changes: the z rung and the dismiss label
+  moving to a key. Neither moves the notice, and the specs cover both. I
+  did not rebuild and re-probe after them.
 - Runtime: an ad-hoc Playwright probe (not committed) on the e2e build,
   with `/api` answering 503, in the square, Tiny Woods and the forest camp
   in 3D at 1920x1080, 1280x720, 844x390 and 390x844 (the last two with
