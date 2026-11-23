@@ -17,7 +17,7 @@ counts only Tab stops (`FOCUSABLE_SELECTOR` drops `tabindex="-1"`). ngx-ui's
 `libRovingToolbar` keeps one Tab stop by giving every other item
 `tabindex="-1"`, so the walk skipped them and went on to the next stop,
 the grid's active tile. The toolbar's own handler never ran, because the
-walk had already cancelled the event and stopped it. The d-pad had the same
+walk had already canceled the event and stopped it. The d-pad had the same
 fault through `moveFocus`.
 
 ## Change
