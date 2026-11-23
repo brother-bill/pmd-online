@@ -50,6 +50,7 @@
         "audit:sleep-anims": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-sleep-animations.ts",
         "generate:credits": "node --experimental-strip-types scripts/generate-credits.ts",
         "validate:credits": "node --experimental-strip-types scripts/generate-credits.ts --check",
+        "generate:notice-versions": "node --experimental-strip-types scripts/generate-notice-versions.ts",
         "generate:asset-attribution": "node --experimental-strip-types scripts/generate-asset-attribution.ts",
         "verify:spritecollab-bytes": "node --experimental-strip-types scripts/verify-spritecollab-bytes.ts",
         "test:asset-attribution": "node --experimental-strip-types --test scripts/assets/*.spec.ts",
