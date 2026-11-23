@@ -1,6 +1,6 @@
 # 74 — Fifteen save collections into ten, for RxDB 17's free tier
 
-_Provenance: fleet job 5243, 2026-11-06, from the operator's 2026-11-05
+_Provenance: automated job 5243, 2026-11-06, from the operator's 2026-11-05
 decision (job 5195): rxdb 17's free tier caps open collections at 13,
 pmd-online opens 15 (COL23), and there will be no license-limit patch and no
 premium plugin. Job 5210 closed the audit findings on 16.21.1 with the
@@ -539,7 +539,7 @@ storage code, and it can be removed one release after the bump.
 
 No new browser test. The fold is engine work with no seam beyond
 IndexedDB. The unit suite's Dexie-like storage covers that, and
-`persistence`'s @smoke reload opens a post-merge save on every deploy. Fleet
+`persistence`'s @smoke reload opens a post-merge save on every deploy. Automated
 jobs cannot run Playwright anyway.
 
 ---

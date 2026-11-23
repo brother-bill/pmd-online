@@ -1,6 +1,6 @@
 # 73 — Continuous coordinates: free furniture placement and world presence
 
-_Provenance: written 2026-11-06 by fleet job 5192, from the 2026-11-01
+_Provenance: written 2026-11-06 by automated job 5192, from the 2026-11-01
 consolidation audit (owner-approved program). The owner's decision: positioning
 moves from integer tiles to floats, because furniture placement felt limited and
 3D movement is continuous. **A plan with its first step built.** Phase A (§5)

@@ -1,6 +1,6 @@
 # Play Yard casino
 
-_Provenance: **written by a fleet job as a proposal**, not by the owner — PR #139, 2026-09-17, opened by the fleet runner for fleet job #695 / ticket #358. The code shipped in the same PR, so this doc describes what exists rather than what was proposed_
+_Provenance: **written by an automated job as a proposal**, not by the owner — PR #139, 2026-09-17, opened by the job runner for automated job #695 / ticket #358. The code shipped in the same PR, so this doc describes what exists rather than what was proposed_
 
 Meowth stands at `(664, 336)` on the east edge of the Guild Grounds' Play
 Yard, beside the existing game tables. The north map carries the `casino`
@@ -228,7 +228,7 @@ The table uses the existing shared dialog frame, PMD gold/panel colors, pixelate
 composed cream card faces with a geometric emblem/back. The committed `objects`,
 `icon`, and `bg` sheet manifests contain no playing-card or casino-chip entries;
 there is no full card-face/back atlas to reuse. Live CDN manifest/image requests
-returned HTTP 403 in the fleet environment, so live image rendering was not verified.
+returned HTTP 403 in the job environment, so live image rendering was not verified.
 No replacement bitmap assets were generated. The existing deck stores ranks, not
 suit identities, so these are deliberately **rank-only** cards with decorative
 emblems; blackjack never uses suits to decide a hand.
@@ -249,4 +249,4 @@ A stable live region announces progress/results. Native buttons, a native bet ra
 and the rules disclosure (explicit tab stop) work with the shared keyboard/gamepad
 navigation. Focus returns to an available action after a command when the player's
 focus was on this table. E2E keyboard/gamepad and rendered visual checks remain CI
-work for fleet jobs.
+work for automated jobs.

@@ -2,9 +2,9 @@
 
 _Provenance: written 2026-09-29 by the planning run of ticket #1103, from the
 owner's vision the same day. **Plan only. No code has changed.** The children
-are the FLEET tickets filed under #1103; §16 lists them. Two things could not
+are the tickets filed under #1103; §16 lists them. Two things could not
 be read from this run: the api-time source (the submodule is empty in
-planning worktrees) and the private infra repository. Every brief tells its agent to
+planning worktrees) and the deployment configuration. Every brief tells its agent to
 check the claims below against those before building on them._
 
 _Amended 2026-09-29 by the planning run of ticket #1114 (**plan only, no
@@ -15,7 +15,7 @@ settled six calls for the owner (party and world held at once, invite on a
 player, chat split, embark/away, return, one cap value); every call this
 run made beyond those is marked **Decided (#1114)** with its reason._
 
-_Amended 2026-11-14 by fleet job 6076 (#4189's first child, **docs only**):
+_Amended 2026-11-14 by automated job 6076 (#4189's first child, **docs only**):
 the relay holds one café per world, in memory only ([doc 75](75-zosma-cafe.md)).
 §6, §10.1 and §14 changed, each marked **(doc 75)**. Nothing is built yet.
 The contract, relay and client tickets come from #4189._
@@ -66,8 +66,8 @@ The contract, relay and client tickets come from #4189._
 - **Strangers see pseudonyms, not team names.** The server overwrites
   `presence.name` with the ticket's pseudonym. This follows the owner's
   2026-09-22 rule in `libs/pmd-contracts/src/pseudonym.ts`.
-- **Hosting:** k3s on `hub-eu-1`, one replica, `world.pmd-online.com`
-  through the `singularity-prod` tunnel. This adds **€0/month**. The US box has
+- **Hosting:** one replica on a cluster node in the EU, `world.pmd-online.com`
+  through Cloudflare Tunnel. It needs no new server. The US API server has
   no room for it (§3.3).
 - **Fallback is today's game.** If the world is down, closed, full or
   unreachable, the Zosma row says so and P2P parties work exactly as they do
@@ -96,7 +96,7 @@ Each one has to be answered here, not ignored.
 ## §2 Shape
 
 ```
- browser (pmd-online)                         hub-eu-1 (k3s, FSN)
+ browser (pmd-online)                         EU cluster node
  ┌──────────────────────────┐   wss://world.pmd-online.com   ┌──────────────────────┐
  │ PartySessionService      │ ─────── Cloudflare Tunnel ───▶ │ pmd-world (1 pod)    │
  │   world = WorldRoom (WS) │                                │  worlds: Zosma(≤50)  │
@@ -126,12 +126,12 @@ times by its sender. **Decision: a WebSocket relay.**
 
 | | Inside api-time | **New `apps/pmd-world`** |
 |---|---|---|
-| State | api-time "must not store state in memory", because it runs N replicas (`guidelines/backend/realtime-communication.md`, #723 child 2). A world IS in-memory state that must live on one process | One process owns its worlds. Nothing is shared |
+| State | api-time "must not store state in memory", because it runs N replicas (the platform's realtime rule, #723 child 2). A world IS in-memory state that must live on one process | One process owns its worlds. Nothing is shared |
 | Deploys | Every API deploy would drop 50 sockets | Deploys only when the relay changes |
 | Memory | The US box is the tight one (§3.3); api-time's limit is 768 Mi | Its own pod, sized for itself |
 | Auth | Local | A ticket (§8), the `sse-token` pattern |
 
-**Decision: `apps/pmd-world`, in-tree in singularity, like `fleet-runner`.**
+**Decision: `apps/pmd-world`, in-tree in singularity, as an app of its own.**
 It is not a new submodule. It sits next to `libs/pmd-contracts`, whose wire
 contract it shares with the client, and a submodule would add a pointer-bump
 ceremony to every protocol change. It is plain Node 22 + `ws` + zod, and has
@@ -142,13 +142,11 @@ Dockerfile, and JSON logs.
 
 ### §3.3 Where it runs: EU, for now
 
-- `tahatime-prod` (US, `ash`) has about 1.55 GB allocatable and a plan that
-  already spends about 1.3 GB of it (tahatime-on-k3s §2.3). Adding a pod
-  there means buying a second US node, which is €17.49/mo.
-- `hub-eu-1` (cx33, 4 vCPU / 8 GB) runs the k3s control plane, brobot and
-  CI, and has room to spare. **Decision: `hub-eu-1`, region `eu`,
-  `replicas: 1`, strategy `Recreate`.** Two pods would split one world in two.
-  Estimated memory: 64 Mi request, 192 Mi limit.
+- The US server that runs api-time has no memory to spare for another pod,
+  and adding one there means a second US node.
+- An EU node the cluster already has does have room. **Decision: one EU
+  node, region `eu`, `replicas: 1`, strategy `Recreate`.** Two pods would
+  split one world in two. Estimated memory: 64 Mi request, 192 Mi limit.
 - **Latency cost.** A US player reaches FSN in about 90–150 ms each way. So
   a ghost's position arrives about 200–300 ms late, NA to NA. That is fine for
   walking and talking in a town: the square already interpolates ghosts
@@ -156,12 +154,12 @@ Dockerfile, and JSON logs.
   which is one more reason dungeons stay P2P (§6).
 - **Moving it later is a values change** (`region: us`), once a second US node
   exists. No client change is needed.
-- **Ingress:** `singularity-prod` tunnel → Traefik Gateway → HTTPRoute
+- **Ingress:** Cloudflare Tunnel → the cluster's gateway → a route for
   `world.pmd-online.com` → Service `pmd-world:8080`. Cloudflare closes a
   WebSocket that is idle for 100 s, so the server pings every 30 s.
-- **Cost: €0/mo extra.** Worst-case egress, with 50 players walking
-  non-stop in one room, is about 1 MB/s (§5.3). The EU box includes 20 TB of
-  traffic.
+- **Cost: no new server.** Worst-case egress, with 50 players walking
+  non-stop in one room, is about 1 MB/s (§5.3), well inside the EU node's
+  included traffic.
 
 ### §3.4 How far one process goes
 
@@ -948,7 +946,7 @@ Two more rules come with parties (#1114):
 >   not built.
 > - **The client reports only to a relay that reads it.** A relay older than
 >   WORLD-03 strikes the frame as malformed. The relay deploys first (its
->   image is built from main and rolled out by Flux), and
+>   image is built from main and rolled out by the deploy pipeline), and
 >   `BALANCE.worldChatReport` is the client half: with it off, the rows lose
 >   the button.
 >
@@ -1118,9 +1116,9 @@ The contract also exports:
 | Thing | Name |
 |---|---|
 | App / package | `apps/pmd-world` / `@singularity/pmd-world` |
-| Image | `ghcr.io/brother-bill/pmd-world`, tags `sha-<unix>-<singularity12>` (the `build-brobot.yml` shape) |
+| Image | `pmd-world`, tags `sha-<unix>-<singularity12>` (the same shape as the other apps' images) |
 | Port, health | `8080`; `/health` (population per world), `/version`, `/worlds` |
-| Hostname | `world.pmd-online.com` (proxied CNAME to the `singularity-prod` tunnel) |
+| Hostname | `world.pmd-online.com` (a proxied CNAME to the Cloudflare Tunnel) |
 | k8s | namespace `pmd-world`, region `eu`, replicas 1, `Recreate`, 64Mi/192Mi |
 | Env (config store `pmd-world`/`prod`) | `PMD_WORLD_TICKET_SECRET` (secret), `WORLD_RESUME_SECRET` (secret), `WORLD_NAMES`, `WORLD_CAPACITY`, `WORLD_MAX_WORLDS`, `WORLD_OPEN`, `WORLD_ALLOWED_ORIGINS`, `WORLD_BANNED_USER_IDS`, `WORLD_BANS_FILE` (a re-read file of banned ids, audit WORLD-02), `WORLD_CHAT_KINDS`, `PORT`, `LOG_LEVEL`, `SENTRY_DSN` (optional; unset or empty sends nothing; errors only) |
 | Env, the café (doc 75) | `WORLD_CAFE` (`on` / `off`, default `on`; `off` sends no café snapshot, so clients show no café and the P2P party restaurant is untouched). `WORLD_CAFE_NAMES` (`free` / `preset`, default `free`; `preset` ignores every head chef's name and sends `''`, which clients draw as the theme's default name). `WORLD_CAFE_MIN_ACCOUNT_AGE_H` (hours, default `0` = off; needs a `ca` ticket claim that does not exist yet, doc 75 §5.4, so a non-zero value without it refuses to boot) |
@@ -1149,7 +1147,7 @@ The contract also exports:
 | 1 | Wire contract `world.ts` (+ a pmd-online spec pinning it) | singularity, pmd-online | — | — |
 | 2 | `apps/pmd-world` relay server, with load script and tests | singularity | 1 | 4, 5, 6 |
 | 3 | Deploy wiring: Dockerfile, registry entry, image workflow | singularity | 2 | 5, 6, 7 |
-| 4 | Infra: namespace, HelmRelease, secrets, HTTPRoute, tunnel hostname, DNS, runbook | the infra repository | — (names from §14) | 2, 5, 6 |
+| 4 | Deployment: namespace, HelmRelease, secrets, HTTPRoute, tunnel hostname, DNS | the deployment configuration | — (names from §14) | 2, 5, 6 |
 | 5 | api-time world ticket endpoint and allow-list | api-time | 1 | 2, 4, 6 |
 | 6 | Client `WorldRoom` adapter | pmd-online | 1 | 2, 4, 5 |
 | ~~7~~ | ~~Client world mode in `PartySessionService`~~. **Abandoned by #1114** (it assumed one room). Replaced by 1b-5 | | | |
@@ -1176,12 +1174,7 @@ released as briefed.
 | 1b-9 | Party invites: `PartyInviteService`, the prompt dialog, the roster-row button | pmd-online | 1b-8 | 1b-4, 1b-6 |
 | 1b-10 | E2E: two pages meet in Zosma, one invites the other, tags match, away and back. **Replaces 9** | pmd-online | 1b-9 (and 1b-4, 1b-6, 1b-7) | — |
 
-**The owner's part (none of it is on a ticket):**
-
-- Merge the PRs.
-- Copy `deploy/github/build-pmd-world.yml` into `.github/workflows`.
-- Approve the Terraform apply (tunnel hostname and DNS).
-- Enter `PMD_WORLD_TICKET_SECRET` and `WORLD_RESUME_SECRET` in Configure →
-  Environment for both apps.
-- Press Deploy.
-- Merge the launch PR (`worldUrl`).
+**The maintainers' part (none of it is on a ticket):** merging the PRs,
+the deployment steps (the image workflow, DNS, the two secrets, the deploy)
+and the launch PR (`worldUrl`). The operational steps are kept with the
+deployment, not in this design.

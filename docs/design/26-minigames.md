@@ -1,12 +1,12 @@
 # 26 — Minigames: the Play Yard, shared tables, and the games on them
 
-_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Automated jobs have since edited it in place as each part shipped._
 
 _Status: first pass, 2026-09-09. One of the six feature documents under
 [doc 19](19-town-features.md), whose §1 (the three rules), §5/§5.1 (authority,
 cosmetic results) and §8 (the table protocol as shared infrastructure) bind
 this document. [Doc 21 §4](21-progression-web.md) already designed Munchlax's
-rock-paper-scissors and the well's coin flip, and fleet tickets **#155** (RPS)
+rock-paper-scissors and the well's coin flip, and tickets **#155** (RPS)
 and **#153** (coin flip) are filed against that design — this document does
 not redesign either; it builds the yard those two interactions open onto._
 
@@ -629,7 +629,7 @@ way it will read `hub-chatter.ts`).
 - **Unlock** — the `yard` gate against a fresh save, a save with `yard-key`,
   a save with five acorns, and a v1 save that had the yard open when the
   anchor moves (grandfathering, doc 19 §10).
-- **e2e** (deploy-time only, never in a fleet job): open the yard prop, play
+- **e2e** (deploy-time only, never in an automated job): open the yard prop, play
   a Gummi Drop against Munchlax by keyboard only, then by the virtual pad
   under `hasTouch: true, isMobile: true`, and assert the result announcement
   text.
@@ -652,7 +652,7 @@ way it will read `hub-chatter.ts`).
 
 ## Ticket decomposition
 
-**T4 — Play Yard & tables** (doc 19 §9). One L ticket, or two if the fleet
+**T4 — Play Yard & tables** (doc 19 §9). One L ticket, or two if the job queue
 prefers M-sized work: **T4a** contract + `SeqTable` + Gummi Drop + lobby
 dialog; **T4b** chess + Concentration + personas + prize wall + the
 `square.yard` scene. T4b depends on T4a's run.
@@ -683,7 +683,7 @@ dialog; **T4b** chess + Concentration + personas + prize wall + the
   - Every string an i18n key in all three locales; `pnpm run
     validate:story-keys` reads the persona `keyBase` values.
   - `pnpm exec eslint .`, `tsc --noEmit -p tsconfig.app.json`, `pnpm run
-    test`, `pnpm run validate:story-keys` green. Skip Playwright (fleet job).
+    test`, `pnpm run validate:story-keys` green. Skip Playwright (automated job).
   - Report `git status --porcelain` in the handoff.
 
 **Doc 25's sparring lobby depends on this ticket's `SeqTable` and
@@ -1688,11 +1688,11 @@ without forcing B into play. Lane presses use the real service judgment path,
 not injected score/hit packets. Failures exit non-zero. Boot uses the normal
 dev gate or `environment.debugHooks` in a built test app, never `?debug`.
 Browser verification is pending until the scenario has run successfully.
-Outside a fleet container, from `apps/pmd-online`, start
+Outside a job container, from `apps/pmd-online`, start
 `pnpm exec ng serve --port 4201` in one terminal, then run
 `node scripts/mp-two-clients.mjs --stadium-dance --url http://localhost:4201`
 in another. `--headless` is optional. The dance mode refuses to launch when
-`FLEET_AGENT_JOB` is set. Fleet jobs verify code with lint, both typechecks
+`FLEET_AGENT_JOB` is set. Automated jobs verify code with lint, both typechecks
 and the full unit suite; e2e is left to CI. A committed scenario alone is not
 evidence that it passed in two browsers, and acceptance/merge must wait for
 that operator verification.

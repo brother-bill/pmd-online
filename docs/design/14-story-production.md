@@ -1,6 +1,6 @@
 # 14 — Story Production: Systems, Pipelines, Feasibility
 
-_Provenance: **written by the owner** (2026-07-11, `9f54e5b`). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (2026-07-11, `9f54e5b`). Automated jobs have since edited it in place as each part shipped._
 
 **Status (2026-11-03): partly stale.** Current: the dialog i18n pipeline (§3),
 the choice system (§4, built), backgrounds (§5), music (§6), the decisions and
@@ -226,8 +226,8 @@ Gaps/tasks:
   bell ring) — the bell ring may be the one **new** SFX worth sourcing;
   everything else exists.
 - The manifest lists `rescue_team_dx` with 0 fanfares while local extra sets
-  exist — reconcile local `fanfare/` sets against R2 and upload what's
-  missing (aws `r2-prod` profile).
+  exist — reconcile local `fanfare/` sets against the CDN and have a
+  maintainer upload what's missing.
 - Rule from doc 13 §12: the Silence gets no music; scenes must be authored
   with explicit `music.stop()` beats, not just track swaps.
 

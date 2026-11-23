@@ -4,7 +4,7 @@ _Provenance: **two kinds of decision, marked as such.** The transfer rules in
 §1 are the **owner's**, copied from the singularity charter
 `guidelines/brobot/migration-plan.md` §3–§4 (owner's session, 2026-09-23) —
 this document restates them and does not re-open them. Everything marked
-**UI decision (fleet)** was decided by fleet job #1208 (ticket P1,
+**UI decision (agent)** was decided by automated job #1208 (ticket P1,
 2026-09-24) while building the client half, and is a proposal the owner may
 revisit. The ticket asked for this document as number 43; 43 was already
 `43-item-manifest-and-releases.md`, so it is 46._
@@ -35,7 +35,7 @@ after Bag and Storage, inside the same `PmdDialogFrame` (size `full`,
 `scroll="none"`); the kind filter and the item preview hide on it, because
 they are about items.
 
-**UI decision (fleet): a list, not an icon grid.** The other two tabs are
+**UI decision (agent): a list, not an icon grid.** The other two tabs are
 icon grids of items; this is a list of Pokémon with ONE action each, which is
 doc 29 §7a's cursor-list shape — `appPmdCursorList` with `pageSize="auto"`
 and a rail. It is its own component (`TravellingPokemonPaneComponent`) so the
@@ -81,7 +81,7 @@ the server's 200.
    `createdAt`, level and XP from the mirror (else the capped level and
    `pmdXpForLevel`), IQ from the mirror, shiny, gender, moves through
    `arrivalMoves`.
-3. **UI decision (fleet): it arrives in storage**, not the party — exactly as
+3. **UI decision (agent): it arrives in storage**, not the party — exactly as
    a Trade Post withdrawal does. The player puts it in the party at the team
    desk; a transfer never rearranges a party behind their back.
 
@@ -121,7 +121,7 @@ page cannot navigate with a header, so it calls
 there. `/api` is proxied on the game's own origin, so the nonce cookie the
 callback checks is set on the right host.
 
-**UI decision (fleet): the return path is `/?title=0`.** The game has one
+**UI decision (agent): the return path is `/?title=0`.** The game has one
 route; "back to the hub" is the same URL. `title=0` skips the 19-second intro
 film (doc 40) for a player who is mid-session and just came back from a
 consent screen — they land on the menu, one Continue from the hub. Returning
@@ -145,7 +145,7 @@ Two entry points start the same flow:
 (login + display name only; the Twitch id is api-time's business). The login
 is shown on that settings row and nowhere else — the same rule as the email.
 
-**UI decision (fleet): no Unlink button.** api-time has `DELETE
+**UI decision (agent): no Unlink button.** api-time has `DELETE
 /auth/twitch/link`, refused while any Pokémon is away in PMD; the ticket did
 not ask for it and a player who unlinks with nothing away loses nothing by
 doing it from a later build.
@@ -198,5 +198,5 @@ because the team dialog builds origin labels from that table.
   batch, and the stamp.
 - `arrival-moves.spec.ts`, and a storage dialog case for the third tab.
 
-No Playwright: fleet jobs do not run it, and nothing here is a seam a unit
+No Playwright: automated jobs do not run it, and nothing here is a seam a unit
 spec cannot reach except the real Twitch redirect, which needs a real Twitch.

@@ -44,10 +44,9 @@ Then, by hand:
 2. Add `story.rhythm.chart.<camelSlug>` to `public/i18n/en.json`, `es.json`
    and `ja.json` (a song title is usually the same in all three), then run
    `pnpm run i18n:state`.
-3. Upload the audio to the CDN as `sound/custom/<slug>.mp3` (R2 bucket
-   `pmd-online-images`) and add its row to `sound/manifest.json`; sound is
-   managed by hand ([asset pipeline](../asset-pipeline.md)). This is the
-   only CDN write.
+3. Have a maintainer upload the audio to the CDN as `sound/custom/<slug>.mp3`
+   and add its row to `sound/manifest.json`; sound is managed by hand
+   ([asset pipeline](../asset-pipeline.md)). This is the only CDN write.
 4. Listen to the audition WAVs with headphones. `--audition` writes three
    20 s excerpts (the start, the middle and the end of the song) with a low
    click on every beat of the grid and a high click on every `normal` note.

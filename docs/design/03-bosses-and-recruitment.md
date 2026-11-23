@@ -1,6 +1,6 @@
 # 03 — Boss Floors, Recruitment, Party & Leveling
 
-_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Automated jobs have since edited it in place as each part shipped._
 
 **Status (2026-11-03): current.** Boss floors, recruitment, the party model and
 leveling match the code. Corrected on 2026-11-03: the boss floor follows the

@@ -5,7 +5,7 @@ none of ZG-1 to ZG-13 was filed. The owner's answer to this plan's gate: "No.
 Bases stay on the seven camps; stop the zone 3D work." The body below is kept
 as the record of what was planned and priced; nothing in it is to be built.
 
-Written as a plan, docs only (fleet job 6406, 2026-11-20, planning ticket
+Written as a plan, docs only (automated job 6406, 2026-11-20, planning ticket
 #4417). The request: give every home zone (`HOME_ZONE_IDS`, 51 grounds) a 3D ground
 without hand-authoring 51 scenes. The owner said on 2026-11-19 that 3D should
 be the view for all base building, with 2D only as a last resort. This doc
@@ -308,7 +308,7 @@ The numbers to meet are doc 67 §9's: 15 fps on the software row, and Auto's
   draw-budget spec, and each batch's sweep checks it per zone.
 
 The expectation is the nearest camp's frame rate or better, but it has to be
-measured. Fleet jobs cannot run Playwright, so the bench (`camp3d.bench` at
+measured. Automated jobs cannot run Playwright, so the bench (`camp3d.bench` at
 960 × 540 on SwiftShader, doc 67 §14.9) is read through the `verify` skill's
 headless drive, or by the operator. Each batch's handoff records it for its
 slowest zone.

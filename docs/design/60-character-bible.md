@@ -1,6 +1,6 @@
 # 60 — Character bible: Act 1 and the square
 
-_Provenance: written 2026-10-13 by fleet job #2851 (docs only, no code), from
+_Provenance: written 2026-10-13 by automated job #2851 (docs only, no code), from
 the owner's brief the same day: "make sure other characters have their own
 personality archetypes of quirky traits." Lines were read from
 `public/i18n/en.json`, `shared/config/town/hub-chatter.ts`,

@@ -1,6 +1,6 @@
 # 20 — Story Overhaul: Personality, Ambience, and the Woven World
 
-_Provenance: **written by a fleet job as a proposal**, not by the owner — PR #9, 2026-09-08, opened by the fleet runner for fleet job #350 / ticket #151. It quotes an owner brief, so the PROBLEM is the owner's; the solution shape is the job's. Parts have shipped (ambient NPC dialog, the register, campaigns) — check §-by-§ before building from it_
+_Provenance: **written by an automated job as a proposal**, not by the owner — PR #9, 2026-09-08, opened by the job runner for automated job #350 / ticket #151. It quotes an owner brief, so the PROBLEM is the owner's; the solution shape is the job's. Parts have shipped (ambient NPC dialog, the register, campaigns) — check §-by-§ before building from it_
 
 **Status (2026-11-03): partly stale.** Current: the diagnosis (§1), the
 register rules 8–11 (§3, the house style), the authoring rule (§4.4) and the

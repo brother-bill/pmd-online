@@ -1,6 +1,6 @@
 # 63 — Pond catches: server-owned rod and Keeper evidence, or fail closed
 
-_Status: **design verdict, docs only** (fleet job 3492, 2026-10-16). This
+_Status: **design verdict, docs only** (automated job 3492, 2026-10-16). This
 is the architecture half of ticket 8 in
 [the wild-recruit handoff](../handoffs/wild-recruit-acquisition-protocol.md#ticket-8--pond-server-owned-eligibility-architecture-and-the-v1-pin).
 No source, entity, schema, contract, route, migration, key or configuration

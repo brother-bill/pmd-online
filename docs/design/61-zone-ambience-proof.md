@@ -8,7 +8,7 @@ show before they count as release evidence.
 > **Capture status: PENDING.** No deployment-CI run of
 > `e2e/tests/zone-ambience-proof.spec.ts` has attached the four captures yet.
 > Nothing on this page is visual proof until a CI run attaches them with a
-> clean provenance record (§4). The fleet worker that authored this did not
+> clean provenance record (§4). The automated job that authored this did not
 > run Playwright.
 
 ## 1. Native inputs
@@ -176,14 +176,14 @@ At night the same frame must be graded dark, with no unlit water rectangle.
 `git rev-parse HEAD`, `HEAD^{tree}`, a `dirty` flag for tracked edits, and the
 CI run's `GITHUB_SHA` and `GITHUB_RUN_ID`. The e2e build's `version.json` is
 unstamped, which is why git is asked directly. Deployment CI
-(`build-sites-site.yml`, job `e2e (pmd-online)`) already uploads
+(the deploy's `e2e (pmd-online)` job) already uploads
 `playwright-report-pmd-online` for every pmd-online run, attachments
 included. A capture counts as release evidence only when that report holds all
 four images, the run passed, and its provenance names the released commit and
 tree with `dirty: false`. Missing CDN assets make the test skip, and a skip is
 **not** a pass for visual proof.
 
-## 5. Focused-check evidence (fleet worker, 2026-10-15)
+## 5. Focused-check evidence (automated job, 2026-10-15)
 
 | Check | Result |
 |---|---|

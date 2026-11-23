@@ -1,6 +1,6 @@
 # 44 — Fishing in 3D: the lakeside view (experiment)
 
-_Provenance: **written by a fleet job as a proposal**, not by the owner. Fleet job #1148, 2026-09-23, from the owner's idea of the same day (quoted below). **Nothing here is approved.** Every choice the owner has to make is marked **Decision for the owner** with a recommendation, and all of them are collected in §11. The only code is a throwaway spike behind `?fishing3d=1` (§9). Doc 18 shows what happens when a fleet proposal gets read as a work order._
+_Provenance: **written by an automated job as a proposal**, not by the owner. Automated job #1148, 2026-09-23, from the owner's idea of the same day (quoted below). **Nothing here is approved.** Every choice the owner has to make is marked **Decision for the owner** with a recommendation, and all of them are collected in §11. The only code is a throwaway spike behind `?fishing3d=1` (§9). Doc 18 shows what happens when an automated job's proposal gets read as a work order._
 
 > **Implementation notice (#822):** this document is historical proposal
 > material, superseded by the shipped experience (§12). The pond opens the
@@ -820,7 +820,7 @@ extended.
 ### 9.2 What was not measured, and how to measure it
 
 **FPS at 1080p and phone size, input latency, and the three screenshots
-were not taken.** This fleet job's runner forbids starting a browser
+were not taken.** This automated job's runner forbids starting a browser
 harness in its container, and this box has no browser outside Playwright's
 cache. So the software-GL numbers the ticket asked for do not exist yet.
 Software GL (SwiftShader) numbers would have been a *floor*: SwiftShader

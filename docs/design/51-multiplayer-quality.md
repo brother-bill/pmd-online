@@ -8,7 +8,7 @@ tickets landed on 2026-09-29/30 — 1 #537, 2 #538, 3 #539, 4 #540, 5 #544,
 record what the build settled.)
 Every root cause below was read in the code at `bbdeed2a`, and the
 load-bearing ones were re-read after the first pass. The children are the
-FLEET tickets filed under #1218; §9 lists them. Line numbers drift, so a child
+tickets filed under #1218; §9 lists them. Line numbers drift, so a child
 re-reads its lines before building on them._
 
 > **Owner report (2026-09-29, live co-op on pmd-online.com):** "When in the

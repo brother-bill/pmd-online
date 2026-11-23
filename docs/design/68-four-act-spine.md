@@ -1868,7 +1868,7 @@ plus reuse, 160 plan generations, $0 of credits):**
 - **Not made:** Lugia's cameo staging, stageable
   Groudon/Kyogre/Rayquaza for the Clash (the backdrop stands in).
 
-**Upload (the owner's step).** The fifteen `feature/story/` paintings of
+**Upload (a maintainer's step).** The fifteen `feature/story/` paintings of
 both passes were published on 2026-11-18 and all answer 200
 (`docs/reference/story-backdrops/`: the allowlist with each sha256, the
 native PNGs; `pnpm run audit:story-backdrops` checks the CDN against it).
@@ -1880,21 +1880,13 @@ maps without their props, the square without its well, and the beats over
 black (the backdrops' half of that is gone since 2026-11-18). To see them first: `python3 ~/pokemon-assets/pipeline/bin/overlay_cdn.py
 ~/pokemon-assets/pipeline/staging-story-2026-11 8790` (staged files win,
 everything else is proxied from the CDN) and open
-`http://localhost:4201/?assets=http://localhost:8790`. Then:
-
-```bash
-cd ~/pokemon-assets/pipeline/staging-story-2026-11
-python3 -I ../bin/manifest-guard.py objects objects/manifest.json   # must say "none dropped"
-aws s3 sync objects s3://pmd-online-images/objects --profile r2-prod --size-only --exclude manifest.json
-aws s3 sync feature s3://pmd-online-images/feature --profile r2-prod --size-only
-aws s3 cp objects/manifest.json s3://pmd-online-images/objects/manifest.json --profile r2-prod \
-    --content-type application/json --cache-control "public, max-age=300"
-```
-
-All new paths, so no purge is needed except `objects/manifest.json`, which
-the edge may hold for its cache lifetime (purge that one URL). If another
-session uploaded objects since 2026-11-03, the guard says what it would drop:
-re-merge the manifest before uploading it.
+`http://localhost:4201/?assets=http://localhost:8790`. Then a maintainer
+uploads the staged `objects/` and `feature/` folders to the CDN under the
+same keys, once `pipeline/bin/manifest-guard.py` says the merged
+`objects/manifest.json` drops nothing, and uploads that manifest last
+(`application/json`, a 300 s cache). All the paths are new, so only
+`objects/manifest.json` needs a purge. If objects were uploaded since
+2026-11-03, the guard says what it would drop: re-merge the manifest first.
 
 **Built 2026-11-04 (art pass 2: the beats pass 1 left black, the legendaries,
 the staged props, pixel type icons; PixelLab plan generations only):**
@@ -1948,22 +1940,10 @@ the staged props, pixel type icons; PixelLab plan generations only):**
 - **Dev**: `__pmdTestApi.storyJump(beatId)` is the story browser's Play for
   one beat, headless.
 
-**Upload (the owner's step):** the same commands as above, plus the new
-`ui/` prefix:
-
-```bash
-cd ~/pokemon-assets/pipeline/staging-story-2026-11
-python3 -I ../bin/manifest-guard.py objects objects/manifest.json   # must say "none dropped"
-aws s3 sync objects s3://pmd-online-images/objects --profile r2-prod --size-only --exclude manifest.json
-aws s3 sync feature s3://pmd-online-images/feature --profile r2-prod --size-only
-aws s3 sync ui s3://pmd-online-images/ui --profile r2-prod --size-only
-aws s3 cp objects/manifest.json s3://pmd-online-images/objects/manifest.json --profile r2-prod \
-    --content-type application/json --cache-control "public, max-age=300"
-```
-
-Then purge `objects/manifest.json`, `ui/type-icons.png` and the four new
-`feature/story/` paintings (dev clients may have cached their 404s). The
-four paintings were published with the rest on 2026-11-18.
+**Upload (a maintainer's step):** the same as above, plus the new `ui/`
+prefix. Then `objects/manifest.json`, `ui/type-icons.png` and the four new
+`feature/story/` paintings are purged (dev clients may have cached their
+404s). The four paintings were published with the rest on 2026-11-18.
 
 ### §3.3 Sound (ElevenLabs)
 

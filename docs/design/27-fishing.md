@@ -1,6 +1,6 @@
 # 27 — Fishing: Whiscash Pond, rods, the reel, and the log
 
-_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Automated jobs have since edited it in place as each part shipped._
 
 _Status: first pass, 2026-09-09. Feature document under
 [doc 19](19-town-features.md), whose §1 (OFF-1, MP-1, MP-2), §3.1 row 2 (the
@@ -778,7 +778,7 @@ are invisible to CI.
 - **Contest day key**: `contestSpeciesForDayKey` identical for a server day
   key and a device day key that agree; a spec in `pmd-contracts` mirrors the
   visitor spec.
-- **e2e** (deploy-time, not in fleet jobs): open the pond, Cast, wait for
+- **e2e** (deploy-time, not in automated jobs): open the pond, Cast, wait for
   the bite, strike once, and assert the roster gained a level-5 entry in
   storage.
 
@@ -795,7 +795,7 @@ are invisible to CI.
 - [ ] Presence `fs` field and ghost poses; no new protocol events
 - [ ] All `balance.config.ts` keys in §9 present with these defaults
 - [ ] `square.pond` scene + three lines + Super Rod + Manaphy beats, chatter entries, board notice, all keys in en/es/ja and validated
-- [x] WCAG 2.2 AA per §11; **no Playwright in fleet jobs** — still the rule, and it is repo-wide, not fishing-specific: e2e gates the deploy in CI
+- [x] WCAG 2.2 AA per §11; **no Playwright in automated jobs** — still the rule, and it is repo-wide, not fishing-specific: e2e gates the deploy in CI
 
 ## Ticket decomposition
 
@@ -830,5 +830,5 @@ serializes with them, which is correct):
 - Presence carries `fs`; a spec on `PresencePayload` shape; no new intent or
   event kinds in `protocol.ts`.
 - `pnpm exec eslint .`, `tsc --noEmit -p tsconfig.app.json`, `pnpm run test`,
-  `pnpm run validate:story-keys` green. Skip Playwright (fleet job).
+  `pnpm run validate:story-keys` green. Skip Playwright (automated job).
 - Report `git status --porcelain` in the handoff.

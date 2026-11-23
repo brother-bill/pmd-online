@@ -1,7 +1,7 @@
 # 30 — PMD mechanics still missing, and the assets that unlock them
 
 _Provenance: written by the owner (PR #72, 2026-09-14 — a real owner
-description, no fleet-runner footer), then extended by many fleet jobs as
+description, no job-runner footer), then extended by many automated jobs as
 each row shipped._
 
 _Audited 2026-09-14 against the code, not the docs. Supersedes the "Current

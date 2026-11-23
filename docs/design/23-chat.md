@@ -1,6 +1,6 @@
 # 23 — Chat: bubbles over sprites, a corner log, and the moderation decision
 
-_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Automated jobs have since edited it in place as each part shipped._
 
 _Status: first pass, 2026-09-09. One of the six feature documents under
 [doc 19](19-town-features.md), whose §6 (text, children, moderation) is
@@ -583,7 +583,7 @@ Chatter entries follow doc 20 §5's `ChatterDef` shape (`requires.beats:
   options, Enter plays the focused slot, Esc closes and plays nothing, and
   an empty slot is labeled rather than silent.
 
-**e2e (deploy-time only, never in fleet jobs):** a two-context Playwright
+**e2e (deploy-time only, never in automated jobs):** a two-context Playwright
 probe on the mp-probe recipe (memory: create party in A, join in B, wait
 ~6 s for WebRTC). New `__pmdTestApi` hooks: `sendChat(kind, value)`,
 `chatLog()` (returns `[{peerName, kind, text}]`), `chatBubbles()` (peerId →
@@ -596,7 +596,7 @@ B clears both, A's own log is unchanged.
 `emoteWheel()` → `{ open, slots, owned }`, `setEmoteSlot(index, id)`,
 `refreshEmotes()`. The probe: open the wheel with the pad-button emulation,
 pick Happy, assert the bubble; then in the two-context recipe, assert the
-peer's log line and bubble. Deploy-time only — a fleet job runs the unit
+peer's log line and bubble. Deploy-time only — an automated job runs the unit
 specs and skips the suite.
 
 ---
@@ -831,7 +831,7 @@ for it: `EmoteService.grantPurchase()` instead of `addToBag`, after the same
 **Not done, and named rather than hidden:**
 
 - The two-client half of §10's emote probe — it needs the mp-probe recipe and
-  a second browser context, which is a deploy-time run, not a fleet one. The
+  a second browser context, which is a deploy-time run, not an automated job. The
   transport side of it is covered by `chat-protocol`'s receive validation and
   `chat-log`'s mute/drop rules, both unit-tested.
 - Emotes on `DistrictScene` (the landing, the guild grounds, the west road)
@@ -886,7 +886,7 @@ and gated on the Charter once T0 merges (say so in the PR).
 - Every new string is a `story.*` key in en/es/ja; `pnpm run
   validate:story-keys` green.
 - `pnpm exec eslint .`, `pnpm exec tsc --noEmit -p tsconfig.app.json`,
-  `pnpm run test` green. Skip Playwright (fleet job).
+  `pnpm run test` green. Skip Playwright (automated job).
 - Report `git status --porcelain` in the handoff.
 
 ### T2 — The emote wheel (W7b, size M)

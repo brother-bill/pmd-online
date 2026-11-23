@@ -1,6 +1,6 @@
 # 22 — Home Building: the west road, the plot, and the house
 
-_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Automated jobs have since edited it in place as each part shipped._
 
 _Status: first pass, 2026-09-09. The document doc 21 §5 reserved. Binds to
 [doc 19](19-town-features.md) — the `square` thread, the `plot` feature row,
@@ -1048,7 +1048,7 @@ advantage.
 - **Visiting sim**: two in-memory peers over the `floor-sim.spec.ts` pattern
   — `homeSnap` is targeted, re-sent on commit, and a visitor's "placement"
   is rejected by construction (no intent exists).
-- **e2e** (deploy-time only; fleet jobs skip Playwright): walk west → plot →
+- **e2e** (deploy-time only; automated jobs skip Playwright): walk west → plot →
   tent → return; open editor with keyboard and with `hasTouch` (the
   `ui-scale-probe.spec.ts` phone pattern); airplane-mode directory shows the model
   homes.
@@ -1102,7 +1102,7 @@ deleted in W5a — §3.1's note.)_
 dialog on the path; a save without `square.plot` sees the sign and the
 closed line; hub ghosts never render on the plot; `pmdHome` spec; the map
 asset is HEAD-checked by `validate:content`; lint, `tsc -p tsconfig.app.json`,
-`pnpm run test`, `validate:story-keys` green; Playwright skipped (fleet job);
+`pnpm run test`, `validate:story-keys` green; Playwright skipped (automated job);
 `git status --porcelain` reported.
 
 ### T2b — Placement and furniture
