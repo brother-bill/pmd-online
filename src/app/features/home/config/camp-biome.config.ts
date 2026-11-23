@@ -690,6 +690,12 @@ const CLIFF: CampBiome = {
                 [0x1c5430, 0x2a8044, 0x4cb862],
                 [0x225e36, 0x32904e, 0x58c870],
             ],
+            // Upland scrub: a bright juniper, a low heather in purple bloom, gorse in yellow flower.
+            shrubs: {
+                upright: [0x1c4a2c, 0x2e7a40, 0x66ae52],
+                spreading: [0x3a5a2c, 0x748a48, 0xb08ac0],
+                flowering: [0x2c5a2a, 0x5a8c34, 0xf4d24a],
+            },
         },
     },
     cover: {
@@ -697,6 +703,9 @@ const CLIFF: CampBiome = {
         flowerPatches: 24,
         ferns: 10,
         bushes: 20,
+        // A few windswept shrubs on the ridge and round the ledge's ends, from Medium up.
+        shrubs: 30,
+        shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 30,
         pondRocks: 0,
         flowerColours: [0xf6f2ea, 0xf4d64a, 0xf08cb0],
@@ -706,7 +715,8 @@ const CLIFF: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 6,
     },
-    grass: { share: 0.5 },
+    // A ledge in the wind: as much lawn, more of it long wisps.
+    grass: { share: 0.5, mix: [0.5, 0.2, 0.3] },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
