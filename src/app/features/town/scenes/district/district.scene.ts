@@ -2180,7 +2180,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     protected interactionPrompt(label: string): string {
-        return this.inputDevice.prompt(label, ['E'], [LibGamepadButton.X]);
+        return this.inputDevice.worldPrompt(label, ['E'], [LibGamepadButton.X]);
     }
 
     protected updatePrompt(): void {

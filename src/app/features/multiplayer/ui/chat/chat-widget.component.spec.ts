@@ -16,7 +16,12 @@ import { FeatureGateService } from '../../../town/services/feature-gate.service'
 import { fakeFeatureGates } from '../../../../../testing/fake-feature-gates';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { MIN_UI_MAGNIFICATION } from '../../../../shared/config/ui-scale.config';
+import {
+    MIN_UI_MAGNIFICATION,
+    UI_PHONE_LAYOUT_QUERY,
+    UI_SHORT_SCREEN_QUERY,
+} from '../../../../shared/config/ui-scale.config';
+import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { ChatWidgetComponent } from './chat-widget.component';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
@@ -179,7 +184,10 @@ class FakePad {
 })
 class ChatWithDockHost {}
 
-async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true, touch = false, portrait = false } = {}) {
+async function setup(
+    scene: string = Scenes.HubWorld,
+    { chatRemembered = true, touch = false, portrait = false, short = false } = {},
+) {
     const session = new FakeSession();
     const save = new FakeSave();
     const gates = fakeFeatureGates(chatRemembered ? ['chat'] : []);
@@ -221,6 +229,10 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true, t
                 provide: TouchDeviceService,
                 useValue: { isTouchDevice: signal(touch), isPortraitTouch: signal(touch && portrait) },
             },
+            // A phone held sideways is short (and so a phone): PhoneLayoutService's queries.
+            new FakeMediaMatcher(
+                short ? { [UI_SHORT_SCREEN_QUERY]: true, [UI_PHONE_LAYOUT_QUERY]: true } : {},
+            ).provider(),
         ],
     });
 
@@ -2513,6 +2525,104 @@ describe('ChatWidgetComponent — a taller log, within limits (owner 2026-11-10)
  * and the help is a dialog behind an info button that Esc, B or a click away
  * shuts without taking the composer with it.
  */
+/**
+ * Operator 2026-11-23: on an 844x390 phone held sideways the resting panel
+ * was two rows, 354x105 px, the head holding nothing but the arrow over the
+ * input row, across the top of the camp. On a screen that short it rests as
+ * one row: the footer, the arrow at its end.
+ */
+describe('ChatWidgetComponent — one row on a short screen', () => {
+    const corner = (ui: Awaited<ReturnType<typeof setup>>) =>
+        ui.root.querySelector<HTMLButtonElement>('.log-head button.log-fold');
+    const say = (ui: Awaited<ReturnType<typeof setup>>, text: string) => {
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
+        ui.session.onChat?.({ k: 't', p: '', t: text, ts: 1000, seq: 0 }, 'peer-a');
+        ui.detect();
+    };
+
+    it('rests as one row by default, the arrow collapsed, and the arrow expands it to the whole log and back', async () => {
+        const ui = await setup(Scenes.Plot, { touch: true, short: true });
+        const panel = ui.panel()!;
+        expect(panel.classList.contains('one-row')).toBe(true);
+        expect(panel.classList.contains('resting')).toBe(true);
+        // The way in and the arrow are both in that row.
+        expect(ui.pill()).not.toBeNull();
+        expect(corner(ui)!.getAttribute('aria-expanded')).toBe('false');
+        expect(corner(ui)!.getAttribute('aria-label')).toBe('dungeon.hud.log.expand');
+
+        corner(ui)!.click();
+        ui.detect();
+        expect(ui.panel()!.classList.contains('one-row')).toBe(false);
+        // The whole log, not the phone's two-line fold.
+        expect(ui.panel()!.classList.contains('log-folded')).toBe(false);
+        expect(corner(ui)!.getAttribute('aria-expanded')).toBe('true');
+        expect(corner(ui)!.getAttribute('aria-label')).toBe('dungeon.hud.log.collapse');
+
+        corner(ui)!.click();
+        ui.detect();
+        expect(ui.panel()!.classList.contains('one-row')).toBe(true);
+        expect(corner(ui)!.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('goes back to one row when the expanded log goes quiet, and a new line does not open it', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const ui = await setup(Scenes.HubWorld, { touch: true, short: true });
+            corner(ui)!.click();
+            ui.detect();
+            expect(ui.panel()!.classList.contains('one-row')).toBe(false);
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
+            ui.detect();
+            expect(ui.panel()!.classList.contains('one-row')).toBe(true);
+            expect(corner(ui)!.getAttribute('aria-expanded')).toBe('false');
+            say(ui, 'over here');
+            expect(ui.panel()!.classList.contains('one-row')).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('opens the composer from the row, which is never one row', async () => {
+        const ui = await setup(Scenes.Plot, { touch: true, short: true });
+        ui.pill()!.click();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(ui.panel()!.classList.contains('one-row')).toBe(false);
+        // Collapsing the composer rests as one row again.
+        corner(ui)!.click();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.panel()!.classList.contains('one-row')).toBe(true);
+    });
+
+    it('is only for a short touch screen off a floor', async () => {
+        const tall = await setup(Scenes.Plot, { touch: true });
+        expect(tall.panel()!.classList.contains('one-row')).toBe(false);
+        TestBed.resetTestingModule();
+        const desk = await setup(Scenes.Plot, { short: true });
+        expect(desk.panel()!.classList.contains('one-row')).toBe(false);
+        TestBed.resetTestingModule();
+        const floor = await setup(Scenes.Dungeon, { touch: true, short: true });
+        floor.store.startDungeon();
+        floor.detect();
+        expect(floor.panel()!.classList.contains('one-row')).toBe(false);
+        // The floor keeps the phone's two-line fold.
+        expect(floor.panel()!.classList.contains('log-folded')).toBe(true);
+    });
+
+    it('lays the arrow into the row and drops the head row and the transcript', () => {
+        const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+        const css = readFileSync(
+            join(appRoot, 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts'),
+            'utf8',
+        ).replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(css).toMatch(/\.chat-panel\.one-row\s*\{[^}]*flex-direction:\s*row;/);
+        expect(css).toMatch(/\.chat-panel\.one-row \.chat-log,\s*\.chat-panel\.one-row \.log-title\s*\{[^}]*display:\s*none;/);
+        expect(css).toMatch(/\.chat-panel\.one-row \.log-head\s*\{[^}]*order:\s*1;/);
+    });
+});
+
 describe('ChatWidgetComponent — the corner arrow, the click away and the help (owner playtest 2026-11-14)', () => {
     const corner = (ui: Awaited<ReturnType<typeof setup>>) =>
         ui.root.querySelector<HTMLButtonElement>('.log-head button.log-fold');

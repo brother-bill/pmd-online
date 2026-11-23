@@ -70,7 +70,7 @@ function standIn(proto: object, options: { at: { x: number; y: number }; station
         tweens: { add: vi.fn() },
         descriptor: NORTH_DESCRIPTOR,
         trans: { instant: translate },
-        inputDevice: { prompt: (text: string) => `[E] ${text}` },
+        inputDevice: { worldPrompt: (text: string) => `[E] ${text}` },
         exitAnnouncer: { announce },
         exitSignsHere: NORTH_SIGNS,
         interactPrompt: prompt,

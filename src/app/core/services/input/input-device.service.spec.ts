@@ -101,6 +101,85 @@ describe('InputDeviceService', () => {
         }
     });
 
+    describe('a phone starts, and stays, on touch (operator 2026-11-23)', () => {
+        /** A device whose media queries answer `matching` (the touch-primary query, a fine pointer). */
+        function startOn(matching: readonly string[]) {
+            // jsdom has no matchMedia: the device's answers, stubbed for this test.
+            vi.stubGlobal('matchMedia', (query: string) => ({ matches: matching.includes(query), media: query }) as MediaQueryList);
+            const add = vi.spyOn(window, 'addEventListener');
+            vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+            input.start();
+            return (name: string) => add.mock.calls.find(call => call[0] === name)![1] as EventListener;
+        }
+        const TOUCH = '(hover: none) and (pointer: coarse)';
+        const FINE = '(any-pointer: fine)';
+        afterEach(() => vi.unstubAllGlobals());
+        const key = (init: Partial<KeyboardEvent>) => ({ isTrusted: true, key: 'e', keyCode: 69, isComposing: false, target: document.body, ...init }) as KeyboardEvent;
+
+        it('is touch before any input on a touch-primary device, and keyboard elsewhere', () => {
+            startOn([TOUCH]);
+            expect(input.device()).toBe('touch');
+            TestBed.resetTestingModule();
+            vi.restoreAllMocks();
+            TestBed.configureTestingModule({});
+            input = TestBed.inject(InputDeviceService);
+            startOn([FINE]);
+            expect(input.device()).toBe('keyboard');
+        });
+
+        it("ignores a mouse event on a device with no fine pointer (an emulator's or a script's click), not a paired mouse", () => {
+            const listener = startOn([TOUCH]);
+            listener('pointerdown')({ pointerType: 'mouse' } as PointerEvent);
+            listener('pointermove')({ pointerType: 'mouse' } as PointerEvent);
+            expect(input.device()).toBe('touch');
+            TestBed.resetTestingModule();
+            vi.restoreAllMocks();
+            TestBed.configureTestingModule({});
+            input = TestBed.inject(InputDeviceService);
+            const paired = startOn([TOUCH, FINE]);
+            paired('pointermove')({ pointerType: 'mouse' } as PointerEvent);
+            expect(input.device()).toBe('keyboard');
+        });
+
+        it('keeps touch while the on-screen keyboard writes, and switches on a hardware key', () => {
+            const listener = startOn([TOUCH]);
+            const field = document.createElement('input');
+            field.type = 'text';
+            // Android's soft keyboard: no key identity.
+            listener('keydown')(key({ key: 'Unidentified', keyCode: 229 }));
+            listener('keydown')(key({ isComposing: true }));
+            // iOS's sends real keys, into the chat field.
+            listener('keydown')(key({ target: field }));
+            expect(input.device()).toBe('touch');
+            // A key anywhere else is a hardware keyboard's.
+            listener('keydown')(key({}));
+            expect(input.device()).toBe('keyboard');
+            // ...and once on keys, typing into a field stays keys.
+            listener('keydown')(key({ target: field }));
+            expect(input.device()).toBe('keyboard');
+        });
+
+        it("names the touch deck's button on a world prompt, never a key cap, and Xbox-lettered as the deck is", () => {
+            const bindings = TestBed.inject(InputBindingsService);
+            input.use('touch');
+            expect(input.boundWorldPrompt('To Pokémon Square', INPUT_ACTIONS.HOME_INTERACT)).toBe('[Ⓧ] To Pokémon Square');
+            expect(input.worldPrompt('Gather', ['E'], [LibGamepadButton.X])).toBe('[Ⓧ] Gather');
+            // A PlayStation pad used before: the deck still reads X.
+            input.observeGamepads([pad([LibGamepadButton.A], [0, 0], 0, DUALSENSE)]);
+            expect(input.boundWorldPrompt('Gather', INPUT_ACTIONS.HOME_INTERACT)).toBe('[□] Gather');
+            input.use('touch');
+            expect(input.boundWorldPrompt('Gather', INPUT_ACTIONS.HOME_INTERACT)).toBe('[Ⓧ] Gather');
+            // A button's own label stays bare on touch: the button is what you press.
+            expect(input.boundPrompt('Gather', INPUT_ACTIONS.HOME_INTERACT)).toBe('Gather');
+            // Every other device: the ordinary prompt.
+            input.use('keyboard');
+            expect(input.boundWorldPrompt('Gather', INPUT_ACTIONS.HOME_INTERACT)).toBe('[E] Gather');
+            bindings.setBinding(INPUT_ACTIONS.HOME_INTERACT, { buttons: [] });
+            input.use('touch');
+            expect(input.boundWorldPrompt('Gather', INPUT_ACTIONS.HOME_INTERACT)).toBe('Gather');
+        });
+    });
+
     it('renders live bindings for both worlds and omits unavailable/touch shortcuts', () => {
         const bindings = TestBed.inject(InputBindingsService);
         expect(input.boundPrompt('Leave', INPUT_ACTIONS.HOME_INTERACT)).toBe('[E] Leave');
