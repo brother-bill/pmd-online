@@ -22,7 +22,7 @@ import { AUDIT_SCREENS, auditBossScenes, pansIn } from '../../../../../testing/b
  * stands on a combat slot, worst case over every slot the hero can be
  * warped to (`cast`, `pair` or `hero`, and the zoom).
  *
- * Regenerated 2026-10-13 (fleet job 2846): phones now get the compact story
+ * Regenerated 2026-10-13: phones now get the compact story
  * box and fold the HUD's corners for the scene, so every phone cell moved —
  * the boss is visible while it speaks on every floor and screen (12 misses
  * before, all on the smallest phones), and the cells that pan fell from 739

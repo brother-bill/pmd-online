@@ -19,7 +19,7 @@ import type { AssetFetchFailure } from './node-asset-fetch';
  *   `dist/apps/pmd-online-community-e2e`. The worker builds it when there is
  *   none, when it is older than the e2e build beside it (the step every
  *   workflow runs before Playwright, so a stale copy is caught there), or
- *   when `PMD_E2E_COMMUNITY_BUILD=always`. About a minute on the fleet box,
+ *   when `PMD_E2E_COMMUNITY_BUILD=always`. About a minute on the development box,
  *   on the worker's own clock (`BUILD_TIMEOUT_MS`), never a test's.
  * - **The server.** `node scripts/e2e-serve.mjs --community`, a child process
  *   (GET and HEAD only, the SPA fallback, as for the suite's own 4201) on
@@ -54,7 +54,7 @@ export const COMMUNITY_ORIGIN = `http://localhost:${COMMUNITY_PORT}`;
 export const LOCAL_ASSET_PATH = '/assets-local';
 
 /**
- * A cold `ng build` of the community configuration took ~40-60s on the fleet
+ * A cold `ng build` of the community configuration took ~40-60s on the development
  * box (2026-11-23); a CI runner is about twice as slow, and the first build
  * of a fresh checkout compiles every library too. Ten minutes is that with
  * room, and it is the worker fixture's, not a test's.

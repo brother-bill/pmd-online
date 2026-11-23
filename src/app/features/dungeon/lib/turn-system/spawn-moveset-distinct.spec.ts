@@ -123,7 +123,7 @@ describe('spawn movesets are sets, never a wasted slot (#238 follow-up)', () => 
         }
 
         expect(offenders).toEqual([]);
-        // ~0.4s alone on the fleet box, and the widest walk in the unit
+        // ~0.4s alone on the development box, and the widest walk in the unit
         // suite: the ceiling is headroom for a loaded runner, not a budget.
     }, 30_000);
 

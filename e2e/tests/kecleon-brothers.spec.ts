@@ -82,7 +82,7 @@ function hubStations(page: Page): Promise<{
 test.describe.configure({ mode: 'serial' });
 
 test.describe('the square after the owner corrections (doc 32 §3)', () => {
-    // Led by the biggest thing that can lead a team (fleet/job-1029): this
+    // Led by the biggest thing that can lead a team: this
     // was `large-sprite-reach.spec.ts`'s own walk to Kecleon until
     // 2026-11-05. `HubWorldPlayer` used to pin its 16×16 Arcade body with a
     // fixed `setOffset(8,16)`, right on a 32px frame and 28px adrift on

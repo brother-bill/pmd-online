@@ -35,7 +35,7 @@ import type { AssetDiskCache, CachedAsset } from './asset-mirror-core';
  *   request is aborted, so the spec names it (`describeAssetFailures`).
  *
  * Nothing here imports Playwright, so `src/testing/node-asset-fetch.spec.ts`
- * drives it in the unit suite with a fake fetch (fleet jobs cannot run
+ * drives it in the unit suite with a fake fetch (automated agent jobs cannot run
  * Playwright), as `asset-mirror-core.ts` is driven by `asset-mirror.spec.ts`.
  */
 

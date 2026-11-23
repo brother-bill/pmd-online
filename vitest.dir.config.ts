@@ -16,7 +16,7 @@ import { recyclingForks, workerHeapLimitBytes } from './vitest-recycling-pool';
  * `ng test --include <dir>` still costs 60-100s here because
  * `@angular/build:unit-test` builds the WHOLE spec program (type-check plus
  * AOT compile) before vitest sees a file: 72s of build for 3.6s of tests on
- * `src/app/features/restaurant/lib/kitchen` (fleet box, 2026-10-12). This config lets
+ * `src/app/features/restaurant/lib/kitchen` (a 4-CPU development box, 2026-10-12). This config lets
  * vitest load the sources itself, so only the modules the chosen specs import
  * get transformed. The same directory takes 8s.
  *
@@ -49,7 +49,7 @@ const MiB = 1024 ** 2;
 
 /**
  * What a run costs in memory, for the worker cap (see `vitest.config.ts`
- * for the full suite's). Measured 2026-10-12 on the fleet box by sampling
+ * for the full suite's). Measured 2026-10-12 on the development box by sampling
  * every vitest process's RSS each 250ms over `test:dir src` (all 805 files,
  * the worst case; a directory costs less):
  *

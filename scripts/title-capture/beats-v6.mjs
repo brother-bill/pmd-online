@@ -1,5 +1,5 @@
 /**
- * The beats the 2026-11-21 recapture added (fleet job 6605): what the game
+ * The beats the 2026-11-21 recapture added: what the game
  * grew after the 2026-10-27 cut, filmed for the intro's Job Board notices.
  *
  *   camp3d     a decorated yard on a 3D base camp, the camera swinging round

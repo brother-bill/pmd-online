@@ -24,7 +24,7 @@ import {
 
 /**
  * The community e2e spec's asset fetch (`e2e/helpers/node-asset-fetch.ts`),
- * without a browser: fleet jobs cannot run Playwright. Node's own `fetch` in
+ * without a browser: automated agent jobs cannot run Playwright. Node's own `fetch` in
  * the test process (`route.fetch` went out through a browser that resolves
  * only localhost, PR 1786), through a queue: 8 at a time, 3 retries with
  * backoff on a network error, a timeout or a 5xx, never on a 404, and the

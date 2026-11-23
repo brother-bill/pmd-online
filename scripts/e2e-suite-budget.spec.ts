@@ -1,7 +1,7 @@
 /**
  * The e2e suite budget reporter (e2e/reporters/suite-budget.ts), under plain
  * node: its pure core, then the reporter itself driven by hand-built
- * Playwright events, because fleet jobs cannot run Playwright and the first
+ * Playwright events, because automated agent jobs cannot run Playwright and the first
  * real run is CI's. Run with `pnpm run test:dir scripts`.
  */
 import { strict as assert } from 'node:assert';

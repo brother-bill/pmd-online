@@ -2,7 +2,7 @@
  * The judgment behind `frame-flash.ts`'s recorder, with no browser: how
  * bright one recorded frame is, and whether a run of frames ever lit up
  * again after it had gone black. Pure, so `src/testing/frame-flash.spec.ts`
- * drives it in the unit suite (fleet jobs cannot run Playwright).
+ * drives it in the unit suite (automated agent jobs cannot run Playwright).
  *
  * The fault it is for (owner playtest 2026-11-21): leaving the camp by the
  * road home faded to black, showed the camp in full for one frame, and went

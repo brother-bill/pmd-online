@@ -103,7 +103,7 @@ export default defineConfig({
         // traces: 90s of 1920×1080 canvas per failing test.
         video: 'off',
         /*
-         * Under CI, render the way CI renders (fleet/job-608).
+         * Under CI, render the way CI renders.
          *
          * A GitHub runner has no GPU, so Chromium falls back to SwiftShader
          * and this game — a 1920×1080 canvas at zoom 3 — runs at 5–7fps there

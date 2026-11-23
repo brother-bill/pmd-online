@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 
 /**
- * The game clock tracks WALL time, at any frame rate (fleet/job-608).
+ * The game clock tracks WALL time, at any frame rate.
  *
  * Phaser's `TimeStep` does not hand the game the time that actually elapsed.
  * `smoothDelta()` clamps every frame's delta to ONE 60fps frame — 16.67ms —
@@ -37,7 +37,7 @@ import type Phaser from 'phaser';
  * the game slowly.
  *
  * We keep it, but not at the vendor's threshold, because at 200ms that guard
- * is not a guard — it is a latch (fleet/job-660 follow-up). Read it again:
+ * is not a guard — it is a latch. Read it again:
  *
  * ```js
  * if (delta > this._min) {

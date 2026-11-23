@@ -11,7 +11,7 @@
 // what the run really holds; summed RSS counts every shared page (node's own
 // text, the forks' copy-on-write heap) once per process and overstates the
 // tree by a GiB or more at 3 workers. SwapPss is added back because a cgroup
-// with swap (the fleet's container has `memory.swap.max` 8 GiB) pages the
+// with swap (the development container has `memory.swap.max` 8 GiB) pages the
 // run out instead of killing it, and swapped memory is still the run's.
 //
 // A process whose command line runs vitest's `workers/forks.js` is a worker;
