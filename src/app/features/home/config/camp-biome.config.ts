@@ -896,6 +896,17 @@ const CLIFF: CampBiome = {
         moss: false,
         bankFootprint: 2.2,
         viewClear: 6,
+        // A ledge in the wind (owner 2026-11-23): lavender, windflowers and cosmos in small
+        // windswept drifts across the ledge, fewer than a meadow's.
+        wildFlowers: {
+            meadow: [
+                { species: 'lavender', colours: ['purple', 'blue'], weight: 2 },
+                { species: 'windflower', colours: ['white', 'blue', 'purple'], weight: 3 },
+                { species: 'cosmos', colours: ['pink', 'white'], weight: 2 },
+            ],
+            water: [],
+            scatter: { colonies: 16, plants: { min: 2, spread: 2 } },
+        },
     },
     // A ledge in the wind, in blades (2026-11-23): bright yellow-green, more of it going to seed and dry at the tips.
     grass: {

@@ -401,7 +401,8 @@ describe('the Forest\'s wild flowers, full size', () => {
  * preset), heads per preset software / low / medium / high / ultra: Garden
  * 170 / 681 / 1,022 / 1,448 / 1,704 (4,760 / 19,068 / 28,616 / 40,544 /
  * 47,712 triangles); Spring 29 / 116 / 174 / 246 / 290 (812 / 3,248 /
- * 4,872 / 6,888 / 8,120).
+ * 4,872 / 6,888 / 8,120); Cliff 52 / 210 / 315 / 446 / 525 (1,456 /
+ * 5,880 / 8,820 / 12,488 / 14,700).
  */
 const CAMPS: Readonly<Partial<Record<TerrainId, Readonly<Record<(typeof PRESETS)[number], { readonly plants: number; readonly triangles: number }>>>>> = {
     forest: FOREST,
@@ -418,6 +419,13 @@ const CAMPS: Readonly<Partial<Record<TerrainId, Readonly<Record<(typeof PRESETS)
         medium: { plants: 104, triangles: 127_426 },
         high: { plants: 145, triangles: 178_151 },
         ultra: { plants: 172, triangles: 211_588 },
+    },
+    cliff: {
+        software: { plants: 0, triangles: 0 },
+        low: { plants: 0, triangles: 0 },
+        medium: { plants: 60, triangles: 126_605 },
+        high: { plants: 84, triangles: 175_592 },
+        ultra: { plants: 98, triangles: 209_996 },
     },
 };
 
