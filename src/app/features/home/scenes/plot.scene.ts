@@ -3377,7 +3377,7 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override interactionPrompt(label: string): string {
-        return this.inputDevice.boundPrompt(label, INPUT_ACTIONS.HOME_INTERACT);
+        return this.inputDevice.boundWorldPrompt(label, INPUT_ACTIONS.HOME_INTERACT);
     }
 
     /**

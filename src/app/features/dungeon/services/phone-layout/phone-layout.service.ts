@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 import { MediaMatcher } from '@angular/cdk/layout';
-import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
+import { UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY } from '../../../../shared/config/ui-scale.config';
 import { trackMediaQuery } from '../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { DungeonTurnStore } from '../../lib/turn-system';
 
@@ -37,6 +37,9 @@ export class PhoneLayoutService {
      * portrait one the leader block only.
      */
     readonly portrait = trackMediaQuery(this.media, this.destroyRef, PORTRAIT_QUERY);
+
+    /** A screen as short as a phone held sideways (`UI_SHORT_SCREEN_QUERY`). */
+    readonly short = trackMediaQuery(this.media, this.destroyRef, UI_SHORT_SCREEN_QUERY);
 
     /**
      * The dungeon HUD's corners (status panel, minimap, party rail) are

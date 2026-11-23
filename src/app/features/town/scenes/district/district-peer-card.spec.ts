@@ -112,7 +112,7 @@ function standIn(options: { proto?: object; peers?: PeerPresence[]; stations?: {
         cameras: { main: { worldView: { x: 0, y: 0, width: 912, height: 696 }, x: 0, y: 0, width: 912, height: 696 } },
         game: { canvas: { getBoundingClientRect: () => ({ left: 100, top: 50, width: 1824, height: 1392 }) } },
         scale: { width: 912, height: 696 },
-        inputDevice: { prompt: (text: string) => `[E] ${text}` },
+        inputDevice: { worldPrompt: (text: string) => `[E] ${text}` },
         trans: { instant: (key: string) => key },
         interactPrompt: {
             text: '',

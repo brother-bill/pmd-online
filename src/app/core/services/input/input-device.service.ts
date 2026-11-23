@@ -5,6 +5,8 @@ import { type InputAction } from '../../../shared/config/input-bindings.config';
 import { InputBindingsService } from './input-bindings.service';
 import { padFamilyOf, padGlyph, type PadFamily } from './pad-glyphs';
 import { padButtonName, padNamesJoined } from '../../../shared/lib/controls-labels/controls-labels';
+import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
+import { TOUCH_DEVICE_QUERY } from '../touch-device/touch-device.service';
 
 export type InputDevice = 'keyboard' | 'gamepad' | 'touch';
 
@@ -26,6 +28,20 @@ export function formatBoundPrompt(shortcut: string, label: string): string {
 }
 
 /**
+ * Some pointer on this device can hover and point finely: a mouse, a
+ * trackpad, a pen on a laptop. A touch-only phone has none, and a mouse
+ * paired to a tablet adds one.
+ */
+const FINE_POINTER_QUERY = '(any-pointer: fine)';
+
+/**
+ * The touch deck letters its face buttons the Xbox way (A/B/X/Y,
+ * `touch-controls.component.ts`), whatever hardware pad was used before,
+ * so a prompt that names a deck button prints it in that family.
+ */
+export const TOUCH_DECK_FAMILY = 'xbox' satisfies PadFamily;
+
+/**
  * A bound prompt's words without its binding (`[E] Your Door` → `Your
  * Door`), for a surface that draws the key as a glyph of its own (the 3D
  * views' `app-view-3d-label`). Text in any other shape comes back as it is.
@@ -44,6 +60,18 @@ export function boundPromptLabel(text: string): string {
  * Observe raw hardware edges (including unregistered buttons and sticks), plus
  * DOM input, once app-wide. Touch-generated mouse events and the synthetic
  * keydowns used by pad-driven Aria menus must not switch prompts to keyboard.
+ *
+ * Touch first (operator, 2026-11-23: a phone's 3D camp said "[E] To Pokémon
+ * Square" before any key was pressed). On a device whose primary pointer is
+ * a finger (`TOUCH_DEVICE_QUERY`) the device starts as touch, and two things
+ * that are not a keyboard player stay touch there:
+ * - a `mouse` pointer event while the device has no fine pointer at all
+ *   (`FINE_POINTER_QUERY`): an emulator's or a script's click, never a
+ *   mouse, since pairing one adds a fine pointer and counts again;
+ * - a key typed into a text field while on touch, and any key a soft
+ *   keyboard or IME sends as `Unidentified` / 229 / mid-composition: the
+ *   on-screen keyboard writing a chat line. A key pressed anywhere else is
+ *   a hardware keyboard and switches, as on a desktop.
  */
 @Injectable({ providedIn: 'root' })
 export class InputDeviceService {
@@ -68,12 +96,17 @@ export class InputDeviceService {
         const win = this.document.defaultView;
         if (this.started || !win) return;
         this.started = true;
+        const matches = (query: string) => win.matchMedia?.(query)?.matches === true;
+        const touchFirst = matches(TOUCH_DEVICE_QUERY);
+        if (touchFirst) this.use('touch');
         const key = (event: KeyboardEvent) => {
-            if (event.isTrusted) this.use('keyboard');
+            if (!event.isTrusted || softKeyboardKey(event)) return;
+            if (touchFirst && this.device() === 'touch' && acceptsTypedText(event.target)) return;
+            this.use('keyboard');
         };
         const pointer = (event: PointerEvent) => {
             if (event.pointerType === 'touch' || event.pointerType === 'pen') this.use('touch');
-            else if (event.pointerType === 'mouse') this.use('keyboard');
+            else if (event.pointerType === 'mouse' && !(touchFirst && !matches(FINE_POINTER_QUERY))) this.use('keyboard');
         };
         const wheel = (event: WheelEvent) => {
             if (event.isTrusted) this.use('keyboard');
@@ -183,4 +216,34 @@ export class InputDeviceService {
     boundPrompt(label: string, action: InputAction): string {
         return formatBoundPrompt(this.binding(action), label);
     }
+
+    /**
+     * A prompt hung in the WORLD (a walk-up `[E] To Pokémon Square`, a
+     * stall, a For sale sign): `prompt`, except on touch. There a bare
+     * label would leave a player with no idea what to press, since the
+     * words are not a control, so it names the touch deck's button for it,
+     * lettered as the deck letters it (`TOUCH_DECK_FAMILY`): `[Ⓧ] To
+     * Pokémon Square`. A prompt ON a control (a button's own label) stays
+     * `prompt` / `boundPrompt`, bare on touch, where the control is the
+     * thing you press.
+     */
+    worldPrompt(label: string, keys: readonly string[], buttons: readonly number[]): string {
+        if (this.device() !== 'touch') return this.prompt(label, keys, buttons);
+        const button = buttons[0];
+        return formatBoundPrompt(button === undefined ? '' : padGlyph(button, TOUCH_DECK_FAMILY), label);
+    }
+
+    /** `worldPrompt` for a bound action. */
+    boundWorldPrompt(label: string, action: InputAction): string {
+        return this.worldPrompt(label, this.bindings.keysFor(action), this.bindings.buttonsFor(action));
+    }
+}
+
+/**
+ * A key a soft keyboard or an IME sends: no key identity (Android's
+ * on-screen keyboard reports `Unidentified`, keyCode 229) or part of a
+ * composition. Text being written, never a keyboard player's command.
+ */
+function softKeyboardKey(event: KeyboardEvent): boolean {
+    return event.isComposing || event.key === 'Unidentified' || event.keyCode === 229;
 }

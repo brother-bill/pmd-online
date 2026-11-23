@@ -64,7 +64,7 @@ describe('View3dLabelComponent', () => {
         expect(glyph()?.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('switches the glyph to the device the player used last: the pad\'s button, then nothing on touch', () => {
+    it("switches the glyph to the device the player used last: the pad's button, then the touch deck's", () => {
         const { glyph, words, device, parent } = render();
         device.use('gamepad');
         // The 2D prompt rewrites its bracket for the pad; the words are the same.
@@ -74,14 +74,32 @@ describe('View3dLabelComponent', () => {
         // printing of the pad in hand (a position diamond before any is known).
         expect(glyph()?.getAttribute('data-kind')).toBe('face');
         expect(glyph()?.getAttribute('data-face')).toBe('west');
+        expect(glyph()?.hasAttribute('data-touch')).toBe(false);
         device.use('touch');
-        parent.text.set('Your Door');
-        // Touch shows only the words: the thing to press is the deck's own button.
-        expect(glyph()?.hasAttribute('hidden')).toBe(true);
+        parent.text.set(device.boundWorldPrompt('Your Door', INPUT_ACTIONS.HOME_INTERACT));
+        // Touch never draws a key cap (operator 2026-11-23: "[E] To Pokémon
+        // Square" on a phone): the label is not a control, so it names the
+        // deck's own button, lettered X as the deck letters it, never the
+        // generic diamond the lib draws with no pad in hand.
+        expect(glyph()?.hasAttribute('hidden')).toBe(false);
+        expect(glyph()?.hasAttribute('data-touch')).toBe(true);
+        expect(glyph()?.getAttribute('data-kind')).toBe('face');
+        expect(glyph()?.getAttribute('data-family')).toBe('xbox');
+        expect(glyph()?.textContent?.trim()).toBe('X');
         expect(words()).toBe('Your Door');
         device.use('keyboard');
         expect(glyph()?.hasAttribute('hidden')).toBe(false);
         expect(glyph()?.textContent?.trim()).toBe('E');
+        expect(glyph()?.getAttribute('data-kind')).toBe('key');
+    });
+
+    it("draws the deck button a remap gives the prompt's action on touch, and nothing when no button is bound", () => {
+        const { glyph, bindings, device } = render();
+        device.use('touch');
+        bindings.setBinding(INPUT_ACTIONS.HOME_INTERACT, { keys: ['k'], buttons: [LibGamepadButton.B] });
+        expect(glyph()?.textContent?.trim()).toBe('B');
+        bindings.setBinding(INPUT_ACTIONS.HOME_INTERACT, { buttons: [] });
+        expect(glyph()?.hasAttribute('hidden')).toBe(true);
     });
 
     it("follows a remap of the prompt's action at once", () => {

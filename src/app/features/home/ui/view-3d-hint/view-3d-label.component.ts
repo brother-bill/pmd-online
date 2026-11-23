@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject,
 import { LibGameGlyphComponent } from '@singularity/ngx-ui';
 
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
-import { boundPromptLabel } from '../../../../core/services/input/input-device.service';
+import { InputDeviceService, TOUCH_DECK_FAMILY, boundPromptLabel } from '../../../../core/services/input/input-device.service';
 import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -31,8 +31,11 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
  *   (`[E] Your Door`, `InputDeviceService.boundPrompt`); the bracket is cut
  *   off (`boundPromptLabel`) and the key is drawn as ngx-ui's
  *   `lib-game-glyph` instead: a key cap on keys and mouse, the pad's own
- *   button on a pad, nothing on touch, always for the device the player
- *   used last (`provideInputGlyphDevice`). The action is
+ *   button on a pad, always for the device the player used last
+ *   (`provideInputGlyphDevice`). On touch it is the touch deck's button
+ *   for the action, lettered as the deck letters it (`TOUCH_DECK_FAMILY`),
+ *   since the label is not itself something to tap (operator 2026-11-23:
+ *   a phone's camp said "[E] To Pokémon Square"). The action is
  *   `HOME_INTERACT` unless the view says otherwise, the one every walk-up
  *   prompt on the plot is bound to (`PlotScene.interactionPrompt`).
  * - **Size.** A canvas sibling in screen space (`ui-scale.config.ts`):
@@ -71,7 +74,11 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
     template: `
         <span class="panel">
             @if (kind() === 'prompt') {
-                <lib-game-glyph class="key" decorative [keys]="keys()" [buttons]="buttons()" />
+                @if (device.isTouch()) {
+                    <lib-game-glyph class="key" data-touch decorative [button]="buttons()[0]" [family]="deckFamily" />
+                } @else {
+                    <lib-game-glyph class="key" decorative [keys]="keys()" [buttons]="buttons()" />
+                }
             }
             <span class="words">{{ words() }}</span>
         </span>
@@ -149,7 +156,9 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
 })
 export class View3dLabelComponent {
     protected readonly ui = inject(UiSettingsService);
+    protected readonly device = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
+    protected readonly deckFamily = TOUCH_DECK_FAMILY;
 
     /** Which label this is; only a prompt draws a key. */
     readonly kind = input<View3dLabelKind>('prompt');
