@@ -72,7 +72,7 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
             }
             .back {
                 transform: rotateY(180deg);
-                background: var(--hud-panel-bg, #18213a);
+                background: var(--pmd-panel-bg);
                 color: var(--pmd-gold);
                 display: grid;
                 place-items: center;

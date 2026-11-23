@@ -45,8 +45,8 @@ import { AutoScrollOverflowDirective } from '../../../../shared/directives/auto-
                 bottom: calc(16px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
                 right: 16px;
                 max-width: 420px;
-                background: rgba(0, 0, 0, 0.8);
-                border: 1px solid rgba(255, 255, 255, 0.3);
+                background: var(--pmd-panel-bg);
+                border: 1px solid var(--pmd-panel-frame);
                 border-radius: 4px;
                 padding: 6px 8px;
                 font-family: monospace;

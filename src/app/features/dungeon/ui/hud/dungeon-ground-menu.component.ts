@@ -212,7 +212,7 @@ function groundRow(
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
         <div class="ground-menu-backdrop" aria-hidden="true" (click)="closeMenu()"></div>
-        <div class="ground-menu dhud-surface lib-game-focus-strong">
+        <div class="ground-menu lib-game-focus-strong">
             @if (menuState() === 'items' || menuState() === 'throw') {
             <div class="menu-title counted">
                 {{ t(menuState() === 'items' ? 'dungeon.hud.menu.items' : 'dungeon.hud.menu.throw') }}
@@ -321,34 +321,14 @@ function groundRow(
     styleUrls: ['../../../../shared/components/overlays/pmd-menu-panel.scss'],
     styles: [
         `
-            @use './dungeon-hud-chrome' as chrome;
-
-            /* Ground-menu-only additions over the shared pmd-menu-panel rules */
-
-            /* The dungeon HUD's own panel (owner 2026-11-23: the Action menu
-               "is not matching the UI of the rest of the dungeon HUD which is
-               this more dark blue navy feel with a slightly separate header
-               color"). The shared panel's geometry, inset and rows stay; its
-               surface is the HUD family's, from the same mixins as the status
-               panel, the toolbar and the job tracker: the navy gradient, the
-               soft blue hairline, the radius and the drop, and the title as a
-               header strip (the gold on a wash). The hub's Tab menu keeps the
-               shared panel's look. Doubled class so the rule wins over the
-               shared sheet whatever order the compiler puts the two in. */
-            .ground-menu.dhud-surface {
-                @include chrome.panel-frame;
-                /* The header strip sits flush with the panel's top edge. */
-                padding-top: 0;
-            }
-
-            .ground-menu.dhud-surface .menu-title {
-                @include chrome.header-strip(16px, top);
-                padding: 8px 16px 8px var(--pmd-menu-inset);
-                border-bottom: 0;
-            }
-
-            .ground-menu.dhud-surface .menu-info {
-                border-top-color: var(--dhud-frame-soft);
+            /* Ground-menu-only additions over the shared pmd-menu-panel rules.
+               The panel and its title strip are the shared sheet's: the panel
+               surface every menu wears (styles.scss --pmd-panel-*, the dungeon
+               HUD's navy and header tone, owner 2026-11-23). The title keeps
+               the HUD's single-line box (_dungeon-hud-chrome.scss
+               $line-height), so it is the height it was on the HUD chrome. */
+            .ground-menu .menu-title {
+                line-height: 1.2;
             }
 
             /* lib-game-menu wears the panel's row look through its tokens

@@ -143,11 +143,11 @@ describe('the old green menu border, gone from the main menu, the quiz and both 
 
     const scss = () => read('src/app/shared/components/menu/menu-overlay/menu-overlay.component.scss');
 
-    it('draws the caption as a HUD panel', () => {
+    it('draws the caption as a panel of the shared surface (owner 2026-11-23)', () => {
         const caption = rule(scss(), '.menu-overlay-description');
         expect(caption).not.toMatch(/border-image/);
         expect(caption).toMatch(/border:\s*var\(--hud-panel-border\);/);
-        expect(caption).toMatch(/background:\s*var\(--hud-panel-bg\);/);
+        expect(caption).toMatch(/background:\s*var\(--pmd-panel-surface\);/);
         // The phone sheet is the same caption: it must not bring a frame back.
         expect(rule(scss(), '.menu-sheet .menu-overlay-description')).not.toMatch(/border/);
     });
@@ -163,7 +163,10 @@ describe('the old green menu border, gone from the main menu, the quiz and both 
     it("frames the options box with the HUD panel, the main menu's and the quiz's answers alike", () => {
         const options = rule(scss(), '.menu-overlay-menu');
         expect(options).toMatch(/--lib-game-menu-border-image:\s*none;/);
-        expect(options).toMatch(/--lib-game-menu-bg:\s*var\(--hud-panel-bg\);/);
+        // The navy gradient on the host, the lib's own panel clear under it
+        // (a gradient there tiles into its 18px band).
+        expect(options).toMatch(/--lib-game-menu-bg:\s*transparent;/);
+        expect(options).toMatch(/background:\s*var\(--pmd-panel-surface\);/);
         expect(options).toMatch(/border:\s*var\(--hud-panel-border\);/);
         expect(options).toMatch(/border-radius:\s*8px;/);
         expect(options).not.toMatch(/(?:^|[;\s])border-image:/);
@@ -204,10 +207,10 @@ describe('the old green menu border, gone from the main menu, the quiz and both 
         }
     });
 
-    it("frames both Tab menus (the hub's and the dungeon's Action menu) with the HUD border", () => {
+    it("frames both Tab menus (the hub's and the dungeon's Action menu) with the panel surface's hairline", () => {
         const shared = rule(read('src/app/shared/components/overlays/pmd-menu-panel.scss'), '.ground-menu');
-        expect(shared).toMatch(/border:\s*var\(--hud-panel-border\);/);
-        expect(shared).toMatch(/border-radius:\s*8px;/);
+        expect(shared).toMatch(/border:\s*1px solid var\(--pmd-panel-frame\);/);
+        expect(shared).toMatch(/border-radius:\s*12px;/);
         expect(shared).not.toMatch(/border-image|--pmd-menu-border/);
         const hub = read('src/app/features/town/ui/hub-menu/hub-menu.component.ts');
         const ground = read('src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts');
@@ -216,11 +219,13 @@ describe('the old green menu border, gone from the main menu, the quiz and both 
             // Neither puts a frame of its own back over the shared one.
             expect(withoutComments(styles), name).not.toMatch(/border-image|--pmd-menu-border/);
         }
-        // Opaque still in town (hub UI audit 2026-11-06): the town's canvas
-        // text read through the translucent fill. The override only wins
-        // because inline styles follow styleUrls in Angular's compiled order.
-        const hubStyles = /styles:\s*\[\s*`([\s\S]*?)`/.exec(hub)?.[1] ?? '';
-        expect(rule(hubStyles, '.ground-menu')).toMatch(/background:\s*var\(--pmd-menu-panel-solid-bg\);/);
-        expect(hub.indexOf('styleUrls:')).toBeLessThan(hub.indexOf('styles: ['));
+        // Opaque in town too (hub UI audit 2026-11-06: the town's canvas
+        // text read through a translucent fill): the shared surface is
+        // opaque, so neither menu carries a fill of its own any more.
+        expect(shared).toMatch(/background:\s*var\(--pmd-panel-surface\);/);
+        for (const source of [hub, ground]) {
+            const styles = /styles:\s*\[\s*`([\s\S]*?)`/.exec(source)?.[1] ?? '';
+            expect(withoutComments(styles)).not.toMatch(/\.ground-menu(?:\.[\w-]+)*\s*\{[^}]*background/);
+        }
     });
 });

@@ -35,16 +35,22 @@
        the 2x magnification preference (a 500px box). menu-panel.layout.spec
        measures both ends with the shipped font. */
     width: min(600px, calc(var(--ui-box-w, 1920px) - 16px));
-    /* The HUD panel's frame (--hud-panel-border), the one the hub menu took
-       first (owner, 2026-11-20) and the dungeon's Action menu now shares
-       (owner playtest 2026-11-22: "get rid of the outdated green border in
-       this menu too"). The green MenuBorder 9-slice it replaces is gone from
-       every Tab menu. The fill is the frame's navy, kept translucent so the
-       floor still shows through; the hub makes it opaque. */
-    background: var(--pmd-menu-panel-bg);
-    border: var(--hud-panel-border);
-    border-radius: 8px;
-    padding: 8px 0;
+    /* The panel surface (styles.scss --pmd-panel-*), the dungeon HUD's own
+       family: the Action menu took it first (owner 2026-11-23: "this more
+       dark blue navy feel with a slightly separate header color"), and the
+       hub's Tab menu wears it too (owner 2026-11-23: "the black dark color
+       should be retired"). The navy gradient, opaque, so neither the
+       dungeon floor nor the town's canvas text reads through it; the soft
+       blue hairline, a 12px corner and a hard drop, as
+       _dungeon-hud-chrome.scss's panel-frame draws them. The flat fill
+       first, which is what menu-panel.layout.spec measures. No top padding:
+       every page opens on its title, a header strip flush with the edge. */
+    background: var(--pmd-panel-bg);
+    background: var(--pmd-panel-surface);
+    border: 1px solid var(--pmd-panel-frame);
+    border-radius: 12px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    padding: 0 0 8px;
     /* ONE left inset for everything in the panel: the title, the rows'
        labels and the info line all start on the same edge (owner playtest
        2026-11-22: "the menu items don't align with the header title"). The
@@ -105,15 +111,22 @@
     flex-direction: column;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+    padding: 0 0 calc(8px + env(safe-area-inset-bottom, 0px));
 }
 
 .ground-menu.sheet > * {
     flex: none;
 }
 
+/* The header strip runs from the sheet's top edge, so it takes the 8px the
+   sheet's top padding used to, and the 1px of the hairline the strip
+   replaced: 12px over the text and 9px under it (the hub's 44px floor for
+   the row is 52px for the same reason). The title's text, the Back / Close
+   button beside it and every row under it sit where they did before. */
 .ground-menu.sheet .menu-title {
     font-size: calc(18px * var(--ui-font-scale, 1));
+    padding-top: 12px;
+    padding-bottom: 9px;
 }
 
 .ground-menu.sheet .menu-item {
@@ -132,12 +145,17 @@
     height: calc(4 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
 }
 
-/* Base title row; the hub menu adds its flex layout locally */
+/* Base title row; the hub menu adds its flex layout locally. A header
+   strip: the panel family's separate header tone (a white wash over the
+   navy, the title in gold), its top corners rounded into the panel's. The
+   wash is its own edge, so no hairline under it. */
 .menu-title {
     font-size: calc(16px * var(--ui-font-scale, 1));
-    padding: 4px 16px 8px var(--pmd-menu-inset);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    padding: 8px 16px 8px var(--pmd-menu-inset);
     margin-bottom: 4px;
+    background: var(--pmd-panel-header-bg);
+    color: var(--pmd-panel-header-text);
+    border-radius: 11px 11px 0 0;
 }
 
 /* A title with a right-aligned counter (the bag's used/max, doc 57 §3).
@@ -213,7 +231,7 @@
 .menu-info {
     margin-top: 4px;
     padding: 6px 16px 2px var(--pmd-menu-inset);
-    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    border-top: 1px solid var(--pmd-panel-frame);
     font-size: calc(11px * var(--ui-font-scale, 1));
     line-height: 1.35;
     color: var(--pmd-info);

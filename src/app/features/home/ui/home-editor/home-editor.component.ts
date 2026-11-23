@@ -724,7 +724,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 max-width: 18em;
                 padding: 0.3em 0.6em;
                 border-radius: 0.25em;
-                background: var(--hud-panel-bg, rgba(16, 20, 32, 0.92));
+                background: var(--pmd-panel-bg);
                 color: var(--pmd-warn, #ffd479);
                 font-size: 0.75em;
                 line-height: 1.3;
@@ -1265,7 +1265,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 top: 16px;
                 max-width: calc(var(--ui-box-w) - 32px);
                 padding: 8px 12px;
-                background: var(--hud-panel-bg);
+                background: var(--pmd-panel-bg);
                 color: var(--pmd-ok);
                 z-index: 41;
                 pointer-events: none;

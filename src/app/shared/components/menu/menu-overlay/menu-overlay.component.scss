@@ -4,10 +4,13 @@
 // component. This file only handles layout: positioning the inline menu and
 // the description box on top of the Phaser canvas, and applying Pokemon-
 // specific font/border overrides via the library's CSS custom properties.
-// Every box here is a HUD panel (--hud-panel-*): the main menu's options and
-// its caption, and both of the personality quiz's boxes
-// (dock="above-description"). The green MenuBorder 9-slice is gone from the
-// quiz (owner, 2026-11-20) and from the main menu's options (owner playtest
+// Every box here is a panel of the shared surface (styles.scss
+// --pmd-panel-*, the dungeon HUD's navy, owner 2026-11-23: "Same color should
+// be used for main menu options too, the black dark color should be
+// retired"): the main menu's options and its caption, and both of the
+// personality quiz's boxes (dock="above-description"), in the 2px
+// --hud-panel-border. The green MenuBorder 9-slice is gone from the quiz
+// (owner, 2026-11-20) and from the main menu's options (owner playtest
 // 2026-11-22: "get rid of the green tacky looking old border").
 //
 // ## Why the default dock is FLOW and not two absolute boxes
@@ -131,21 +134,28 @@
     // instead of tie, and is itself far under a device pixel of cost.
     --lib-game-menu-item-min-height: calc(24.5px / var(--ui-scale, 1));
 
-    // The HUD panel its caption wears, not the green 9-slice it had: the
-    // 0.8 black fill and the 2px line, with an 8px radius (owner playtest
-    // 2026-11-22). The lib draws its panel inside a transparent band of
-    // --lib-game-menu-border-width that the 9-slice used to fill, and has no
-    // token for a line, so the line is drawn on lib-game-menu's own host,
-    // which holds nothing but that panel. 18px of band inside a 2px line is
-    // the lib's 20px a side, as before, so the column's height budget
-    // (ui-scale.config.spec, "fits the main menu" and "fits the longest
-    // question") is unchanged. The band takes the fill (a background
-    // reaches under its own transparent border), so it reads as padding.
-    // 6px is the line's inner curve.
-    --lib-game-menu-bg: var(--hud-panel-bg);
+    // The panel its caption wears, not the green 9-slice it had: the panel
+    // surface's navy gradient and the 2px line, with an 8px radius (owner
+    // playtest 2026-11-22; navy since 2026-11-23). The lib draws its panel
+    // inside a transparent band of --lib-game-menu-border-width that the
+    // 9-slice used to fill, and has no token for a line, so the line is
+    // drawn on lib-game-menu's own host, which holds nothing but that panel.
+    // 18px of band inside a 2px line is the lib's 20px a side, as before, so
+    // the column's height budget (ui-scale.config.spec, "fits the main menu"
+    // and "fits the longest question") is unchanged.
+    //
+    // The fill is painted on the host too, and the lib's own panel left
+    // clear: a gradient on the lib's panel starts at its padding box and
+    // TILES into that 18px band, so the band at the top drew the gradient's
+    // dark end over its light one. On the host, `background-origin:
+    // border-box` runs it from the line's outer edge, one sweep.
+    --lib-game-menu-bg: transparent;
     --lib-game-menu-border-image: none;
     --lib-game-menu-border-width: 18px;
     --lib-game-menu-radius: 6px;
+    background: var(--pmd-panel-bg);
+    background: var(--pmd-panel-surface);
+    background-origin: border-box;
     border: var(--hud-panel-border);
     border-radius: 8px;
     text-shadow: var(--hud-text-shadow);
@@ -190,12 +200,16 @@
     // the box that has none to give.
     font-size: calc(18px * var(--ui-font-scale, 1));
     color: #ffffff;
-    // The HUD panel (--hud-panel-*), the options box's too (owner,
-    // 2026-11-20: the caption under the menu should use "something more up
-    // to date" than the old pixel border), and the quiz's question box is
-    // the same panel (see .dock-above below). White on the 0.8 black fill
-    // is 12.6:1 even over a white painting.
-    background: var(--hud-panel-bg);
+    // The options box's panel (owner, 2026-11-20: the caption under the
+    // menu should use "something more up to date" than the old pixel
+    // border), and the quiz's question box is the same panel (see
+    // .dock-above below). Opaque, so the painting never reaches the text:
+    // white is 12.5:1 at the gradient's light end and 17.8:1 on the flat
+    // fill (ui-colours.config.spec). From the line's outer edge, so the
+    // gradient does not tile into the 2px line.
+    background: var(--pmd-panel-bg);
+    background: var(--pmd-panel-surface);
+    background-origin: border-box;
     border: var(--hud-panel-border);
     border-radius: 8px;
     text-shadow: var(--hud-text-shadow);
@@ -317,8 +331,9 @@
     flex-direction: column;
     gap: 12px;
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
-    // Opaque: it sits over the deck's stick and face buttons.
-    background: var(--pmd-menu-panel-solid-bg);
+    // Opaque: it sits over the deck's stick and face buttons. The flat
+    // fill, so the options and the caption on it read as panels of their own.
+    background: var(--pmd-panel-bg);
     overflow-y: auto;
     overscroll-behavior: contain;
     pointer-events: auto;

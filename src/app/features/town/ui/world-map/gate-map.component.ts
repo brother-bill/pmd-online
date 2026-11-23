@@ -313,7 +313,7 @@ const MIN_HIT_PX = 24;
             /* The scene curtain's bar, at the panel's size. */
             .loading-bar {
                 --lib-pb-color: var(--pmd-gold, #e8b848);
-                --lib-pb-track: var(--hud-panel-bg, rgba(36, 36, 36, 0.9));
+                --lib-pb-track: var(--pmd-panel-bg);
                 width: min(160px, 60%);
                 height: 6px;
                 border: 1px solid var(--pmd-gold, #e8b848);

@@ -156,9 +156,14 @@ let nextId = 0;
                 max-width: min(18em, 92dvw);
                 max-height: 80dvh;
                 overflow-y: auto;
-                padding: 0.3em 0;
-                background: var(--hud-panel-bg, rgba(16, 24, 48, 0.97));
-                border: var(--hud-panel-border, 2px solid #f8f8f8);
+                padding: 0 0 0.3em;
+                /* The panel surface every menu wears (styles.scss
+                   --pmd-panel-*, owner 2026-11-23), from the line's outer
+                   edge so the gradient does not tile into it. */
+                background: var(--pmd-panel-bg);
+                background: var(--pmd-panel-surface);
+                background-origin: border-box;
+                border: var(--hud-panel-border);
                 border-radius: 0.3em;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 font-size: calc(13px * var(--ui-magnification, 3));
@@ -175,12 +180,17 @@ let nextId = 0;
                 display: none;
             }
 
+            /* The panel's header tone: a strip flush with the top edge,
+               taking the panel's old 0.3em of top padding into its own (0.3em
+               of the panel is ~0.35em of this smaller text), so the rows
+               under it sit where they did. The panel's overflow clips the
+               strip's corners to its rounded edge. */
             .menu-title {
                 margin: 0 0 0.25em;
-                padding: 0.15em 0.7em 0.3em;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+                padding: 0.5em 0.7em 0.3em;
                 font-size: max(var(--ui-text-floor, 0px), 0.85em);
-                color: var(--pmd-gold-bright, #ffd54f);
+                background: var(--pmd-panel-header-bg);
+                color: var(--pmd-panel-header-text);
                 overflow-wrap: anywhere;
             }
 
