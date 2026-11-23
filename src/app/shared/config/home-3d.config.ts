@@ -277,7 +277,7 @@ export const HOME_3D = {
             corner: { reach: 0.28, strength: 0.45 },
         },
         light: { variation: 0.1, periodCells: 3.3, seed: 'home-3d-floor-light' },
-        weave: { groundShare: 0.65, seed: 'home-3d-surface-weave' },
+        weave: { groundShare: 0.75, seed: 'home-3d-surface-weave' },
     },
     /**
      * A room's cutaway dressing (`buildHome3dDiorama`, owner 2026-11-04: the
