@@ -71,9 +71,24 @@ export function campGrassShown(settings: Pick<GraphicsSettings, 'foliageDensity'
     return settings.foliageDensity >= CAMP_3D.grass.fromDensity;
 }
 
-/** Grass ground: off the yard's dirt and the path, out of the pond, in the camp off its tree bank, and above any drop. */
+/** Grass ground: off the yard's dirt and the path (`grassOffDirt`), and the rest of it (`grassGroundBesideDirt`). */
 export function grassGround(world: CampWorld, x: number, z: number): boolean {
-    return world.dirtWeight(x, z) < 0.25 && world.pondField(x, z) > 1.12 && !world.onBank(x, z) && world.fallAt(x, z) === 0;
+    return grassOffDirt(world, x, z) && grassGroundBesideDirt(world, x, z);
+}
+
+/** The costly part of grass ground: off the yard's dirt, the path and the trails (`CampWorld.dirtWeight`). */
+export function grassOffDirt(world: Pick<CampWorld, 'dirtWeight'>, x: number, z: number): boolean {
+    return world.dirtWeight(x, z) < 0.25;
+}
+
+/**
+ * The cheap rest of it: out of the pond and every pool, in the camp off its
+ * tree bank, and above any drop. Their edges follow the heightmap's own
+ * texels (a pool's shore, a speck of bank one texel across), so no grid
+ * coarser than a texel can stand in for them.
+ */
+export function grassGroundBesideDirt(world: Pick<CampWorld, 'pondField' | 'onBank' | 'fallAt'>, x: number, z: number): boolean {
+    return world.pondField(x, z) > 1.12 && !world.onBank(x, z) && world.fallAt(x, z) === 0;
 }
 
 /** The keep-outs' margin round each box, painting px. */

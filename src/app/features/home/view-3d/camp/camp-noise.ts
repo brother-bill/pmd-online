@@ -43,6 +43,12 @@ export function fbm(x: number, y: number, octaves = 4): number {
     return sum;
 }
 
+/**
+ * The most `fbm(x, y, octaves)` reaches either way: `valueNoise` lies in
+ * [-1, 1], and the octaves' amplitudes sum to 1 - 0.5^octaves (0.75 for two).
+ */
+export const fbmBound = (octaves = 4) => 1 - 0.5 ** octaves;
+
 /** A cheap 3D noise from three 2D ones, for bumping a rock or a canopy core. */
 export function noise3(x: number, y: number, z: number): number {
     return (valueNoise(x, y) + valueNoise(y + 31.7, z) + valueNoise(z - 17.1, x)) / 3;

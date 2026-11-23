@@ -226,6 +226,27 @@ describe.each(CAMP_3D_TERRAINS.map(id => [id]))('the %s camp\'s grass and shrubs
         expect(points.length).toBe(camp.grass.count + camp.foliage.counts().shrubs);
     });
 
+    it('grows every blade and under-blade on the walkable lawn: grass ground, out of every keep-out, within reach', () => {
+        camp.at('ultra');
+        const { centre } = camp.world;
+        const reach2 = CAMP_3D.grass.reach ** 2;
+        const off: Record<string, number> = {};
+        const first: string[] = [];
+        let blades = 0;
+        for (const { name, x, z } of camp.points()) {
+            if (name !== 'blade' && name !== 'under-blade') continue;
+            blades++;
+            const why = !grassGround(camp.world, x, z) ? 'off grass ground'
+                : !clearOfKeepOut(camp.keepOut, x, z) ? 'in a keep-out'
+                    : (x - centre.x) ** 2 + (z - centre.z) ** 2 > reach2 ? 'out of reach' : null;
+            if (!why) continue;
+            off[`${name} ${why}`] = (off[`${name} ${why}`] ?? 0) + 1;
+            if (first.length < 3) first.push(`${name} at ${x.toFixed(3)},${z.toFixed(3)} ${why}`);
+        }
+        expect(blades).toBe(camp.grass.count);
+        expect({ off, first }).toEqual({ off: {}, first: [] });
+    });
+
     it('grows the same cover from the same camp, every build', () => {
         camp.at('ultra');
         const again = buildCamp(id);
