@@ -1571,7 +1571,8 @@
             "title": "Oficina de trueque",
             "search": {
                 "label": "Buscar",
-                "hint": "Busca el nombre completo de un objeto o especie, no una parte."
+                "hint": "Busca el nombre completo de un objeto o especie, no una parte.",
+                "about": "Sobre la búsqueda"
             },
             "guest": {
                 "hint": "Aquí solo se comercia con mercancía registrada: iniciar sesión es lo que permite a Pelipper registrar algo a tu nombre.",

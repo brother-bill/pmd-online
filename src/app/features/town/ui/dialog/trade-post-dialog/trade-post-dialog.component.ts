@@ -18,6 +18,7 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { PmdTradeSummaryComponent } from '../../../../../shared/components/trade-summary/trade-summary.component';
+import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { TradePostStore } from './trade-post-store';
 import type { CounterScroll, PostTab } from './trade-post-store';
 import { withdrawalLabel } from './trade-post-labels';
@@ -95,7 +96,9 @@ let nextId = 0;
  *   Focus moves in on open; Escape, the pad's B (a `claimInput` while focus
  *   is inside) or Got it close it, and focus goes back to its button.
  * - **Under the tabs:** the counter's subtitle (what this counter is for,
- *   which also describes the tab panel) and the step header,
+ *   which also describes the tab panel; on a short window,
+ *   `UI_SHORT_WINDOW_QUERY`, it is read and not drawn, so the shelf under
+ *   it keeps a second row of tiles at 1280x720) and the step header,
  *   `app-pmd-trade-summary`, from `store.summary()`; nothing while a counter
  *   has not set one.
  * - **Guests:** the Market and Imports stay browsable (their reads are
@@ -198,7 +201,10 @@ let nextId = 0;
                 [id]="strip.panelId(tab())"
                 [attr.aria-labelledby]="strip.tabId(tab())"
                 [attr.aria-describedby]="subtitleId">
-                <p class="subtitle" [id]="subtitleId">{{ t(subtitleKey()) }}</p>
+                <!-- On a short window (720p, a phone on its side) the line
+                     is folded: still the panel's description, but the rows
+                     it took go to the counter's shelf. -->
+                <p class="subtitle" [class.sr-only]="shortWindow()" [id]="subtitleId">{{ t(subtitleKey()) }}</p>
                 @if (store.summary(); as summary) {
                 <app-pmd-trade-summary
                     class="summary"
@@ -440,6 +446,8 @@ export class TradePostDialogComponent {
     protected readonly postWallet = this.store.postWallet;
 
     protected readonly subtitleKey = computed(() => TAB_TEXT[this.tab()].subtitle);
+    /** A short window (`UI_SHORT_WINDOW_QUERY`): the subtitle is read, not drawn. */
+    protected readonly shortWindow = inject(PmdPointerMediaService).shortWindow;
 
     /** A guest on a counter that reads the player's own goods: the sign-in state. */
     protected readonly guestLocked = computed(
