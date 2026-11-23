@@ -1,14 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { Home3dWalkHintService } from '../../services/home-3d-walk-hint.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
 import { Home3dViewComponent } from '../../view-3d/home/home-3d-view.component';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
-import { View3dHintComponent } from '../view-3d-hint/view-3d-hint.component';
 import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component';
 import { View3dChunkFailedComponent } from '../view-3d-hint/view-3d-chunk-failed.component';
 import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-notice.component';
@@ -27,7 +25,7 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
 @Component({
     selector: 'app-home-3d-walk-host',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [HudDockItemDirective, Home3dViewComponent, View3dHintComponent, View3dToggleComponent, View3dChunkFailedComponent,
+    imports: [HudDockItemDirective, Home3dViewComponent, View3dToggleComponent, View3dChunkFailedComponent,
         View3dFallbackNoticeComponent],
     template: `
         @if (walk.isOpen()) {
@@ -50,9 +48,6 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
                     [shortcut]="to2dShortcut()" (toggled)="walk.to2d()" />
             </ng-template>
         }
-        @if (walk.isOpen() && hint.visible()) {
-            <app-view-3d-hint />
-        }
         @if (walk.interrupted()) {
             <app-view-3d-fallback-notice (dismissed)="walk.dismissInterruption()" />
         }
@@ -73,7 +68,6 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
 })
 export class Home3dWalkHostComponent {
     protected readonly walk = inject(Home3dWalkService);
-    protected readonly hint = inject(Home3dWalkHintService);
     private readonly input = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
     /** "[J] 2D view" (or "[L3] …" on a pad, the bare words on touch): the toggle's own binding. */
@@ -88,20 +82,13 @@ export class Home3dWalkHostComponent {
 
     constructor() {
         const detach = this.walk.attach();
-        effect(() => {
-            if (!this.walk.isOpen()) this.hint.dismiss();
-        });
-        inject(DestroyRef).onDestroy(() => {
-            this.hint.dismiss();
-            detach();
-        });
+        inject(DestroyRef).onDestroy(() => detach());
     }
 
     /** The view's successful-mount notification; creation alone is insufficient. */
     protected mounted(): void {
         if (!this.walk.isOpen()) return;
         this.walk.viewReady();
-        this.hint.offer();
     }
 
     protected t(key: string, params?: Record<string, string>): string {

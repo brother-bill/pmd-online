@@ -21,6 +21,7 @@ import { HomePieceToolbarService } from '../../services/home-piece-toolbar.servi
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../services/home-3d-capability';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
+import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { HomeEditorControlsHintService } from '../../services/home-editor-controls-hint.service';
 import type { CatalogueRow } from '../../services/home-editor.store';
 import type { FurnitureSetProgress } from '../../lib/furniture-sets';
@@ -197,14 +198,19 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
              in the yard (where it walks in and opens on the Yard); where it
              cannot open (a tent, a frozen lot) it stays reachable,
              aria-disabled, and a press says why beside it. -->
-        @if (decorateShown()) {
+        @if (decorateShown() && (!hudPanel.holdsHud() || doorNotice())) {
         <ng-template appHudDockItem [dockOrder]="20">
+            <!-- Not while the 3D camp's compact touch panel draws Decorate as
+                 an icon (owner 2026-11-23, View3dHudPanelService):
+                 then only a refused press's line docks here. -->
+            @if (!hudPanel.holdsHud()) {
             <button #decorateButton type="button" libGameBtn variant="secondary" class="dock-button decorate"
                 [attr.aria-disabled]="decorateBlock() ? 'true' : null"
                 [attr.aria-describedby]="decorateBlock() ? decorateReasonId : null"
                 (click)="decorate()">{{ inputDevice.boundPrompt(t('story.home.editor.action.decorate'), actions.HOME_EDITOR) }}</button>
             @if (decorateBlock()) {
             <span class="sr-only" [id]="decorateReasonId">{{ decorateReason() }}</span>
+            }
             }
             @if (doorNotice(); as notice) {
             <p class="dock-notice" role="status">{{ notice }}</p>
@@ -1404,6 +1410,8 @@ export class HomeEditorComponent {
     readonly docked = input(false);
     private readonly destroyRef = inject(DestroyRef);
 
+    /** Whether the 3D camp's touch panel holds Decorate (`holdsHud`). */
+    protected readonly hudPanel = inject(View3dHudPanelService);
     /** The dock's Decorate: the 2D copy draws it whenever the entry is not hidden (`store.entry()`). */
     protected readonly decorateShown = computed(() => !this.docked() && this.store.entry().kind !== 'hidden');
     /** Why Decorate does not open here, or null where it does. */

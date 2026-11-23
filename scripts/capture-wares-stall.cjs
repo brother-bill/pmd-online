@@ -10,7 +10,10 @@
  *   node scripts/capture-wares-stall.cjs http://localhost:4201 /tmp/out [terrain] [WxH] [square]
  *
  * Writes `<out>/wares-<terrain>-3d-<W>x<H>.png`, `…-2d-…png` and
- * `square-<W>x<H>.png`. Not a spec: nothing is asserted beyond what it
+ * `square-<W>x<H>.png`. With `TOUCH=1` the page is a phone (`isMobile` and
+ * `hasTouch`, so `(hover: none) and (pointer: coarse)` holds and the camp
+ * draws its compact touch panel), the zoom is the panel's own Zoom in
+ * button, tapped, and the files are `…-touch-…png`. Not a spec: nothing is asserted beyond what it
  * waits on (the behavior is `e2e/tests/wares-shelves.spec.ts`'s).
  */
 const path = require('node:path');
@@ -23,6 +26,7 @@ const OUT = process.argv[3] || '.';
 const TERRAIN = process.argv[4] || 'forest';
 const [W, H] = (process.argv[5] || '2560x1440').split('x').map(Number);
 const SQUARE = process.argv[6] === 'square';
+const TOUCH = process.env.TOUCH === '1';
 
 const frames = page => page.evaluate(() => window.__pmdTestApi.camp3d?.state()?.frames ?? 0);
 async function drawn(page, count) {
@@ -32,11 +36,11 @@ async function drawn(page, count) {
 
 (async () => {
     const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage', '--mute-audio'] });
-    const page = await browser.newPage({ baseURL: BASE, viewport: { width: W, height: H } });
+    const page = await browser.newPage({ baseURL: BASE, viewport: { width: W, height: H }, ...(TOUCH ? { isMobile: true, hasTouch: true } : {}) });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     page.on('pageerror', error => console.log('pageerror', error.message));
     await auto.bootToHub(page);
-    const size = `${W}x${H}`;
+    const size = `${TOUCH ? 'touch-' : ''}${W}x${H}`;
     if (SQUARE) {
         // The east road's south verge, where the stall stood: the leader on the spot it stood on.
         await auto.waitForChatLayer(page);
@@ -77,10 +81,20 @@ async function drawn(page, count) {
     await page.waitForFunction(() => (window.__pmdTestApi.camp3d?.state()?.frames ?? 0) > 2, undefined, { timeout: 300_000 });
     await page.waitForFunction(() => (window.__pmdTestApi.camp3d?.state()?.models?.files ?? []).some(file => file.id === 'sudowoodo_stand'), undefined, { timeout: 120_000 })
         .catch(() => console.log('the stand model did not stand'));
-    await page.mouse.move(W / 2, H / 2);
+    if (!TOUCH) await page.mouse.move(W / 2, H / 2);
     for (let i = 0; i < Number(process.env.ZOOM ?? 3); i++) {
-        await page.mouse.wheel(0, -240);
+        if (TOUCH) await page.locator('app-camp-3d-view .stage-tools button[data-command="zoomIn"]').tap();
+        else await page.mouse.wheel(0, -240);
         await drawn(page, 2);
+    }
+    if (TOUCH) {
+        const panel = await page.evaluate(() => [...document.querySelectorAll('app-camp-3d-view .stage-tools button')].map(button => {
+            const r = button.getBoundingClientRect();
+            return { command: button.getAttribute('data-command'), name: button.getAttribute('aria-label'), text: button.textContent.trim(), w: r.width, h: r.height, x: r.x, y: r.y };
+        }));
+        console.log('touch panel', JSON.stringify(panel));
+        const dock = await page.evaluate(() => [...document.querySelectorAll('app-hud-dock button')].map(button => button.getAttribute('aria-label') || button.textContent.trim()));
+        console.log('dock buttons', JSON.stringify(dock));
     }
     await drawn(page, 30);
     const state = await page.evaluate(() => {

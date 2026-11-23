@@ -2,16 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
-import { Home3dWalkHintService } from '../../services/home-3d-walk-hint.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
 import { Camp3dWalkService } from '../../services/camp-3d-walk.service';
+import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { Camp3dViewComponent } from '../../view-3d/camp/camp-3d-view.component';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { camp3dPrefetchModelIds } from '../../lib/camp-model-ids';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
-import { View3dHintComponent } from '../view-3d-hint/view-3d-hint.component';
 import { View3dToggleComponent } from '../view-3d-hint/view-3d-toggle.component';
 import { View3dChunkFailedComponent } from '../view-3d-hint/view-3d-chunk-failed.component';
 import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-notice.component';
@@ -24,9 +23,11 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
  *
  * - **In 3D** (`isOpen`): the view, behind this file's ONE @defer (three.js
  *   stays out of the main chunk, `camp-3d-chunk.spec.ts`), and the dock's
- *   "2D view", declared here so it is there while the chunk loads, and,
- *   once the view has mounted, the house's one-time "Press J … to return
- *   to 2D" (`View3dHintComponent`, `Home3dWalkHintService`).
+ *   "2D view", declared here so it is there while the chunk loads. On a
+ *   touch device the mounted view's compact camera panel carries "2D view"
+ *   as an icon instead (`View3dHudPanelService`, owner 2026-11-23),
+ *   and the dock drops it. There is no "Press J … to return to 2D" hint
+ *   (owner 2026-11-23: "no need to have Press J … at all").
  * - **In 2D** on a pilot camp (`offered`): the dock's "3D view (preview)",
  *   the touch way in. J / L3 are the plot scene's, both ways.
  * - **Fallen back** (`interrupted`): the one notice a failure gets
@@ -47,7 +48,7 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
 @Component({
     selector: 'app-camp-3d-walk-host',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [HudDockItemDirective, Camp3dViewComponent, View3dHintComponent, View3dToggleComponent, View3dChunkFailedComponent,
+    imports: [HudDockItemDirective, Camp3dViewComponent, View3dToggleComponent, View3dChunkFailedComponent,
         View3dFallbackNoticeComponent],
     template: `
         @if (walk.isOpen()) {
@@ -62,15 +63,13 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
                  view's "2D view" slot: the two are never up at once. Named
                  "2D view" alone; the key or pad button in front of it is a
                  hint, and aria-keyshortcuts says the key. The house's walk
-                 host draws the same switch (app-view-3d-toggle). -->
-            <ng-template appHudDockItem [dockOrder]="10">
-                <app-view-3d-toggle [name]="t('story.home.view3d.to-2d')" [prompt]="to2dPrompt()"
-                    [shortcut]="viewShortcut()" (toggled)="walk.to2d()" />
-            </ng-template>
-            <!-- The house's one-time "Press J … to return to 2D", the same
-                 component and the same once-a-device record. -->
-            @if (hint.visible()) {
-                <app-view-3d-hint />
+                 host draws the same switch (app-view-3d-toggle). Not while
+                 the view's compact touch panel holds it as an icon. -->
+            @if (!hudPanel.holdsHud()) {
+                <ng-template appHudDockItem [dockOrder]="10">
+                    <app-view-3d-toggle [name]="t('story.home.view3d.to-2d')" [prompt]="to2dPrompt()"
+                        [shortcut]="viewShortcut()" (toggled)="walk.to2d()" />
+                </ng-template>
             }
         } @else if (walk.offered()) {
             <ng-template appHudDockItem [dockOrder]="10">
@@ -100,7 +99,7 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
 })
 export class Camp3dWalkHostComponent {
     protected readonly walk = inject(Camp3dWalkService);
-    protected readonly hint = inject(Home3dWalkHintService);
+    protected readonly hudPanel = inject(View3dHudPanelService);
     private readonly input = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
     private readonly trans = inject(TranslationService);
@@ -118,10 +117,9 @@ export class Camp3dWalkHostComponent {
         });
     }
 
-    /** The view built the camp and took its input: the mount deadline is met, and the hint may show. */
+    /** The view built the camp and took its input: the mount deadline is met. */
     protected mounted(): void {
         this.walk.viewReady();
-        this.hint.offer();
     }
 
     /** "[J] 2D view" (or "[L3] …" on a pad, the bare words on touch): the toggle's own binding. */

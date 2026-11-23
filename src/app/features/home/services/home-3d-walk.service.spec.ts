@@ -8,7 +8,6 @@ import { HOME_3D_DEVICE, type Home3dDeviceBlock } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import { Home3dWalkService } from './home-3d-walk.service';
 import { HomeEditorStore } from './home-editor.store';
-import { HOME_3D_WALK_HINT_KEY } from './home-3d-walk-hint.service';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from './home-renderer-preference.service';
 
 function setup(block: Home3dDeviceBlock | null = null) {
@@ -43,7 +42,6 @@ describe('Home3dWalkService', () => {
         expect(device).toHaveBeenCalledTimes(1);
         expect(preference.choice()).toBeNull();
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
-        expect(localStorage.getItem(HOME_3D_WALK_HINT_KEY)).toBeNull();
         await walk.leaveRoom();
         flush();
         expect(walk.isOpen()).toBe(false);
@@ -58,7 +56,6 @@ describe('Home3dWalkService', () => {
         flush();
         expect(walk.isOpen()).toBe(false);
         expect(preference.renderer()).toBe('3d');
-        expect(localStorage.getItem(HOME_3D_WALK_HINT_KEY)).toBeNull();
     });
 
     it('honours a stored 2D override on automatic room entry', () => {
@@ -69,7 +66,6 @@ describe('Home3dWalkService', () => {
         expect(walk.isOpen()).toBe(false);
         expect(preference.choice()).toBe('2d');
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
-        expect(localStorage.getItem(HOME_3D_WALK_HINT_KEY)).toBeNull();
     });
 
     it('carries the camp\'s 3D through the door over a stored 2D room choice, for that visit only', async () => {

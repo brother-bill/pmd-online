@@ -853,7 +853,7 @@ export class LakesideViewComponent {
     /** The camera strip's buttons, named, with the key each stands for: the camp's table. */
     protected readonly cameraButtons = computed(() => {
         this.bindings.bindings();
-        return camp3dCameraTools({ touch: this.touchDevice(), name: key => this.t(key), keysFor: action => this.bindings.keysFor(action) });
+        return camp3dCameraTools({ turnsOnly: this.touchDevice(), name: key => this.t(key), keysFor: action => this.bindings.keysFor(action) });
     });
     protected readonly controlsKey = computed(() => CONTROLS_KEYS[this.inputDevice.device()]);
     /**

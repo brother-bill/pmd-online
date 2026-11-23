@@ -12,6 +12,7 @@ import type { WalkShadeFrame } from '../app/features/home/services/walk-frame';
 import { GardenService } from '../app/features/home/services/garden.service';
 import { Home3dOverlayService } from '../app/features/home/services/home-3d-overlay.service';
 import { HomeEditorStore } from '../app/features/home/services/home-editor.store';
+import type { DecorateEntry } from '../app/features/home/lib/decorate-entry';
 import { HomePieceToolbarService, type PieceToolbarAnchor } from '../app/features/home/services/home-piece-toolbar.service';
 import type { PieceToolbarMode } from '../app/features/home/config/piece-toolbar.config';
 import type { FurnitureDef } from '../app/shared/config/furniture-registry';
@@ -178,6 +179,10 @@ export interface FakeHomeEditor {
     readonly previewAt: Mock<(cell: Cell) => void>;
     readonly placeAt: Mock<(cell: Cell) => Promise<boolean>>;
     readonly setCursor: Mock<(cell: Cell) => void>;
+    /** The Decorate entry (`HomeEditorStore.entry`): in the yard, the press walks in; a spec sets another. */
+    readonly entry: WritableSignal<DecorateEntry>;
+    readonly pressDecorate: Mock<() => boolean>;
+    readonly plotTarget: WritableSignal<{ hostName: string } | null>;
 }
 
 function fakeHomeEditor(): FakeHomeEditor {
@@ -215,6 +220,9 @@ function fakeHomeEditor(): FakeHomeEditor {
             return Promise.resolve(true);
         }),
         setCursor: vi.fn(pointTo),
+        entry: signal<DecorateEntry>({ kind: 'walk-in' }),
+        pressDecorate: vi.fn(() => true),
+        plotTarget: signal<{ hostName: string } | null>(null),
     };
 }
 
@@ -252,6 +260,8 @@ export interface Camp3dViewRig {
     readonly tap: ReturnType<typeof vi.fn>;
     /** `Camp3dWalkService.face`: the held right button's ground point, handed to the plot. */
     readonly face: ReturnType<typeof vi.fn>;
+    /** `Camp3dWalkService.to2d`: the touch panel's "2D view". */
+    readonly to2d: ReturnType<typeof vi.fn>;
     readonly game: {
         canvas: HTMLCanvasElement;
         loop: { callback: (time: number, delta: number) => void; sleep: ReturnType<typeof vi.fn>; wake: ReturnType<typeof vi.fn> };
@@ -312,6 +322,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     const inputYaw = () => cameraYaw;
     const tap = vi.fn();
     const face = vi.fn();
+    const to2d = vi.fn();
     const ownStep = vi.fn();
     const game = {
         canvas: document.createElement('canvas'),
@@ -352,7 +363,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: HomeEditorStore, useValue: editor },
             { provide: HomePieceToolbarService, useValue: toolbar },
             { provide: Home3dOverlayService, useValue: { sceneLot } },
-            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), partingFrame: () => parting(), attach, holdFirstFrame, reportCamera, inputYaw, tap, face } },
+            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), partingFrame: () => parting(), attach, holdFirstFrame, reportCamera, inputYaw, tap, face, to2d } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
@@ -390,6 +401,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         reportCamera,
         tap,
         face,
+        to2d,
         attach,
         reported,
         game,

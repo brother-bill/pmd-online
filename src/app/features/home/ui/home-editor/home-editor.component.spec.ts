@@ -8,6 +8,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { LibGamepadService, LibGamepadButton, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../services/home-editor.store';
+import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -749,6 +750,33 @@ describe('HomeEditorComponent — the Decorate entry', () => {
         ui.press('f');
         await ui.fixture.whenStable();
         expect(ui.store.open()).toBe(false);
+    });
+
+    it('while the 3D camp\'s touch panel holds Decorate, the dock draws no Decorate, but a refused press\'s line still docks; F still works (owner 2026-11-23)', async () => {
+        const ui = await setup([], { open: false });
+        const dock = mountDock();
+        const panel = TestBed.inject(View3dHudPanelService);
+        const walkIn = vi.fn();
+        ui.store.setHouseDoor({ place: 'yard', access: 'open' }, {}, walkIn);
+        panel.hold(true);
+        ui.fixture.detectChanges();
+        dock.sync();
+        expect(decorateButton(dock)).toBeNull();
+        expect(dock.root.querySelectorAll('.dock-button')).toHaveLength(0);
+        ui.press('f');
+        expect(walkIn).toHaveBeenCalledOnce();
+        // A refused press (the panel's icon, or F) still says why, in the dock.
+        ui.store.setHouseDoor({ place: 'room', access: 'tent' }, {});
+        ui.press('f');
+        ui.fixture.detectChanges();
+        dock.sync();
+        expect(decorateButton(dock)).toBeNull();
+        expect(dock.root.querySelector('.dock-notice')?.textContent?.trim()).toBe('story.home.editor.no-room');
+        // The panel gone, the dock's Decorate is back.
+        panel.hold(false);
+        ui.fixture.detectChanges();
+        dock.sync();
+        expect(decorateButton(dock)).not.toBeNull();
     });
 
     it('on my frozen lot: the reason names the host', async () => {

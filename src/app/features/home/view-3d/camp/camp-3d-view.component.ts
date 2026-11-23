@@ -4,6 +4,7 @@ import {
     DestroyRef,
     ElementRef,
     InjectionToken,
+    Injector,
     afterNextRender,
     computed,
     effect,
@@ -28,6 +29,7 @@ import { ModelPrefetchService } from '../../../../core/services/graphics/model-p
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { Camp3dWalkService, type PlotFacts, type PlotFrame, type PlotSceneSource } from '../../services/camp-3d-walk.service';
 import { GardenService } from '../../services/garden.service';
+import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
@@ -39,7 +41,8 @@ import { View3dTouchService } from '../../../../core/services/touch-device/view-
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
-import { View3dCameraToolsComponent } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
+import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
+import { DECORATE_BLOCK_KEYS } from '../../lib/decorate-entry';
 import { View3dPinchHintComponent } from '../../ui/view-3d-hint/view-3d-pinch-hint.component';
 import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
 import { documentLabelEmPx, signAimed, signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
@@ -141,6 +144,12 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_RIGHT,
 ];
 
+/** The touch panel's own two buttons' commands, beside the camera's (`pressTool`). */
+export const PANEL_DECORATE = 'decorate';
+export const PANEL_TO_2D = 'to2d';
+
+let decorateReasonIds = 0;
+
 /**
  * The camp's 3D view (ticket #3303, B3D-10): the outdoor plot drawn by
  * `Camp3dScene`, mounted IN PLACE in `#game-container` under the HUD — the
@@ -176,11 +185,16 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  * and is not focusable at all: the walk's keys are heard on the window, so
  * focus stays where the player had it and the view traps nothing. Every camera gesture has a named button.
  *
- * On a touch device (`TouchDeviceService`, owner 2026-11-06: the five
- * buttons took a quarter of a phone's screen) the strip is compact: the two
- * turns behind a toggle that folds them away (remembered on the device,
- * `View3dTouchService`), with a smaller tap floor, and a pinch icon beside
- * it until the player first pinches. A desktop keeps the full strip.
+ * On a touch device (`TouchDeviceService`) the walk's buttons are one
+ * compact panel (owner 2026-11-23: "UI buttons take up too much space";
+ * Decorate and "2D view" "should also just be icon buttons in the same
+ * panel"): rotate left and right, zoom in and out, recenter, Decorate and
+ * "2D view", all icons in 28 px boxes, two columns down the left edge
+ * (`VIEW_3D_TOUCH_PANEL`), with no key text, and a pinch icon beside it
+ * until the player first pinches. Editing on touch keeps the two turns
+ * behind their fold toggle (owner 2026-11-06, remembered on the device,
+ * `View3dTouchService`). A desktop keeps the full strip, Recenter with its
+ * words, and Decorate and "2D view" stay the HUD dock's.
  *
  * On the way out everything is disposed, the context force-lost and Phaser
  * woken BEFORE the view reports itself gone (`Camp3dWalkService.attach`),
@@ -235,6 +249,13 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      * (`camp-3d-chunk.spec.ts`); a production build drops template comments
      * anyway, so this costs the chunk nothing.
      *
+     * - The camera panel. Walking on a touch device (owner 2026-11-23) it is the
+     *   compact panel: the five camera icons, then Decorate and "2D view" as
+     *   icons too (`panelHudTools`), which the dock then leaves out
+     *   (`View3dHudPanelService`); a refused Decorate is described by
+     *   its reason, the sr-only line beside it. Editing on touch, the turns
+     *   behind their fold toggle; a desktop, the full strip.
+     *
      * - The yard editor over the camp (doc 77 §2.2): a stage the player steers,
      *   so it takes focus, and its two-tone ring is ngx-ui's (libGameStage, on
      *   this exact-size frame).
@@ -272,9 +293,12 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
     template: `
         <div class="stage-corner" [class.touch]="touchDevice()">
             <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
-                [tools]="cameraButtons()" (pressed)="pressTool($event)"
-                [collapsible]="touchDevice()" [toggleLabel]="t('story.home.view3d.camera.toggle')"
+                [tools]="cameraButtons()" (pressed)="pressTool($event)" [panel]="touchPanel()"
+                [collapsible]="touchDevice() && !touchPanel()" [toggleLabel]="t('story.home.view3d.camera.toggle')"
                 [collapsed]="touchPrefs.toolsCollapsed()" (collapsedChange)="touchPrefs.setToolsCollapsed($event)" />
+            @if (touchPanel() && decorateReason(); as reason) {
+                <span class="sr-only" [id]="decorateReasonId">{{ reason }}</span>
+            }
             @if (touchDevice()) {
                 <app-view-3d-pinch-hint />
             }
@@ -337,8 +361,10 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      * - Top left: the HUD dock holds the bottom right, the hub clock the top
      *   right.
      *
-     * - Touch: a compact strip, a smaller tap floor (still over 2.5.8's 24px),
-     *   no width cap to wrap it.
+     * - Touch: walking, the compact panel, which sizes itself
+     *   (VIEW_3D_TOUCH_PANEL, 28px boxes); editing, the folding strip with a
+     *   smaller tap floor (still over 2.5.8's 24px). No width cap to wrap
+     *   either, and the pinch hint beside the panel's top.
      *
      * - The prompt and the slot signs are app-view-3d-label, which sizes and
      *   draws itself.
@@ -373,7 +399,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         :host { position: relative; display: block; min-width: 0; min-height: 0; overflow: hidden; background: #0a0c14; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif); }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
         .stage-corner { position: absolute; top: 0.65em; left: 0.65em; z-index: 3; max-width: 45%; display: flex; align-items: center; gap: 0.4em; }
-        .stage-corner.touch { top: 0.4em; left: 0.4em; max-width: none; --view3d-tool-min: 32px; }
+        .stage-corner.touch { top: 0.4em; left: 0.4em; max-width: none; align-items: flex-start; --view3d-tool-min: 32px; }
         .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 0.3em 0.65em; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 0.5em; overflow-wrap: anywhere; text-align: center; }
         .chat-chip .ink-shift { position: relative; }
         .emote-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: 1.6em; line-height: 1; text-shadow: 0.08em 0 #20242c, -0.08em 0 #20242c, 0 0.08em #20242c, 0 -0.08em #20242c; }
@@ -440,6 +466,8 @@ export class Camp3dViewComponent implements OnInit {
     /** A phone or tablet: the compact strip, pinch to zoom. */
     protected readonly touchDevice = inject(TouchDeviceService).isTouchDevice;
     protected readonly touchPrefs = inject(View3dTouchService);
+    private readonly injector = inject(Injector);
+    private readonly hudPanel = inject(View3dHudPanelService);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     /** The plot camera's fade over the camp (`PlotFrame.shade`), written straight to its style each frame. */
     private readonly shade = viewChild.required<ElementRef<HTMLElement>>('shade');
@@ -523,11 +551,63 @@ export class Camp3dViewComponent implements OnInit {
         return preset ? this.t('story.settings.video.stepDown.line', { preset: this.t(`story.settings.video.preset.${preset}.name`) }) : '';
     });
 
-    /** The camera buttons, named, with the key each stands for (the lake's strip is the same table). */
-    protected readonly cameraButtons = computed(() => {
+    /**
+     * The compact touch panel (owner 2026-11-23): walking on a touch device,
+     * every camera button and Decorate and "2D view" are icons in one small
+     * panel (`View3dCameraToolsComponent.panel`).
+     */
+    protected readonly touchPanel = computed(() => this.touchDevice() && !this.editing());
+
+    /**
+     * The camera buttons, named, with the key each stands for (the lake's
+     * strip is the same table): all five on a desktop, Recenter with its
+     * words; all five as icons, then the panel's own two, on the touch
+     * panel; the turns alone editing on touch.
+     */
+    protected readonly cameraButtons = computed((): readonly View3dCameraTool[] => {
         this.bindings.bindings();
-        return camp3dCameraTools({ touch: this.touchDevice(), name: key => this.t(key), keysFor: action => this.bindings.keysFor(action) });
+        const panel = this.touchPanel();
+        const camera = camp3dCameraTools({
+            turnsOnly: this.touchDevice() && !panel,
+            iconOnly: panel,
+            name: key => this.t(key),
+            keysFor: action => this.bindings.keysFor(action),
+        });
+        return panel ? [...camera, ...this.panelHudTools()] : camera;
     });
+
+    /** Why Decorate does not open here, for the refused icon's description; empty where it opens. */
+    protected readonly decorateReason = computed(() => {
+        const entry = this.editor.entry();
+        return entry.kind === 'blocked' ? this.t(DECORATE_BLOCK_KEYS[entry.block], { team: this.editor.plotTarget()?.hostName ?? '' }) : '';
+    });
+    protected readonly decorateReasonId = `camp3d-decorate-reason-${++decorateReasonIds}`;
+
+    /**
+     * Decorate (where the house editor's entry shows it at all: refused,
+     * described by its reason, where it cannot open) and "2D view", as the
+     * touch panel's icons, each with its key for `aria-keyshortcuts`.
+     */
+    private panelHudTools(): View3dCameraTool[] {
+        const shortcut = (action: InputAction) => {
+            const key = this.bindings.keysFor(action)[0];
+            return key ? ariaKeyShortcut(key) : null;
+        };
+        const tools: View3dCameraTool[] = [];
+        const entry = this.editor.entry();
+        if (entry.kind !== 'hidden') {
+            tools.push({
+                command: PANEL_DECORATE,
+                icon: 'edit',
+                name: this.t('story.home.editor.action.decorate'),
+                shortcut: shortcut(INPUT_ACTIONS.HOME_EDITOR),
+                refused: entry.kind === 'blocked',
+                describedBy: this.decorateReasonId,
+            });
+        }
+        tools.push({ command: PANEL_TO_2D, icon: '2d', name: this.t('story.home.view3d.to-2d'), shortcut: shortcut(INPUT_ACTIONS.HOME_VIEW_3D) });
+        return tools;
+    }
 
     /**
      * What the canvas answers to, for `aria-keyshortcuts`: the directions
@@ -685,8 +765,10 @@ export class Camp3dViewComponent implements OnInit {
             uninstallProbe();
             this.scene?.dispose();
             this.scene = null;
-            if (!this.editing()) this.walk.reportCamera(null);
-            else this.toolbar.setAnchor(null);
+            if (!this.editing()) {
+                this.walk.reportCamera(null);
+                this.hudPanel.hold(false);
+            } else this.toolbar.setAnchor(null);
             this.releasePhaser();
             this.unpage();
             this.detach();
@@ -711,6 +793,12 @@ export class Camp3dViewComponent implements OnInit {
         }
         this.facts = this.walk.plotFacts();
         this.detach = this.walk.attach();
+        // The touch panel carries Decorate and "2D view" while it stands, so
+        // the dock leaves its own out; walking only, given back on the way out.
+        effect(() => {
+            const held = this.touchPanel();
+            untracked(() => this.hudPanel.hold(held));
+        }, { injector: this.injector });
     }
 
     /** The step-down notice's button: it has been read, and it goes. */
@@ -723,8 +811,16 @@ export class Camp3dViewComponent implements OnInit {
         if (step.tell) this.stepDownNotice.set(step.preset);
     }
 
-    /** A camera button: one step of the gesture it stands for. */
+    /** A camera button: one step of the gesture it stands for; the touch panel's Decorate and "2D view" their own. */
     protected pressTool(command: string): void {
+        if (command === PANEL_DECORATE) {
+            this.editor.pressDecorate();
+            return;
+        }
+        if (command === PANEL_TO_2D) {
+            this.walk.to2d();
+            return;
+        }
         const known = camp3dCameraCommand(command);
         if (known) this.controls?.press(known);
     }

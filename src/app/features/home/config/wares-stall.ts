@@ -110,6 +110,35 @@ export const WARES_KEEPER = { species: 'Sudowoodo', id: 'wares-keeper' } as cons
  */
 export const WARES_STALL_MODEL_DY = 11;
 
+/**
+ * Half the stand model's depth, front to back, in map px at its row's size:
+ * the file's counter runs the whole depth (z ±0.1257 of a 1.0-wide file,
+ * measured off the CDN's desktop tier on 2026-11-23), times the row's 1.6,
+ * is ±0.201 world units, ±6.4 px (`CAMP_3D.worldPerPx`), rounded up. So the
+ * counter's back edge is `WARES_STALL_MODEL_DY - WARES_STALL_MODEL_HALF_DEPTH`
+ * (4.5) px below the keeper's 2D point, and its front 17.5 px below.
+ */
+export const WARES_STALL_MODEL_HALF_DEPTH = 6.5;
+
+/**
+ * Where Sudowoodo stands in the 3D camp, this many px off his 2D point
+ * (owner 2026-11-23: "sudowodoo needs to be further back, he is clipping
+ * into his stall"): 12 px back (north, away from the camera).
+ *
+ * A billboard sorts as one upright plane through its feet nudged
+ * `PMD_BILLBOARD_DEPTH_NUDGE` (0.35 world units, 11.2 px) towards the
+ * camera. At his 2D point that plane stood 6.7 px INSIDE the counter, so
+ * the counter's back half drew behind him and its front half over him: the
+ * counter top cut through his body. Here his feet are 16.5 px behind the
+ * counter's back edge, so the plane stands 5.3 px behind it at the most it
+ * can reach, at every camera turn, and the whole counter draws over him.
+ * Still inside the stall's solid box (its top is 14 px back), so no walker
+ * stands there. `wares-stall-3d.spec.ts` holds it.
+ *
+ * The 2D keeper keeps his point: the square's sheets were drawn around it.
+ */
+export const WARES_KEEPER_3D_OFFSET = { dx: 0, dy: -12 } as const;
+
 /** Where a terrain's stall stands, or null: only a camp a base stands on carries one. */
 export function waresStallFor(terrain: TerrainId): MapPoint | null {
     // By the table itself, not the terrain registry: this module stays
@@ -131,6 +160,11 @@ export function waresStallCollider(at: MapPoint): ColliderSpec & { kind: 'rect' 
 /** Where the stand's model stands for a keeper at `at` (`PlotFacts.wares`), in map px. */
 export function waresStandPoint(at: MapPoint): MapPoint {
     return { x: at.x, y: at.y + WARES_STALL_MODEL_DY };
+}
+
+/** Where Sudowoodo stands in the 3D camp for a keeper whose 2D point is `at`, in map px (`WARES_KEEPER_3D_OFFSET`). */
+export function waresKeeper3dPoint(at: MapPoint): MapPoint {
+    return { x: at.x + WARES_KEEPER_3D_OFFSET.dx, y: at.y + WARES_KEEPER_3D_OFFSET.dy };
 }
 
 /** The walk-up spot in front of the counter at `at`, in map px. */
