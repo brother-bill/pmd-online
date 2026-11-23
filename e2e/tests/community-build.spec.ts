@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, communityContext, staysLocal, LOCAL_ASSET_PATH } from '../helpers/community-build';
+import { describeAssetFailures } from '../helpers/node-asset-fetch';
 import { waitForFloor } from '../helpers/boot';
 import { takeTurn } from '../helpers/dungeon-turn';
 import { advanceReadyLine } from '../helpers/tutorial-story';
@@ -29,8 +30,11 @@ import { advanceReadyLine } from '../helpers/tutorial-story';
  * are `quiz`, `story-act1` and `tutorial-rescue`'s; this asserts only that
  * the build gets through them on its own.
  *
- * What the page loaded from `/assets-local` is the suite's asset mirror,
- * fetched by THIS process when its disk has no copy, never by the page.
+ * What the page loaded from `/assets-local` is the suite's asset mirror
+ * (or the live CDN under `PMD_E2E_ASSETS=live`), fetched by THIS process
+ * with Node's own `fetch` (`helpers/node-asset-fetch.ts`), never by the page
+ * or through its context. A file that fetch could not get fails the test by
+ * name.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -137,9 +141,19 @@ test('the community build plays a new game to the first floor with no request le
         );
         await expect(settings.locator('app-minecraft-link-row')).toHaveCount(0);
         await page.keyboard.press('Escape');
+    } catch (error) {
+        // A step that failed because the test process could not fetch the
+        // assets it serves says so, by file, rather than as the timeout or
+        // missing element it caused.
+        if (outbound.assetFailures.length > 0) throw new Error(describeAssetFailures(outbound.assetFailures), { cause: error });
+        throw error;
     } finally {
-        await context.close();
+        // Already closed when the test ran out of time: that is not the failure.
+        await context.close().catch(() => undefined);
     }
+
+    // Every asset the page asked for was fetched for it.
+    expect(outbound.assetFailures, describeAssetFailures(outbound.assetFailures)).toEqual([]);
 
     // Nothing tried to leave: no request, no WebSocket, not even a refused one.
     expect(outbound.attempts, 'requests that tried to leave the machine').toEqual([]);

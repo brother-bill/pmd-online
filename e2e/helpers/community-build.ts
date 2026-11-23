@@ -6,6 +6,8 @@ import type { Browser, BrowserContext, Route } from '@playwright/test';
 import { test as base } from '@playwright/test';
 import { CDN_ORIGIN, processAssetMirror } from './asset-mirror-core';
 import type { MirrorRoute } from './asset-mirror-core';
+import { fetchInNode, fulfillFromNode } from './node-asset-fetch';
+import type { AssetFetchFailure } from './node-asset-fetch';
 
 /**
  * The community build (`environment.community.ts`) as `community-build.spec.ts`
@@ -28,9 +30,14 @@ import type { MirrorRoute } from './asset-mirror-core';
  * - **The assets.** The build loads them from `/assets-local` on its own
  *   origin. The context answers that path from the suite's asset mirror
  *   (`asset-mirror-core.ts`), as the CDN path of the same name, so the
- *   bytes are the ones every other spec plays with. The mirror's own CDN
- *   fetch runs in this Node process (Playwright's `route.fetch`), never in
- *   the page: from the page's side the files are same-origin.
+ *   bytes are the ones every other spec plays with. Under
+ *   `PMD_E2E_ASSETS=live` it answers from the CDN directly instead. Either
+ *   way the CDN fetch is Node's own `fetch` in this process
+ *   (`node-asset-fetch.ts`), never `route.fetch`: that one goes out through
+ *   the context, whose browser resolves nothing but localhost, and was reset
+ *   on every file (`read ECONNRESET`, PR 1786). From the page's side the
+ *   files are same-origin. A file the test process could not get is written
+ *   to `OutboundLog.assetFailures`, which the spec reports by name.
  * - **The browser.** Its own Chromium, launched with every host name
  *   resolving to nothing but localhost (`--host-resolver-rules`), so a
  *   request that did try to leave could not. The context also records any
@@ -158,22 +165,40 @@ export function cdnUrlFor(localUrl: string): string {
     return `${CDN_ORIGIN}${url.pathname.slice(LOCAL_ASSET_PATH.length)}${url.search}`;
 }
 
-/** The page's route, seen by the mirror as a request for the CDN file of the same path. */
-function asCdnRoute(route: Route): MirrorRoute {
+/**
+ * The page's route, seen by the mirror as a request for the CDN file of the
+ * same path, fetched by Node (`fetchInNode`). The mirror aborts a request
+ * only when the CDN failed and its disk has no copy: that is written to
+ * `failures`, with the CDN's error when there was one.
+ */
+function asCdnRoute(route: Route, failures: AssetFetchFailure[]): MirrorRoute {
     const request = route.request();
     const url = cdnUrlFor(request.url());
+    let lastError = 'the CDN answered nothing the mirror could serve, and its disk has no copy';
     return {
         request: () => ({ url: () => url, method: () => request.method(), headers: () => request.headers() }),
-        fetch: options => route.fetch({ ...options, url }),
+        fetch: options => fetchInNode(url, { method: options.method, headers: options.headers, timeoutMs: options.timeout })
+            .catch((error: unknown) => {
+                lastError = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+                throw error;
+            }),
         fulfill: options => route.fulfill(options),
-        abort: errorCode => route.abort(errorCode),
+        abort: errorCode => {
+            failures.push({ url, error: lastError });
+            return route.abort(errorCode);
+        },
         fallback: () => route.fallback(),
     };
 }
 
-/** Everything the page tried that would have left the machine. */
+/** How long a live (unmirrored) CDN file may take, the mirror's own miss bound. */
+const LIVE_FETCH_TIMEOUT_MS = 30_000;
+
+/** Everything the page tried that would have left the machine, and the assets this process could not get for it. */
 export interface OutboundLog {
     readonly attempts: string[];
+    /** `/assets-local` files the test process failed to fetch (Node-side, from the CDN or the mirror). */
+    readonly assetFailures: AssetFetchFailure[];
 }
 
 /**
@@ -182,7 +207,7 @@ export interface OutboundLog {
  */
 export async function communityContext(browser: Browser): Promise<{ context: BrowserContext; outbound: OutboundLog }> {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const outbound: OutboundLog = { attempts: [] };
+    const outbound: OutboundLog = { attempts: [], assetFailures: [] };
     // Registered first, so it runs last (Playwright tries the newest route
     // first): everything the asset route below does not answer.
     await context.route('**/*', route => {
@@ -197,11 +222,19 @@ export async function communityContext(browser: Browser): Promise<{ context: Bro
     });
     const mirror = processAssetMirror();
     await context.route(`${COMMUNITY_ORIGIN}${LOCAL_ASSET_PATH}/**`, async route => {
-        const cdnRoute = asCdnRoute(route);
-        if (mirror) return mirror.handle(cdnRoute);
-        // PMD_E2E_ASSETS=live: the CDN itself, still fetched from here.
-        const response = await route.fetch({ url: cdnRoute.request().url() });
-        return route.fulfill({ response });
+        const request = route.request();
+        if (mirror) {
+            // Never throws out of the handler: a throw here closes the context under the test.
+            return mirror.handle(asCdnRoute(route, outbound.assetFailures)).catch((error: unknown) => {
+                outbound.assetFailures.push({ url: cdnUrlFor(request.url()), error: String(error) });
+            });
+        }
+        // PMD_E2E_ASSETS=live: the CDN itself, fetched by this process.
+        return fulfillFromNode(route, cdnUrlFor(request.url()), {
+            method: request.method(),
+            headers: request.headers(),
+            timeoutMs: LIVE_FETCH_TIMEOUT_MS,
+        }, outbound.assetFailures);
     });
     // A request the routes never saw (a service worker's, say) still counts.
     context.on('request', request => {
