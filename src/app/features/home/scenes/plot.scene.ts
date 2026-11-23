@@ -263,7 +263,7 @@ import {
     showHouseFor,
 } from '../config/friend-plots';
 import type { FriendPlotKey } from '../config/friend-plots';
-import { WARES_KEEPER, WARES_STALL_ART, waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
+import { WARES_KEEPER, WARES_STALL_ART, waresKeeper3dPoint, waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
 import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
 
 /** How a dialog opens over the plot: the yard stays visible behind it. */
@@ -6994,16 +6994,21 @@ export class PlotScene extends DistrictScene {
         });
     }
 
-    /** Sudowoodo behind his stall while his 2D sprite stands, for the camp's frame: idle, facing the road. */
+    /**
+     * Sudowoodo behind his stall while his 2D sprite stands, for the camp's
+     * frame: idle, facing the road, and stood back from his 2D point so the
+     * 3D stand's whole counter is in front of him (`waresKeeper3dPoint`).
+     */
     private waresKeeperFrames(): (WorldActor & { id: string })[] {
         const keeper = this.waresStall?.keeper;
         if (!keeper?.sprite.scene) return [];
+        const at = waresKeeper3dPoint({ x: keeper.sprite.x, y: keeper.sprite.y });
         return [{
             id: WARES_KEEPER.id,
             species: WARES_KEEPER.species,
             variant: spriteVariantFor({ species: WARES_KEEPER.species }),
-            x: keeper.sprite.x,
-            y: keeper.sprite.y,
+            x: at.x,
+            y: at.y,
             dir: 'down',
             moving: false,
         }];

@@ -13,6 +13,8 @@ import { View3dTouchService } from '../../../../core/services/touch-device/view-
 import { CAMP_3D_LOT_SIGN_CHIP_LIFT } from './camp-3d-lot-signs';
 import { signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
 import { campTimeAtMinute, type CampTimeBlend } from './camp-time-of-day';
+import { PANEL_DECORATE, PANEL_TO_2D } from './camp-3d-view.component';
+import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 
 /**
  * The camp's 3D view (ticket #3303, B3D-10): its mount in place over a
@@ -376,11 +378,14 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig = undefined;
         });
 
-        it('a desktop keeps the whole strip: no fold toggle, no pinch hint', async () => {
+        it('a desktop keeps the whole strip, Recenter with its words: no fold toggle, no pinch hint, and Decorate and "2D view" stay the dock\'s', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
             const commands = [...rig.el.querySelectorAll('.stage-tools button')].map(button => button.getAttribute('data-command'));
             expect(commands).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre']);
+            expect(rig.el.querySelector('.stage-tools button[data-command="recentre"] .label')?.textContent).toBe('story.home.view3d.recentre');
+            expect(rig.el.querySelector('app-view-3d-camera-tools')!.classList).not.toContain('touch-panel');
+            expect(TestBed.inject(View3dHudPanelService).holdsHud()).toBe(false);
             expect(rig.el.querySelector('.stage-tools button.toggle')).toBeNull();
             expect(rig.el.querySelector('app-view-3d-pinch-hint')).toBeNull();
         });
@@ -421,16 +426,29 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             return event;
         };
 
-        it('draws only the turns, behind a fold toggle, and the pinch hint; keys still zoom and recentre', async () => {
+        it('walking, draws one compact panel of icons: the camera\'s five, Decorate and "2D view", no fold toggle, and the pinch hint (owner 2026-11-23)', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
             await rig.settle();
-            const toggle = rig.el.querySelector<HTMLButtonElement>('.stage-tools button.toggle')!;
-            expect(toggle.getAttribute('aria-label')).toBe('story.home.view3d.camera.toggle');
-            expect(toggle.getAttribute('aria-expanded')).toBe('true');
-            const commands = [...rig.el.querySelectorAll('.stage-tools button[data-command]')].map(button => button.getAttribute('data-command'));
-            expect(commands).toEqual(['turnLeft', 'turnRight']);
+            const panel = rig.el.querySelector<HTMLElement>('app-view-3d-camera-tools')!;
+            expect(panel.classList).toContain('touch-panel');
+            expect(rig.el.querySelector('.stage-tools button.toggle')).toBeNull();
+            const buttons = [...rig.el.querySelectorAll<HTMLButtonElement>('.stage-tools button[data-command]')];
+            expect(buttons.map(button => button.dataset['command'])).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre', PANEL_DECORATE, PANEL_TO_2D]);
+            // Every one an icon alone, named; no words and no "[F]" or "[J]" drawn.
+            for (const button of buttons) {
+                expect(button.getAttribute('aria-label')).toBeTruthy();
+                expect(button.textContent?.trim()).toBe('');
+            }
+            expect(buttons.map(button => button.getAttribute('aria-label')).slice(4)).toEqual([
+                'story.home.view3d.recentre', 'story.home.editor.action.decorate', 'story.home.view3d.to-2d',
+            ]);
+            // The keys are still the buttons' own, for a keyboard on a tablet.
+            expect(buttons[5].getAttribute('aria-keyshortcuts')).toBe('F');
+            expect(buttons[6].getAttribute('aria-keyshortcuts')).toBe('J');
             expect(rig.el.querySelector('app-view-3d-pinch-hint .hint')).not.toBeNull();
             expect(rig.el.querySelector('.stage-corner')?.classList.contains('touch')).toBe(true);
+            // The dock leaves its own two out while the panel holds them.
+            expect(TestBed.inject(View3dHudPanelService).holdsHud()).toBe(true);
             // A keyboard on a tablet keeps every camera key.
             const camera = rig.scene().stageCamera;
             document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '.', code: 'Period', bubbles: true, cancelable: true }));
@@ -439,19 +457,48 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(camera.stop).toBe(start);
         });
 
-        it('the fold is remembered on the device for the next camp', async () => {
+        it('the panel\'s buttons do what they say: zoom, recenter, Decorate and "2D view"', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
             await rig.settle();
-            rig.el.querySelector<HTMLButtonElement>('.stage-tools button.toggle')!.click();
+            const press = (command: string) => rig!.el.querySelector<HTMLButtonElement>(`.stage-tools button[data-command="${command}"]`)!.click();
+            const camera = rig.scene().stageCamera;
+            const before = camera.goal.dist;
+            press('zoomIn');
+            expect(camera.goal.dist).toBeLessThan(before);
+            press(PANEL_DECORATE);
+            expect(rig.editor.pressDecorate).toHaveBeenCalledOnce();
+            press(PANEL_TO_2D);
+            expect(rig.to2d).toHaveBeenCalledOnce();
+        });
+
+        it('a Decorate that cannot open stays in the panel, refused and described by why; none at all where there is no entry', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
+            await rig.settle();
+            rig.editor.entry.set({ kind: 'blocked', block: 'tent' });
             rig.fixture.detectChanges();
-            expect([...rig.el.querySelectorAll('.stage-tools button')].filter(button => !button.closest('[hidden]'))).toHaveLength(1);
-            destroyCamp3dView(rig);
-            TestBed.resetTestingModule();
+            const decorate = rig.el.querySelector<HTMLButtonElement>(`.stage-tools button[data-command="${PANEL_DECORATE}"]`)!;
+            expect(decorate.getAttribute('aria-disabled')).toBe('true');
+            const reason = document.getElementById(decorate.getAttribute('aria-describedby')!)!;
+            expect(reason.textContent).toContain('story.home.editor.no-room');
+            expect(reason.classList).toContain('sr-only');
+            // Its press still says why (the store's door notice, docked).
+            decorate.click();
+            expect(rig.editor.pressDecorate).toHaveBeenCalledOnce();
+            rig.editor.entry.set({ kind: 'hidden' });
+            rig.fixture.detectChanges();
+            const commands = [...rig.el.querySelectorAll<HTMLButtonElement>('.stage-tools button[data-command]')].map(button => button.dataset['command']);
+            expect(commands).not.toContain(PANEL_DECORATE);
+            expect(commands.at(-1)).toBe(PANEL_TO_2D);
+        });
+
+        it('gives Decorate and "2D view" back to the dock on its way out', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
             await rig.settle();
-            const toggle = rig.el.querySelector<HTMLButtonElement>('.stage-tools button.toggle')!;
-            expect(toggle.getAttribute('aria-expanded')).toBe('false');
-            expect(rig.el.querySelector<HTMLElement>('.stage-tools .tools')!.hidden).toBe(true);
+            const panel = TestBed.inject(View3dHudPanelService);
+            expect(panel.holdsHud()).toBe(true);
+            destroyCamp3dView(rig);
+            rig = undefined;
+            expect(panel.holdsHud()).toBe(false);
         });
 
         it('a pinch on the canvas zooms and the hint goes', async () => {

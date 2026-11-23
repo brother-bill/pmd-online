@@ -45,12 +45,14 @@ export interface Camp3dCameraButton {
 
 /**
  * Every camera gesture's button twin (WCAG 2.5.7), in reading order; Recenter
- * last, with its words. On a touch device only the turns are drawn
- * (`CAMP_3D_TOUCH_COMMANDS`): zoom is a pinch, or the touch deck's L and R
- * (the pad's LT and RT, a single-pointer way in, 2.5.1), and the recentre
- * is dropped (owner 2026-11-06). Keys and the pad keep every command
- * everywhere. The camp's strip and the lake's (Whiscash Pond) are this one
- * list, so the two cannot drift.
+ * last, with its words on a wide screen. The lake on a touch device draws
+ * only the turns (`CAMP_3D_TOUCH_COMMANDS`): zoom is a pinch, or the touch
+ * deck's L and R (the pad's LT and RT, a single-pointer way in, 2.5.1), and
+ * the recentre is dropped (owner 2026-11-06). The camp's touch panel draws
+ * all five again, as icons (owner 2026-11-23: rotate, zoom and recenter in
+ * one compact panel with Decorate and the 2D switch). Keys and the pad keep
+ * every command everywhere. The camp's strip and the lake's (Whiscash
+ * Pond) are this one list, so the two cannot drift.
  */
 export const CAMP_3D_CAMERA_BUTTONS: readonly Camp3dCameraButton[] = [
     { command: 'turnLeft', icon: 'rotate_left', key: 'story.home.view3d.camp.turn-left' },
@@ -60,7 +62,7 @@ export const CAMP_3D_CAMERA_BUTTONS: readonly Camp3dCameraButton[] = [
     { command: 'recentre', icon: 'recenter', key: 'story.home.view3d.recentre' },
 ];
 
-/** The camera buttons a touch device draws. */
+/** The camera buttons the lake draws on a touch device (`turnsOnly`). */
 export const CAMP_3D_TOUCH_COMMANDS: ReadonlySet<Camp3dCameraCommand> = new Set(['turnLeft', 'turnRight']);
 
 /** A binding token as `aria-keyshortcuts` spells it: `'shift+p'` → `Shift+P`, `'arrowup'` → `ArrowUp`. */
@@ -78,22 +80,24 @@ export function ariaKeyShortcut(token: string): string {
 
 /**
  * The camera strip's buttons (`View3dCameraToolsComponent`), named, each
- * with the first key bound to it: the five on a desktop, Recenter labelled,
- * or the turns alone on a touch device.
+ * with the first key bound to it: the five, Recenter labelled, or the five
+ * as icons alone (`iconOnly`, the camp's touch panel), or the turns alone
+ * (`turnsOnly`, the lake on a touch device).
  */
 export function camp3dCameraTools(options: {
-    readonly touch: boolean;
+    readonly turnsOnly?: boolean;
+    readonly iconOnly?: boolean;
     readonly name: (key: string) => string;
     readonly keysFor: (action: InputAction) => readonly string[];
 }): View3dCameraTool[] {
-    return CAMP_3D_CAMERA_BUTTONS.filter(button => !options.touch || CAMP_3D_TOUCH_COMMANDS.has(button.command)).map(button => {
+    return CAMP_3D_CAMERA_BUTTONS.filter(button => !options.turnsOnly || CAMP_3D_TOUCH_COMMANDS.has(button.command)).map(button => {
         const key = options.keysFor(CAMP_3D_CAMERA_COMMANDS[button.command])[0];
         return {
             command: button.command,
             icon: button.icon,
             name: options.name(button.key),
             shortcut: key ? ariaKeyShortcut(key) : null,
-            labelled: button.command === 'recentre',
+            labelled: button.command === 'recentre' && !options.iconOnly,
         };
     });
 }

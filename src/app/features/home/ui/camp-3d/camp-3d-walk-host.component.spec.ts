@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
 import { Camp3dWalkService, type PlotFacts } from '../../services/camp-3d-walk.service';
+import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -54,7 +55,7 @@ async function render() {
     fixture.detectChanges();
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
-    return { fixture, open, offered, interrupted, binding, boundPrompt, walk, el, prefetch };
+    return { fixture, open, offered, interrupted, binding, boundPrompt, walk, el, prefetch, hudPanel: TestBed.inject(View3dHudPanelService) };
 }
 
 /** A camp with a house and a bench in its yard: the two slots worth fetching ahead. */
@@ -137,6 +138,31 @@ describe('Camp3dWalkHostComponent (ticket #3303, B3D-10)', () => {
         button.click();
         expect(walk.to2d).toHaveBeenCalledOnce();
         expect(walk.to3d).not.toHaveBeenCalled();
+    });
+
+    it('drops "2D view" from the dock while the view\'s compact touch panel holds it (owner 2026-11-23), and puts it back after', async () => {
+        const { fixture, hudPanel } = await render();
+        const dock = renderDock();
+        expect(dock.buttons()).toHaveLength(1);
+        hudPanel.hold(true);
+        fixture.detectChanges();
+        dock.fixture.detectChanges();
+        expect(dock.buttons()).toHaveLength(0);
+        hudPanel.hold(false);
+        fixture.detectChanges();
+        dock.fixture.detectChanges();
+        expect(dock.buttons().map(button => button.getAttribute('aria-label'))).toEqual(['story.home.view3d.to-2d']);
+    });
+
+    it('shows no "Press J … to return to 2D" hint once the view has mounted, at any size (owner 2026-11-23)', async () => {
+        const { fixture, el, walk } = await render();
+        const before = localStorage.length;
+        fixture.componentInstance['mounted']();
+        fixture.detectChanges();
+        expect(walk.viewReady).toHaveBeenCalledOnce();
+        expect(el.querySelector('.walk-hint, app-view-3d-hint')).toBeNull();
+        expect(el.querySelector('[role="status"]')).toBeNull();
+        expect(localStorage.length).toBe(before);
     });
 
     it('in 2D on a pilot camp, puts "3D view (preview)" in the dock instead: the touch way in', async () => {

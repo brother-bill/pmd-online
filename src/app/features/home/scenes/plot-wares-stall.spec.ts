@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { PlotScene } from './plot.scene';
 import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
-import { WARES_KEEPER, WARES_STALLS, WARES_STALL_ART, waresStallBox } from '../config/wares-stall';
+import { WARES_KEEPER, WARES_KEEPER_3D_OFFSET, WARES_STALLS, WARES_STALL_ART, waresStallBox } from '../config/wares-stall';
 
 /**
  * The plot scene's half of Sudowoodo's stall (owner playtest 2026-11-21):
@@ -92,12 +92,14 @@ describe("Sudowoodo's stall on the plot scene", () => {
         expect(call(bare, 'campColliders')).toBe(bare.map.colliders);
     });
 
-    it('hands the 3D view Sudowoodo as a body behind his counter once his sprite stands, idle and facing the road', () => {
+    it('hands the 3D view Sudowoodo as a body behind his counter once his sprite stands, idle and facing the road, stood back from his 2D point (owner 2026-11-23)', () => {
         const { scene } = subject({
             waresStall: { keeper: { sprite: { x: AT.x, y: AT.y, scene: {} }, shadow: {} } },
         });
+        const back = { x: AT.x + WARES_KEEPER_3D_OFFSET.dx, y: AT.y + WARES_KEEPER_3D_OFFSET.dy };
+        expect(WARES_KEEPER_3D_OFFSET.dy).toBeLessThan(0);
         expect(call(scene, 'waresKeeperFrames')).toEqual([
-            expect.objectContaining({ id: WARES_KEEPER.id, species: 'Sudowoodo', x: AT.x, y: AT.y, dir: 'down', moving: false }),
+            expect.objectContaining({ id: WARES_KEEPER.id, species: 'Sudowoodo', x: back.x, y: back.y, dir: 'down', moving: false }),
         ]);
         expect(call(subject().scene, 'waresKeeperFrames')).toEqual([]);
     });
