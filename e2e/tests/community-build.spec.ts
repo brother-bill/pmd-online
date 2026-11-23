@@ -145,7 +145,10 @@ test('the community build plays a new game to the first floor with no request le
         // A step that failed because the test process could not fetch the
         // assets it serves says so, by file, rather than as the timeout or
         // missing element it caused.
-        if (outbound.assetFailures.length > 0) throw new Error(describeAssetFailures(outbound.assetFailures), { cause: error });
+        if (outbound.assetFailures.length > 0) {
+            const step = error instanceof Error ? error.message.split('\n')[0] : String(error);
+            throw new Error(`${describeAssetFailures(outbound.assetFailures)}\nThe step that failed with it: ${step}`);
+        }
         throw error;
     } finally {
         // Already closed when the test ran out of time: that is not the failure.
