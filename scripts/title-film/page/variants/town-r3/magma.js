@@ -20,6 +20,29 @@ import { W, H } from '../../kit.js';
 const K = 4;
 const T = 24;
 const TS = 'MagmaCavern2';
+
+/**
+ * What makes the chamber Magma Cavern. `look` on makeMagma overrides any of
+ * it, so the same chamber, camera and animated dungeon tiles serve another
+ * boss room (town-v8's Stormy Sea for Kyogre: the dungeon's own water).
+ * Colours are 'r,g,b' strings.
+ */
+const MAGMA_LOOK = {
+    id: 'magma-cavern',
+    tileset: TS,
+    boss: 'Groudon',
+    bossAnim: 'Charge',
+    shade: [[40, 22, 34], [70, 36, 40]],
+    pool: ['255,214,170', '255,170,110', '255,150,90'],
+    glow: ['255,150,60', '255,90,30'],
+    rim: ['255,170,80', '255,90,30'],
+    walkers: 'brightness(0.9) sepia(0.25) saturate(1.2) drop-shadow(0 -3px 6px rgba(255,140,60,0.6))',
+    ember: [255, 150, 80, 90],
+    wash: '#FFB868',
+    /** Opens out of black (the song's silence). False: it dissolves in over the shot before it (`fadeIn`). */
+    fromBlack: true,
+    fadeIn: 0,
+};
 const COLS = 20;
 const ROWS = 13;
 
@@ -63,21 +86,24 @@ function chamber() {
 
 const SECTION = ['wall', 'floor', 'secondary'];
 
-export function makeMagma({ at, roar, out, end }) {
+export function makeMagma({ at, roar, out, end, look = {} }) {
+    const LK = { ...MAGMA_LOOK, ...look };
     return (M) => {
         let S;
         return {
-            id: 'magma-cavern',
+            id: LK.id,
+            pre: LK.fadeIn,
+            fadeIn: LK.fadeIn,
             at,
             dur: end - at,
             // the insert dissolves into the town once the heat wash peaks
             fadeOut: end - out - 0.3,
-            preload: ['Groudon', 'Chikorita', 'Totodile'].flatMap(n => Object.values(M.sprites[n]?.anims ?? {}).map(a => a.url)),
+            preload: [LK.boss, 'Chikorita', 'Totodile'].flatMap(n => Object.values(M.sprites[n]?.anims ?? {}).map(a => a.url)),
             async build(root) {
                 S = {};
                 root.style.background = '#06040C';
-                const atlasUrl = `/cache/cdn/tilesets/${TS}/dungeon-atlas.png`;
-                const [atlas, json] = await Promise.all([image(atlasUrl), fetch(`/cache/cdn/tilesets/${TS}/dungeon-atlas.json`).then(r => r.json())]);
+                const atlasUrl = `/cache/cdn/tilesets/${LK.tileset}/dungeon-atlas.png`;
+                const [atlas, json] = await Promise.all([image(atlasUrl), fetch(`/cache/cdn/tilesets/${LK.tileset}/dungeon-atlas.json`).then(r => r.json())]);
                 const frames = json.frames;
                 const rect = name => {
                     const f = frames[name]?.frame;
@@ -150,7 +176,7 @@ export function makeMagma({ at, roar, out, end }) {
 
                 // sprites
                 S.sprites = el('div', 'layer', root);
-                S.groudon = new Sprite(S.sprites, M.sprites.Groudon, { scale: K, crisp: K });
+                S.groudon = new Sprite(S.sprites, M.sprites[LK.boss], { scale: K, crisp: K });
                 S.chiko = new Sprite(S.sprites, M.sprites.Chikorita, { scale: K, crisp: K });
                 S.toto = new Sprite(S.sprites, M.sprites.Totodile, { scale: K, crisp: K });
                 await Promise.all([S.groudon.ready(), S.chiko.ready(), S.toto.ready()]);
@@ -162,7 +188,7 @@ export function makeMagma({ at, roar, out, end }) {
                 S.caption = el('div', 'display abs', root, { left: '0', top: '992px', width: `${W}px`, textAlign: 'center', fontSize: '40px', fontWeight: '600', letterSpacing: '0.42em', color: '#FFE6C2', textShadow: '0 2px 12px rgba(20,8,4,0.9)', opacity: '0' });
                 // no caption: the owner cut "MAGMA CAVERN" (2026-10-03)
                 S.caption.style.display = 'none';
-                S.wash = el('div', 'layer', root, { background: '#FFB868', opacity: '0' });
+                S.wash = el('div', 'layer', root, { background: LK.wash, opacity: '0' });
                 S.black = el('div', 'layer', root, { background: '#06040C', opacity: '1' });
             },
             update(lt) {
@@ -196,14 +222,14 @@ export function makeMagma({ at, roar, out, end }) {
                 const sg = S.sctx;
                 sg.setTransform(1, 0, 0, 1, 0, 0);
                 sg.globalCompositeOperation = 'source-over';
-                sg.fillStyle = `rgb(${Math.round(lerp(40, 70, surge))},${Math.round(lerp(22, 36, surge))},${Math.round(lerp(34, 40, surge))})`;
+                sg.fillStyle = `rgb(${LK.shade[0].map((v, i) => Math.round(lerp(v, LK.shade[1][i], surge))).join(',')})`;
                 sg.fillRect(0, 0, W, H);
                 sg.globalCompositeOperation = 'lighter';
                 const pool = (x, y, rx, ry, a) => {
                     const gr = sg.createRadialGradient(x, y, 0, x, y, rx);
-                    gr.addColorStop(0, `rgba(255,214,170,${a})`);
-                    gr.addColorStop(0.5, `rgba(255,170,110,${a * 0.55})`);
-                    gr.addColorStop(1, 'rgba(255,150,90,0)');
+                    gr.addColorStop(0, `rgba(${LK.pool[0]},${a})`);
+                    gr.addColorStop(0.5, `rgba(${LK.pool[1]},${a * 0.55})`);
+                    gr.addColorStop(1, `rgba(${LK.pool[2]},0)`);
                     sg.save();
                     sg.translate(x, y);
                     sg.scale(1, ry / rx);
@@ -225,8 +251,8 @@ export function makeMagma({ at, roar, out, end }) {
                 h.globalCompositeOperation = 'lighter';
                 const glow = (x, y, r, a) => {
                     const gr = h.createRadialGradient(x, y, 0, x, y, r);
-                    gr.addColorStop(0, `rgba(255,150,60,${a})`);
-                    gr.addColorStop(1, 'rgba(255,90,30,0)');
+                    gr.addColorStop(0, `rgba(${LK.glow[0]},${a})`);
+                    gr.addColorStop(1, `rgba(${LK.glow[1]},0)`);
                     h.fillStyle = gr;
                     h.fillRect(x - r, y - r, r * 2, r * 2);
                 };
@@ -238,8 +264,8 @@ export function makeMagma({ at, roar, out, end }) {
                 const gx = W / 2;
                 const gy = 4.6 * T * K + oy;
                 const rim = 0.9 - 0.4 * surge;
-                const filter = `brightness(${(0.62 + 0.38 * surge).toFixed(3)}) drop-shadow(0 -4px 10px rgba(255,170,80,${(0.75 * rim).toFixed(3)})) drop-shadow(0 0 18px rgba(255,90,30,${(0.55 * rim).toFixed(3)}))`;
-                if (u >= 0 && u < 1.9) S.groudon.set('Charge', DIR.S, u / 2.2, gx, gy, { filter, once: true });
+                const filter = `brightness(${(0.62 + 0.38 * surge).toFixed(3)}) drop-shadow(0 -4px 10px rgba(${LK.rim[0]},${(0.75 * rim).toFixed(3)})) drop-shadow(0 0 18px rgba(${LK.rim[1]},${(0.55 * rim).toFixed(3)}))`;
+                if (u >= 0 && u < 1.9) S.groudon.set(LK.bossAnim, DIR.S, u / 2.2, gx, gy, { filter, once: true });
                 else S.groudon.set('Idle', DIR.S, u < 0 ? t : u - 1.9, gx, gy, { filter });
 
                 // ---- the two from the town: in from the south, jump back on the roar
@@ -247,7 +273,7 @@ export function makeMagma({ at, roar, out, end }) {
                 const py = lerp(12.6, 9.3, walkIn) * T * K + oy;
                 const startle = u >= 0.05 && u < 0.55;
                 const back = u > 0.05 ? ease.outCubic(clamp((u - 0.05) / 0.4)) * 18 : 0;
-                const warm = 'brightness(0.9) sepia(0.25) saturate(1.2) drop-shadow(0 -3px 6px rgba(255,140,60,0.6))';
+                const warm = LK.walkers;
                 const cf = startle ? 'Hop' : t < at + 0.9 ? 'Walk' : 'Idle';
                 const ct = startle ? u - 0.05 : t;
                 S.chiko.set(cf, DIR.N, ct, gx - 70, py + back, { filter: warm, once: startle });
@@ -261,13 +287,13 @@ export function makeMagma({ at, roar, out, end }) {
                     const yy = ((s.y0 * H - (t - at) * s.v * (1 + 0.8 * surge)) % H + H) % H;
                     const xx = s.x * W + Math.sin(t * 1.4 + s.ph) * 14;
                     const a = 0.5 + 0.5 * Math.sin(t * 5 + s.ph);
-                    e.fillStyle = `rgba(255,${Math.round(150 + 80 * a)},90,${(0.35 + 0.5 * a) * lavaIn})`;
+                    e.fillStyle = `rgba(${LK.ember[0]},${Math.round(LK.ember[1] + LK.ember[2] * a)},${LK.ember[3]},${(0.35 + 0.5 * a) * lavaIn})`;
                     e.fillRect(Math.round(xx / K) * K, Math.round(yy / K) * K, s.s * 2, s.s * 2);
                 }
 
                 // ---- caption, the black it opens out of, the heat wash it leaves in
                 S.caption.style.opacity = String(ease.inOutSine(clamp((t - roar - 0.35) / 0.4)) * (1 - ease.inOutSine(clamp((t - out + 0.5) / 0.4))));
-                S.black.style.opacity = String(1 - ease.outQuart(clamp((t - roar + 0.15) / 0.5)) * 0.9 - 0.1 * clamp((t - at) / 0.1));
+                S.black.style.opacity = String(LK.fromBlack ? 1 - ease.outQuart(clamp((t - roar + 0.15) / 0.5)) * 0.9 - 0.1 * clamp((t - at) / 0.1) : 0);
                 const w = ease.inOutSine(clamp((t - out) / 0.3)) * (1 - ease.inOutSine(clamp((t - out - 0.3) / (end - out - 0.3))));
                 S.wash.style.opacity = String(0.85 * w);
             },
