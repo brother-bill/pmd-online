@@ -6,7 +6,7 @@ import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { isCrispDecal } from '../../../../shared/lib/three/crisp-surface';
-import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
+import { campTestField } from '../../../../../testing/camp-3d-field';
 import type { Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dTextureSource } from '../home/home-3d-room';
 import { campGroundMeshHeight } from './camp-3d-blade-grass';

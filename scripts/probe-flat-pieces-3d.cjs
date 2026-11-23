@@ -46,6 +46,11 @@ const TIMES = ['day', 'golden', 'night'];
 const YARD = [['picnic_blanket', 1, 5, 2, 2], ['fiber_mat', 4, 5, 1, 1]];
 const ROOM = [['rug_round', 3, 4, 2, 2], ['painting_large', 6, 0, 2, 1]];
 
+/** The ratios so far, written after every read: a run cut short keeps what it measured. */
+function save(results) {
+    fs.writeFileSync(path.join(OUT, `${LABEL}-ratios.json`), JSON.stringify({ base: BASE, date: new Date().toISOString(), ...results }, null, 1));
+}
+
 const luminance = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /** Mean luminance of a (2k+1)² window at each client point, over a decoded screenshot. */
@@ -194,6 +199,7 @@ function table(title, rows, refKey) {
             const still = preset === 'high' && time !== 'golden' ? path.join(OUT, `${LABEL}-camp-${time}.png`) : null;
             camp[`${time}/${preset}`] = await read(page, YARD, campClient, still);
             console.log('camp', time, preset, JSON.stringify(camp[`${time}/${preset}`]));
+            save({ camp });
         }
     }
     await page.evaluate(() => window.__pmdTestApi.camp3d.setTimeOfDay(null));
@@ -227,10 +233,11 @@ function table(title, rows, refKey) {
         const still = preset === 'high' ? path.join(OUT, `${LABEL}-room.png`) : null;
         // The painting's "ground" is the wall face round it, read on the floor grid's row 0 (the wall row).
         room[preset] = await read(page, ROOM.slice(0, 1), roomClient, still);
+        save({ camp, room });
         console.log('room', preset, JSON.stringify(room[preset]));
     }
 
-    fs.writeFileSync(path.join(OUT, `${LABEL}-ratios.json`), JSON.stringify({ base: BASE, date: new Date().toISOString(), camp, room }, null, 1));
+    save({ camp, room });
     table('CAMP (time/preset; ref day/high)', camp, 'day/high');
     table('ROOM (preset; ref high)', room, 'high');
     await browser.close();

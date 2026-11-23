@@ -1,4 +1,3 @@
-import { home3dQualityOf as decalQualityOf, home3dSurfaceAnisotropy } from './home-3d-decal';
 import * as THREE from 'three';
 
 import { HOME_3D, type Home3dQuality } from '../../../../shared/config/home-3d.config';
@@ -42,6 +41,7 @@ import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/
 import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
 import type { Home3dArt } from './home-3d-art';
+import { home3dQualityOf as decalQualityOf, home3dSurfaceAnisotropy } from './home-3d-decal';
 import { Home3dCursor, type Home3dCursorState, type Home3dGhostKind, type Home3dGhostModel } from './home-3d-cursor';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
 import { home3dOutlineTarget } from './home-3d-editor-surface';
