@@ -144,10 +144,21 @@ windflower 53, bellflower 47, poppy 37, lotus 9).
 | high | 357 | 44,982 | 97,461 |
 | ultra | 420 | 52,920 | 114,660 |
 
-On Low and the software row the whole change costs no more than before.
-Those rows lose the flower heads (−19,488 and −4,872 triangles, −2 draws
-each) and the bushes and shrubs get a little cheaper. Against that, the
-ferns gain 21,609 and 5,292 triangles, and no draw is added.
+Bushes, shrubs and ferns together, the same plants per preset (probe on the
+real Forest; the counts did not change, only the geometry):
+
+| Preset | Bushes + shrubs before / after | With ferns before / after | Contacts |
+|---|---|---|---|
+| software | 18,638 / 17,448 | 23,174 / 27,276 | 0 |
+| low | 79,716 / 74,640 | 98,238 / 114,771 | 0 |
+| medium | 94,790 / 88,746 | 126,542 / 157,542 | 465 |
+| high | 135,308 / 126,678 | 180,290 / 224,139 | 661 |
+| ultra | 160,312 / 150,096 | 213,232 / 264,756 | 780 |
+
+On Low and the software row the whole job costs less than before. On Low
+the cover gains 16,533 triangles and the flower heads take 19,488 away, a net
+of −2,955 triangles and −2 draws. On the software row the cover gains 4,102
+and the heads take 4,872 away, a net of −770 triangles and −2 draws.
 
 ## Draw budgets (re-recorded, held exactly by `camp-3d-scene.spec.ts`)
 
@@ -254,7 +265,10 @@ ceiling.
   pass.
 - `pnpm run test:dir` over `features/home/view-3d/camp`,
   `shared/lib/three` and `features/fishing`: every spec passes.
-- `pnpm run test` (full suite): see the job's final message.
+- `pnpm run test` (full suite, one worker, memory-limited box): 1,629 files,
+  28,977 tests passed, 17 skipped. Its first run stopped at the build on a
+  type error in the new spec's mocks (`tsc` had run before that spec
+  existed); fixed in `2b71d0eb7`, then the whole suite passed.
 - e2e: not run. No e2e spec was added or changed, and a fleet job may run
   only specs it wrote or touched.
 - `git push`: refused (the container's token is read-only, HTTP 403). The
