@@ -206,14 +206,29 @@ export interface CampBiomeWildFlower {
     readonly weight: number;
 }
 
+/** The scatter's numbers a camp may set for itself (`CAMP_3D.wildFlowers`'s, by name): its colonies' count, sizes and spread. */
+export type CampBiomeWildFlowerScatter = Partial<Pick<Widen<typeof CAMP_3D.wildFlowers>,
+    'colonies' | 'colonyDrifts' | 'colonyRadius' | 'inCamp' | 'meadowFloor' | 'plants' | 'radius' | 'gap' | 'waterDrifts' | 'waterPlants'>>;
+
 /**
- * A camp's wild flowers: the kinds of its meadows, and the kinds that float
- * on its water (the lotus, only there). Three to five kinds a camp, chosen
- * to fit it; a camp with none keeps the procedural heads (`flowerColours`).
+ * A camp's wild flowers: the kinds of its meadows, the kinds that float on
+ * its water (the lotus, only there) and the kinds that stand on the dry
+ * lawn at the water's edge (`shore`, the Spring's lilies). Two to five
+ * kinds a camp, chosen to fit it.
  */
 export interface CampBiomeWildFlowers {
     readonly meadow: readonly CampBiomeWildFlower[];
     readonly water: readonly CampBiomeWildFlower[];
+    /** Kinds grown in `CAMP_3D.wildFlowers.shoreDrifts` drifts on the lawn within `shoreWithin` of the water; absent, none. */
+    readonly shore?: readonly CampBiomeWildFlower[];
+    /**
+     * Painting-px rectangles the meadow's colonies keep to, seeded by area
+     * (the Garden's beds behind its hedges, never its path); absent, the
+     * lawn in and round the camp.
+     */
+    readonly areas?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
+    /** The camp's own scatter numbers over `CAMP_3D.wildFlowers`'s (a tended bed's denser drifts, a dry camp's sparse clumps); absent, those. */
+    readonly scatter?: CampBiomeWildFlowerScatter;
 }
 
 /** One hedge row: a painting-px polyline, a bush every `spacing` world units at `scale`. */
@@ -675,6 +690,13 @@ const SNOW: CampBiome = {
  * on their walls (on every setting: they are the path's walls, doc 67
  * §14.6), the light over the stump, the Forest's warm light.
  */
+/** The Garden's flower beds, painting px: the meadows either side of the path and the lawn round the stump. */
+const GARDEN_BEDS = [
+    { x: 40, y: 208, w: 104, h: 464 },
+    { x: 264, y: 208, w: 104, h: 464 },
+    { x: 56, y: 84, w: 296, h: 92 },
+] as const;
+
 const GARDEN: CampBiome = {
     world: {
         ...CAMP_3D.world,
@@ -728,11 +750,24 @@ const GARDEN: CampBiome = {
         bankFootprint: 1.2,
         viewClear: 6,
         // The meadows either side and the lawn round the stump; never the path.
-        flowerAreas: [
-            { x: 40, y: 208, w: 104, h: 464 },
-            { x: 264, y: 208, w: 104, h: 464 },
-            { x: 56, y: 84, w: 296, h: 92 },
-        ],
+        flowerAreas: GARDEN_BEDS,
+        // A tended garden's beds (owner 2026-11-23): the most flowered camp, every colony in its
+        // beds behind the hedges and round the stump, in drifts bigger and closer than a wild meadow's.
+        wildFlowers: {
+            meadow: [
+                { species: 'tulip', colours: ['red', 'yellow', 'white'], weight: 3 },
+                { species: 'rose', colours: ['pink', 'red', 'white'], weight: 2 },
+                { species: 'pansy', colours: ['yellow', 'blue', 'white'], weight: 3 },
+                { species: 'cosmos', colours: ['pink', 'white'], weight: 1 },
+                { species: 'hyacinth', colours: ['blue', 'pink', 'purple'], weight: 2 },
+            ],
+            water: [],
+            areas: GARDEN_BEDS,
+            scatter: {
+                colonies: 26, colonyDrifts: { min: 2, spread: 2 }, colonyRadius: 1.4, inCamp: 1, meadowFloor: 1,
+                plants: { min: 3, spread: 3 }, radius: 0.6, gap: 0.24,
+            },
+        },
         // The hedges on the path's walls (the map's own boxes), stepping in
         // as the path narrows, and the plateau's front either side of its steps.
         // Each row stands on the meadow side of its wall boxes, every bush half a

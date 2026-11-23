@@ -102,7 +102,7 @@ export interface WildFlowerScatter {
  * keep-outs and detail grow the same flowers every build.
  */
 export function scatterWildFlowers(world: CampWorld, flowers: CampBiomeWildFlowers, scatter: WildFlowerScatter): WildFlowerPlant[] {
-    const config = CAMP_3D.wildFlowers;
+    const config = { ...CAMP_3D.wildFlowers, ...flowers.scatter };
     const { keepOut = [], clear = [], detail = 1, lawn } = scatter;
     const rng = mulberry32(hashString(`camp-3d-wild-flowers:${scatter.seed}`));
     const out: WildFlowerPlant[] = [];
@@ -140,19 +140,37 @@ export function scatterWildFlowers(world: CampWorld, flowers: CampBiomeWildFlowe
         return spots.length;
     };
 
+    // The open lawn: its ground, off every keep-out and walk-up point, never in the tall wisps.
+    const lawnOk = (x: number, z: number): boolean =>
+        world.campDistance(x, z) <= config.offEdge && grassGround(world, x, z) && clearOfKeepOut(keepOut, x, z) && clearOfCircles(x, z)
+        && (!lawn || lawnPatch(lawnNoiseAt(world.centre, x, z)[1]).wisps <= config.wisps);
+    const footAt = (px: number, pz: number) => world.heightAt(px, pz) - FOOT_SINK;
+
     if (flowers.meadow.length) {
-        // The open lawn: its ground, off every keep-out and walk-up point, never in the tall wisps.
-        const meadow = (x: number, z: number): boolean =>
-            world.campDistance(x, z) <= config.offEdge && grassGround(world, x, z) && clearOfKeepOut(keepOut, x, z) && clearOfCircles(x, z)
-            && (!lawn || lawnPatch(lawnNoiseAt(world.centre, x, z)[1]).wisps <= config.wisps);
-        const footAt = (px: number, pz: number) => world.heightAt(px, pz) - FOOT_SINK;
+        // A camp whose beds are painted (the Garden's) keeps its meadow to them.
+        const wpp = world.field.worldPerPx;
+        const areas = flowers.areas?.map(r => ({ x0: r.x * wpp, z0: r.y * wpp, x1: (r.x + r.w) * wpp, z1: (r.y + r.h) * wpp }));
+        const meadow = areas
+            ? (x: number, z: number) => lawnOk(x, z) && areas.some(r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1)
+            : lawnOk;
+        const areaTotal = areas?.reduce((sum, r) => sum + (r.x1 - r.x0) * (r.z1 - r.z0), 0) ?? 0;
         const { camp } = world;
         const want = Math.round(config.colonies * detail);
         for (let i = 0, made = 0; i < want * 30 && made < want; i++) {
-            // Most colonies in the camp, the rest in the lawn round it.
-            const off = rng() < config.inCamp ? 0 : config.offEdge;
-            const x = camp.x0 - off + rng() * (camp.x1 - camp.x0 + 2 * off);
-            const z = camp.z0 - off + rng() * (camp.z1 - camp.z0 + 2 * off);
+            let x: number;
+            let z: number;
+            if (areas) {
+                // A bed by its area.
+                let pick = rng() * areaTotal;
+                const r = areas.find(area => (pick -= (area.x1 - area.x0) * (area.z1 - area.z0)) <= 0) ?? areas[areas.length - 1];
+                x = r.x0 + rng() * (r.x1 - r.x0);
+                z = r.z0 + rng() * (r.z1 - r.z0);
+            } else {
+                // Most colonies in the camp, the rest in the lawn round it.
+                const off = rng() < config.inCamp ? 0 : config.offEdge;
+                x = camp.x0 - off + rng() * (camp.x1 - camp.x0 + 2 * off);
+                z = camp.z0 - off + rng() * (camp.z1 - camp.z0 + 2 * off);
+            }
             if (!meadow(x, z)) continue;
             // Colonies keep to the lawn's meadows: `meadowFloor` of them in the open, every one in a meadow's heart.
             if (lawn && rng() > config.meadowFloor + (1 - config.meadowFloor) * lawnLush(lawnNoiseAt(world.centre, x, z)[0])) continue;
@@ -188,6 +206,34 @@ export function scatterWildFlowers(world: CampWorld, flowers: CampBiomeWildFlowe
                 const kind = pickKind(flowers.water, rng());
                 const n = config.waterPlants.min + Math.floor(rng() * (config.waterPlants.spread + 1));
                 if (grow(kind, x, z, n, shallows, () => body.waterY + FLOAT_LIFT, true) > 0) made++;
+            }
+        }
+    }
+
+    const shore = flowers.shore ?? [];
+    if (shore.length && world.waters.length) {
+        const want = Math.max(1, Math.round((config.shoreDrifts * detail) / world.waters.length));
+        const reach = config.shoreWithin;
+        for (const body of world.waters) {
+            const { rect } = body;
+            const wet = (x: number, z: number): boolean =>
+                x >= rect.x && x <= rect.x + rect.w && z >= rect.z && z <= rect.z + rect.h && world.heightAt(x, z) < body.waterY;
+            // Dry lawn with this water a step or two off: eight ways, at half the reach and the whole.
+            const atWater = (x: number, z: number): boolean => {
+                for (let k = 0; k < 8; k++) {
+                    const a = (k / 8) * TAU;
+                    for (const d of [reach / 2, reach]) if (wet(x + Math.cos(a) * d, z + Math.sin(a) * d)) return true;
+                }
+                return false;
+            };
+            const bank = (x: number, z: number): boolean => lawnOk(x, z) && atWater(x, z);
+            for (let i = 0, made = 0; i < want * 60 && made < want; i++) {
+                const x = rect.x - reach + rng() * (rect.w + 2 * reach);
+                const z = rect.z - reach + rng() * (rect.h + 2 * reach);
+                if (!bank(x, z)) continue;
+                const kind = pickKind(shore, rng());
+                const n = config.plants.min + Math.floor(rng() * (config.plants.spread + 1));
+                if (grow(kind, x, z, n, bank, footAt, false) > 0) made++;
             }
         }
     }

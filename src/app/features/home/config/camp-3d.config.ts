@@ -573,7 +573,13 @@ export const CAMP_3D = {
      *   the plot-sale signs and at the arrival). A biome's water kind (the
      *   lotus) floats in `waterDrifts` drifts of `waterPlants` on its water,
      *   where the ground lies `depth.min` to `depth.max` under the surface:
-     *   the shallows, never the dry bank.
+     *   the shallows, never the dry bank. A biome's shore kinds (the
+     *   Spring's lilies) grow in `shoreDrifts` drifts on the lawn at the
+     *   water's edge: dry ground with water within `shoreWithin` units. A
+     *   camp's own row may keep its colonies to painted beds (`areas`, the
+     *   Garden's) and set its own counts and sizes (`scatter`: a tended
+     *   bed's dense drifts, a dry camp's sparse clumps). No plant stands
+     *   in a hedge row's bush: `hedgeClear` past each bush's reach.
      * - **Size.** A meadow bloom's top stands `height` (min and spread) over
      *   its foot, and at least `clearance` over the tallest blade the lawn
      *   grows where it stands (`lawnTopAt`: the blades' height range,
@@ -613,6 +619,9 @@ export const CAMP_3D = {
         waterDrifts: 3,
         waterPlants: { min: 2, spread: 2 },
         depth: { min: 0.06, max: 0.4 },
+        shoreDrifts: 6,
+        shoreWithin: 1.4,
+        hedgeClear: 0.2,
         height: { min: 0.44, spread: 0.14 },
         clearance: 0.08,
         floatWidth: { min: 0.32, spread: 0.12 },

@@ -299,22 +299,13 @@ describe('the Garden\'s own world (doc 67 §14.6)', () => {
         bare.dispose();
     });
 
-    it('grows its flowers only on the meadows and the raised lawn, never on the path', () => {
+    it('grows its flowers as the bloom models in its beds, the meadows and the raised lawn, and no procedural head', () => {
+        // The beds themselves, and that every bloom keeps to them, are `camp-3d-wild-flowers.spec.ts`'s.
+        expect(biome.cover.wildFlowers?.areas).toEqual(biome.cover.flowerAreas);
         const foliage = new CampFoliage(world, foliageUniforms(), detail, biome);
         foliage.applyGraphics(graphicsPreset('ultra'));
-        const heads = foliage.group.children.find(child => child.name === 'camp-3d-flower-heads') as THREE.InstancedMesh;
-        expect(heads.count).toBeGreaterThan(0);
-        const m = new THREE.Matrix4();
-        const at = new THREE.Vector3();
-        const wpp = field.worldPerPx;
-        const off: string[] = [];
-        for (let i = 0; i < heads.count; i++) {
-            heads.getMatrixAt(i, m);
-            at.setFromMatrixPosition(m);
-            const [x, y] = [at.x / wpp, at.z / wpp];
-            if (!biome.cover.flowerAreas!.some(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)) off.push(`(${x.toFixed(0)},${y.toFixed(0)})`);
-        }
-        expect(off).toEqual([]);
+        expect(foliage.counts().flowers).toBe(0);
+        expect(foliage.group.getObjectByName('camp-3d-flower-heads')).toBeUndefined();
         foliage.dispose();
     });
 });
