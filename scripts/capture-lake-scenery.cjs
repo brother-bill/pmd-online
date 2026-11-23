@@ -9,7 +9,7 @@
  * Boots a BUILT e2e app with Settings → Video pinned to the preset
  * (`pmd:graphics` in localStorage, written before the app reads it). Not a
  * spec: nothing is asserted. It launches Chromium, so it cannot run in a
- * fleet agent job (config/fleet-e2e-guard.mjs's reason holds for any
+ * automated agent job (config/fleet-e2e-guard.mjs's reason holds for any
  * browser); run it from the operator's shell:
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &

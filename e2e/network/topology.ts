@@ -18,7 +18,7 @@ const run = promisify(execFile);
  * and its packets cross the same kernel paths a home network's would.
  *
  * Because everything is inside the user namespace, the host's own firewall
- * (brobot-mc1's nftables egress table, say) never sees these packets: the
+ * (a CI runner's nftables egress table, say) never sees these packets: the
  * namespaces have their own netfilter hooks. What the host must allow is
  * the user namespace itself (Ubuntu 24.04's AppArmor restriction of
  * unprivileged user namespaces refuses it: `requireNetworkLab` says so and

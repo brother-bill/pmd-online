@@ -22,7 +22,7 @@ import { environment as prod } from './environment.prod';
  *
  * The public pmd-online repository has no superproject beside it, so there
  * the policy cannot be read and the checks skip; inside the superproject (the
- * pointer-bump gate, every fleet job) a missing `_headers` fails instead.
+ * pointer-bump gate, every automated agent job) a missing `_headers` fails instead.
  */
 
 const cwd = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';

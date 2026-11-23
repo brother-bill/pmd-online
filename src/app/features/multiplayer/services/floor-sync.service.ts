@@ -3002,8 +3002,8 @@ export class FloorSyncService {
         // Left alone that is permanent. Every event the new host issues
         // arrives at or below our seq, gets dropped as a duplicate, and the
         // two clients never compare at the same seq again — so the periodic
-        // state hash cannot see the split either. That is the shape the
-        // fleet has already hit: a lost `defeatEnemy` the hash structurally
+        // state hash cannot see the split either. That is the shape a
+        // real run has already hit: a lost `defeatEnemy` the hash structurally
         // cannot notice.
         //
         // The new host's `hostChanged` is therefore the ONE event allowed to

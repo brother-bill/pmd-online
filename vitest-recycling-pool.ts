@@ -44,7 +44,7 @@ const MiB = 1024 ** 2;
  * The heap a worker may finish a file at before it is retired: 1.5 GiB.
  *
  * Measured 2026-11-09 the way the gate runs (`scripts/measure-unit-gate.mjs`:
- * 1369 files, one worker, a 6 GiB heap, three CPU hogs on the fleet box's
+ * 1369 files, one worker, a 6 GiB heap, three CPU hogs on the development box's
  * 4-CPU, 8 GiB cgroup):
  *
  *   mark                 none        2 GiB      1.5 GiB

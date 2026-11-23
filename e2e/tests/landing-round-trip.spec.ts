@@ -42,7 +42,7 @@ import { waitForSceneRevealed } from '../helpers/scene-reveal';
  *
  * Canvas + CDN test, so it skips itself when the asset host is unreachable,
  * like the rest of the canvas suite. The road walks go through
- * `helpers/walk.ts` (fleet/job-608), which fails a stalled walk in seconds
+ * `helpers/walk.ts`, which fails a stalled walk in seconds
  * with its trail rather than running a test out.
  */
 

@@ -3,7 +3,7 @@ import { FLASH_LIMITS, brightShare, flashAfterDark, type FrameSample, type RgbaP
 
 /**
  * The e2e frame recorder's judgment (`e2e/helpers/frame-flash-core.ts`),
- * without a browser: fleet jobs cannot run Playwright, so the rule
+ * without a browser: automated agent jobs cannot run Playwright, so the rule
  * `camp-3d-default.spec.ts`'s road-home test asserts with is pinned here.
  */
 

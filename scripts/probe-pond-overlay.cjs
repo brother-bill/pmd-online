@@ -37,8 +37,8 @@
  * (frames, fps, p50/p95/worst frame ms, buffer, draw calls, triangles) and
  * `lakeside.graphics()` (the mode, the preset, and what the scene draws).
  * A Low/High comparison is two runs, `PRESET=low` then `PRESET=high`, with
- * `STATES=open` if the shots are not wanted. Run it on a real GPU, outside a
- * fleet job: on SwiftShader every preset measures the software rasterizer.
+ * `STATES=open` if the shots are not wanted. Run it on a real GPU, outside an
+ * automated agent job: on SwiftShader every preset measures the software rasterizer.
  *
  * What it found on 2026-11-20 (job 6476), headless Chromium on SwiftShader:
  * nothing over the lake in any of those states, at 1280x720, 1280x800 touch,

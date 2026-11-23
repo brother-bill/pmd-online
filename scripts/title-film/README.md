@@ -485,7 +485,7 @@ app loads only the mp4, so no WebM was made, and the poster was taken by hand.
 
 ## Recapture for the current game (2026-11-21): `v-town-v6`, `v-town-v6-title`
 
-Review cuts, not live (fleet job 6605): `TITLE_FILM_CUT` and
+Review cuts, not live: `TITLE_FILM_CUT` and
 `TITLE_SCREEN_FILM_CUT` stay `v-town-v5*` until the owner approves, and
 nothing is uploaded. `variants/town-v6.js` is the v5 intro (same day, song,
 beats and inserts) with every gameplay capture re-shot on the current build

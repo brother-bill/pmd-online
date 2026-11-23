@@ -107,7 +107,7 @@ const RECYCLE_AFTER_TESTS = 12;
  * the warm reset, and the test that drew one had a boot's worth less time
  * for its own body.
  *
- * Why 120s. No boot has been timed on its own on hub-eu-1 yet; the first
+ * Why 120s. No boot has been timed on its own on the CI runner yet; the first
  * numbers are the `pmd-boot` annotations this file now writes, which
  * e2e-timings.json reports as `bootMs`. Until then the bound is inferred
  * from the limits boots already ran under there. Playwright 1.60 gives a

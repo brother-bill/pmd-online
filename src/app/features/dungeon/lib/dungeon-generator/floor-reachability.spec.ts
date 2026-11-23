@@ -143,7 +143,7 @@ describe('generateReachableFloor', () => {
         // regenerate (the comment above names today's) rather than dropping
         // this line.
         expect(regenerated, 'no sampled floor exercised the regeneration path').toBeGreaterThan(0);
-        // 120 floors, ~0.6s on the fleet box. Generation is CPU-bound, and
+        // 120 floors, ~0.6s on the development box. Generation is CPU-bound, and
         // the default 5s would be a wall-clock assertion on a loaded runner;
         // this ceiling is headroom, not a budget.
     }, 30_000);

@@ -17,7 +17,7 @@ import {
 
 /**
  * The e2e suite's CDN mirror (`e2e/helpers/asset-mirror-core.ts`), without a
- * browser: fleet jobs cannot run Playwright, so the policy is driven here
+ * browser: automated agent jobs cannot run Playwright, so the policy is driven here
  * through a hand-built route over a real folder on disk.
  */
 

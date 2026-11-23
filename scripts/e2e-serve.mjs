@@ -9,13 +9,13 @@
 // 405s it into the proxy again. http-proxy opens a fresh connection per hop
 // (`agent: false`) and every hop stays open until the one below answers, so
 // the chain only ends when the URL, one `/?` longer per hop, passes Node's
-// 16 KiB header limit and the last hop gets a 431. One POST measured on the
-// fleet box: 8,113 loopback connections open at once and 6.7s to the 431.
+// 16 KiB header limit and the last hop gets a 431. One POST measured on a
+// development box: 8,113 loopback connections open at once and 6.7s to the 431.
 //
 // Since #1249 every page past the title POSTs a presence heartbeat at once
 // (and each minute), and its install id once a boot, so each boot opened
 // ~16,000 connections. The host has ~28,000 ephemeral ports
-// (32768-60999), and brobot-mc1's runners share them, so at four workers a
+// (32768-60999), and the CI runners on one host share them, so at four workers a
 // connect failed with EADDRNOTAVAIL: Chromium's net::ERR_ADDRESS_INVALID on
 // a page.goto to localhost:4201 (build-sites run 41575993168), api-time's
 // port-0 binds on the deploy runner beside it (Deploy Backend run

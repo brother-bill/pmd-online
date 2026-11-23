@@ -7,13 +7,12 @@ import { startTurnServer } from './turn-server';
  * pair never depends on the host's network: not its interfaces, its
  * firewall, mDNS, NAT hairpinning or public STUN.
  *
- * Why: brobot-mc1's e2e runner is walled off every private range by an
- * nftables egress table (the superproject's
- * `deploy/runners/register-mc1-e2e-runner.sh`), and its only routes between
- * two pages are mc1's LAN and Docker-bridge addresses, which that table
- * rejects. `dojo-seal` failed there three ways in a row (mDNS names nobody
- * resolved, then the LAN address, then 127.0.0.1 host candidates that ICE
- * never completed). With `useTurnRelay` (`__pmdTestApi.useIceServers`)
+ * Why: a self-hosted CI runner is walled off every private range by an
+ * nftables egress table, and its only routes between two pages are the
+ * host's LAN and Docker-bridge addresses, which that table rejects.
+ * `dojo-seal` failed there three ways in a row (mDNS names nobody resolved,
+ * then the LAN address, then 127.0.0.1 host candidates that ICE never
+ * completed). With `useTurnRelay` (`__pmdTestApi.useIceServers`)
  * the page gathers relay candidates only (`iceTransportPolicy: 'relay'`)
  * through this server, so both ends of every pair are a port on 127.0.0.1
  * that this process owns, and the bytes cross loopback here.

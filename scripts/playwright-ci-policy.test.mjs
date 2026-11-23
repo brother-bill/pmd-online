@@ -1,6 +1,6 @@
 /**
  * Browser-free policy guard: parse source without importing either config,
- * which must continue to refuse execution inside a fleet agent job.
+ * which must continue to refuse execution inside an automated agent job.
  * Run with node --test scripts/playwright-ci-policy.test.mjs.
  */
 import assert from 'node:assert/strict';

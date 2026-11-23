@@ -91,7 +91,7 @@ describe('chess move generation (doc 26 §3)', () => {
     // the published counts for the standard test positions.
     //
     // Depth 3 on every position, depth 4 where it is cheap. Measured in
-    // vitest (`pnpm run test:dir`, fleet box, 2026-10-20), depth 4 took:
+    // vitest (`pnpm run test:dir`, development box, 2026-10-20), depth 4 took:
     // initial 131ms, position 3 25ms and position 4 219ms, so those run here;
     // Kiwipete 2073ms, position 5 1036ms and position 6 1872ms all matched
     // the published counts too, but are too slow to pay on every suite run.
