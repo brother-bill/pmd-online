@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TranslatePipe } from '@ngx-translate/core';
 import {
     ApiAvailabilityService,
     ConnectionHealthService,
@@ -68,7 +67,7 @@ const PAD_SCENES: ReadonlySet<string> = new Set([Scenes.Title, Scenes.MainMenu, 
 @Component({
     selector: 'app-connection-banner',
     standalone: true,
-    imports: [LibConnectionHealthBannerComponent, TranslatePipe],
+    imports: [LibConnectionHealthBannerComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.touch]': 'touch.isTouchDevice()',
@@ -77,7 +76,7 @@ const PAD_SCENES: ReadonlySet<string> = new Set([Scenes.Title, Scenes.MainMenu, 
     template: `<lib-connection-health-banner
         look="game"
         dismissible
-        [dismissLabel]="'connection_health.dismiss' | translate"
+        dismissLabel="connection_health.dismiss"
         [statusHint]="hint()" />`,
     styles: [
         `

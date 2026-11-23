@@ -202,13 +202,15 @@ describe('ConnectionBannerComponent', () => {
         });
 
         it('wears the HUD panel family, in the game font, with the status accents', () => {
-            const host = rule(ownCss(), '[_nghost-%COMP%]');
-            expect(host).toMatch(/--lib-game-notice-bg:\s*linear-gradient\(175deg, var\(--dhud-panel-top/);
-            expect(host).toMatch(/--lib-game-notice-border:\s*1px solid var\(--dhud-frame-soft/);
-            expect(host).toMatch(/--lib-game-notice-color:\s*var\(--pmd-button-text/);
-            expect(host).toMatch(/--lib-game-notice-font-family:\s*var\(--font-family-base, 'Pokemon-MD'/);
-            expect(host).toMatch(/--lib-game-notice-accent-warn:\s*var\(--pmd-warn\)/);
-            expect(host).toMatch(/--lib-game-notice-accent-info:\s*var\(--pmd-info\)/);
+            // Whitespace-free: the AOT build splits a long value over lines and
+            // double-quotes a font name; JIT keeps the source text.
+            const host = rule(ownCss(), '[_nghost-%COMP%]').replace(/\s+/g, '').replace(/"/g, "'");
+            expect(host).toContain('--lib-game-notice-bg:linear-gradient(175deg,var(--dhud-panel-top');
+            expect(host).toContain('--lib-game-notice-border:1pxsolidvar(--dhud-frame-soft');
+            expect(host).toContain('--lib-game-notice-color:var(--pmd-button-text');
+            expect(host).toContain("--lib-game-notice-font-family:var(--font-family-base,'Pokemon-MD'");
+            expect(host).toContain('--lib-game-notice-accent-warn:var(--pmd-warn)');
+            expect(host).toContain('--lib-game-notice-accent-info:var(--pmd-info)');
         });
 
         it('magnifies one font size off --ui-magnification, with the phone text floor', () => {

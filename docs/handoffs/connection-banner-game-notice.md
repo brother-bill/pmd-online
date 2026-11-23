@@ -40,7 +40,11 @@ and the camp's camera bar.
   `--pmd-warn` / `--pmd-info`). It is a canvas sibling with one magnified
   font size, `max(--pmd-hud-text-floor, 12px × --ui-magnification)`, so it
   is off the `NOT_MAGNIFIED_HERE` exemption in `ui-scale.config.spec.ts`.
-  New key `connection_health.dismiss` (en, es, ja).
+  New key `connection_health.dismiss` (en, es, ja). It is passed to the
+  notice as a key, and the notice resolves it through ngx-ui's optional
+  translate pipe. An ngx-translate pipe in this component broke
+  `app.component.spec.ts`, which renders the banner without
+  `TranslateModule`.
 - **Stacking**: a new rung, `--pmd-z-connection: 910`, over every scene and
   full view and under the dev tools and CDK's dialogs. The lib's default
   (2147483000) drew the notice over a modal's Resume and Abandon buttons on
