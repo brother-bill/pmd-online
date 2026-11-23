@@ -23,6 +23,7 @@ describe('PlotScene consumes only this visit mounted supports', () => {
 });
 
 import { terrainFor, type TerrainId } from '../../../shared/config/terrain-registry';
+import { friendPlotSigns } from '../config/friend-plots';
 
 
 import { signal } from '@angular/core';
@@ -633,7 +634,12 @@ describe('the outdoor plot and the camp 3D view', () => {
         const yard = { id: 'yard', w: 5, h: 5, placed: [] };
         Object.assign(f.scene, {
             descriptor: { key: 'PlotScene', cacheKey: 'plot-forest', image: 'feature/district/forest.png' },
-            map: { widthPx: 480, heightPx: 336 },
+            // Its walk-up points (the house is the yard's) and the walker's arrival spot.
+            map: {
+                widthPx: 480, heightPx: 336,
+                stations: [{ name: 'house', x: 260, y: 180, props: {} }, { name: 'sign', x: 300, y: 200, props: {} }, { name: 'campfire', x: 320, y: 372, props: {} }],
+                anchors: new Map([['spawn', { x: 350, y: 304 }]]),
+            },
             yardOrigin: { x: 200, y: 120 },
             // Two friend-plot slots on this map; only slot 0's sign stands yet (doc 76 P4).
             anchors: { door: { x: 260, y: 180 }, sign: { x: 300, y: 200 }, 'plot-0': { x: 120, y: 260 }, 'plot-2': { x: 180, y: 260 } },
@@ -669,6 +675,8 @@ describe('the outdoor plot and the camp 3D view', () => {
                 { slot: 0, x: 120, y: 260, label: 'For sale: plot 1' },
                 { slot: 2, x: 180, y: 260, label: null },
             ],
+            // Every walk-up point but the house, each slot's sign wherever it stands, and the arrival spot.
+            stations: [{ x: 300, y: 200 }, { x: 320, y: 372 }, ...friendPlotSigns('forest').map(({ x, y }) => ({ x, y })), { x: 350, y: 304 }],
         });
         // Copies of the scene's points, so the view cannot move the yard.
         expect(facts.yardOrigin).not.toBe(Reflect.get(f.scene, 'yardOrigin'));

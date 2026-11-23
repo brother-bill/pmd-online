@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campBiome, type CampBiome, type CampBiomeHedge } from '../../config/camp-biome.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
+import { ContactShadows } from '../../../../shared/lib/three/contact-shadows';
 import {
     BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, flowerHead, flowerStem, leafClusterTexture, solidBush,
     OAK_PALETTES, oak, palette, rock, shrub, SHRUB_PALETTES, type Palette, type ShrubKind, type TreeGeometry,
@@ -22,7 +23,9 @@ import type { CampWorld, WorldRect } from './camp-world';
  * flower heads, flower stems and ferns one each; three bushes and four
  * rocks. Every one an `InstancedMesh`, hidden when it draws nothing. The
  * grass is `CampGrass` (`camp-3d-grass.ts`), the scene's own draw, because
- * the phone tier drops it whole.
+ * the phone tier drops it whole. A camp whose biome grows the flower MODELS
+ * (`cover.wildFlowers`, the Forest's) has no flower heads or stems here:
+ * its flowers are `CampWildFlowers`, the scene's own lazy chunk.
  *
  * The forest grows where the 2D camp cannot be walked: off the camp's edge,
  * and inside it only on the tree bank under the map's edge trees
@@ -81,17 +84,21 @@ interface PlacedCover {
     readonly colour: THREE.Color;
 }
 
-type FoliageSettings = Pick<GraphicsSettings, 'foliageDensity' | 'drawDistance' | 'impostorFrom' | 'coverShare' | 'thinTreesFrom' | 'farTreeShare'>;
+type FoliageSettings = Pick<GraphicsSettings,
+    'foliageDensity' | 'drawDistance' | 'impostorFrom' | 'coverShare' | 'thinTreesFrom' | 'farTreeShare' | 'shadowMapSize'>;
 
 export interface FoliageCounts {
     readonly nearTrees: number;
     readonly farTrees: number;
+    /** The procedural flower heads drawn: none where the biome grows the flower models (`Camp3dCounts.wildFlowers`). */
     readonly flowers: number;
     readonly ferns: number;
     readonly bushes: number;
     /** The other shrubs (`cover.shrubs`, `CampFoliageScatter`). */
     readonly shrubs: number;
     readonly rocks: number;
+    /** The soft contacts laid under the bushes, shrubs and ferns drawn: none below `grass.fromDensity`. */
+    readonly contacts: number;
 }
 
 /**
@@ -262,6 +269,18 @@ export function clearOfKeepOut(rects: readonly WorldRect[], x: number, z: number
     return rects.every(r => x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1);
 }
 
+/**
+ * A bush's, shrub's or fern's own tint over its palette (`CAMP_3D.cover.tint`):
+ * warmer or cooler (red up and blue down together) and lighter or darker,
+ * two draws of `rng`.
+ */
+export function coverTint(rng: () => number): THREE.Color {
+    const { hue, light } = CAMP_3D.cover.tint;
+    const h = (rng() - 0.5) * hue;
+    const l = 1 + (rng() - 0.5) * light;
+    return new THREE.Color(l * (1 + h), l * (1 + h * 0.25), l * (1 - h));
+}
+
 /** A biome's palettes as three.js colours, or undefined for the Forest's own. */
 function palettesOf(hexes: readonly (readonly [number, number, number])[] | undefined): readonly Palette[] | undefined {
     return hexes?.map(palette);
@@ -272,11 +291,23 @@ export class CampFoliage {
     /** Cut-out and billboard draws the AO pass must not see: a card would read as a solid quad. */
     readonly hiddenFromAo: THREE.Object3D[] = [];
     private readonly leafTexture: THREE.DataTexture;
+    /** The bushes' and shrubs' round leaves (`leafClusterTexture(…, 'round')`). */
+    private readonly bushTexture: THREE.DataTexture;
     private readonly materials: FoliageMaterials;
+    /** The cover's tints (`coverTint`): a stream of their own, so the scatter's stands as it did. */
+    private readonly tintRng: () => number;
+    /** Each placed bush's tint, beside `bushMatrices`, and each hedge bush's beside `hedgeMatrices`. */
+    private readonly bushTints: THREE.Color[][] = [];
+    private readonly hedgeTints: THREE.Color[][] = [];
+    /** The ferns' shape, for their contacts' size. */
+    private fernShape: Shape = { r: 0, y0: 0, y1: 0 };
+    /** The soft dark contact under each bush, shrub and fern drawn: one draw, from `grass.fromDensity` up. */
+    private readonly contacts: ContactShadows;
     private readonly trees: TreeMeshes[] = [];
     private readonly placed: PlacedTree[][] = [];
-    private readonly flowerHeads: THREE.InstancedMesh;
-    private readonly flowerStems: THREE.InstancedMesh;
+    /** The procedural heads and stems, or null where the biome grows the flower models (`cover.wildFlowers`). */
+    private readonly flowerHeads: THREE.InstancedMesh | null;
+    private readonly flowerStems: THREE.InstancedMesh | null;
     private readonly ferns: THREE.InstancedMesh;
     private readonly bushes: THREE.InstancedMesh[] = [];
     private readonly bushMax: number[] = [];
@@ -301,6 +332,7 @@ export class CampFoliage {
     private readonly fernsPlaced: PlacedCover[] = [];
     private keepOut: readonly FoliageKeepOut[] = [];
     private settings: FoliageSettings | null = null;
+    private readonly scratch = new THREE.Matrix4();
     private readonly impostorScene = new THREE.Scene();
     private readonly impostorHemi = new THREE.HemisphereLight();
     private readonly impostorSun = new THREE.DirectionalLight();
@@ -330,7 +362,9 @@ export class CampFoliage {
     ) {
         this.group.name = 'camp-3d-foliage';
         this.leafTexture = leafClusterTexture(CAMP_3D.forest.leafTexels);
-        this.materials = foliageMaterials(uniforms, this.leafTexture);
+        this.bushTexture = leafClusterTexture(CAMP_3D.forest.leafTexels, 'round');
+        this.materials = foliageMaterials(uniforms, this.leafTexture, this.bushTexture);
+        this.tintRng = mulberry32(hashString(`camp-3d-cover-tint:${scatterOf.seed ?? 'forest'}`));
         this.impostorScene.add(this.impostorHemi, this.impostorSun, this.impostorSun.target);
 
         this.placeTrees(detail);
@@ -389,19 +423,25 @@ export class CampFoliage {
                 if (flowerOk(x, z)) flowersAt.push([x, z, rng() < 0.75 ? k : k2]);
             }
         }
-        this.flowerHeads = this.add('flower-heads', instanced(flowerHead(), this.materials.plants, flowersAt.length, false, true), true);
-        this.flowerStems = this.add('flower-stems', instanced(flowerStem(), this.materials.plants, flowersAt.length, false, true), true);
+        // A camp that grows the flower models builds no heads, but its patches
+        // still draw from the stream, so its ferns, bushes and rocks stand as before.
+        const procedural = !cover.wildFlowers;
+        this.flowerHeads = procedural ? this.add('flower-heads', instanced(flowerHead(), this.materials.plants, flowersAt.length, false, true), true) : null;
+        this.flowerStems = procedural ? this.add('flower-stems', instanced(flowerStem(), this.materials.plants, flowersAt.length, false, true), true) : null;
         for (const [x, z, k] of flowersAt) {
             const s = 0.8 + rng() * 0.6;
-            this.flowersPlaced.push({ matrix: compose(x, world.heightAt(x, z), z, rng() * Math.PI * 2, s), colour: flowerColours[k] });
+            const matrix = compose(x, world.heightAt(x, z), z, rng() * Math.PI * 2, s);
+            if (procedural) this.flowersPlaced.push({ matrix, colour: flowerColours[k] });
         }
 
         const fernsAt = scatter(scaled(cover.ferns), (x, z) => groundOk(x, z) && wild(x, z));
-        this.ferns = this.add('ferns', instanced(fern(4), this.materials.plants, fernsAt.length, true, true), true);
+        const fernGeometry = fern(4);
+        this.fernShape = shapeOf(fernGeometry);
+        this.ferns = this.add('ferns', instanced(fernGeometry, this.materials.plants, fernsAt.length, true, true), true);
         for (const [x, z] of fernsAt) {
             const s = 0.9 + rng() * 0.8;
             const matrix = compose(x, world.heightAt(x, z), z, rng() * Math.PI * 2, s);
-            this.fernsPlaced.push({ matrix, colour: new THREE.Color().setScalar(0.85 + rng() * 0.3) });
+            this.fernsPlaced.push({ matrix, colour: new THREE.Color().setScalar(0.85 + rng() * 0.3).multiply(coverTint(this.tintRng)) });
         }
 
         // A bush or a boulder inside the camp keeps its footprint on the bank (`bankFootprint`
@@ -420,11 +460,13 @@ export class CampFoliage {
         const hedgesAt = hedgeBushes(cover.hedges ?? [], wpp);
         (palettesOf(biome.forest.palettes?.bushes) ?? BUSH_PALETTES).forEach((pal, v) => {
             const geometry = bush(11 + v, pal);
-            this.bushes.push(this.add(`bush:${v}`, instanced(geometry, this.materials.leaves, bushesAt.length + hedgesAt.length, true, false), true));
+            this.bushes.push(this.add(`bush:${v}`, instanced(geometry, this.materials.bush, bushesAt.length + hedgesAt.length, true, false), true));
             this.bushMax.push(0);
             this.bushShapes.push(shapeOf(geometry));
             this.bushMatrices.push([]);
             this.hedgeMatrices.push([]);
+            this.bushTints.push([]);
+            this.hedgeTints.push([]);
         });
         // The hedge rows first: each bush on its wall, a variant in turn, never thinned.
         // Turned by the golden angle, not the scatter's draw, so the rows never shift the scatter.
@@ -433,6 +475,7 @@ export class CampFoliage {
             const matrix = compose(x, world.heightAt(x, z) - 0.05, z, (i * 2.399963) % (Math.PI * 2), s);
             this.bushes[v].setMatrixAt(this.hedgeMatrices[v].length, matrix);
             this.hedgeMatrices[v].push(matrix);
+            this.hedgeTints[v].push(coverTint(this.tintRng));
         });
         if (hedgesAt.length > 0) {
             const pal = (palettesOf(biome.forest.palettes?.bushes) ?? BUSH_PALETTES)[0];
@@ -446,6 +489,7 @@ export class CampFoliage {
             const matrix = compose(x, world.heightAt(x, z) - 0.05, z, rng() * Math.PI * 2, s);
             this.bushes[v].setMatrixAt(this.hedgeMatrices[v].length + this.bushMax[v]++, matrix);
             this.bushMatrices[v].push(matrix);
+            this.bushTints[v].push(coverTint(this.tintRng));
         }
 
         this.bushKinds = this.bushes.length;
@@ -474,6 +518,10 @@ export class CampFoliage {
         // A capped variant (moss, or the biome's snow), sized so its widest
         // reach (~1.4 of its scale across the narrow way) stays on its box.
         standIns.forEach((standIn, i) => putRock(standIn.x, standIn.z, standIn.r / STAND_IN_REACH, i % 3, 0.12, true));
+        // Room for a contact under every bush, shrub and fern at once: the mesh never grows, so the AO list holds it.
+        const contactsMax = this.bushes.reduce((sum, _, v) => sum + this.bushMatrices[v].length + this.hedgeMatrices[v].length, 0) + this.fernsPlaced.length;
+        this.contacts = new ContactShadows('camp-3d-cover-contacts', CAMP_3D.cover.contact.alpha, contactsMax);
+        this.hiddenFromAo.push(this.contacts.mesh);
         this.showRocks(1);
         this.writeCover();
     }
@@ -505,8 +553,8 @@ export class CampFoliage {
         const share = settings.coverShare;
         const { cover } = this.biome;
         const flowers = Math.floor(this.coverMax.flowers * Math.max(cover.flowerFloor, density) * share);
-        show(this.flowerHeads, flowers);
-        show(this.flowerStems, flowers);
+        if (this.flowerHeads) show(this.flowerHeads, flowers);
+        if (this.flowerStems) show(this.flowerStems, flowers);
         show(this.ferns, Math.floor(this.coverMax.ferns * density * share));
         this.showRocks(share);
         this.cardFade.value = settings.impostorFrom <= 0 ? 1 : 0;
@@ -516,20 +564,44 @@ export class CampFoliage {
         if (this.hedgeSolid) show(this.hedgeSolid, solidHedges ? this.hedgeMatrices.flat().length : 0);
         // The shrubs (the variants past `bushKinds`) only from the camp's `shrubsFrom` of density up.
         const shrubsShown = density >= (cover.shrubsFrom ?? 0);
+        // The soft contacts, where the lawn grows round the cover (`grass.fromDensity` up).
+        const contact = CAMP_3D.cover.contact;
+        const contacted = density >= CAMP_3D.grass.fromDensity;
+        this.contacts.setOpacity(contact.alpha * (settings.shadowMapSize > 0 ? contact.underShadowMap : 1));
+        this.contacts.begin();
+        const lay = (matrix: THREE.Matrix4, reach: number) => {
+            if (!contacted) return;
+            const e = matrix.elements;
+            const w = reach * Math.hypot(e[0], e[1], e[2]);
+            this.contacts.push(e[12], this.world.heightAt(e[12], e[14]) + 0.012, e[14], w, w);
+        };
         this.bushes.forEach((mesh, v) => {
             const wanted = v >= this.bushKinds && !shrubsShown ? 0 : Math.floor(this.bushMax[v] * Math.max(cover.bushFloor, density) * share);
+            const reach = this.bushShapes[v].r * contact.reach;
             let count = 0;
-            for (const matrix of this.hedgeMatrices[v]) {
-                if (!solidHedges) mesh.setMatrixAt(count++, matrix);
+            this.hedgeMatrices[v].forEach((matrix, i) => {
+                if (!solidHedges) {
+                    mesh.setColorAt(count, this.hedgeTints[v][i]);
+                    mesh.setMatrixAt(count++, matrix);
+                    lay(matrix, reach);
+                }
                 solid.push(boundAt(this.bushShapes[v], matrix));
-            }
-            for (const matrix of this.bushMatrices[v].slice(0, wanted)) {
-                if (!this.clearOf(matrix)) continue;
+            });
+            this.bushMatrices[v].slice(0, wanted).forEach((matrix, i) => {
+                if (!this.clearOf(matrix)) return;
+                mesh.setColorAt(count, this.bushTints[v][i]);
                 mesh.setMatrixAt(count++, matrix);
+                lay(matrix, reach);
                 solid.push(boundAt(this.bushShapes[v], matrix));
-            }
+            });
             show(mesh, count);
         });
+        const fernReach = this.fernShape.r * contact.fernReach;
+        for (let i = 0; i < this.ferns.count; i++) {
+            this.ferns.getMatrixAt(i, this.scratch);
+            lay(this.scratch, fernReach);
+        }
+        this.contacts.end();
 
         let near = 0;
         let far = 0;
@@ -566,6 +638,15 @@ export class CampFoliage {
         this.nearTrees = near;
         this.farTrees = far;
         this.solid = solid;
+    }
+
+    /**
+     * The soft contacts under the cover (`cover.contact`): see-through and
+     * never writing depth, so the scene adds them beside `group`, whose every
+     * draw is opaque.
+     */
+    get contactsGroup(): THREE.Group {
+        return this.contacts.group;
     }
 
     /**
@@ -647,11 +728,12 @@ export class CampFoliage {
         return {
             nearTrees: this.nearTrees,
             farTrees: this.farTrees,
-            flowers: this.flowerHeads.count,
+            flowers: this.flowerHeads?.count ?? 0,
             ferns: this.ferns.count,
             bushes: this.bushes.slice(0, this.bushKinds).reduce((sum, mesh) => sum + mesh.count, 0) + (this.hedgeSolid?.count ?? 0),
             shrubs: this.bushes.slice(this.bushKinds).reduce((sum, mesh) => sum + mesh.count, 0),
             rocks: this.rocks.reduce((sum, mesh) => sum + mesh.count, 0),
+            contacts: this.contacts.count,
         };
     }
 
@@ -668,11 +750,14 @@ export class CampFoliage {
             tree.target.dispose();
         }
         for (const geometry of geometries) geometry.dispose();
-        for (const mesh of [...this.trees.flatMap(t => [t.bark, t.leaves, t.far]), this.flowerHeads, this.flowerStems, this.ferns, ...this.bushes, ...this.rocks]) {
+        const flowerMeshes = [this.flowerHeads, this.flowerStems].filter((mesh): mesh is THREE.InstancedMesh => mesh !== null);
+        for (const mesh of [...this.trees.flatMap(t => [t.bark, t.leaves, t.far]), ...flowerMeshes, this.ferns, ...this.bushes, ...this.rocks]) {
             mesh.dispose();
         }
+        this.contacts.dispose();
         this.materials.dispose();
         this.leafTexture.dispose();
+        this.bushTexture.dispose();
         this.impostorScene.clear();
     }
 
@@ -714,7 +799,7 @@ export class CampFoliage {
             }
             return count;
         };
-        this.coverMax.flowers = write(this.flowersPlaced, [this.flowerHeads, this.flowerStems]);
+        this.coverMax.flowers = this.flowerHeads && this.flowerStems ? write(this.flowersPlaced, [this.flowerHeads, this.flowerStems]) : 0;
         this.coverMax.ferns = write(this.fernsPlaced, [this.ferns]);
     }
 
@@ -761,9 +846,11 @@ export class CampFoliage {
         }
         firsts.forEach(({ geometry, shape }, k) => {
             const mine = accepted.filter(([, , v]) => v === k);
-            const mesh = this.add(`shrub:${kinds[k]}`, instanced(geometry, this.materials.leaves, mine.length, true, false), true);
+            const mesh = this.add(`shrub:${kinds[k]}`, instanced(geometry, this.materials.bush, mine.length, true, false), true);
             const matrices = mine.map(([x, z, , s, turn]) => compose(x, world.heightAt(x, z) - 0.05, z, turn, s));
             matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+            this.bushTints.push(matrices.map(() => coverTint(this.tintRng)));
+            this.hedgeTints.push([]);
             this.bushes.push(mesh);
             this.bushMax.push(matrices.length);
             this.bushShapes.push(shape);

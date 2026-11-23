@@ -90,10 +90,14 @@ describe('CAMP_BIOMES', () => {
         expect(forest.look.fog).toBe(CAMP_3D.look.fog);
         expect(forest.world).toEqual({ ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] });
         // The rocks as `rock()` drew them, scattered at the old scale, unchecked;
-        // and the Forest's own shrubs (2026-11-22), which no other camp grows.
-        expect(forest.cover).toEqual({
+        // the Forest's own shrubs (2026-11-22), which no other camp grows; and
+        // its wild flowers as models (2026-11-23, `CampWildFlowers`).
+        const { wildFlowers, ...rest } = forest.cover;
+        expect(rest).toEqual({
             ...CAMP_3D.cover, shrubs: 120, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0,
         });
+        expect(wildFlowers?.meadow.map(kind => kind.species)).toEqual(['daisy', 'poppy', 'windflower', 'bellflower']);
+        expect(wildFlowers?.water.map(kind => kind.species)).toEqual(['lotus']);
         expect(forest.grass.share).toBe(1);
     });
 

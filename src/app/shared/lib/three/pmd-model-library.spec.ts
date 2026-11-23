@@ -280,6 +280,19 @@ describe('PmdModelLibrary', () => {
             expect(parser.parse).toHaveBeenCalledTimes(1);
         });
 
+        it('loads at the tier a caller names for one load, leaving the library\'s own tier as it was', async () => {
+            const fetch = cdn({ [`${CDN}models/tree.phone.glb`]: 200, [`${CDN}models/tree.high.glb`]: 200 });
+            const { lib } = library(fetch, { registry: TIERED, tier: 'high', manifest: async () => ({ models: { tree: { phone: 1, high: 9 } } }) });
+            const phone = await lib.load('tree', new THREE.Object3D(), 'phone');
+            expect(phone.userData[MODEL_FILE]).toBe(`${CDN}models/tree.phone.glb`);
+            expect(lib.currentTier).toBe('high');
+            const high = await lib.load('tree', new THREE.Object3D());
+            expect(high.userData[MODEL_FILE]).toBe(`${CDN}models/tree.high.glb`);
+            // Each tier's file is fetched once, and a second phone load shares it.
+            await lib.load('tree', new THREE.Object3D(), 'phone');
+            expect(urls(fetch)).toEqual([`GET ${CDN}models/tree.phone.glb`, `GET ${CDN}models/tree.high.glb`]);
+        });
+
         it('setTier moves later loads; releaseUnused frees the files nothing stands as', async () => {
             const fetch = cdn({ [`${CDN}models/tree.desktop.glb`]: 200, [`${CDN}models/tree.phone.glb`]: 200 });
             const { lib, parser } = library(fetch, { registry: TIERED, tier: 'desktop', manifest: async () => ({ models: { tree: { phone: 1, desktop: 4 } } }) });

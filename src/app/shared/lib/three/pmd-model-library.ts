@@ -124,7 +124,7 @@ export const MODEL_FILE = 'pmdModelFile';
  * The models of `MODEL_REGISTRY` for one 3D view, which owns the library and
  * disposes it with its renderer.
  *
- * `load(id, placeholder)` resolves to the placeholder, untouched, for a row
+ * `load(id, placeholder, tier?)` resolves to the placeholder, untouched, for a row
  * that is not shipped (with no request at all), a miss on every file it may
  * try, a failed or timed-out download, or after `dispose()`. Otherwise it
  * resolves to a fresh clone of the model, which shares its geometry and
@@ -132,7 +132,9 @@ export const MODEL_FILE = 'pmdModelFile';
  * one would need `SkeletonUtils.clone`.
  *
  * A tiered row is fetched at the library's tier, falling back one tier at a
- * time to the smallest (`modelFileCandidates`): a file the manifest lists is
+ * time to the smallest (`modelFileCandidates`), or at the tier a caller names
+ * for one load (the camp's wild flowers ask for `phone` on every preset: a
+ * bloom a few dozen pixels tall reads no better at `high`): a file the manifest lists is
  * downloaded with no HEAD, and a file it does not know is HEAD-checked
  * first. `setTier` moves later loads to another tier (the view re-asks for
  * what stands, `Camp3dProps.reloadModels`), and `releaseUnused` frees the
@@ -168,10 +170,9 @@ export class PmdModelLibrary {
         this.tier = tier;
     }
 
-    async load(id: string, placeholder: THREE.Object3D): Promise<THREE.Object3D> {
+    async load(id: string, placeholder: THREE.Object3D, tier: ModelTier = this.tier): Promise<THREE.Object3D> {
         const row = this.registry[id];
         if (this.disposed || row?.status !== 'shipped') return placeholder;
-        const tier = this.tier;
         const key = `${id}@${tier}`;
         let pending = this.templates.get(key);
         if (!pending) {

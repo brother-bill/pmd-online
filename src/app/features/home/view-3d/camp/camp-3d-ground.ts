@@ -4,6 +4,7 @@ import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import type { CampSurface, CampWorld } from './camp-world';
+import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
 
 /**
  * The camp's ground as ONE mesh (ticket #3338): the slice's terrain, vertex
@@ -55,28 +56,6 @@ export type CampGroundDetail = 1 | 2;
 export function campGroundDetail(settings: Pick<GraphicsSettings, 'modelTier'>): CampGroundDetail {
     return settings.modelTier === 'phone' ? 1 : 2;
 }
-
-/**
- * The ground shader's value noise, in [0, 1], its own names so nothing in
- * three's chunks collides. The bed soil (`camp-3d-garden.ts`) grains with it too.
- */
-export const CAMP_GROUND_NOISE_GLSL = /* glsl */ `
-float campGroundHash(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-}
-float campGroundNoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    float a = campGroundHash(i);
-    float b = campGroundHash(i + vec2(1.0, 0.0));
-    float c = campGroundHash(i + vec2(0.0, 1.0));
-    float d = campGroundHash(i + vec2(1.0, 1.0));
-    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-`;
 
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 aDirtColour;

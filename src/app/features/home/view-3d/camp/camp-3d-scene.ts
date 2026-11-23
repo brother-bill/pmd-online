@@ -46,6 +46,8 @@ import type * as Camp3dEditorChunk from './camp-3d-editor';
 import { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
+import type * as Camp3dWildFlowersChunk from './camp-3d-wild-flowers';
+import { campFlowerKeepOut, CampLazyWildFlowers } from './camp-3d-wild-flower-host';
 import { campCoverKeepOut, CampGrass, CampLazyLawn, type CampLawn } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
 import { CampLook } from './camp-3d-look';
@@ -170,6 +172,8 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly foliage: FoliageCounts;
     /** Grass tufts, or blades where the camp grows them (`CampBiomeGrass.blades`), drawn now: none on Light. */
     readonly grass: number;
+    /** The flower models growing wild (`CAMP_3D.wildFlowers`), plants drawn now: none on Light, none until their files land. */
+    readonly wildFlowers: number;
     /** The authored landscaping (#3519): placed, shown at this setting, standing as models. */
     readonly scenery: CampSceneryCounts;
     /** Snowflakes falling now (the Snow's): none on the software row, a share on Low. */
@@ -290,6 +294,10 @@ export class Camp3dScene {
     /** The sea of cloud under the Cliff's drop, or none. */
     private readonly clouds: CampCloudSea | null;
     private readonly foliage: CampFoliage;
+    /** The flower models growing wild, where the biome lists them (`cover.wildFlowers`): their own chunk. */
+    private readonly wildFlowers: CampLazyWildFlowers | null;
+    /** What `PmdModelLibrary.load` hands back for a model it has no file for: the wild flowers' "none". */
+    private readonly noModel = new THREE.Object3D();
     private readonly grass: CampLawn;
     /**
      * What stands on the camp. Built once with the view: a new yard restages
@@ -476,7 +484,7 @@ export class Camp3dScene {
                 { seed: this.facts.terrainId, keepOut },
             );
             built.push(this.foliage);
-            this.scene.add(this.foliage.group);
+            this.scene.add(this.foliage.group, this.foliage.contactsGroup);
             const grassShare = (options.foliage ?? FULL_FOLIAGE).cover * biome.grass.share;
             const ground = options.ground ?? CAMP_3D.world;
             const mesh = { size: ground.size, coarseStep: ground.coarseStep * this.groundStepScale };
@@ -490,6 +498,26 @@ export class Camp3dScene {
                 : new CampGrass(this.world, this.uniforms, { seed: this.facts.terrainId, share: grassShare, keepOut, look: biome.grass });
             built.push(this.grass);
             this.scene.add(this.grass.group);
+            // The flower models, in drifts, where the biome grows them: the chunk, and each
+            // model at its phone tier, asked for the first time a setting shows them.
+            const wild = biome.cover.wildFlowers;
+            this.wildFlowers = wild
+                ? new CampLazyWildFlowers(() => this.loadWildFlowers().then(chunk => new chunk.CampWildFlowers(
+                    chunk.scatterWildFlowers(this.world, wild, {
+                        seed: this.facts.terrainId,
+                        keepOut,
+                        clear: campFlowerKeepOut(this.facts, this.field.worldPerPx),
+                        detail: (options.foliage ?? FULL_FOLIAGE).cover,
+                        lawn: biome.grass.blades,
+                    }),
+                    this.uniforms,
+                    id => this.models.load(id, this.noModel, 'phone').then(model => (model === this.noModel ? null : model)),
+                )))
+                : null;
+            if (this.wildFlowers) {
+                built.push(this.wildFlowers);
+                this.scene.add(this.wildFlowers.group);
+            }
             // The actors' contact shadows: one draw for the whole party, laid every draw.
             const actorShadows = this.actors.shadowGroup;
             if (actorShadows) this.scene.add(actorShadows);
@@ -529,6 +557,7 @@ export class Camp3dScene {
                 this.models,
                 () => {
                     this.foliage.setKeepOut(this.scenery.keepOut());
+                    this.wildFlowers?.setKeepOut(this.scenery.keepOut());
                     this.refreshLensBounds();
                 },
             );
@@ -612,7 +641,9 @@ export class Camp3dScene {
         if (tierChanged) {
             this.models.setTier(settings.modelTier);
             void Promise.all([this.props.reloadModels(), this.scenery.reloadModels()]).then(() => {
-                if (!this.disposed) this.models.releaseUnused([...this.props.modelObjects(), ...this.scenery.modelObjects()]);
+                if (!this.disposed) {
+                    this.models.releaseUnused([...this.props.modelObjects(), ...this.scenery.modelObjects(), ...(this.wildFlowers?.modelObjects() ?? [])]);
+                }
             });
         }
     }
@@ -728,6 +759,7 @@ export class Camp3dScene {
             actorsShown: this.actors.billboards().length,
             foliage: this.foliage.counts(),
             grass: this.grass.count,
+            wildFlowers: this.wildFlowers?.count ?? 0,
             scenery: this.scenery.counts(),
             snowflakes: this.snowfall?.count ?? 0,
             lamps: this.lamps.state(),
@@ -975,6 +1007,7 @@ export class Camp3dScene {
         this.models.dispose();
         this.foliage.dispose();
         this.grass.dispose();
+        this.wildFlowers?.dispose();
         for (const water of this.waters) water.dispose();
         this.lightColumn?.dispose();
         this.exits.dispose();
@@ -1012,6 +1045,7 @@ export class Camp3dScene {
             ...(this.clouds ? [this.clouds.mesh] : []),
             ...this.foliage.hiddenFromAo,
             ...this.grass.meshes,
+            ...(this.wildFlowers?.meshes ?? []),
             ...this.props.cardMeshes(),
             ...this.scenery.hiddenFromAo(),
             ...(this.editor?.hiddenFromAo() ?? []),
@@ -1092,6 +1126,8 @@ export class Camp3dScene {
         this.foliage.setKeepOut(this.scenery.keepOut());
         this.refreshLensBounds();
         this.grass.applyGraphics(settings);
+        this.wildFlowers?.setKeepOut(this.scenery.keepOut());
+        this.wildFlowers?.applyGraphics(settings);
         this.snowfall?.applyGraphics(settings);
         if (settings.ambientOcclusion || settings.bloom) this.ensurePost();
         this.post?.setEffects(settings);
@@ -1231,6 +1267,16 @@ export class Camp3dScene {
     /** The blade lawn's chunk (`camp-3d-blade-grass.ts`), asked for at build by a camp that grows blades. */
     protected loadBladeGrass(): Promise<typeof Camp3dBladeGrassChunk> {
         return import('./camp-3d-blade-grass');
+    }
+
+    /** The wild flowers' chunk (`camp-3d-wild-flowers.ts`), asked for the first time a setting shows them. */
+    protected loadWildFlowers(): Promise<typeof Camp3dWildFlowersChunk> {
+        return import('./camp-3d-wild-flowers');
+    }
+
+    /** Settles once the wild flowers stand: their chunk and every model landed or failed; at once with none asked for. */
+    wildFlowersSettled(): Promise<void> {
+        return this.wildFlowers?.ready ?? Promise.resolve();
     }
 
     /** Settles once the lawn stands: at once for the tufts, when the blades' chunk lands (or fails) for them. */

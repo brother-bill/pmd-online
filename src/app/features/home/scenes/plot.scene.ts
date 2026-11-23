@@ -84,7 +84,7 @@ import {
     yardOrigin,
 } from './base-ground';
 import { lotCampFacts, lotCampFrame, lotCampToRoom } from './lot-camp-view';
-import { campDoor, campExitFacts, campPlotFacts, yardCampFacts } from './yard-camp-view';
+import { campDoor, campExitFacts, campPlotFacts, campStations, yardCampFacts } from './yard-camp-view';
 import type { CampHouse } from './yard-camp-view';
 import type { LotCamp } from './lot-camp-view';
 import { campDressingItems } from '../config/camp-dressing.config';
@@ -6857,6 +6857,7 @@ export class PlotScene extends DistrictScene {
             sign: this.anchors.sign ?? null,
             exits: campExitFacts(this.exitSignsHere),
             lotSigns: this.lotSignFacts(),
+            stations: campStations(this.terrain, this.map),
             wares: this.anchors.wares ? waresStandPoint(this.anchors.wares) : null,
         }, {
             origin: this.yardOrigin,
