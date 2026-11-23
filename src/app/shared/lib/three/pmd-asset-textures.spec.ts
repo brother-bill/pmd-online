@@ -46,14 +46,14 @@ beforeEach(() => {
         return { ok: true, url, json: async () => ATLAS } as unknown as Response;
     });
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
-        const canvas = this;
         const context = {
             set imageSmoothingEnabled(value: boolean) {
                 smoothing.push(value);
             },
             drawImage: (_image: unknown, ...args: number[]) => {
-                draws.push({ canvas, args });
+                draws.push({ canvas: context.canvas, args });
             },
+            canvas: this,
         };
         return context as unknown as CanvasRenderingContext2D;
     } as never);
