@@ -1,6 +1,7 @@
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
+import type { CampBiomeGrass } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { clearOfKeepOut } from './camp-3d-foliage';
@@ -196,6 +197,14 @@ function cellOpen(ground: BladeGround, x: number, z: number): boolean {
 /** How far a blade's root sits under the drawn ground, so its base never shows a gap. */
 export const BLADE_SINK = 0.02;
 
+/**
+ * A camp's own blades (`CampBiomeGrass`): `height` multiplies every blade's
+ * (a uniform, so the scatter is the same blade for blade), and `tint` leans
+ * each blade's own color from the ground's grass toward a hex by an amount;
+ * the root keeps the ground's color either way. Absent, the Forest's: none.
+ */
+export type CampBladeLook = Pick<CampBiomeGrass, 'height' | 'tint'>;
+
 /** The ground mesh's lines and spacing (`buildCampGround`'s `size` and `coarseStep`). */
 export type CampBladeMesh = Pick<CampGroundOptions, 'size' | 'coarseStep'>;
 
@@ -275,6 +284,8 @@ export class CampBladeScatter implements CampBladeField {
     private tries = 0;
     private readonly rng: () => number;
     private reading: BladeScatterGround | null = null;
+    /** The camp's tint, linear, and how far a blade leans to it. */
+    private readonly tint: { readonly colour: THREE.Color; readonly amount: number } | null;
 
     constructor(
         private readonly world: CampWorld,
@@ -283,8 +294,10 @@ export class CampBladeScatter implements CampBladeField {
         readonly max: number,
         private readonly keepOut: readonly WorldRect[] = [],
         private readonly mesh: CampBladeMesh = CAMP_3D.world,
+        look: CampBladeLook = {},
     ) {
         this.rng = mulberry32(hashString(`camp-3d-blades:${seed}`));
+        this.tint = look.tint ? { colour: new THREE.Color(look.tint.colour), amount: look.tint.amount } : null;
         this.root = new Float32Array(max * 4);
         this.shape = new Uint8Array(max * 4);
         this.colour = new Uint8Array(max * 4);
@@ -338,12 +351,16 @@ export class CampBladeScatter implements CampBladeField {
             shape[k + 3] = byte(rng());
             sampleAt(field, field.colour, 3, x, z, rgb);
             sampleAt(field, field.normal, 2, x, z, nxz);
-            // A warm or cool lean (red against blue) and a lightness, over the ground's grass.
+            // The camp's tint, then a warm or cool lean (red against blue) and a lightness.
+            const t = this.tint?.amount ?? 0;
+            const r = t > 0 ? rgb[0] + (this.tint!.colour.r - rgb[0]) * t : rgb[0];
+            const g = t > 0 ? rgb[1] + (this.tint!.colour.g - rgb[1]) * t : rgb[1];
+            const bl = t > 0 ? rgb[2] + (this.tint!.colour.b - rgb[2]) * t : rgb[2];
             const warm = jitter.hue * (rng() - 0.5) * 4;
             const light = 1 + jitter.light * (rng() - 0.5);
-            colour[k] = gammaByte(rgb[0] * (1 + warm) * light);
-            colour[k + 1] = gammaByte(rgb[1] * light);
-            colour[k + 2] = gammaByte(rgb[2] * (1 - warm) * light);
+            colour[k] = gammaByte(r * (1 + warm) * light);
+            colour[k + 1] = gammaByte(g * light);
+            colour[k + 2] = gammaByte(bl * (1 - warm) * light);
             colour[k + 3] = byte(nxz[0] * 0.5 + 0.5);
             ground[k] = gammaByte(rgb[0]);
             ground[k + 1] = gammaByte(rgb[1]);
@@ -364,8 +381,9 @@ export class CampBladeScatter implements CampBladeField {
 /** The whole scatter at once, up to `max` blades: the stream's first `max`. */
 export function scatterCampBlades(
     world: CampWorld, seed: string, max: number, keepOut: readonly WorldRect[] = [], mesh: CampBladeMesh = CAMP_3D.world,
+    look: CampBladeLook = {},
 ): CampBladeField {
-    const scatter = new CampBladeScatter(world, seed, max, keepOut, mesh);
+    const scatter = new CampBladeScatter(world, seed, max, keepOut, mesh, look);
     scatter.fillTo(max);
     return scatter;
 }
@@ -410,6 +428,7 @@ attribute vec4 aGround;
 uniform float uTime;
 uniform float uWind;
 uniform vec3 uFocus;
+uniform float uBladeHeight;
 varying vec3 vBladeColour;
 varying vec3 vBladeGround;
 varying vec2 vBlade;
@@ -422,7 +441,7 @@ vec3 bgFwd = vec3(-bgSide.z, 0.0, bgSide.x);
 vec3 bgEye = cameraPosition - bgRoot;
 vBladeFade = smoothstep(${f(b.fade.from)}, ${f(b.fade.to)}, length(bgEye) - distance(uFocus, cameraPosition));
 float bgT = position.y;
-float bgH = aShape.y * ${f(BLADE_MAX_HEIGHT)} * (1.0 - vBladeFade);
+float bgH = aShape.y * ${f(BLADE_MAX_HEIGHT)} * uBladeHeight * (1.0 - vBladeFade);
 float bgBend = (aShape.z * ${f(b.lean)} + aShape.w * ${f(b.curve)} * bgT) * bgT;
 float bgGust = campGroundNoise(bgRoot.xz * ${f(w.scale)} - ${windDir} * (uTime * ${f(w.speed)}));
 float bgPush = uWind * (bgGust * bgGust * ${f(w.bend)} + sin(uTime * 2.3 + dot(bgRoot.xz, vec2(4.7, 6.1))) * ${f(w.flutter)}) * bgT * bgT;
@@ -492,8 +511,9 @@ export const BLADE_SHADER_ANCHORS = {
 export function patchBladeShader(
     shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, THREE.IUniform> },
     uniforms: Pick<FoliageUniforms, 'uTime' | 'uWind' | 'uFocus'>,
+    height = 1,
 ): void {
-    Object.assign(shader.uniforms, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus });
+    Object.assign(shader.uniforms, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus, uBladeHeight: { value: height } });
     const vertex = bladeVertex();
     shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n${vertex.pars}`)
@@ -506,10 +526,10 @@ export function patchBladeShader(
         .replace('#include <lights_fragment_end>', bladeBackLight());
 }
 
-/** The blades' material: Lambert, both faces, patched. */
-export function bladeGrassMaterial(uniforms: FoliageUniforms): THREE.MeshLambertMaterial {
+/** The blades' material: Lambert, both faces, patched; `height` a camp's own (`CampBladeLook`), one program for every camp. */
+export function bladeGrassMaterial(uniforms: FoliageUniforms, height = 1): THREE.MeshLambertMaterial {
     const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-    material.onBeforeCompile = shader => patchBladeShader(shader, uniforms);
+    material.onBeforeCompile = shader => patchBladeShader(shader, uniforms, height);
     material.customProgramCacheKey = () => 'camp-blades';
     return material;
 }
@@ -523,6 +543,8 @@ export interface CampBladeGrassOptions {
     readonly keepOut?: readonly WorldRect[];
     /** The ground mesh the blades root on; absent, `CAMP_3D.world`'s. */
     readonly mesh?: CampBladeMesh;
+    /** The camp's own height and tint (`CampBiomeGrass`); absent, the Forest's. */
+    readonly look?: CampBladeLook;
 }
 
 export class CampBladeGrass implements CampLawn {
@@ -536,7 +558,7 @@ export class CampBladeGrass implements CampLawn {
     constructor(world: CampWorld, uniforms: FoliageUniforms, options: CampBladeGrassOptions) {
         const share = options.share ?? 1;
         const max = share > 0 ? Math.max(1, Math.round(CAMP_3D.blades.count * share)) : 0;
-        this.scatter = new CampBladeScatter(world, options.seed, max, options.keepOut, options.mesh);
+        this.scatter = new CampBladeScatter(world, options.seed, max, options.keepOut, options.mesh, options.look);
         const strip = bladeStrip();
         const geometry = new THREE.InstancedBufferGeometry();
         geometry.setAttribute('position', new THREE.BufferAttribute(strip.position, 3));
@@ -555,7 +577,7 @@ export class CampBladeGrass implements CampLawn {
         ];
         ['aRoot', 'aShape', 'aColour', 'aGround'].forEach((name, i) => geometry.setAttribute(name, this.attributes[i]));
         geometry.instanceCount = 0;
-        this.mesh = new THREE.Mesh(geometry, bladeGrassMaterial(uniforms));
+        this.mesh = new THREE.Mesh(geometry, bladeGrassMaterial(uniforms, options.look?.height ?? 1));
         this.mesh.name = 'camp-3d-grass:blades';
         this.mesh.castShadow = false;
         this.mesh.receiveShadow = true;

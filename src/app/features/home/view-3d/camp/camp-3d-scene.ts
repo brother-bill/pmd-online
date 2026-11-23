@@ -484,7 +484,7 @@ export class Camp3dScene {
             // other camp keeps its tufts until that look is approved.
             this.grass = biome.grass.blades
                 ? new CampLazyLawn(() => this.loadBladeGrass().then(chunk => new chunk.CampBladeGrass(this.world, this.uniforms, {
-                    seed: this.facts.terrainId, share: grassShare, keepOut, mesh,
+                    seed: this.facts.terrainId, share: grassShare, keepOut, mesh, look: biome.grass,
                 })))
                 : new CampGrass(this.world, this.uniforms, { seed: this.facts.terrainId, share: grassShare, keepOut, look: biome.grass });
             built.push(this.grass);

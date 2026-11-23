@@ -171,6 +171,49 @@ describe('scatterCampBlades', () => {
     });
 });
 
+describe('a camp\'s own blades (`CampBladeLook`)', () => {
+    const plain = scatterCampBlades(world, 'forest', 2000, keepOut);
+
+    it('leans a tinted camp\'s blades to its tint, and keeps their roots the ground\'s', () => {
+        const tint = { colour: 0xd8c27a, amount: 0.35 };
+        const straw = scatterCampBlades(world, 'forest', 2000, keepOut, undefined, { tint });
+        // The same blades, where they stood and as tall.
+        expect(straw.root).toEqual(plain.root);
+        expect(straw.shape).toEqual(plain.shape);
+        expect(straw.ground).toEqual(plain.ground);
+        // Each blade's own color `amount` of the way from the ground's to the straw, under the same jitter
+        // (the tint draws nothing from the stream): straw = lerp(ground, tint, amount) × (plain / ground).
+        const to = new THREE.Color(tint.colour);
+        const lin = (bytes: Uint8Array, i: number, c: number) => (bytes[i * 4 + c] / 255) ** 2;
+        for (let i = 0; i < straw.count; i += 13) {
+            for (const [c, target] of [[0, to.r], [1, to.g], [2, to.b]] as const) {
+                const ground = lin(plain.ground, i, c);
+                const expected = (ground + (target - ground) * tint.amount) * (lin(plain.colour, i, c) / ground);
+                expect(lin(straw.colour, i, c), `blade ${i} channel ${c}`).toBeCloseTo(expected, 1);
+            }
+        }
+    });
+
+    it('scatters the Forest\'s blades with no look at all, byte for byte', () => {
+        expect(scatterCampBlades(world, 'forest', 2000, keepOut, undefined, {}).colour).toEqual(plain.colour);
+    });
+
+    it('grows a camp\'s height in its material: one uniform, the same program for every camp', () => {
+        const tall = new CampBladeGrass(world, foliageUniforms(), { seed: 'forest', share: 0.01, keepOut, look: { height: 1.12 } });
+        const shader = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+        tall.mesh.material.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
+        expect(shader.uniforms['uBladeHeight'].value).toBe(1.12);
+        expect(shader.vertexShader).toContain('* uBladeHeight * (1.0 - vBladeFade)');
+        const forest = new CampBladeGrass(world, foliageUniforms(), { seed: 'forest', share: 0.01, keepOut });
+        expect(forest.mesh.material.customProgramCacheKey()).toBe(tall.mesh.material.customProgramCacheKey());
+        const plainShader = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+        forest.mesh.material.onBeforeCompile(plainShader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
+        expect(plainShader.uniforms['uBladeHeight'].value).toBe(1);
+        tall.dispose();
+        forest.dispose();
+    });
+});
+
 describe('CampBladeGrass', () => {
     it('is one opaque draw, casting nothing, receiving the sun\'s shadow', () => {
         const grass = new CampBladeGrass(world, foliageUniforms(), { seed: 'forest', share: 0.02, keepOut });
