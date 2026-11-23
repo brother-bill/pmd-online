@@ -651,11 +651,12 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         const { scene, three } = build({ graphics: graphicsForQuality('light') });
         await run(scene, 1);
         await scene.grassSettled();
+        expect([scene.counts().grass, three.getObjectByName('camp-3d-grass')!.children]).toEqual([0, []]);
+        scene.setGraphics(graphicsForQuality('full'));
+        await scene.grassSettled();
         // The Forest's lawn is single blades (owner 2026-11-23): one draw, where its tufts were one a variant.
         const grass = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
         expect(grass.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades']);
-        expect([scene.counts().grass, grass.some(mesh => mesh.visible)]).toEqual([0, false]);
-        scene.setGraphics(graphicsForQuality('full'));
         expect(scene.counts().grass).toBeGreaterThan(0);
         expect(grass.every(mesh => mesh.visible)).toBe(true);
         // Casting nothing into the shadow map, and kept from the AO pass.
@@ -688,6 +689,22 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         scene.dispose();
         await scene.grassSettled();
         expect(three.getObjectByName('camp-3d-grass')).toBeUndefined();
+    });
+
+    it('never asks for the blades\' chunk at Low or on the software row', async () => {
+        const load = vi.spyOn(Camp3dScene.prototype as unknown as { loadBladeGrass(): Promise<unknown> }, 'loadBladeGrass');
+        const { scene } = build({ graphics: graphicsForQuality('light') });
+        await run(scene, 1);
+        scene.setGraphics(graphicsPreset('software'));
+        await scene.grassSettled();
+        expect(load).not.toHaveBeenCalled();
+        expect(scene.counts().grass).toBe(0);
+        scene.setGraphics(graphicsPreset('medium'));
+        await scene.grassSettled();
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(scene.counts().grass).toBeGreaterThan(0);
+        scene.dispose();
+        load.mockRestore();
     });
 
     it('never turns the shadow map on at Light, and Light never loads the post chain', async () => {

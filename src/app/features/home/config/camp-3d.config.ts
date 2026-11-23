@@ -569,8 +569,9 @@ export const CAMP_3D = {
      *   the camp's seed; a setting draws the first `foliageDensity` share
      *   of them from `grass.fromDensity` up, none below (Low and the
      *   software row). At 7 triangles and 9 vertices a blade, every preset
-     *   draws fewer of both than the tufts did there (Ultra's 240,000 are
-     *   1.68M triangles, under `grass.triangleBudget`).
+     *   draws fewer of both than the tufts did there, the Forest's shrubs
+     *   counted in (Ultra's 230,000 are 1.61M triangles, under
+     *   `grass.triangleBudget`).
      * - **Where.** Grass ground off every keep-out, as the tufts. Dense
      *   in meadows of `meadow` noise and thin between (`floor` of the
      *   density there), full on the camp and `falloff.from` units round it,
@@ -598,7 +599,7 @@ export const CAMP_3D = {
      *   Reduce Motion's `uWind` 0 holds every blade still.
      */
     blades: {
-        count: 240000,
+        count: 230000,
         segs: 4,
         width: { min: 0.018, spread: 0.016 },
         height: { min: 0.12, spread: 0.18 },

@@ -154,31 +154,25 @@ export interface CampLawn {
  * A lawn whose builder is a chunk of its own (the blades,
  * `camp-3d-blade-grass.ts`, which would not fit the camp chunk's gzip cap,
  * `CAMP_3D.maxGzipBytes`): its group (`camp-3d-grass`) stands from the
- * start, empty, and the lawn's draws join it when the chunk lands, at the
- * last setting asked. Until then, or if the chunk never comes, it draws
- * nothing; `ready` settles either way.
+ * start, empty. The chunk is asked for at the first setting that draws
+ * grass (`campGrassShown`: never at Low or on the software row), and the
+ * lawn's draws join the group when it lands, at the last setting asked.
+ * Until then, or if the chunk never comes, it draws nothing; `ready`
+ * settles when it has landed or failed, at once if nothing asked for it.
  */
 export class CampLazyLawn implements CampLawn {
     readonly group = new THREE.Group();
-    readonly ready: Promise<void>;
     private lawn: CampLawn | null = null;
+    private loading: Promise<void> | null = null;
     private settings: Pick<GraphicsSettings, 'foliageDensity'> | null = null;
     private disposed = false;
 
-    constructor(load: () => Promise<CampLawn>) {
+    constructor(private readonly load: () => Promise<CampLawn>) {
         this.group.name = 'camp-3d-grass';
-        this.ready = load().then(
-            lawn => {
-                if (this.disposed) {
-                    lawn.dispose();
-                    return;
-                }
-                this.lawn = lawn;
-                if (this.settings) lawn.applyGraphics(this.settings);
-                for (const mesh of lawn.meshes) this.group.add(mesh);
-            },
-            () => undefined,
-        );
+    }
+
+    get ready(): Promise<void> {
+        return this.loading ?? Promise.resolve();
     }
 
     get meshes(): readonly THREE.Mesh[] {
@@ -187,7 +181,8 @@ export class CampLazyLawn implements CampLawn {
 
     applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): void {
         this.settings = settings;
-        this.lawn?.applyGraphics(settings);
+        if (this.lawn) this.lawn.applyGraphics(settings);
+        else if (!this.loading && !this.disposed && campGrassShown(settings)) this.loading = this.land();
     }
 
     get count(): number {
@@ -202,6 +197,24 @@ export class CampLazyLawn implements CampLawn {
         this.disposed = true;
         this.group.removeFromParent();
         this.lawn?.dispose();
+    }
+
+    private land(): Promise<void> {
+        return this.load().then(
+            lawn => {
+                if (this.disposed) {
+                    lawn.dispose();
+                    return;
+                }
+                this.lawn = lawn;
+                if (this.settings) lawn.applyGraphics(this.settings);
+                for (const mesh of lawn.meshes) this.group.add(mesh);
+            },
+            // No chunk, no lawn: the next setting that draws grass asks again.
+            () => {
+                this.loading = null;
+            },
+        );
     }
 }
 
