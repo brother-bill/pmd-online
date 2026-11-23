@@ -42,6 +42,7 @@ const MENU = read(
     'src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts',
 );
 const STYLES = read('src/styles.scss');
+const CHROME = read('src/app/features/dungeon/ui/hud/_dungeon-hud-chrome.scss');
 
 /** The first capture of `pattern` in `source` — or a loud miss. */
 function capture(source: string, pattern: RegExp, what: string): string {
@@ -60,8 +61,9 @@ const panel = {
         /\.ground-menu\s*\{[^}]*width:\s*min\(\d+px,\s*calc\(var\(--ui-box-w, 1920px\) - (\d+)px\)\)/,
         'panel gutter',
     ),
-    // The HUD panel's line (owner playtest 2026-11-22), a design px width.
-    border: number(STYLES, /--hud-panel-border:\s*(\d+)px solid/, 'HUD panel border width'),
+    // The dungeon HUD family's frame (owner 2026-11-23: the Action menu
+    // wears chrome.panel-frame), a design px width.
+    border: number(CHROME, /\$frame-width:\s*(\d+)px;/, 'HUD chrome frame width'),
     titlePadRight: number(PANEL, /\n\.menu-title\s*\{[^}]*padding:\s*\d+px (\d+)px \d+px var\(--pmd-menu-inset\)/, 'title padding'),
     // The shared left inset: the arrow's offset, its box (font-scaled), the gap.
     cursorLeft: number(PANEL, /--pmd-menu-cursor-left:\s*(\d+)px/, 'cursor offset'),
@@ -185,9 +187,13 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
         expect(rows).toMatch(/--lib-game-menu-item-padding:\s*\d+px \d+px \d+px var\(--pmd-menu-inset\);/);
         expect(rows).toMatch(/--lib-game-menu-cursor-offset-left:\s*var\(--pmd-menu-cursor-left\);/);
         expect(rows).toMatch(/--lib-game-menu-cursor-width:\s*var\(--pmd-menu-cursor-box\);/);
-        // No page of the ground menu restates a row padding of its own.
+        // No page of the ground menu restates a row padding of its own, and
+        // the one padding it does set (the title as a header strip, flush with
+        // the panel's top) keeps the shared inset on its left.
         expect(MENU).not.toMatch(/--lib-game-menu-item-padding/);
-        expect(MENU).not.toMatch(/\.menu-(?:title|item|info)\s*\{[^}]*padding/);
+        const paddings = [...MENU.matchAll(/\.menu-(?:title|item|info)\s*\{[^}]*?padding:\s*([^;]+);/g)].map(m => m[1]);
+        expect(paddings).toEqual(['8px 16px 8px var(--pmd-menu-inset)']);
+        expect(MENU).not.toMatch(/\.menu-(?:item|info)\s*\{[^}]*padding/);
     });
 
     it('gives the list pages and the bag one row height', () => {
@@ -294,7 +300,11 @@ function token(name: string): string {
     return value.trim();
 }
 
-describe('the menu panel’s colours on its translucent fill', () => {
+/**
+ * The shared panel's own fill: what the hub's Tab menu (and any other wearer
+ * of pmd-menu-panel.scss that does not restate its surface) still draws on.
+ */
+describe('the shared menu panel’s colours on its translucent fill', () => {
     const fill = /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(token('pmd-menu-panel-bg'));
     if (!fill) throw new Error('--pmd-menu-panel-bg is no longer an rgba() fill');
     const rgb = fill.slice(1, 4).map(Number) as Rgb;
@@ -316,7 +326,6 @@ describe('the menu panel’s colours on its translucent fill', () => {
         ['info line (--pmd-info)', hex(token('pmd-info'))],
         ['bag counter (--pmd-gold-bright)', hex(token('pmd-gold-bright'))],
         ['sticky / hits-allies (--pmd-warn)', hex(token('pmd-warn'))],
-        ['empty PP', hex(capture(MENU, /\.move-pp\.empty\s*\{[^}]*color:\s*(#[0-9a-f]{6})/i, 'empty PP'))],
     ];
 
     it.each(TEXT)('%s is at least 4.5:1 wherever the panel sits', (_name, colour) => {
@@ -325,18 +334,86 @@ describe('the menu panel’s colours on its translucent fill', () => {
         }
     });
 
-    it('dims secondary text (counts, PP) no further than 4.5:1', () => {
-        const dim = number(PANEL, /\.item-count\s*\{[^}]*opacity:\s*([\d.]+)/, 'count opacity');
-        for (const surface of surfaces) {
-            expect(contrast(over(WHITE, dim, surface), surface)).toBeGreaterThanOrEqual(4.5);
-        }
-    });
-
     it('rings the cursor row in a colour at least 3:1 against the panel (SC 1.4.11)', () => {
         expect(PANEL).toMatch(
             /\.menu-item\.selected\s*\{[^}]*outline:\s*2px solid var\(--pmd-gold\)/,
         );
         for (const surface of surfaces) {
+            expect(contrast(hex(token('pmd-gold')), surface)).toBeGreaterThanOrEqual(3);
+        }
+    });
+});
+
+/**
+ * The dungeon's Action menu (owner 2026-11-23: "the Action dialog menu
+ * background color is not matching the UI of the rest of the dungeon HUD").
+ * It wears the HUD family's panel, chrome.panel-frame, and its title is a
+ * chrome.header-strip, so its text sits on the opaque --dhud-panel-* gradient
+ * (both ends), the header's wash over the light end, and the cursor row's
+ * wash over either end. Opaque, so the floor under it no longer matters.
+ */
+describe('the Action menu’s colours on the dungeon HUD panel', () => {
+    const WHITE: Rgb = [255, 255, 255];
+    const alphaOf = (name: string) => {
+        const parts = /^rgba\(255, 255, 255, ([\d.]+)\)$/.exec(token(name));
+        if (!parts) throw new Error(`--${name} is no longer a white wash`);
+        return Number(parts[1]);
+    };
+    const ends = [hex(token('dhud-panel-top')), hex(token('dhud-panel-bg'))];
+    const header = over(WHITE, alphaOf('dhud-header-bg'), ends[0]);
+    const rowWash = number(MENU, /--lib-game-menu-item-active-bg:\s*rgba\(255, 255, 255, ([\d.]+)\)/, 'row wash');
+    const bagWash = number(PANEL, /\.menu-item\.selected\s*\{[^}]*rgba\(255, 255, 255, ([\d.]+)\)/, 'bag wash');
+    const rows = [...ends, ...[rowWash, bagWash].flatMap(wash => ends.map(end => over(WHITE, wash, end)))];
+
+    it('draws the panel and its title from the HUD chrome, not a colour of its own', () => {
+        expect(MENU).toContain("@use './dungeon-hud-chrome' as chrome;");
+        expect(MENU).toContain('class="ground-menu dhud-surface lib-game-focus-strong"');
+        expect(MENU).toMatch(/\.ground-menu\.dhud-surface\s*\{\s*@include chrome\.panel-frame;/);
+        expect(MENU).toMatch(/\.ground-menu\.dhud-surface \.menu-title\s*\{\s*@include chrome\.header-strip\(16px, top\);/);
+        // The mixin paints the gradient from the tokens this suite measures.
+        expect(CHROME).toMatch(/linear-gradient\(175deg, var\(--dhud-panel-top\) 0%, var\(--dhud-panel-bg\) 70%\)/);
+        // No literal fill, frame or text colour in the menu's own sheet.
+        expect(MENU).not.toMatch(/(?<![-\w])(?:background|border(?:-[a-z]+)?|color):\s*(?:#[0-9a-f]{3,8}|rgba?\()/i);
+    });
+
+    const TEXT: [string, Rgb][] = [
+        ['row text (--dhud-text)', hex(token('dhud-text'))],
+        ['info line (--pmd-info)', hex(token('pmd-info'))],
+        ['sticky / hits-allies (--pmd-warn)', hex(token('pmd-warn'))],
+        ['hits allies, armed (--dhud-ally-armed)', hex(token('dhud-ally-armed'))],
+        ['empty PP (--dhud-pp-out)', hex(token('dhud-pp-out'))],
+        ['chain bracket (--pmd-gold)', hex(token('pmd-gold'))],
+    ];
+
+    it('reads the spent-move and armed colours from those tokens', () => {
+        expect(MENU).toMatch(/\.move-pp\.empty\s*\{[^}]*color:\s*var\(--dhud-pp-out\)/);
+        expect(MENU).toMatch(/\.ally-warn\.armed\s*\{[^}]*color:\s*var\(--dhud-ally-armed\)/);
+    });
+
+    it.each(TEXT)('%s is at least 4.5:1 on every row surface', (_name, colour) => {
+        for (const surface of rows) {
+            expect(contrast(colour, surface)).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it.each([
+        ['the title (--dhud-header-text)', 'dhud-header-text'],
+        ['the bag counter (--pmd-gold-bright)', 'pmd-gold-bright'],
+    ])('%s is at least 4.5:1 on the header strip', (_name, name) => {
+        // --dhud-header-text is an alias of another token.
+        const value = token(name).replace(/^var\(--([\w-]+)\)$/, (_m, alias: string) => token(alias));
+        expect(contrast(hex(value), header)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('dims secondary text (counts, PP) no further than 4.5:1', () => {
+        const dim = number(PANEL, /\.item-count\s*\{[^}]*opacity:\s*([\d.]+)/, 'count opacity');
+        for (const surface of rows) {
+            expect(contrast(over(WHITE, dim, surface), surface)).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it('rings the cursor row in a colour at least 3:1 against the panel (SC 1.4.11)', () => {
+        for (const surface of rows) {
             expect(contrast(hex(token('pmd-gold')), surface)).toBeGreaterThanOrEqual(3);
         }
     });
