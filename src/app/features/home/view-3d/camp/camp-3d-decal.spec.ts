@@ -32,6 +32,11 @@ function item(furnitureId: string, x: number, y: number): PlacedItem {
     return { instanceId: `${furnitureId}-${x}-${y}`, furnitureId, x, y, rot: 0, layer: getFurnitureDef(furnitureId)!.layer };
 }
 
+/** A floor piece's lift over its ground, by its row's layer (`home3dPiece`'s). */
+function liftOf(furnitureId: string): number {
+    return HOME_3D.floorLift[getFurnitureDef(furnitureId)!.layer as keyof typeof HOME_3D.floorLift];
+}
+
 const BLANKET = item('picnic_blanket', 1, 2);
 const MAT = { ...item('fiber_mat', 4, 4), flipX: true } as PlacedItem;
 const TABLE = item('table', 4, 1);
@@ -144,7 +149,7 @@ describe('camp3dYardPieces: a floor piece on the ramp', () => {
         expect(floors.map(entry => entry.piece.instanceId).sort()).toEqual([BLANKET.instanceId, MAT.instanceId].sort());
         for (const { piece, ground: under } of floors) {
             expect(under).toBeCloseTo(meshHeight(piece.x, piece.z), 6);
-            expect(piece.y).toBeCloseTo(under + HOME_3D.floorLift[getFurnitureDef(piece.furnitureId)!.layer], 12);
+            expect(piece.y).toBeCloseTo(under + liftOf(piece.furnitureId), 12);
         }
     });
 });
@@ -158,7 +163,7 @@ describe('Camp3dProps: a floor piece is a piece of its ground (#4720 fault 1)', 
             expect(floors.map(mesh => mesh.userData['instanceId']).sort()).toEqual([BLANKET.instanceId, MAT.instanceId].sort());
             for (const mesh of floors) {
                 mesh.updateWorldMatrix(true, false);
-                const lift = HOME_3D.floorLift[getFurnitureDef(mesh.userData['furnitureId'] as string)!.layer];
+                const lift = liftOf(mesh.userData['furnitureId'] as string);
                 const position = mesh.geometry.getAttribute('position');
                 const normal = mesh.geometry.getAttribute('normal');
                 const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
