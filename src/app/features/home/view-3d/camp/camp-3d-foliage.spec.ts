@@ -23,8 +23,11 @@ const DETAIL = { cover: 0.1, reach: 40 };
  * models now (`cover.wildFlowers`, `CampWildFlowers`), so no heads.
  */
 const HEADS: CampBiome = { ...campBiome('forest'), cover: { ...campBiome('forest').cover, wildFlowers: undefined } };
-/** The forest's own draws in `CAMP_3D.worldCalls`: less the sky, the pond, the grass's variants and the wild flowers (two a kind). */
-const FOREST_CALLS = CAMP_3D.worldCalls - 2 - CAMP_3D.grass.variants.length - 2 * CAMP_3D.wildFlowers.maxKinds;
+/**
+ * The forest's own instanced draws in `CAMP_3D.worldCalls`: less the sky, the pond, the grass's variants, the wild
+ * flowers (two a kind) and the cover's contacts (one, in a group of its own: `ContactShadows`).
+ */
+const FOREST_CALLS = CAMP_3D.worldCalls - 2 - CAMP_3D.grass.variants.length - 2 * CAMP_3D.wildFlowers.maxKinds - 1;
 
 function instances(mesh: THREE.InstancedMesh): THREE.Vector3[] {
     const m = new THREE.Matrix4();
@@ -90,6 +93,60 @@ describe('CampFoliage', () => {
         }
         expect(theirs).toHaveLength(FOREST_CALLS - 2);
         models.dispose();
+    });
+
+    it('tints each bush, shrub and fern its own, warmer or cooler, lighter or darker', () => {
+        foliage.applyGraphics(graphicsPreset('ultra'));
+        const c = new THREE.Color();
+        let warm = 0;
+        let cool = 0;
+        for (const mesh of [...named('bush'), ...named('shrub'), ...named('ferns')]) {
+            const tints = Array.from({ length: mesh.count }, (_, i) => mesh.getColorAt(i, c).clone());
+            if (tints.length > 3) expect(new Set(tints.map(t => t.getHexString())).size, mesh.name).toBeGreaterThan(tints.length / 2);
+            for (const t of tints) {
+                if (t.r > t.b) warm++;
+                if (t.r < t.b) cool++;
+            }
+        }
+        expect(warm).toBeGreaterThan(0);
+        expect(cool).toBeGreaterThan(0);
+        // The bushes' and shrubs' cards are the round leaves', in the lawn's wind; the trees keep their own.
+        const bushMaterial = named('bush')[0].material as THREE.MeshLambertMaterial;
+        expect(named('shrub').every(mesh => mesh.material === bushMaterial)).toBe(true);
+        expect(bushMaterial).not.toBe(named('tree-leaves')[0].material);
+        expect(bushMaterial.map).not.toBe((named('tree-leaves')[0].material as THREE.MeshLambertMaterial).map);
+    });
+
+    it('lays a soft dark contact under every bush, shrub and fern drawn, from the lawn\'s density up, fainter under the sun\'s shadow', () => {
+        const contacts = foliage.contactsGroup.children[0] as THREE.InstancedMesh;
+        // Beside the forest's opaque draws, never among them; casting nothing, kept from the AO pass.
+        expect(foliage.group.children).not.toContain(foliage.contactsGroup);
+        expect(contacts.castShadow).toBe(false);
+        expect(foliage.hiddenFromAo).toContain(contacts);
+        for (const preset of ['software', 'low', 'medium', 'high', 'ultra'] as const) {
+            const settings = graphicsPreset(preset);
+            foliage.applyGraphics(settings);
+            const counts = foliage.counts();
+            const shown = settings.foliageDensity >= CAMP_3D.grass.fromDensity;
+            expect(counts.contacts, preset).toBe(shown ? counts.bushes + counts.shrubs + counts.ferns : 0);
+            expect(contacts.visible, preset).toBe(shown && counts.contacts > 0);
+        }
+        const opacity = () => (contacts.material as THREE.MeshBasicMaterial).opacity;
+        foliage.applyGraphics(graphicsPreset('high'));
+        expect(opacity()).toBeCloseTo(CAMP_3D.cover.contact.alpha * CAMP_3D.cover.contact.underShadowMap, 6);
+        foliage.applyGraphics({ ...graphicsPreset('high'), shadowMapSize: 0 });
+        expect(opacity()).toBeCloseTo(CAMP_3D.cover.contact.alpha, 6);
+        // Each contact on the ground at its plant's foot, as wide as the plant's reach.
+        const m = new THREE.Matrix4();
+        const at = new THREE.Vector3();
+        const size = new THREE.Vector3();
+        for (let i = 0; i < contacts.count; i++) {
+            contacts.getMatrixAt(i, m);
+            m.decompose(at, new THREE.Quaternion(), size);
+            expect(at.y).toBeCloseTo(world.heightAt(at.x, at.z) + 0.012, 4);
+            expect(size.x).toBeGreaterThan(0.4);
+        }
+        foliage.applyGraphics(graphicsPreset('ultra'));
     });
 
     it('lets canopies cast shadows but not take them, and keeps cut-out cards from the AO pass', () => {

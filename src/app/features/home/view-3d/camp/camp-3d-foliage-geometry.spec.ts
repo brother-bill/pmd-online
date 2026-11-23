@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import {
-    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, flowerHead, flowerStem, grassTuft, leafClusterPixels, leafClusterTexture,
-    OAK_PALETTES, oak, rock, solidBush,
+    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, FERN, fern, flowerHead, flowerStem, grassTuft, leafClusterPixels, leafClusterTexture,
+    OAK_PALETTES, oak, rock, shrub, solidBush,
 } from './camp-3d-foliage-geometry';
 
 /** The camp's procedural plants and rocks (ticket #3338). */
@@ -137,5 +137,100 @@ describe('leaf cluster cutout', () => {
         expect(texture.minFilter).toBe(THREE.LinearFilter);
         expect(texture.colorSpace).toBe(THREE.SRGBColorSpace);
         texture.dispose();
+    });
+});
+
+/** A vertex colour's luminance. */
+function luminanceAt(geometry: THREE.BufferGeometry, i: number): number {
+    const colour = geometry.getAttribute('color');
+    return 0.2126 * colour.getX(i) + 0.7152 * colour.getY(i) + 0.0722 * colour.getZ(i);
+}
+
+/** The mean of `f` over the vertices `keep` picks. */
+function meanOf(geometry: THREE.BufferGeometry, keep: (p: THREE.Vector3) => boolean, f: (i: number) => number): number {
+    const position = geometry.getAttribute('position');
+    const p = new THREE.Vector3();
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < position.count; i++) {
+        p.fromBufferAttribute(position, i);
+        if (!keep(p)) continue;
+        sum += f(i);
+        n++;
+    }
+    return n ? sum / n : NaN;
+}
+
+describe('the soft cover (owner 2026-11-23: no hard jagged silhouettes)', () => {
+    it('builds a fern of arching fronds, each pairs of rounded three-triangle leaflets and one at its tip', () => {
+        const geometry = fern(4);
+        const triangles = geometry.getAttribute('position').count / 3;
+        expect(triangles).toBe(FERN.fronds * (FERN.pairs * 2 + 1) * 3);
+        // Arched: every frond rises off the ground and comes back down toward its tip.
+        const box = new THREE.Box3().setFromBufferAttribute(geometry.getAttribute('position') as THREE.BufferAttribute);
+        expect(box.max.y).toBeGreaterThan(0.18);
+        expect(box.max.y).toBeLessThan(0.5);
+        // Normals lean out from the crown and up; dark at its heart, light at the tips, darkest at the foot.
+        const position = geometry.getAttribute('position');
+        const normal = geometry.getAttribute('normal');
+        const p = new THREE.Vector3();
+        const n = new THREE.Vector3();
+        for (let i = 0; i < position.count; i++) {
+            p.fromBufferAttribute(position, i);
+            n.fromBufferAttribute(normal, i);
+            expect(n.y).toBeGreaterThan(0);
+            if (Math.hypot(p.x, p.z) > 0.1) expect(n.x * p.x + n.z * p.z).toBeGreaterThan(0);
+        }
+        const heart = meanOf(geometry, q => Math.hypot(q.x, q.z) < 0.15, i => luminanceAt(geometry, i));
+        const tips = meanOf(geometry, q => Math.hypot(q.x, q.z) > 0.4, i => luminanceAt(geometry, i));
+        expect(tips).toBeGreaterThan(heart * 1.3);
+        const { min, max } = sways(geometry);
+        expect(min).toBeLessThan(0.01);
+        expect(max).toBeCloseTo(0.3, 2);
+    });
+
+    for (const [name, geometry] of [
+        ['bush', bush(11, BUSH_PALETTES[0])], ['upright shrub', shrub('upright', 31)], ['spreading shrub', shrub('spreading', 32)],
+    ] as const) {
+        it(`shades the ${name} as a rounded mass: normals out from its heart, dark inside to light outside, darkest at its foot`, () => {
+            const position = geometry.getAttribute('position');
+            const normal = geometry.getAttribute('normal');
+            const box = new THREE.Box3().setFromBufferAttribute(position as THREE.BufferAttribute);
+            const heart = box.getCenter(new THREE.Vector3());
+            heart.y = box.min.y + (box.max.y - box.min.y) * 0.35;
+            const p = new THREE.Vector3();
+            const n = new THREE.Vector3();
+            let outward = 0;
+            for (let i = 0; i < position.count; i++) {
+                p.fromBufferAttribute(position, i);
+                n.fromBufferAttribute(normal, i);
+                if (n.dot(p.sub(heart)) > 0) outward++;
+            }
+            expect(outward / position.count).toBeGreaterThan(0.95);
+            // The quarter of its vertices nearest its heart against the quarter farthest out.
+            const byReach = Array.from({ length: position.count }, (_, i) => i)
+                .sort((a, b) => p.fromBufferAttribute(position, a).distanceTo(heart) - n.fromBufferAttribute(position, b).distanceTo(heart));
+            const quarter = Math.floor(position.count / 4);
+            const mean = (list: number[]) => list.reduce((sum, i) => sum + luminanceAt(geometry, i), 0) / list.length;
+            expect(mean(byReach.slice(-quarter))).toBeGreaterThan(mean(byReach.slice(0, quarter)));
+            const foot = meanOf(geometry, q => q.y < box.min.y + 0.08, i => luminanceAt(geometry, i));
+            const crown = meanOf(geometry, q => q.y > box.max.y - 0.15, i => luminanceAt(geometry, i));
+            expect(crown).toBeGreaterThan(foot * 1.4);
+        });
+    }
+
+    it('cuts the bushes\' cards from round leaves: as all-or-nothing as the trees\' pointed ones, and fuller', () => {
+        const size = 128;
+        const pointed = leafClusterPixels(size);
+        const round = leafClusterPixels(size, 5, 'round');
+        let pointedCover = 0;
+        let roundCover = 0;
+        for (let i = 3; i < round.length; i += 4) {
+            expect([0, 255]).toContain(round[i]);
+            if (round[i]) roundCover++;
+            if (pointed[i]) pointedCover++;
+        }
+        expect(roundCover).toBeGreaterThan(pointedCover);
+        expect(leafClusterTexture(size, 'round').image.data).toEqual(round);
     });
 });

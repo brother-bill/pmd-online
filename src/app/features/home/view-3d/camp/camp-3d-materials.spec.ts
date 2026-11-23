@@ -17,6 +17,26 @@ function compiled(material: THREE.Material): THREE.WebGLProgramParametersWithUni
     return shader;
 }
 
+describe('foliageMaterials', () => {
+    it('gives the bushes their own round-leaf cards and the plants the field wind, the trees their sway', () => {
+        const leaf = new THREE.Texture();
+        const round = new THREE.Texture();
+        const materials = foliageMaterials(foliageUniforms(), leaf, round);
+        expect(materials.leaves.map).toBe(leaf);
+        expect(materials.bush.map).toBe(round);
+        expect([materials.bush.alphaTest, materials.bush.alphaToCoverage, materials.bush.side]).toEqual([CAMP_3D.forest.alphaTest, true, THREE.DoubleSide]);
+        for (const material of [materials.bush, materials.plants]) expect(compiled(material).vertexShader).toContain('campGroundNoise(');
+        for (const material of [materials.leaves, materials.conifer, materials.bark]) expect(compiled(material).vertexShader).toContain('float gust =');
+        expect(compiled(materials.bush).uniforms['uAmp'].value).toBe(CAMP_3D.wind.field.bushes);
+        expect(compiled(materials.plants).uniforms['uAmp'].value).toBe(CAMP_3D.wind.field.plants);
+        // Smaller than the grass's: the blades bend by their whole `bend`.
+        expect(CAMP_3D.wind.field.bushes).toBeLessThan(1);
+        expect(CAMP_3D.wind.field.plants).toBeLessThan(1);
+        for (const material of materials.all) expect(material.transparent).toBe(false);
+        materials.dispose();
+    });
+});
+
 describe('stylize', () => {
     it('adds the wind after three\'s begin_vertex, reading sway and the instance\'s place', () => {
         const uniforms = foliageUniforms();
@@ -33,6 +53,23 @@ describe('stylize', () => {
         expect(shader.uniforms['uWind']).toBe(uniforms.uWind);
         expect(shader.uniforms['uAmp'].value).toBe(0.06);
         expect(shader.uniforms['uRimK'].value).toBe(0.55);
+    });
+
+    it('bends a `field` material down the lawn\'s scrolling wind, held still by uWind (Reduce Motion)', () => {
+        const uniforms = foliageUniforms();
+        const shader = compiled(stylize(new THREE.MeshLambertMaterial(), uniforms, { amp: 0.45, key: 'bush', wind: 'field' }));
+        expect(shader.vertexShader).toContain('float campGroundNoise(vec2 p)');
+        expect(shader.vertexShader).toMatch(/#include <begin_vertex>[\s\S]*float windPush = sway \* uAmp \* uWind \*/);
+        // The blades' own numbers: their direction, scale, speed and bend.
+        const { dir, scale, speed, bend } = CAMP_3D.blades.wind;
+        expect(shader.vertexShader).toContain(`vec2 windDir = vec2(${dir[0].toFixed(4)}, ${dir[1].toFixed(4)});`);
+        expect(shader.vertexShader).toContain(`windRoot.xz * ${scale.toFixed(4)} - windDir * (uTime * ${speed.toFixed(4)})`);
+        expect(shader.vertexShader).toContain(`windGust * windGust * ${bend.toFixed(4)}`);
+        // Down wind in the world's axes, whatever the instance's turn.
+        expect(shader.vertexShader).toContain('transpose(windFrame)');
+        expect(shader.vertexShader).not.toContain('float gust =');
+        expect(shader.uniforms['uWind']).toBe(uniforms.uWind);
+        expect(shader.uniforms['uAmp'].value).toBe(0.45);
     });
 
     it('adds no rim light without a rim', () => {

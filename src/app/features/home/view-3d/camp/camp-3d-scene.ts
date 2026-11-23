@@ -484,7 +484,7 @@ export class Camp3dScene {
                 { seed: this.facts.terrainId, keepOut },
             );
             built.push(this.foliage);
-            this.scene.add(this.foliage.group);
+            this.scene.add(this.foliage.group, this.foliage.contactsGroup);
             const grassShare = (options.foliage ?? FULL_FOLIAGE).cover * biome.grass.share;
             const ground = options.ground ?? CAMP_3D.world;
             const mesh = { size: ground.size, coarseStep: ground.coarseStep * this.groundStepScale };

@@ -321,7 +321,6 @@ export const CAMP_3D = {
         conifer: 0.05,
         bark: 0.05,
         grass: 1.0,
-        plants: 0.6,
         /**
          * The gust every plant shares: `base + swing·sin(t·rate + x·x + z·z)`,
          * world units and seconds. The foliage shader writes it into its
@@ -329,6 +328,16 @@ export const CAMP_3D = {
          * (`campWindGust`), so a gust crossing the yard bends both together.
          */
         gust: { base: 0.65, swing: 0.35, rate: 0.55, x: 0.06, z: 0.04 },
+        /**
+         * The lawn's field wind (`stylize`'s `field`, `blades.wind`) on the
+         * ground cover, each its share of the blades' bend (owner 2026-11-23:
+         * the grass's wind, smaller): the ferns (and the heads of a camp
+         * with no flower models) and the bushes and shrubs. A fern's tip
+         * weighs 0.3 of its height and a bush's crown 0.25, so at a full
+         * gust a fern bends about a tenth of a unit and a bush half that,
+         * where a tall blade bends 0.55 of its height.
+         */
+        field: { plants: 0.6, bushes: 0.45 },
         /** Rim strength per material, times the time of day's. */
         rim: { leaves: 0.55, conifer: 0.4, grass: 0.25, plants: 0.2 },
     },
@@ -521,6 +530,21 @@ export const CAMP_3D = {
         /** Flowers and bushes never thin below this share. */
         flowerFloor: 0.4,
         bushFloor: 0.5,
+        /**
+         * Each bush's, shrub's and fern's own tint over its palette (owner
+         * 2026-11-23): `hue` warms or cools it by up to that much (± half,
+         * red up and blue down together), `light` lightens or darkens it
+         * (± half). From a stream of its own, so nothing moves.
+         */
+        tint: { hue: 0.16, light: 0.2 },
+        /**
+         * The soft dark contact under each one (`ContactShadows`, one draw
+         * for all of them), from `grass.fromDensity` up, where the lawn
+         * grows round them: `alpha`, fainter by `underShadowMap` where the
+         * sun casts, and its width over the plant's reach (`reach`, its
+         * radius at its scale).
+         */
+        contact: { alpha: 0.34, underShadowMap: 0.55, reach: 2.3, fernReach: 1.3 },
         flowerColours: [0xe8433f, 0xf5c53a, 0x5a7fe0, 0xf4f1ea, 0xb16ad8, 0xff8a4a],
     },
     /**
@@ -685,7 +709,7 @@ export const CAMP_3D = {
      * three shrubs, four rocks), the grass, one a tuft variant (the
      * Forest's blades, one), and the wild flowers where their models stand
      * (`wildFlowers`: two a kind, `maxKinds` at most, in place of the heads
-     * and stems). Each ground pickup is one more, like a yard piece. A slot
+     * and stems), and the cover's soft contacts (one). Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
      * and `models`. The authored landscape (`CampScenery`) is not in
@@ -695,7 +719,7 @@ export const CAMP_3D = {
      */
     houseCalls: 1,
     sceneryCalls: 2,
-    worldCalls: 2 + 8 * 3 + 10 + 3 + 3 + 2 * 5,
+    worldCalls: 2 + 8 * 3 + 10 + 3 + 3 + 2 * 5 + 1,
     /**
      * The phone tiers' measured budget (#3303 step 7, doc 58 §1.7), held
      * EXACTLY by `camp-3d-scene.spec.ts`, so a new draw is a decision that
@@ -746,10 +770,14 @@ export const CAMP_3D = {
      * placeholders), so they are `wildFlowerDrawBudget`, on top of this, once
      * their files land. Heads and stems cast nothing and were kept from GTAO,
      * so the shadow and AO passes are unchanged. Every other camp keeps its
-     * two (`worldCalls` still counts them).
+     * two (`worldCalls` still counts them). The same day, +1 main at Full:
+     * the soft contacts under the bushes, shrubs and ferns
+     * (`cover.contact`), ONE instanced draw for all of them from
+     * `grass.fromDensity` up, casting nothing and kept from GTAO; Light lays
+     * none.
      */
     drawBudget: {
-        full: { main: 75, shadow: 44, ao: 18 },
+        full: { main: 76, shadow: 44, ao: 18 },
         light: { main: 74, shadow: 0, ao: 0 },
     },
     /**

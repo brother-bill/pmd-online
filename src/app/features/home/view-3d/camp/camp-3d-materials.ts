@@ -211,37 +211,42 @@ export function stylize<M extends THREE.MeshLambertMaterial>(material: M, unifor
 }
 
 export interface FoliageMaterials {
-    /** Oak canopies and bushes: leaf cards cut out of the leaf texture. */
+    /** Oak canopies: leaf cards cut out of the leaf texture. */
     readonly leaves: THREE.MeshLambertMaterial;
+    /** Bushes, hedges and shrubs: their cards cut out of the round leaves, in the lawn's field wind. */
+    readonly bush: THREE.MeshLambertMaterial;
     readonly conifer: THREE.MeshLambertMaterial;
     readonly bark: THREE.MeshLambertMaterial;
-    /** Flowers and ferns. */
+    /** Flowers and ferns, in the lawn's field wind. */
     readonly plants: THREE.MeshLambertMaterial;
     readonly rock: THREE.MeshLambertMaterial;
     readonly all: readonly THREE.MeshLambertMaterial[];
     dispose(): void;
 }
 
-export function foliageMaterials(uniforms: FoliageUniforms, leafTexture: THREE.Texture): FoliageMaterials {
+/** `bushTexture`: the bushes' round leaves (`leafClusterTexture(size, 'round')`); absent, the trees' own. */
+export function foliageMaterials(uniforms: FoliageUniforms, leafTexture: THREE.Texture, bushTexture: THREE.Texture = leafTexture): FoliageMaterials {
     const { wind } = CAMP_3D;
-    const leaves = stylize(new THREE.MeshLambertMaterial({
+    const cards = (map: THREE.Texture) => new THREE.MeshLambertMaterial({
         vertexColors: true,
-        map: leafTexture,
+        map,
         alphaTest: CAMP_3D.forest.alphaTest,
         alphaToCoverage: true,
         side: THREE.DoubleSide,
-    }), uniforms, { amp: wind.leaves, rim: wind.rim.leaves, key: 'leaves' });
+    });
+    const leaves = stylize(cards(leafTexture), uniforms, { amp: wind.leaves, rim: wind.rim.leaves, key: 'leaves' });
+    const bush = stylize(cards(bushTexture), uniforms, { amp: wind.field.bushes, rim: wind.rim.leaves, key: 'bush', wind: 'field' });
     const conifer = stylize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, {
         amp: wind.conifer, rim: wind.rim.conifer, key: 'conifer',
     });
     const bark = stylize(new THREE.MeshLambertMaterial({ vertexColors: true }), uniforms, { amp: wind.bark, key: 'bark' });
     const plants = stylize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, {
-        amp: wind.plants, rim: wind.rim.plants, key: 'plants',
+        amp: wind.field.plants, rim: wind.rim.plants, key: 'plants', wind: 'field',
     });
     const rock = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const all = [leaves, conifer, bark, plants, rock];
+    const all = [leaves, bush, conifer, bark, plants, rock];
     return {
-        leaves, conifer, bark, plants, rock, all,
+        leaves, bush, conifer, bark, plants, rock, all,
         dispose: () => {
             for (const material of all) material.dispose();
         },
