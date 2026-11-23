@@ -155,8 +155,9 @@ describe('the camps\' wild flower rows', () => {
             // A camp lists water kinds only where it has water to float them on.
             if (wild.water.length || wild.shore?.length) expect(campBiome(id).world.hasPond || campBiome(id).world.pools.length > 0, id).toBe(true);
         }
-        expect(camps).toBeGreaterThan(0);
-        expect(campBiome('forest').cover.wildFlowers).toBeDefined();
+        // Every pilot camp grows them but the Snow, which stays bare.
+        expect(CAMP_3D_TERRAINS.filter(id => !campBiome(id).cover.wildFlowers)).toEqual(['snow']);
+        expect(camps).toBe(CAMP_3D_TERRAINS.length - 1);
     });
 
     it('shows from the lawn\'s own density', () => {
@@ -403,7 +404,9 @@ describe('the Forest\'s wild flowers, full size', () => {
  * 47,712 triangles); Spring 29 / 116 / 174 / 246 / 290 (812 / 3,248 /
  * 4,872 / 6,888 / 8,120); Cliff 52 / 210 / 315 / 446 / 525 (1,456 /
  * 5,880 / 8,820 / 12,488 / 14,700); Cave Stop 13 / 54 / 82 / 116 / 137
- * (364 / 1,512 / 2,296 / 3,248 / 3,836).
+ * (364 / 1,512 / 2,296 / 3,248 / 3,836); Canyon 51 / 205 / 308 / 436 / 514
+ * (1,428 / 5,740 / 8,624 / 12,208 / 14,392). The Snow grew none and grows
+ * none.
  */
 const CAMPS: Readonly<Partial<Record<TerrainId, Readonly<Record<(typeof PRESETS)[number], { readonly plants: number; readonly triangles: number }>>>>> = {
     forest: FOREST,
@@ -434,6 +437,13 @@ const CAMPS: Readonly<Partial<Record<TerrainId, Readonly<Record<(typeof PRESETS)
         medium: { plants: 17, triangles: 20_349 },
         high: { plants: 25, triangles: 29_925 },
         ultra: { plants: 29, triangles: 34_713 },
+    },
+    canyon: {
+        software: { plants: 0, triangles: 0 },
+        low: { plants: 0, triangles: 0 },
+        medium: { plants: 28, triangles: 40_088 },
+        high: { plants: 41, triangles: 60_327 },
+        ultra: { plants: 45, triangles: 65_120 },
     },
 };
 

@@ -1031,6 +1031,17 @@ const CANYON: CampBiome = {
         moss: false,
         bankFootprint: 1.2,
         viewClear: 6,
+        // A dry canyon floor's (owner 2026-11-23): sunflowers, poppies and mums, sparse, each in a
+        // tight dry clump, never in the river.
+        wildFlowers: {
+            meadow: [
+                { species: 'sunflower', colours: ['yellow', 'orange'], weight: 3 },
+                { species: 'poppy', colours: ['red', 'orange'], weight: 2 },
+                { species: 'mum', colours: ['yellow', 'white', 'red'], weight: 2 },
+            ],
+            water: [],
+            scatter: { colonies: 10, colonyDrifts: { min: 1, spread: 1 }, plants: { min: 3, spread: 2 }, radius: 0.45, gap: 0.22 },
+        },
     },
     // Dry bunchgrass, in blades (2026-11-23): clumped (a low floor), leaning to straw and olive, many dry tips and seed heads, a thin under-layer.
     grass: {
