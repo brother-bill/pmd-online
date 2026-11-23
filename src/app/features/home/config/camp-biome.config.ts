@@ -361,8 +361,8 @@ const CAVESTOP: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 9,
     },
-    // A shaded hollow: low mossy clumps over long wisps, a little shorter.
-    grass: { share: 0.7, mix: [0.45, 0.4, 0.15], height: 0.9 },
+    // A shaded hollow: single blades (owner 2026-11-23), a little shorter.
+    grass: { share: 0.7, blades: true, height: 0.9 },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
