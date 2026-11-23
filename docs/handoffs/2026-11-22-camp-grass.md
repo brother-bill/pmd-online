@@ -886,3 +886,164 @@ Tuning is all data: `CAMP_3D.blades` (the counts, `under`, `patches`,
   named-spec allowance (`FLEET_E2E_STATE_DIR` is unset, so the guard
   refuses every run). It would only have shown the software row, which
   draws no grass.
+
+## Blade grass: every blade on the walkable lawn, and the tufts' code gone (2026-11-23)
+
+A follow-up carried over from closed PR 1779 (job 6751), redone on top of
+`main` after #1776 and #1778 rather than cherry-picked.
+
+### 1. The keep-out shortcut (a real placement bug)
+
+`main` still had the shortcut 1779 found. `CampBladeScatter.fillTo` took
+the exact `grassGround` test only in a ground-grid cell with a closed
+corner. It trusted a cell whose four corners were open to be all grass
+ground, which is true of a dirt strip but not of a pool's shore or a
+speck of tree bank one heightmap texel across. A new spec,
+`camp-3d-cover.spec.ts` "grows every blade and under-blade on the walkable
+lawn", runs every camp at Ultra and fails on any blade or under-blade off
+grass ground (dirt, water, bank, drop), in a keep-out, or past
+`grass.reach`. On `main` it failed three camps:
+
+| Camp | Blades off | Under-blades off | Why |
+|---|---|---|---|
+| Spring | 41 | 56 | in the pool's edge (`pondField` ≤ 1.12) |
+| Garden | 1 | 2 | a speck of tree bank (`onBank`) |
+| Canyon | 4 | 3 | specks of tree bank |
+
+No blade was ever on dirt, so the dirt half of the argument held on these
+maps.
+
+The fix (`camp-3d-blade-grass.ts`, `camp-world.ts`, `camp-3d-grass.ts`):
+
+- `grassGround` is now two parts: `grassOffDirt` (the costly
+  `dirtWeight`) and `grassGroundBesideDirt` (pond, pools, bank and drop,
+  cheap).
+- Every blade of both layers takes the whole test. A blade in a cell with
+  a closed corner takes it before its draws, as before. A blade in an
+  open cell takes it after its nine draws, so a blade dropped there
+  leaves the seeded stream where it was.
+- The dirt's part is skipped only where the grid PROVES there is none:
+  `CampWorld.dirtClearance`. It is a lower bound on the distance to any
+  ground with `dirtWeight` > 0: each feature's distance (path, yard,
+  trails), less its band and the most its edge noise can reach
+  (`fbmBound(2)` = 0.75 times the noise amount). Each distance moves no
+  faster than the point, so a node whose clearance reaches past a blade
+  proves `dirtWeight` is exactly 0 there. More than a unit off the path
+  it reads the coarse line less the most the fine one strays from it.
+- `camp-3d-cover.spec.ts` "bares no dirt within a point's dirt clearance"
+  probes the bound on every real map, out to its very edge. With the
+  noise term left out of the bound, it fails all seven camps.
+- Cost: an exact `dirtWeight` for every blade would have added 250 to
+  300 ms to an Ultra scatter. With the clearance, blades reaching
+  `dirtWeight` fell from 87,245 to 26,426 on the Forest. The scatter plus
+  grid now measures 0.36-0.56 s against `main`'s 0.32-0.58 s on the same
+  loaded box (vitest, jsdom), within its noise.
+
+**The look is unchanged by construction.** No config row, height, tint,
+density or share moved, and the stream stays aligned. Compared blade by
+blade against `main` at Ultra (both layers, every attribute byte):
+
+- The Forest, the Cave Stop and the Cliff are byte-identical: nothing of
+  theirs was off the lawn.
+- On the Spring, the Garden and the Canyon, every blade that stood on
+  grass is the same blade, in the same order, with the same bytes. Only
+  the 107 off-lawn blades are gone, and as many new ones from the
+  stream's tail take their count.
+
+### 2. The tuft lawn removed
+
+Every camp with grass grows blades, and the Snow (share 0) built a
+`CampGrass` of zero tufts: three empty, never-visible draws. No camp or
+preset reached a tuft. Removed:
+
+- `CampGrass`, `scatterCampGrass`, `GrassTuftPlacement` and
+  `CampGrassOptions`.
+- The biome's tuft-only `mix`, `height` and `tint` (five rows), and
+  `CAMP_3D.grass.tufts`, `grass.jitter` and each variant's `share`.
+- The tufts' specs.
+
+The Snow's lawn is now a `CampLazyLawn(null)`: no loader, no chunk asked
+for, no draw. A new biome spec holds that a camp has `blades` exactly
+when its `share` is above 0.
+
+Kept, because the lake still uses them: `CAMP_3D.grass.variants` (the
+tuft shapes: name, sway, build), `grassTuft`, `grassMaterial` and
+`CAMP_3D.wind.grass`. The near bank of Whiscash Pond (`lakeside-grass.ts`)
+grows those tufts. `grass.reach`, `fromDensity` and `triangleBudget` stay
+too: the blades read the first two, and the cover spec caps on the third.
+
+- **Draw budget:** `worldCalls` dropped the third grass draw it had kept
+  for the tufts (`... + 3 + 2 + ...`). `drawBudget`'s numbers are
+  unchanged: the Forest's case already drew two blade draws.
+  `camp-3d-foliage.spec.ts` subtracts the lawn's two.
+- **Chunk:** the camp chunk measured 177,380 B gzip, against 178,253 B on
+  `main` (−873 B: −1,131 B for the tufts, after +258 B for
+  `dirtClearance`), under the 179,200 B ceiling and above the 174,080 B
+  step. After merging #1782 (the procedural flower heads gone), it is
+  176,889 B against `main`'s 177,769 B (−880 B).
+
+### Before and after, per camp
+
+Instances (blades / under-blades) and triangles (7 a blade, 3 an
+under-blade) are the same before and after on every camp and preset, by
+the construction above. Software and Low draw none anywhere.
+
+| Camp | Medium | High | Ultra |
+|---|---|---|---|
+| Forest | 120,000 / 52,800 · 998,400 tri | 170,000 / 74,800 · 1,414,400 | 200,000 / 88,000 · 1,664,000 |
+| Cave Stop | 84,000 / 36,960 · 698,880 | 119,000 / 52,360 · 990,080 | 140,000 / 61,600 · 1,164,800 |
+| Spring | 102,000 / 44,880 · 848,640 | 144,500 / 63,580 · 1,202,240 | 170,000 / 74,800 · 1,414,400 |
+| Snow | 0 · 0 (3 empty tuft draws before, none after) | 0 · 0 | 0 · 0 |
+| Garden | 120,000 / 52,800 · 998,400 | 170,000 / 74,800 · 1,414,400 | 200,000 / 88,000 · 1,664,000 |
+| Cliff | 60,000 / 26,400 · 499,200 | 85,000 / 37,400 · 707,200 | 100,000 / 44,000 · 832,000 |
+| Canyon | 48,000 / 12,672 · 374,016 | 68,000 / 17,952 · 529,856 | 80,000 / 21,120 · 623,360 |
+
+### Behavior (decided)
+
+- Exact for every blade, with the grid only skipping the dirt's part
+  where it is proven. 1779 kept the dirt's shortcut on an argument (a
+  strip of dirt is wider than a cell's diagonal); the brief asked for an
+  exact test, and the bound costs about as little.
+- The open-cell test runs after a blade's draws, so every blade that was
+  right stays bit-identical. That is what makes this auto-landable.
+- The tufts' "way back for one camp" (the note above, from #1776) is git
+  history now, not live code: nothing reached it.
+- The trail's edge numbers (0.15, 0.2, 0.8, 0.3) were inline in
+  `dirtWeight`. They are named `TRAIL_EDGE` in `camp-world.ts` so that
+  `dirtClearance` reads the same ones. The values and the expressions
+  are unchanged.
+
+### Verification (this pass)
+
+- `pnpm run typecheck`: all five projects clean. `pnpm run lint`: exit 0.
+- `pnpm run test:dir src/app/features/home/view-3d src/app/features/fishing/view-3d`:
+  89 files, 1,636 tests green.
+- `pnpm run test` (the full unit suite, once): 1,630 files, 29,019
+  passed, 17 skipped, exit 0.
+- e2e: **NOT RUN.** No e2e spec changed, and a fleet box renders with
+  software GL, which draws no grass.
+
+### Merge pass (2026-11-23, after #1782)
+
+PR 1783 conflicted with `main` after #1782, which took the bloom-model
+flowers to five camps and removed the procedural flower heads.
+
+- **Merge:** `origin/main` is merged in. The four conflicts were all
+  prose, the draw count and an import:
+  - the `worldCalls` prose and sum, now `2 + 8 * 3 + 8 + 3 + 2 + 2 * 5 + 1`:
+    #1782's −2 for the heads and stems, and this branch's −1 for the third
+    grass draw;
+  - `camp-3d-foliage.ts`'s header;
+  - `camp-3d-foliage.spec.ts`'s `FOREST_CALLS` note;
+  - `camp-3d-biome.spec.ts`'s import, which keeps #1782's
+    `campCoverKeepOut` and drops `CampGrass`.
+- **The look is still unchanged by construction.** #1782 touched no grass
+  input: no `grass` or `blades` row, `camp-world.ts`, `camp-3d-grass.ts` or
+  `camp-3d-blade-grass.ts`. So the blade-by-blade comparison above still
+  stands.
+- **No probe or debug code is in the tree.** The timing and dump probe
+  never left the worktree, and the diff against `main` carries no
+  `console`, file write or timer.
+- **Verification:** `pnpm run typecheck` and `pnpm run lint` exit 0.
+  `pnpm run test:dir src/app/features/home/view-3d src/app/features/fishing/view-3d`:
+  89 files, 1,674 tests green.

@@ -639,46 +639,42 @@ export const CAMP_3D = {
         maxKinds: 5,
     },
     /**
-     * The grass (`camp-3d-grass.ts`, #3303 step 7; denser, owner 2026-11-21):
-     * one instanced draw per tuft variant, `tufts` of them scattered once
-     * within `reach` of the camp's centre, seeded by the camp, on grass
-     * ground only (never the yard's dirt, the path, the pond or the camp's
-     * tree bank) and clear of the yard, the ways off and Sudowoodo's stall.
+     * What the camp's lawn shares (`camp-3d-grass.ts`): the blades
+     * (`blades`) grow within `reach` of the camp's centre, on grass ground
+     * clear of the yard, the ways off and Sudowoodo's stall.
      *
      * It is the phone tier's biggest single saving, so it is Full's alone:
-     * a setting draws its share of the tufts only from `fromDensity` of
-     * cover up. Low (Light, 0.35) draws none; Medium (0.6), High (Full)
-     * and Ultra draw theirs. Until 2026-11-22 it was 18,000 tufts of one
-     * 96-triangle shape (High 15,300 tufts, 1.47M of the camp's 3.43M
-     * triangles); `triangleBudget` is that Ultra lawn, and the denser lawn
-     * of cheaper tufts stays under it at every setting
-     * (`camp-3d-grass.spec.ts`), so more tufts cost no more triangles.
-     * A variant's `share` is its part of the scatter, `tall` grown in
-     * the noise's patches (a camp's own mix is its biome row's,
-     * `CampBiomeGrass`); `sway` multiplies its blades' wind weight, so the
-     * tall wisps move more than the lawn and the low clumps less, all of
-     * them still under Reduce Motion (`uWind` 0 stills every weight);
-     * `jitter` is each tuft's color (hue and lightness, ±half) and height
-     * (±half).
+     * a setting draws its share only from `fromDensity` of cover up. Low
+     * (Light, 0.35) draws none; Medium (0.6), High (Full) and Ultra draw
+     * theirs. Until 2026-11-22 the lawn was 18,000 tufts of one 96-triangle
+     * shape (High 15,300 tufts, 1.47M of the camp's 3.43M triangles), and
+     * `triangleBudget` is that Ultra lawn: the blades and the shrubs stay
+     * under it at every setting (`camp-3d-cover.spec.ts`).
+     *
+     * `variants` are the tuft shapes the camp's lawn grew until 2026-11-23,
+     * when every camp with grass had taken the blades and the camp's tufts
+     * went: the lake's near bank still grows them (`lakeside-grass.ts`,
+     * `FISHING_3D.grass`). A variant's `sway` multiplies its blades' wind
+     * weight, so the tall wisps move more than the lawn and the low clumps
+     * less, all of them still under Reduce Motion (`uWind` 0 stills every
+     * weight). How many of each the lake grows is its own `mix`.
      */
     grass: {
-        tufts: 30000,
         reach: 34,
         fromDensity: 0.5,
         triangleBudget: 18000 * 96,
         variants: [
-            { name: 'lawn', share: 0.5, sway: 1, blades: 9, segs: 3, spread: 0.13, height: 0.13, heightSpread: 0.14, lean: 0.07, width: 0.042 },
-            { name: 'clump', share: 0.3, sway: 0.7, blades: 14, segs: 2, spread: 0.17, height: 0.09, heightSpread: 0.09, lean: 0.05, width: 0.05 },
-            { name: 'tall', share: 0.2, sway: 1.8, blades: 7, segs: 4, spread: 0.1, height: 0.3, heightSpread: 0.24, lean: 0.12, width: 0.034 },
+            { name: 'lawn', sway: 1, blades: 9, segs: 3, spread: 0.13, height: 0.13, heightSpread: 0.14, lean: 0.07, width: 0.042 },
+            { name: 'clump', sway: 0.7, blades: 14, segs: 2, spread: 0.17, height: 0.09, heightSpread: 0.09, lean: 0.05, width: 0.05 },
+            { name: 'tall', sway: 1.8, blades: 7, segs: 4, spread: 0.1, height: 0.3, heightSpread: 0.24, lean: 0.12, width: 0.034 },
         ],
-        jitter: { hue: 0.04, light: 0.16, height: 0.3 },
     },
     /**
      * The blade lawn (`camp-3d-blade-grass.ts`, owner 2026-11-23, after
      * spacejack/terra's idea): single thin blades, one strip of `segs`
      * rows and a pointed tip (`2 × segs − 1` triangles), drawn as two
-     * instanced draws on one material, a camp whose biome row asks for it
-     * (`CampBiomeGrass.blades`) growing them in place of the tufts: the
+     * instanced draws on one material, every camp with grass growing them
+     * (`CampBiomeGrass.blades`, the tufts' place until 2026-11-23): the
      * blades, and under them `under`, a short broad layer of two rows that
      * covers the ground between them (owner, the same day: "less empty
      * space between blades or more variance").
@@ -689,8 +685,9 @@ export const CAMP_3D = {
      *   below (Low and the software row). At 7 triangles a blade and 3 an
      *   under-blade, grass and the Forest's shrubs stay within the old
      *   lawn's triangles at every preset (`camp-3d-cover.spec.ts`), and
-     *   the vertices within the tufts' (9 and 5 a blade).
-     * - **Where.** Grass ground off every keep-out, as the tufts. Dense
+     *   the vertices within the old tufts' (9 and 5 a blade).
+     * - **Where.** Grass ground off every keep-out (`grassGround`, exact
+     *   for every blade of both layers, `camp-3d-cover.spec.ts`). Dense
      *   in meadows of `meadow` noise and thinner between (`floor` of the
      *   density there), full on the camp and `falloff.from` units round it,
      *   thinning to `falloff.floor` by `falloff.to`: the camera is pitched
@@ -783,9 +780,9 @@ export const CAMP_3D = {
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
      * a near and a far draw per tree variant and its bark, the ground
      * cover (ferns, three bushes, the camp's three shrubs, four rocks),
-     * the grass, one a tuft variant (the blades and their under-layer,
-     * two), the wild flowers where their models stand (`wildFlowers`: two
-     * a kind, `maxKinds` at most), and the cover's soft contacts (one). Each ground pickup is one more, like a yard piece. A slot
+     * the grass (the blades and their under-layer, two), the wild flowers
+     * where their models stand (`wildFlowers`: two a kind, `maxKinds` at
+     * most), and the cover's soft contacts (one). Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
      * and `models`. The authored landscape (`CampScenery`) is not in
@@ -795,7 +792,7 @@ export const CAMP_3D = {
      */
     houseCalls: 1,
     sceneryCalls: 2,
-    worldCalls: 2 + 8 * 3 + 8 + 3 + 3 + 2 * 5 + 1,
+    worldCalls: 2 + 8 * 3 + 8 + 3 + 2 + 2 * 5 + 1,
     /**
      * The phone tiers' measured budget (#3303 step 7, doc 58 §1.7), held
      * EXACTLY by `camp-3d-scene.spec.ts`, so a new draw is a decision that
@@ -842,8 +839,9 @@ export const CAMP_3D = {
      * (`blades.under`), a second draw on the blades' one material; casting
      * nothing, kept from GTAO, none at Light. The same day every camp
      * with grass took the blades (the Snow keeps its bare field and builds
-     * no tuft), so no camp draws more grass than this case's two;
-     * `worldCalls` still counts three, the tufts' at most.
+     * no tuft), so no camp draws more grass than this case's two, and
+     * when the tufts' code went (2026-11-23, unreachable) `worldCalls`
+     * dropped the third it had kept for them.
      * 2026-11-23 (owner, wild flowers): −2 main at both, the Forest's
      * procedural flower heads and stems gone; its flowers are the bloom
      * MODELS (`wildFlowers`), which the case does not stand (its models are
@@ -961,9 +959,13 @@ export const CAMP_3D = {
      * chain is its own lazy chunk, and so are the yard editor's layer
      * (`camp-3d-editor.ts`, `Camp3dScene.loadEditor`) and the model loaders
      * (GLTF and Draco, `PmdModelLibrary`'s dynamic imports), and so is the
-     * Forest's blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone,
-     * `Camp3dScene.loadBladeGrass`, asked for by a setting that draws grass).
-     * Measured 176,300 B (2026-11-23: the lazy lawn and the scene's choice
+     * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
+     * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
+     * that draws grass on a camp that grows it).
+     * Measured 176,889 B (2026-11-23: the tuft lawn's code gone, unreachable
+     * once every camp with grass grew blades, with the blades' exact ground
+     * test's `CampWorld.dirtClearance` in: −880 B under `main`'s 177,769 B
+     * after the procedural flower heads went, #1782); 176,300 B (2026-11-23: the lazy lawn and the scene's choice
      * of lawn, +293 B over 176,007 B on `main` the same day, the blades
      * themselves left out: in the chunk they measured 179,405 B, over the
      * ceiling); 175,476 B (2026-11-23: every camp's own lawn mix and shrub

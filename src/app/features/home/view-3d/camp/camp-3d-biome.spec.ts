@@ -19,7 +19,7 @@ import { yardOrigin } from '../../scenes/base-ground';
 import { campGround, campPlotFacts } from '../../scenes/yard-camp-view';
 import { CampFoliage, FULL_FOLIAGE, hedgeBushes } from './camp-3d-foliage';
 import { CampBladeGrass } from './camp-3d-blade-grass';
-import { campCoverKeepOut, CampGrass } from './camp-3d-grass';
+import { campCoverKeepOut } from './camp-3d-grass';
 import { CampLook } from './camp-3d-look';
 import { foliageUniforms } from './camp-3d-materials';
 import { campSceneryPlacements, sceneryStandIns } from './camp-3d-scenery';
@@ -101,7 +101,14 @@ describe('CAMP_BIOMES', () => {
         });
         expect(wildFlowers?.meadow.map(kind => kind.species)).toEqual(['daisy', 'poppy', 'windflower', 'bellflower']);
         expect(wildFlowers?.water.map(kind => kind.species)).toEqual(['lotus']);
-        expect(forest.grass.share).toBe(1);
+        expect(forest.grass).toEqual({ share: 1, blades: {} });
+    });
+
+    it('grows the blade lawn on every camp with grass, and no lawn on a camp with none', () => {
+        for (const terrain of CAMP_3D_TERRAINS) {
+            const { grass } = campBiome(terrain);
+            expect(grass.blades !== undefined, terrain).toBe(grass.share > 0);
+        }
     });
 
     it('has a row for every camp in the 3D pilot, and draws the Forest\'s for any other', () => {
@@ -231,10 +238,8 @@ describe('the Snow\'s own world (doc 67 §14.5)', () => {
         foliage.applyGraphics(graphicsPreset('ultra'));
         expect(foliage.counts().ferns).toBe(0);
         foliage.dispose();
-        const grass = new CampGrass(world, foliageUniforms(), { seed: 'snow', share: biome.grass.share });
-        grass.applyGraphics(graphicsPreset('ultra'));
-        expect(grass.scattered).toBe(0);
-        grass.dispose();
+        // No lawn: no blades to grow, so the scene asks for no lawn chunk.
+        expect(biome.grass).toEqual({ share: 0 });
         expect(CAMP_3D_TERRAINS.filter(terrain => campBiome(terrain).snowfall !== undefined)).toEqual(['snow']);
     });
 

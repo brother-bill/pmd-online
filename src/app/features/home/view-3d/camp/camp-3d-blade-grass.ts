@@ -6,7 +6,7 @@ import type { CampBiomeBlades } from '../../config/camp-biome.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { clearOfKeepOut } from './camp-3d-foliage';
-import { campGrassShown, grassGround, type CampLawn } from './camp-3d-grass';
+import { campGrassShown, grassGround, grassGroundBesideDirt, grassOffDirt, type CampLawn } from './camp-3d-grass';
 import { gridLines, type CampGroundOptions } from './camp-3d-ground';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
 import type { FoliageUniforms } from './camp-3d-materials';
@@ -35,6 +35,9 @@ import type { CampWorld, WorldRect } from './camp-world';
  *   the gameplay RNG, on grass ground clear of every keep-out (the tufts'
  *   rules, `grassGround`, `campCoverKeepOut`), denser in meadows, full on
  *   the camp and round it, thinning out where the camera never looks.
+ *   Every blade of both layers takes the exact grass-ground test
+ *   (`grassGround`); the grid only proves where the dirt's costly part of
+ *   it can be skipped (`CampWorld.dirtClearance`).
  *   The ground's colour, normal, edge and four noises (the meadows, the
  *   height patches, the colour patches and the dry ones) are read off a
  *   grid (`CampBladeGround`) rather than per blade, one grid for both
@@ -101,7 +104,8 @@ const LAYERS: Readonly<Record<CampBladeLayer, { readonly salt: string; readonly 
  * The ground under the scatter, every `step` units over the rect the blades
  * may grow in: open (grass ground, clear of every keep-out) or not, that
  * box-blurred over `CAMP_3D.blades.edge` (1 well inside the lawn, falling
- * to 0 across its edge), its colour and normal, and the four noises.
+ * to 0 across its edge), its colour and normal, the four noises, and how
+ * far each node is from any dirt.
  */
 interface BladeGroundGrid {
     readonly x0: number;
@@ -118,14 +122,21 @@ interface BladeGroundGrid {
     readonly normal: Float32Array;
     /** The meadow, height-patch, colour-patch and dry-patch noises a node (`fbm`, about -0.75..0.75). */
     readonly noise: Float32Array;
+    /** `CampWorld.dirtClearance` a node. */
+    readonly clearance: Float32Array;
 }
 
 /**
- * The grid the blades read their ground from, world units a cell. Its
- * diagonal (0.35) is narrower than any strip of non-grass ground (a trail's
- * dirt is 0.6 or more across), so a strip that crosses a cell covers one of
- * its corners: a cell whose four corners are open is all grass ground, and
- * only a blade in a cell with a closed corner needs the exact test.
+ * The grid the blades read their ground from, world units a cell. A cell
+ * with a closed corner is tested exactly before a blade's draws are taken,
+ * as it always was. A cell whose four corners are open is NOT therefore
+ * all grass ground: a pool's shore and a speck of tree bank follow the
+ * heightmap's texels, finer than the grid, and until 2026-11-23 they let
+ * 97 blades into the Spring's pool and 10 onto specks of bank on the Garden
+ * and the Canyon. So a blade there is tested exactly too, after its draws
+ * (`CampBladeScatter.fillTo`), and the grid only says where the dirt's
+ * costly test can be skipped: where a node's `dirtClearance` reaches the
+ * blade.
  */
 const GROUND_STEP = 0.25;
 
@@ -148,6 +159,7 @@ function sampleBladeGround(world: CampWorld, keepOut: readonly WorldRect[], rect
     const height = new Float32Array(nx * nz);
     const open = new Float32Array(nx * nz);
     const noise = new Float32Array(nx * nz * 4);
+    const clearance = new Float32Array(nx * nz);
     const { tone, dry } = CAMP_3D.blades;
     const { centre } = world;
     for (let j = 0; j < nz; j++) {
@@ -157,6 +169,7 @@ function sampleBladeGround(world: CampWorld, keepOut: readonly WorldRect[], rect
             const z = z0 + j * step;
             height[k] = world.heightAt(x, z);
             open[k] = grassGround(world, x, z) && clearOfKeepOut(keepOut, x, z) ? 1 : 0;
+            clearance[k] = world.dirtClearance(x, z);
             const u = x - centre.x;
             const v = z - centre.z;
             const [meadowNoise, patchNoise] = lawnNoiseAt(centre, x, z);
@@ -185,7 +198,7 @@ function sampleBladeGround(world: CampWorld, keepOut: readonly WorldRect[], rect
         }
     }
     const edge = boxBlur(open, nx, nz, Math.max(1, Math.round(CAMP_3D.blades.edge / step)));
-    return { x0, z0, nx, nz, step, open, edge, colour, normal, noise };
+    return { x0, z0, nx, nz, step, open, edge, colour, normal, noise, clearance };
 }
 
 /** A box blur of radius `r` cells, both ways (edges clamped). */
@@ -238,6 +251,26 @@ function cellOpen(ground: BladeGroundGrid, x: number, z: number): boolean {
     const j = Math.min(nz - 2, Math.max(0, Math.floor((z - ground.z0) / step)));
     const a = j * nx + i;
     return open[a] + open[a + 1] + open[a + nx] + open[a + nx + 1] === 4;
+}
+
+/** What a node's clearance must beat its distance by: more than a `Float32Array`'s rounding of it. */
+const CLEARANCE_SLACK = 1e-3;
+
+/**
+ * Is there no dirt at (x, z), by the grid? Its nearest node's
+ * `dirtClearance` reaches past it (the clearance never moves faster than
+ * the point, so the dirt is exactly 0 here). False says only "test it".
+ */
+function dirtFree(ground: BladeGroundGrid, x: number, z: number): boolean {
+    const { nx, nz, step } = ground;
+    const i = Math.min(nx - 1, Math.max(0, Math.round((x - ground.x0) / step)));
+    const j = Math.min(nz - 1, Math.max(0, Math.round((z - ground.z0) / step)));
+    return ground.clearance[j * nx + i] - CLEARANCE_SLACK > Math.hypot(x - (ground.x0 + i * step), z - (ground.z0 + j * step));
+}
+
+/** The exact grass-ground test (`grassGround`), skipping the dirt's costly part where the grid proves there is none. */
+function onGrassGround(world: CampWorld, ground: BladeGroundGrid, x: number, z: number): boolean {
+    return grassGroundBesideDirt(world, x, z) && (dirtFree(ground, x, z) || grassOffDirt(world, x, z));
 }
 
 /** How far a blade's root sits under the drawn ground, so its base never shows a gap. */
@@ -377,8 +410,10 @@ export interface CampBladeScatterOptions {
  * order the settings come in, blade `i` is the same blade. Each blade lands
  * on the camp and round it (`bladeRect`); its ground (colour, normal, edge,
  * noises) is the grid's and its root the drawn mesh's
- * (`campGroundMeshHeight`); the exact grass-ground test runs only in a
- * grid cell with a closed corner.
+ * (`campGroundMeshHeight`). Every blade takes the exact grass-ground
+ * test: before its draws in a grid cell with a closed corner, after them
+ * in an open one, so a blade dropped there leaves the stream where it was
+ * and every other blade is the one it was before the test was exact.
  *
  * - **The blades.** Dense in meadows (`meadow`, a thin patch keeping the
  *   look's `floor`), taller there; short broad lawn or tall thin curling
@@ -462,15 +497,9 @@ export class CampBladeScatter implements CampBladeField {
             if ((x - centre.x) ** 2 + (z - centre.z) ** 2 > reach2) continue;
             sampleAt(field, field.edge, 1, x, z, one);
             const edge = one[0];
-            if (edge <= 0 || !clearOfKeepOut(keepOut, x, z) || (!cellOpen(field, x, z) && !grassGround(world, x, z))) continue;
-            const k = count * 4;
-            root[k] = x;
-            root[k + 1] = reading.heightAt(x, z) - BLADE_SINK;
-            root[k + 2] = z;
-            root[k + 3] = rng() * Math.PI * 2;
-            const edgeHeight = 0.35 + 0.65 * smoothstep(0.2, 0.85, edge);
-            // Short broad lawn in some patches, tall thin wisps in others, the rest between.
-            const { short, wisps, height: patch } = lawnPatch(noise[1]);
+            const open = cellOpen(field, x, z);
+            if (edge <= 0 || !clearOfKeepOut(keepOut, x, z) || (!open && !onGrassGround(world, field, x, z))) continue;
+            const turn = rng() * Math.PI * 2;
             const rHeight = rng();
             const rWidth = rng();
             const rLean = rng();
@@ -479,6 +508,16 @@ export class CampBladeScatter implements CampBladeField {
             const rWarm = rng();
             const rLight = rng();
             const rDry = rng();
+            // An open cell's blade is tested after its draws (`GROUND_STEP`).
+            if (open && !onGrassGround(world, field, x, z)) continue;
+            const k = count * 4;
+            root[k] = x;
+            root[k + 1] = reading.heightAt(x, z) - BLADE_SINK;
+            root[k + 2] = z;
+            root[k + 3] = turn;
+            const edgeHeight = 0.35 + 0.65 * smoothstep(0.2, 0.85, edge);
+            // Short broad lawn in some patches, tall thin wisps in others, the rest between.
+            const { short, wisps, height: patch } = lawnPatch(noise[1]);
             let tall: number;
             let widthByte: number;
             let leanByte: number;

@@ -5,7 +5,7 @@ import { campBiome, type CampBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { CampHeightfield } from './camp-heightfield';
-import { fbm, lerp, smoothstep, valueNoise } from './camp-noise';
+import { fbm, fbmBound, lerp, smoothstep, valueNoise } from './camp-noise';
 
 /**
  * The world round the camp (ticket #3338): one height and one ground colour
@@ -82,6 +82,13 @@ export type CampWorldConfig = CampBiome['world'];
 /** `pondField` everywhere on a camp with no pond: far outside any shore. */
 const NO_POND = 99;
 
+/**
+ * A trail's bare edge (`dirtWeight`): 1 to 0 from `inner` inside its half
+ * width to `outer` past it, the distance wobbled by fbm at `noiseScale` a
+ * world unit, times `noise`.
+ */
+const TRAIL_EDGE = { inner: 0.15, outer: 0.2, noiseScale: 0.8, noise: 0.3 } as const;
+
 export interface CampWorld {
     readonly field: CampHeightfield;
     /** The heightfield's extent in world units. */
@@ -106,6 +113,19 @@ export interface CampWorld {
     pondField(x: number, z: number): number;
     /** How much of the ground at a point is bare dirt (the yard and the path), 0..1. */
     dirtWeight(x: number, z: number): number;
+    /**
+     * How far a world point is, at the least, from any ground with bare
+     * dirt on it: `dirtWeight` is exactly 0 at every point closer to this
+     * one than a positive clearance. It is the yard's, the path's and each
+     * trail's distance less its band and the most its edge noise can pull
+     * the dirt out (`fbmBound`); a distance moves no faster than the point,
+     * so dirt nearer than that would put the dirt's own clearance below 0.
+     * More than a unit clear of the path it reads the coarse line, less the
+     * most the fine one strays from it: a looser bound there, never more. A scatter
+     * reads it on a grid to skip the dirt's test where the grid proves
+     * there is none (`CampBladeGround`).
+     */
+    dirtClearance(x: number, z: number): number;
     /** A camp point on the tree bank under the 2D map's edge trees: the forest may grow there. */
     onBank(x: number, z: number): boolean;
     /** How far the ground has fallen at a point past the biome's drop lip (world units), 0 above it or with no drop. */
@@ -379,9 +399,33 @@ export function campWorld(
         const pathDirt = dirtEdge(pathDistance(x, z), edgeRule.path, lx, lz);
         let trailDirt = 0;
         for (const trail of trails) {
-            trailDirt = Math.max(trailDirt, 1 - smoothstep(trail.halfWidth - 0.15, trail.halfWidth + 0.2, polylineDistance(trail.points, x, z) + fbm(lx * 0.8 + 5, lz * 0.8, 2) * 0.3));
+            trailDirt = Math.max(trailDirt, 1 - smoothstep(trail.halfWidth - TRAIL_EDGE.inner, trail.halfWidth + TRAIL_EDGE.outer, polylineDistance(trail.points, x, z) + fbm(lx * TRAIL_EDGE.noiseScale + 5, lz * TRAIL_EDGE.noiseScale, 2) * TRAIL_EDGE.noise));
         }
         return Math.max(yardDirt, pathDirt, trailDirt);
+    };
+
+    // Each dirt edge is 1 - smoothstep(inner, outer, distance + noise), exactly 0 once
+    // distance + noise reaches outer, and the noise is never below -fbmBound(2) × its amount.
+    // The path's dirt reads the fine line's distance wherever it can be other than 0
+    // (`pathDistance` takes the coarse one only past 5, far outside any band).
+    const pathClearOut = edgeRule.path.outer + fbmBound(2) * edgeRule.noise;
+    const yardClearOut = edgeRule.yard.outer + fbmBound(2) * edgeRule.noise;
+    const trailClearOut = TRAIL_EDGE.outer + fbmBound(2) * TRAIL_EDGE.noise;
+    // The most a point of the fine line lies off the coarse one (half a fine segment past its
+    // nearer end), so the fine distance is never below the coarse one less this.
+    let pathStray = 0;
+    for (let i = 0; i < pathFine.length - 1; i++) {
+        const [ax, az] = pathFine[i];
+        const [bx, bz] = pathFine[i + 1];
+        const off = Math.max(polylineDistance(pathCoarse, ax, az), polylineDistance(pathCoarse, bx, bz));
+        pathStray = Math.max(pathStray, off + Math.hypot(bx - ax, bz - az) / 2);
+    }
+    const dirtClearance = (x: number, z: number): number => {
+        const coarse = polylineDistance(pathCoarse, x, z) - pathStray;
+        let clear = (coarse > pathClearOut + 1 ? coarse : polylineDistance(pathFine, x, z)) - pathClearOut;
+        if (yard) clear = Math.min(clear, roundedRectDistance(yard, edgeRule.yardCornerRadius, x, z) - yardClearOut);
+        for (const trail of trails) clear = Math.min(clear, polylineDistance(trail.points, x, z) - trail.halfWidth - trailClearOut);
+        return clear;
     };
 
     const onBank = (x: number, z: number): boolean => campDistance(x, z) === 0 && fieldHeight(x, z) > config.bankMinHeight && fallAt(x, z) === 0;
@@ -477,7 +521,7 @@ export function campWorld(
 
     return {
         field, camp, centre, yard, pond, hasPond: config.hasPond, waterY, waters,
-        heightAt, campDistance, pathDistance, pondField, dirtWeight, onBank, groundColour, groundPaint, grassColour, fallAt,
+        heightAt, campDistance, pathDistance, pondField, dirtWeight, dirtClearance, onBank, groundColour, groundPaint, grassColour, fallAt,
         lipY: drop ? floorY : null, riverCutAt, walkHeightAt,
     };
 }

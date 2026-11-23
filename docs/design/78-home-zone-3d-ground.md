@@ -57,7 +57,7 @@ zone.
 | Height | `public/maps/heightmaps/<camp>.png`, 8 px a texel, first pass by `scripts/author-camp-heightmap.ts` (clearing rise, edge band raised as a bank, largest yard flat), then edited by hand | an authored PNG |
 | World around it | `campWorld()` (`camp-world.ts`): fbm hills, a rim, a path, a west pond, pools, a river or a drop from the biome | biome row |
 | Ground paint | `buildCampGround()` (`camp-3d-ground.ts`): one vertex-colored mesh, grass, dirt, rock, sand and mud, grain in the shader. **The painting is not used.** Step 3's painting drape (`camp-terrain.ts`, #1241) was deleted for this look in #1250. | biome row |
-| Trees, cover, grass | `CampFoliage`, `CampGrass`: instanced, on the bank and off the camp | biome row |
+| Trees, cover, grass | `CampFoliage`, `CampBladeGrass`: instanced, on the bank and off the camp | biome row |
 | Water | `CampPond` over `world.waters`: the west pond and painting-px pools with a level | biome row and a basin dug in the PNG |
 | Scenery | `CAMP_SCENERY` (`features/home/config/camp-scenery.config.ts`), 33 shipped models (`scenery_*`), stand-in rocks on `solid` boxes | an authored list and models |
 | Light | `CampLook` from the biome's `look` rows, blended on the town clock | biome row |
