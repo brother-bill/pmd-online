@@ -296,3 +296,53 @@ function lakeBank(lines: readonly LakeSightLine[], standing: readonly LakePlacem
     }
     return out;
 }
+
+/** One grass tuft on the near bank (`lakeGrass`), in the camp's tuft variants. */
+export interface LakeTuft {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    /** Its `CAMP_3D.grass.variants` index: 0 lawn, 1 clump, 2 tall. */
+    readonly variant: number;
+    readonly turn: number;
+    readonly scale: number;
+    /** Height over width. */
+    readonly stretch: number;
+    /** Its color's lightness factor. */
+    readonly light: number;
+}
+
+/**
+ * The near bank's grass (`FISHING_3D.grass`): its own seeded stream (so
+ * nothing else on the shore moves), every try drawing the same numbers
+ * whether it is kept or not, kept only on the land's grass, off the
+ * jetty's foot, clear of every standing piece and of every sight line.
+ */
+export function lakeGrass(lines: readonly LakeSightLine[] = lakeSightLines(), standing: readonly LakePlacement[] = lakeLayout()): LakeTuft[] {
+    const rand = mulberry32(F.sceneryScatterSeed + 5);
+    const g = F.grass;
+    const d = F.dressing;
+    const taken = standing
+        .filter(p => p.slot !== 'lake_jetty')
+        .map(p => lakeFootprint(p.slot, p.x, p.y, p.z, p.modelScale));
+    const footZ = shoreZ(0);
+    const [near, far] = g.inland;
+    const out: LakeTuft[] = [];
+    for (let i = 0; i < g.tufts * 6 && out.length < g.tufts; i++) {
+        const x = (rand() * 2 - 1) * g.spanX;
+        const z = shoreZ(x) + near + rand() * (far - near);
+        const pick = rand();
+        const variant = pick < g.mix[0] ? 0 : pick < g.mix[0] + g.mix[1] ? 1 : 2;
+        const turn = rand() * Math.PI * 2;
+        const scale = d.campToLake * (0.8 + rand() * 0.6);
+        const stretch = (0.8 + rand() * 0.4) * (1 + 0.3 * (rand() - 0.5));
+        const light = 1 + 0.16 * (rand() - 0.5);
+        const y = landHeight(x, z);
+        if (y < g.minHeight) continue;
+        if (Math.hypot(x, z - footZ) < d.jettyFootClearance) continue;
+        if (taken.some(other => Math.hypot(other.x - x, other.z - z) < other.r + g.footprint)) continue;
+        if (!lakeSightClear({ x, z, r: g.footprint, y0: y, y1: y + g.height }, lines)) continue;
+        out.push({ x, y, z, variant, turn, scale, stretch, light });
+    }
+    return out;
+}
