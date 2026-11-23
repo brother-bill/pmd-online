@@ -13,6 +13,7 @@ import {
     sheetStripHandle,
 } from '../../dungeon/lib/sheets/animated-prop';
 import type { AnimatedPropHandle } from '../../dungeon/lib/sheets/animated-prop';
+import { solidMiddleTileIndex } from '../../dungeon/lib/dungeon-renderer/dungeon-tile-selector';
 import {
     fakePhaserScene,
     makeSpriteManifest,
@@ -242,9 +243,13 @@ const atDepth = (added: Added[], depth: number) =>
     added.filter(a => !a.destroyed && a.depth === depth);
 
 const ATLAS_TEXTURE = 'dungeon:atlas:StormySea1';
+/**
+ * The solid middle of each section: index 7, the 47-rule table's answer for
+ * all eight neighbors (`solidMiddleTileIndex`). Index 0 is a corner.
+ */
 const ATLAS_FRAMES = [
-    `${ATLAS_TEXTURE}|tileset_0_floor_0`,
-    `${ATLAS_TEXTURE}|tileset_0_wall_0`,
+    `${ATLAS_TEXTURE}|tileset_0_floor_7`,
+    `${ATLAS_TEXTURE}|tileset_0_wall_7`,
 ];
 
 const SHEET_REF: SheetSwatchRef = {
@@ -333,7 +338,7 @@ describe('skinFor — an animated floor (doc 31 §2.2)', () => {
         expect(added.filter(a => a.kind === 'sprite')).toEqual([]);
         const images = added.filter(a => a.kind === 'image');
         expect(images).toHaveLength(8);
-        expect(images[0].args).toEqual([ATLAS_TEXTURE, 'tileset_0_floor_0']);
+        expect(images[0].args).toEqual([ATLAS_TEXTURE, 'tileset_0_floor_7']);
     });
 
     it('falls back to flat colour when neither the strip nor the atlas is in', () => {
@@ -355,8 +360,27 @@ describe('skinFor — an animated floor (doc 31 §2.2)', () => {
         const images = added.filter(a => a.kind === 'image');
         // The wall's solid tile twice per column, now that the face is 32px.
         expect(images).toHaveLength(16);
-        expect(images.filter(i => i.args[1] === 'tileset_0_wall_0')).toHaveLength(4 * 2);
-        expect(images.filter(i => i.args[1] === 'tileset_0_floor_0')).toHaveLength(8);
+        expect(images.filter(i => i.args[1] === 'tileset_0_wall_7')).toHaveLength(4 * 2);
+        expect(images.filter(i => i.args[1] === 'tileset_0_floor_7')).toHaveLength(8);
+    });
+
+    it('skins a cell with the solid middle, never the corner at index 0', () => {
+        // #4727 T1's survey: `_0` carries the wall's rim along its top and
+        // left, so a grid of it drew a corner tile in every cell.
+        expect(solidMiddleTileIndex()).toBe(7);
+        const cornerOnly = [`${ATLAS_TEXTURE}|tileset_0_floor_0`, `${ATLAS_TEXTURE}|tileset_0_wall_0`];
+        const { added } = build(room({ floor: ATLAS_REF, wallpaper: ATLAS_REF }), {
+            textures: [ATLAS_TEXTURE],
+            frames: [...cornerOnly, ...ATLAS_FRAMES],
+        });
+        const drawn = new Set(added.filter(a => a.kind === 'image').map(a => a.args[1]));
+        expect([...drawn].sort()).toEqual(['tileset_0_floor_7', 'tileset_0_wall_7']);
+        // An atlas with only the corner draws flat colour rather than it.
+        const bare = build(room({ floor: ATLAS_REF, wallpaper: ATLAS_REF }), {
+            textures: [ATLAS_TEXTURE],
+            frames: cornerOnly,
+        });
+        expect(bare.added.filter(a => a.kind === 'image')).toEqual([]);
     });
 
     it('names the atlas through the SCENE, never a format of its own', () => {
@@ -405,7 +429,7 @@ const HOUSE_WALL_ATLAS = `dungeon:atlas:${HOME_STYLES.house.wall.tileset}`;
 const HOUSE_FLOOR_ATLAS = `dungeon:atlas:${HOME_STYLES.house.floor.tileset}`;
 const HOUSE_ATLASES = {
     textures: [HOUSE_WALL_ATLAS, HOUSE_FLOOR_ATLAS],
-    frames: [`${HOUSE_WALL_ATLAS}|tileset_0_wall_0`, `${HOUSE_FLOOR_ATLAS}|tileset_0_floor_0`],
+    frames: [`${HOUSE_WALL_ATLAS}|tileset_0_wall_7`, `${HOUSE_FLOOR_ATLAS}|tileset_0_floor_7`],
 };
 
 /**
@@ -708,7 +732,7 @@ describe('the yard is outdoors, never the room (owner playtest 2026-10-07)', () 
             `dungeon:atlas:${style.wall.tileset}`,
         ]),
     ];
-    const INTERIOR_FRAMES = INTERIOR_TEXTURES.flatMap(key => [`${key}|tileset_0_floor_0`, `${key}|tileset_0_wall_0`]);
+    const INTERIOR_FRAMES = INTERIOR_TEXTURES.flatMap(key => [`${key}|tileset_0_floor_7`, `${key}|tileset_0_wall_7`]);
 
     function buildYard(layout = yard(), art: YardGroundArt = ART, style: HomeStyleDef = HOME_STYLES.house) {
         const swatchSkin = vi.fn(seaOnly);
