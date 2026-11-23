@@ -74,7 +74,7 @@ tileset's own frames.
 - `pnpm run typecheck`: passed (all five projects). `pnpm run lint`: 0
   errors. The eslint cache was cold in this worktree, so it equals a
   `--no-cache` run. `pnpm run lint:spelling` was run again after this note.
-- `pnpm run test` (the full unit suite): see the job's final message.
+- `pnpm run test` (the full unit suite, once at the end): 1641 of 1641 files passed, exit 0.
 - **E2E was left to CI.** `e2e/tests/home-3d.spec.ts` was started once
   after the bundle build, and the fleet runner killed that run because this
   job may not run Playwright. It is NOT RUN here. The capture script (also
