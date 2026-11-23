@@ -865,8 +865,8 @@ const CANYON: CampBiome = {
         bankFootprint: 1.2,
         viewClear: 6,
     },
-    // Sparse dry bunchgrass: fewer tufts, few of them lawn, leaning to straw.
-    grass: { share: 0.3, mix: [0.2, 0.45, 0.35], height: 0.95, tint: { colour: 0xd8c27a, amount: 0.35 } },
+    // Sparse dry grass: single blades (owner 2026-11-23), a third of the Forest's, leaning to straw.
+    grass: { share: 0.3, blades: true, height: 0.95, tint: { colour: 0xd8c27a, amount: 0.35 } },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
