@@ -363,11 +363,14 @@ describe('wildFlowerParts', () => {
 });
 
 describe('CampLazyWildFlowers', () => {
-    function draws(): CampWildFlowerDraws & { applyGraphics: ReturnType<typeof vi.fn>; setKeepOut: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> } {
+    function draws() {
         return {
             group: new THREE.Group(), meshes: [], ready: Promise.resolve(), count: 3, triangles: 30,
-            applyGraphics: vi.fn(), setKeepOut: vi.fn(), modelObjects: () => [], dispose: vi.fn(),
-        };
+            applyGraphics: vi.fn<CampWildFlowerDraws['applyGraphics']>(),
+            setKeepOut: vi.fn<CampWildFlowerDraws['setKeepOut']>(),
+            modelObjects: () => [],
+            dispose: vi.fn<CampWildFlowerDraws['dispose']>(),
+        } satisfies CampWildFlowerDraws;
     }
 
     it('asks for its chunk the first time a setting shows the flowers, and hands it every setting and keep-out since', async () => {
