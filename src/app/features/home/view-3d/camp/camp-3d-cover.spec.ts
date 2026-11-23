@@ -39,8 +39,8 @@ import { campWorld } from './camp-world';
  * - No tuft or shrub stands in a keep-out (the yard's grid, a way off,
  *   the stall), and the same camp grows the same cover every build.
  *
- * The Forest grows single blades in place of tufts (owner 2026-11-23,
- * `CampBladeGrass`), built here as the scene builds it, so its row counts
+ * A camp whose biome grows single blades (owner 2026-11-23, the Forest
+ * first, `CampBladeGrass`) is built here as the scene builds it, so its row counts
  * blades: the blades (7 triangles each) and the short under-layer under
  * them (3 each), two draws.
  */
@@ -107,11 +107,11 @@ const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readon
         ultra: { grass: [16406, 9235, 4359], shrubs: 100 },
     },
     cliff: {
-        software: { grass: [0, 0, 0], shrubs: 0 },
-        low: { grass: [0, 0, 0], shrubs: 0 },
-        medium: { grass: [4474, 2094, 2430], shrubs: 18 },
-        high: { grass: [6339, 2967, 3443], shrubs: 24 },
-        ultra: { grass: [7458, 3491, 4051], shrubs: 30 },
+        software: { grass: [0, 0], shrubs: 0 },
+        low: { grass: [0, 0], shrubs: 0 },
+        medium: { grass: [60000, 26400], shrubs: 18 },
+        high: { grass: [85000, 37400], shrubs: 24 },
+        ultra: { grass: [100000, 44000], shrubs: 30 },
     },
     canyon: {
         software: { grass: [0, 0, 0], shrubs: 0 },

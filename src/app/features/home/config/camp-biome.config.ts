@@ -782,8 +782,17 @@ const CLIFF: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 6,
     },
-    // A ledge in the wind: as much lawn, more of it long wisps.
-    grass: { share: 0.5, mix: [0.5, 0.2, 0.3] },
+    // A ledge in the wind, in blades (2026-11-23): bright yellow-green, more of it going to seed and dry at the tips.
+    grass: {
+        share: 0.5, mix: [0.5, 0.2, 0.3],
+        blades: {
+            // The ledge's ground is pale: both ends darker than it, so the blades read against it.
+            tone: { sunlit: [0.9, 0.86, 0.64], deep: [0.56, 0.7, 0.76] },
+            dry: { share: 0.012, patch: 0.1, colour: 0xdcc98a },
+            kinds: { seed: 0.04, broad: 0.02 },
+            floor: 0.4,
+        },
+    },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
