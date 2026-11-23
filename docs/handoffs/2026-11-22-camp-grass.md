@@ -393,3 +393,24 @@ it, and the scatter costs about 0.1 s once, when the lake is built.
 - No e2e run: a fleet job cannot run Playwright (`fleet-e2e-guard`).
 - The push and the PR are the runner's job: the container's token is
   read-only (`git push` answered 403).
+
+### Verification, steps 4 to 6 (2026-11-23)
+
+- `pnpm run test:dir src/app/features/home`: 205 files green, the
+  per-terrain `camp-3d-cover.spec.ts` included (7 camps x 5 checks).
+  `pnpm run test:dir src/app/features/fishing`: 25 files green, the new
+  `lakeside-grass.spec.ts` included.
+- `pnpm run typecheck`: all five projects clean.
+- `pnpm run lint` on a cold eslint cache: exit 0, 0 errors, 143 warnings,
+  none in a file this work touched. `pnpm run lint:spelling` clean after
+  this note.
+- `pnpm run test` (the full unit suite, once at the end): 1,625 files,
+  28,855 passed, 17 skipped, exit 0.
+- No e2e run and no look in a browser: a fleet job cannot run
+  Playwright (`fleet-e2e-guard`).
+- One commit per camp (Cliff, Cave Stop, Canyon, Spring, Garden, Snow),
+  each after its own green camp specs, then the wind, the lake, the
+  config comments and the chunk spec. `git push` answered 403 after every
+  commit (the container's token is read-only), so the runner publishes
+  the branch.
+
