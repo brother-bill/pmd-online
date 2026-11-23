@@ -10,7 +10,7 @@
         "check:boot-js": "node scripts/boot-js.mjs",
         "check:no-eval": "node scripts/no-eval.mjs",
         "check:notice-packages": "node --experimental-strip-types scripts/check-notice-packages.ts",
-        "lint": "NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ && node scripts/american-spelling/check.mjs && node scripts/check-import-cycles.mjs && node --test eslint-rules/*.test.mjs scripts/american-spelling/*.test.mjs",
+        "lint": "node scripts/lint-eslint.mjs && node scripts/american-spelling/check.mjs && node scripts/check-import-cycles.mjs && node --test eslint-rules/*.test.mjs scripts/american-spelling/*.test.mjs scripts/lint-eslint.test.mjs",
         "lint:spelling": "node scripts/american-spelling/check.mjs",
         "lint:spelling:fix": "node scripts/american-spelling/check.mjs --fix",
         "fix:spelling": "node scripts/american-spelling/check.mjs --fix",
