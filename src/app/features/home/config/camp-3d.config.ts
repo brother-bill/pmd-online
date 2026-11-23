@@ -700,7 +700,9 @@ export const CAMP_3D = {
      * chain is its own lazy chunk, and so are the yard editor's layer
      * (`camp-3d-editor.ts`, `Camp3dScene.loadEditor`) and the model loaders
      * (GLTF and Draco, `PmdModelLibrary`'s dynamic imports). Measured
-     * 174,082 B (2026-11-22: the yard editor's layer, the room's cursor,
+     * 175,318 B (2026-11-22: the denser grass, its three tuft variants and
+     * keep-outs, and the Forest's three shrubs, owner 2026-11-21; 3,882 B
+     * under the 175 KB ceiling); 174,082 B (2026-11-22: the yard editor's layer, the room's cursor,
      * picker and see-through, left the chunk for one of its own, which the
      * camp asks for after its first drawn frame or at the editor's first
      * call; 5,118 B under the 175 KB ceiling, held for the denser grass,
