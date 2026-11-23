@@ -57,6 +57,13 @@ const MODEL_VIEWER_STAGE = join('src', 'app', 'features', 'dev-tools', 'lib', 'm
  * (`lakeside-chunk.spec.ts`), so it is no door into the main chunk either.
  */
 const LAKE_VIEW = join('src', 'app', 'features', 'fishing', 'view-3d', 'lakeside-view.component.ts');
+/**
+ * The lake's near bank grass (`lakeside-grass.ts`, 2026-11-23) grows the
+ * camp's tufts: it takes the tuft builder and the grass material, both
+ * plain three.js with none of the camp's scene, inside the lake's own lazy
+ * chunk.
+ */
+const LAKE_GRASS = join('src', 'app', 'features', 'fishing', 'view-3d', 'lakeside-grass.ts');
 
 const BUNDLE_SCRIPT = String.raw`
 const { createRequire } = require('node:module');
@@ -137,7 +144,9 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
             .filter(path => !path.startsWith(FEATURE_DIR + sep))
             .filter(path => imports.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
-        expect(importers.sort()).toEqual([HOST, OVERLAY, MODEL_VIEWER_STAGE, LAKE_VIEW].sort());
+        expect(importers.sort()).toEqual([HOST, OVERLAY, MODEL_VIEWER_STAGE, LAKE_VIEW, LAKE_GRASS].sort());
+        const lakeGrass = readFileSync(join(APP_ROOT, LAKE_GRASS), 'utf-8');
+        expect(lakeGrass.match(/view-3d\/camp\/[\w-]+/g)).toEqual(['view-3d/camp/camp-3d-foliage-geometry', 'view-3d/camp/camp-3d-materials']);
         // The lake takes the camp's camera input and nothing else of the camp.
         const lake = readFileSync(join(APP_ROOT, LAKE_VIEW), 'utf-8');
         expect(lake.match(/view-3d\/camp\/[\w-]+/g)).toEqual(['view-3d/camp/camp-3d-input']);
