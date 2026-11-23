@@ -6,8 +6,9 @@ import type { Provider } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import type { Friend, MarketPage, VaultItem, VaultResponse, Withdrawal } from '@singularity/pmd-contracts';
-import { NEVER } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 import { TradePostDialogComponent } from '../app/features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component';
 import { MarketService } from '../app/features/town/services/market.service';
 import { SaveService } from '../app/core/services/save/save.service';
@@ -182,6 +183,22 @@ export async function render(
     providers: readonly Provider[] = [],
     extras: RenderExtras = {},
 ): Promise<ComponentFixture<TradePostDialogComponent>> {
+    configure(market, confirm, withdrawals, rankPoints, providers, extras);
+    const fixture = TestBed.createComponent(TradePostDialogComponent);
+    fixture.detectChanges();
+    await flush(fixture);
+    return fixture;
+}
+
+/** The TestBed every rendering of the Post shares; see `render`. */
+function configure(
+    market: ReturnType<typeof marketStub>,
+    confirm: boolean,
+    withdrawals: ReturnType<typeof withdrawalsStub>,
+    rankPoints: number,
+    providers: readonly Provider[],
+    extras: RenderExtras,
+): void {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         // TranslateModule for the shared pieces that translate through the
@@ -232,10 +249,75 @@ export async function render(
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', EN_PACK as Record<string, string>);
     translate.use('en');
-    const fixture = TestBed.createComponent(TradePostDialogComponent);
-    fixture.detectChanges();
-    await flush(fixture);
-    return fixture;
+}
+
+/**
+ * The Post opened the way the game opens it: through the REAL
+ * `DialogService`, in a CDK pane. `render` stubs the service, which is right
+ * for what a counter shows and wrong for its keys: the service's
+ * capture-phase keydown listener (the dialog's arrow walk) sees every key
+ * before a widget in the pane does, so a spec about which control an arrow
+ * reaches has to have it there. The pad is a `Subject` (`pad`), sound is
+ * silent, and `offsetParent` follows the parent, because jsdom pins it to
+ * null and the walk counts only controls that have one (dialog.service.spec.ts,
+ * `makeElementsVisible`). Call `close()` in an `afterEach`.
+ */
+export async function openInDialogPane(
+    market: ReturnType<typeof marketStub>,
+    extras: RenderExtras = {},
+): Promise<DialogPaneHarness> {
+    const pad = new Subject<{ action: string; type: 'down' | 'up' }>();
+    configure(market, false, withdrawalsStub(), 0, [
+        DialogService,
+        {
+            provide: LibGamepadService,
+            useValue: {
+                registerAction: () => undefined,
+                unregisterAction: () => undefined,
+                buttonEvents: () => pad.asObservable(),
+            },
+        },
+        { provide: LibSoundFxService, useValue: { play: () => undefined } },
+    ], extras);
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+        configurable: true,
+        get(this: HTMLElement) {
+            return this.parentElement;
+        },
+    });
+    const dialogs = TestBed.inject(DialogService);
+    dialogs.open(TradePostDialogComponent);
+    const settle = async (): Promise<void> => {
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            TestBed.tick();
+        }
+    };
+    await settle();
+    const pane = document.querySelector<HTMLElement>('cdk-dialog-container')!;
+    return {
+        pane,
+        settle,
+        pad: action => pad.next({ action, type: 'down' }),
+        close: () => {
+            dialogs.closeAll();
+            document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+            if (original) Object.defineProperty(HTMLElement.prototype, 'offsetParent', original);
+            else delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent;
+        },
+    };
+}
+
+/** What `openInDialogPane` hands back. */
+export interface DialogPaneHarness {
+    /** The dialog's CDK container, the pane the dialog's walk is scoped to. */
+    readonly pane: HTMLElement;
+    /** Let the async loads land and render. */
+    settle(): Promise<void>;
+    /** A pad button pressed down, by the dialog bridge's action name (`pmdDialogRight`). */
+    pad(action: string): void;
+    close(): void;
 }
 
 /** Render the Post and open one counter's tab. */

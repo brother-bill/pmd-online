@@ -122,6 +122,13 @@ const FOCUSABLE_SELECTOR = [
 const ARROW_OWNER_SELECTOR = '[role="grid"], [data-pmd-arrow-owner]';
 
 /**
+ * …and widgets that own Left/Right only: a horizontal toolbar (ngx-ui's
+ * `libRovingToolbar`, and the `lib-game-action-bar` built on it). Up/Down
+ * stay the dialog's row walk — see `arrowOwner`.
+ */
+const HORIZONTAL_ARROW_OWNER_SELECTOR = `${ARROW_OWNER_SELECTOR}, [role="toolbar"]:not([aria-orientation="vertical"])`;
+
+/**
  * `<input>` types that DO something with an arrow key on their own: the
  * caret in a text-like field, the value on a range/number/date, the roving
  * selection inside a radio group. See `usesArrowsNatively`.
@@ -919,9 +926,20 @@ export class DialogService {
      * is a claim a widget makes for itself, which is what the attribute is.
      * (`story-text-dialog` stopped claiming the role at all, for the same
      * reason: a listbox it was not.)
+     *
+     * A horizontal `role="toolbar"` owns Left/Right and nothing else. ARIA's
+     * toolbar pattern IS a claim on those two keys, and every toolbar the
+     * game renders is ngx-ui's roving one, which keeps one Tab stop by
+     * putting `tabindex="-1"` on every other item. The walk skips those
+     * items (`FOCUSABLE_SELECTOR`), so before this a Right on the Trade
+     * Post's "Your listings" jumped past "List something new" into the grid
+     * under it, and no arrow could reach the second toggle (2026-11-23).
+     * Up/Down leave the toolbar for the row above or below, as they leave a
+     * radio row.
      */
-    private arrowOwner(element: Element | null): HTMLElement | null {
-        return element?.closest<HTMLElement>(ARROW_OWNER_SELECTOR) ?? null;
+    private arrowOwner(element: Element | null, key?: string): HTMLElement | null {
+        const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+        return element?.closest<HTMLElement>(horizontal ? HORIZONTAL_ARROW_OWNER_SELECTOR : ARROW_OWNER_SELECTOR) ?? null;
     }
 
     /**
@@ -943,7 +961,7 @@ export class DialogService {
     private forwardToArrowOwner(key: string): boolean {
         const active = this.documentRef.activeElement as HTMLElement | null;
         if (!active || !this.topPane()?.contains(active)) return false;
-        if (!this.arrowOwner(active)) return false;
+        if (!this.arrowOwner(active, key)) return false;
         active.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
         return true;
     }
@@ -1060,8 +1078,8 @@ export class DialogService {
         // instead of declined: nothing else is going to act on the letter.
         if (!typed && this.usesArrowsNatively(target)) return;
         if (!typed && target?.isContentEditable) return;
-        // …and so do grids and cursor lists (see arrowOwner)
-        if (this.arrowOwner(target)) {
+        // …and so do grids, cursor lists and, for Left/Right, toolbars (see arrowOwner)
+        if (this.arrowOwner(target, key)) {
             if (!typed) return;
             event.preventDefault();
             event.stopPropagation();
