@@ -559,6 +559,64 @@ export const CAMP_3D = {
         jitter: { hue: 0.04, light: 0.16, height: 0.3 },
     },
     /**
+     * The blade lawn (`camp-3d-blade-grass.ts`, owner 2026-11-23, after
+     * spacejack/terra's idea): single thin blades, one strip of `segs`
+     * rows and a pointed tip (`2 × segs − 1` triangles), drawn as ONE
+     * instanced draw, a camp whose biome row asks for it
+     * (`CampBiomeGrass.blades`) growing them in place of the tufts.
+     *
+     * - **How many.** `count` scattered once at full density (Ultra) from
+     *   the camp's seed; a setting draws the first `foliageDensity` share
+     *   of them from `grass.fromDensity` up, none below (Low and the
+     *   software row). At 7 triangles a blade, Ultra's 180,000 are 1.26M,
+     *   under `grass.triangleBudget`.
+     * - **Where.** Grass ground off every keep-out, as the tufts. Dense
+     *   in meadows of `meadow` noise and thin between (`floor` of the
+     *   density there), full on the camp and `falloff.from` units round it,
+     *   thinning to `falloff.floor` by `falloff.to`, where the camera
+     *   (pitched, at most `STAGE_SET_CAMERA.maxDistance` off its leader)
+     *   no longer looks. A blade within `edge` of a path, the pond or a
+     *   keep-out is shorter, so the lawn thins into the dirt.
+     * - **Shape.** `width` and `height` (min and spread, world units,
+     *   `meadowHeight` taller in a meadow), `lean` and `curve` (forward
+     *   over the blade's height, at most); a blade's colour is the ground's
+     *   grass colour jittered by `jitter` (hue turns, lightness, ±half).
+     * - **Shade.** Root to tip: the root is the ground's own colour, a
+     *   little of the blade's, desaturated (`rootSat`) and darkened
+     *   (`rootDark`); the tip is the blade's colour, lit (`tipLight`) and
+     *   warmed (`tipWarm`: r, g, b factors). `rib` darkens the blade's
+     *   edges against its midrib. `back`: the sun (or moon) behind a blade
+     *   lights it through, at its tip most, shadowed as the ground is.
+     * - **Fade.** A blade past its leader by `fade.from` to `fade.to`
+     *   units (along the camera's distance) shrinks and takes the ground's
+     *   colour, so there is no line where the lawn stops.
+     * - **Wind.** Value noise scrolling across the field at `wind.speed`
+     *   along `wind.dir`, `wind.scale` gusts a unit: the tip bends down
+     *   wind by `bend` of its height at a full gust, plus a `flutter`.
+     *   Reduce Motion's `uWind` 0 holds every blade still.
+     */
+    blades: {
+        count: 180000,
+        segs: 4,
+        width: { min: 0.014, spread: 0.014 },
+        height: { min: 0.12, spread: 0.18 },
+        meadowHeight: 0.35,
+        lean: 0.3,
+        curve: 0.45,
+        meadow: { scale: 0.16, floor: 0.22 },
+        falloff: { from: 4, to: 16, floor: 0.06 },
+        edge: 0.5,
+        jitter: { hue: 0.05, light: 0.3 },
+        rootSat: 0.6,
+        rootDark: 0.62,
+        tipLight: 1.28,
+        tipWarm: [1.1, 1.04, 0.82],
+        rib: 0.16,
+        back: 0.7,
+        fade: { from: 5, to: 15 },
+        wind: { speed: 1.3, dir: [0.8, 0.6], scale: 0.18, bend: 0.55, flutter: 0.06 },
+    },
+    /**
      * The draw-call budget (`camp-3d-scene.spec.ts`): the terrain is one,
      * the house at most `houseCalls` (one unlit plane for both of its
      * sheets), each yard piece and each actor one, and `sceneryCalls` for

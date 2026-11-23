@@ -132,7 +132,27 @@ export function scatterCampGrass(
     return out;
 }
 
-export class CampGrass {
+/**
+ * What the scene draws as its lawn, either kind: the tufts (`CampGrass`) or
+ * the blades (`CampBladeGrass`, a biome row's `grass.blades`).
+ */
+export interface CampLawn {
+    /** `camp-3d-grass`. */
+    readonly group: THREE.Group;
+    /** Its draws, each kept from the AO pass. */
+    readonly meshes: readonly THREE.Mesh[];
+    /** Draw at a setting: its share, or none below `CAMP_3D.grass.fromDensity`. */
+    applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): void;
+    /** Tufts or blades drawn now. */
+    readonly count: number;
+    /** Tufts or blades scattered: what the densest setting draws. */
+    readonly scattered: number;
+    /** Triangles drawn now. */
+    readonly triangles: number;
+    dispose(): void;
+}
+
+export class CampGrass implements CampLawn {
     /** `camp-3d-grass`: one instanced draw per variant, `camp-3d-grass:<name>`. */
     readonly group = new THREE.Group();
     readonly meshes: THREE.InstancedMesh[];
