@@ -204,7 +204,7 @@ describe('Home3dRoom — its floor and walls', () => {
             // The editor's grid: one picture a cell across the floor, one a column up the wall.
             expect(floor.map!.repeat.toArray()).toEqual([SHELL.floor.cells.w, SHELL.floor.cells.h]);
             expect(back.map!.repeat.toArray()).toEqual([SHELL.floor.cells.w, 1]);
-            expect(room.surfaceSampling()).toEqual({ anisotropy: surfaces.anisotropy.light, surfaces: 3 });
+            expect(room.surfaceSampling()).toEqual({ anisotropy: surfaces.anisotropy.light, surfaces: 3, decals: 0, decalAnisotropy: surfaces.anisotropy.light });
 
             const version = floor.map!.version;
             room.setSurfaceAnisotropy(surfaces.anisotropy.full);

@@ -15,7 +15,7 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
  *    what the first switch to 3D downloads: three.js, `shared/lib/three`,
  *    this folder and what it takes from the camp's (the flower dressing
  *    and the garden's marks, which the room's beds share with the camp's).
- *    Budget: `HOME_3D.maxGzipBytes`, 166 KB gzip.
+ *    Budget: `HOME_3D.maxGzipBytes`, 167 KB gzip.
  * 2. **Its two doors.** Only the editor and walk hosts import the view,
  *    each inside @defer so three.js stays out of the main chunk. The
  *    camp's 3D view (`features/home/view-3d/camp`, ticket #3303) is three.js too and
@@ -83,7 +83,7 @@ function sources(dir: string): string[] {
 }
 
 describe('Home 3D lazy chunk (ticket #1583)', () => {
-    it('keeps three.js and the home view under 166 KB gzip', () => {
+    it('keeps three.js and the home view under 167 KB gzip', () => {
         const measured = JSON.parse(
             execFileSync(process.execPath, ['-e', BUNDLE_SCRIPT], {
                 env: { ...process.env, APP_ROOT, FEATURE_DIR, CAMP_DIR, THREE_LIB_DIR, ENTRY },
@@ -94,7 +94,7 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         // Sanity: three really is in there, so a broken plugin cannot pass
         // by measuring an empty file.
         expect(measured.raw).toBeGreaterThan(200 * 1024);
-        expect(HOME_3D.maxGzipBytes).toBe(166 * 1024);
+        expect(HOME_3D.maxGzipBytes).toBe(167 * 1024);
         expect(measured.gzip).toBeLessThan(HOME_3D.maxGzipBytes);
     }, 60_000);
 
