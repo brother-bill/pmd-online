@@ -329,6 +329,12 @@ const CAVESTOP: CampBiome = {
         palettes: {
             conifers: [[0x1d4a3c, 0x356f4a, 0x6f9e58], [0x234a40, 0x3d7650, 0x7aa65e]],
             bushes: [[0x23503a, 0x3f8040, 0x7aae4c], [0x2a5444, 0x4a8a46, 0x8cb856], [0x2f5a3a, 0x548c3e, 0x96b852]],
+            // Shade growth in the rock: a dark yew, a moss-green mound, a white-flowered shrub.
+            shrubs: {
+                upright: [0x1a4234, 0x2e6a46, 0x5e9a58],
+                spreading: [0x2e4a30, 0x4e7a3c, 0x8cae56],
+                flowering: [0x24503a, 0x46803e, 0xeeeee0],
+            },
         },
     },
     cover: {
@@ -338,6 +344,9 @@ const CAVESTOP: CampBiome = {
         flowerPatches: 6,
         ferns: 520,
         bushes: 140,
+        // In the ring's lee and on the rim, from Medium up.
+        shrubs: 70,
+        shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 420,
         pondRocks: 0,
         flowerColours: [0xf4f1ea, 0x9fc6f0, 0xf5c53a],
@@ -347,7 +356,8 @@ const CAVESTOP: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 9,
     },
-    grass: { share: 0.7 },
+    // A shaded hollow: low mossy clumps over long wisps, a little shorter.
+    grass: { share: 0.7, mix: [0.45, 0.4, 0.15], height: 0.9 },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
