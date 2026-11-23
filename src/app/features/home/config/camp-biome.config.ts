@@ -607,6 +607,12 @@ const GARDEN: CampBiome = {
                 [0x285a22, 0x46882e, 0x7ebe40],
             ],
             bushes: [[0x24521e, 0x3e7a28, 0x6aa83c], [0x285820, 0x44822c, 0x72b042], [0x22501c, 0x3a7426, 0x64a238]],
+            // A garden's planting: a clipped boxwood, a blue hydrangea mound, an azalea in pink.
+            shrubs: {
+                upright: [0x1e4a1c, 0x346e26, 0x5e9a36],
+                spreading: [0x24521e, 0x44822c, 0x8aa6ee],
+                flowering: [0x285820, 0x4a8a30, 0xf08cb0],
+            },
         },
     },
     cover: {
@@ -614,6 +620,9 @@ const GARDEN: CampBiome = {
         flowerPatches: 90,
         ferns: 40,
         bushes: 60,
+        // Round the wood's edge and the plateau, from Medium up.
+        shrubs: 100,
+        shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 70,
         pondRocks: 0,
         flowerColours: [0xf08cb0, 0xf6f2ea, 0x7aa6ee, 0xf4d64a],
@@ -640,7 +649,8 @@ const GARDEN: CampBiome = {
             { points: [[312, 194], [282, 194], [270, 182], [264, 174]], spacing: 0.26, scale: 0.52 },
         ],
     },
-    grass: { share: 1 },
+    // A full tended lawn: mostly lawn and clumps, a little taller, long wisps only in its patches.
+    grass: { share: 1, mix: [0.55, 0.3, 0.15], height: 1.06 },
     water: CAMP_3D.water,
     lightColumn: {
         // The painting's green shaft into the Gracidea on the stump.
