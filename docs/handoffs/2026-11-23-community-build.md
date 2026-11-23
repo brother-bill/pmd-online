@@ -26,7 +26,7 @@ Epic 74 preparation. Nothing was made public and no repository setting changed.
 - What the player sees, all through `online_unavailable.*` (en, es, ja):
   - no Account row on the main menu;
   - the sign-in dialog, Settings' account section, the issue report dialog,
-    the Wares stall, Storage's travelling pane, the register note, the wiki's
+    the Wares stall, Storage's traveling pane, the register note, the wiki's
     discussion, the rescue board and the raid panel show the notice;
   - Settings has no sign-in method, Twitch or Minecraft rows;
   - the Trade Post, gift mailbox, home visits, party, party status and world
