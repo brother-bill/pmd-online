@@ -290,6 +290,9 @@ test('the Trade Post by keyboard: wallet, a Market buy, a stall listing and a pa
     await page.addInitScript(([key, id]) => {
         localStorage.setItem(key, JSON.stringify({ id }));
     }, [LAST_USER_HINT_KEY, ME.userId] as const);
+    // A desktop-sized window: at 1280x720 the Market's pager shows two
+    // listings a page, and this journey reads all four on one shelf.
+    await page.setViewportSize({ width: 1920, height: 1080 });
     const { writes } = await stubPost(page);
     await openApp(page);
     test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
