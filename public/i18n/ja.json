@@ -2888,6 +2888,7 @@
                 "palette-empty": "家具が まだありません。ウソッキーが きみの キャンプの 西の道の そばの 屋台で 売っています。",
                 "swatches-empty": "見本が まだありません。ダンジョンをクリアすると、どうぐやが その壁を売ってくれます。",
                 "art-pending": "イラスト準備中",
+                "2d-only": "2Dビューでしか 置けない家具も あります。",
                 "row-label": "{{item}}、{{layer}}、{{count}}個所持",
                 "swatch-label": "{{item}}、{{section}}",
                 "tab": {

@@ -30,6 +30,7 @@ import {
 } from '../../../shared/config/swatch-registry';
 import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registry';
 import { compareSwatchFit, swatchOffered } from '../../../shared/config/swatch-fit.config';
+import { hiddenIn3d } from '../../../shared/config/flat-furniture-3d.config';
 import { SWATCH_FIT_TABLE } from '../../../shared/lib/home-layout/swatch-fit.token';
 import { SHOVEL_ITEM_ID, isFlowerRow } from '../../../shared/config/flower-genetics';
 import { sanitizeFlowerState, sownBedState } from '../../../shared/lib/garden/garden';
@@ -1138,6 +1139,26 @@ export class HomeEditorStore {
         // A palette piece goes back into the Bag, so the Bag opens on its row.
         this._bag.set({ row: held });
         this.announce('story.home.editor.empty-hands');
+    }
+
+    /**
+     * The 3D view's rule for the hand (#4720): a piece 3D draws nothing for
+     * (`hiddenIn3d`) cannot be carried there, so it is put back as
+     * `cancelHeld` puts it (a palette piece into the Bag, a lifted one onto
+     * its cell) and the line says why. Nothing while a save is in flight:
+     * the docked editor asks again once it lands. Returns whether a piece
+     * went back.
+     */
+    putBackHiddenIn3d(): boolean {
+        const held = this._held();
+        if (this._saving() || !held || !hiddenIn3d({ id: held })) return false;
+        const lifted = this.putLiftedBack();
+        this._held.set(null);
+        this._pieceMenu.set(null);
+        this.setTurn(0);
+        if (!lifted) this._bag.set({ row: held });
+        this.announce('story.home.editor.2d-only');
+        return true;
     }
 
     /**

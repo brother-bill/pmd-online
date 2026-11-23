@@ -28,6 +28,7 @@ import type { FurnitureSetProgress } from '../../lib/furniture-sets';
 import { flowerEditorThumb } from '../../lib/flower-strip';
 import type { FlowerEditorThumb } from '../../lib/flower-strip';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
+import { hiddenIn3d } from '../../../../shared/config/flat-furniture-3d.config';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -375,9 +376,15 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     role="tabpanel"
                     [id]="strip.panelId('palette')"
                     [attr.aria-labelledby]="strip.tabId('palette')">
+                <!-- Docked, the rows 3D draws nothing for are left out
+                     (#4720), and one plain line says so, only when an owned
+                     piece was. -->
+                @if (paletteLeftOut()) {
+                <p class="palette-note">{{ t('story.home.editor.2d-only') }}</p>
+                }
                 <ul
                     class="rows"
-                    [appPmdCursorList]="store.catalogue()"
+                    [appPmdCursorList]="paletteRows()"
                     pageSize="auto"
                     arrowsOut="pass"
                     #list="appPmdCursorList"
@@ -472,7 +479,11 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         </button>
                     </li>
                     } @empty {
+                    <!-- With everything owned left out, the note above is
+                         the whole story: "No furniture yet" would be false. -->
+                    @if (!paletteLeftOut()) {
                     <li class="row empty">{{ t('story.home.editor.palette-empty') }}</li>
+                    }
                     }
                 </ul>
                 <app-pmd-cursor-rail [list]="list" />
@@ -975,6 +986,16 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
 
             .row {
                 margin-bottom: 2px;
+            }
+
+            /* Why the docked palette is shorter than the 2D one (#4720).
+               Its own height, so the list below keeps a definite box. */
+            .palette-note {
+                margin: 2px 0;
+                flex: 0 0 auto;
+                color: rgba(255, 255, 255, 0.85);
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1.3;
             }
 
             .row.empty {
@@ -1483,12 +1504,27 @@ export class HomeEditorComponent {
     /** Rows whose CDN image 404s fall back to the labelled placeholder. */
     private readonly brokenAssets = signal<ReadonlySet<string>>(new Set());
 
+    /**
+     * The Furniture tab's rows. Docked, a row 3D draws nothing for is left
+     * out (#4720: "a row that cannot be made right in 3D is hidden from the
+     * 3D editor rather than drawn flat"); the 2D copy lists every row. The
+     * cursor list, the row count and "yes" all read this, so the window and
+     * the rail's counter follow the list as shown.
+     */
+    protected readonly paletteRows = computed<readonly CatalogueRow[]>(() => {
+        const rows = this.store.catalogue();
+        return this.docked() ? rows.filter(row => !hiddenIn3d(row.def)) : rows;
+    });
+
+    /** Did the docked palette leave an owned row out? Then its one line says why. */
+    protected readonly paletteLeftOut = computed(() => this.paletteRows().length < this.store.catalogue().length);
+
     /** How many rows the Bag's tab has; 0 while the Bag is shut (the arrows are the room's). */
     protected readonly rowCount = computed(() => {
         if (!this.store.bagOpen()) return 0;
         switch (this.activeTab()) {
             case 'palette':
-                return this.store.catalogue().length;
+                return this.paletteRows().length;
             case 'swatches':
                 return this.store.swatches().length;
             case 'sets':
@@ -1787,6 +1823,17 @@ export class HomeEditorComponent {
         effect(() => {
             this.bindings.bindings();
             this.registerPadActions();
+        });
+
+        // The docked copy exists only while the 3D view is up, so its first
+        // run IS the switch: a piece in hand that 3D draws nothing for goes
+        // back (#4720), and the store's line says why in this copy's live
+        // region. It reads the hand and the save, so a piece taken here
+        // (a Sets row's "yes") or a save landing after the switch asks again.
+        effect(() => {
+            if (!this.docked() || !this.store.open()) return;
+            if (this.store.heldFurnitureId() === null || this.store.saving()) return;
+            untracked(() => this.store.putBackHiddenIn3d());
         });
 
         this.gamepad
@@ -2292,7 +2339,7 @@ export class HomeEditorComponent {
         }
         switch (this.activeTab()) {
             case 'palette': {
-                const row = this.store.catalogue()[this.highlight()];
+                const row = this.paletteRows()[this.highlight()];
                 if (row) this.takeRow(row.furnitureId);
                 break;
             }
@@ -2353,7 +2400,7 @@ export class HomeEditorComponent {
     protected showTab(tab: BagTab, landOn: string | null = this.store.heldFurnitureId()): void {
         const fromStrip = this.stripHoldsFocus();
         this.activeTab.set(tab);
-        const at = this.store.catalogue().findIndex(r => r.furnitureId === landOn);
+        const at = this.paletteRows().findIndex(r => r.furnitureId === landOn);
         const target = tab === 'palette' && at >= 0 ? at : 0;
         // After render, not now: each tab owns its own cursor list, so the
         // one to place the cursor in does not exist yet.
