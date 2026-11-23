@@ -476,3 +476,201 @@ terra's source was read for the idea only; nothing is copied.
 A fleet job renders with software GL, where no grass draws, so the look is
 unproven until the operator screenshots it (the list goes at the end of
 this note).
+
+## Blade grass: built (2026-11-23, Forest camp only)
+
+**Not for auto-land: the owner approves the look.** No GPU here, so frame
+time is unmeasured; the pictures below came from SwiftShader (see "How it
+was looked at").
+
+### What it is
+
+- `view-3d/camp/camp-3d-blade-grass.ts` (a lazy chunk of its own):
+  - `CampBladeScatter`: the camp's seeded stream of blades.
+  - `CampBladeGrass`: ONE `Mesh` on an `InstancedBufferGeometry`. The base
+    is one blade strip of 4 rows and a pointed tip, 9 vertices and 7
+    triangles. Each blade is four instanced attributes: root and turn
+    (floats); width, height, lean and curve (bytes); the blade's color and
+    the ground's (bytes, with the ground's normal in their fourth).
+- The material is three's Lambert, patched by `onBeforeCompile`
+  (`patchBladeShader`), so the sun, sky, fog, shadow map and time-of-day
+  tint are three's own:
+  - **Vertex.** It builds the blade from its strip and attributes: a taper
+    to the tip, lean plus curve along its face, its turn. The wind is value
+    noise (the ground's own `campGroundNoise`) scrolling along
+    `wind.dir` at `wind.speed`. The gust squared bends the tip down wind by
+    up to `wind.bend` of the blade's height, as t², plus a small flutter,
+    all times `uWind`. The normal is the ground's at the root, leaning to
+    the face turned toward the camera up the blade, so a blade is lit as the
+    ground beside it is. A blade past the leader by `fade.from` to
+    `fade.to` (5 to 15 units) shrinks to nothing.
+  - **Fragment.** The root is the ground's own color. The lower blade is
+    darkened (`rootDark` 0.78) and desaturated (`rootSat`), and the tip is
+    lit (`tipLight` 1.35) and warmed (`tipWarm`). Each blade gets ±2.5%
+    warm/cool and ±15% lightness. The edges are a little darker than the
+    midrib (`rib`): the procedural blade texture, so no art is needed. A
+    far blade takes the ground's color.
+  - **Back-light.** The sun (or moon) behind a blade lights it through,
+    at the tip most (`back` 0.7). It reads three's last `directLight` after
+    the light loop, with the shadow map already applied, so a blade in a
+    tree's shadow does not glow. A spec holds that against three's chunk.
+- **Where blades grow.** The scatter covers the camp and `falloff.to` (10)
+  units round it, full to 2 units off the camp. A pitched camera at most 14
+  off its leader never sees past that, and the fade gets there first.
+  - Density is clumped by `meadow` noise: meadows are dense and up to 35%
+    taller, thin patches keep `floor` 0.22 of the density.
+  - Each blade's ground (color, normal, edge) is read off a 0.25-unit grid.
+    Its root height comes from the drawn ground mesh's own lines and
+    triangles (`campGroundMeshHeight`, checked against a raycast), so no
+    blade floats where the coarse mesh cuts under the smooth field.
+  - The exact `grassGround` test runs only in a grid cell with a closed
+    corner. On the real Forest camp the cover spec checks every blade
+    against it.
+  - A blade near a path, the pond or a keep-out is shorter, so the lawn
+    thins into the dirt.
+- **Scatter on demand.** A setting scatters only what it draws. Low and the
+  software row scatter nothing, build no grid and never fetch the chunk. A
+  denser setting carries the same stream on and uploads only the new range.
+- **The Forest.** `campBiome('forest').grass.blades` is true, and the scene
+  builds the lawn its biome asks for (`CampLazyLawn` over
+  `Camp3dScene.loadBladeGrass`). The Forest's tufts are gone. The other six
+  camps keep their tufts.
+
+### Per preset, the real Forest camp (new player's yard)
+
+Before is the tufts at #1768 (step 2's table). After is
+`camp-3d-cover.spec.ts`'s Forest row.
+
+| Preset | Before: tufts | Before: triangles | Before: vertices | After: blades | After: triangles | After: vertices | Draws before / after |
+|---|---|---|---|---|---|---|---|
+| software | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 |
+| low | 0 | 0 | 0 | 0 | 0 | 0 | 0 / 0 |
+| medium | 17,999 | 990,118 | 1,357,080 | 138,000 | 966,000 | 1,242,000 | 3 / 1 |
+| high | 25,498 | 1,402,636 | 1,922,490 | 195,500 | 1,368,500 | 1,759,500 | 3 / 1 |
+| ultra | 30,000 | 1,650,290 | 2,261,926 | 230,000 | 1,610,000 | 2,070,000 | 3 / 1 |
+
+Every preset draws fewer triangles and fewer vertices than before. Grass
+plus the Forest's shrubs stays within the old lawn at Medium, High and
+Ultra (the cover spec's cap: that is why the scatter is 230,000, not
+240,000).
+
+The new vertex shader does more per vertex than the tufts' wind: one value
+noise, a sine, a square root and a normalize. So the GPU cost per vertex is
+higher, and the frame time is not measured.
+
+Build time on this box (Node): the scatter takes 210 / 265 / 300 ms at
+Medium / High / Ultra, against the tufts' ~130 ms at every preset. Low and
+software take 0.
+
+### Draw budget (`CAMP_3D.drawBudget`, held exactly on the Forest's case)
+
+| Pass | Full before | Full after | Light before | Light after |
+|---|---|---|---|---|
+| main | 79 | 77 (one blade draw where three tuft draws were) | 76 | 76 |
+| shadow | 44 | 44 | 0 | 0 |
+| AO | 18 | 18 | 0 | 0 |
+
+`worldCalls` stays 42: the other camps still draw three tuft variants.
+
+### Chunk
+
+The blades in the camp chunk measured 179,405 B gzip, 205 B over the
+175 KB ceiling. So they are their own lazy chunk: 10,360 B raw and 4,408 B
+gzip in the e2e build. The camp chunk is now 176,300 B, +293 B over `main`'s
+176,007 B (the 175,476 B on record was stale) for the lazy lawn and the
+scene's choice of lawn. `camp-3d-chunk.spec.ts` holds the blades out of it.
+
+### How it was looked at
+
+A throwaway harness (in `/tmp`, not committed) rendered the real Forest
+camp with the camp's own pieces: its heightmap and map, `buildCampGround`,
+`CampFoliage`, `CampLook`'s light and fog, ACES, PCF shadows. It used the
+High preset in headless Chromium on SwiftShader (WebGL2), 960 x 540.
+
+- It caught a real bug the unit specs could not. A Lambert geometry with no
+  `normal` attribute is flat-shaded by three, which drops the normal
+  varying, and the fragment shader failed to compile. The strip now carries
+  an unused normal, and a spec holds it.
+- Tufts at distance 6: dark spiky shards on a flat lawn, as the owner said.
+  Blades: a dense, soft field lit like the ground, meadow patches visible,
+  bright tips and darker lower blades.
+- Golden hour: the back-light lifts the tips facing into the sun, and tree
+  shadows fall across the blades.
+- Night: the moon's blue.
+- At distance 14 the lawn fades into the ground under the trees with no
+  line.
+- Wind: about 7% of pixels change over 0.6 s. With `uWind` 0 and the clock
+  running, no pixel changes.
+
+None of that is a GPU, the post chain (AO, bloom), the props or the real
+camera. It is a check that the shader compiles and draws, not the owner's
+look.
+
+### What the operator should screenshot (on a real GPU)
+
+Settings → Video, the Forest camp (a new player's yard is fine), 3D:
+
+1. **High**, noon: the camera at its start distance (6) and at its
+   farthest zoom (14). Then turned to each azimuth stop (left and right),
+   standing by the yard and by Sudowoodo's stall.
+2. **High**, night (dusk past 21:00 on the town clock): the same two
+   distances.
+3. **High**, golden hour (16:00 to 19:00), facing into the sun: the
+   back-light.
+4. **Medium** and **Ultra**, noon, start distance: density and frame rate
+   (Dev tools' FPS readout, if on).
+5. **Low**: no grass at all, as before.
+6. Reduce Motion on: the blades hold still.
+7. A short clip at noon: the gusts should be seen crossing the field.
+
+If the look needs tuning, it is all in `CAMP_3D.blades`:
+- denser or sparser: `count`, `falloff`, `meadow`;
+- taller: `height`, `meadowHeight`;
+- brighter or darker: `tipLight`, `rootDark`, `jitter`;
+- warmer tips: `tipWarm`;
+- the glow: `back`;
+- the gusts: `wind`;
+- where it fades: `fade`.
+
+### Behavior (decided)
+
+- The Forest only, as the brief said. The other six camps keep their tufts
+  (and their rows in `camp-3d-cover.spec.ts`) until the owner approves the
+  look. `CampBiomeGrass.blades` is the switch per camp.
+- One static, seeded scatter over the camp and round it, rather than
+  terra's patch that follows the camera. It keeps the keep-outs, the
+  ground's color and the root height exact on the CPU, and testable. It
+  costs blades where the camera is not looking, so the density falls off
+  with distance from the camp.
+- Four rows a blade (7 triangles), not three: 230,000 blades fit the old
+  lawn's triangles and vertices at every preset with the Forest's shrubs
+  counted in.
+- The blade colors are stored as bytes of each linear channel's square
+  root (the shader squares them back), not sRGB: no `Math.pow` per blade
+  (it was the scatter's second-hottest line), and the darks keep their
+  steps.
+- The blades are their own lazy chunk, fetched only by a setting that draws
+  grass. The scene's `grassSettled()` is what a spec awaits.
+- No blade texture was needed: the midrib, the taper and the root-to-tip
+  shading are procedural. Nothing is listed for PixelLab.
+- If a Custom setting coarsens the ground (`groundStepScale`), the blades
+  keep the mesh they were built on until the camp is entered again. That
+  setting is the software row's, which draws no grass.
+
+### Verification (blade grass)
+
+- `pnpm run test:dir src/app/features/home`: 205 files, 6,234 passed,
+  15 skipped. This includes the new `camp-3d-blade-grass.spec.ts`,
+  `camp-3d-cover.spec.ts`'s Forest row of blades, `camp-3d-scene.spec.ts`'s
+  lazy-lawn and draw-budget cases, and `camp-3d-chunk.spec.ts`.
+- `pnpm run typecheck`: all five projects clean.
+- `pnpm run lint`: exit 0, 0 errors, the 143 warnings that were already
+  there, none in these files.
+- `node ../../scripts/fleet-e2e-bundle.mjs pmd-online`: the e2e build
+  passes, and the blades come out as their own chunk.
+- e2e: **NOT RUN.** The guard refused `home-3d.spec.ts -g "walks the
+  Forest camp in 3D"`: "this fleet runner predates the named-spec
+  allowance (FLEET_E2E_STATE_DIR is unset)". It would only have shown the
+  software row, which draws no grass.
+- `git push` answered 403 (the container's token is read-only), so the
+  runner publishes the branch and opens the pull request.
