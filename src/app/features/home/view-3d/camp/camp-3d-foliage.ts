@@ -1,4 +1,4 @@
-import { mulberry32 } from '@singularity/pmd-contracts';
+import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
@@ -6,11 +6,11 @@ import { campBiome, type CampBiome, type CampBiomeHedge } from '../../config/cam
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import {
     BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, flowerHead, flowerStem, leafClusterTexture, solidBush,
-    OAK_PALETTES, oak, palette, rock, type Palette, type TreeGeometry,
+    OAK_PALETTES, oak, palette, rock, shrub, SHRUB_PALETTES, type Palette, type ShrubKind, type TreeGeometry,
 } from './camp-3d-foliage-geometry';
 import type { FoliageBound } from './camp-3d-camera-clear';
 import { CARD_FADE, foliageMaterials, type FoliageMaterials, type FoliageUniforms } from './camp-3d-materials';
-import type { CampWorld } from './camp-world';
+import type { CampWorld, WorldRect } from './camp-world';
 
 /**
  * The camp's forest and ground cover (ticket #3338): placed ONCE, at full
@@ -89,7 +89,18 @@ export interface FoliageCounts {
     readonly flowers: number;
     readonly ferns: number;
     readonly bushes: number;
+    /** The Forest's other shrubs (`CampFoliageScatter`). */
+    readonly shrubs: number;
     readonly rocks: number;
+}
+
+/**
+ * What the shrubs' scatter reads of the camp: its seed (the terrain id, as
+ * the grass's is) and the ground nothing grows on (`campCoverKeepOut`).
+ */
+export interface CampFoliageScatter {
+    readonly seed?: string;
+    readonly keepOut?: readonly WorldRect[];
 }
 
 const Y_UP = new THREE.Vector3(0, 1, 0);
@@ -246,6 +257,11 @@ function impostorMaterial(texture: THREE.Texture, uniforms: FoliageUniforms, car
     return material;
 }
 
+/** Is (x, z) outside every keep-out rect (`campCoverKeepOut`)? */
+export function clearOfKeepOut(rects: readonly WorldRect[], x: number, z: number): boolean {
+    return rects.every(r => x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1);
+}
+
 /** A biome's palettes as three.js colours, or undefined for the Forest's own. */
 function palettesOf(hexes: readonly (readonly [number, number, number])[] | undefined): readonly Palette[] | undefined {
     return hexes?.map(palette);
@@ -293,6 +309,8 @@ export class CampFoliage {
     private readonly cardFade: THREE.IUniform<number> = { value: 0 };
     private nearTrees = 0;
     private farTrees = 0;
+    /** How many of `bushes` are the palette bushes; the shrubs follow them. */
+    private bushKinds = 0;
 
     /**
      * `biome`: the camp's trees, cover and rocks (`camp-biome.config.ts`);
@@ -308,6 +326,7 @@ export class CampFoliage {
         detail: FoliageDetail = FULL_FOLIAGE,
         private readonly biome: CampBiome = campBiome('forest'),
         standIns: readonly FoliageStandIn[] = [],
+        scatterOf: CampFoliageScatter = {},
     ) {
         this.group.name = 'camp-3d-foliage';
         this.leafTexture = leafClusterTexture(CAMP_3D.forest.leafTexels);
@@ -428,6 +447,9 @@ export class CampFoliage {
             this.bushes[v].setMatrixAt(this.hedgeMatrices[v].length + this.bushMax[v]++, matrix);
             this.bushMatrices[v].push(matrix);
         }
+
+        this.bushKinds = this.bushes.length;
+        this.placeShrubs(scaled(cover.shrubs), scatterOf, (x, z) => groundOk(x, z) && wild(x, z) && !inView(x, z));
 
         const rockMax = scaled(cover.rocks) + cover.pondRocks + standIns.length;
         for (const [seed, moss] of [[1, true], [2, true], [3, true], [4, false]] as const) {
@@ -625,7 +647,8 @@ export class CampFoliage {
             farTrees: this.farTrees,
             flowers: this.flowerHeads.count,
             ferns: this.ferns.count,
-            bushes: this.bushes.reduce((sum, mesh) => sum + mesh.count, 0) + (this.hedgeSolid?.count ?? 0),
+            bushes: this.bushes.slice(0, this.bushKinds).reduce((sum, mesh) => sum + mesh.count, 0) + (this.hedgeSolid?.count ?? 0),
+            shrubs: this.bushes.slice(this.bushKinds).reduce((sum, mesh) => sum + mesh.count, 0),
             rocks: this.rocks.reduce((sum, mesh) => sum + mesh.count, 0),
         };
     }
@@ -699,6 +722,51 @@ export class CampFoliage {
         this.group.add(mesh);
         if (hideFromAo) this.hiddenFromAo.push(mesh);
         return mesh;
+    }
+
+    /**
+     * The other shrubs: `max` scattered from the camp's own seed (never the
+     * cover's stream, so the rest of the cover stands as it did), each a
+     * kind in turn of the scatter's draw, only where its whole footprint
+     * (its radius, scaled, each way) is on `ground` and out of every
+     * keep-out. Drawn with the bushes, as extra variants: the same share by
+     * setting, the same camera bounds, the same scenery keep-out.
+     */
+    private placeShrubs(max: number, scatterOf: CampFoliageScatter, ground: (x: number, z: number) => boolean): void {
+        if (max <= 0) return;
+        const { world } = this;
+        const rng = mulberry32(hashString(`camp-3d-shrubs:${scatterOf.seed ?? 'forest'}`));
+        const keepOut = scatterOf.keepOut ?? [];
+        const kinds = Object.keys(SHRUB_PALETTES) as ShrubKind[];
+        const firsts = kinds.map((kind, k) => {
+            const geometry = shrub(kind, 31 + k);
+            return { geometry, shape: shapeOf(geometry) };
+        });
+        const accepted: [number, number, number, number, number][] = [];
+        for (let i = 0; i < max * 8 && accepted.length < max; i++) {
+            const a = rng() * Math.PI * 2;
+            const rr = Math.sqrt(rng()) * this.biome.cover.reach;
+            const x = world.centre.x + Math.cos(a) * rr;
+            const z = world.centre.z + Math.sin(a) * rr;
+            const v = Math.floor(rng() * kinds.length);
+            const s = 0.8 + rng() * 0.5;
+            const turn = rng() * Math.PI * 2;
+            const r = firsts[v].shape.r * s;
+            const clear = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]
+                .every(([dx, dz]) => ground(x + dx, z + dz) && clearOfKeepOut(keepOut, x + dx, z + dz));
+            if (clear) accepted.push([x, z, v, s, turn]);
+        }
+        firsts.forEach(({ geometry, shape }, k) => {
+            const mine = accepted.filter(([, , v]) => v === k);
+            const mesh = this.add(`shrub:${kinds[k]}`, instanced(geometry, this.materials.leaves, mine.length, true, false), true);
+            const matrices = mine.map(([x, z, , s, turn]) => compose(x, world.heightAt(x, z) - 0.05, z, turn, s));
+            matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+            this.bushes.push(mesh);
+            this.bushMax.push(matrices.length);
+            this.bushShapes.push(shape);
+            this.bushMatrices.push(matrices);
+            this.hedgeMatrices.push([]);
+        });
     }
 
     /** The trees: a jittered grid round the camp, kept off the walkable camp, the path, the pond and the camera's view. */

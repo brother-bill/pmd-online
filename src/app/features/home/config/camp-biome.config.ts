@@ -249,7 +249,7 @@ export interface CampBiome {
 const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
     forest: CAMP_3D.forest,
-    cover: { ...CAMP_3D.cover, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0 },
+    cover: { ...CAMP_3D.cover, shrubs: 120, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0 },
     grass: { share: 1 },
     water: CAMP_3D.water,
     lightColumn: null,

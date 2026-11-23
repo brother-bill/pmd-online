@@ -467,13 +467,18 @@ export class Camp3dScene {
             // The authored landscaping, worked out first: a piece on a painted
             // solid prop has the forest stand a rock on its box until it ships.
             const sceneryPlacements = campSceneryPlacements(campSceneryFor(this.facts.terrainId), this.world);
-            this.foliage = new CampFoliage(this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome, sceneryStandIns(sceneryPlacements, this.field.worldPerPx));
+            // The yard's grid, the ways off and Sudowoodo's stall: no shrub or tuft grows there.
+            const keepOut = campCoverKeepOut(this.facts, this.world);
+            this.foliage = new CampFoliage(
+                this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome, sceneryStandIns(sceneryPlacements, this.field.worldPerPx),
+                { seed: this.facts.terrainId, keepOut },
+            );
             built.push(this.foliage);
             this.scene.add(this.foliage.group);
             this.grass = new CampGrass(this.world, this.uniforms, {
                 seed: this.facts.terrainId,
                 share: (options.foliage ?? FULL_FOLIAGE).cover * biome.grass.share,
-                keepOut: campCoverKeepOut(this.facts, this.world),
+                keepOut,
             });
             built.push(this.grass);
             this.scene.add(this.grass.group);

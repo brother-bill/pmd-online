@@ -5,7 +5,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { WARES_STALL_BOX, WARES_STALL_MODEL_DY } from '../../config/wares-stall';
 import type { PlotFacts } from '../../services/plot-scene-source';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
-import { compose, instanced, show } from './camp-3d-foliage';
+import { clearOfKeepOut, compose, instanced, show } from './camp-3d-foliage';
 import { grassTuft } from './camp-3d-foliage-geometry';
 import { grassMaterial, type FoliageUniforms } from './camp-3d-materials';
 import { fbm, smoothstep } from './camp-noise';
@@ -90,11 +90,6 @@ export function campCoverKeepOut(facts: Pick<PlotFacts, 'exits' | 'wares'>, worl
     const at = facts.wares;
     if (at) out.push(rect(at.x + WARES_STALL_BOX.dx, at.y - WARES_STALL_MODEL_DY + WARES_STALL_BOX.dy, WARES_STALL_BOX.w, WARES_STALL_BOX.h));
     return out;
-}
-
-/** Is (x, z) outside every keep-out? */
-export function clearOfKeepOut(keepOut: readonly WorldRect[], x: number, z: number): boolean {
-    return keepOut.every(r => x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1);
 }
 
 /** The whole scatter, at full density: up to `max` tufts within `CAMP_3D.grass.reach` of the camp's centre. */

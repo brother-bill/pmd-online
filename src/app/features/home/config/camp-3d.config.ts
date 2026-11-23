@@ -508,6 +508,13 @@ export const CAMP_3D = {
         flowerPatchWithin: 26,
         ferns: 420,
         bushes: 240,
+        /**
+         * The other shrubs (`camp-3d-foliage-geometry.ts`'s `shrub`: upright,
+         * spreading, flowering), scattered from the camp's own seed beside
+         * the bushes and shown as they are: none here, the Forest's own row
+         * grows them (`camp-biome.config.ts`).
+         */
+        shrubs: 0,
         rocks: 110,
         pondRocks: 14,
         /** Flowers and bushes never thin below this share. */
@@ -553,8 +560,8 @@ export const CAMP_3D = {
      * the rest: the road sign, and every contact shadow as ONE instanced
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
      * a near and a far draw per tree variant and its bark, the ground
-     * cover (flower heads and stems, ferns, three bushes, four rocks) and
-     * the grass, one a tuft variant. Each ground pickup is one more, like a yard piece. A slot
+     * cover (flower heads and stems, ferns, three bushes, the Forest's
+     * three shrubs, four rocks) and the grass, one a tuft variant. Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
      * and `models`. The authored landscape (`CampScenery`) is not in
@@ -564,7 +571,7 @@ export const CAMP_3D = {
      */
     houseCalls: 1,
     sceneryCalls: 2,
-    worldCalls: 2 + 8 * 3 + 10 + 3,
+    worldCalls: 2 + 8 * 3 + 10 + 3 + 3,
     /**
      * The phone tiers' measured budget (#3303 step 7, doc 58 §1.7), held
      * EXACTLY by `camp-3d-scene.spec.ts`, so a new draw is a decision that
@@ -598,11 +605,14 @@ export const CAMP_3D = {
      * 2026-11-22 (owner, denser grass): +2 main at Full, the grass one draw
      * per tuft variant (three, `grass.variants`) where it was one; it casts
      * nothing and is kept from GTAO, and Light draws none of it, so Light's
-     * main pass is Full's less three now.
+     * main pass is Full's less three now. The same day, +3 main and +3
+     * shadow at Full and +3 main at Light: the Forest's three shrubs
+     * (upright, spreading, flowering), one leaf-card draw each like a
+     * bush, casting the sun's shadow and kept from GTAO.
      */
     drawBudget: {
-        full: { main: 76, shadow: 41, ao: 18 },
-        light: { main: 73, shadow: 0, ao: 0 },
+        full: { main: 79, shadow: 44, ao: 18 },
+        light: { main: 76, shadow: 0, ao: 0 },
     },
     /**
      * What the Forest's authored scenery adds to `drawBudget` once every

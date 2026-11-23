@@ -319,6 +319,47 @@ export function bush(seed: number, pal: Palette): THREE.BufferGeometry {
     return canopy(clumps, r, pal, { cards: 30, swayBase: 0.05, swayTop: 0.25, spherize: 0.6 });
 }
 
+/** The Forest's other shrubs (`CAMP_3D.shrubs`): an upright privet, a low spreading mound, a shrub in flower. */
+export type ShrubKind = 'upright' | 'spreading' | 'flowering';
+
+/** Each shrub's palette, dark foot to light top; the flowering one's top is its blossom. */
+export const SHRUB_PALETTES: Readonly<Record<ShrubKind, Palette>> = {
+    upright: palette([0x1d4632, 0x3a7638, 0x74a846]),
+    spreading: palette([0x3a5c2a, 0x6c9a3a, 0xb6cc5a]),
+    flowering: palette([0x2a5638, 0x4e8a3c, 0xf2b4cc]),
+};
+
+/**
+ * A shrub of another build than `bush()`'s, from the same leaf-card canopy:
+ * `upright` stacks narrowing clumps about 1.3 tall, `spreading` rings small
+ * low clumps about 1.6 across, and `flowering` is a round bush whose top
+ * clumps take its palette's blossom.
+ */
+export function shrub(kind: ShrubKind, seed: number): THREE.BufferGeometry {
+    const r = mulberry32(seed);
+    const clumps: Clump[] = [];
+    if (kind === 'upright') {
+        for (let i = 0; i < 4; i++) {
+            const a = r() * Math.PI * 2;
+            clumps.push({ c: new THREE.Vector3(Math.cos(a) * 0.08, 0.3 + i * 0.3, Math.sin(a) * 0.08), r: 0.36 - i * 0.05 });
+        }
+    } else if (kind === 'spreading') {
+        const ring = 5 + Math.floor(r() * 2);
+        for (let i = 0; i < ring; i++) {
+            const a = (i / ring) * Math.PI * 2 + r() * 0.5;
+            clumps.push({ c: new THREE.Vector3(Math.cos(a) * 0.5, 0.16 + r() * 0.08, Math.sin(a) * 0.5), r: 0.26 + r() * 0.08 });
+        }
+        clumps.push({ c: new THREE.Vector3(0, 0.3, 0), r: 0.34 });
+    } else {
+        for (let i = 0; i < 5; i++) {
+            const a = r() * Math.PI * 2;
+            const d = r() * 0.3;
+            clumps.push({ c: new THREE.Vector3(Math.cos(a) * d, 0.34 + r() * 0.26, Math.sin(a) * d), r: 0.3 + r() * 0.12 });
+        }
+    }
+    return canopy(clumps, r, SHRUB_PALETTES[kind], { cards: kind === 'spreading' ? 22 : 28, swayBase: 0.05, swayTop: 0.25, spherize: 0.6 });
+}
+
 /**
  * A bush as one opaque lumpy mound in its palette, no leaf cards: the
  * software row's hedge (`CampFoliage`), where the cards' cut-out overdraw
