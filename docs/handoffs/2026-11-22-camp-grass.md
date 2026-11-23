@@ -414,3 +414,65 @@ it, and the scatter costs about 0.1 s once, when the lake is built.
   commit (the container's token is read-only), so the runner publishes
   the branch.
 
+
+## Blade grass: the look target and the plan (2026-11-23, Forest camp)
+
+Owner, 2026-11-23, on the Forest camp's High preset
+(`p5-camp3d-high-b.png`): "as for the grass, I simply don't like the way
+it looks at all. Is this the only way grass can look like with three.js?
+... grass and foliage should be the priority", pointing at
+spacejack/terra (MIT) as the example.
+
+### What is wrong with the tufts
+
+Every tuft is 54 to 56 hard-edged, flat vertex-colored triangles under
+Lambert. On the smooth lit ground they read as dark spiky shards dotted
+over a lawn, not as a field: no thin single blades, no root-to-tip shading,
+nothing joining a blade to the ground's own color, and one wind for all.
+
+### The look target
+
+A field of single thin blades that melts into the ground:
+
+- one thin, tapered, curved blade (not a tuft), many times over;
+- dark, slightly desaturated at the root, the ground's own color there, so
+  the base vanishes into the terrain; bright and a little warm at the tip;
+- each blade a little different in hue, lightness, height, lean and curve;
+- lit as the ground is (normals mostly up), with a little translucency:
+  a blade with the sun behind it glows;
+- wind as noise scrolling across the field: gusts you can watch travel,
+  bending the tips more than the roots;
+- meadows and thin patches (density clumped by noise), shorter blades
+  toward a path, the yard or a keep-out, and a fade into the ground's
+  color with distance from the camera, so there is no line where it stops.
+
+### The plan (terra's idea, our code)
+
+terra's source was read for the idea only; nothing is copied.
+
+1. `camp-3d-blade-grass.ts`: `scatterCampBlades` (seeded from the camp
+   like the tufts, on `grassGround`, clear of `campCoverKeepOut`) and
+   `CampBladeGrass`, ONE draw: a `Mesh` on an `InstancedBufferGeometry`
+   whose base is one blade strip (a few segments and a pointed tip, a
+   handful of triangles), with per-instance attributes (position and turn;
+   width, height, lean and curve; the blade's color and the ground's).
+2. Its material is a `MeshLambertMaterial` with `onBeforeCompile`, so
+   three's lights, fog, shadow map and the time-of-day tint stay three's:
+   the vertex shader builds the blade from the strip and the instance
+   (taper, curve, lean, turn), bends it with scrolling value noise times
+   `uWind` (Reduce Motion's 0 holds it still) and shrinks it with distance;
+   the fragment shades root to tip, mixes the root into the ground's color
+   and the far blades into the ground, and adds the back-light.
+3. Presets: Low and software draw no grass, as today. Medium, High and
+   Ultra draw a share of the scatter, tens of thousands of blades on High,
+   held under the old lawn's triangles (`CAMP_3D.grass.triangleBudget`)
+   and the draw budget (one draw where the tufts were three).
+4. The Forest drops its tufts for the blades; the other six camps keep
+   their tufts until the owner approves the look.
+5. Specs: blades per preset, keep-outs, determinism, Reduce Motion, the
+   draw budget and the chunk's gzip cap (the shader goes in a lazy chunk if
+   it does not fit).
+
+A fleet job renders with software GL, where no grass draws, so the look is
+unproven until the operator screenshots it (the list goes at the end of
+this note).
