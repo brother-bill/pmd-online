@@ -7,6 +7,7 @@ import { parsedBy } from '../../../shared/lib/http/pmd-request';
 import { HeartbeatScheduler } from '../lib/presence/heartbeat-scheduler';
 import { parsePopulation } from '../../../shared/lib/population/population';
 import type { Population } from '../../../shared/lib/population/population';
+import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 
 /**
  * "1,234 rescue teams · 37 players online" (#3524): `GET /api/pmd/population`,
@@ -31,6 +32,7 @@ import type { Population } from '../../../shared/lib/population/population';
 export class PopulationService {
     private readonly document = inject(DOCUMENT);
     private readonly api = inject(PmdPopulationService);
+    private readonly online = inject(ONLINE_FEATURES);
 
     private readonly current = signal<Population | null>(null);
     /** The last good count, or null before the first one. */
@@ -55,6 +57,9 @@ export class PopulationService {
 
     /** Keep the count fresh while the caller shows it. Call the result once, when it stops. */
     watch(): () => void {
+        // The community build has no server to count players on: no poll,
+        // and the count stays null, which every reader shows as nothing.
+        if (!this.online) return () => undefined;
         this.watchers += 1;
         if (this.watchers === 1) this.scheduler.start();
         // A screen that takes over from another one (the title over the

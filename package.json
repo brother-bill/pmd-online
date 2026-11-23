@@ -6,6 +6,7 @@
     "scripts": {
         "dev": "ng serve --port 4201 --host 0.0.0.0",
         "build": "pnpm run check:libraries && NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" ng build && node scripts/boot-js.mjs && node scripts/no-eval.mjs && node --experimental-strip-types scripts/check-notice-packages.ts",
+        "build:community": "pnpm run check:libraries && NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" ng build --configuration community",
         "check:boot-js": "node scripts/boot-js.mjs",
         "check:no-eval": "node scripts/no-eval.mjs",
         "check:notice-packages": "node --experimental-strip-types scripts/check-notice-packages.ts",
@@ -20,6 +21,7 @@
         "sim:colosseum": "node scripts/colosseum-sim.mjs",
         "test:watch": "pnpm run check:libraries && ng test --watch",
         "e2e:build": "pnpm run check:libraries:e2e && NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" node scripts/e2e-build.mjs",
+        "e2e:build:community": "pnpm run check:libraries:e2e && NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" node scripts/e2e-build.mjs --community",
         "e2e:serve": "node scripts/e2e-serve.mjs",
         "test:e2e": "playwright test --config=e2e/playwright.config.ts",
         "test:e2e:smoke": "playwright test --config=e2e/playwright.config.ts --grep @smoke",
