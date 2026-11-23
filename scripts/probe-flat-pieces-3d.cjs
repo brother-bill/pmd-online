@@ -222,6 +222,11 @@ function table(title, rows, refKey) {
     await page.waitForFunction(() => window.__pmdTestApi.home3dOverlay.isOpen(), undefined, { timeout: 60_000 });
     // The cursor off both pieces, so its fill and outline are not drawn over them.
     await page.evaluate(() => window.__pmdTestApi.homeEditor.cursor(10, 7));
+    // `PROBE_ROOM_WALKER=x,y` (room px) stands the leader elsewhere: by default it stands beside the rug, whose shadow the rug now takes.
+    if (process.env.PROBE_ROOM_WALKER) {
+        const [wx, wy] = process.env.PROBE_ROOM_WALKER.split(',').map(Number);
+        console.log('room walker moved:', await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), [wx, wy]));
+    }
     await drawn(page, 'home3d', 10);
     const roomClient = (cx, cy) => page.evaluate(([x, y]) => {
         // `cellToClient` takes a cell and answers its centre: a fractional cell is read between centres.
