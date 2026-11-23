@@ -8,10 +8,12 @@ import { GRAPHICS_PRESET_ORDER, graphicsPreset } from '../../../../shared/lib/gr
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import type { PlotExitFact } from '../../services/plot-scene-source';
 import {
-    BLADE_MAX_HEIGHT, BLADE_SHADER_ANCHORS, BLADE_TRIANGLES, bladeStrip, CampBladeGrass, patchBladeShader, scatterCampBlades,
+    BLADE_MAX_HEIGHT, BLADE_SHADER_ANCHORS, BLADE_SINK, BLADE_TRIANGLES, bladeStrip, CampBladeGrass, campGroundMeshHeight, patchBladeShader,
+    scatterCampBlades,
 } from './camp-3d-blade-grass';
 import { clearOfKeepOut } from './camp-3d-foliage';
 import { campCoverKeepOut, campGrassShown, grassGround } from './camp-3d-grass';
+import { buildCampGround } from './camp-3d-ground';
 import { foliageUniforms } from './camp-3d-materials';
 import { campWorld } from './camp-world';
 
@@ -33,6 +35,7 @@ const MAX = Math.round(CAMP_3D.blades.count * SHARE);
 const OLD_LAWN = { tufts: 18000, triangles: 96 };
 
 const field = scatterCampBlades(world, 'forest', MAX, keepOut);
+const meshAt = campGroundMeshHeight(world, { x0: -60, z0: -60, x1: 80, z1: 80 });
 const rootOf = (i: number) => ({ x: field.root[i * 4], y: field.root[i * 4 + 1], z: field.root[i * 4 + 2] });
 const heightOf = (i: number) => (field.shape[i * 4 + 1] / 255) * BLADE_MAX_HEIGHT;
 
@@ -67,6 +70,25 @@ describe('the blade lawn\'s budget', () => {
     });
 });
 
+describe('campGroundMeshHeight', () => {
+    it('is the drawn ground\'s own surface: a ray down onto the ground mesh lands where it says', () => {
+        const mesh = { size: 40, coarseStep: 0.9 };
+        const ground = buildCampGround(world, { ...mesh, detail: 1 });
+        const at = campGroundMeshHeight(world, { x0: world.centre.x - 15, z0: world.centre.z - 15, x1: world.centre.x + 15, z1: world.centre.z + 15 }, mesh);
+        const ray = new THREE.Raycaster();
+        const down = new THREE.Vector3(0, -1, 0);
+        // Across the camp's fine lines and the coarse ones round it.
+        for (let k = 0; k < 40; k++) {
+            const x = world.centre.x - 14 + ((k * 7.31) % 28);
+            const z = world.centre.z - 14 + ((k * 3.77) % 28);
+            ray.set(new THREE.Vector3(x, 50, z), down);
+            const hit = ray.intersectObject(ground.mesh)[0];
+            expect(at(x, z), `${x},${z}`).toBeCloseTo(hit.point.y, 4);
+        }
+        ground.dispose();
+    });
+});
+
 describe('scatterCampBlades', () => {
     it('scatters the blades it was asked for', () => {
         expect(field.count).toBe(MAX);
@@ -93,7 +115,8 @@ describe('scatterCampBlades', () => {
             expect(grassGround(world, x, z), `${x},${z}`).toBe(true);
             expect(clearOfKeepOut(keepOut, x, z), `${x},${z}`).toBe(true);
             expect(Math.hypot(x - world.centre.x, z - world.centre.z)).toBeLessThanOrEqual(reach + 1e-6);
-            expect(Math.abs(y - (world.heightAt(x, z) - 0.015))).toBeLessThan(1e-4);
+            // Just under the drawn ground.
+            expect(y + BLADE_SINK).toBeCloseTo(meshAt(x, z), 5);
         }
     });
 
@@ -136,14 +159,14 @@ describe('scatterCampBlades', () => {
 
     it('takes the ground\'s colour under each blade, and a blade colour close to it', () => {
         const c = new THREE.Color();
-        const srgb = new THREE.Color();
         for (let i = 0; i < field.count; i += 97) {
             const { x, z } = rootOf(i);
-            world.groundColour(x, z, 0, c).getRGB(srgb, THREE.SRGBColorSpace);
-            const g = [field.ground[i * 4], field.ground[i * 4 + 1], field.ground[i * 4 + 2]].map(v => v / 255);
-            expect(Math.abs(g[1] - srgb.g), `${x},${z}`).toBeLessThan(0.06);
-            const b = [field.colour[i * 4], field.colour[i * 4 + 1], field.colour[i * 4 + 2]].map(v => v / 255);
-            expect(Math.abs(b[1] - g[1])).toBeLessThan(0.15);
+            world.groundColour(x, z, 0, c);
+            // Bytes of the square root, as the shader squares them back.
+            const g = [field.ground[i * 4], field.ground[i * 4 + 1], field.ground[i * 4 + 2]].map(v => (v / 255) ** 2);
+            expect(Math.abs(g[1] - c.g), `${x},${z}`).toBeLessThan(0.04);
+            const b = [field.colour[i * 4], field.colour[i * 4 + 1], field.colour[i * 4 + 2]].map(v => (v / 255) ** 2);
+            expect(Math.abs(b[1] / g[1] - 1)).toBeLessThanOrEqual(CAMP_3D.blades.jitter.light / 2 + 0.02);
         }
     });
 });
@@ -156,6 +179,8 @@ describe('CampBladeGrass', () => {
         expect(grass.meshes).toEqual([grass.mesh]);
         expect(grass.mesh.name).toBe('camp-3d-grass:blades');
         expect(grass.mesh.geometry).toBeInstanceOf(THREE.InstancedBufferGeometry);
+        // Without a normal attribute three flat-shades a Lambert mesh, and the blade's normal has no varying.
+        expect(grass.mesh.geometry.getAttribute('normal')).toBeDefined();
         expect([grass.mesh.castShadow, grass.mesh.receiveShadow]).toEqual([false, true]);
         const material = grass.mesh.material;
         expect(material).toBeInstanceOf(THREE.MeshLambertMaterial);
@@ -165,12 +190,13 @@ describe('CampBladeGrass', () => {
 
     it('draws a setting\'s share of the blades from Medium up, and none at Low or on the software row', () => {
         const grass = new CampBladeGrass(world, foliageUniforms(), { seed: 'forest', share: 0.02, keepOut });
-        expect(grass.scattered).toBe(Math.round(CAMP_3D.blades.count * 0.02));
+        const max = Math.round(CAMP_3D.blades.count * 0.02);
+        expect(grass.scatter.max).toBe(max);
         expect([grass.count, grass.mesh.visible]).toEqual([0, false]);
         for (const preset of GRAPHICS_PRESET_ORDER) {
             const settings = graphicsPreset(preset);
             grass.applyGraphics(settings);
-            const expected = settings.foliageDensity >= CAMP_3D.grass.fromDensity ? Math.floor(grass.scattered * settings.foliageDensity) : 0;
+            const expected = settings.foliageDensity >= CAMP_3D.grass.fromDensity ? Math.floor(max * settings.foliageDensity) : 0;
             expect(grass.count, preset).toBe(expected);
             expect(grass.mesh.geometry.instanceCount, preset).toBe(expected);
             expect(grass.mesh.visible, preset).toBe(expected > 0);
@@ -183,10 +209,31 @@ describe('CampBladeGrass', () => {
         grass.dispose();
     });
 
+    it('scatters only what a setting draws: nothing at Low or on the software row, and a denser one carries the same stream on', () => {
+        const uniforms = foliageUniforms();
+        const low = new CampBladeGrass(world, uniforms, { seed: 'forest', share: 0.02, keepOut });
+        low.applyGraphics(graphicsPreset('software'));
+        low.applyGraphics(graphicsPreset('low'));
+        expect(low.scattered).toBe(0);
+        // Medium, then Ultra: the first blades are Medium's, and the rest carry on from them.
+        low.applyGraphics(graphicsPreset('medium'));
+        const medium = low.scattered;
+        expect(medium).toBe(Math.floor(low.scatter.max * graphicsPreset('medium').foliageDensity));
+        const [aRoot] = ['aRoot'].map(name => low.mesh.geometry.getAttribute(name) as THREE.InstancedBufferAttribute);
+        const version = aRoot.version;
+        low.applyGraphics(graphicsPreset('ultra'));
+        expect(aRoot.version).toBeGreaterThan(version);
+        expect(aRoot.updateRanges).toEqual([{ start: medium * 4, count: (low.scattered - medium) * 4 }]);
+        const once = scatterCampBlades(world, 'forest', low.scatter.max, keepOut);
+        expect(low.scatter.root.slice(0, low.scattered * 4)).toEqual(once.root.slice(0, low.scattered * 4));
+        expect(low.scatter.colour.slice(0, low.scattered * 4)).toEqual(once.colour.slice(0, low.scattered * 4));
+        low.dispose();
+    });
+
     it('grows none for a camp with no grass', () => {
         const grass = new CampBladeGrass(world, foliageUniforms(), { seed: 'snow', share: 0 });
         grass.applyGraphics(graphicsPreset('ultra'));
-        expect([grass.scattered, grass.count, grass.mesh.visible]).toEqual([0, 0, false]);
+        expect([grass.scatter.max, grass.scattered, grass.count, grass.mesh.visible]).toEqual([0, 0, 0, false]);
         grass.dispose();
     });
 });

@@ -290,7 +290,8 @@ const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
     forest: CAMP_3D.forest,
     cover: { ...CAMP_3D.cover, shrubs: 120, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0 },
-    grass: { share: 1 },
+    // Single blades, not tufts (owner 2026-11-23, `CAMP_3D.blades`).
+    grass: { share: 1, blades: true },
     water: CAMP_3D.water,
     lightColumn: null,
     look: { times: CAMP_3D.look.times, fog: CAMP_3D.look.fog },

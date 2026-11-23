@@ -568,15 +568,17 @@ export const CAMP_3D = {
      * - **How many.** `count` scattered once at full density (Ultra) from
      *   the camp's seed; a setting draws the first `foliageDensity` share
      *   of them from `grass.fromDensity` up, none below (Low and the
-     *   software row). At 7 triangles a blade, Ultra's 180,000 are 1.26M,
-     *   under `grass.triangleBudget`.
+     *   software row). At 7 triangles and 9 vertices a blade, every preset
+     *   draws fewer of both than the tufts did there (Ultra's 240,000 are
+     *   1.68M triangles, under `grass.triangleBudget`).
      * - **Where.** Grass ground off every keep-out, as the tufts. Dense
      *   in meadows of `meadow` noise and thin between (`floor` of the
      *   density there), full on the camp and `falloff.from` units round it,
-     *   thinning to `falloff.floor` by `falloff.to`, where the camera
-     *   (pitched, at most `STAGE_SET_CAMERA.maxDistance` off its leader)
-     *   no longer looks. A blade within `edge` of a path, the pond or a
-     *   keep-out is shorter, so the lawn thins into the dirt.
+     *   thinning to `falloff.floor` by `falloff.to`: the camera is pitched
+     *   and at most `STAGE_SET_CAMERA.maxDistance` off its leader, so past
+     *   that it sees the far blades fade (`fade`) before it sees the lawn
+     *   end. A blade within `edge` of a path, the pond or a keep-out is
+     *   shorter, so the lawn thins into the dirt.
      * - **Shape.** `width` and `height` (min and spread, world units,
      *   `meadowHeight` taller in a meadow), `lean` and `curve` (forward
      *   over the blade's height, at most); a blade's colour is the ground's
@@ -596,20 +598,20 @@ export const CAMP_3D = {
      *   Reduce Motion's `uWind` 0 holds every blade still.
      */
     blades: {
-        count: 180000,
+        count: 240000,
         segs: 4,
-        width: { min: 0.014, spread: 0.014 },
+        width: { min: 0.018, spread: 0.016 },
         height: { min: 0.12, spread: 0.18 },
         meadowHeight: 0.35,
         lean: 0.3,
         curve: 0.45,
         meadow: { scale: 0.16, floor: 0.22 },
-        falloff: { from: 4, to: 16, floor: 0.06 },
+        falloff: { from: 2, to: 10, floor: 0 },
         edge: 0.5,
         jitter: { hue: 0.05, light: 0.3 },
         rootSat: 0.6,
-        rootDark: 0.62,
-        tipLight: 1.28,
+        rootDark: 0.78,
+        tipLight: 1.35,
         tipWarm: [1.1, 1.04, 0.82],
         rib: 0.16,
         back: 0.7,
@@ -624,7 +626,8 @@ export const CAMP_3D = {
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
      * a near and a far draw per tree variant and its bark, the ground
      * cover (flower heads and stems, ferns, three bushes, the camp's
-     * three shrubs, four rocks) and the grass, one a tuft variant. Each ground pickup is one more, like a yard piece. A slot
+     * three shrubs, four rocks) and the grass, one a tuft variant (the
+     * Forest's blades, one). Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
      * and `models`. The authored landscape (`CampScenery`) is not in
@@ -673,11 +676,15 @@ export const CAMP_3D = {
      * (upright, spreading, flowering), one leaf-card draw each like a
      * bush, casting the sun's shadow and kept from GTAO. 2026-11-23:
      * every other camp grows its own three, the same three draws at Full
-     * and none at Light (`shrubsFrom`), so the Forest's case still holds
-     * the most.
+     * and none at Light (`shrubsFrom`). 2026-11-23 (owner, blade grass):
+     * −2 main at Full, the Forest's lawn ONE draw of single blades
+     * (`blades`) where its tufts were three; casting nothing, kept from
+     * GTAO, none at Light. Every other camp keeps its three tuft draws
+     * until the blades' look is approved, so its Full main pass is this
+     * one plus two at most (`worldCalls` still counts the three).
      */
     drawBudget: {
-        full: { main: 79, shadow: 44, ao: 18 },
+        full: { main: 77, shadow: 44, ao: 18 },
         light: { main: 76, shadow: 0, ao: 0 },
     },
     /**

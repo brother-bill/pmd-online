@@ -45,7 +45,8 @@ import type { Camp3dEditor, Camp3dEditorDrawn, Camp3dPlotRect } from './camp-3d-
 import type * as Camp3dEditorChunk from './camp-3d-editor';
 import { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
-import { campCoverKeepOut, CampGrass } from './camp-3d-grass';
+import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
+import { campCoverKeepOut, CampGrass, CampLazyLawn, type CampLawn } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
 import { CampLook } from './camp-3d-look';
 import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
@@ -167,7 +168,7 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly actors: number;
     readonly actorsShown: number;
     readonly foliage: FoliageCounts;
-    /** Grass tufts drawn now: none on Light. */
+    /** Grass tufts, or blades where the camp grows them (`CampBiomeGrass.blades`), drawn now: none on Light. */
     readonly grass: number;
     /** The authored landscaping (#3519): placed, shown at this setting, standing as models. */
     readonly scenery: CampSceneryCounts;
@@ -203,8 +204,9 @@ function heapBytes(): number | null {
  *   changes `groundStepScale` (the software row's coarser hills).
  * - **World.** `CampFoliage`: instanced oaks and conifers (opaque cut-out
  *   canopies, never a transparent sort) with baked billboards past the
- *   impostor distance, flowers, ferns, bushes and rocks, and `CampGrass`,
- *   the tufts, all in one wind; `CampPond`, the shared water; `CampLook`,
+ *   impostor distance, flowers, ferns, bushes and rocks, and the lawn,
+ *   `CampGrass`'s tufts or, where the biome asks (the Forest),
+ *   `CampBladeGrass`'s single blades, all in one wind; `CampPond`, the shared water; `CampLook`,
  *   the sky, sun, fill, fog and tone per time of day.
  * - **Props.** `Camp3dProps`: the house through `Home3dHouseFacade`, the
  *   yard's pieces through the room's own layout and builders, laid at
@@ -288,7 +290,7 @@ export class Camp3dScene {
     /** The sea of cloud under the Cliff's drop, or none. */
     private readonly clouds: CampCloudSea | null;
     private readonly foliage: CampFoliage;
-    private readonly grass: CampGrass;
+    private readonly grass: CampLawn;
     /**
      * What stands on the camp. Built once with the view: a new yard restages
      * it piece by piece (`Camp3dProps.restage`, doc 77 §2.2, A3), so the
@@ -475,12 +477,16 @@ export class Camp3dScene {
             );
             built.push(this.foliage);
             this.scene.add(this.foliage.group);
-            this.grass = new CampGrass(this.world, this.uniforms, {
-                seed: this.facts.terrainId,
-                share: (options.foliage ?? FULL_FOLIAGE).cover * biome.grass.share,
-                keepOut,
-                look: biome.grass,
-            });
+            const grassShare = (options.foliage ?? FULL_FOLIAGE).cover * biome.grass.share;
+            const ground = options.ground ?? CAMP_3D.world;
+            const mesh = { size: ground.size, coarseStep: ground.coarseStep * this.groundStepScale };
+            // The Forest grows single blades (owner 2026-11-23), their own chunk; every
+            // other camp keeps its tufts until that look is approved.
+            this.grass = biome.grass.blades
+                ? new CampLazyLawn(() => this.loadBladeGrass().then(chunk => new chunk.CampBladeGrass(this.world, this.uniforms, {
+                    seed: this.facts.terrainId, share: grassShare, keepOut, mesh,
+                })))
+                : new CampGrass(this.world, this.uniforms, { seed: this.facts.terrainId, share: grassShare, keepOut, look: biome.grass });
             built.push(this.grass);
             this.scene.add(this.grass.group);
             // The actors' contact shadows: one draw for the whole party, laid every draw.
@@ -1219,6 +1225,16 @@ export class Camp3dScene {
     /** The editor layer's own lazy chunk; a spec hands in its own (`editorChunk`). */
     protected loadEditor(): Promise<typeof Camp3dEditorChunk> {
         return import('./camp-3d-editor');
+    }
+
+    /** The blade lawn's chunk (`camp-3d-blade-grass.ts`), asked for at build by a camp that grows blades. */
+    protected loadBladeGrass(): Promise<typeof Camp3dBladeGrassChunk> {
+        return import('./camp-3d-blade-grass');
+    }
+
+    /** Settles once the lawn stands: at once for the tufts, when the blades' chunk lands (or fails) for them. */
+    grassSettled(): Promise<void> {
+        return this.grass instanceof CampLazyLawn ? this.grass.ready : Promise.resolve();
     }
 
     /**

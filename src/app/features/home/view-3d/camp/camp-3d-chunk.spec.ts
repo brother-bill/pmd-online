@@ -19,7 +19,9 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    it is left out, and so is the yard editor's layer (`camp-3d-editor.ts`
  *    with the room's cursor and see-through, loaded after the camp's first
  *    drawn frame or at the editor's first call): the walk's first paint
- *    needs neither. Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
+ *    needs neither. The blade lawn (`camp-3d-blade-grass.ts`, a camp
+ *    whose biome grows blades asks for it at build) is a chunk of its own
+ *    too: the tufts are what every other camp draws. Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
  *    to the next 5 KB (held both ways, so it stays a measure), never above
  *    175 KB.
  * 2. **No model loader.** The props ask `PmdModelLibrary` for their model
@@ -134,6 +136,8 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         // The yard editor's layer is its own chunk too (`Camp3dScene.loadEditor`), and the room's cursor with it.
         const editor = inputs.filter(input => /camp-3d-editor\.ts|home-3d-cursor\.ts|home-3d-see-through\.ts/.test(input));
         expect(editor).toEqual([]);
+        // So is the Forest's blade lawn (`Camp3dScene.loadBladeGrass`, its builder and shader), asked for at build.
+        expect(inputs.filter(input => /camp-3d-blade-grass\.ts/.test(input))).toEqual([]);
     }, 60_000);
 
     it('is imported only by the camp walk host and the docked editor, each inside @defer', () => {

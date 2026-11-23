@@ -5,7 +5,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { clearOfKeepOut } from './camp-3d-foliage';
 import { campGrassShown, grassGround, type CampLawn } from './camp-3d-grass';
-import { CAMP_GROUND_NOISE_GLSL } from './camp-3d-ground';
+import { CAMP_GROUND_NOISE_GLSL, gridLines, type CampGroundOptions } from './camp-3d-ground';
 import type { FoliageUniforms } from './camp-3d-materials';
 import { fbm, smoothstep } from './camp-noise';
 import type { CampWorld, WorldRect } from './camp-world';
@@ -22,7 +22,7 @@ import type { CampWorld, WorldRect } from './camp-world';
  *   rows of two and a pointed tip), and each blade is four attributes:
  *   `aRoot` (its root, world, and its turn), `aShape` (width, height, lean
  *   and curve, a byte each), `aColour` and `aGround` (the blade's colour
- *   and the ground's under it, sRGB bytes, with the ground's normal's x
+ *   and the ground's under it, square-root bytes, with the ground's normal's x
  *   and z in their fourth).
  * - **Where and which.** `scatterCampBlades`: seeded from the camp, never
  *   the gameplay RNG, on grass ground clear of every keep-out (the tufts'
@@ -50,9 +50,9 @@ export interface CampBladeField {
     readonly root: Float32Array;
     /** Width, height, lean and curve, each a byte of its `CAMP_3D.blades` range. */
     readonly shape: Uint8Array;
-    /** The blade's colour (sRGB bytes) and the ground normal's x. */
+    /** The blade's colour (bytes of each linear channel's square root) and the ground normal's x. */
     readonly colour: Uint8Array;
-    /** The ground's colour under it (sRGB bytes) and the ground normal's z. */
+    /** The ground's colour under it (bytes as `colour`'s) and the ground normal's z. */
     readonly ground: Uint8Array;
 }
 
@@ -62,13 +62,20 @@ export const BLADE_MAX_HEIGHT = (CAMP_3D.blades.height.min + CAMP_3D.blades.heig
 /** Triangles a blade: a quad a row and the tip. */
 export const BLADE_TRIANGLES = 2 * CAMP_3D.blades.segs - 1;
 
-/** The ground under the scatter, every `step` units: grass or not (blurred to an edge), its colour, its normal. */
+/**
+ * The ground under the scatter, every `step` units over the rect the blades
+ * may grow in: open (grass ground, clear of every keep-out) or not, that
+ * box-blurred over `CAMP_3D.blades.edge` (1 well inside the lawn, falling
+ * to 0 across its edge), and its colour and normal.
+ */
 interface BladeGround {
     readonly x0: number;
     readonly z0: number;
-    readonly n: number;
+    readonly nx: number;
+    readonly nz: number;
     readonly step: number;
-    /** 1 where the blades may grow, box-blurred over `CAMP_3D.blades.edge`. */
+    /** 1 where a node is open, 0 where not. */
+    readonly open: Float32Array;
     readonly edge: Float32Array;
     /** Linear rgb a node. */
     readonly colour: Float32Array;
@@ -76,59 +83,77 @@ interface BladeGround {
     readonly normal: Float32Array;
 }
 
-/** The grid the blades read their ground from, world units a cell. */
+/**
+ * The grid the blades read their ground from, world units a cell. Its
+ * diagonal (0.35) is narrower than any strip of non-grass ground (a trail's
+ * dirt is 0.6 or more across), so a strip that crosses a cell covers one of
+ * its corners: a cell whose four corners are open is all grass ground, and
+ * only a blade in a cell with a closed corner needs the exact test.
+ */
 const GROUND_STEP = 0.25;
 
-function sampleBladeGround(world: CampWorld, keepOut: readonly WorldRect[]): BladeGround {
+/** The rect the blades may grow in: the camp and `falloff.to` round it, within `grass.reach` of its centre. */
+function bladeRect(world: CampWorld): WorldRect {
     const { reach } = CAMP_3D.grass;
+    const pad = CAMP_3D.blades.falloff.to;
+    const { camp, centre } = world;
+    return {
+        x0: Math.max(camp.x0 - pad, centre.x - reach), z0: Math.max(camp.z0 - pad, centre.z - reach),
+        x1: Math.min(camp.x1 + pad, centre.x + reach), z1: Math.min(camp.z1 + pad, centre.z + reach),
+    };
+}
+
+function sampleBladeGround(world: CampWorld, keepOut: readonly WorldRect[], rect: WorldRect): BladeGround {
     const step = GROUND_STEP;
-    const x0 = world.centre.x - reach - step;
-    const z0 = world.centre.z - reach - step;
-    const n = Math.ceil((2 * reach) / step) + 3;
-    const height = new Float32Array(n * n);
-    const open = new Float32Array(n * n);
-    for (let j = 0; j < n; j++) {
-        for (let i = 0; i < n; i++) {
+    const x0 = rect.x0 - step;
+    const z0 = rect.z0 - step;
+    const nx = Math.ceil((rect.x1 - rect.x0) / step) + 3;
+    const nz = Math.ceil((rect.z1 - rect.z0) / step) + 3;
+    const height = new Float32Array(nx * nz);
+    const open = new Float32Array(nx * nz);
+    for (let j = 0; j < nz; j++) {
+        for (let i = 0; i < nx; i++) {
             const x = x0 + i * step;
             const z = z0 + j * step;
-            height[j * n + i] = world.heightAt(x, z);
-            open[j * n + i] = grassGround(world, x, z) && clearOfKeepOut(keepOut, x, z) ? 1 : 0;
+            height[j * nx + i] = world.heightAt(x, z);
+            open[j * nx + i] = grassGround(world, x, z) && clearOfKeepOut(keepOut, x, z) ? 1 : 0;
         }
     }
-    const normal = new Float32Array(n * n * 2);
-    const colour = new Float32Array(n * n * 3);
+    const normal = new Float32Array(nx * nz * 2);
+    const colour = new Float32Array(nx * nz * 3);
     const c = new THREE.Color();
-    const at = (i: number, j: number) => height[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
-    for (let j = 0; j < n; j++) {
-        for (let i = 0; i < n; i++) {
-            const k = j * n + i;
-            const nx = (at(i - 1, j) - at(i + 1, j)) / (2 * step);
-            const nz = (at(i, j - 1) - at(i, j + 1)) / (2 * step);
-            const len = Math.hypot(nx, 1, nz);
-            normal[k * 2] = nx / len;
-            normal[k * 2 + 1] = nz / len;
+    const at = (i: number, j: number) => height[Math.min(nz - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))];
+    for (let j = 0; j < nz; j++) {
+        for (let i = 0; i < nx; i++) {
+            const k = j * nx + i;
+            const gx = (at(i - 1, j) - at(i + 1, j)) / (2 * step);
+            const gz = (at(i, j - 1) - at(i, j + 1)) / (2 * step);
+            const len = Math.hypot(gx, 1, gz);
+            normal[k * 2] = gx / len;
+            normal[k * 2 + 1] = gz / len;
             world.groundColour(x0 + i * step, z0 + j * step, 1 - 1 / len, c);
             colour[k * 3] = c.r;
             colour[k * 3 + 1] = c.g;
             colour[k * 3 + 2] = c.b;
         }
     }
-    return { x0, z0, n, step, edge: boxBlur(open, n, Math.max(1, Math.round(CAMP_3D.blades.edge / step))), colour, normal };
+    const edge = boxBlur(open, nx, nz, Math.max(1, Math.round(CAMP_3D.blades.edge / step)));
+    return { x0, z0, nx, nz, step, open, edge, colour, normal };
 }
 
 /** A box blur of radius `r` cells, both ways (edges clamped). */
-function boxBlur(field: Float32Array, n: number, r: number): Float32Array {
-    const pass = (src: Float32Array, dx: number, dy: number): Float32Array => {
-        const out = new Float32Array(n * n);
-        for (let j = 0; j < n; j++) {
-            for (let i = 0; i < n; i++) {
+function boxBlur(field: Float32Array, nx: number, nz: number, r: number): Float32Array {
+    const pass = (src: Float32Array, dx: number, dz: number): Float32Array => {
+        const out = new Float32Array(nx * nz);
+        for (let j = 0; j < nz; j++) {
+            for (let i = 0; i < nx; i++) {
                 let sum = 0;
                 for (let d = -r; d <= r; d++) {
-                    const ii = Math.min(n - 1, Math.max(0, i + d * dx));
-                    const jj = Math.min(n - 1, Math.max(0, j + d * dy));
-                    sum += src[jj * n + ii];
+                    const ii = Math.min(nx - 1, Math.max(0, i + d * dx));
+                    const jj = Math.min(nz - 1, Math.max(0, j + d * dz));
+                    sum += src[jj * nx + ii];
                 }
-                out[j * n + i] = sum / (2 * r + 1);
+                out[j * nx + i] = sum / (2 * r + 1);
             }
         }
         return out;
@@ -138,16 +163,16 @@ function boxBlur(field: Float32Array, n: number, r: number): Float32Array {
 
 /** Bilinear read of `width` numbers a node at (x, z), into `out`. */
 function sampleAt(ground: BladeGround, field: Float32Array, width: number, x: number, z: number, out: number[]): void {
-    const { n, step } = ground;
-    const fx = Math.min(n - 1.001, Math.max(0, (x - ground.x0) / step));
-    const fz = Math.min(n - 1.001, Math.max(0, (z - ground.z0) / step));
+    const { nx, nz, step } = ground;
+    const fx = Math.min(nx - 1.001, Math.max(0, (x - ground.x0) / step));
+    const fz = Math.min(nz - 1.001, Math.max(0, (z - ground.z0) / step));
     const i = Math.floor(fx);
     const j = Math.floor(fz);
     const u = fx - i;
     const v = fz - j;
-    const a = (j * n + i) * width;
+    const a = (j * nx + i) * width;
     const b = a + width;
-    const c = a + n * width;
+    const c = a + nx * width;
     const d = c + width;
     for (let k = 0; k < width; k++) {
         out[k] = (field[a + k] * (1 - u) + field[b + k] * u) * (1 - v) + (field[c + k] * (1 - u) + field[d + k] * u) * v;
@@ -156,65 +181,193 @@ function sampleAt(ground: BladeGround, field: Float32Array, width: number, x: nu
 
 const byte = (share: number) => Math.round(Math.min(1, Math.max(0, share)) * 255);
 
-/**
- * The whole scatter, at full density: up to `max` blades within
- * `CAMP_3D.grass.reach` of the camp's centre, in the order a setting draws
- * them (its first share is a thinner lawn, not a different one).
- */
-export function scatterCampBlades(world: CampWorld, seed: string, max: number, keepOut: readonly WorldRect[] = []): CampBladeField {
-    const config = CAMP_3D.blades;
-    const { reach } = CAMP_3D.grass;
-    const rng = mulberry32(hashString(`camp-3d-blades:${seed}`));
-    const root = new Float32Array(max * 4);
-    const shape = new Uint8Array(max * 4);
-    const colour = new Uint8Array(max * 4);
-    const ground = new Uint8Array(max * 4);
-    if (max === 0) return { count: 0, root, shape, colour, ground };
-    const field = sampleBladeGround(world, keepOut);
-    const { centre } = world;
-    const { meadow, falloff, jitter, height } = config;
-    const edge = [0];
-    const rgb = [0, 0, 0];
-    const nxz = [0, 0];
-    const blade = new THREE.Color();
-    const srgb = new THREE.Color();
-    let count = 0;
-    for (let i = 0; i < max * 12 && count < max; i++) {
-        const a = rng() * Math.PI * 2;
-        const rr = Math.sqrt(rng()) * reach;
-        const x = centre.x + Math.cos(a) * rr;
-        const z = centre.z + Math.sin(a) * rr;
-        const keep = 1 - (1 - falloff.floor) * smoothstep(falloff.from, falloff.to, world.campDistance(x, z));
-        const lush = smoothstep(-0.3, 0.3, fbm((x - centre.x) * meadow.scale + 7, (z - centre.z) * meadow.scale, 2));
-        if (rng() >= keep * (meadow.floor + (1 - meadow.floor) * lush)) continue;
-        sampleAt(field, field.edge, 1, x, z, edge);
-        if (edge[0] <= 0 || !grassGround(world, x, z) || !clearOfKeepOut(keepOut, x, z)) continue;
-        const k = count * 4;
-        root[k] = x;
-        root[k + 1] = world.heightAt(x, z) - 0.015;
-        root[k + 2] = z;
-        root[k + 3] = rng() * Math.PI * 2;
-        const tall = (height.min + height.spread * rng()) * (1 + config.meadowHeight * lush) * (0.15 + 0.85 * smoothstep(0.3, 0.95, edge[0]));
-        shape[k] = byte(rng());
-        shape[k + 1] = byte(tall / BLADE_MAX_HEIGHT);
-        shape[k + 2] = byte(rng());
-        shape[k + 3] = byte(rng());
-        sampleAt(field, field.colour, 3, x, z, rgb);
-        sampleAt(field, field.normal, 2, x, z, nxz);
-        blade.setRGB(rgb[0], rgb[1], rgb[2]).offsetHSL(jitter.hue * (rng() - 0.5), 0, 0).multiplyScalar(1 + jitter.light * (rng() - 0.5));
-        blade.getRGB(srgb, THREE.SRGBColorSpace);
-        colour[k] = byte(srgb.r);
-        colour[k + 1] = byte(srgb.g);
-        colour[k + 2] = byte(srgb.b);
-        colour[k + 3] = byte(nxz[0] * 0.5 + 0.5);
-        srgb.setRGB(rgb[0], rgb[1], rgb[2]).getRGB(srgb, THREE.SRGBColorSpace);
-        ground[k] = byte(srgb.r);
-        ground[k + 1] = byte(srgb.g);
-        ground[k + 2] = byte(srgb.b);
-        ground[k + 3] = byte(nxz[1] * 0.5 + 0.5);
-        count++;
+/** A linear colour channel as a byte of its square root, so the darks keep their steps; the shader squares it back. */
+const gammaByte = (linear: number) => byte(Math.sqrt(Math.max(0, linear)));
+
+/** Are all four grid nodes round (x, z) open? */
+function cellOpen(ground: BladeGround, x: number, z: number): boolean {
+    const { nx, nz, step, open } = ground;
+    const i = Math.min(nx - 2, Math.max(0, Math.floor((x - ground.x0) / step)));
+    const j = Math.min(nz - 2, Math.max(0, Math.floor((z - ground.z0) / step)));
+    const a = j * nx + i;
+    return open[a] + open[a + 1] + open[a + nx] + open[a + nx + 1] === 4;
+}
+
+/** How far a blade's root sits under the drawn ground, so its base never shows a gap. */
+export const BLADE_SINK = 0.02;
+
+/** The ground mesh's lines and spacing (`buildCampGround`'s `size` and `coarseStep`). */
+export type CampBladeMesh = Pick<CampGroundOptions, 'size' | 'coarseStep'>;
+
+/** The index of the last line at or before `v`, kept to a cell. */
+function lineBefore(lines: readonly number[], v: number): number {
+    let lo = 0;
+    let hi = lines.length - 2;
+    while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (lines[mid] <= v) lo = mid;
+        else hi = mid - 1;
     }
-    return { count, root, shape, colour, ground };
+    return lo;
+}
+
+/**
+ * The drawn ground's height at a point over `rect`: the same lines
+ * (`gridLines`, texel-fine across the camp and `coarseStep` apart round
+ * it) and the same two triangles a cell as `buildCampGround`, so a blade
+ * roots on what is drawn rather than on the smoother field between the
+ * coarse lines.
+ */
+export function campGroundMeshHeight(world: CampWorld, rect: WorldRect, mesh: CampBladeMesh = CAMP_3D.world): (x: number, z: number) => number {
+    const { camp, centre, field } = world;
+    const fine = field.texelPx * field.worldPerPx;
+    const half = mesh.size / 2;
+    const span = (lines: number[], lo: number, hi: number): number[] => {
+        const a = lineBefore(lines, lo);
+        const b = Math.min(lines.length - 1, lineBefore(lines, hi) + 1);
+        return lines.slice(a, b + 1);
+    };
+    const xs = span(gridLines(centre.x - half, camp.x0, camp.x1, centre.x + half, fine, mesh.coarseStep), rect.x0, rect.x1);
+    const zs = span(gridLines(centre.z - half, camp.z0, camp.z1, centre.z + half, fine, mesh.coarseStep), rect.z0, rect.z1);
+    const cols = xs.length;
+    const h = new Float32Array(cols * zs.length);
+    for (let j = 0; j < zs.length; j++) {
+        for (let i = 0; i < cols; i++) h[j * cols + i] = world.heightAt(xs[i], zs[j]);
+    }
+    return (x, z) => {
+        const i = lineBefore(xs, x);
+        const j = lineBefore(zs, z);
+        const u = Math.min(1, Math.max(0, (x - xs[i]) / (xs[i + 1] - xs[i])));
+        const v = Math.min(1, Math.max(0, (z - zs[j]) / (zs[j + 1] - zs[j])));
+        const a = h[j * cols + i];
+        const a1 = h[j * cols + i + 1];
+        const b = h[(j + 1) * cols + i];
+        const b1 = h[(j + 1) * cols + i + 1];
+        // The mesh's two triangles a cell: a → b → a+1 (u + v ≤ 1), then b → b+1 → a+1.
+        return u + v <= 1 ? a + (a1 - a) * u + (b - a) * v : b1 + (b - b1) * (1 - u) + (a1 - b1) * (1 - v);
+    };
+}
+
+/** The blade scatter's reading of the ground, made at its first blade. */
+interface BladeScatterGround {
+    readonly rect: WorldRect;
+    readonly field: BladeGround;
+    readonly groundAt: (x: number, z: number) => number;
+}
+
+/**
+ * The scatter as a seeded STREAM (`mulberry32(hashString('camp-3d-blades:<seed>'))`,
+ * never the gameplay RNG): `fillTo(n)` carries it on to `n` blades, so a
+ * setting scatters only what it draws (Low and the software row none, not
+ * even the ground's grid), a denser one carries the same stream on, and
+ * whatever order the settings come in, blade `i` is the same blade. Each
+ * blade lands on the camp and round it (`bladeRect`); its ground (colour,
+ * normal, edge) is the grid's (`sampleBladeGround`) and its root the drawn
+ * mesh's (`campGroundMeshHeight`); the exact grass-ground test runs only
+ * in a grid cell with a closed corner.
+ */
+export class CampBladeScatter implements CampBladeField {
+    readonly root: Float32Array;
+    readonly shape: Uint8Array;
+    readonly colour: Uint8Array;
+    readonly ground: Uint8Array;
+    private filled = 0;
+    private tries = 0;
+    private readonly rng: () => number;
+    private reading: BladeScatterGround | null = null;
+
+    constructor(
+        private readonly world: CampWorld,
+        seed: string,
+        /** The most it will ever hold: what Ultra draws. */
+        readonly max: number,
+        private readonly keepOut: readonly WorldRect[] = [],
+        private readonly mesh: CampBladeMesh = CAMP_3D.world,
+    ) {
+        this.rng = mulberry32(hashString(`camp-3d-blades:${seed}`));
+        this.root = new Float32Array(max * 4);
+        this.shape = new Uint8Array(max * 4);
+        this.colour = new Uint8Array(max * 4);
+        this.ground = new Uint8Array(max * 4);
+    }
+
+    /** Blades scattered so far. */
+    get count(): number {
+        return this.filled;
+    }
+
+    /** Carry the stream on until it holds `n` blades (at most `max`), or its tries run out. Returns the count. */
+    fillTo(n: number): number {
+        const target = Math.min(n, this.max);
+        if (target <= this.filled) return this.filled;
+        const { world, keepOut, rng, root, shape, colour, ground } = this;
+        const reading = this.reading ??= this.readGround();
+        const { rect, field, groundAt } = reading;
+        const config = CAMP_3D.blades;
+        const { centre } = world;
+        const reach2 = CAMP_3D.grass.reach ** 2;
+        const { meadow, falloff, jitter, height } = config;
+        const one = [0];
+        const rgb = [0, 0, 0];
+        const nxz = [0, 0];
+        const w = rect.x1 - rect.x0;
+        const d = rect.z1 - rect.z0;
+        const most = this.max * 12;
+        let count = this.filled;
+        for (; this.tries < most && count < target; this.tries++) {
+            const x = rect.x0 + rng() * w;
+            const z = rect.z0 + rng() * d;
+            const keep = 1 - (1 - falloff.floor) * smoothstep(falloff.from, falloff.to, world.campDistance(x, z));
+            const pick = rng();
+            if (pick >= keep) continue;
+            const lush = smoothstep(-0.3, 0.3, fbm((x - centre.x) * meadow.scale + 7, (z - centre.z) * meadow.scale, 2));
+            if (pick >= keep * (meadow.floor + (1 - meadow.floor) * lush)) continue;
+            if ((x - centre.x) ** 2 + (z - centre.z) ** 2 > reach2) continue;
+            sampleAt(field, field.edge, 1, x, z, one);
+            const edge = one[0];
+            if (edge <= 0 || !clearOfKeepOut(keepOut, x, z) || (!cellOpen(field, x, z) && !grassGround(world, x, z))) continue;
+            const k = count * 4;
+            root[k] = x;
+            root[k + 1] = groundAt(x, z) - BLADE_SINK;
+            root[k + 2] = z;
+            root[k + 3] = rng() * Math.PI * 2;
+            const tall = (height.min + height.spread * rng()) * (1 + config.meadowHeight * lush) * (0.35 + 0.65 * smoothstep(0.2, 0.85, edge));
+            shape[k] = byte(rng());
+            shape[k + 1] = byte(tall / BLADE_MAX_HEIGHT);
+            shape[k + 2] = byte(rng());
+            shape[k + 3] = byte(rng());
+            sampleAt(field, field.colour, 3, x, z, rgb);
+            sampleAt(field, field.normal, 2, x, z, nxz);
+            // A warm or cool lean (red against blue) and a lightness, over the ground's grass.
+            const warm = jitter.hue * (rng() - 0.5) * 4;
+            const light = 1 + jitter.light * (rng() - 0.5);
+            colour[k] = gammaByte(rgb[0] * (1 + warm) * light);
+            colour[k + 1] = gammaByte(rgb[1] * light);
+            colour[k + 2] = gammaByte(rgb[2] * (1 - warm) * light);
+            colour[k + 3] = byte(nxz[0] * 0.5 + 0.5);
+            ground[k] = gammaByte(rgb[0]);
+            ground[k + 1] = gammaByte(rgb[1]);
+            ground[k + 2] = gammaByte(rgb[2]);
+            ground[k + 3] = byte(nxz[1] * 0.5 + 0.5);
+            count++;
+        }
+        this.filled = count;
+        return count;
+    }
+
+    private readGround(): BladeScatterGround {
+        const rect = bladeRect(this.world);
+        return { rect, field: sampleBladeGround(this.world, this.keepOut, rect), groundAt: campGroundMeshHeight(this.world, rect, this.mesh) };
+    }
+}
+
+/** The whole scatter at once, up to `max` blades: the stream's first `max`. */
+export function scatterCampBlades(
+    world: CampWorld, seed: string, max: number, keepOut: readonly WorldRect[] = [], mesh: CampBladeMesh = CAMP_3D.world,
+): CampBladeField {
+    const scatter = new CampBladeScatter(world, seed, max, keepOut, mesh);
+    scatter.fillTo(max);
+    return scatter;
 }
 
 /** One blade's strip: x across (-1..1, 0 at the tip), y up it (0..1); a quad a row and a pointed tip. */
@@ -278,10 +431,10 @@ vec3 bgAt = bgRoot + bgSide * (position.x * (${f(b.width.min)} + aShape.x * ${f(
 bgAt.y += bgH * bgT * (1.0 - 0.4 * (bgBend * bgBend + bgPush * bgPush));
 vec3 bgUp = vec3(aColour.w * 2.0 - 1.0, 0.0, aGround.w * 2.0 - 1.0);
 bgUp.y = sqrt(max(1.0 - dot(bgUp.xz, bgUp.xz), 0.0));
-vec3 objectNormal = normalize(bgUp + (bgFwd * sign(dot(bgFwd, bgEye) + 1e-4) * 0.4 + bgSide * position.x * 0.3) * bgT);
+vec3 objectNormal = normalize(bgUp + (bgFwd * sign(dot(bgFwd, bgEye) + 1e-4) * 0.25 + bgSide * position.x * 0.25) * bgT);
 vBlade = position.xy;
-vBladeColour = pow(aColour.rgb, vec3(2.2));
-vBladeGround = pow(aGround.rgb, vec3(2.2));
+vBladeColour = aColour.rgb * aColour.rgb;
+vBladeGround = aGround.rgb * aGround.rgb;
 `,
     };
 }
@@ -368,6 +521,8 @@ export interface CampBladeGrassOptions {
     readonly share?: number;
     /** Ground nothing grows on (`campCoverKeepOut`). */
     readonly keepOut?: readonly WorldRect[];
+    /** The ground mesh the blades root on; absent, `CAMP_3D.world`'s. */
+    readonly mesh?: CampBladeMesh;
 }
 
 export class CampBladeGrass implements CampLawn {
@@ -375,21 +530,30 @@ export class CampBladeGrass implements CampLawn {
     readonly group = new THREE.Group();
     readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshLambertMaterial>;
     readonly meshes: readonly THREE.Mesh[];
-    readonly field: CampBladeField;
+    readonly scatter: CampBladeScatter;
+    private readonly attributes: readonly THREE.InstancedBufferAttribute[];
 
     constructor(world: CampWorld, uniforms: FoliageUniforms, options: CampBladeGrassOptions) {
         const share = options.share ?? 1;
         const max = share > 0 ? Math.max(1, Math.round(CAMP_3D.blades.count * share)) : 0;
-        this.field = scatterCampBlades(world, options.seed, max, options.keepOut);
+        this.scatter = new CampBladeScatter(world, options.seed, max, options.keepOut, options.mesh);
         const strip = bladeStrip();
         const geometry = new THREE.InstancedBufferGeometry();
         geometry.setAttribute('position', new THREE.BufferAttribute(strip.position, 3));
+        // Never read (the shader makes each blade's normal), but three flat-shades
+        // a Lambert geometry with no normal, and that drops the varying the blade's lives in.
+        geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(strip.position.length), 3));
         geometry.setIndex(new THREE.BufferAttribute(strip.index, 1));
-        const { count, root, shape, colour, ground } = this.field;
-        geometry.setAttribute('aRoot', new THREE.InstancedBufferAttribute(root.subarray(0, Math.max(1, count) * 4), 4));
-        geometry.setAttribute('aShape', new THREE.InstancedBufferAttribute(shape.subarray(0, Math.max(1, count) * 4), 4, true));
-        geometry.setAttribute('aColour', new THREE.InstancedBufferAttribute(colour.subarray(0, Math.max(1, count) * 4), 4, true));
-        geometry.setAttribute('aGround', new THREE.InstancedBufferAttribute(ground.subarray(0, Math.max(1, count) * 4), 4, true));
+        const { root, shape, colour, ground } = this.scatter;
+        // At least one blade's room, so the buffers exist for a camp with none.
+        const room = (array: Float32Array | Uint8Array) => (array.length > 0 ? array : new (array.constructor as Uint8ArrayConstructor)(4));
+        this.attributes = [
+            new THREE.InstancedBufferAttribute(room(root), 4),
+            new THREE.InstancedBufferAttribute(room(shape), 4, true),
+            new THREE.InstancedBufferAttribute(room(colour), 4, true),
+            new THREE.InstancedBufferAttribute(room(ground), 4, true),
+        ];
+        ['aRoot', 'aShape', 'aColour', 'aGround'].forEach((name, i) => geometry.setAttribute(name, this.attributes[i]));
         geometry.instanceCount = 0;
         this.mesh = new THREE.Mesh(geometry, bladeGrassMaterial(uniforms));
         this.mesh.name = 'camp-3d-grass:blades';
@@ -403,9 +567,20 @@ export class CampBladeGrass implements CampLawn {
         this.group.add(this.mesh);
     }
 
-    /** Draw at a setting: its share of the blades, or none on Light. */
+    /** Draw at a setting: its share of `max`, scattering on to it first, or none on Light. */
     applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): void {
-        const drawn = campGrassShown(settings) ? Math.floor(this.field.count * settings.foliageDensity) : 0;
+        const want = campGrassShown(settings) ? Math.floor(this.scatter.max * settings.foliageDensity) : 0;
+        const from = this.scatter.count;
+        const to = this.scatter.fillTo(want);
+        if (to > from) {
+            for (const attribute of this.attributes) {
+                // The first upload sends the whole buffer; after it, only what was scattered since.
+                attribute.clearUpdateRanges();
+                attribute.addUpdateRange(from * 4, (to - from) * 4);
+                attribute.needsUpdate = true;
+            }
+        }
+        const drawn = Math.min(want, to);
         this.mesh.geometry.instanceCount = drawn;
         this.mesh.visible = drawn > 0;
     }
@@ -415,9 +590,9 @@ export class CampBladeGrass implements CampLawn {
         return this.mesh.visible ? this.mesh.geometry.instanceCount : 0;
     }
 
-    /** Blades scattered: what the densest setting draws. */
+    /** Blades scattered so far: the densest setting asked for yet. */
     get scattered(): number {
-        return this.field.count;
+        return this.scatter.count;
     }
 
     /** Triangles drawn now. */
