@@ -21,7 +21,8 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    drawn frame or at the editor's first call): the walk's first paint
  *    needs neither. The blade lawn (`camp-3d-blade-grass.ts`, a camp
  *    whose biome grows blades asks for it at build) is a chunk of its own
- *    too: the tufts are what every other camp draws. Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
+ *    too: every camp with grass grows blades since 2026-11-23, and the
+ *    tufts stay behind in this chunk for a biome row without them. Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
  *    to the next 5 KB (held both ways, so it stays a measure), never above
  *    175 KB.
  * 2. **No model loader.** The props ask `PmdModelLibrary` for their model

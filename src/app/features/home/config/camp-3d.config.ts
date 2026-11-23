@@ -669,7 +669,7 @@ export const CAMP_3D = {
      * a near and a far draw per tree variant and its bark, the ground
      * cover (flower heads and stems, ferns, three bushes, the camp's
      * three shrubs, four rocks) and the grass, one a tuft variant (the
-     * Forest's blades, one). Each ground pickup is one more, like a yard piece. A slot
+     * blades and their under-layer, two). Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
      * and `models`. The authored landscape (`CampScenery`) is not in
@@ -721,13 +721,13 @@ export const CAMP_3D = {
      * and none at Light (`shrubsFrom`). 2026-11-23 (owner, blade grass):
      * −2 main at Full, the Forest's lawn ONE draw of single blades
      * (`blades`) where its tufts were three; casting nothing, kept from
-     * GTAO, none at Light. Every other camp keeps its three tuft draws
-     * until the blades' look is approved, so its Full main pass is this
-     * one plus two at most (`worldCalls` still counts the three).
-     * 2026-11-23 (owner, "less empty space between blades"): +1 main at
-     * Full, the blades' short under-layer (`blades.under`), a second draw
-     * on the blades' one material; casting nothing, kept from GTAO, none
-     * at Light.
+     * GTAO, none at Light. 2026-11-23 (owner, "less empty space between
+     * blades"): +1 main at Full, the blades' short under-layer
+     * (`blades.under`), a second draw on the blades' one material; casting
+     * nothing, kept from GTAO, none at Light. The same day every camp
+     * with grass took the blades (the Snow keeps its bare field and builds
+     * no tuft), so no camp draws more grass than this case's two;
+     * `worldCalls` still counts three, the tufts' at most.
      */
     drawBudget: {
         full: { main: 78, shadow: 44, ao: 18 },
