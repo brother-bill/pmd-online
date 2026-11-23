@@ -96,11 +96,20 @@ let nextId = 0;
  *   Focus moves in on open; Escape, the pad's B (a `claimInput` while focus
  *   is inside) or Got it close it, and focus goes back to its button.
  * - **Under the tabs:** the counter's subtitle (what this counter is for,
- *   which also describes the tab panel; on a short window,
- *   `UI_SHORT_WINDOW_QUERY`, it is read and not drawn, so the shelf under
- *   it keeps a second row of tiles at 1280x720) and the step header,
+ *   which also describes the tab panel) and the step header,
  *   `app-pmd-trade-summary`, from `store.summary()`; nothing while a counter
- *   has not set one.
+ *   has not set one. The subtitle is read and not drawn (`.sr-only`, still
+ *   the panel's description) on a short window (`UI_SHORT_WINDOW_QUERY`, so
+ *   the Market's shelf keeps a second row of tiles at 1280x720), and on any
+ *   landscape window while a step header is up, which takes its place
+ *   under the tabs. On a landscape window the step header is also
+ *   `compact`. Every 16:9 screen gives the pane the same ~331 authored px of
+ *   height, so "landscape" is the short case, 1080p included: there the
+ *   stall's pick shelf held one row of tiles, two stacks a page, under the
+ *   subtitle and four 73.6 px cards (operator, 2026-11-23).
+ *   `stall-counter/stall-shelf-room.spec.ts` holds the arithmetic. A portrait
+ *   window (`PmdPointerMediaService.portraitDetail`) has the height and
+ *   keeps both as they were.
  * - **Guests:** the Market and Imports stay browsable (their reads are
  *   public) with no write controls; the other three show one authored
  *   sign-in state with the Sign in button, in place of the counter.
@@ -201,13 +210,15 @@ let nextId = 0;
                 [id]="strip.panelId(tab())"
                 [attr.aria-labelledby]="strip.tabId(tab())"
                 [attr.aria-describedby]="subtitleId">
-                <!-- On a short window (720p, a phone on its side) the line
-                     is folded: still the panel's description, but the rows
-                     it took go to the counter's shelf. -->
-                <p class="subtitle" [class.sr-only]="shortWindow()" [id]="subtitleId">{{ t(subtitleKey()) }}</p>
+                <!-- On a short window (720p, a phone on its side), and on a
+                     landscape one while the step header is up, the line is
+                     folded: still the panel's description, but the rows it
+                     took go to the counter's shelf. -->
+                <p class="subtitle" [class.sr-only]="foldSubtitle()" [id]="subtitleId">{{ t(subtitleKey()) }}</p>
                 @if (store.summary(); as summary) {
                 <app-pmd-trade-summary
                     class="summary"
+                    [compact]="landscape()"
                     [give]="summary.give ?? []"
                     [get]="summary.get ?? []"
                     [with]="summary.with ?? null"
@@ -381,6 +392,12 @@ let nextId = 0;
                 margin-bottom: 8px;
             }
 
+            /* The compact step header's host class (landscape): half the
+               space under it too, for the shelf. */
+            .summary.compact {
+                margin-bottom: 4px;
+            }
+
             .guest {
                 display: flex;
                 flex-direction: column;
@@ -446,8 +463,21 @@ export class TradePostDialogComponent {
     protected readonly postWallet = this.store.postWallet;
 
     protected readonly subtitleKey = computed(() => TAB_TEXT[this.tab()].subtitle);
-    /** A short window (`UI_SHORT_WINDOW_QUERY`): the subtitle is read, not drawn. */
-    protected readonly shortWindow = inject(PmdPointerMediaService).shortWindow;
+    private readonly media = inject(PmdPointerMediaService);
+    /**
+     * Not a tall, narrow window (`portraitDetail`): the pane's ~331 authored
+     * px of height, where the step header is compact and stands in for the
+     * subtitle.
+     */
+    protected readonly landscape = computed(() => !this.media.portraitDetail());
+    /**
+     * The subtitle is read, not drawn: on a short window
+     * (`UI_SHORT_WINDOW_QUERY`), and on a landscape one while a step header
+     * is up.
+     */
+    protected readonly foldSubtitle = computed(
+        () => this.media.shortWindow() || (this.landscape() && this.store.summary() !== null),
+    );
 
     /** A guest on a counter that reads the player's own goods: the sign-in state. */
     protected readonly guestLocked = computed(

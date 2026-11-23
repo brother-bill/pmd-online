@@ -78,12 +78,20 @@ let nextId = 0;
  *   two by two in a narrow pane (a 390px phone) and one row of four from
  *   560px of the pane's own width up (a container query, so it follows the
  *   pane and not the window).
+ * - `compact`: the same four cells, shorter, for a dialog whose list under
+ *   the header needs the height (the Trade Post on a landscape window, where
+ *   every 16:9 screen gives the pane the same ~331 authored px). The cells'
+ *   padding and gaps halve and the art goes from 24 to 16 px, so a cell of
+ *   two lines is 55.6 px instead of 73.6. Every word stays.
  */
 @Component({
     selector: 'app-pmd-trade-summary',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [NgTemplateOutlet, TranslatePipe, ItemIconComponent, PokemonIconComponent],
+    host: {
+        '[class.compact]': 'compact()',
+    },
     template: `
         <section class="summary" [attr.aria-labelledby]="headingId">
             <h3 class="sr-only" [id]="headingId">{{ 'story.tradeSummary.heading' | translate }}</h3>
@@ -283,6 +291,31 @@ let nextId = 0;
                 gap: 4px;
             }
 
+            /* Shorter cells, every word kept: half the padding and the gaps,
+               and 16px art. A cell of two lines (the stall's item and its
+               fee) is 2 + 6 + 13.2 + 2 + 16 + 2 + 14.4 = 55.6 px, not 73.6. */
+            :host(.compact) .summary {
+                gap: 3px;
+            }
+
+            :host(.compact) .cell {
+                gap: 2px;
+                padding: 3px 8px;
+            }
+
+            :host(.compact) .line {
+                gap: 4px;
+            }
+
+            :host(.compact) .art {
+                width: 16px;
+                height: 16px;
+            }
+
+            :host(.compact) .glyph {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
             .tone-glyph {
                 flex: 0 0 auto;
                 line-height: 1.2;
@@ -317,6 +350,8 @@ export class PmdTradeSummaryComponent {
     /** The caller's own empty-side lines, already translated; null keeps the authored default. */
     readonly emptyGive = input<string | null>(null);
     readonly emptyGet = input<string | null>(null);
+    /** Shorter cells for a dialog whose list needs the height; the words are the same. */
+    readonly compact = input(false);
 
     protected readonly headingId = `pmd-trade-summary-${nextId++}`;
     protected readonly itemGlyph = TRADE_SUMMARY_ITEM_GLYPH;

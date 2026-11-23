@@ -114,12 +114,27 @@ export class StallCounterState {
  *
  * ## Layout: the shop's shelf, one at a time
  *
- * A meter line says how many stall slots are in use (and, when the stall is
- * full, what to do about it). Under it, two `libGameBtn` toggles with
- * `aria-pressed` in a `libRovingToolbar` choose the shelf: Your listings, or
- * List something new. One shelf at a time, because a 390px phone held
- * upright already puts the shelf's pane under its grid, and two of them
- * would leave each a strip.
+ * A meter says how many stall slots are in use (and, when the stall is
+ * full, a note says what to do about it). Beside it, on the same line where
+ * the pane is wide enough, two `libGameBtn` toggles with `aria-pressed` in a
+ * `libRovingToolbar` choose the shelf: Your listings, or List something new.
+ * One shelf at a time, because a 390px phone held upright already puts the
+ * shelf's pane under its grid, and two of them would leave each a strip.
+ *
+ * ## Room for the shelf
+ *
+ * Every 16:9 screen gives the pane ~331 authored px of height. At 1920x1080
+ * the pick shelf got one row of tiles, two stacks a page ("Page 1 / 2" for
+ * four), and the pane beside it cut its description off at its foot, under
+ * the subtitle, four 73.6 px step-header cards, the meter's own line and the
+ * toolbar (operator, 2026-11-23). Now the meter shares the toolbar's line,
+ * and the shell, on a landscape window, makes the step header compact and
+ * folds the subtitle while it is up. The shelf gains 61.7 px at 1080p: two
+ * rows of two, and a pane tall enough for its description. At 1280x720 it
+ * gains 42 (the subtitle was folded there already): one full row and a pane
+ * 42 px taller. `stall-shelf-room.spec.ts` holds the arithmetic. The empty
+ * footer under the shelf stays: it is the Post's live region (see the
+ * Market's "Room for the shelf").
  *
  * Each shelf is `app-pmd-item-shelf`, the Kecleon counters' layout: an
  * `appPmdIconGrid` + `appPmdItemTileFit` grid of item tiles with its rail,
@@ -179,8 +194,12 @@ export class StallCounterState {
         PokemonIconComponent,
     ],
     template: `
-        <!-- The stall's size as a meter line: the words, and one pip a slot. -->
-        <div class="stall-head">
+        <!-- One bar: the stall's size as a meter (the words, and one pip a
+             slot), then the toolbar on the same line where the width allows
+             (every landscape window), so the shelf under it keeps the line
+             the meter took. The full note, when there is one, takes a line
+             of its own between them, in reading order. -->
+        <div class="stall-bar">
             <div
                 class="slots"
                 role="meter"
@@ -199,20 +218,20 @@ export class StallCounterState {
             @if (full()) {
             <p class="full" role="note">{{ t('story.market.stall.full') }}</p>
             }
-        </div>
 
-        <!-- Which shelf: toggles, one tab stop. -->
-        <div class="toolbar" libRovingToolbar [attr.aria-label]="t('story.market.stall.toolbar.label')">
-            @for (option of modes; track option.value) {
-            <button
-                type="button"
-                libGameBtn variant="secondary" class="toggle"
-                libRovingToolbarItem
-                [attr.aria-pressed]="mode() === option.value"
-                (click)="setMode(option.value)">
-                {{ t(option.key) }}
-            </button>
-            }
+            <!-- Which shelf: toggles, one tab stop. -->
+            <div class="toolbar" libRovingToolbar [attr.aria-label]="t('story.market.stall.toolbar.label')">
+                @for (option of modes; track option.value) {
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="toggle"
+                    libRovingToolbarItem
+                    [attr.aria-pressed]="mode() === option.value"
+                    (click)="setMode(option.value)">
+                    {{ t(option.key) }}
+                </button>
+                }
+            </div>
         </div>
 
         @if (mode() === 'listings') {
@@ -434,12 +453,17 @@ export class StallCounterState {
     styleUrl: '../trade-post-counter.scss',
     styles: [
         `
-            .stall-head {
+            /* The meter and the toolbar on one line: the line is the
+               toolbar's toggles, which are taller than the meter's text, so
+               the meter costs the shelf nothing. A narrow pane (a phone held
+               upright) wraps the toolbar under the meter, as it was. */
+            .stall-bar {
                 display: flex;
                 flex: 0 0 auto;
-                flex-direction: column;
-                gap: var(--ui-space-1, 2px);
-                margin-bottom: var(--ui-space-3, 6px);
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ui-space-2, 4px) var(--ui-space-5, 12px);
+                margin-bottom: var(--ui-space-2, 4px);
             }
 
             .slots {
@@ -473,7 +497,9 @@ export class StallCounterState {
                 background: var(--pmd-gold, #d4af37);
             }
 
+            /* A line of its own, between the meter and the toolbar. */
             .full {
+                flex: 1 0 100%;
                 margin: 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.4;
@@ -485,7 +511,6 @@ export class StallCounterState {
                 flex: 0 0 auto;
                 flex-wrap: wrap;
                 gap: var(--ui-space-2, 4px);
-                margin-bottom: var(--ui-space-2, 4px);
             }
 
             .toggle {

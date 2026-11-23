@@ -358,8 +358,32 @@ test('the Trade Post by keyboard: wallet, a Market buy, a stall listing and a pa
 
     // Pick the Heal Seed stack, two tiles along. The Vault's four stacks are
     // on the shelf first, so Tab lands on a tile and not on the empty line.
+    // At 1920x1080 all four are on one page, two rows of two beside the pane,
+    // and the pane shows the first stack's description whole: main had one
+    // row ("Page 1 / 2") and cut the description off at the pane's foot.
+    // stall-shelf-room.spec.ts has the arithmetic.
     const heal = priceBoundsFor('heal_seed')!;
-    await expect(dialog.getByRole('grid', { name: M.stall.grid.picks }).getByRole('button')).toHaveCount(4);
+    const picks = dialog.getByRole('grid', { name: M.stall.grid.picks });
+    await expect(picks.getByRole('button')).toHaveCount(4);
+    const description = dialog.locator('.panel .panel-desc');
+    await expect(description).toBeVisible();
+    expect(
+        await description.evaluate(line => {
+            const region = line.closest('.panel-body')!.getBoundingClientRect();
+            const box = line.getBoundingClientRect();
+            return box.top >= region.top - 0.5 && box.bottom <= region.bottom + 0.5;
+        }),
+        'the description sits inside the pane, unclipped',
+    ).toBe(true);
+    // A laptop's 1280x720: at least one full row. Counted, not walked: the
+    // journey goes on at its own size.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await nextFrame(page);
+    await nextFrame(page);
+    await expect.poll(() => picks.getByRole('button').count()).toBeGreaterThanOrEqual(2);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await nextFrame(page);
+    await expect(picks.getByRole('button')).toHaveCount(4);
     await page.keyboard.press('Tab');
     await expect(focused(page)).toHaveAttribute('aria-label', fill(M.stall.pick.cell, { good: 'Reviver Seed ×2', ...priceBoundsFor('reviver_seed')! }));
     await page.keyboard.press('ArrowRight');
