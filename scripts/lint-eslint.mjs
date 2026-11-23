@@ -27,8 +27,9 @@
  * Every part runs even when one fails, and the exit status is the worst one.
  * Arguments pass through to each part: `node scripts/lint-eslint.mjs
  * --no-cache` is the cache-free run, and `--fix`, `--prune-suppressions` and
- * `--format`/`-o` (one file per part is not supported: give a formatter that
- * prints) work the same way.
+ * `--format` work the same way. A `{part}` in an argument is replaced with
+ * the part's name, so `--format json -o lint-{part}.json` writes one report
+ * per part instead of each part overwriting the last.
  */
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -57,30 +58,46 @@ export const PARTS = [
     },
 ];
 
-/** The flags `pnpm run lint` always lints with. */
-export const BASE_ARGS = [
-    '--cache',
-    '--cache-strategy',
-    'content',
-    '--cache-location',
-    'node_modules/.cache/eslint/',
-    // A part's patterns can match nothing in a checkout without e2e/.
-    '--no-error-on-unmatched-pattern',
-];
+/**
+ * The cache `pnpm run lint` lints with: by content, because fleet worktrees
+ * and CI checkouts reset every mtime. Left out when `--no-cache` is passed
+ * (ESLint refuses `--cache-strategy` without `--cache`).
+ */
+export const CACHE_ARGS = ['--cache', '--cache-strategy', 'content', '--cache-location', 'node_modules/.cache/eslint/'];
+
+/** A part's patterns can match nothing in a checkout without e2e/. */
+export const BASE_ARGS = ['--no-error-on-unmatched-pattern'];
+
+/** The ESLint arguments of one part. */
+export function partArgs(part, passThrough) {
+    const cache = passThrough.includes('--no-cache') ? [] : CACHE_ARGS;
+    return [...part.args, ...cache, ...BASE_ARGS, ...passThrough.map(arg => arg.replaceAll('{part}', part.name))];
+}
 
 /**
- * Node flags for each part. The heap allowance is the old single run's: no
- * part needs it (each part's live heap is in the header of the PR that split
- * the run), it is headroom.
+ * Node flags for each part (V8 flags, which NODE_OPTIONS refuses, so they
+ * go on the command line).
+ * - The heap allowance is the old single run's. It is headroom now: the
+ *   largest part, the spec program, ends at ~3.1 GiB live.
+ * - `--heap-growing-percent=10` lets the old generation grow 10% past the
+ *   live heap before the next full GC, instead of V8's own factor, which let
+ *   the spec part sit ~1.4 GiB above its live heap (4.73 GiB peak RSS; 4.01
+ *   GiB at 20%, 3.75 GiB at 10%, measured 2026-11-23).
+ * - `--max-semi-space-size=32` buys back the time the tighter growth costs
+ *   (107s → 94s for the spec part): fewer per-file objects survive into the
+ *   old generation only to die there.
  */
-export const NODE_ARGS = ['--max-old-space-size=6144'];
+export const NODE_ARGS = ['--max-old-space-size=6144', '--heap-growing-percent=10', '--max-semi-space-size=32'];
 
 function main(passThrough) {
-    const eslintBin = createRequire(join(APP, 'package.json')).resolve('eslint/bin/eslint.js');
+    // The package's own bin (its `exports` hide the path). Keeping the
+    // `node_modules/eslint/bin/eslint.js` shape also keeps typescript-estree's
+    // CLI detection (inferSingleRun) seeing an ESLint CLI run.
+    const eslintBin = join(dirname(createRequire(join(APP, 'package.json')).resolve('eslint/package.json')), 'bin/eslint.js');
     let status = 0;
     for (const part of PARTS) {
         const started = Date.now();
-        const run = spawnSync(process.execPath, [...NODE_ARGS, eslintBin, ...part.args, ...BASE_ARGS, ...passThrough], {
+        const run = spawnSync(process.execPath, [...NODE_ARGS, eslintBin, ...partArgs(part, passThrough)], {
             cwd: APP,
             stdio: 'inherit',
         });
