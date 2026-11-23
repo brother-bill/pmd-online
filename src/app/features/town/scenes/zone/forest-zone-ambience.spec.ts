@@ -1,23 +1,22 @@
-import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import OBJECTS from '../../../../../testing/fixtures/objects-manifest.json';
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
+import ZONE_MANIFEST from '../../../../../testing/fixtures/zone-manifest.json';
+import { decodeRuns, loadPixelFixture, paintingFacts, standInPainting } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { mapReach, reachGrid, type ObstacleFixture } from '../../../../../testing/station-reach';
 import { rosterBodies, type SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
 import {
     parseZoneAmbienceSpec, type ZoneAmbienceDependencies, type ZoneAmbienceSpec,
 } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
 import { readDistrictMap, type MapPoint, type MapRect, type TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
-import { isWaterPixel, type WaterMaskSpec } from '../../../../core/scenes/district-kit/district-water-mask';
+import type { PixelBuffer } from '../../../../core/scenes/district-kit/district-water-mask';
 import { rasterWaterRegions, type RasterWaterRegion } from '../../../../core/scenes/district-kit/ambience/water/water-regions';
 import { WaterRenderer, ZoneAmbienceBudget } from '../../../../core/scenes/district-kit/ambience/water/water-renderer';
 import { objectSheetFor } from '../district/object-sheet';
@@ -34,23 +33,25 @@ vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock'
  * holds, and lamps (plus the glows already painted into the art) so every
  * forest has light after dusk.
  *
- * Everything here is read off the shipped files and the unchanged native
- * paintings (SHA-checked against the staging manifest), and the lamps are
+ * Everything here is read off the shipped files and what the zone pixel
+ * generator derived from the native paintings
+ * (`src/testing/zone-pixels/forest-zone-ambience.derive.ts`: each painting's
+ * size, and the painted-water mask under each pool's color window), held to
+ * the zone manifest whose byte pins the generator audits, and the lamps are
  * stood up by the real `ZoneLamps` over the objects-manifest fixture, so the
  * footprints the reach checks flood are the ones a visit really adds.
  */
 
-const ART = 'docs/reference/zone-paintings/staging/feature/zone';
-const manifest = JSON.parse(readFileSync(`${ART}/manifest.json`, 'utf8')) as {
-    zones: { slug: string; image: string; width: number; height: number; sha256: string; source: string }[];
-};
+const manifest = ZONE_MANIFEST;
+/** Per forest with painted water: which pixels fall in the color window its pools were traced in, as runs. */
+const PAINTED_WATER = loadPixelFixture<Record<string, { width: number; height: number; water: number[] }>>('forest-zone-ambience');
 const SHEETS = new Map((OBJECTS.sheets as SheetEntry[]).map(sheet => [sheet.key, sheet]));
 const BODIES = rosterBodies(FRAMES as SpriteFrameSizes);
 
 interface Forest {
     slug: string;
-    /** The painted water's color window, or null: this painting has no water. */
-    water: Omit<WaterMaskSpec, 'erode' | 'minRegionPx'> | null;
+    /** Whether the painting holds water (its color window is the generator's), or none is painted. */
+    water: boolean;
     regions: readonly string[];
     /** Painted glows the sidecar lights (`lights`), by id. */
     lights: readonly string[];
@@ -59,29 +60,29 @@ interface Forest {
 /** The nine forest Friend Areas (registry tag `forest`, kind `friend-area`). */
 const FORESTS: readonly Forest[] = [
     {
-        slug: 'healing-forest', water: { hue: [185, 200], minSaturation: 0.8, minLightness: 0.1, maxLightness: 0.3 },
+        slug: 'healing-forest', water: true,
         regions: ['north-west-pool', 'north-east-pool', 'south-west-pool', 'south-east-pool'], lights: [],
     },
-    { slug: 'mushroom-forest', water: null, regions: [], lights: ['glow-cap-west', 'glow-cap-east'] },
+    { slug: 'mushroom-forest', water: false, regions: [], lights: ['glow-cap-west', 'glow-cap-east'] },
     {
-        slug: 'transform-forest', water: null, regions: [],
+        slug: 'transform-forest', water: false, regions: [],
         lights: ['sprout-north-west', 'sprout-north-east', 'sprout-south-west', 'sprout-south-east'],
     },
     {
-        slug: 'secretive-forest', water: null, regions: [],
+        slug: 'secretive-forest', water: false, regions: [],
         lights: ['stump-glow-west', 'stump-glow-east', 'clearing-glow', 'great-web'],
     },
     {
-        slug: 'jungle', water: { hue: [183, 212], minSaturation: 0.9, minLightness: 0.28, maxLightness: 0.45 },
+        slug: 'jungle', water: true,
         regions: ['root-pool-west', 'root-pool-south', 'root-pool-east'], lights: [],
     },
     {
-        slug: 'mist-rise-forest', water: { hue: [168, 205], minSaturation: 0.8, minLightness: 0.38, maxLightness: 0.7 },
+        slug: 'mist-rise-forest', water: true,
         regions: ['west-pond', 'east-pond'], lights: ['mound-glow-west', 'mound-glow-east', 'stump-embers'],
     },
-    { slug: 'flyaway-forest', water: null, regions: [], lights: [] },
-    { slug: 'overgrown-forest', water: null, regions: [], lights: [] },
-    { slug: 'energetic-forest', water: null, regions: [], lights: [] },
+    { slug: 'flyaway-forest', water: false, regions: [], lights: [] },
+    { slug: 'overgrown-forest', water: false, regions: [], lights: [] },
+    { slug: 'energetic-forest', water: false, regions: [], lights: [] },
 ];
 
 /** How far a lamp's foot may stand from ground the arrival walks on: it is seen from the path. */
@@ -92,7 +93,8 @@ const STATION_CLEARANCE_PX = 32;
 interface Loaded {
     input: unknown;
     spec: ZoneAmbienceSpec;
-    image: RgbaImage;
+    /** The painting's stand-in: its size and real alpha, all the parse and the visit budget read of its pixels. */
+    image: PixelBuffer;
     fixture: ObstacleFixture;
     map: ReturnType<typeof readDistrictMap>;
     rasters: RasterWaterRegion[];
@@ -101,11 +103,10 @@ interface Loaded {
 }
 
 function load(slug: string): Loaded {
-    const bytes = readFileSync(`${ART}/${slug}.png`);
     const record = manifest.zones.find(row => row.slug === slug)!;
-    expect(createHash('sha256').update(bytes).digest('hex'), `${slug} painting is the unchanged native art`).toBe(record.sha256);
-    const image = decodePng(bytes, inflateSync);
-    expect([image.width, image.height]).toEqual([record.width, record.height]);
+    const facts = paintingFacts(record.image);
+    expect([facts.width, facts.height], `${slug} painting is the native art`).toEqual([record.width, record.height]);
+    const image = standInPainting(record.image);
     const input: unknown = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8'));
     const spec = parseZoneAmbienceSpec(input, slug, { width: image.width, height: image.height });
     expect(spec, `${slug} sidecar parses strictly against its native painting`).not.toBeNull();
@@ -163,6 +164,8 @@ describe('forest Friend Area sidecars', () => {
     it('covers every forest Friend Area in the registry, and nothing else', () => {
         const registry = ZONE_REGISTRY.filter(row => row.kind === 'friend-area' && row.tags.includes('forest')).map(row => row.slug);
         expect([...registry].sort()).toEqual(FORESTS.map(forest => forest.slug).sort());
+        // The forests painted with water are the ones the generator masked.
+        expect(Object.keys(PAINTED_WATER).sort()).toEqual(FORESTS.filter(forest => forest.water).map(forest => forest.slug).sort());
     });
 });
 
@@ -285,8 +288,9 @@ describe.each(FORESTS)('$slug night sidecar', forest => {
     });
 
     if (forest.water) {
-        const window = { ...forest.water, erode: 0, minRegionPx: 1 };
-        const painted = (p: number) => isWaterPixel(image.data[p * 4], image.data[p * 4 + 1], image.data[p * 4 + 2], window);
+        const derived = PAINTED_WATER[forest.slug]!;
+        const mask = decodeRuns(derived.water);
+        const painted = (p: number) => mask[p] === 1;
 
         it('traces the painted water as still regions, one per pool', () => {
             expect(spec.water.map(region => region.id)).toEqual(forest.regions);
@@ -295,6 +299,8 @@ describe.each(FORESTS)('$slug night sidecar', forest => {
         });
 
         it('owns painted water, nearly only, and most of each pool', () => {
+            expect([derived.width, derived.height]).toEqual([image.width, image.height]);
+            expect(mask.length).toBe(image.width * image.height);
             for (const raster of loaded.rasters) {
                 let owned = 0, wet = 0;
                 raster.mask.data.forEach((on, p) => { if (on) { owned++; if (painted(p)) wet++; } });

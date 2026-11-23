@@ -1,20 +1,20 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import OBJECTS from '../../../../../testing/fixtures/objects-manifest.json';
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
+import ZONE_MANIFEST from '../../../../../testing/fixtures/zone-manifest.json';
+import { decodeRuns, loadPixelFixture, paintingFacts, standInPainting } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { reachGrid, type ObstacleFixture, type ReachGrid } from '../../../../../testing/station-reach';
 import { rosterBodies, type SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import type { ZoneAmbienceDependencies, ZoneAmbienceSpec, ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
 import type { MapRect } from '../../../../core/scenes/district-kit/district-map';
-import { isWaterPixel, rgbToHsl, type WaterMaskSpec } from '../../../../core/scenes/district-kit/district-water-mask';
+import type { PixelBuffer } from '../../../../core/scenes/district-kit/district-water-mask';
 import { rasterWaterRegions } from '../../../../core/scenes/district-kit/ambience/water/water-regions';
 import { WaterRenderer, ZoneAmbienceBudget } from '../../../../core/scenes/district-kit/ambience/water/water-renderer';
 import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
@@ -22,8 +22,9 @@ import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
 /**
  * The seven Friend Areas of ponds, lakes, the river and the marsh at night
  * (parent #4613): every sidecar's water, lights, lamps and mood, held against
- * the unchanged native painting it was authored on (SHA-checked against the
- * zone manifest) and the shipped map's own collision.
+ * the native painting it was authored on (its size from the zone pixel
+ * generator's facts, held to the zone manifest, whose byte pins the
+ * generator audits) and the shipped map's own collision.
  *
  * - Turtleshell Pond, Waterfall Lake, Rub-a-Dub River and Peanut Swamp
  *   already had water; their regions are pinned by hash here, so adding the
@@ -32,23 +33,27 @@ import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
  * - Tadpole Pond, Mystic Lake and Poison Swamp were traced with
  *   `water-proposal.ts` (`fitPx` with an equal erosion, and enclosed specks
  *   under 80 px read as water), so their masks are judged here against the
- *   colour window they were traced in: no land, almost nothing outside the
- *   window, most of the painted water.
+ *   colour window they were traced in and a land rule: no land, almost
+ *   nothing outside the window, most of the painted water. Both rules run in
+ *   the zone pixel generator (`src/testing/zone-pixels/zone-night-real-zones.derive.ts`),
+ *   which commits each pixel's class; this spec rasters the sidecar's water
+ *   itself and holds it to those classes.
  * - Lamps: every sheet is a key of the objects manifest; foot, lit point,
  *   drawn art and footprint are on the painting, off every exit and off the
  *   water; and the footprints `ZoneLamps` stands up change no one's reach.
  */
-const ART = 'docs/reference/zone-paintings/staging/feature/zone';
-const manifest = JSON.parse(readFileSync(`${ART}/manifest.json`, 'utf8')) as {
-    zones: { slug: string; image: string; width: number; height: number; sha256: string; source: string }[];
-};
+const manifest = ZONE_MANIFEST;
+/** Per traced painting, each pixel's class bits as runs: `IN_WINDOW` (the trace's colour window) and `LAND`. */
+const CLASSES = loadPixelFixture<Record<string, { width: number; height: number; classes: number[] }>>('zone-night-real-zones');
+const IN_WINDOW = 1;
+const LAND = 2;
 const SHEETS = new Map((OBJECTS.sheets as { key: string; frame_width: number; frame_height: number }[]).map(sheet => [sheet.key, sheet]));
 
+/**
+ * The colour window each was traced in, and its land rule (painted ground,
+ * banks and props: never animated), are the generator's (the deriver above).
+ */
 interface Traced {
-    /** The colour window the water was traced in. */
-    window: WaterMaskSpec;
-    /** Painted ground, banks and props: never animated. */
-    land: (r: number, g: number, b: number) => boolean;
     /** Floors measured on 2026-11-22, each a little under the traced value. */
     coverage: number;
     outsideWindow: number;
@@ -69,42 +74,24 @@ const AREAS: readonly Area[] = [
     { slug: 'waterfall-lake', mood: 'forest', water: 'e38affaa76fb20cec21f4e65e72c6089c1a4276771f5abda4efb2d8b3f9f68a1' },
     { slug: 'rub-a-dub-river', mood: 'temperate', water: 'c20816f826273b8534a04ddd038c18324decd5f19d80c2703d023117d52b0d22' },
     { slug: 'peanut-swamp', mood: 'temperate', water: '2cc7fe1f589ffd92c321806e60b68d5883f4e161aac27e875e815e78f0d1fad2' },
-    {
-        slug: 'tadpole-pond', mood: 'forest', traced: {
-            window: { hue: [155, 175], minSaturation: 0.6, minLightness: 0.35, maxLightness: 0.75, erode: 0, minRegionPx: 1 },
-            // Lily pads, grass and the banks are green (the water is teal); the stumps are brown.
-            land: (r, g, b) => {
-                const [hue, saturation] = rgbToHsl(r, g, b);
-                return saturation > 0.3 && hue >= 20 && hue <= 150;
-            },
-            coverage: 0.7, outsideWindow: 0.012, ownedLand: 0.004,
-        },
-    },
-    {
-        slug: 'mystic-lake', mood: 'underwater', traced: {
-            window: { hue: [182, 206], minSaturation: 0.85, minLightness: 0.2, maxLightness: 0.55, erode: 0, minRegionPx: 1 },
-            // The coral is yellow-green, the rocks and the weed purple.
-            land: (r, g, b) => (r > b && g > b) || (r > g + 30 && b > g),
-            coverage: 0.7, outsideWindow: 0.05, ownedLand: 0.001,
-        },
-    },
-    {
-        slug: 'poison-swamp', mood: 'eerie', traced: {
-            window: { hue: [272, 300], minSaturation: 0.3, minLightness: 0.35, maxLightness: 0.78, erode: 0, minRegionPx: 1 },
-            // The violet swamp floor, the teal stairs and towers.
-            land: (r, g, b) => (b > r + 40 && b > g) || g > r,
-            coverage: 0.9, outsideWindow: 0.002, ownedLand: 0.001,
-        },
-    },
+    // Tadpole Pond: lily pads, grass and the banks are green (the water is teal); the stumps are brown.
+    { slug: 'tadpole-pond', mood: 'forest', traced: { coverage: 0.7, outsideWindow: 0.012, ownedLand: 0.004 } },
+    // Mystic Lake: the coral is yellow-green, the rocks and the weed purple.
+    { slug: 'mystic-lake', mood: 'underwater', traced: { coverage: 0.7, outsideWindow: 0.05, ownedLand: 0.001 } },
+    // Poison Swamp: the violet swamp floor, the teal stairs and towers.
+    { slug: 'poison-swamp', mood: 'eerie', traced: { coverage: 0.9, outsideWindow: 0.002, ownedLand: 0.001 } },
 ];
 
-interface Painting { image: RgbaImage; input: unknown; spec: ZoneAmbienceSpec; owner: Int16Array }
+/**
+ * The painting's stand-in (its size and real alpha), which is all the parse
+ * and the visit budget read of its pixels, and the sidecar rastered over it.
+ */
+interface Painting { image: PixelBuffer; input: unknown; spec: ZoneAmbienceSpec; owner: Int16Array }
 function painting(slug: string): Painting {
-    const bytes = readFileSync(`${ART}/${slug}.png`);
     const record = manifest.zones.find(row => row.slug === slug)!;
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe(record.sha256);
-    const image = decodePng(bytes, inflateSync);
-    expect([image.width, image.height]).toEqual([record.width, record.height]);
+    const facts = paintingFacts(record.image);
+    expect([facts.width, facts.height]).toEqual([record.width, record.height]);
+    const image = standInPainting(record.image);
     const input: unknown = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8'));
     const spec = parseZoneAmbienceSpec(input, slug, { width: image.width, height: image.height });
     expect(spec, `${slug} sidecar parses strictly against its native painting`).not.toBeNull();
@@ -124,7 +111,7 @@ const overlaps = (a: MapRect, b: MapRect, margin = 0) =>
 const onPainting = (rect: MapRect, width: number, height: number) =>
     rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= width && rect.y + rect.h <= height;
 
-/** Mount the shipped renderer on the decoded art: the visit budget, not arithmetic, decides what mounts. */
+/** Mount the shipped renderer on the painting's stand-in: the visit budget, not arithmetic, decides what mounts. */
 async function mountedDiagnostics(art: Painting) {
     const sprite = () => {
         const object = {
@@ -220,14 +207,17 @@ describe('pond, lake, river and marsh Friend Areas at night', () => {
         const traced = area.traced;
         if (traced) {
             it('owns painted water only, and most of it', () => {
+                const derived = CLASSES[area.slug]!;
+                expect([derived.width, derived.height]).toEqual([width, height]);
+                const classes = decodeRuns(derived.classes);
+                expect(classes.length).toBe(art.owner.length);
                 let owned = 0, ownedLand = 0, outside = 0, water = 0, waterOwned = 0;
                 for (let p = 0; p < art.owner.length; p++) {
-                    const r = art.image.data[p * 4], g = art.image.data[p * 4 + 1], b = art.image.data[p * 4 + 2];
-                    const inWindow = isWaterPixel(r, g, b, traced.window);
+                    const inWindow = (classes[p]! & IN_WINDOW) !== 0;
                     if (inWindow) { water++; if (art.owner[p] >= 0) waterOwned++; }
                     if (art.owner[p] < 0) continue;
                     owned++;
-                    if (traced.land(r, g, b)) ownedLand++;
+                    if (classes[p]! & LAND) ownedLand++;
                     if (!inWindow) outside++;
                 }
                 expect(owned).toBeGreaterThan(10_000);

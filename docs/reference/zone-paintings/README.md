@@ -10,8 +10,11 @@ scene captures (58 friend areas, 11 boss arenas), prepared for publication under
 The committed `staging/feature/zone/` contains 69 native-size RGBA PNGs plus
 `manifest.json` (70 objects, one upload card). `pipeline/sheets/zone-paintings.png`
 and its HTML companion show all 69. `src/testing/fixtures/zone-manifest.json`
-is the real manifest, and the registry spec pins its identities, sizes and
-staged file hashes. No synthetic fixture is used.
+is the real manifest, and the registry spec pins its identities and sizes.
+The unit suite no longer reads these PNGs: the specs read what
+`pnpm run fixtures:zone-pixels` derived from them
+(`src/testing/zone-pixels/README.md`), and that generator's check run holds
+every staged file to its manifest hash.
 
 Reviewed 2026-10-13: no GBA UI/status bars in any painting. Only Transform
 Forest's flat outer padding (10px left/right, 3px top) and Final Island's
@@ -107,6 +110,7 @@ are new. Any already-present objects are handled by the host plan.
 ```bash
 pnpm run generate:zone-registry docs/reference/zone-paintings/staging/feature/zone/manifest.json
 pnpm run test:dir src/app/shared/config/zones/zone-registry.spec.ts
+pnpm run fixtures:zone-pixels:check   # every derived fixture, and every file's hash
 python3 -m unittest discover -s docs/reference/zone-paintings/pipeline -p 'test_*.py'
 ```
 

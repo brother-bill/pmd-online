@@ -1,12 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
-import { inflateSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import fixture from '../../../../../../../testing/fixtures/boss-ambience-wet-painting.json';
-import { decodePng } from '../../../../../../shared/lib/wardrobe/wardrobe-art';
+import ZONE_MANIFEST from '../../../../../../../testing/fixtures/zone-manifest.json';
+import { standInPainting } from '../../../../../../../testing/zone-pixels/pixel-fixtures';
 import type { ZoneAmbienceDependencies } from '../../../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { rasterWaterRegions } from '../../../../../../core/scenes/district-kit/ambience/water/water-regions';
@@ -81,18 +79,14 @@ function deps() {
 
 describe('native wet-painting presentation', () => {
     it.each([1, 2])('keeps native atlas pixels, holes and foam at scale %s with real Phaser frames', async scale => {
-        const bytes = readFileSync(fixture.source);
-        expect(createHash('sha256').update(bytes).digest('hex')).toBe(fixture.sha256);
-        const decoded = decodePng(bytes, inflateSync);
+        // Waterfall Lake's size and alpha, every pixel a color of its own
+        // (hashed from its position, not the art), so an atlas that copied
+        // the wrong pixels cannot match the direct bake below.
+        expect(ZONE_MANIFEST.zones.find(zone => zone.image === fixture.key)?.sha256).toBe(fixture.sha256);
+        const decoded = standInPainting(fixture.key, 'pattern');
         expect({ width: decoded.width, height: decoded.height }).toEqual(fixture.dimensions);
-        const sample: number[] = [];
-        for (let y = 0; y < fixture.sample.height; y++) {
-            const offset = ((fixture.sample.origin.y + y) * decoded.width + fixture.sample.origin.x) * 4;
-            sample.push(...decoded.data.slice(offset, offset + fixture.sample.width * 4));
-        }
-        expect(sample).toEqual(fixture.sample.rgba);
-        expect(new Set(sample).size).toBeGreaterThan(8);
-        const pixels = { ...decoded, data: new Uint8ClampedArray(decoded.data) };
+        expect(new Set(decoded.data.slice((60 * decoded.width + 220) * 4, (60 * decoded.width + 228) * 4)).size).toBeGreaterThan(8);
+        const pixels = decoded;
         const spec = parseZoneAmbienceSpec({ version: 1, slug: 'wet-evidence', painting: fixture.dimensions, water: fixture.water }, 'wet-evidence')!;
         expect(spec).not.toBeNull();
         const require = createRequire(join(process.cwd(), 'package.json'));

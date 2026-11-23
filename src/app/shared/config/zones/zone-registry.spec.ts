@@ -4,28 +4,33 @@ import MANIFEST from '../../../../testing/fixtures/zone-manifest.json';
 import { parseZoneManifest } from './zone-manifest';
 import { registryEntryFor } from './zone-contract';
 import { ZONE_ACCESS } from '../town/zone-access.config';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import ALLOWLIST from '../../../../testing/fixtures/zone-art-allowlist.json';
+import { paintingFacts } from '../../../../testing/zone-pixels/pixel-fixtures';
+import { RESCUE_ZONE_COUNT } from '../../../../testing/zone-pixels/zone-art-pins';
 
-const CANONICAL = parseZoneManifest(JSON.parse(readFileSync(
-    'docs/reference/explorers-backgrounds/staging/feature/zone/manifest.json', 'utf8',
-)));
+/**
+ * The manifest the CDN serves under `feature/zone/manifest.json`. The fixture
+ * is that file's content; the zone pixel generator's audit
+ * (`pnpm run fixtures:zone-pixels:check`, `src/testing/zone-pixels/`) holds
+ * the staged and CDN copies to it, and every painting's bytes to the pins
+ * below, so the suite itself never reads a painting.
+ */
+const CANONICAL = parseZoneManifest(MANIFEST);
 
 const rescueRows = ZONE_REGISTRY.filter(row => row.source === 'rescue-team');
 
 describe('Rescue Team zone registry', () => {
-    it('pins the staged manifest and the bytes of every painting', () => {
-        const staging = 'docs/reference/zone-paintings/staging/';
-        const staged: unknown = JSON.parse(readFileSync(`${staging}feature/zone/manifest.json`, 'utf8'));
-        expect((staged as { zones: unknown[] }).zones).toEqual(MANIFEST.zones.slice(0, 69));
-        for (const zone of MANIFEST.zones.slice(0, 69)) {
-            const bytes = readFileSync(`${staging}${zone.image}`);
-            expect(createHash('sha256').update(bytes).digest('hex')).toBe(zone.sha256);
+    it('pins every Rescue Team painting to a native-size, 8-bit RGBA PNG', () => {
+        expect(RESCUE_ZONE_COUNT).toBe(69);
+        expect(MANIFEST.zones.slice(0, RESCUE_ZONE_COUNT).every(zone => !zone.image.startsWith('feature/zone/eos/'))).toBe(true);
+        expect(MANIFEST.zones[RESCUE_ZONE_COUNT]?.image.startsWith('feature/zone/eos/')).toBe(true);
+        for (const zone of MANIFEST.zones.slice(0, RESCUE_ZONE_COUNT)) {
+            expect(zone.sha256, zone.slug).toMatch(/^[0-9a-f]{64}$/);
             // The deterministic encoder emits native-size, 8-bit RGBA PNGs.
-            expect(bytes.readUInt32BE(16)).toBe(zone.width);
-            expect(bytes.readUInt32BE(20)).toBe(zone.height);
-            expect(bytes[24]).toBe(8);
-            expect(bytes[25]).toBe(6);
+            const facts = paintingFacts(zone.image);
+            expect([facts.width, facts.height], zone.slug).toEqual([zone.width, zone.height]);
+            expect([facts.bitDepth, facts.colorType], zone.slug).toEqual([8, 6]);
         }
     });
 
@@ -207,21 +212,20 @@ describe('Explorers import', () => {
         }
     });
 
-    it('pins every staged still, atlas page, JSON and manifest to the upload allowlist', () => {
-        const root = 'docs/reference/explorers-backgrounds/';
-        const allowlist = JSON.parse(readFileSync(`${root}upload-allowlist.json`, 'utf8')) as
-            { key: string; bytes: number; sha256: string }[];
-        const staged: unknown = JSON.parse(readFileSync(`${root}staging/feature/zone/manifest.json`, 'utf8'));
-        expect(staged).toEqual(MANIFEST);
+    it('pins every Explorers still, atlas page, JSON and the manifest in the upload allowlist', () => {
+        // The bytes behind each row are the generator's audit; this holds the rows together.
+        const allowlist: { key: string; bytes: number; sha256: string }[] = ALLOWLIST;
         expect(new Set(allowlist.map(row => row.key)).size).toBe(allowlist.length);
         for (const row of allowlist) {
-            const bytes = readFileSync(`${root}staging/${row.key}`);
-            expect(bytes.length).toBe(row.bytes);
-            expect(createHash('sha256').update(bytes).digest('hex')).toBe(row.sha256);
-            expect(row.key === 'feature/zone/manifest.json' || row.key.startsWith('feature/zone/eos/')).toBe(true);
+            expect(row.key === 'feature/zone/manifest.json' || row.key.startsWith('feature/zone/eos/'), row.key).toBe(true);
+            expect(row.bytes, row.key).toBeGreaterThan(0);
+            expect(row.sha256, row.key).toMatch(/^[0-9a-f]{64}$/);
         }
-        for (const row of MANIFEST.zones.slice(69)) {
-            expect(allowlist.find(file => file.key === row.image)?.sha256).toBe(row.sha256);
+        for (const row of MANIFEST.zones.slice(RESCUE_ZONE_COUNT)) {
+            expect(allowlist.find(file => file.key === row.image)?.sha256, row.slug).toBe(row.sha256);
+            for (const page of row.frames?.pages ?? []) {
+                for (const key of [page.image, page.atlas]) expect(allowlist.some(file => file.key === key), key).toBe(true);
+            }
         }
     });
 });

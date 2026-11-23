@@ -1,11 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { inflateSync } from 'node:zlib';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import LIVE from '../../../../../testing/fixtures/square-v5.json';
+import { decodeRuns, loadPixelFixture, paintingFacts } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import {
     GUILD_INTERIOR_MARKS,
     GUILD_INTERIOR_ROOM,
@@ -17,25 +16,26 @@ import {
 } from './guild-induction-cutscene';
 
 const ZONE = ZONE_REGISTRY.find(row => row.slug === GUILD_INTERIOR_ZONE)!;
-const RELATIVE = `docs/reference/explorers-backgrounds/staging/${ZONE?.image}`;
-const APP_ROOT = ['.', 'apps/pmd-online'].map(base => join(process.cwd(), base)).find(root => existsSync(join(root, RELATIVE)))!;
-const PNG_PATH = join(APP_ROOT, RELATIVE);
-const IMAGE = decodePng(readFileSync(PNG_PATH), input => new Uint8Array(inflateSync(input)));
-
-const rgb = (x: number, y: number): number => {
-    const i = (y * IMAGE.width + x) * 4;
-    return (IMAGE.data[i] << 16) | (IMAGE.data[i + 1] << 8) | IMAGE.data[i + 2];
-};
+const APP_ROOT = ['.', 'apps/pmd-online'].map(base => join(process.cwd(), base)).find(root => existsSync(join(root, 'angular.json')))!;
+const IMAGE = paintingFacts(ZONE.image);
 
 /**
- * The hall floor's palette: the grass (three greens) and the cobbled ring
- * in its middle (faces and joints). Walls, boards, the ladder, plants,
- * flowers and the sandy rim under the walls use none of them.
+ * What the zone pixel generator read off the guild hall painting
+ * (`src/testing/zone-pixels/guild-induction-cutscene.derive.ts`): the
+ * surround's color at (0, 0), the box of everything that is not it, and
+ * which pixels are the hall floor's palette (the grass's three greens and
+ * the cobbled ring's faces and joints; walls, boards, the ladder, plants,
+ * flowers and the sandy rim under the walls use none of them), as runs.
  */
-const FLOOR = new Set([
-    0xb7c71f, 0xc7d72f, 0xa7b71f, // grass
-    0xe7e757, 0xf7e75f, 0xe7df57, 0x9f9737, 0xb7af3f, 0xa7a71f, 0xc7c72f, 0x977737, // cobbles
-]);
+const HALL = loadPixelFixture<{
+    width: number;
+    height: number;
+    corner: number;
+    room: { x: number; y: number; width: number; height: number };
+    floor: number[];
+}>('guild-induction-cutscene');
+const FLOOR = decodeRuns(HALL.floor);
+const onFloor = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < HALL.width && y < HALL.height && FLOOR[y * HALL.width + x] === 1;
 
 /** A stand point's footprint: a body's width either side, a few px of ground behind and in front. */
 const FOOT = { dx: 6, up: 4, down: 2 };
@@ -56,6 +56,7 @@ describe('guild induction interior painting', () => {
         expect(ZONE.name).toBe('Guild middle level');
         expect(ZONE.image).toBe('feature/zone/eos/g01p03a-png-878/frame0.png');
         expect([IMAGE.width, IMAGE.height]).toEqual([696, 456]);
+        expect([HALL.width, HALL.height]).toEqual([IMAGE.width, IMAGE.height]);
         const manual = JSON.parse(readFileSync(join(APP_ROOT, 'public/asset-attribution/manual.json'), 'utf8')) as {
             assets: { path: string; contributors: unknown[] }[];
         };
@@ -63,16 +64,8 @@ describe('guild induction interior painting', () => {
     });
 
     it('measures the room box off the PNG: everything that is not the surround', () => {
-        expect(rgb(0, 0)).toBe(GUILD_INTERIOR_SURROUND);
-        let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
-        for (let y = 0; y < IMAGE.height; y++) {
-            for (let x = 0; x < IMAGE.width; x++) {
-                if (rgb(x, y) === GUILD_INTERIOR_SURROUND) continue;
-                minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-                minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-            }
-        }
-        expect(GUILD_INTERIOR_ROOM).toEqual({ x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 });
+        expect(HALL.corner).toBe(GUILD_INTERIOR_SURROUND);
+        expect(GUILD_INTERIOR_ROOM).toEqual(HALL.room);
     });
 
     for (const [who, mark] of Object.entries(GUILD_INTERIOR_MARKS)) {
@@ -80,8 +73,7 @@ describe('guild induction interior painting', () => {
             const off: string[] = [];
             for (let dy = -FOOT.up; dy <= FOOT.down; dy++) {
                 for (let dx = -FOOT.dx; dx <= FOOT.dx; dx++) {
-                    const colour = rgb(mark.x + dx, mark.y + dy);
-                    if (!FLOOR.has(colour)) off.push(`${mark.x + dx},${mark.y + dy}=#${colour.toString(16).padStart(6, '0')}`);
+                    if (!onFloor(mark.x + dx, mark.y + dy)) off.push(`${mark.x + dx},${mark.y + dy}`);
                 }
             }
             expect(off).toEqual([]);

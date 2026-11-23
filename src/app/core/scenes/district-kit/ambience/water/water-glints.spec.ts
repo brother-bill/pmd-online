@@ -1,13 +1,11 @@
-import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import LAKE from '../../../../../../../public/zone-ambience/waterfall-lake.json';
 import POND from '../../../../../../../public/zone-ambience/turtleshell-pond.json';
+import { decodeRuns, loadPixelFixture, standInPainting } from '../../../../../../testing/zone-pixels/pixel-fixtures';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { lightingAtMinute } from '../../../../../shared/lib/lighting/lighting-clock';
-import { decodePng } from '../../../../../shared/lib/wardrobe/wardrobe-art';
 import type { ZoneAmbienceDependencies, ZoneAmbienceQuality, ZoneAmbienceSpec } from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import type { ZoneAmbiencePresentation } from '../../../../../shared/lib/zone-ambience/zone-ambience-presentation';
@@ -17,17 +15,15 @@ import { glintsForQuality, placeRegionGlints, thinWaterGlints, waterGlintLevel, 
 import { rasterWaterRegions, type RasterWaterRegion } from './water-regions';
 import { WATER_GLINT_TEXTURE, WaterRenderer, ZoneAmbienceBudget } from './water-renderer';
 
-// Waterfall Lake's native painting, held to the manifest's hash as
-// zone-water-real-zones.spec.ts holds it, with its shipped sidecar: every
-// placement claim below reads the decoded painting and the masks the
-// renderer itself rasters, never a copy of the authored numbers.
-const ART = 'docs/reference/zone-paintings/staging/feature/zone';
-const manifest = JSON.parse(readFileSync(`${ART}/manifest.json`, 'utf8')) as { zones: { slug: string; sha256: string }[] };
+// Waterfall Lake at its native size, with its shipped sidecar: every
+// placement claim below reads the masks the renderer itself rasters, never a
+// copy of the authored numbers. Placement reads only which pixels are
+// painted, so the painting is its stand-in (its size and real alpha); the
+// claim about the painting's colors reads the wet mask the zone pixel
+// generator derived from it (`src/testing/zone-pixels/water-glints.derive.ts`).
+const WET = loadPixelFixture<Record<string, { width: number; height: number; wet: number[] }>>('water-glints');
 function art(slug: string, sidecar: unknown): { painting: PixelBuffer; spec: ZoneAmbienceSpec; rasters: RasterWaterRegion[] } {
-    const bytes = readFileSync(`${ART}/${slug}.png`);
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe(manifest.zones.find(row => row.slug === slug)!.sha256);
-    const decoded = decodePng(bytes, inflateSync);
-    const painting = { width: decoded.width, height: decoded.height, data: new Uint8ClampedArray(decoded.data) };
+    const painting = standInPainting(slug);
     const spec = parseZoneAmbienceSpec(sidecar, slug, painting)!;
     expect(spec).not.toBeNull();
     return { painting, spec, rasters: rasterWaterRegions(spec) };
@@ -159,7 +155,11 @@ describe('water glints: placement on the decoded Waterfall Lake painting', () =>
     });
 
     it('lands on the painting\'s water colors, never on its banks', () => {
-        const wet = (p: number) => { const [r, g, b] = lake.painting.data.subarray(p * 4, p * 4 + 3); return (b >= 150 && b - r >= 100) || (r >= 144 && g >= 200 && b >= 240); };
+        // Deep blue, or the pale foam and ripple highlights, as the generator classed each pixel.
+        const { width, height, wet: runs } = WET['waterfall-lake']!;
+        expect([width, height]).toEqual([lake.painting.width, lake.painting.height]);
+        const mask = decodeRuns(runs);
+        const wet = (p: number) => mask[p] === 1;
         let dry = 0;
         for (const spot of spots) for (const [x, y] of plus(spot)) if (!wet(y * lake.painting.width + x)) dry++;
         expect(dry, 'plus pixels on a non-water color').toBe(0);
