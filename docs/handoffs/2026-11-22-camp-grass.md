@@ -666,6 +666,12 @@ If the look needs tuning, it is all in `CAMP_3D.blades`:
 - `pnpm run typecheck`: all five projects clean.
 - `pnpm run lint`: exit 0, 0 errors, the 143 warnings that were already
   there, none in these files.
+- `pnpm run test`, the full unit suite. The first run had one failure, and
+  it was mine: `shader-pow-base.spec.ts` refused the blade taper's
+  `pow(1.0 - bgT, 0.6)`, a base the guard cannot prove non-negative
+  (Direct3D makes a negative one NaN). It is clamped now. The second run,
+  on the final tree, passed: 1,628 files, 28,930 passed, 17 skipped,
+  exit 0.
 - `node ../../scripts/fleet-e2e-bundle.mjs pmd-online`: the e2e build
   passes, and the blades come out as their own chunk.
 - e2e: **NOT RUN.** The guard refused `home-3d.spec.ts -g "walks the
