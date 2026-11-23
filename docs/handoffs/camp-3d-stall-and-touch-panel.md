@@ -79,7 +79,12 @@ Owner, 2026-11-23, looking at the `docs/review/sudowoodo-stall/` shots.
 
 Run: `pnpm run typecheck` and `pnpm run lint` passed, and so did
 `pnpm run test:dir src/app/features/home` (204 files, 6212 tests) plus the
-ui-scale, fishing, i18n-keys, chat, shell and overlay specs. The full-suite
-result is in the job's final message. No e2e spec was touched, so none was
+ui-scale, fishing, i18n-keys, chat, shell and overlay specs. In the full
+`pnpm run test` (ng test, AOT), 1626 of 1627 files and 28907 tests passed.
+The one failure was `ui-colours.config.spec.ts`, which read the camera
+strip's source for a one-line `host:` and expected the walk hosts to draw
+`<app-view-3d-hint`. Both checks are updated: the regex now allows a
+multi-line host block, and the spec asserts the hint is absent. That file
+passes under `test:dir`, but the full suite was not run again after the fix. No e2e spec was touched, so none was
 run. The screenshots come from `scripts/capture-wares-stall.cjs`, which has a
 new `TOUCH=1` mode, run against the e2e build.

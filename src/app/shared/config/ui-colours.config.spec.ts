@@ -230,7 +230,7 @@ describe('game button text contrast', () => {
             expect(contrast(rgb(GOLD!), rgb(fillOf(HUD_BTN, name)!)), `gold on ${name}`).toBeGreaterThanOrEqual(3);
         }
         // The strip wears the shared panel and buttons rather than a copy of them.
-        expect(TOOLS).toMatch(/host: \{ class: 'pmd-hud-panel'/);
+        expect(TOOLS).toMatch(/host: \{\s*class: 'pmd-hud-panel'/);
         expect(TOOLS).toMatch(/class="tool[^"]*\bpmd-hud-btn\b/);
         expect(TOOLS).not.toMatch(/--lib-game-btn-bg:/);
         // One copy each: the views and hosts draw the shared components, never their own.
@@ -240,7 +240,8 @@ describe('game button text contrast', () => {
         }
         for (const file of [WALK_HOST, CAMP_HOST]) {
             expect(file).toContain('<app-view-3d-toggle');
-            expect(file).toContain('<app-view-3d-hint');
+            // The "Press J … to return to 2D" hint is gone (owner 2026-11-23).
+            expect(file).not.toContain('<app-view-3d-hint');
             expect(file).not.toMatch(/class="walk-toggle"/);
         }
     });
