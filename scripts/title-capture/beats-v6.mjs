@@ -89,6 +89,9 @@ export function v6Beats({ EDIT, FPS, log }) {
         }
         await page.evaluate(() => window.__pmdTestApi.homeEditor.close());
         await sleep(2500);
+        // The starter garden's beds are planted in bloom (a bed placed from
+        // the editor is a seed mound until the server clock grows it).
+        if (shot.starterGarden) log(`   camp3d: starter garden ${JSON.stringify(await page.evaluate(() => window.__pmdTestApi.plantStarterGarden())).slice(0, 200)}`);
         await page.evaluate(() => localStorage.setItem('pmd:camp-renderer-v2', '3d'));
         await page.reload({ waitUntil: 'load' });
         await until(page, () => !!window.__pmdTestApi, { label: 'test api', timeout: 90_000 });
@@ -99,6 +102,7 @@ export function v6Beats({ EDIT, FPS, log }) {
         await until(page, () => (window.__pmdTestApi.camp3d?.state()?.frames ?? 0) > 3, { label: 'the 3D camp', timeout: 120_000 });
         if (shot.walker) await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), shot.walker);
         await until(page, () => window.__pmdTestApi.camp3d.state().counts?.houseHeld === false, { label: 'the house model', timeout: 120_000 });
+        if (shot.timeOfDay) await page.evaluate(tod => window.__pmdTestApi.camp3d.setTimeOfDay(tod), shot.timeOfDay);
         // Pictures and models stream in over the next seconds of real time.
         await sleep(shot.settleMs ?? 15_000);
         await setHudHidden(page, true);
@@ -111,7 +115,7 @@ export function v6Beats({ EDIT, FPS, log }) {
             const s = window.__pmdTestApi.camp3d.state();
             return { counts: s.counts, camera: s.camera, stop: s.stop, dist: s.dist, timeOfDay: s.timeOfDay, base: window.__pmdTestApi.plotBase(), me: window.__pmdTestApi.playerPos() };
         });
-        log(`   camp3d: ${JSON.stringify(st).slice(0, 900)}`);
+        log(`   camp3d: ${JSON.stringify({ counts: { pieces: st.counts.pieces, models: st.counts.models }, camera: st.camera, base: st.base, me: st.me }).slice(0, 1500)}`);
         const film = await startFilm(page, { fps: FPS });
         await film.seconds(shot.leadSeconds ?? 0.5);
         for (const name of shot.filmButtons ?? []) {
@@ -186,6 +190,9 @@ export function v6Beats({ EDIT, FPS, log }) {
         await until(page, () => /^(service|lastOrders)$/.test(window.__pmdTestApi.restaurantState()?.phase ?? ''), { label: 'the service', timeout: 60_000 });
         await sleep(shot.warmMs ?? 8000);
         await setHudHidden(page, true, { hud: false });
+        // The tutorial shift's coach card sits over the middle of the floor
+        // (owner 2026-11-23): out of the shot.
+        await page.addStyleTag({ content: 'app-restaurant-tutorial-coach { display: none !important; }' });
         const film = await startFilm(page, { fps: FPS });
         await film.seconds(shot.seconds);
         return { film, page };

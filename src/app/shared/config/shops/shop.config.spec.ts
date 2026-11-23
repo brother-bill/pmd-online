@@ -31,6 +31,7 @@ import { GARDEN_CAN_IDS, ITEM_REGISTRY, WATERING_CAN_ID } from '../item-registry
 import { BALANCE } from '../balance.config';
 import { DUNGEON_REGISTRY } from '../dungeon-registry';
 import { SWATCH_LIST } from '../swatch-registry';
+import type { SwatchFitTable } from '../swatch-fit.config';
 import EN from '../../../../../public/i18n/en.json';
 
 describe('dailyShopStock', () => {
@@ -202,9 +203,14 @@ describe('swatchShelf (doc 22 §5.3)', () => {
         expect(swatchShelf(new Set())).toEqual([]);
     });
 
+    /** Every atlas offered at `fine`: the grades are this spec's, not T3's (#4732). */
+    const allFine: SwatchFitTable = Object.fromEntries(
+        DUNGEON_REGISTRY.map(d => [d.tileset, { wall: 'fine', floor: 'fine' }]),
+    );
+
     it('shows both swatches of every cleared dungeon, priced from BALANCE', () => {
         const first = DUNGEON_REGISTRY[0];
-        const shelf = swatchShelf(new Set([first.id]));
+        const shelf = swatchShelf(new Set([first.id]), allFine);
         expect(shelf.length).toBe(2);
         for (const row of shelf) {
             expect(row.buyPrice).toBe(BALANCE.wallpaperPrice);
@@ -216,6 +222,33 @@ describe('swatchShelf (doc 22 §5.3)', () => {
     it('is stably ordered for the same clears', () => {
         const cleared = new Set(DUNGEON_REGISTRY.slice(0, 5).map(d => d.id));
         expect(swatchShelf(cleared)).toEqual(swatchShelf(cleared));
+    });
+
+    it('leaves an unsuited swatch off and puts best first, then fine, each by id (#4727)', () => {
+        const dungeons = DUNGEON_REGISTRY.slice(0, 3);
+        const [unsuited, fine, best] = dungeons;
+        const fit: SwatchFitTable = {
+            ...allFine,
+            [unsuited.tileset]: { wall: 'unsuited', floor: 'unsuited' },
+            [best.tileset]: { wall: 'best', floor: 'fine' },
+        };
+        const ids = swatchShelf(new Set(dungeons.map(d => d.id)), fit).map(row => row.itemKey);
+        const id = (section: string, tileset: string) => `swatch_${section}_${tileset.toLowerCase()}`;
+        expect(ids).toEqual([
+            id('wall', best.tileset),
+            ...[id('floor', best.tileset), id('wall', fine.tileset), id('floor', fine.tileset)]
+                .sort((a, b) => a.localeCompare(b)),
+        ]);
+    });
+
+    it('still offers an animated swatch whose still atlas is unsuited', () => {
+        const sheet = SWATCH_LIST.find(s => s.art.kind === 'sheet')!;
+        const dungeon = DUNGEON_REGISTRY.find(d => d.id === sheet.dungeonId)!;
+        const fit: SwatchFitTable = {
+            ...allFine,
+            [dungeon.tileset]: { wall: 'unsuited', floor: 'unsuited' },
+        };
+        expect(swatchShelf(new Set([dungeon.id]), fit).map(row => row.itemKey)).toEqual([sheet.id]);
     });
 });
 
