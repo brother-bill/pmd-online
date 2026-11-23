@@ -30,19 +30,25 @@ instanced.
   windflower (white, purple, blue; 2) and bellflower (blue, purple; 2) in the
   meadows. Lotus (pink, white) floats only in the pond's shallows. That makes
   five kinds.
-- **Drifts.** 36 meadow drifts of 3 to 7 plants of ONE species and one
-  color, 0.8 units across, plants at least 0.3 apart. They are seeded on the
+- **Drifts** (reworked after the operator's review, below). 26 colonies of
+  2 to 4 drifts each, mixed kinds side by side within 2 units of the
+  colony's seed. A drift is 2 to 5 plants of ONE species and one color, 0.7
+  units across, plants at least 0.28 apart. 65% of the colonies are seeded
+  in the camp, the rest up to 6 units off its edge, where the blade lawn is
+  thick. They keep to the lawn's meadows: in the open a colony is kept 30%
+  of the time, in a meadow's heart every time. Every plant stands on the
   lawn's own ground (`grassGround`) clear of every keep-out: the yard's grid
   (the house stands inside it), the paths' dirt, each way off, Sudowoodo's
-  stall, and the standing scenery's circles (`setKeepOut`). They grow in the
-  camp and up to 6 units off its edge, where the blade lawn is thick. Lotus
+  stall, and the standing scenery's circles (`setKeepOut`). It also stays
+  1.4 units off every walk-up and arrival point, sign and slot sign
+  (`campFlowerKeepOut`), and out of the lawn's tall wisps. Lotus
   grows in 3 drifts of 2 to 4 where the pond's floor lies 0.06 to 0.4 under
   the surface. The seed is the camp's own (`camp-3d-wild-flowers:<terrain>`),
   so the trees, bushes, ferns and rocks stand exactly where they did
   (`camp-3d-foliage.spec.ts` compares every matrix).
-- **Size.** A meadow bloom's top stands 0.44 to 0.58 units over its foot.
-  The tallest blade is `BLADE_MAX_HEIGHT` 0.405, so the heads show over the
-  lawn. A lotus is 0.32 to 0.44 across.
+- **Size.** A meadow bloom's top stands 0.44 to 0.58 units over its foot,
+  and at least 0.08 over the tallest blade the lawn grows where it stands
+  (`lawnTopAt`). A lotus is 0.32 to 0.44 across.
 - **Color.** Each color is `FLOWER_COLOUR_TINT` on the model's white
   `petals` material. Each plant's petals are turned by up to ±0.015 hue and
   lit by ±8%. Its stem takes ±7% lightness.
@@ -82,16 +88,17 @@ same triangle counts.
 ### Per preset, the real Forest camp
 
 Measured on `public/maps/heightmaps/forest.png` with the map's ways off and
-the stall, for a new player's yard: 39 drifts and 192 plants (daisy 46,
-windflower 53, bellflower 47, poppy 37, lotus 9).
+the stall, for a new player's yard: 64 drifts and 227 plants (poppy 62,
+bellflower 60, daisy 57, windflower 39, lotus 9), 103 of them inside the
+camp. Before the review it was 39 drifts and 192 plants.
 
 | Preset | Before: heads | Before: triangles (28 a head) | Before: draws | After: plants | After: triangles | After: draws | Cap |
 |---|---|---|---|---|---|---|---|
 | software | 174 | 4,872 | 2 | 0 | 0 | 0 | 0 |
 | low | 696 | 19,488 | 2 | 0 | 0 | 0 | 0 |
-| medium | 1,044 | 29,232 | 2 | 115 | 148,142 | 10 | 180,000 |
-| high | 1,479 | 41,412 | 2 | 160 | 207,494 | 10 | 255,000 |
-| ultra | 1,741 | 48,748 | 2 | 192 | 246,962 | 10 | 300,000 |
+| medium | 1,044 | 29,232 | 2 | 129 | 162,987 | 10 | 180,000 |
+| high | 1,479 | 41,412 | 2 | 191 | 241,239 | 10 | 255,000 |
+| ultra | 1,741 | 48,748 | 2 | 227 | 287,948 | 10 | 300,000 |
 
 - Low and the software row draw none and fetch nothing. Neither the chunk
   nor a model is asked for until a setting shows them (from
@@ -164,18 +171,19 @@ and the heads take 4,872 away, a net of −770 triangles and −2 draws.
 
 | | Before | After |
 |---|---|---|
-| `drawBudget.full` | main 77, shadow 44, AO 18 | main 76 (−2 heads and stems, +1 contacts), shadow 44, AO 18 |
+| `drawBudget.full` | main 78 (main's, with #1776's under-layer), shadow 44, AO 18 | main 77 (−2 heads and stems, +1 contacts), shadow 44, AO 18 |
 | `drawBudget.light` | main 76, shadow 0, AO 0 | main 74 (−2 heads and stems), shadow 0, AO 0 |
 | `wildFlowerDrawBudget` (new, on top once the models stand) | | full main 10 (two a kind), shadow 0, AO 0; light 0 |
 | `worldCalls` | 42 | 53 (+10 wild flowers at `maxKinds` 5, +1 contacts) |
 
-So the Forest's Full main pass with every bloom standing is 86 (was 77), and
-Light is 74 (was 76).
+So the Forest's Full main pass with every bloom standing is 87 (main's 78
+before this branch), and Light is 74 (was 76).
 
 ## Camp chunk
 
-`camp-3d-chunk.spec.ts`: 176,300 B gzip before, 178,120 B after (+1,820).
-That is 1,080 B under the 175 KB ceiling, still inside the same 5 KB step, so
+`camp-3d-chunk.spec.ts`: 176,300 B gzip before, 178,250 B after the merge
+with #1776 and the review's changes. That is 950 B under the 175 KB ceiling,
+still inside the same 5 KB step, so
 `maxGzipBytes` is unchanged. The wild flowers' scatter and draws are their own
 chunk. The spec now holds `camp-3d-wild-flowers.ts` out of the camp chunk.
 The next addition to the camp chunk needs a lazy split or a re-recorded
@@ -214,11 +222,67 @@ ceiling.
 - **Field wind for the procedural heads too.** The `plants` material is
   shared, so the other camps' heads bend in the lawn's wind now. The
   now-unused `CAMP_3D.wind.plants` is gone.
+- **Clearing the lawn (review):** I used two of the operator's three
+  options together. Each bloom is measured against the lawn at its own foot
+  (raised over it if it must be), and flower clumps are kept out of the
+  tall-wisp patches. So the long grass keeps its look and no bloom grows
+  giant. I didn't raise the smallest blooms across the board: the yard's
+  planted beds stand 0.36 tall, and a 0.6 wild bloom would tower over them.
+- **Station keep-out (review):** a circle of 1.4 units, not the whole
+  walk-up radius (56 px, 1.75 units). That radius round all twelve Forest
+  points would empty most of the lawn the camera opens on. 1.4 clears a
+  sign, the walker's body at the arrival spot and a bloom, with a margin.
+- **Slot signs from the map, not from the sign the source stands.** Every
+  friend-plot slot's point is in `campStations` whether or not its sign is
+  up yet, so the walk and the docked editor grow the same flowers.
+- **Colonies (review):** 26 colonies of 2 to 4 drifts of 2 to 5 plants, 65%
+  in the camp, kept to the lawn's meadows. These are the most that fit the
+  cap at Ultra: 287,948 of 300,000 triangles.
+
+## Operator review of #1778 (2026-11-23), fixed on this branch
+
+1. **Merged origin/main** (#1776: the denser blade lawn, blades on six
+   camps, the under-layer). Conflicts were resolved by keeping both sides:
+   - `drawBudget`: main's Full 78, minus 2 and plus 1 here, gives Full main
+     77. Light is 74.
+   - `camp-biome.config.ts`: main's `grass: { share: 1, blades: {} }` and
+     this branch's `wildFlowers` row.
+   - The `worldCalls` prose and the chunk spec's header name both changes.
+2. **Blooms clear the lawn where they stand.** #1776 made
+   `BLADE_MAX_HEIGHT` the blade height byte's cap (0.96: the tallest range,
+   meadow, tall-wisp patch, biome lift and seed stalk multiplied together),
+   not a height any lawn grows. So instead of loosening that number:
+   - The lawn's height field is its own module, `camp-3d-lawn-height.ts`
+     (`lawnNoiseAt`, `lawnLush`, `lawnPatch`, `lawnTopAt`). The blades now
+     read it too, with the same formulas, so the lawn did not change
+     (`camp-3d-cover.spec.ts` still pins every camp's blade counts).
+   - A bloom's top stands at least `clearance` (0.08) over `lawnTopAt`
+     where it grows. No flower grows where the lawn's tall-wisp weight
+     passes 0.5: flowers grow in the open lawn, not in the long grass. So no
+     bloom needed raising on the Forest, and the tallest is still 0.58.
+   - Spec: every real blade of the Forest's Ultra lawn within 0.4 units of
+     a bloom stands under it, seed stalks aside (a stalk is meant to stand
+     up). That is 43,060 blades, and the closest comes 0.024 under.
+3. **No flowers on signs or at the arrival spot.**
+   - `PlotFacts.stations` (`campStations`, both the outdoor plot's and the
+     room scene's facts) carries every walk-up point of the map (its
+     stations but the house), every friend-plot slot's sign, and the arrival
+     spot.
+   - `campFlowerKeepOut` keeps flowers 1.4 units off each of those, the road
+     sign and the stall, and that far past each way off's trigger. 1.4 is
+     the crossroads sign's half-width (0.88), half a bloom and a margin.
+   - On the Forest that is 12 circles. The spec checks every plant against
+     each point, the arrival spot (350, 304) among them.
+4. **Denser, clustered meadow:** colonies of mixed drifts (see Drifts
+   above), most of them in the camp the camera opens on. That makes 64
+   drifts and 227 plants (was 39 and 192), within the 300,000-triangle cap
+   at every preset.
 
 ## For the operator: what to capture (High)
 
-1. Forest camp, golden hour, High, the default camera on the leader by the
-   yard: the meadow drifts over the blade lawn.
+1. Forest camp, golden hour, High, the default camera on the leader at the
+   arrival spot by the road sign: the meadow's colonies over the blade lawn,
+   and the road sign and the three plot-sale signs standing clear.
 2. The same at day and at night: the time-of-day tint on petals and leaves.
 3. Close in (zoom to the stage camera's nearest) on one drift of each kind:
    daisy, poppy, windflower, bellflower.
@@ -255,9 +319,27 @@ ceiling.
   - Canyon: sunflower, poppy, daisy.
   - Snow: none (it grows no flowers).
 - The scatter's counts are the first numbers that fit the cap. The owner may
-  want more or fewer drifts (`CAMP_3D.wildFlowers.drifts`) after the capture.
+  want more or fewer colonies (`CAMP_3D.wildFlowers.colonies`) after the
+  capture.
 
 ## Verification
+
+After the review (this push):
+
+- Merged origin/main. `pnpm run typecheck` (all five projects): pass.
+  `pnpm run lint`: pass (its warnings are the existing fixed-type ones, none
+  in this branch's files).
+- `pnpm run test:dir` over `features/home` and `shared/lib/three`: every
+  spec passes. Run alone, `features/home/view-3d/camp` plus the plot scene's
+  two specs: every spec passes. In one parallel run, two of
+  `camp-3d-cover.spec.ts`'s "grows the same cover" cases (Spring, Garden)
+  went just past vitest's default 5 s. Each builds a second 200,000-blade
+  camp, 1.4 to 3.2 s alone. They pass alone and in the folder run, so that
+  is load, not a changed result.
+- Not rerun: the full `pnpm run test` and e2e (the operator asked for
+  typecheck, lint and the camp specs before this push).
+
+Before the review:
 
 - `pnpm run typecheck` (all five projects): pass.
 - `pnpm run lint`: pass. `eslint --no-cache` over the 21 importers of
