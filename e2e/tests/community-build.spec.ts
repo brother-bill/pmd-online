@@ -30,11 +30,12 @@ import { advanceReadyLine } from '../helpers/tutorial-story';
  * are `quiz`, `story-act1` and `tutorial-rescue`'s; this asserts only that
  * the build gets through them on its own.
  *
- * What the page loaded from `/assets-local` is the suite's asset mirror
- * (or the live CDN under `PMD_E2E_ASSETS=live`), fetched by THIS process
- * with Node's own `fetch` (`helpers/node-asset-fetch.ts`), never by the page
- * or through its context. A file that fetch could not get fails the test by
- * name.
+ * What the page loaded from `/assets-local` is the regular e2e mirror's disk
+ * copy, or for a file it lacks the CDN's, fetched by THIS process with Node's
+ * own `fetch` (8 at a time, 3 retries with backoff, written back to that
+ * disk: `helpers/node-asset-fetch.ts`), in either asset mode, never by the
+ * page or through its context. A file still failing after its retries fails
+ * the test by name.
  */
 
 test.describe.configure({ mode: 'serial' });
