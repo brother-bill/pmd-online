@@ -2,6 +2,7 @@ import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import type { CampBiomeGrass } from '../../config/camp-biome.config';
 import { WARES_STALL_BOX, WARES_STALL_MODEL_DY } from '../../config/wares-stall';
 import type { PlotFacts } from '../../services/plot-scene-source';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
@@ -27,7 +28,8 @@ import type { CampWorld, WorldRect } from './camp-world';
  *   the camp (`hashString`, `mulberry32`), never the gameplay RNG: the same
  *   camp grows the same lawn on every device, and building it takes no
  *   number from a stream anything else reads. Each tuft draws its variant,
- *   turn, size, height and color jitter from the same stream. A setting
+ *   turn, size, height and color jitter from the same stream, in the
+ *   camp's mix, height and tint (`CampBiomeGrass`). A setting
  *   shows the first share of each variant, so a lower density is a thinner
  *   lawn, not a different one.
  * - **When.** `campGrassShown`: from `CAMP_3D.grass.fromDensity` of cover
@@ -60,6 +62,8 @@ export interface CampGrassOptions {
     readonly share?: number;
     /** Ground nothing grows on (`campCoverKeepOut`). */
     readonly keepOut?: readonly WorldRect[];
+    /** The camp's lawn: its variants' mix, height and tint (`CampBiomeGrass`); absent, the Forest's. */
+    readonly look?: Omit<CampBiomeGrass, 'share'>;
 }
 
 /** Does a setting draw the grass? Full does; Light (`foliageDensity` 0.35) does not. */
@@ -92,13 +96,20 @@ export function campCoverKeepOut(facts: Pick<PlotFacts, 'exits' | 'wares'>, worl
     return out;
 }
 
-/** The whole scatter, at full density: up to `max` tufts within `CAMP_3D.grass.reach` of the camp's centre. */
-export function scatterCampGrass(world: CampWorld, seed: string, max: number, keepOut: readonly WorldRect[] = []): GrassTuftPlacement[] {
+/**
+ * The whole scatter, at full density: up to `max` tufts within
+ * `CAMP_3D.grass.reach` of the camp's centre, in the camp's `look`'s mix
+ * and height (absent, the variants' own shares and height).
+ */
+export function scatterCampGrass(
+    world: CampWorld, seed: string, max: number, keepOut: readonly WorldRect[] = [], look: Omit<CampBiomeGrass, 'share'> = {},
+): GrassTuftPlacement[] {
     const rng = mulberry32(hashString(`camp-3d-grass:${seed}`));
     const { reach, variants, jitter } = CAMP_3D.grass;
     const { centre } = world;
-    const lawnShare = variants[0].share;
-    const tallShare = variants[2].share;
+    const lawnShare = look.mix?.[0] ?? variants[0].share;
+    const tallShare = look.mix?.[2] ?? variants[2].share;
+    const height = look.height ?? 1;
     const out: GrassTuftPlacement[] = [];
     for (let i = 0; i < max * 6 && out.length < max; i++) {
         const a = rng() * Math.PI * 2;
@@ -114,7 +125,7 @@ export function scatterCampGrass(world: CampWorld, seed: string, max: number, ke
         const variant = pick < lawnShare ? 0 : pick < 1 - tallShare * 2 * patch ? 1 : 2;
         const tall = 1 + jitter.height * (rng() - 0.5) + 0.2 * patch;
         out.push({
-            x, z, variant, turn: rng() * Math.PI * 2, scale: 0.8 + rng() * 0.6, stretch: (0.8 + rng() * 0.4) * tall,
+            x, z, variant, turn: rng() * Math.PI * 2, scale: 0.8 + rng() * 0.6, stretch: (0.8 + rng() * 0.4) * tall * height,
             hue: jitter.hue * (rng() - 0.5), light: 1 + jitter.light * (rng() - 0.5),
         });
     }
@@ -132,7 +143,8 @@ export class CampGrass {
     constructor(world: CampWorld, uniforms: FoliageUniforms, options: CampGrassOptions) {
         // A camp with no grass (the Snow's share 0) scatters none, not one.
         const share = options.share ?? 1;
-        const tufts = scatterCampGrass(world, options.seed, share > 0 ? Math.max(1, Math.round(CAMP_3D.grass.tufts * share)) : 0, options.keepOut);
+        const look = options.look ?? {};
+        const tufts = scatterCampGrass(world, options.seed, share > 0 ? Math.max(1, Math.round(CAMP_3D.grass.tufts * share)) : 0, options.keepOut, look);
         this.material = grassMaterial(uniforms);
         this.group.name = 'camp-3d-grass';
         const { variants } = CAMP_3D.grass;
@@ -144,11 +156,15 @@ export class CampGrass {
             return mesh;
         });
         const colour = new THREE.Color();
+        const tint = look.tint ? new THREE.Color(look.tint.colour) : null;
+        const tintBy = look.tint?.amount ?? 0;
         for (const tuft of tufts) {
             const { x, z, scale, variant } = tuft;
             const i = this.max[variant]++;
             this.meshes[variant].setMatrixAt(i, compose(x, world.heightAt(x, z) - 0.02, z, tuft.turn, scale, scale * tuft.stretch));
-            this.meshes[variant].setColorAt(i, world.grassColour(x, z, colour).offsetHSL(tuft.hue, 0, 0).multiplyScalar(1.05 * tuft.light));
+            world.grassColour(x, z, colour);
+            if (tint) colour.lerp(tint, tintBy);
+            this.meshes[variant].setColorAt(i, colour.offsetHSL(tuft.hue, 0, 0).multiplyScalar(1.05 * tuft.light));
         }
     }
 

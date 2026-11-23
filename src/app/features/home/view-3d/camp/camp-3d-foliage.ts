@@ -89,7 +89,7 @@ export interface FoliageCounts {
     readonly flowers: number;
     readonly ferns: number;
     readonly bushes: number;
-    /** The Forest's other shrubs (`CampFoliageScatter`). */
+    /** The other shrubs (`cover.shrubs`, `CampFoliageScatter`). */
     readonly shrubs: number;
     readonly rocks: number;
 }
@@ -514,8 +514,10 @@ export class CampFoliage {
         // A hedge marks a wall: drawn whatever the setting or the keep-out; on the software row as solid mounds.
         const solidHedges = settings.impostorFrom <= 0 && this.hedgeSolid !== null;
         if (this.hedgeSolid) show(this.hedgeSolid, solidHedges ? this.hedgeMatrices.flat().length : 0);
+        // The shrubs (the variants past `bushKinds`) only from the camp's `shrubsFrom` of density up.
+        const shrubsShown = density >= (cover.shrubsFrom ?? 0);
         this.bushes.forEach((mesh, v) => {
-            const wanted = Math.floor(this.bushMax[v] * Math.max(cover.bushFloor, density) * share);
+            const wanted = v >= this.bushKinds && !shrubsShown ? 0 : Math.floor(this.bushMax[v] * Math.max(cover.bushFloor, density) * share);
             let count = 0;
             for (const matrix of this.hedgeMatrices[v]) {
                 if (!solidHedges) mesh.setMatrixAt(count++, matrix);
@@ -738,8 +740,9 @@ export class CampFoliage {
         const rng = mulberry32(hashString(`camp-3d-shrubs:${scatterOf.seed ?? 'forest'}`));
         const keepOut = scatterOf.keepOut ?? [];
         const kinds = Object.keys(SHRUB_PALETTES) as ShrubKind[];
+        const own = this.biome.forest.palettes?.shrubs;
         const firsts = kinds.map((kind, k) => {
-            const geometry = shrub(kind, 31 + k);
+            const geometry = shrub(kind, 31 + k, own ? palette(own[kind]) : SHRUB_PALETTES[kind]);
             return { geometry, shape: shapeOf(geometry) };
         });
         const accepted: [number, number, number, number, number][] = [];

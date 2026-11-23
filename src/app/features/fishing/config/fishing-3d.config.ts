@@ -307,6 +307,33 @@ export const FISHING_3D = {
      * stays fogged low-poly. Placement ids are `ModelId`s; this file stays
      * free of the registry's type so the main chunk reads it cheaply.
      */
+    /**
+     * The near bank's grass (`LakesideGrass`): the camp's three tuft
+     * variants (`CAMP_3D.grass.variants`, lawn, clump and tall wisps) on
+     * the land's grass, `tufts` scattered once from `sceneryScatterSeed` +
+     * 5, `inland` units back from the waterline and `spanX` either side of
+     * the jetty, only where the land stands at `minHeight` or more (the
+     * land shader's grass is 0.32 and up, and its texel jitter reaches
+     * past that), off the jetty's foot, every standing piece and every
+     * sight line. Each tuft is the camp's at `campToLake` (the lake's
+     * coarser texel) times its own jitter, colored the land texture's
+     * grass mean, darkened inland as the land is. Drawn as the camp's
+     * grass is: from `CAMP_3D.grass.fromDensity` of foliage density up,
+     * that share of each variant, so Low and the software row draw none,
+     * as they drew before. `triangleBudget` caps it at Ultra: one camp
+     * tuft's worst 56 triangles a tuft.
+     */
+    grass: {
+        tufts: 4500,
+        mix: [0.45, 0.3, 0.25] as readonly [number, number, number],
+        inland: [1.2, 16] as readonly [number, number],
+        spanX: 36,
+        minHeight: 0.42,
+        /** A tuft's stand-in for the sight check: this radius, this tall. */
+        footprint: 0.12,
+        height: 0.5,
+        triangleBudget: 4500 * 56,
+    },
     dressing: {
         /** (1/24) / (1/32): a camp model stands a third larger here. */
         campToLake: (1 / 24) / (1 / 32),

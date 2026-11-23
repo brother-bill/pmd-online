@@ -22,7 +22,8 @@ import { PmdSpriteSheets, type PmdSpriteSheetsOptions } from '../../../shared/li
 import { orbitPosition } from '../../../shared/lib/three/orbit-placement';
 import { ThreeStage, webglGpuRenderer } from '../../../shared/lib/three/three-stage';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../shared/lib/three/pmd-model-library';
-import { lakeLayout, lakeProps, landHeight } from './lake-layout';
+import { lakeGrass, lakeLayout, lakeProps, lakeSightLines, landHeight } from './lake-layout';
+import { LakesideGrass } from './lakeside-grass';
 import { LakesideDressing, type LakeDressingCounts, type LakePlaceholders } from './lakeside-dressing';
 import { type LakeBench, summariseBench } from './lake-bench';
 import { lakePaletteLeg, lakeStarWeight, stepNightBlend, type LakePaletteStop, type LakeTwilight } from './lake-time';
@@ -336,6 +337,8 @@ export class LakesideScene {
      * nothing) until then, the scatter thinned by the row's density.
      */
     private readonly dressing: LakesideDressing;
+    /** The near bank's grass (`FISHING_3D.grass`): the camp's tufts, from Medium up. */
+    private readonly grass: LakesideGrass;
     /** Where the dressing's models come from, at the preset's model tier. */
     private readonly models: PmdModelLibrary;
 
@@ -525,9 +528,13 @@ export class LakesideScene {
             this.scene.add(this.hemi, this.sun);
             this.scene.fog = new THREE.Fog(0xffffff, 60, 190);
             this.scene.add(this.buildLand());
-            this.dressing = new LakesideDressing(lakeLayout(), this.models, this.buildPlaceholders());
+            const layout = lakeLayout();
+            this.dressing = new LakesideDressing(layout, this.models, this.buildPlaceholders());
             built.unshift(this.dressing);
             this.scene.add(this.dressing.group);
+            this.grass = new LakesideGrass(lakeGrass(lakeSightLines(), layout), this.textures.grass.mean, this.reducedMotion);
+            built.unshift(this.grass);
+            this.scene.add(this.grass.group);
             this.buildFarBank();
             this.tackle = new LakesideTackle({ reducedMotion: this.reducedMotion });
             this.reportedTacklePose = this.tackle.pose;
@@ -671,6 +678,7 @@ export class LakesideScene {
         this.tackle.setReducedMotion(on);
         this.waterUniforms.uWaveAmp.value = on ? F.water.reducedMotionWaveAmp : F.water.waveAmp;
         this.waterUniforms.uRipple.value = on ? F.water.reducedMotionRippleStrength : F.water.rippleStrength;
+        this.grass.setReducedMotion(on);
     }
 
     /**
@@ -792,6 +800,7 @@ export class LakesideScene {
         this.sprites.dispose();
         // The dressing's instances and placeholders, then the models' files.
         this.dressing.dispose();
+        this.grass.dispose();
         this.models.dispose();
         for (const tex of Object.values(this.textures)) tex.texture.dispose();
         const geometries = new Set<THREE.BufferGeometry>();
@@ -859,6 +868,7 @@ export class LakesideScene {
         this.reportTacklePose();
         this.catchBillboard?.update(clock, this.spriteView);
         this.skyUniforms.uTime.value = clock / 1000;
+        this.grass.step(clock / 1000);
     }
 
     /** Load one approved small atlas, then reuse it for two distant flybys. */
@@ -944,6 +954,7 @@ export class LakesideScene {
     private applyScenery(): void {
         const share = this.detail.sceneryShare;
         this.dressing.applyShare(full => lakeSceneryCount(full, share));
+        this.grass.applyGraphics(this.settings);
     }
 
     private applyPalette(): void {

@@ -156,6 +156,170 @@ nothing at Low or software.
 (+1,236 B). That is 3,882 B under the 175 KB ceiling, so no lazy split
 was needed.
 
+## Step 4: the other six camps (2026-11-23)
+
+Owner: "need to assess other places too." Every camp already had the
+three tuft variants from step 2 (the variants are `CAMP_3D`'s), each at
+its own `grass.share` and the Forest's mix. Only the Forest grew shrubs.
+
+### The levers (one commit, no camp changed)
+
+- `CampBiomeGrass` (`camp-biome.config.ts`): `share` as before, plus
+  `mix` (the lawn, clump and tall parts of the scatter, tall still grown
+  in its patches), `height` (a factor on every tuft's height) and
+  `tint` (lean the ground's grass color toward a hex by an amount).
+  Height and tint cost nothing; only the mix moves triangles, and only
+  by the 2 triangles a clump or wisp costs over a lawn tuft. Absent, the
+  Forest's: the Forest's scatter is the same tuft for tuft
+  (`camp-3d-grass.spec.ts` holds it).
+- `forest.palettes.shrubs` (`CampBiomeShrubPalettes`): a camp's own
+  colors for the three shrub kinds, the flowering one's light its
+  blossom. `shrub(kind, seed, pal)` takes it.
+- `cover.shrubsFrom`: the shrubs show only from this foliage density up.
+  Every camp but the Forest sets `CAMP_3D.grass.fromDensity` (0.5), so
+  Low (0.35) and the software row draw exactly what they did. The Forest
+  keeps its shrubs on every row, as step 3 shipped them.
+- `camp-3d-cover.spec.ts` (was `camp-3d-forest-cover.spec.ts`): every
+  3D camp at full size, on its own heightmap, map exits and stall. Per
+  camp it pins the tufts per variant and the shrubs per preset (the
+  table below). It holds Low and software to no grass and no more shrubs
+  or draws than before. It caps grass plus shrub triangles from Medium
+  up at the camp's old lawn (its old share of 18,000 tufts of 96
+  triangles, times the setting's density). It checks the keep-outs (no
+  tuft or shrub in the yard, a way off or the stall) and that a second
+  build is identical.
+
+### Per camp
+
+| Camp | `grass.share` | Mix (lawn/clump/tall) | Height | Tint | Shrubs | Shrub palette |
+|---|---|---|---|---|---|---|
+| Cliff | 0.5 (as before) | 0.5/0.2/0.3 | 1 | none | 30 | juniper, heather in purple bloom, yellow gorse |
+| Cave Stop | 0.7 (as before) | 0.45/0.4/0.15 | 0.9 | none | 70 | dark yew, moss mound, white flower |
+| Canyon | 0.45 to 0.3 | 0.2/0.45/0.35 | 0.95 | straw `0xd8c27a`, 0.35 | 50 | gray-green sage, olive saltbush, yellow rabbitbrush |
+| Spring | 0.85 (as before) | 0.4/0.3/0.3 | 1.12 | none | 90 | dark teal upright, blue-green mound, pale lilac bloom |
+| Garden | 1 (as before) | 0.55/0.3/0.15 | 1.06 | none | 100 | clipped boxwood, blue hydrangea, pink azalea |
+| Snow | 0 (as before) | none | none | none | 50 | frosted juniper, frosted heath, red winterberry |
+
+Measured by the probe behind `camp-3d-cover.spec.ts` (each camp's real
+heightmap, map exits and stall, a new player's yard). "Before" is the
+tree at #1766. "Cap" is the camp's old lawn. The Snow grew none, so its
+cap is the Forest's lawn, the budget every camp shares. The Forest is
+unchanged (step 2 and 3's tables).
+
+#### Cliff
+
+| Preset | Tufts before (lawn/clump/tall) | Tufts after | Triangles before (grass + shrubs) | Triangles after | Cap (old lawn) | Shrubs before / after | Draws before / after |
+|---|---|---|---|---|---|---|---|
+| software | 0 (0/0/0) | 0 (0/0/0) | 0 | 0 | 0 | 0 / 0 | 0 / 0 |
+| low | 0 (0/0/0) | 0 (0/0/0) | 0 | 0 | 0 | 0 / 0 | 0 / 0 |
+| medium | 8,998 (4474/2760/1764) | 8,998 (4474/2094/2430) | 494,940 | 504,120 | 518,400 | 0 / 18 | 3 / 6 |
+| high | 12,748 (6339/3910/2499) | 12,749 (6339/2967/3443) | 701,210 | 713,506 | 734,400 | 0 / 24 | 3 / 6 |
+| ultra | 15,000 (7458/4601/2941) | 15,000 (7458/3491/4051) | 825,084 | 840,384 | 864,000 | 0 / 30 | 3 / 6 |
+
+#### Cave Stop
+
+| Preset | Tufts before (lawn/clump/tall) | Tufts after | Triangles before (grass + shrubs) | Triangles after | Cap (old lawn) | Shrubs before / after | Draws before / after |
+|---|---|---|---|---|---|---|---|
+| software | 0 (0/0/0) | 0 (0/0/0) | 0 | 0 | 0 | 0 / 0 | 0 / 0 |
+| low | 0 (0/0/0) | 0 (0/0/0) | 0 | 0 | 0 | 0 / 0 | 0 / 0 |
+| medium | 12,599 (6335/3787/2477) | 12,599 (5701/5049/1849) | 692,874 | 714,302 | 725,760 | 0 / 40 | 3 / 6 |
+| high | 17,849 (8975/5365/3509) | 17,848 (8077/7152/2619) | 981,594 | 1,012,710 | 1,028,160 | 0 / 58 | 3 / 6 |
+| ultra | 21,000 (10559/6312/4129) | 21,000 (9503/8415/3082) | 1,154,882 | 1,192,418 | 1,209,600 | 0 / 70 | 3 / 6 |
+
+#### Canyon
+
+| Preset | Tufts before (lawn/clump/tall) | Tufts after | Triangles before (grass + shrubs) | Triangles after | Cap (old lawn) | Shrubs before / after | Draws before / after |
+|---|---|---|---|---|---|---|---|
+| software | 0 (0/0/0) | 0 (0/0/0) | 0 | 0 | 0 | 0 / 0 | 0 / 0 |
+| low | 0 (0/0/0) | 0 (0/0/0) | 0 | 0 | 0 | 0 / 0 | 0 / 0 |
+| medium | 8,098 (4080/2388/1630) | 5,399 (1132/2389/1878) | 445,328 | 315,632 | 466,560 | 0 / 29 | 3 / 6 |
+| high | 11,473 (5780/3383/2310) | 7,648 (1604/3384/2660) | 630,928 | 447,040 | 660,960 | 0 / 41 | 3 / 6 |
+| ultra | 13,500 (6801/3981/2718) | 9,000 (1888/3982/3130) | 742,398 | 526,936 | 777,600 | 0 / 50 | 3 / 6 |
+
+#### Spring
+
+| Preset | Tufts before (lawn/clump/tall) | Tufts after | Triangles before (grass + shrubs) | Triangles after | Cap (old lawn) | Shrubs before / after | Draws before / after |
+|---|---|---|---|---|---|---|---|
+| software | 0 (0/0/0) | 0 (0/0/0) | 0 | 0 | 0 | 0 / 0 | 0 / 0 |
+| low | 0 (0/0/0) | 0 (0/0/0) | 0 | 0 | 0 | 0 / 0 | 0 / 0 |
+| medium | 15,299 (7626/4708/2965) | 15,298 (6075/4779/4444) | 841,492 | 872,654 | 881,280 | 0 / 53 | 3 / 6 |
+| high | 21,673 (10804/6669/4200) | 21,674 (8607/6771/6296) | 1,192,080 | 1,236,238 | 1,248,480 | 0 / 75 | 3 / 6 |
+| ultra | 25,500 (12711/7847/4942) | 25,500 (10126/7966/7408) | 1,402,578 | 1,455,448 | 1,468,800 | 0 / 90 | 3 / 6 |
+
+#### Garden
+
+| Preset | Tufts before (lawn/clump/tall) | Tufts after | Triangles before (grass + shrubs) | Triangles after | Cap (old lawn) | Shrubs before / after | Draws before / after |
+|---|---|---|---|---|---|---|---|
+| software | 0 (0/0/0) | 0 (0/0/0) | 0 | 0 | 0 | 0 / 0 | 0 / 0 |
+| low | 0 (0/0/0) | 0 (0/0/0) | 0 | 0 | 0 | 0 / 0 | 0 / 0 |
+| medium | 17,998 (8923/5639/3436) | 17,999 (9843/5541/2615) | 990,042 | 1,018,714 | 1,036,800 | 0 / 59 | 3 / 6 |
+| high | 25,499 (12642/7989/4868) | 25,499 (13945/7849/3705) | 1,402,660 | 1,443,434 | 1,468,800 | 0 / 84 | 3 / 6 |
+| ultra | 30,000 (14873/9399/5728) | 30,000 (16406/9235/4359) | 1,650,254 | 1,698,848 | 1,728,000 | 0 / 100 | 3 / 6 |
+
+#### Snow
+
+| Preset | Tufts before (lawn/clump/tall) | Tufts after | Triangles before (grass + shrubs) | Triangles after | Cap (old lawn) | Shrubs before / after | Draws before / after |
+|---|---|---|---|---|---|---|---|
+| software | 0 (0/0/0) | 0 (0/0/0) | 0 | 0 | 0 | 0 / 0 | 0 / 0 |
+| low | 0 (0/0/0) | 0 (0/0/0) | 0 | 0 | 0 | 0 / 0 | 0 / 0 |
+| medium | 0 (0/0/0) | 0 (0/0/0) | 0 | 15,120 | 1,036,800 | 0 / 29 | 0 / 3 |
+| high | 0 (0/0/0) | 0 (0/0/0) | 0 | 21,348 | 1,468,800 | 0 / 41 | 0 / 3 |
+| ultra | 0 (0/0/0) | 0 (0/0/0) | 0 | 26,100 | 1,728,000 | 0 / 50 | 0 / 3 |
+
+Every camp gains its three shrub draws at Medium, High and Ultra (main
+and shadow). At Low and on the software row nothing changes: no grass,
+no shrubs, no new draw. The Canyon draws fewer triangles than before at
+every preset.
+
+## Step 5: wind per tuft variant
+
+- `CAMP_3D.grass.variants` carries a `sway` weight: lawn 1, clump 0.7,
+  tall 1.8. `grassTuft` bakes it into the blades' `sway` attribute, so
+  the three variants keep one grass material (one program) and the tall
+  wisps move 1.8 times as far as the lawn. `SLICE_TUFT` has none: its
+  weight stays the slice's.
+- Reduce Motion is unchanged and holds all of them: the shader's wind is
+  `sway × uAmp × uWind × gust`, and the scene sets `uWind` 0.
+
+## Step 6: Whiscash Pond's near bank
+
+The lake had no procedural grass, only 18 `scenery_grass_clump` model
+pieces. It now grows the camp's three tufts too:
+
+- `lakeGrass` (`lake-layout.ts`, three-free): 4,500 tufts from its own
+  seed (`sceneryScatterSeed` + 5), 1.2 to 16 units back from the
+  waterline and 36 either side of the jetty. Each stands only where the
+  land is at height 0.42 or more (the land shader's grass starts at
+  0.32), off the jetty's foot, clear of every standing piece and every
+  sight line. Each tuft is the camp's at `campToLake` scale. Nothing
+  else on the shore moved (the spec checks `lakeLayout()` is unchanged).
+- `LakesideGrass` (`lakeside-grass.ts`): one instanced draw per variant
+  on the camp's `grassMaterial`, with uniforms of its own. It runs on the
+  lake's clock, its rim is black (the lake's ground has none), Reduce
+  Motion sets `uWind` 0, and each tuft takes the land texture's grass
+  mean, darkened inland as the land is.
+- Drawn like the camp's grass: from `CAMP_3D.grass.fromDensity` up, the
+  density's share of each variant, none at Low or on the software row.
+
+| Preset | Tufts (lawn/clump/tall) | Triangles | Draws |
+|---|---|---|---|
+| software | 0 | 0 | 0 |
+| low | 0 | 0 | 0 |
+| medium | 2,698 (1184/817/697) | 148,720 | 3 |
+| high | 3,823 (1677/1158/988) | 210,734 | 3 |
+| ultra | 4,500 (1974/1363/1163) | 248,052 | 3 |
+
+Before: none of it. `FISHING_3D.grass.triangleBudget` (4,500 x 56) caps
+it, and the scatter costs about 0.1 s once, when the lake is built.
+
+### Chunks
+
+- Camp: `camp-3d-chunk.spec.ts` measures 175,476 B gzip (+158 B over
+  step 3), under the 175 KB ceiling.
+- Lake: `lakeside-chunk.spec.ts` green. That spec counts only the
+  lake's own folder and the three lib, so the camp's tuft builder and
+  grass material it now imports are not in its number.
+
 ## Behavior (decided)
 
 - Low and software draw no grass, as before. The denser lawn is paid for
@@ -172,6 +336,23 @@ was needed.
   keep-out of their own.
 - Grass keeps growing on the walked camp, now clear of the stall and the
   gates.
+- (2026-11-23) The Snow keeps bare snow: no grass on the field, as doc 67
+  §14.5 paints it (the brief allowed "frosted short tufts or none"). Its
+  winter shrubs carry the variety, on the drifts and mountainsides only.
+- (2026-11-23) "Within the existing triangle budget per camp" is read
+  strictly: grass plus shrubs within each camp's own old lawn, not just
+  the Forest's 1.73M every camp shares. So the Spring's and the Garden's
+  "lush" is taller tufts and a richer mix, not more tufts. The Snow had
+  no lawn, so its shrubs are held to the shared budget.
+- (2026-11-23) The new camps' shrubs show from Medium up (`shrubsFrom`),
+  so Low and software draw what they did. The Forest keeps its step 3
+  shrubs on every row.
+- (2026-11-23) The per-variant sway is a weight baked into each tuft's
+  geometry, not a uniform: one material and one shader program for all
+  three variants, and Reduce Motion's `uWind` still stills them.
+- (2026-11-23) The lake reuses the camp's tuft builder and grass
+  material (fishing may import home under `pmd/feature-order`) rather
+  than a copy.
 
 ## Art the operator could add (optional, none placeholder here)
 
@@ -186,16 +367,18 @@ was needed.
 
 ## Follow-ups (not built here)
 
-- The other camps: Cliff, Cave Stop, Canyon, Spring, Garden and Snow each
-  have their own `grass.share` and bush palettes. Give them shrub kinds in
-  their palettes (`cover.shrubs` > 0 plus per-biome shrub palettes) and
-  tune their grass variants.
+- Done 2026-11-23: the other six camps (step 4), the wind per variant
+  (step 5), and the lake's near bank (step 6).
 - The West Road and the other districts' 3D views, if and when they get
   3D ground.
-- Whiscash Pond's lake shore (`lakeside-scene.ts`) uses its own foliage
-  and could take the tuft variants.
-- Wind: the tall wisps could sway more than the lawn (a per-variant
-  sway multiplier in `grassMaterial`).
+- An in-browser look at each camp on High (as the Forest got,
+  `p5-camp3d-high-b.png`): a fleet job cannot run the browser, so the
+  palettes and mixes above are untested by eye. If a camp's shrubs read
+  wrong, the fix is one row in `camp-biome.config.ts` and its row in
+  `camp-3d-cover.spec.ts`.
+- The lake's tufts are vertex-colored, not pixel-textured like its land.
+  If they look too smooth beside the land's texels, the next step is a
+  pixel ramp map on their material.
 
 ## Verification
 
@@ -210,3 +393,24 @@ was needed.
 - No e2e run: a fleet job cannot run Playwright (`fleet-e2e-guard`).
 - The push and the PR are the runner's job: the container's token is
   read-only (`git push` answered 403).
+
+### Verification, steps 4 to 6 (2026-11-23)
+
+- `pnpm run test:dir src/app/features/home`: 205 files green, the
+  per-terrain `camp-3d-cover.spec.ts` included (7 camps x 5 checks).
+  `pnpm run test:dir src/app/features/fishing`: 25 files green, the new
+  `lakeside-grass.spec.ts` included.
+- `pnpm run typecheck`: all five projects clean.
+- `pnpm run lint` on a cold eslint cache: exit 0, 0 errors, 143 warnings,
+  none in a file this work touched. `pnpm run lint:spelling` clean after
+  this note.
+- `pnpm run test` (the full unit suite, once at the end): 1,625 files,
+  28,855 passed, 17 skipped, exit 0.
+- No e2e run and no look in a browser: a fleet job cannot run
+  Playwright (`fleet-e2e-guard`).
+- One commit per camp (Cliff, Cave Stop, Canyon, Spring, Garden, Snow),
+  each after its own green camp specs, then the wind, the lake, the
+  config comments and the chunk spec. `git push` answered 403 after every
+  commit (the container's token is read-only), so the runner publishes
+  the branch.
+

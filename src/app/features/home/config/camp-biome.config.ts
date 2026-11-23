@@ -19,7 +19,9 @@ import type { CampId } from '../../../shared/config/terrain-registry';
  *   colours (each a dark, mid and light hex), absent the Forest's.
  * - `cover`: the ground cover's counts, as `CAMP_3D.cover`, plus the
  *   scattered rocks' size and colour (`rockScale`, `rockColour`, `moss`).
- * - `grass`: the share of `CAMP_3D.grass.tufts` the camp grows.
+ * - `grass`: the share of `CAMP_3D.grass.tufts` the camp grows, and how
+ *   its tufts look (`CampBiomeGrass`: the variants' mix, their height, a
+ *   tint), absent the Forest's.
  * - `look`: the light, sky and fog per time of day (`camp-3d-look.ts`).
  *
  * Deliberately free of three.js, like `camp-3d.config.ts`.
@@ -138,6 +140,33 @@ export interface CampBiomeRiver {
     readonly depth: number;
 }
 
+/**
+ * A camp's lawn (`CampGrass`): `share` of `CAMP_3D.grass.tufts`; `mix` the
+ * scatter's part of each tuft variant in `CAMP_3D.grass.variants`' order
+ * (lawn, clump, tall; the tall wisps grow in patches, up to twice their
+ * part inside one), absent the variants' own shares; `height` multiplies
+ * every tuft's height, absent 1; `tint` leans the tufts' color from the
+ * ground's grass color toward `colour` (sRGB hex) by `amount` (0..1),
+ * absent none. Height and tint cost nothing: the triangles are the mix's.
+ */
+export interface CampBiomeGrass {
+    readonly share: number;
+    readonly mix?: readonly [number, number, number];
+    readonly height?: number;
+    readonly tint?: { readonly colour: number; readonly amount: number };
+}
+
+/**
+ * A camp's own colors for the three shrubs (`shrub()` in
+ * `camp-3d-foliage-geometry.ts`), each a dark, mid and light hex, the
+ * flowering one's light its blossom; absent, the Forest's (`SHRUB_PALETTES`).
+ */
+export interface CampBiomeShrubPalettes {
+    readonly upright: CampBiomePalette;
+    readonly spreading: CampBiomePalette;
+    readonly flowering: CampBiomePalette;
+}
+
 /** One hedge row: a painting-px polyline, a bush every `spacing` world units at `scale`. */
 export interface CampBiomeHedge {
     readonly points: readonly (readonly [number, number])[];
@@ -195,6 +224,7 @@ export interface CampBiome {
             readonly oaks?: readonly CampBiomePalette[];
             readonly conifers?: readonly CampBiomePalette[];
             readonly bushes?: readonly CampBiomePalette[];
+            readonly shrubs?: CampBiomeShrubPalettes;
         };
     };
     readonly cover: Widen<typeof CAMP_3D.cover> & {
@@ -231,8 +261,14 @@ export interface CampBiome {
          * meadows, never its path); absent, anywhere the ground allows.
          */
         readonly flowerAreas?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
+        /**
+         * The shrubs (`shrubs`) show only from this much foliage density up,
+         * absent from any: a camp given them after Low and the software row
+         * were measured keeps those rows as they were (`CAMP_3D.grass.fromDensity`).
+         */
+        readonly shrubsFrom?: number;
     };
-    readonly grass: { readonly share: number };
+    readonly grass: CampBiomeGrass;
     /** The water's colours (the west pond and any pool), as `CAMP_3D.water`'s. */
     readonly water: CampBiomeWater;
     /** A shaft of light standing on a point of the camp (the Spring's), or none. */
@@ -293,6 +329,12 @@ const CAVESTOP: CampBiome = {
         palettes: {
             conifers: [[0x1d4a3c, 0x356f4a, 0x6f9e58], [0x234a40, 0x3d7650, 0x7aa65e]],
             bushes: [[0x23503a, 0x3f8040, 0x7aae4c], [0x2a5444, 0x4a8a46, 0x8cb856], [0x2f5a3a, 0x548c3e, 0x96b852]],
+            // Shade growth in the rock: a dark yew, a moss-green mound, a white-flowered shrub.
+            shrubs: {
+                upright: [0x1a4234, 0x2e6a46, 0x5e9a58],
+                spreading: [0x2e4a30, 0x4e7a3c, 0x8cae56],
+                flowering: [0x24503a, 0x46803e, 0xeeeee0],
+            },
         },
     },
     cover: {
@@ -302,6 +344,9 @@ const CAVESTOP: CampBiome = {
         flowerPatches: 6,
         ferns: 520,
         bushes: 140,
+        // In the ring's lee and on the rim, from Medium up.
+        shrubs: 70,
+        shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 420,
         pondRocks: 0,
         flowerColours: [0xf4f1ea, 0x9fc6f0, 0xf5c53a],
@@ -311,7 +356,8 @@ const CAVESTOP: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 9,
     },
-    grass: { share: 0.7 },
+    // A shaded hollow: low mossy clumps over long wisps, a little shorter.
+    grass: { share: 0.7, mix: [0.45, 0.4, 0.15], height: 0.9 },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
@@ -369,6 +415,12 @@ const SPRING: CampBiome = {
                 [0x18443e, 0x2e7064, 0x5ea084],
             ],
             bushes: [[0x14403a, 0x2a6a58, 0x4e9070], [0x174a3e, 0x307660, 0x5a9c78], [0x123c38, 0x26625a, 0x488a72]],
+            // The teal wood's undergrowth: a dark teal upright, a blue-green mound, a shrub in pale lilac bloom.
+            shrubs: {
+                upright: [0x123c3a, 0x23625a, 0x4a907a],
+                spreading: [0x1a463e, 0x2e7262, 0x62a88a],
+                flowering: [0x16443e, 0x2a6a5c, 0xc8b8f4],
+            },
         },
     },
     cover: {
@@ -376,6 +428,9 @@ const SPRING: CampBiome = {
         flowerPatches: 10,
         ferns: 420,
         bushes: 150,
+        // Under the side banks' trees, from Medium up.
+        shrubs: 90,
+        shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 90,
         pondRocks: 0,
         flowerColours: [0xe8f6f2, 0x8fd6e0, 0xb6a8f0],
@@ -385,7 +440,8 @@ const SPRING: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 0,
     },
-    grass: { share: 0.85 },
+    // Lush and damp: taller, more of it clumps and long wisps, in the same tufts.
+    grass: { share: 0.85, mix: [0.4, 0.3, 0.3], height: 1.12 },
     water: {
         ...CAMP_3D.water,
         // The painting's teal, a lit shallow over a deep green-blue; the shore
@@ -460,6 +516,12 @@ const SNOW: CampBiome = {
                 [0x26423e, 0x5e7e76, 0xeef2f6],
             ],
             bushes: [[0x2a4448, 0x6a8a90, 0xe4ecf2], [0x2e4640, 0x708e86, 0xeaf0f4], [0x283e46, 0x627e8c, 0xdde8f0]],
+            // Winter scrub under its snow: a frosted juniper, a frosted heath, a winterberry's red.
+            shrubs: {
+                upright: [0x1e3a3a, 0x4e706a, 0xeef2f6],
+                spreading: [0x2a4448, 0x66848a, 0xe6eef4],
+                flowering: [0x2a3e36, 0x4a6656, 0xd23a3a],
+            },
         },
     },
     cover: {
@@ -467,6 +529,9 @@ const SNOW: CampBiome = {
         flowerPatches: 0,
         ferns: 0,
         bushes: 60,
+        // On the drifts and the mountainsides, never the field, from Medium up.
+        shrubs: 50,
+        shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 160,
         pondRocks: 0,
         flowerColours: [0xffffff],
@@ -478,6 +543,7 @@ const SNOW: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 8,
     },
+    // Bare snow, as the painting is (§14.5): the shrubs carry the field's variety.
     grass: { share: 0 },
     water: CAMP_3D.water,
     lightColumn: null,
@@ -551,6 +617,12 @@ const GARDEN: CampBiome = {
                 [0x285a22, 0x46882e, 0x7ebe40],
             ],
             bushes: [[0x24521e, 0x3e7a28, 0x6aa83c], [0x285820, 0x44822c, 0x72b042], [0x22501c, 0x3a7426, 0x64a238]],
+            // A garden's planting: a clipped boxwood, a blue hydrangea mound, an azalea in pink.
+            shrubs: {
+                upright: [0x1e4a1c, 0x346e26, 0x5e9a36],
+                spreading: [0x24521e, 0x44822c, 0x8aa6ee],
+                flowering: [0x285820, 0x4a8a30, 0xf08cb0],
+            },
         },
     },
     cover: {
@@ -558,6 +630,9 @@ const GARDEN: CampBiome = {
         flowerPatches: 90,
         ferns: 40,
         bushes: 60,
+        // Round the wood's edge and the plateau, from Medium up.
+        shrubs: 100,
+        shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 70,
         pondRocks: 0,
         flowerColours: [0xf08cb0, 0xf6f2ea, 0x7aa6ee, 0xf4d64a],
@@ -584,7 +659,8 @@ const GARDEN: CampBiome = {
             { points: [[312, 194], [282, 194], [270, 182], [264, 174]], spacing: 0.26, scale: 0.52 },
         ],
     },
-    grass: { share: 1 },
+    // A full tended lawn: mostly lawn and clumps, a little taller, long wisps only in its patches.
+    grass: { share: 1, mix: [0.55, 0.3, 0.15], height: 1.06 },
     water: CAMP_3D.water,
     lightColumn: {
         // The painting's green shaft into the Gracidea on the stump.
@@ -654,6 +730,12 @@ const CLIFF: CampBiome = {
                 [0x1c5430, 0x2a8044, 0x4cb862],
                 [0x225e36, 0x32904e, 0x58c870],
             ],
+            // Upland scrub: a bright juniper, a low heather in purple bloom, gorse in yellow flower.
+            shrubs: {
+                upright: [0x1c4a2c, 0x2e7a40, 0x66ae52],
+                spreading: [0x3a5a2c, 0x748a48, 0xb08ac0],
+                flowering: [0x2c5a2a, 0x5a8c34, 0xf4d24a],
+            },
         },
     },
     cover: {
@@ -661,6 +743,9 @@ const CLIFF: CampBiome = {
         flowerPatches: 24,
         ferns: 10,
         bushes: 20,
+        // A few windswept shrubs on the ridge and round the ledge's ends, from Medium up.
+        shrubs: 30,
+        shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 30,
         pondRocks: 0,
         flowerColours: [0xf6f2ea, 0xf4d64a, 0xf08cb0],
@@ -670,7 +755,8 @@ const CLIFF: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 6,
     },
-    grass: { share: 0.5 },
+    // A ledge in the wind: as much lawn, more of it long wisps.
+    grass: { share: 0.5, mix: [0.5, 0.2, 0.3] },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
@@ -749,6 +835,12 @@ const CANYON: CampBiome = {
                 [0x2a641c, 0x4a9028, 0x84c03a],
             ],
             bushes: [[0x4a6a24, 0x6a8a30, 0x98b048], [0x506e28, 0x728e34, 0xa0b44c], [0x466422, 0x66842e, 0x8ea844]],
+            // Dry scrub: a gray-green sage, an olive saltbush, rabbitbrush in yellow flower.
+            shrubs: {
+                upright: [0x4a5440, 0x76846a, 0xb0ba98],
+                spreading: [0x56562e, 0x86823e, 0xbcb05a],
+                flowering: [0x4c5a30, 0x7a8a3c, 0xf0c840],
+            },
         },
     },
     cover: {
@@ -756,6 +848,9 @@ const CANYON: CampBiome = {
         flowerPatches: 18,
         ferns: 10,
         bushes: 60,
+        // Scattered on the floor's wild edges and along the wood, from Medium up.
+        shrubs: 50,
+        shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 70,
         pondRocks: 0,
         flowerColours: [0xf4d64a, 0xf6f2ea, 0xe89a5a],
@@ -765,7 +860,8 @@ const CANYON: CampBiome = {
         bankFootprint: 1.2,
         viewClear: 6,
     },
-    grass: { share: 0.45 },
+    // Sparse dry bunchgrass: fewer tufts, few of them lawn, leaning to straw.
+    grass: { share: 0.3, mix: [0.2, 0.45, 0.35], height: 0.95, tint: { colour: 0xd8c27a, amount: 0.35 } },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
