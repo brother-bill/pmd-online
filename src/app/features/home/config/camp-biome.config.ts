@@ -197,14 +197,29 @@ export interface CampBiomeWildFlower {
     readonly weight: number;
 }
 
+/** The scatter's numbers a camp may set for itself (`CAMP_3D.wildFlowers`'s, by name): its colonies' count, sizes and spread. */
+export type CampBiomeWildFlowerScatter = Partial<Pick<Widen<typeof CAMP_3D.wildFlowers>,
+    'colonies' | 'colonyDrifts' | 'colonyRadius' | 'inCamp' | 'meadowFloor' | 'plants' | 'radius' | 'gap' | 'waterDrifts' | 'waterPlants' | 'shoreDrifts'>>;
+
 /**
- * A camp's wild flowers: the kinds of its meadows, and the kinds that float
- * on its water (the lotus, only there). Three to five kinds a camp, chosen
- * to fit it; a camp with none keeps the procedural heads (`flowerColours`).
+ * A camp's wild flowers: the kinds of its meadows, the kinds that float on
+ * its water (the lotus, only there) and the kinds that stand on the dry
+ * lawn at the water's edge (`shore`, the Spring's lilies). Two to five
+ * kinds a camp, chosen to fit it.
  */
 export interface CampBiomeWildFlowers {
     readonly meadow: readonly CampBiomeWildFlower[];
     readonly water: readonly CampBiomeWildFlower[];
+    /** Kinds grown in `CAMP_3D.wildFlowers.shoreDrifts` drifts on the lawn within `shoreWithin` of the water; absent, none. */
+    readonly shore?: readonly CampBiomeWildFlower[];
+    /**
+     * Painting-px rectangles the meadow's colonies keep to, seeded by area
+     * (the Garden's beds behind its hedges, never its path); absent, the
+     * lawn in and round the camp.
+     */
+    readonly areas?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
+    /** The camp's own scatter numbers over `CAMP_3D.wildFlowers`'s (a tended bed's denser drifts, a dry camp's sparse clumps); absent, those. */
+    readonly scatter?: CampBiomeWildFlowerScatter;
 }
 
 /** One hedge row: a painting-px polyline, a bush every `spacing` world units at `scale`. */
@@ -297,8 +312,11 @@ export interface CampBiome {
          */
         readonly hedges?: readonly CampBiomeHedge[];
         /**
-         * Painting-px rectangles where flower patches may grow (the Garden's
-         * meadows, never its path); absent, anywhere the ground allows.
+         * Painting-px rectangles the retired flower patches were seeded in
+         * (the Garden's beds). No head is drawn any more; the patches' draws
+         * are still spent from the cover's stream (`spendRetiredFlowerDraws`)
+         * so the ferns, bushes and rocks stand where they did, and the
+         * Garden's wild flowers keep to the same beds (`wildFlowers.areas`).
          */
         readonly flowerAreas?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
         /**
@@ -307,10 +325,7 @@ export interface CampBiome {
          * were measured keeps those rows as they were (`CAMP_3D.grass.fromDensity`).
          */
         readonly shrubsFrom?: number;
-        /**
-         * The flower models it grows wild (`CampWildFlowers`), in place of the
-         * procedural heads; absent, the heads in `flowerColours`.
-         */
+        /** The flower models it grows wild (`CampWildFlowers`); absent, no flowers (the Snow's). */
         readonly wildFlowers?: CampBiomeWildFlowers;
     };
     readonly grass: CampBiomeGrass;
@@ -408,12 +423,21 @@ const CAVESTOP: CampBiome = {
         shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 420,
         pondRocks: 0,
-        flowerColours: [0xf4f1ea, 0x9fc6f0, 0xf5c53a],
         rockScale: { min: 0.35, spread: 0.85 },
         rockColour: 0x9aa8ae,
         moss: true,
         bankFootprint: 2.2,
         viewClear: 9,
+        // A shaded hollow's (owner 2026-11-23): a few bellflowers and orchids in the shade, sparse,
+        // small drifts and few of them.
+        wildFlowers: {
+            meadow: [
+                { species: 'bellflower', colours: ['blue', 'purple', 'white'], weight: 3 },
+                { species: 'orchid', colours: ['white', 'purple'], weight: 2 },
+            ],
+            water: [],
+            scatter: { colonies: 10, colonyDrifts: { min: 1, spread: 1 }, plants: { min: 2, spread: 1 } },
+        },
     },
     // A shaded hollow, in blades (2026-11-23): a little shorter, deep green in the shade, broad mossy leaves, few seed heads.
     grass: {
@@ -501,12 +525,22 @@ const SPRING: CampBiome = {
         shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 90,
         pondRocks: 0,
-        flowerColours: [0xe8f6f2, 0x8fd6e0, 0xb6a8f0],
         rockScale: { min: 0.3, spread: 0.6 },
         rockColour: 0x8a9ea2,
         moss: true,
         bankFootprint: 2.2,
         viewClear: 0,
+        // A spring's (owner 2026-11-23): lotus afloat in the pool's shallows, lilies on its shore,
+        // hyacinths and orchids on the banks, all in the painting's cool white, blue and lilac.
+        wildFlowers: {
+            meadow: [
+                { species: 'hyacinth', colours: ['blue', 'white', 'purple'], weight: 2 },
+                { species: 'orchid', colours: ['white', 'purple', 'pink'], weight: 2 },
+            ],
+            water: [{ species: 'lotus', colours: ['pink', 'white'], weight: 1 }],
+            shore: [{ species: 'lily', colours: ['white', 'yellow'], weight: 1 }],
+            scatter: { colonies: 18, waterDrifts: 5, shoreDrifts: 9 },
+        },
     },
     // Lush and damp, in blades (2026-11-23): taller, blue-green to minty, thick everywhere, wet broad leaves, hardly a dry tip.
     grass: {
@@ -611,7 +645,6 @@ const SNOW: CampBiome = {
         shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 160,
         pondRocks: 0,
-        flowerColours: [0xffffff],
         rockScale: { min: 0.3, spread: 0.7 },
         // The painting's lumps: pale blue ice-rock under a white cap.
         rockColour: 0x8aa2c4,
@@ -666,6 +699,13 @@ const SNOW: CampBiome = {
  * on their walls (on every setting: they are the path's walls, doc 67
  * §14.6), the light over the stump, the Forest's warm light.
  */
+/** The Garden's flower beds, painting px: the meadows either side of the path and the lawn round the stump. */
+const GARDEN_BEDS = [
+    { x: 40, y: 208, w: 104, h: 464 },
+    { x: 264, y: 208, w: 104, h: 464 },
+    { x: 56, y: 84, w: 296, h: 92 },
+] as const;
+
 const GARDEN: CampBiome = {
     world: {
         ...CAMP_3D.world,
@@ -712,18 +752,30 @@ const GARDEN: CampBiome = {
         shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 70,
         pondRocks: 0,
-        flowerColours: [0xf08cb0, 0xf6f2ea, 0x7aa6ee, 0xf4d64a],
         rockScale: { min: 0.3, spread: 0.6 },
         rockColour: 0x9a9284,
         moss: true,
         bankFootprint: 1.2,
         viewClear: 6,
         // The meadows either side and the lawn round the stump; never the path.
-        flowerAreas: [
-            { x: 40, y: 208, w: 104, h: 464 },
-            { x: 264, y: 208, w: 104, h: 464 },
-            { x: 56, y: 84, w: 296, h: 92 },
-        ],
+        flowerAreas: GARDEN_BEDS,
+        // A tended garden's beds (owner 2026-11-23): the most flowered camp, every colony in its
+        // beds behind the hedges and round the stump, in drifts bigger and closer than a wild meadow's.
+        wildFlowers: {
+            meadow: [
+                { species: 'tulip', colours: ['red', 'yellow', 'white'], weight: 3 },
+                { species: 'rose', colours: ['pink', 'red', 'white'], weight: 2 },
+                { species: 'pansy', colours: ['yellow', 'blue', 'white'], weight: 3 },
+                { species: 'cosmos', colours: ['pink', 'white'], weight: 1 },
+                { species: 'hyacinth', colours: ['blue', 'pink', 'purple'], weight: 2 },
+            ],
+            water: [],
+            areas: GARDEN_BEDS,
+            scatter: {
+                colonies: 26, colonyDrifts: { min: 2, spread: 2 }, colonyRadius: 1.4, inCamp: 1, meadowFloor: 1,
+                plants: { min: 3, spread: 3 }, radius: 0.6, gap: 0.24,
+            },
+        },
         // The hedges on the path's walls (the map's own boxes), stepping in
         // as the path narrows, and the plateau's front either side of its steps.
         // Each row stands on the meadow side of its wall boxes, every bush half a
@@ -835,12 +887,22 @@ const CLIFF: CampBiome = {
         shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 30,
         pondRocks: 0,
-        flowerColours: [0xf6f2ea, 0xf4d64a, 0xf08cb0],
         rockScale: { min: 0.3, spread: 0.5 },
         rockColour: 0xa49e8c,
         moss: false,
         bankFootprint: 2.2,
         viewClear: 6,
+        // A ledge in the wind (owner 2026-11-23): lavender, windflowers and cosmos in small
+        // windswept drifts across the ledge, fewer than a meadow's.
+        wildFlowers: {
+            meadow: [
+                { species: 'lavender', colours: ['purple', 'blue'], weight: 2 },
+                { species: 'windflower', colours: ['white', 'blue', 'purple'], weight: 3 },
+                { species: 'cosmos', colours: ['pink', 'white'], weight: 2 },
+            ],
+            water: [],
+            scatter: { colonies: 16, plants: { min: 2, spread: 2 } },
+        },
     },
     // A ledge in the wind, in blades (2026-11-23): bright yellow-green, more of it going to seed and dry at the tips.
     grass: {
@@ -949,12 +1011,22 @@ const CANYON: CampBiome = {
         shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 70,
         pondRocks: 0,
-        flowerColours: [0xf4d64a, 0xf6f2ea, 0xe89a5a],
         rockScale: { min: 0.3, spread: 0.6 },
         rockColour: 0xb27a5e,
         moss: false,
         bankFootprint: 1.2,
         viewClear: 6,
+        // A dry canyon floor's (owner 2026-11-23): sunflowers, poppies and mums, sparse, each in a
+        // tight dry clump, never in the river.
+        wildFlowers: {
+            meadow: [
+                { species: 'sunflower', colours: ['yellow', 'orange'], weight: 3 },
+                { species: 'poppy', colours: ['red', 'orange'], weight: 2 },
+                { species: 'mum', colours: ['yellow', 'white', 'red'], weight: 2 },
+            ],
+            water: [],
+            scatter: { colonies: 10, colonyDrifts: { min: 1, spread: 1 }, plants: { min: 3, spread: 2 }, radius: 0.45, gap: 0.22 },
+        },
     },
     // Dry bunchgrass, in blades (2026-11-23): clumped (a low floor), leaning to straw and olive, many dry tips and seed heads, a thin under-layer.
     grass: {

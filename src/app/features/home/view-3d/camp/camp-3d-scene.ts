@@ -506,7 +506,7 @@ export class Camp3dScene {
                     chunk.scatterWildFlowers(this.world, wild, {
                         seed: this.facts.terrainId,
                         keepOut,
-                        clear: campFlowerKeepOut(this.facts, this.field.worldPerPx),
+                        clear: campFlowerKeepOut(this.facts, this.field.worldPerPx, biome.cover.hedges),
                         detail: (options.foliage ?? FULL_FOLIAGE).cover,
                         lawn: biome.grass.blades,
                     }),

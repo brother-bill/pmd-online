@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { campBiome, type CampBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
@@ -17,12 +16,6 @@ import { campWorld } from './camp-world';
 
 const world = campWorld(campTestField(), { yard: { id: EXTERIOR_ID, w: 6, h: 6, placed: [] }, yardOrigin: FLAT_YARD_ORIGIN });
 const DETAIL = { cover: 0.1, reach: 40 };
-/**
- * The Forest's rows with the procedural flower heads, as every camp that
- * grows no flower models draws them: the Forest itself grows its flowers as
- * models now (`cover.wildFlowers`, `CampWildFlowers`), so no heads.
- */
-const HEADS: CampBiome = { ...campBiome('forest'), cover: { ...campBiome('forest').cover, wildFlowers: undefined } };
 /**
  * The forest's own instanced draws in `CAMP_3D.worldCalls`: less the sky, the pond, the lawn's two (the blades and
  * their under-layer), the wild flowers (two a kind) and the cover's contacts (one, in a group of its own: `ContactShadows`).
@@ -54,7 +47,7 @@ function fakeRenderer(): ImpostorRenderer & { render: ReturnType<typeof vi.fn>; 
 }
 
 describe('CampFoliage', () => {
-    const foliage = new CampFoliage(world, foliageUniforms(), DETAIL, HEADS);
+    const foliage = new CampFoliage(world, foliageUniforms(), DETAIL);
     foliage.applyGraphics(graphicsPreset('ultra'));
     const all = meshes(foliage);
     const named = (prefix: string) => all.filter(mesh => mesh.name.startsWith(`camp-3d-${prefix}`));
@@ -79,20 +72,9 @@ describe('CampFoliage', () => {
         for (const material of foliage.allMaterials()) expect(material.transparent).toBe(false);
     });
 
-    it('grows no flower heads where the biome grows the flower models, and every other piece of cover where it stood', () => {
-        const models = new CampFoliage(world, foliageUniforms(), DETAIL);
-        models.applyGraphics(graphicsPreset('ultra'));
-        const theirs = meshes(models);
-        expect(theirs.map(mesh => mesh.name)).toEqual(all.map(mesh => mesh.name).filter(name => !/flower-(heads|stems)/.test(name)));
-        expect(models.counts()).toEqual({ ...foliage.counts(), flowers: 0 });
-        // The heads' patches still draw from the stream, so the ferns, bushes and rocks after them stand as they did.
-        for (const mesh of theirs) {
-            const mine = all.find(other => other.name === mesh.name)!;
-            expect(Array.from(mesh.instanceMatrix.array.slice(0, mesh.count * 16)), mesh.name)
-                .toEqual(Array.from(mine.instanceMatrix.array.slice(0, mine.count * 16)));
-        }
-        expect(theirs).toHaveLength(FOREST_CALLS - 2);
-        models.dispose();
+    it('grows no procedural flower: the flowers are the bloom models (`CampWildFlowers`)', () => {
+        expect(all.some(mesh => /flower-(heads|stems)/.test(mesh.name))).toBe(false);
+        expect(Object.keys(foliage.counts())).not.toContain('flowers');
     });
 
     it('tints each bush, shrub and fern its own, warmer or cooler, lighter or darker', () => {
@@ -188,9 +170,8 @@ describe('CampFoliage', () => {
         expect(foliage.counts().farTrees).toBe(full.nearTrees + full.farTrees);
         foliage.applyGraphics({ ...graphicsPreset('ultra'), drawDistance: 0 });
         expect(foliage.counts().nearTrees + foliage.counts().farTrees).toBe(0);
-        // Flowers and bushes never thin below their floors.
+        // Ferns thin to none.
         foliage.applyGraphics({ ...graphicsPreset('ultra'), foliageDensity: 0 });
-        expect(foliage.counts().flowers).toBe(Math.floor(full.flowers * CAMP_3D.cover.flowerFloor));
         expect(foliage.counts().ferns).toBe(0);
         foliage.applyGraphics(graphicsPreset('ultra'));
     });
@@ -214,14 +195,13 @@ describe('CampFoliage', () => {
         expect(thin.farTrees).toBeGreaterThan(0);
         expect(thin.farTrees).toBeLessThan(atLow.farTrees * 0.5);
         expect(foliage.solidBounds.length).toBeLessThan(ring * 2 + atLow.bushes);
-        expect(thin.flowers).toBeLessThan(atLow.flowers * 0.3);
         expect(thin.ferns).toBeLessThanOrEqual(Math.ceil(atLow.ferns * 0.25));
         expect(thin.bushes).toBeLessThanOrEqual(Math.ceil(atLow.bushes * 0.25) + 3);
         expect(thin.rocks).toBeLessThan(atLow.rocks);
 
         // At share 0 only the pond's ring is left, the same rocks Low drew there.
         foliage.applyGraphics({ ...low, coverShare: 0, thinTreesFrom: 0, farTreeShare: 0 });
-        expect(foliage.counts()).toMatchObject({ nearTrees: 0, farTrees: 0, flowers: 0, ferns: 0, bushes: 0, rocks: CAMP_3D.cover.pondRocks });
+        expect(foliage.counts()).toMatchObject({ nearTrees: 0, farTrees: 0, ferns: 0, bushes: 0, rocks: CAMP_3D.cover.pondRocks });
         const pondRocks = named('rock').flatMap(instances);
         for (const at of pondRocks) expect(rocksAtLow.flat()).toContainEqual(at);
         foliage.applyGraphics(graphicsPreset('ultra'));
@@ -295,7 +275,7 @@ describe('CampFoliage', () => {
         const draws = all.map(instances);
         // A circle round the first tree, the first bush and the first fern: each kind loses what stands in it.
         const at = (mesh: THREE.InstancedMesh) => instances(mesh)[0];
-        const circles = [at(named('tree-bark')[0]), at(named('bush')[0]), at(named('ferns')[0]), at(named('flower-heads')[0])]
+        const circles = [at(named('tree-bark')[0]), at(named('bush')[0]), at(named('ferns')[0])]
             .map(p => ({ x: p.x, z: p.z, r: 1.2 }));
         const inside = (p: THREE.Vector3) => circles.some(c => Math.hypot(p.x - c.x, p.z - c.z) < c.r);
         foliage.setKeepOut(circles);
@@ -303,7 +283,6 @@ describe('CampFoliage', () => {
         expect(after.nearTrees + after.farTrees).toBeLessThan(before.nearTrees + before.farTrees);
         expect(after.bushes).toBeLessThan(before.bushes);
         expect(after.ferns).toBeLessThan(before.ferns);
-        expect(after.flowers).toBeLessThan(before.flowers);
         for (const mesh of all) for (const p of instances(mesh)) expect(inside(p), mesh.name).toBe(false);
         // The camera's bounds lose what was hidden too.
         for (const bound of foliage.solidBounds) expect(inside(new THREE.Vector3(bound.x, 0, bound.z))).toBe(false);
@@ -316,7 +295,7 @@ describe('CampFoliage', () => {
     });
 
     it('grows the same camp every time', () => {
-        const again = new CampFoliage(world, foliageUniforms(), DETAIL, HEADS);
+        const again = new CampFoliage(world, foliageUniforms(), DETAIL);
         again.applyGraphics(graphicsPreset('ultra'));
         expect(again.counts()).toEqual(foliage.counts());
         const a = meshes(again);

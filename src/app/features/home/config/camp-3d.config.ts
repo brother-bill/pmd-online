@@ -331,8 +331,8 @@ export const CAMP_3D = {
         /**
          * The lawn's field wind (`stylize`'s `field`, `blades.wind`) on the
          * ground cover, each its share of the blades' bend (owner 2026-11-23:
-         * the grass's wind, smaller): the ferns (and the heads of a camp
-         * with no flower models) and the bushes and shrubs. A fern's tip
+         * the grass's wind, smaller): the ferns and the bushes and
+         * shrubs (the wild flowers take `wildFlowers.wind`). A fern's tip
          * weighs 0.3 of its height and a bush's crown 0.25, so at a full
          * gust a fern bends about a tenth of a unit and a bush half that,
          * where a tall blade bends 0.55 of its height.
@@ -513,6 +513,13 @@ export const CAMP_3D = {
     /** Ground cover, scattered once at full density; a setting shows a share of it. The grass is its own (`grass`). */
     cover: {
         reach: 34,
+        /**
+         * The retired procedural flower patches (every camp's flowers are the
+         * bloom models now, `wildFlowers`): nothing is drawn of them, but their
+         * draws from the cover's stream are still spent
+         * (`spendRetiredFlowerDraws`), so every fern, bush and rock after them
+         * stands where it did. Changing either moves the whole cover.
+         */
         flowerPatches: 70,
         flowerPatchWithin: 26,
         ferns: 420,
@@ -527,8 +534,7 @@ export const CAMP_3D = {
         shrubs: 0,
         rocks: 110,
         pondRocks: 14,
-        /** Flowers and bushes never thin below this share. */
-        flowerFloor: 0.4,
+        /** Bushes never thin below this share. */
         bushFloor: 0.5,
         /**
          * Each bush's, shrub's and fern's own tint over its palette (owner
@@ -545,14 +551,14 @@ export const CAMP_3D = {
          * radius at its scale).
          */
         contact: { alpha: 0.34, underShadowMap: 0.55, reach: 2.3, fernReach: 1.3 },
-        flowerColours: [0xe8433f, 0xf5c53a, 0x5a7fe0, 0xf4f1ea, 0xb16ad8, 0xff8a4a],
     },
     /**
      * The wild flowers (`camp-3d-wild-flowers.ts`, owner 2026-11-23: the
      * procedural star heads were "ugly and too jagged", and the flower beds'
-     * seventeen Tripo blooms already ship): a camp whose biome row lists
-     * kinds (`CampBiome.cover.wildFlowers`) grows those MODELS in place of the
-     * star heads, in small drifts of one species, from the camp's own seed.
+     * seventeen Tripo blooms already ship): every camp whose biome row
+     * lists kinds (`CampBiome.cover.wildFlowers`: all but the bare Snow, the
+     * Forest first, the other five on 2026-11-23) grows those MODELS, the
+     * star heads gone, in small drifts of one species, from the camp's own seed.
      *
      * - **Where.** `colonies` colonies, each `colonyDrifts` drifts (min,
      *   spread) within `colonyRadius` of its seed, mixed kinds side by side
@@ -573,7 +579,13 @@ export const CAMP_3D = {
      *   the plot-sale signs and at the arrival). A biome's water kind (the
      *   lotus) floats in `waterDrifts` drifts of `waterPlants` on its water,
      *   where the ground lies `depth.min` to `depth.max` under the surface:
-     *   the shallows, never the dry bank.
+     *   the shallows, never the dry bank. A biome's shore kinds (the
+     *   Spring's lilies) grow in `shoreDrifts` drifts on the lawn at the
+     *   water's edge: dry ground with water within `shoreWithin` units. A
+     *   camp's own row may keep its colonies to painted beds (`areas`, the
+     *   Garden's) and set its own counts and sizes (`scatter`: a tended
+     *   bed's dense drifts, a dry camp's sparse clumps). No plant stands
+     *   in a hedge row's bush: `hedgeClear` past each bush's reach.
      * - **Size.** A meadow bloom's top stands `height` (min and spread) over
      *   its foot, and at least `clearance` over the tallest blade the lawn
      *   grows where it stands (`lawnTopAt`: the blades' height range,
@@ -613,6 +625,9 @@ export const CAMP_3D = {
         waterDrifts: 3,
         waterPlants: { min: 2, spread: 2 },
         depth: { min: 0.06, max: 0.4 },
+        shoreDrifts: 6,
+        shoreWithin: 1.4,
+        hedgeClear: 0.2,
         height: { min: 0.44, spread: 0.14 },
         clearance: 0.08,
         floatWidth: { min: 0.32, spread: 0.12 },
@@ -620,7 +635,7 @@ export const CAMP_3D = {
         fromDensity: 0.5,
         triangleBudget: 300_000,
         wind: 0.45,
-        /** The most kinds a camp lists, meadow and water together: `worldCalls` counts two draws each. */
+        /** The most kinds a camp lists, meadow, water and shore together: `worldCalls` counts two draws each. */
         maxKinds: 5,
     },
     /**
@@ -764,11 +779,10 @@ export const CAMP_3D = {
      * the rest: the road sign, and every contact shadow as ONE instanced
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
      * a near and a far draw per tree variant and its bark, the ground
-     * cover (flower heads and stems, ferns, three bushes, the camp's
-     * three shrubs, four rocks), the grass (the blades and their
-     * under-layer, two), the wild flowers where their
-     * models stand (`wildFlowers`: two a kind, `maxKinds` at most, in place
-     * of the heads and stems), and the cover's soft contacts (one). Each ground pickup is one more, like a yard piece. A slot
+     * cover (ferns, three bushes, the camp's three shrubs, four rocks),
+     * the grass (the blades and their under-layer, two), the wild flowers
+     * where their models stand (`wildFlowers`: two a kind, `maxKinds` at
+     * most), and the cover's soft contacts (one). Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
      * and `models`. The authored landscape (`CampScenery`) is not in
@@ -778,7 +792,7 @@ export const CAMP_3D = {
      */
     houseCalls: 1,
     sceneryCalls: 2,
-    worldCalls: 2 + 8 * 3 + 10 + 3 + 2 + 2 * 5 + 1,
+    worldCalls: 2 + 8 * 3 + 8 + 3 + 2 + 2 * 5 + 1,
     /**
      * The phone tiers' measured budget (#3303 step 7, doc 58 §1.7), held
      * EXACTLY by `camp-3d-scene.spec.ts`, so a new draw is a decision that
@@ -833,8 +847,9 @@ export const CAMP_3D = {
      * MODELS (`wildFlowers`), which the case does not stand (its models are
      * placeholders), so they are `wildFlowerDrawBudget`, on top of this, once
      * their files land. Heads and stems cast nothing and were kept from GTAO,
-     * so the shadow and AO passes are unchanged. Every other camp keeps its
-     * two (`worldCalls` still counts them). The same day, +1 main at Full:
+     * so the shadow and AO passes are unchanged. The same day every other
+     * camp but the bare Snow took the models too, and the heads and stems
+     * are gone from the code (`worldCalls` −2). The same day, +1 main at Full:
      * the soft contacts under the bushes, shrubs and ferns
      * (`cover.contact`), ONE instanced draw for all of them from
      * `grass.fromDensity` up, casting nothing and kept from GTAO; Light lays

@@ -10,12 +10,16 @@ import { CAMP_BIOMES, campBiome } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
-import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
+import { terrainFor, type TerrainId } from '../../../../shared/config/terrain-registry';
+import { EXTERIOR_ID, exteriorSize } from '../../../../shared/lib/home-layout/placement';
 import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zone-maps';
 import { campSolidBoxes, reachGrid } from '../../../../../testing/station-reach';
-import { CampFoliage, hedgeBushes } from './camp-3d-foliage';
+import { yardOrigin } from '../../scenes/base-ground';
+import { campGround, campPlotFacts } from '../../scenes/yard-camp-view';
+import { CampFoliage, FULL_FOLIAGE, hedgeBushes } from './camp-3d-foliage';
 import { CampBladeGrass } from './camp-3d-blade-grass';
+import { campCoverKeepOut } from './camp-3d-grass';
 import { CampLook } from './camp-3d-look';
 import { foliageUniforms } from './camp-3d-materials';
 import { campSceneryPlacements, sceneryStandIns } from './camp-3d-scenery';
@@ -232,7 +236,6 @@ describe('the Snow\'s own world (doc 67 §14.5)', () => {
     it('grows no grass, flowers or ferns on the snow, and falls snow, as no other pilot camp does', () => {
         const foliage = new CampFoliage(world, foliageUniforms(), detail, biome);
         foliage.applyGraphics(graphicsPreset('ultra'));
-        expect(foliage.counts().flowers).toBe(0);
         expect(foliage.counts().ferns).toBe(0);
         foliage.dispose();
         // No lawn: no blades to grow, so the scene asks for no lawn chunk.
@@ -303,22 +306,12 @@ describe('the Garden\'s own world (doc 67 §14.6)', () => {
         bare.dispose();
     });
 
-    it('grows its flowers only on the meadows and the raised lawn, never on the path', () => {
+    it('grows its flowers as the bloom models in its beds, the meadows and the raised lawn, and no procedural head', () => {
+        // The beds themselves, and that every bloom keeps to them, are `camp-3d-wild-flowers.spec.ts`'s.
+        expect(biome.cover.wildFlowers?.areas).toEqual(biome.cover.flowerAreas);
         const foliage = new CampFoliage(world, foliageUniforms(), detail, biome);
         foliage.applyGraphics(graphicsPreset('ultra'));
-        const heads = foliage.group.children.find(child => child.name === 'camp-3d-flower-heads') as THREE.InstancedMesh;
-        expect(heads.count).toBeGreaterThan(0);
-        const m = new THREE.Matrix4();
-        const at = new THREE.Vector3();
-        const wpp = field.worldPerPx;
-        const off: string[] = [];
-        for (let i = 0; i < heads.count; i++) {
-            heads.getMatrixAt(i, m);
-            at.setFromMatrixPosition(m);
-            const [x, y] = [at.x / wpp, at.z / wpp];
-            if (!biome.cover.flowerAreas!.some(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)) off.push(`(${x.toFixed(0)},${y.toFixed(0)})`);
-        }
-        expect(off).toEqual([]);
+        expect(foliage.group.getObjectByName('camp-3d-flower-heads')).toBeUndefined();
         foliage.dispose();
     });
 });
@@ -398,5 +391,44 @@ describe('the Cliff\'s own world (doc 67 §14.7)', () => {
             const p = readDistrictMap(terrainMapJson('cliff')).anchors.get(name)!;
             expect(world.fallAt(p.x * wpp, p.y * wpp), name).toBe(0);
         }
+    });
+});
+
+describe('the cover after the procedural flower heads went (2026-11-23)', () => {
+    /**
+     * Every camp's trees, ferns, bushes, shrubs and rocks at Ultra, each draw's
+     * instance matrices and tints, hashed (FNV-1a over their float bits),
+     * with how many instances stand: recorded on the code that still drew
+     * the heads. The heads' draws are still spent from the cover's stream
+     * (`spendRetiredFlowerDraws`), so nothing else moved; a change here
+     * moves every camp's cover.
+     */
+    const FINGERPRINTS: Readonly<Record<string, readonly [string, number]>> = {
+        forest: ['6eea0112', 5739], cavestop: ['a6977441', 4299], spring: ['889c2384', 5679], snow: ['8157f527', 4027],
+        garden: ['5921fa58', 5313], cliff: ['f93383b4', 2652], canyon: ['df5cda28', 4808],
+    };
+
+    it.each(CAMP_3D_TERRAINS)('stands the %s camp\'s cover exactly where it stood', (id: TerrainId) => {
+        const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, `public/maps/heightmaps/${id}.png`)));
+        const ground = campGround(terrainFor(id), readDistrictMap(terrainMapJson(id)))!;
+        const size = exteriorSize(0);
+        const facts = campPlotFacts(ground, { origin: yardOrigin(ground.door, 0, size), size, room: { id: EXTERIOR_ID, ...size, placed: [] }, dressing: [] }, null);
+        const biome = campBiome(id);
+        const world = campWorld(field, facts, biome.world);
+        const foliage = new CampFoliage(world, foliageUniforms(), FULL_FOLIAGE, biome, [], { seed: id, keepOut: campCoverKeepOut(facts, world) });
+        foliage.applyGraphics(graphicsPreset('ultra'));
+        let hash = 0x811c9dc5;
+        let instances = 0;
+        const fold = (array: ArrayLike<number>, floats: number) => {
+            const bits = new Uint32Array(new Float32Array(Array.from({ length: floats }, (_, i) => array[i])).buffer);
+            for (const v of bits) hash = Math.imul(hash ^ v, 0x01000193) >>> 0;
+        };
+        for (const mesh of foliage.group.children.filter((c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh)) {
+            fold(mesh.instanceMatrix.array, mesh.count * 16);
+            if (mesh.instanceColor) fold(mesh.instanceColor.array, mesh.count * 3);
+            instances += mesh.count;
+        }
+        expect([hash.toString(16), instances]).toEqual(FINGERPRINTS[id]);
+        foliage.dispose();
     });
 });
