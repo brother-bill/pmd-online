@@ -19,7 +19,9 @@ import type { CampId } from '../../../shared/config/terrain-registry';
  *   colours (each a dark, mid and light hex), absent the Forest's.
  * - `cover`: the ground cover's counts, as `CAMP_3D.cover`, plus the
  *   scattered rocks' size and colour (`rockScale`, `rockColour`, `moss`).
- * - `grass`: the share of `CAMP_3D.grass.tufts` the camp grows.
+ * - `grass`: the share of `CAMP_3D.grass.tufts` the camp grows, and how
+ *   its tufts look (`CampBiomeGrass`: the variants' mix, their height, a
+ *   tint), absent the Forest's.
  * - `look`: the light, sky and fog per time of day (`camp-3d-look.ts`).
  *
  * Deliberately free of three.js, like `camp-3d.config.ts`.
@@ -138,6 +140,33 @@ export interface CampBiomeRiver {
     readonly depth: number;
 }
 
+/**
+ * A camp's lawn (`CampGrass`): `share` of `CAMP_3D.grass.tufts`; `mix` the
+ * scatter's part of each tuft variant in `CAMP_3D.grass.variants`' order
+ * (lawn, clump, tall; the tall wisps grow in patches, up to twice their
+ * part inside one), absent the variants' own shares; `height` multiplies
+ * every tuft's height, absent 1; `tint` leans the tufts' color from the
+ * ground's grass color toward `colour` (sRGB hex) by `amount` (0..1),
+ * absent none. Height and tint cost nothing: the triangles are the mix's.
+ */
+export interface CampBiomeGrass {
+    readonly share: number;
+    readonly mix?: readonly [number, number, number];
+    readonly height?: number;
+    readonly tint?: { readonly colour: number; readonly amount: number };
+}
+
+/**
+ * A camp's own colors for the three shrubs (`shrub()` in
+ * `camp-3d-foliage-geometry.ts`), each a dark, mid and light hex, the
+ * flowering one's light its blossom; absent, the Forest's (`SHRUB_PALETTES`).
+ */
+export interface CampBiomeShrubPalettes {
+    readonly upright: CampBiomePalette;
+    readonly spreading: CampBiomePalette;
+    readonly flowering: CampBiomePalette;
+}
+
 /** One hedge row: a painting-px polyline, a bush every `spacing` world units at `scale`. */
 export interface CampBiomeHedge {
     readonly points: readonly (readonly [number, number])[];
@@ -195,6 +224,7 @@ export interface CampBiome {
             readonly oaks?: readonly CampBiomePalette[];
             readonly conifers?: readonly CampBiomePalette[];
             readonly bushes?: readonly CampBiomePalette[];
+            readonly shrubs?: CampBiomeShrubPalettes;
         };
     };
     readonly cover: Widen<typeof CAMP_3D.cover> & {
@@ -231,8 +261,14 @@ export interface CampBiome {
          * meadows, never its path); absent, anywhere the ground allows.
          */
         readonly flowerAreas?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
+        /**
+         * The shrubs (`shrubs`) show only from this much foliage density up,
+         * absent from any: a camp given them after Low and the software row
+         * were measured keeps those rows as they were (`CAMP_3D.grass.fromDensity`).
+         */
+        readonly shrubsFrom?: number;
     };
-    readonly grass: { readonly share: number };
+    readonly grass: CampBiomeGrass;
     /** The water's colours (the west pond and any pool), as `CAMP_3D.water`'s. */
     readonly water: CampBiomeWater;
     /** A shaft of light standing on a point of the camp (the Spring's), or none. */

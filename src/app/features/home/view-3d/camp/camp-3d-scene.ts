@@ -479,6 +479,7 @@ export class Camp3dScene {
                 seed: this.facts.terrainId,
                 share: (options.foliage ?? FULL_FOLIAGE).cover * biome.grass.share,
                 keepOut,
+                look: biome.grass,
             });
             built.push(this.grass);
             this.scene.add(this.grass.group);

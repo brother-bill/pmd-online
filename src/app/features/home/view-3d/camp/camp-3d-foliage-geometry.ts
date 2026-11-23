@@ -319,10 +319,10 @@ export function bush(seed: number, pal: Palette): THREE.BufferGeometry {
     return canopy(clumps, r, pal, { cards: 30, swayBase: 0.05, swayTop: 0.25, spherize: 0.6 });
 }
 
-/** The Forest's other shrubs (`CAMP_3D.shrubs`): an upright privet, a low spreading mound, a shrub in flower. */
+/** The other shrubs (`cover.shrubs`): an upright privet, a low spreading mound, a shrub in flower. */
 export type ShrubKind = 'upright' | 'spreading' | 'flowering';
 
-/** Each shrub's palette, dark foot to light top; the flowering one's top is its blossom. */
+/** Each shrub's palette in the Forest, dark foot to light top; the flowering one's top is its blossom. */
 export const SHRUB_PALETTES: Readonly<Record<ShrubKind, Palette>> = {
     upright: palette([0x1d4632, 0x3a7638, 0x74a846]),
     spreading: palette([0x3a5c2a, 0x6c9a3a, 0xb6cc5a]),
@@ -333,9 +333,10 @@ export const SHRUB_PALETTES: Readonly<Record<ShrubKind, Palette>> = {
  * A shrub of another build than `bush()`'s, from the same leaf-card canopy:
  * `upright` stacks narrowing clumps about 1.3 tall, `spreading` rings small
  * low clumps about 1.6 across, and `flowering` is a round bush whose top
- * clumps take its palette's blossom.
+ * clumps take its palette's blossom. `pal` is a camp's own colors for it
+ * (`CampBiomeShrubPalettes`), absent the Forest's.
  */
-export function shrub(kind: ShrubKind, seed: number): THREE.BufferGeometry {
+export function shrub(kind: ShrubKind, seed: number, pal: Palette = SHRUB_PALETTES[kind]): THREE.BufferGeometry {
     const r = mulberry32(seed);
     const clumps: Clump[] = [];
     if (kind === 'upright') {
@@ -357,7 +358,7 @@ export function shrub(kind: ShrubKind, seed: number): THREE.BufferGeometry {
             clumps.push({ c: new THREE.Vector3(Math.cos(a) * d, 0.34 + r() * 0.26, Math.sin(a) * d), r: 0.3 + r() * 0.12 });
         }
     }
-    return canopy(clumps, r, SHRUB_PALETTES[kind], { cards: kind === 'spreading' ? 22 : 28, swayBase: 0.05, swayTop: 0.25, spherize: 0.6 });
+    return canopy(clumps, r, pal, { cards: kind === 'spreading' ? 22 : 28, swayBase: 0.05, swayTop: 0.25, spherize: 0.6 });
 }
 
 /**

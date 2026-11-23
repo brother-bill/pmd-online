@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { campBiome, CAMP_BIOMES } from '../../config/camp-biome.config';
+import { campBiome } from '../../config/camp-biome.config';
 import { graphicsPreset, GRAPHICS_PRESET_ORDER } from '../../../../shared/lib/graphics/graphics-settings';
 import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import type { PlotExitFact } from '../../services/plot-scene-source';
 import { CampFoliage, clearOfKeepOut } from './camp-3d-foliage';
-import { shrub, SHRUB_PALETTES, type ShrubKind } from './camp-3d-foliage-geometry';
+import { palette, shrub, SHRUB_PALETTES, type ShrubKind } from './camp-3d-foliage-geometry';
 import { campCoverKeepOut } from './camp-3d-grass';
 import { foliageUniforms } from './camp-3d-materials';
 import type { WorldRect } from './camp-world';
@@ -143,15 +143,36 @@ describe('CampFoliage: the Forest\'s shrubs', () => {
         foliage.applyGraphics(graphicsPreset('ultra'));
     });
 
-    it('is the Forest\'s alone: no other camp grows these shrubs or draws for them', () => {
+    it('draws none for a camp whose row grows none, and keeps the base row at none', () => {
         expect(forest.cover.shrubs).toBeGreaterThan(0);
         expect(CAMP_3D.cover.shrubs).toBe(0);
-        for (const [id, biome] of Object.entries(CAMP_BIOMES)) {
-            if (id === 'forest') continue;
-            expect(biome?.cover.shrubs, id).toBe(0);
+        const cliff = campBiome('cliff');
+        const bare = new CampFoliage(world, foliageUniforms(), DETAIL, { ...cliff, cover: { ...cliff.cover, shrubs: 0 } }, [], { seed: 'cliff' });
+        expect(shrubMeshes(bare)).toEqual([]);
+        bare.dispose();
+    });
+
+    it('holds a camp\'s shrubs back below its `shrubsFrom` and colors them from its own palettes', () => {
+        const own = { upright: [0x101010, 0x202020, 0x303030], spreading: [0x404040, 0x505050, 0x606060], flowering: [0x707070, 0x808080, 0xff0000] } as const;
+        const row = { ...forest, forest: { ...forest.forest, palettes: { shrubs: own } }, cover: { ...forest.cover, shrubsFrom: 0.5 } };
+        const held = new CampFoliage(world, foliageUniforms(), DETAIL, row, [], { seed: 'forest', keepOut });
+        held.applyGraphics(graphicsPreset('ultra'));
+        // The same scatter as the Forest's, in other colors.
+        expect(placed(held)).toEqual(all);
+        for (const preset of ['software', 'low'] as const) {
+            held.applyGraphics(graphicsPreset(preset));
+            expect(held.counts().shrubs, preset).toBe(0);
+            expect(shrubMeshes(held).every(mesh => !mesh.visible), preset).toBe(true);
         }
-        const cliff = new CampFoliage(world, foliageUniforms(), DETAIL, campBiome('cliff'), [], { seed: 'cliff' });
-        expect(shrubMeshes(cliff)).toEqual([]);
-        cliff.dispose();
+        held.applyGraphics(graphicsPreset('medium'));
+        foliage.applyGraphics(graphicsPreset('medium'));
+        expect(held.counts().shrubs).toBe(foliage.counts().shrubs);
+        foliage.applyGraphics(graphicsPreset('ultra'));
+        const colours = (mesh: THREE.InstancedMesh) => Array.from(mesh.geometry.getAttribute('color').array);
+        shrubMeshes(held).forEach((mesh, k) => {
+            expect(colours(mesh), mesh.name).not.toEqual(colours(shrubMeshes(foliage)[k]));
+            expect(colours(mesh), mesh.name).toEqual(Array.from(shrub(KINDS[k], 31 + k, palette(own[KINDS[k]])).getAttribute('color').array));
+        });
+        held.dispose();
     });
 });

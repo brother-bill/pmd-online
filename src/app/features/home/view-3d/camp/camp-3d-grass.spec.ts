@@ -151,6 +151,47 @@ describe('scatterCampGrass', () => {
     });
 });
 
+describe('a camp\'s lawn (`CampBiomeGrass`)', () => {
+    const tufts = scatterCampGrass(world, 'forest', MAX, keepOut);
+
+    it('is the Forest\'s with no look: the variants\' own shares and height', () => {
+        const { variants } = CAMP_3D.grass;
+        const own: [number, number, number] = [variants[0].share, variants[1].share, variants[2].share];
+        expect(scatterCampGrass(world, 'forest', MAX, keepOut, {})).toEqual(tufts);
+        expect(scatterCampGrass(world, 'forest', MAX, keepOut, { mix: own, height: 1 })).toEqual(tufts);
+    });
+
+    it('grows its mix in the same places: the lawn\'s part, more tall wisps for a bigger part, none for a part of 0', () => {
+        const dry = scatterCampGrass(world, 'forest', MAX, keepOut, { mix: [0.2, 0.5, 0.3] });
+        expect(dry.map(t => [t.x, t.z])).toEqual(tufts.map(t => [t.x, t.z]));
+        const share = (list: typeof tufts, v: number) => list.filter(t => t.variant === v).length / list.length;
+        expect(share(dry, 0)).toBeCloseTo(0.2, 1);
+        expect(share(dry, 2)).toBeGreaterThan(share(tufts, 2));
+        const short = scatterCampGrass(world, 'forest', MAX, keepOut, { mix: [0.3, 0.7, 0] });
+        expect(share(short, 2)).toBe(0);
+    });
+
+    it('scales every tuft\'s height by its `height`, and leans its color toward its `tint`', () => {
+        const low = scatterCampGrass(world, 'forest', MAX, keepOut, { height: 0.5 });
+        low.forEach((t, i) => expect(t.stretch).toBeCloseTo(tufts[i].stretch * 0.5, 12));
+        const plain = new CampGrass(world, foliageUniforms(), { seed: 'forest', share: SHARE, keepOut });
+        const straw = new CampGrass(world, foliageUniforms(), { seed: 'forest', share: SHARE, keepOut, look: { tint: { colour: 0xd2bc78, amount: 0.5 } } });
+        const toward = new THREE.Color(0xd2bc78);
+        const a = new THREE.Color();
+        const b = new THREE.Color();
+        let closer = 0;
+        for (let i = 0; i < 100; i++) {
+            plain.meshes[0].getColorAt(i, a);
+            straw.meshes[0].getColorAt(i, b);
+            const off = (c: THREE.Color) => Math.hypot(c.r - toward.r, c.g - toward.g, c.b - toward.b);
+            if (off(b) < off(a)) closer++;
+        }
+        expect(closer).toBe(100);
+        expect(straw.scattered).toBe(plain.scattered);
+        for (const g of [plain, straw]) g.dispose();
+    });
+});
+
 describe('campGrassShown', () => {
     it('is Full\'s alone: Light (Low) draws no grass, Full (High) does, and so do Medium and Ultra', () => {
         expect(campGrassShown(graphicsForQuality('light'))).toBe(false);

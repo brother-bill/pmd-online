@@ -1,0 +1,221 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+
+import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
+import { campBiome } from '../../config/camp-biome.config';
+import { CAMP_3D } from '../../config/camp-3d.config';
+import { WARES_STALL_BOX, WARES_STALL_MODEL_DY } from '../../config/wares-stall';
+import { CAMP_3D_TERRAINS } from '../../../../shared/config/camp-3d-pilot.config';
+import { terrainFor, type TerrainId } from '../../../../shared/config/terrain-registry';
+import { graphicsPreset, type GraphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
+import { EXTERIOR_ID, exteriorSize } from '../../../../shared/lib/home-layout/placement';
+import { readGrayPng } from '../../../../../testing/gray-png';
+import { terrainMapJson } from '../../../../../testing/home-zone-maps';
+import { yardOrigin } from '../../scenes/base-ground';
+import { campGround } from '../../scenes/yard-camp-view';
+import { CampFoliage, clearOfKeepOut } from './camp-3d-foliage';
+import { CampGrass, campCoverKeepOut } from './camp-3d-grass';
+import { foliageUniforms } from './camp-3d-materials';
+import { decodeCampHeightfield } from './camp-heightfield';
+import { campWorld } from './camp-world';
+
+/**
+ * Every 3D camp's grass and shrubs on its own ground, at full size: its
+ * heightmap, its map's ways off and Sudowoodo's stall, a new player's yard
+ * (owner 2026-11-21: denser grass and more shrubbery in the Forest, then
+ * "need to assess other places too"). Per camp and preset the table pins
+ * the tufts and shrubs drawn, and the rules hold them:
+ *
+ * - Low and the software row draw no more than they did before
+ *   (`BEFORE`: no grass anywhere, and only the Forest's shrubs).
+ * - From Medium up, the grass's triangles and the shrubs' together stay
+ *   within the camp's old lawn: its share of 18,000 tufts of 96 triangles,
+ *   the setting's density of them (`CAMP_3D.grass.triangleBudget` is the
+ *   Forest's at Ultra).
+ * - No tuft or shrub stands in a keep-out (the yard's grid, a way off,
+ *   the stall), and the same camp grows the same cover every build.
+ */
+
+const APP_ROOT = ['.', 'apps/pmd-online']
+    .map(path => join(process.cwd(), path))
+    .find(root => existsSync(join(root, 'public/maps/heightmaps')))!;
+const PRESETS = ['software', 'low', 'medium', 'high', 'ultra'] as const satisfies readonly GraphicsPreset[];
+type Preset = (typeof PRESETS)[number];
+/** The old lawn (until 2026-11-22): this many tufts of one 96-triangle shape, a camp's share of them, drawn from Medium up. */
+const OLD_LAWN = { tufts: 18000, triangles: 96 };
+
+/** Before this table (2026-11-22, #1766): each camp's grass share, and the shrubs Low and software drew. */
+const BEFORE: Readonly<Partial<Record<TerrainId, { readonly share: number; readonly shrubs: Readonly<Record<'software' | 'low', number>> }>>> = {
+    forest: { share: 1, shrubs: { software: 14, low: 60 } },
+    cavestop: { share: 0.7, shrubs: { software: 0, low: 0 } },
+    spring: { share: 0.85, shrubs: { software: 0, low: 0 } },
+    snow: { share: 0, shrubs: { software: 0, low: 0 } },
+    garden: { share: 1, shrubs: { software: 0, low: 0 } },
+    cliff: { share: 0.5, shrubs: { software: 0, low: 0 } },
+    canyon: { share: 0.45, shrubs: { software: 0, low: 0 } },
+};
+
+/** What each camp draws now, per preset: tufts (lawn/clump/tall) and shrubs. */
+const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readonly grass: readonly [number, number, number]; readonly shrubs: number }>>>>> = {
+    forest: {
+        software: { grass: [0, 0, 0], shrubs: 14 },
+        low: { grass: [0, 0, 0], shrubs: 60 },
+        medium: { grass: [8913, 5666, 3420], shrubs: 71 },
+        high: { grass: [12626, 8027, 4845], shrubs: 101 },
+        ultra: { grass: [14855, 9444, 5701], shrubs: 120 },
+    },
+    cavestop: {
+        software: { grass: [0, 0, 0], shrubs: 0 },
+        low: { grass: [0, 0, 0], shrubs: 0 },
+        medium: { grass: [6335, 3787, 2477], shrubs: 0 },
+        high: { grass: [8975, 5365, 3509], shrubs: 0 },
+        ultra: { grass: [10559, 6312, 4129], shrubs: 0 },
+    },
+    spring: {
+        software: { grass: [0, 0, 0], shrubs: 0 },
+        low: { grass: [0, 0, 0], shrubs: 0 },
+        medium: { grass: [7626, 4708, 2965], shrubs: 0 },
+        high: { grass: [10804, 6669, 4200], shrubs: 0 },
+        ultra: { grass: [12711, 7847, 4942], shrubs: 0 },
+    },
+    snow: {
+        software: { grass: [0, 0, 0], shrubs: 0 },
+        low: { grass: [0, 0, 0], shrubs: 0 },
+        medium: { grass: [0, 0, 0], shrubs: 0 },
+        high: { grass: [0, 0, 0], shrubs: 0 },
+        ultra: { grass: [0, 0, 0], shrubs: 0 },
+    },
+    garden: {
+        software: { grass: [0, 0, 0], shrubs: 0 },
+        low: { grass: [0, 0, 0], shrubs: 0 },
+        medium: { grass: [8923, 5639, 3436], shrubs: 0 },
+        high: { grass: [12642, 7989, 4868], shrubs: 0 },
+        ultra: { grass: [14873, 9399, 5728], shrubs: 0 },
+    },
+    cliff: {
+        software: { grass: [0, 0, 0], shrubs: 0 },
+        low: { grass: [0, 0, 0], shrubs: 0 },
+        medium: { grass: [4474, 2760, 1764], shrubs: 0 },
+        high: { grass: [6339, 3910, 2499], shrubs: 0 },
+        ultra: { grass: [7458, 4601, 2941], shrubs: 0 },
+    },
+    canyon: {
+        software: { grass: [0, 0, 0], shrubs: 0 },
+        low: { grass: [0, 0, 0], shrubs: 0 },
+        medium: { grass: [4080, 2388, 1630], shrubs: 0 },
+        high: { grass: [5780, 3383, 2310], shrubs: 0 },
+        ultra: { grass: [6801, 3981, 2718], shrubs: 0 },
+    },
+};
+
+/** A camp at full size, as the scene builds it: its world, its keep-outs, its grass and its foliage. */
+function buildCamp(id: TerrainId) {
+    const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, `public/maps/heightmaps/${id}.png`)));
+    const ground = campGround(terrainFor(id), readDistrictMap(terrainMapJson(id)))!;
+    const size = exteriorSize(0);
+    const facts = {
+        yard: { id: EXTERIOR_ID, ...size, placed: [] },
+        yardOrigin: yardOrigin(ground.door, 0, size),
+        exits: ground.exits,
+        wares: ground.wares,
+    };
+    const biome = campBiome(id);
+    const world = campWorld(field, facts, biome.world);
+    const keepOut = campCoverKeepOut(facts, world);
+    const grass = new CampGrass(world, foliageUniforms(), { seed: id, share: biome.grass.share, keepOut, look: biome.grass });
+    const foliage = new CampFoliage(world, foliageUniforms(), { cover: 1, reach: 40 }, biome, [], { seed: id, keepOut });
+    const shrubs = foliage.group.children.filter((c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh && c.name.startsWith('camp-3d-shrub:'));
+    const at = (preset: Preset) => {
+        const settings = graphicsPreset(preset);
+        grass.applyGraphics(settings);
+        foliage.applyGraphics(settings);
+    };
+    const trianglesOf = (geometry: THREE.BufferGeometry) => (geometry.index ?? geometry.getAttribute('position')).count / 3;
+    const shrubTriangles = () => shrubs.reduce((sum, mesh) => sum + mesh.count * trianglesOf(mesh.geometry), 0);
+    const draws = () => [...grass.meshes, ...shrubs].filter(mesh => mesh.visible).length;
+    const matrices = () => [...grass.meshes, ...shrubs].map(mesh => Array.from(mesh.instanceMatrix.array.slice(0, mesh.count * 16)));
+    const dispose = () => {
+        grass.dispose();
+        foliage.dispose();
+    };
+    return { field, ground, biome, world, keepOut, grass, foliage, shrubs, at, shrubTriangles, draws, matrices, dispose };
+}
+
+describe.each(CAMP_3D_TERRAINS.map(id => [id]))('the %s camp\'s grass and shrubs, full size', id => {
+    const camp = buildCamp(id);
+    const before = BEFORE[id]!;
+    const after = AFTER[id]!;
+
+    it('draws the table\'s tufts and shrubs at every preset', () => {
+        for (const preset of PRESETS) {
+            camp.at(preset);
+            expect({ grass: camp.grass.meshes.map(mesh => mesh.count), shrubs: camp.foliage.counts().shrubs }, preset).toEqual(after[preset]);
+        }
+    });
+
+    it('draws no more at Low and on the software row than before: no grass, and only the shrubs it had', () => {
+        for (const preset of ['software', 'low'] as const) {
+            camp.at(preset);
+            expect(camp.grass.count, preset).toBe(0);
+            expect(camp.foliage.counts().shrubs, preset).toBeLessThanOrEqual(before.shrubs[preset]);
+            expect(camp.draws(), preset).toBeLessThanOrEqual(before.shrubs[preset] > 0 ? camp.shrubs.length : 0);
+        }
+    });
+
+    it('keeps the grass and the shrubs within the camp\'s old lawn from Medium up', () => {
+        for (const preset of ['medium', 'high', 'ultra'] as const) {
+            const settings = graphicsPreset(preset);
+            camp.at(preset);
+            const cap = Math.floor(Math.round(OLD_LAWN.tufts * before.share) * settings.foliageDensity) * OLD_LAWN.triangles;
+            expect(camp.grass.triangles + camp.shrubTriangles(), preset).toBeLessThanOrEqual(cap);
+            expect(camp.grass.triangles + camp.shrubTriangles(), preset).toBeLessThanOrEqual(CAMP_3D.grass.triangleBudget);
+        }
+    });
+
+    it('stands no tuft and no shrub in a keep-out: the yard\'s grid, a way off, the stall', () => {
+        expect(camp.keepOut).toHaveLength(camp.ground.exits.length + 1 + (camp.ground.wares ? 1 : 0));
+        camp.at('ultra');
+        const m = new THREE.Matrix4();
+        const at = new THREE.Vector3();
+        let checked = 0;
+        for (const mesh of [...camp.grass.meshes, ...camp.shrubs]) {
+            for (let i = 0; i < mesh.count; i++) {
+                mesh.getMatrixAt(i, m);
+                at.setFromMatrixPosition(m);
+                expect(clearOfKeepOut(camp.keepOut, at.x, at.z), `${mesh.name} ${at.x},${at.z}`).toBe(true);
+                checked++;
+            }
+        }
+        expect(checked).toBe(camp.grass.count + camp.foliage.counts().shrubs);
+    });
+
+    it('grows the same cover from the same camp, every build', () => {
+        camp.at('ultra');
+        const again = buildCamp(id);
+        again.at('ultra');
+        expect(again.matrices()).toEqual(camp.matrices());
+        again.dispose();
+    });
+});
+
+describe('the Forest camp, full size', () => {
+    const camp = buildCamp('forest');
+
+    it('keeps out a way off and Sudowoodo\'s stall on this map', () => {
+        expect(camp.ground.exits.length).toBeGreaterThan(0);
+        expect(camp.ground.wares).not.toBeNull();
+        const k = camp.field.worldPerPx;
+        const stall = camp.ground.wares!;
+        expect(clearOfKeepOut(camp.keepOut, stall.x * k, (stall.y - WARES_STALL_MODEL_DY + WARES_STALL_BOX.dy + 1) * k)).toBe(false);
+    });
+
+    it('grows a denser lawn than the old one at every preset that draws grass', () => {
+        for (const preset of ['medium', 'high', 'ultra'] as const) {
+            camp.at(preset);
+            expect(camp.grass.count, preset).toBeGreaterThan(Math.floor(OLD_LAWN.tufts * graphicsPreset(preset).foliageDensity));
+        }
+        expect(camp.foliage.counts().shrubs).toBeGreaterThan(CAMP_3D.cover.bushes / 4);
+    });
+});
