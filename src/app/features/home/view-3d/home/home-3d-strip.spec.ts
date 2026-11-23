@@ -12,6 +12,7 @@ import type { Home3dArt, Home3dImageArt } from './home-3d-art';
 import { home3dFurnitureArt } from './home-3d-art';
 import { home3dPiece, type Home3dPiece } from './home-3d-layout';
 import { home3dPieceMesh } from './home-3d-room';
+import { Home3dDecalSampling } from './home-3d-decal';
 import { Home3dStrips, home3dStripFrame, home3dStripFrameArt, type Home3dStripPlay } from './home-3d-strip';
 
 /**
@@ -163,6 +164,8 @@ describe('animated furniture in a 3D view (gap 14)', () => {
         const def = animatedRowWithoutModel();
         const placed: PlacedItem = { instanceId: 'bed-2', furnitureId: def.id, x: 1, y: 1, rot: 0, layer: def.layer };
         const piece = home3dPiece({ id: 'main', w: 8, h: 8, placed: [placed] }, placed) as Home3dPiece;
+        // A flower row: a floor piece, so its frames are sampled as its ground is (#4720).
+        expect(piece.kind).toBe('floor');
         const art = home3dFurnitureArt(piece.sheet, piece.animated, () => ({
             image: 'strip.png', frame_width: 16, frame_height: 16, rows: 1, frames_per_row: 4,
         }))!;
@@ -174,20 +177,26 @@ describe('animated furniture in a 3D view (gap 14)', () => {
             return texture;
         });
         const strips = new Home3dStrips();
+        const sampling = new Home3dDecalSampling();
         const group = new THREE.Group();
-        const mesh = home3dPieceMesh(piece, art, { load }, () => true, { lit: true, strips });
+        const mesh = home3dPieceMesh(piece, art, { load }, () => true, { lit: true, strips, sampling });
         group.add(mesh);
         await vi.waitFor(() => expect(strips.size).toBe(1));
-        await Promise.resolve();
+        // Every frame cut and sampled: a floor piece's frames are its own copies (#4720), one a frame.
+        await vi.waitFor(() => expect(sampling.size).toBe(4));
         const material = mesh.material as THREE.MeshLambertMaterial;
         const spec = animatedObject(def.baseTexture)!;
         const phaseMs = (cellPhase(1, 1) % 4) * (1000 / spec.fps);
         strips.step(0, false);
-        expect(material.map).toBe(textures.get(0));
+        // The copy shares its picture with the registry's frame; only the sampling is its own.
+        expect(material.map!.source).toBe(textures.get(0)!.source);
+        expect(material.map).not.toBe(textures.get(0));
         strips.step(phaseMs + 1500 / spec.fps, false);
-        expect(material.map).toBe(textures.get(16));
+        expect(material.map!.source).toBe(textures.get(16)!.source);
         disposeObject(mesh);
         expect(strips.size).toBe(0);
+        // …and its copies go with it; the registry's frames stay.
+        expect(sampling.size).toBe(0);
     });
 
     it('stands on frame one without a strip player (the editor cursor\'s ghost)', async () => {

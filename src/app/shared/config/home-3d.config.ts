@@ -394,7 +394,10 @@ export const HOME_3D = {
      * (owner playtest 2026-11-21, `Home3dGhostModel`): 167,925 B before,
      * 11 B under 164, and 168,656 B after. 166 KB since the back room's
      * door in the main room's back wall (owner playtest 2026-11-21,
-     * `addBackDoor`): 169,047 B after, 87 B over 165.
+     * `addBackDoor`): 169,047 B after, 87 B over 165. 167 KB since floor
+     * and rug pictures are drawn as a piece of their ground (#4720 fault 1,
+     * `home-3d-decal.ts`: the draped plane, the floor's occlusion on `uv1`
+     * and the crisp decal sampler): 169,481 B before, 170,586 B after.
      */
-    maxGzipBytes: 166 * 1024,
+    maxGzipBytes: 167 * 1024,
 } as const;

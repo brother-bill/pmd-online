@@ -41,6 +41,7 @@ import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/
 import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
 import type { Home3dArt } from './home-3d-art';
+import { home3dQualityOf as decalQualityOf, home3dSurfaceAnisotropy } from './home-3d-decal';
 import { Home3dCursor, type Home3dCursorState, type Home3dGhostKind, type Home3dGhostModel } from './home-3d-cursor';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
 import { home3dOutlineTarget } from './home-3d-editor-surface';
@@ -156,7 +157,7 @@ const NO_MODEL = new THREE.Object3D();
  * and walls are sampled (`HOME_3D.surfaces.anisotropy`).
  */
 export function home3dQualityOf(settings: Pick<GraphicsSettings, 'modelTier'>): Home3dQuality {
-    return settings.modelTier === 'phone' ? 'light' : 'full';
+    return decalQualityOf(settings);
 }
 
 /** Where the key light stands and the box its shadow map covers, for one room. */
@@ -858,7 +859,7 @@ export class Home3dScene {
 
     /** The floor's and walls' anisotropy on this tier, within the GPU's cap (`HOME_3D.surfaces.anisotropy`). */
     private surfaceAnisotropy(): number {
-        return Math.min(this.maxAnisotropy, HOME_3D.surfaces.anisotropy[this.stage.quality]);
+        return home3dSurfaceAnisotropy(this.stage.quality, this.maxAnisotropy);
     }
 
     get currentQuality(): Home3dQuality {

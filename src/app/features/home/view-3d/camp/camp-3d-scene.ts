@@ -37,6 +37,7 @@ import { home3dOutlineTarget } from '../home/home-3d-editor-surface';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
 import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
+import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
 import type { Home3dActorReach } from '../home/home-3d-actors';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
@@ -1117,6 +1118,8 @@ export class Camp3dScene {
         }
         // The yard's contact blobs stay at every tier, fainter under a shadow map.
         this.props.setShadowMapped(shadows);
+        // Its rugs are sampled as the room's floor is, at the tier's anisotropy.
+        this.props.setSurfaceAnisotropy(home3dSurfaceAnisotropy(home3dQualityOf(settings), this.renderer.capabilities?.getMaxAnisotropy() ?? 1));
         this.look.setDrawDistance(settings.drawDistance);
         if (settings.groundStepScale !== this.groundStepScale) this.rebuildGround(settings.groundStepScale);
         this.ground.setDetail(campGroundDetail(settings));
@@ -1524,11 +1527,15 @@ export class Camp3dScene {
     };
 }
 
-/** Every plain mesh the props stand or may stand (`Camp3dProps.traverseAll`) casts and takes shadow. Idempotent. */
+/**
+ * Every plain mesh the props stand or may stand (`Camp3dProps.traverseAll`)
+ * takes shadow, and every one but a floor piece casts it: a rug lies on the
+ * ground, and its own shadow would only fall on itself (#4720). Idempotent.
+ */
 function castShadows(props: Camp3dProps): void {
     props.traverseAll(object => {
         if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
-        object.castShadow = true;
+        object.castShadow = object.userData['pieceKind'] !== 'floor';
         object.receiveShadow = true;
     });
 }
