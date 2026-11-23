@@ -760,8 +760,8 @@ const CLIFF: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 6,
     },
-    // A ledge in the wind: as much lawn, more of it long wisps.
-    grass: { share: 0.5, mix: [0.5, 0.2, 0.3] },
+    // A ledge in the wind: single blades (owner 2026-11-23), half the Forest's.
+    grass: { share: 0.5, blades: true },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
