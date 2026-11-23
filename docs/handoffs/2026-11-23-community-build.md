@@ -1,0 +1,74 @@
+# Handoff: the community build (fully offline)
+
+Epic 74 preparation. Nothing was made public and no repository setting changed.
+
+## What landed
+
+- `ng build --configuration community` (`pnpm run build:community`) with
+  `environment.community.ts`: `apiBaseUrl`, `googleClientId`, `sentryDsn`,
+  `sentryTunnel` and `worldUrl` empty, `assetBaseUrl: '/assets-local'`, no
+  service worker. The folder `apps/pmd-online/assets-local/` (gitignored) is
+  copied in as `/assets-local` when present. `ng serve --configuration
+  community` works too.
+- `community-e2e` (the same plus `debugHooks`) for the e2e spec, built by
+  `pnpm run e2e:build:community` (`scripts/e2e-build.mjs --community`).
+- Both community configurations replace ngx-utils' `sentry-sdk.ts` with
+  `src/environments/sentry-sdk.community.ts`, so no Sentry code is bundled
+  (checked on the build output; the e2e build still has it).
+- One switch, `apiConfigured()` / `ONLINE_FEATURES`
+  (`shared/lib/http/online-features.ts`). With no server, every API URL is
+  under `NO_API_BASE` and is refused before the network: `pmdApiFetch` rejects,
+  `pmdCall` answers `offline` without sending, and `offlineBuildInterceptor`
+  (first in the chain) refuses HttpClient requests. The availability monitor
+  is never started, and the health monitor watches a base nothing requests.
+- Not started offline: the auth session (`PmdAuthService.startOffline`, a guest
+  for good), the install id, the presence heartbeat, the population poll.
+- What the player sees, all through `online_unavailable.*` (en, es, ja):
+  - no Account row on the main menu;
+  - the sign-in dialog, Settings' account section, the issue report dialog,
+    the Wares stall, Storage's travelling pane, the register note, the wiki's
+    discussion, the rescue board and the raid panel show the notice;
+  - Settings has no sign-in method, Twitch or Minecraft rows;
+  - the Trade Post, gift mailbox, home visits, party, party status and world
+    roster dialogs are marked `static onlineOnly`, and `DialogService.open`
+    opens `OnlineUnavailableDialogComponent` in their place.
+- `e2e/tests/community-build.spec.ts` plus `e2e/helpers/community-build.ts`.
+  The worker builds the community bundle when it is missing or older than the
+  e2e build, and serves it on 4202. `/assets-local` comes from the asset
+  mirror (fetched by the Node process, never the page). The browser resolves
+  only localhost. The spec walks main menu → real quiz → partner → beach cold
+  open → "Let's go." → first floor → one turn → reload (the save is kept) →
+  Settings notice. It asserts no request or WebSocket tried to leave, no page
+  error, and no console error besides CDN 404s.
+
+## Behavior (decided)
+
+- The spec uses a `community-e2e` build (community plus test hooks), the way
+  the `e2e` build is dev plus test hooks. `environment.spec.ts` pins that it
+  differs only in `debugHooks`.
+- Parties and Zosma are off in the community build too: parties pair over
+  public Nostr relays, which is a request leaving the machine.
+- Issue reports are gated on `ONLINE_FEATURES`, not on the DSN, so the dev
+  build behaves as before.
+- The shipped CDN lacks `ui/type-icons.png` (a 404 in every build). The spec
+  allows 404s under `/assets-local` only.
+
+## Verification
+
+- `pnpm run typecheck` passed. `pnpm run test:dir src` passed: 1634 files,
+  29104 tests. Lint is clean: eslint, spelling, import cycles at 111 (the
+  ceiling). Both community builds were built; the community bundle has no
+  Sentry code.
+- **The e2e spec was NOT run under Playwright's test runner.** This runner
+  refuses every run (`FLEET_E2E_STATE_DIR` is unset, so it predates the
+  allowance). The same journey was driven step by step against the
+  community-e2e build with a Playwright library probe. It reached the floor
+  and a reload, and found zero outbound requests and zero page errors.
+  The probe did not use the resolver flag.
+- `pnpm run test` (the full AOT run) was not run in this job; `test:dir src` was.
+
+## Follow-ups (FLEET_TICKET proposals)
+
+- Superproject `deploy/github/`: have the nightly e2e job run
+  `pnpm run e2e:build:community` after "Build pmd-online for e2e", so the spec
+  does not spend about a minute building inside a part.
