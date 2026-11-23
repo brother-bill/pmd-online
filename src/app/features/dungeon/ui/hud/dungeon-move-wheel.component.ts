@@ -101,6 +101,9 @@ const PAD = {
     `,
     styles: [
         `
+            @use 'sass:math';
+            @use './dungeon-hud-chrome' as chrome;
+
             :host {
                 display: block;
                 pointer-events: none;
@@ -213,12 +216,18 @@ const PAD = {
                    other on a narrow screen (up/down span 34-66%, left and
                    right 0-32% and 68-100%). */
                 width: min(11em, 32%);
-                box-sizing: border-box;
+                /* The dungeon HUD's panel (owner 2026-11-23: the menus did
+                   not match the HUD's dark navy): the same mixin as the
+                   status panel and the Action menu, so the fill, the soft
+                   blue frame, the drop and the text colour are the family's.
+                   This is screen space, so the frame, the corner and the
+                   drop are then restated in em of the row's 14 design px:
+                   1em / 14 is one design px of the HUD's frame here. */
+                @include chrome.panel-frame;
+                border-width: max(1px, calc(1em / 14));
+                border-radius: math.div(chrome.$radius, 14px) * 1em;
+                box-shadow: 0 math.div(chrome.$drop-y, 14px) * 1em 1em chrome.$drop-colour;
                 padding: 0.45em 0.5em;
-                background: var(--hud-panel-bg);
-                border: max(2px, 0.06em) solid var(--pmd-info);
-                border-radius: 0.25em;
-                color: white;
                 text-align: center;
                 display: flex;
                 flex-direction: column;
@@ -269,8 +278,10 @@ const PAD = {
                 /* Long names wrap rather than widening the spoke. */
                 overflow-wrap: anywhere;
             }
+            /* Material's #f44336 was 3.4:1 on the panel; the family's
+               spent-move colour holds 4.5:1 (ui-colours.config.spec). */
             .move.no-pp {
-                color: #f44336;
+                color: var(--dhud-pp-out);
             }
             .move.none {
                 opacity: 0.5;
@@ -283,7 +294,7 @@ const PAD = {
                 line-height: 1.15;
             }
             .ally-warn.armed {
-                color: #ff8a65;
+                color: var(--dhud-ally-armed);
                 font-weight: bold;
             }
             .pp {
