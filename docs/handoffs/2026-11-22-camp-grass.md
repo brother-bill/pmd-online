@@ -880,3 +880,9 @@ Tuning is all data: `CAMP_3D.blades` (the counts, `under`, `patches`,
   `camp-3d-biome.spec.ts` (no blade on the Cliff's drop).
 - `pnpm run typecheck`: all five projects clean. `pnpm run lint`: exit 0,
   and `eslint src/app/features/home --no-cache` exit 0.
+- `pnpm run test` (the full unit suite, once at the end): 1,628 files,
+  28,941 passed, 17 skipped, exit 0.
+- e2e: **NOT RUN.** No e2e spec changed, and this runner predates the
+  named-spec allowance (`FLEET_E2E_STATE_DIR` is unset, so the guard
+  refuses every run). It would only have shown the software row, which
+  draws no grass.
