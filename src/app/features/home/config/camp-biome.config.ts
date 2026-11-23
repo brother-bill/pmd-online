@@ -415,6 +415,12 @@ const SPRING: CampBiome = {
                 [0x18443e, 0x2e7064, 0x5ea084],
             ],
             bushes: [[0x14403a, 0x2a6a58, 0x4e9070], [0x174a3e, 0x307660, 0x5a9c78], [0x123c38, 0x26625a, 0x488a72]],
+            // The teal wood's undergrowth: a dark teal upright, a blue-green mound, a shrub in pale lilac bloom.
+            shrubs: {
+                upright: [0x123c3a, 0x23625a, 0x4a907a],
+                spreading: [0x1a463e, 0x2e7262, 0x62a88a],
+                flowering: [0x16443e, 0x2a6a5c, 0xc8b8f4],
+            },
         },
     },
     cover: {
@@ -422,6 +428,9 @@ const SPRING: CampBiome = {
         flowerPatches: 10,
         ferns: 420,
         bushes: 150,
+        // Under the side banks' trees, from Medium up.
+        shrubs: 90,
+        shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 90,
         pondRocks: 0,
         flowerColours: [0xe8f6f2, 0x8fd6e0, 0xb6a8f0],
@@ -431,7 +440,8 @@ const SPRING: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 0,
     },
-    grass: { share: 0.85 },
+    // Lush and damp: taller, more of it clumps and long wisps, in the same tufts.
+    grass: { share: 0.85, mix: [0.4, 0.3, 0.3], height: 1.12 },
     water: {
         ...CAMP_3D.water,
         // The painting's teal, a lit shallow over a deep green-blue; the shore
