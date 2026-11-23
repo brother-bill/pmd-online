@@ -212,7 +212,7 @@ function groundRow(
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
         <div class="ground-menu-backdrop" aria-hidden="true" (click)="closeMenu()"></div>
-        <div class="ground-menu lib-game-focus-strong">
+        <div class="ground-menu dhud-surface lib-game-focus-strong">
             @if (menuState() === 'items' || menuState() === 'throw') {
             <div class="menu-title counted">
                 {{ t(menuState() === 'items' ? 'dungeon.hud.menu.items' : 'dungeon.hud.menu.throw') }}
@@ -321,7 +321,35 @@ function groundRow(
     styleUrls: ['../../../../shared/components/overlays/pmd-menu-panel.scss'],
     styles: [
         `
+            @use './dungeon-hud-chrome' as chrome;
+
             /* Ground-menu-only additions over the shared pmd-menu-panel rules */
+
+            /* The dungeon HUD's own panel (owner 2026-11-23: the Action menu
+               "is not matching the UI of the rest of the dungeon HUD which is
+               this more dark blue navy feel with a slightly separate header
+               color"). The shared panel's geometry, inset and rows stay; its
+               surface is the HUD family's, from the same mixins as the status
+               panel, the toolbar and the job tracker: the navy gradient, the
+               soft blue hairline, the radius and the drop, and the title as a
+               header strip (the gold on a wash). The hub's Tab menu keeps the
+               shared panel's look. Doubled class so the rule wins over the
+               shared sheet whatever order the compiler puts the two in. */
+            .ground-menu.dhud-surface {
+                @include chrome.panel-frame;
+                /* The header strip sits flush with the panel's top edge. */
+                padding-top: 0;
+            }
+
+            .ground-menu.dhud-surface .menu-title {
+                @include chrome.header-strip(16px, top);
+                padding: 8px 16px 8px var(--pmd-menu-inset);
+                border-bottom: 0;
+            }
+
+            .ground-menu.dhud-surface .menu-info {
+                border-top-color: var(--dhud-frame-soft);
+            }
 
             /* lib-game-menu wears the panel's row look through its tokens
                (it renders its own rows, which this component's styles cannot
@@ -392,7 +420,7 @@ function groundRow(
             }
 
             .ally-warn.armed {
-                color: #ff8a65;
+                color: var(--dhud-ally-armed);
                 font-weight: bold;
             }
 
@@ -414,9 +442,10 @@ function groundRow(
 
             /* A light red: Material's 500 (#f44336) was 3.7:1 on the panel,
                under AA for a 12px label, and this has to clear 4.5:1 on the
-               cursor row's wash too (menu-panel.layout.spec). */
+               cursor row's wash too, at the gradient's light end
+               (menu-panel.layout.spec). */
             .move-pp.empty {
-                color: #ffabab;
+                color: var(--dhud-pp-out);
                 opacity: 1;
             }
 

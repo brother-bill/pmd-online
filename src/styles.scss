@@ -182,6 +182,15 @@
     // ui-colours.config.ts.
     --dhud-log-foe: #ff9e8f;
     --dhud-log-danger: #ffa0be;
+    // A move's text once it is spent (the Action menu's PP fact, the move
+    // wheel's name) and the armed "hits allies" warning (someone is in the
+    // blast right now; the listed one is --pmd-warn, and armed is bold too).
+    // Both sit on the panel and on the cursor row's 0.15 white wash, which is
+    // lightest at the gradient's top, and hold 4.5:1 there
+    // (menu-panel.layout.spec, ui-colours.config.spec): Material's #f44336
+    // was 3.4:1 on the panel, and the old #ff8a65 3.5:1 on that wash.
+    --dhud-pp-out: #ffb8b8;
+    --dhud-ally-armed: #ffb59c;
     --dhud-frame: rgba(168, 192, 255, 0.55);
     // The panel's own hairline edge, softer than --dhud-frame (which stays
     // the divider and ring colour): a card's edge, not a box's.

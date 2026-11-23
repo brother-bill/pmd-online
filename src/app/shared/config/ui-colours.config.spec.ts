@@ -464,6 +464,30 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         },
     );
 
+    // A spent move and the armed "hits allies" warning (owner 2026-11-23:
+    // the Action menu and the move wheel moved onto this panel). Both are
+    // read on a menu's cursor row too, the 0.15 white wash, lightest at the
+    // gradient's top end.
+    it.each(['dhud-pp-out', 'dhud-ally-armed'])(
+        '--%s holds 4.5:1 on both gradient ends and on the cursor row’s wash',
+        token => {
+            const WASH: Rgb = PANEL_TOP.map(channel => 255 * 0.15 + channel * 0.85) as Rgb;
+            for (const surface of [PANEL, PANEL_TOP, WASH]) {
+                expect(contrast(solid(token), surface)).toBeGreaterThanOrEqual(4.5);
+            }
+        },
+    );
+
+    it('draws the move wheel’s spokes as panels of the family (owner 2026-11-23)', () => {
+        const wheel = FILES.find(file => file.path.endsWith('dungeon-move-wheel.component.ts'))!.text;
+        const spoke = /\n\s*\.spoke\s*\{([^}]*)\}/.exec(wheel)?.[1] ?? '';
+        expect(spoke).toContain('@include chrome.panel-frame;');
+        // The black --hud-panel-bg and the info-blue frame it drew before.
+        expect(spoke).not.toMatch(/background:|border:|color:/);
+        expect(wheel).toMatch(/\.move\.no-pp\s*\{[^}]*color:\s*var\(--dhud-pp-out\)/);
+        expect(wheel).toMatch(/\.ally-warn\.armed\s*\{[^}]*color:\s*var\(--dhud-ally-armed\)/);
+    });
+
     // The gem divider and the gold level (2026-11-04): the level is text,
     // the gem's body a UI part (1.4.11), each on both ends of the gradient.
     it('holds the level gold to 4.5:1 and the gem to 3:1 on both gradient ends', () => {
