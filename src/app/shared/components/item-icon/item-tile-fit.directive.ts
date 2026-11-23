@@ -1,6 +1,7 @@
 import { DestroyRef, Directive, ElementRef, afterNextRender, computed, inject, input, signal } from '@angular/core';
 import { ITEM_TILE_HEIGHT, itemTileFit } from './item-tile-fit';
 import type { ItemTileFit } from './item-tile-fit';
+import { remeasureWhenLayoutSettles } from '../dialog/pmd-dialog-frame/layout-settled';
 
 /**
  * Sizes the item tiles of one icon grid (`item-tile-fit.ts`): put it on the
@@ -20,6 +21,11 @@ import type { ItemTileFit } from './item-tile-fit';
  * contract, and its rows off the row stride, so the window it pages by is
  * the one chosen here. The grid's cell (`ngGridCell`) must not state a
  * `min-width` of its own, or the icon grid reads it as a cell that fills.
+ *
+ * It measures on its ResizeObserver, after its first render, and again once
+ * the layout has settled after a window resize or a frame height change
+ * (`remeasureWhenLayoutSettles`), in both directions: a box read while the
+ * page was between sizes is never the one it keeps.
  *
  * Until the first measurement (and forever in jsdom) nothing is published
  * and a tile falls back to its minimum size.
@@ -55,6 +61,7 @@ export class PmdItemTileFitDirective {
             typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.read());
         observer?.observe(this.element);
         afterNextRender(() => this.read());
+        remeasureWhenLayoutSettles(() => this.read());
         inject(DestroyRef).onDestroy(() => observer?.disconnect());
     }
 

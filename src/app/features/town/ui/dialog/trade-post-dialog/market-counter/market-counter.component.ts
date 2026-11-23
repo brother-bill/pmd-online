@@ -171,9 +171,11 @@ export class MarketCounterState {
  * pane. Taller windows (390x844 included) are untouched, and a phone held
  * sideways only gains. `market-shelf-room.spec.ts` holds the arithmetic.
  *
- * The empty footer under the shelf stays: it is the Post's live region,
- * and a footer that grew when a notice arrived would re-window the grid
- * under the player's cursor.
+ * The footer under the shelf is the Post's live region, and with nothing
+ * in it it takes no height (the shell's `footerQuiet`): the shelf and the
+ * pane get that band. A notice brings the band back while it is up, and
+ * the grid re-windows to the box that leaves, keeping the cursor's cell on
+ * the page (`remeasureWhenLayoutSettles`).
  *
  * ## Filters and sort (doc 24 §8)
  *

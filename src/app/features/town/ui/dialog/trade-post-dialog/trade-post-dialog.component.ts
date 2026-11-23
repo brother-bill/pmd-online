@@ -143,7 +143,8 @@ let nextId = 0;
         <app-pmd-dialog-frame
             [label]="t('story.market.title')"
             size="full"
-            [scroll]="frameScroll()">
+            [scroll]="frameScroll()"
+            [quietFooter]="footerQuiet()">
             <div class="head" pmdDialogHeader>
                 <div class="head-row">
                     <h2 class="title">{{ t('story.market.title') }}</h2>
@@ -258,12 +259,13 @@ let nextId = 0;
                 }
             </div>
 
-            <div class="footer" pmdDialogFooter>
+            <div class="footer" pmdDialogFooter [class.quiet]="footerQuiet()">
                 <!-- One live region for every counter: results are ANNOUNCED,
-                     not only shown (doc 24 §8). -->
+                     not only shown (doc 24 §8). Always in the DOM; with
+                     nothing in it the footer takes no height (footerQuiet). -->
                 <div role="status" aria-live="polite">
                     <p class="notice">{{ notice() }}</p>
-                    @if (source() === 'local' && !guestLocked()) {
+                    @if (delayed()) {
                     <p class="delayed" role="note">{{
                         t(store.market.rateLimited() ? 'story.market.rateLimited' : 'story.square.post.delayed')
                     }}</p>
@@ -431,11 +433,22 @@ let nextId = 0;
                 margin-top: 8px;
             }
 
+            /* Nothing to say: no band and no line (the frame's quietFooter
+               drops the band), so the shelves and their panes get its
+               height. */
+            .footer.quiet {
+                margin-top: 0;
+            }
+
             .notice {
                 margin: 0;
                 min-height: calc(14px * var(--ui-font-scale, 1));
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
+            }
+
+            .footer.quiet .notice {
+                min-height: 0;
             }
 
             .delayed {
@@ -487,6 +500,19 @@ export class TradePostDialogComponent {
     protected readonly frameScroll = computed<CounterScroll>(() =>
         this.guestLocked() ? 'body' : this.store.scroll(),
     );
+
+    /** The line that says the Post's server is slow and the shelf is a saved copy. */
+    protected readonly delayed = computed(() => this.source() === 'local' && !this.guestLocked());
+
+    /**
+     * The footer has nothing to say: no notice and no delayed line. Its band
+     * then takes no height and the counter's shelf and pane get it (about
+     * 95 CSS px at 1920x1080, where Your stall's price form scrolled beside
+     * that empty band; operator, 2026-11-23). A notice brings the band back,
+     * and the shelves under it re-window to the box that leaves
+     * (`remeasureWhenLayoutSettles`).
+     */
+    protected readonly footerQuiet = computed(() => !this.notice() && !this.delayed());
 
     /** "How the Post works" is open. */
     protected readonly howOpen = signal(false);

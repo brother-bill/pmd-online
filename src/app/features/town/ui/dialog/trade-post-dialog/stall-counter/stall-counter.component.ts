@@ -132,9 +132,12 @@ export class StallCounterState {
  * folds the subtitle while it is up. The shelf gains 61.7 px at 1080p: two
  * rows of two, and a pane tall enough for its description. At 1280x720 it
  * gains 42 (the subtitle was folded there already): one full row and a pane
- * 42 px taller. `stall-shelf-room.spec.ts` holds the arithmetic. The empty
- * footer under the shelf stays: it is the Post's live region (see the
- * Market's "Room for the shelf").
+ * 42 px taller. `stall-shelf-room.spec.ts` holds the arithmetic. The
+ * footer under the shelf, the Post's live region, takes no height while it
+ * has nothing to say (the shell's `footerQuiet`), so at 1080p the shelf and
+ * the pane also get the ~95 CSS px band it held, and How many and the
+ * asking price fit the pane without a scroll (see the Market's "Room for
+ * the shelf").
  *
  * Each shelf is `app-pmd-item-shelf`, the Kecleon counters' layout: an
  * `appPmdIconGrid` + `appPmdItemTileFit` grid of item tiles with its rail,

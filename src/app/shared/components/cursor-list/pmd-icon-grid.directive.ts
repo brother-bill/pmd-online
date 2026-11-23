@@ -20,6 +20,7 @@ import { BALANCE } from '../../config/balance.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { measureRowFit } from './row-fit';
+import { remeasureWhenLayoutSettles } from '../dialog/pmd-dialog-frame/layout-settled';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
 
 /** One rendered cell: the item, where it sits, and whether it is the cursor. */
@@ -465,6 +466,12 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
                 else this.rowInset.set(null);
             });
         });
+
+        // …and once the layout has SETTLED after a resize: a ResizeObserver
+        // callback reads whatever box the page is passing through (the old
+        // UI scale, rows a media query has not folded yet), and a count
+        // taken there stuck (layout-settled.ts has the Trade Post case).
+        remeasureWhenLayoutSettles(() => this.remeasure());
 
         this.destroyRef.onDestroy(() => {
             this.destroyed = true;
