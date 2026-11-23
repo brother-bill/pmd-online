@@ -109,6 +109,7 @@ import { PmdItemTileComponent } from '../../../../../shared/components/item-icon
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
 import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
+import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
 
 interface BagRow {
     itemId: string;
@@ -990,6 +991,7 @@ export class KecleonShopDialogComponent {
 
     private readonly data = injectDialogData(SHOP_DIALOG);
     private readonly progress = inject(ProgressService);
+    private readonly swatchFit = inject(SWATCH_FIT_TABLE);
     private readonly records = inject(TownRecordsService);
     private readonly emotes = inject(EmoteService);
     private readonly wardrobe = inject(WardrobeOwnershipService);
@@ -1204,10 +1206,12 @@ export class KecleonShopDialogComponent {
 
     /**
      * The Wares counter's swatch shelf (doc 22 §5.3): never a daily roll,
-     * always the whole catalogue this save has EARNED by clearing dungeons.
+     * always the whole catalogue this save has EARNED by clearing dungeons,
+     * less what the fit table does not offer (#4727). An owned swatch the
+     * table hides still sells back here: the Sell list reads the bag.
      */
     protected readonly swatches = computed(() =>
-        this.kind === 'wares' ? swatchShelf(this.progress.clearedIds()) : [],
+        this.kind === 'wares' ? swatchShelf(this.progress.clearedIds(), this.swatchFit) : [],
     );
 
     /**

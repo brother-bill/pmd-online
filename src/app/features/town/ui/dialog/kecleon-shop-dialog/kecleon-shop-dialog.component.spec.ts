@@ -31,6 +31,8 @@ import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
 import { SWATCH_LIST } from '../../../../../shared/config/swatch-registry';
+import type { SwatchFitTable } from '../../../../../shared/config/swatch-fit.config';
+import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { DailyCycleService } from '../../../../../core/services/daily-cycle/daily-cycle.service';
 import {
@@ -531,14 +533,23 @@ describe('KecleonShopDialogComponent', () => {
 describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
     let money = 900;
+    let bag: { itemId: string; qty: number; stickyQty?: number }[] = [];
     const cleared = signal<ReadonlySet<string>>(new Set());
+    /**
+     * The fit table (#4727), seeded: Tiny Woods' wall is offered whatever the
+     * grading pass (T3, #4732) decides, and its floor is unsuited, which is
+     * the case the Sell side has to keep listing.
+     */
+    const fit: SwatchFitTable = { TinyWoods: { wall: 'fine', floor: 'unsuited' } };
 
     beforeEach(async () => {
         cleared.set(new Set());
         money = 900;
+        bag = [];
         await TestBed.configureTestingModule({
             imports: [KecleonShopDialogComponent],
             providers: [
+                { provide: SWATCH_FIT_TABLE, useValue: fit },
                 { provide: DialogRef, useValue: { close: vi.fn() } },
                 { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
                 { provide: WaresStockService, useValue: waresStockStub(TODAY) },
@@ -549,7 +560,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
                         profileChanges: () => NEVER,
                         getProfile: async () => ({ money, rankPoints: 0 }),
                         getLeader: async () => null,
-                        getBag: async () => [],
+                        getBag: async () => bag.map(entry => ({ stickyQty: 0, ...entry })),
                         getStorage: async () => [],
                         getHome: async () => ({ id: 'main' }),
                         getTownRecords: async () => ({}),
@@ -692,6 +703,24 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         openShelf(el, 'Wallpaper');
         expect(empty(el)).toBeNull();
         expect(listsTinyWoodsWall(el)).toBe(true);
+    });
+
+    it('leaves an unsuited floor off the shelf, and still buys an owned one back (#4727)', async () => {
+        const tinyWoodsFloor = SWATCH_LIST.find(
+            s => s.dungeonId === 'tiny-woods' && s.section === 'floor',
+        )!;
+        const floorName = ITEM_CONFIGS[tinyWoodsFloor.id]?.name ?? tinyWoodsFloor.id;
+        const listsFloor = (el: HTMLElement): boolean =>
+            cellLabels(el).some(label => label.startsWith(`${floorName}, `));
+        cleared.set(new Set(['tiny-woods']));
+        bag = [{ itemId: tinyWoodsFloor.id, qty: 1 }];
+        const el = await render();
+        openShelf(el, 'Floor');
+        expect(listsFloor(el)).toBe(false);
+        openShelf(el, 'Wallpaper');
+        expect(listsTinyWoodsWall(el)).toBe(true);
+        openShelf(el, 'Sell');
+        expect(listsFloor(el)).toBe(true);
     });
 
     it('re-stocks the open shelf when a clear lands, with no reopen', async () => {

@@ -10,6 +10,9 @@ import { StoryStateService } from '../../story/services/story-state.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EXTERIOR_ID, exteriorSize, roomDoor } from '../../../shared/lib/home-layout/placement';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
+import type { SwatchDef } from '../../../shared/config/swatch-registry';
+import { swatchOffered, type SwatchFitTable } from '../../../shared/config/swatch-fit.config';
+import { SWATCH_FIT_TABLE } from '../../../shared/lib/home-layout/swatch-fit.token';
 import { SHOVEL_ITEM_ID } from '../../../shared/config/flower-genetics';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 
@@ -160,13 +163,19 @@ class FakeSave {
     }
 }
 
-function setup(configure: (save: FakeSave) => void = () => undefined) {
+/**
+ * `fit` seeds the swatch fit table (#4727) when a test needs a grade; left
+ * out, the store reads the real `SWATCH_FIT`, and the tests that do so pick
+ * their swatch with `offeredSwatch`, so the grading pass cannot break them.
+ */
+function setup(configure: (save: FakeSave) => void = () => undefined, fit?: SwatchFitTable) {
     const save = new FakeSave();
     configure(save);
     const markDirty = vi.fn();
     TestBed.configureTestingModule({
         providers: [
             HomeEditorStore,
+            ...(fit ? [{ provide: SWATCH_FIT_TABLE, useValue: fit }] : []),
             { provide: SaveService, useValue: save },
             { provide: SyncService, useValue: { markDirty } },
             // Recovery is a load-time read of the REAL database; the editor
@@ -179,6 +188,11 @@ function setup(configure: (save: FakeSave) => void = () => undefined) {
         ],
     });
     return { save, markDirty, store: TestBed.inject(HomeEditorStore) };
+}
+
+/** The first swatch of a section the real fit table offers. */
+function offeredSwatch(section: SwatchDef['section']): SwatchDef {
+    return SWATCH_LIST.find(s => s.section === section && swatchOffered(s))!;
 }
 
 /** Stock the storeroom with n copies of a piece. */
@@ -941,7 +955,7 @@ describe('HomeEditorStore — undo', () => {
     });
 
     it('reverts a swatch to the previous theme', async () => {
-        const wall = SWATCH_LIST.find(s => s.section === 'wall')!;
+        const wall = offeredSwatch('wall');
         const { store } = setup(s => stock(s, wall.id, 1));
         await store.openEditor();
         expect(store.room()!.wallpaper).toBeUndefined();
@@ -954,7 +968,7 @@ describe('HomeEditorStore — undo', () => {
 
 describe('HomeEditorStore — swatches', () => {
     it('refuses a swatch the player has not bought', async () => {
-        const floor = SWATCH_LIST.find(s => s.section === 'floor')!;
+        const floor = offeredSwatch('floor');
         const { store } = setup();
         await store.openEditor();
         expect(await store.applySwatch(floor.id)).toBe(false);
@@ -962,7 +976,7 @@ describe('HomeEditorStore — swatches', () => {
     });
 
     it('refuses to wallpaper the sky', async () => {
-        const wall = SWATCH_LIST.find(s => s.section === 'wall')!;
+        const wall = offeredSwatch('wall');
         const { store } = setup(s => stock(s, wall.id, 1));
         await store.openEditor();
         store.selectRoom(1);
@@ -971,7 +985,7 @@ describe('HomeEditorStore — swatches', () => {
     });
 
     it('is a swatch, not a placeable — it never enters the palette', async () => {
-        const wall = SWATCH_LIST.find(s => s.section === 'wall')!;
+        const wall = offeredSwatch('wall');
         const { store } = setup(s => {
             stock(s, wall.id, 1);
             stock(s, 'lamp', 1);
@@ -979,6 +993,55 @@ describe('HomeEditorStore — swatches', () => {
         await store.openEditor();
         expect(store.catalogue().map(r => r.furnitureId)).toEqual(['lamp']);
         expect(store.swatches().map(r => r.swatchId)).toEqual([wall.id]);
+    });
+});
+
+/**
+ * The fit table (#4727), seeded here so the grades are the test's own and
+ * not whatever the grading pass decides about a real atlas.
+ */
+describe('HomeEditorStore — swatch fit', () => {
+    const atlasWalls = SWATCH_LIST.filter(s => s.section === 'wall' && s.art.kind === 'atlas');
+    const tilesetOf = (def: SwatchDef): string => (def.art.kind === 'atlas' ? def.art.tileset : '');
+    const [unsuited, fine, best] = atlasWalls;
+    const fit: SwatchFitTable = {
+        [tilesetOf(unsuited)]: { wall: 'unsuited', floor: 'fine' },
+        [tilesetOf(fine)]: { wall: 'fine', floor: 'fine' },
+        [tilesetOf(best)]: { wall: 'best', floor: 'fine' },
+    };
+    const own = (save: FakeSave) => {
+        stock(save, unsuited.id, 1);
+        stock(save, fine.id, 1);
+        stock(save, best.id, 1);
+    };
+
+    it('lists what it offers best first, and leaves an unsuited swatch out', async () => {
+        const { store } = setup(own, fit);
+        await store.openEditor();
+        expect(store.swatches().map(r => r.swatchId)).toEqual([best.id, fine.id]);
+    });
+
+    it('refuses to apply an owned but unsuited swatch, and keeps it owned', async () => {
+        const { save, store } = setup(own, fit);
+        await store.openEditor();
+        expect(await store.applySwatch(unsuited.id)).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.swatch-locked');
+        expect(store.room()!.wallpaper).toBeUndefined();
+        expect(save.storage.find(e => e.itemId === unsuited.id)?.qty).toBe(1);
+    });
+
+    it('leaves a room already wearing an unsuited swatch as it is, and undo brings it back', async () => {
+        const { store } = setup(save => {
+            own(save);
+            save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [],
+                wallpaper: swatchRef(unsuited) }] };
+        }, fit);
+        await store.openEditor();
+        expect(store.room()!.wallpaper).toEqual(swatchRef(unsuited));
+        expect(await store.applySwatch(fine.id)).toBe(true);
+        expect(store.room()!.wallpaper).toEqual(swatchRef(fine));
+        expect(await store.undo()).toBe(true);
+        expect(store.room()!.wallpaper).toEqual(swatchRef(unsuited));
     });
 });
 
@@ -1217,7 +1280,7 @@ describe('HomeEditorStore — lift and carry', () => {
      * refusal ordering existed for the same reason.
      */
     it('writes the piece at its ORIGIN on every save made while it is carried', async () => {
-        const wall = SWATCH_LIST.find(sw => sw.section === 'wall')!;
+        const wall = offeredSwatch('wall');
         const { save, store, table } = await withPlacedTable(s => stock(s, wall.id, 1));
         store.setCursor({ x: 2, y: 2 });
         store.lift();

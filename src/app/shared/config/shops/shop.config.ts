@@ -5,6 +5,7 @@ import { GARDEN_CAN_IDS, ITEM_REGISTRY, WATERING_CAN_ID } from '../item-registry
 import type { ItemCategoryId } from '../item-registry';
 import { BALANCE } from '../balance.config';
 import { getSwatchDef, unlockedSwatches } from '../swatch-registry';
+import { SWATCH_FIT, compareSwatchFit, swatchOffered, type SwatchFitTable } from '../swatch-fit.config';
 import { emotePrice, getEmoteDef, shopEmotes } from '../emotes/emote-registry';
 import { FURNITURE_REGISTRY, getFurnitureDef } from '../furniture-registry';
 import { CRAFT_RECIPES, CRAFT_STATIONS, getCraftRecipe } from '../craft-recipes.config';
@@ -368,10 +369,18 @@ export function isWaresRollCandidate(itemId: string): boolean {
  * which is the fiction gating the list — "you can only decorate with a place
  * you remember" — not a dice roll they have to wait out.
  *
- * Sorted by id so two saves with the same clears render the same shelf.
+ * The fit table (#4727) then decides what of that is OFFERED: an
+ * `unsuited` theme is left off (it still sells back, through the bag), and
+ * the rest sort `best` first, then by id, so two saves with the same clears
+ * render the same shelf.
  */
-export function swatchShelf(cleared: ReadonlySet<string>): ShopStockEntry[] {
+export function swatchShelf(
+    cleared: ReadonlySet<string>,
+    fit: SwatchFitTable = SWATCH_FIT,
+): ShopStockEntry[] {
     return unlockedSwatches(cleared)
+        .filter(swatch => swatchOffered(swatch, fit))
+        .sort((a, b) => compareSwatchFit(a, b, fit))
         .map(swatch => {
             const pricing = SHOP_PRICING[swatch.id];
             return {
@@ -382,8 +391,7 @@ export function swatchShelf(cleared: ReadonlySet<string>): ShopStockEntry[] {
                 sellPrice: pricing?.sellPrice ?? BALANCE.swatchSellPrice,
                 unique: true,
             };
-        })
-        .sort((a, b) => a.itemKey.localeCompare(b.itemKey));
+        });
 }
 
 /**
