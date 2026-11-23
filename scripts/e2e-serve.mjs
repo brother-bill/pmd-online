@@ -81,7 +81,8 @@ function main(argv) {
     const community = argv.includes('--community');
     const root = community ? COMMUNITY_E2E_DIST : E2E_DIST;
     const port = community ? COMMUNITY_PORT : E2E_PORT;
-    if (checkBuilt({ dist: root }) !== 0) return 1;
+    const build = community ? 'pnpm run e2e:build:community' : 'pnpm run e2e:build';
+    if (checkBuilt({ dist: root, build }) !== 0) return 1;
     const server = createE2eServer({ root, port });
     server.listen(port, '0.0.0.0', () => {
         process.stdout.write(`[e2e:serve] Listening on http://localhost:${port} (GET and HEAD only).\n`);

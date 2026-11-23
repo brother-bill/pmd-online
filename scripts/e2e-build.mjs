@@ -182,12 +182,18 @@ export function builtIndex(dist = E2E_DIST) {
 }
 
 /** `--check-built`: exit code, after saying which build will be served. */
-export function checkBuilt({ dist = E2E_DIST, now = Date.now(), out = process.stdout, err = process.stderr } = {}) {
+export function checkBuilt({
+    dist = E2E_DIST,
+    build = 'pnpm run e2e:build',
+    now = Date.now(),
+    out = process.stdout,
+    err = process.stderr,
+} = {}) {
     const index = builtIndex(dist);
     if (!index) {
         err.write(
             `[e2e:serve] No e2e build at ${dist}. The webServer only serves; ` +
-                `build first, from apps/pmd-online/: pnpm run e2e:build\n`,
+                `build first, from apps/pmd-online/: ${build}\n`,
         );
         return 1;
     }
