@@ -704,8 +704,18 @@ const GARDEN: CampBiome = {
             { points: [[312, 194], [282, 194], [270, 182], [264, 174]], spacing: 0.26, scale: 0.52 },
         ],
     },
-    // A full tended lawn: mostly lawn and clumps, a little taller, long wisps only in its patches.
-    grass: { share: 1, mix: [0.55, 0.3, 0.15], height: 1.06 },
+    // A full tended lawn, in blades (2026-11-23): even and a little short, bright green, clover-like broad leaves, few gone to seed.
+    grass: {
+        share: 1, mix: [0.55, 0.3, 0.15], height: 1.06,
+        blades: {
+            height: 0.9,
+            // The lawn's ground is light: both ends darker than it, so the blades read against it.
+            tone: { sunlit: [0.94, 0.92, 0.7], deep: [0.6, 0.75, 0.8] },
+            dry: { share: 0.003, patch: 0.02, colour: 0xd0c47c },
+            kinds: { seed: 0.008, broad: 0.06 },
+            floor: 0.65,
+        },
+    },
     water: CAMP_3D.water,
     lightColumn: {
         // The painting's green shaft into the Gracidea on the stump.
