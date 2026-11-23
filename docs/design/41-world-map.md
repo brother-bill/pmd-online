@@ -1,8 +1,8 @@
 # 41 — The dungeon gate as a world map
 
-_Provenance: **written by a fleet job as a proposal**, not by the owner — fleet job #1047, 2026-09-22, from the owner's brief quoted below. **Design only: nothing under `src/` changes until the owner approves it and an implementation ticket exists.** Doc 18 is what happens when a fleet proposal is read as a work order. Three questions for the owner are at the end (§11)._
+_Provenance: **written by an automated job as a proposal**, not by the owner — automated job #1047, 2026-09-22, from the owner's brief quoted below. **Design only: nothing under `src/` changes until the owner approves it and an implementation ticket exists.** Doc 18 is what happens when an automated job's proposal is read as a work order. Three questions for the owner are at the end (§11)._
 
-**Status: W1 built (fleet job #1074, 2026-09-22). §11 answered by the owner
+**Status: W1 built (automated job #1074, 2026-09-22). §11 answered by the owner
 the same day: Q1 keep the chain, Q3 keep the short labels, Q2 is the owner's
 art decision and needs no code.** The art keys of §9 are wired
 behind a per-asset load check, so W2 is an upload, not a code change. Audited
@@ -10,14 +10,14 @@ against `main` @ `38110cd`.
 
 **W2 art: PUBLISHED.** The fourteen keys have been live on
 `assets.tahatime.com` since 2026-10-04 07:46 UTC (`last-modified`). Checked
-2026-10-13 (fleet job #2841): all fourteen answer 200 and are byte-identical
+2026-10-13 (automated job #2841): all fourteen answer 200 and are byte-identical
 to the package below, and the backdrop's ETag (R2's MD5) matches the file.
 `sea.png`, `sky.png` and `marker-party.png` 404, as intended. The paragraph
 below is the 2026-10-04 state, kept for its provenance.
 Since 2026-10-13 the overlay also never shows the placeholder as the first
 frame when the art exists: see §9 W2 "Loading".
 
-**W2 art package: committed, staged, NOT published (fleet job #2070,
+**W2 art package: committed, staged, NOT published (automated job #2070,
 2026-10-04).** The fourteen runtime PNGs — `backdrop.png`, `node-frame.png`
 and the twelve emblems — are in the repo at
 [`docs/reference/world-map-art/`](../reference/world-map-art/README.md), under
@@ -925,7 +925,7 @@ whole chain was testable while `title-intro.mp4` did not exist.
   coordinates are the contract the painter works to, so a motif that does not
   land under its node is an art fix, not a config fix.
 
-**State, 2026-10-04 (fleet job #2070): the package is committed and staged;
+**State, 2026-10-04 (automated job #2070): the package is committed and staged;
 publication is outstanding.**
 
 - *Pipeline chosen.* The brief settled §11 Q2 as "generate, then

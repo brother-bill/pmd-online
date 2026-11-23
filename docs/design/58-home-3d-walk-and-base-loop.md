@@ -1,6 +1,6 @@
 # 58 — The home in 3D: walking, furniture that reads, the home chest, and the base loop
 
-_Provenance: written 2026-10-07 by the fleet planning run of ticket #1652, from the owner's request of the same day after trying the 3D editor (#716), and revised the same day for the owner's three decisions (§6). **Plan only.** Every claim was read in the code at `502f50fd`; line numbers drift, so a child re-reads its lines first. The decisions are the planning run's, each marked **Decided**, except the three in §6, which are the owner's._
+_Provenance: written 2026-10-07 by the planning run of ticket #1652, from the owner's request of the same day after trying the 3D editor (#716), and revised the same day for the owner's three decisions (§6). **Plan only.** Every claim was read in the code at `502f50fd`; line numbers drift, so a child re-reads its lines first. The decisions are the planning run's, each marked **Decided**, except the three in §6, which are the owner's._
 
 _**Status 2026-10-12: BUILT.** Every §7 ticket has landed (2026-10-07/08), and the §6 decisions with them; [As built](#as-built-2026-10-12), after §7, maps each ticket to its PR and names what came after. Below that section this doc is still the plan, so read its "today" and "exists" as 2026-10-07._
 
@@ -894,7 +894,7 @@ Read from `git log` and the code on 2026-10-12. The PR numbers are pmd-online's;
 6. **Tier 0 has no chest.** The editor refuses at tier 0 (a tent), so a
    campsite player reaches home storage only at Kangaskhan's counter. This
    is unchanged and intended. The chest arrives with the cabin.
-7. **Playwright refuses to run inside fleet agent jobs** (#679). Every
+7. **Playwright refuses to run inside automated agent jobs** (#679). Every
    walk ticket's e2e change is therefore verified by CI, not by the job.
    Each ticket's unit specs carry the engine-side proof, and the e2e spec
    carries only the seam: real keys through Phaser's window listeners, the

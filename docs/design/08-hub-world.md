@@ -1,6 +1,6 @@
 # 08 — Hub World (Pokémon Square)
 
-_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (2026-07-05, `ade57a0`). Automated jobs have since edited it in place as each part shipped._
 
 When this doc was written the hub scene was a stub that auto-warped to the
 dungeon after 2s, on the Tiled map "pokemon-square-final.json". (Corrected

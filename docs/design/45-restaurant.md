@@ -1,18 +1,18 @@
 # 45 — The Restaurant: a multiplayer cooking game
 
-_Provenance: **written by a fleet job as a proposal**, not by the owner — fleet
+_Provenance: **written by an automated job as a proposal**, not by the owner — automated
 job #1158, 2026-09-23, from the owner's brief the same day ("an in-depth,
 detailed cooking game inside pmd-online … a restaurant building in the hub
 with a great exterior … Pokémon customers walk in, sit at tables and order …
 you cook it … everything must stay in sync in multiplayer"). **Design only:
 nothing under `src/`, `libs/` or api-time changes until the owner approves it
-and the tickets in §11 are filed.** Doc 18 is what happens when a fleet
+and the tickets in §11 are filed.** Doc 18 is what happens when an automated job's
 proposal is read as a work order. The three calls that are the owner's are
 marked **Decision for the owner**, with options and a recommendation; the
 recommendation is not an approval. Everything else is decided here and says
 why, so it can be argued with._
 
-_**Addendum (§12–§17)**, fleet job #1163, 2026-09-23: the owner's follow-up —
+_**Addendum (§12–§17)**, automated job #1163, 2026-09-23: the owner's follow-up —
 solo as a mode, ten-day runs with checkpoints and planning, difficulty that
 changes in kind, per-run upgrades and a layout editor, the radio, hands-on
 cooking, rewards, and hats on every Pokémon — with tickets R10–R16 and
@@ -1442,7 +1442,7 @@ the `animated-objects`/manifest steps of doc 42 §9, and swapping
 
 # Addendum — the run (§12–§17)
 
-_Provenance: **written by a fleet job as a proposal** — fleet job #1163,
+_Provenance: **written by an automated job as a proposal** — automated job #1163,
 2026-09-23, from the owner's follow-up after reading §1–§11 and R1's machine
 (pmd-online #322). The owner's intent, verbatim: "Is the cooking game playable
 solo? It needs to be, and should have checkpoints/day cycles so that one can

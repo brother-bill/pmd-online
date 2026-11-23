@@ -28,12 +28,11 @@ The gate is one rule, `DebugToolsService.canUseDevTools()`
 "Admin" is api-time's `admin:access` permission, as api-time answers it on
 `GET /pmd/dev-tools` (`{ devTools: boolean }`, `DevToolsAccessSchema` in
 `@singularity/pmd-contracts`, api-time ticket #4454), which is only asked in
-a production build opened with the flag. The game never calls an `/admin`
-route: api-time's admin origin check (`ADMIN_ORIGIN_CHECK=enforce`, which
-admits only `ADMIN_ORIGINS`, the admin console's host) refuses every cookie
-`/admin` request from pmd-online.com with `403 admin_origin_not_allowed`,
-which is why the old `GET /admin/rbac/me` read never opened the hub in
-production (owner report 2026-11-20). A player with the flag and no admin role gets nothing: no hub, no
+a production build opened with the flag. The game never calls an admin
+route: api-time admits cookie admin requests only from the admin console's
+own host and refuses every one from pmd-online.com with a 403, which is why
+the old admin-role read never opened the hub in production (owner report
+2026-11-20). A player with the flag and no admin role gets nothing: no hub, no
 hotkeys, no switches, and no test-API chunk download.
 
 Opening the gate turns **no** noisy tool on. Everything that changes how the

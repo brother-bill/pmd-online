@@ -1,12 +1,12 @@
 # 43 — One item manifest, a release calendar, and the art gap
 
-_Provenance: **written by a fleet job as a proposal**, not by the owner — fleet
+_Provenance: **written by an automated job as a proposal**, not by the owner — automated
 job #1147, 2026-09-23, from the owner's brief ("find where the decoration /
 base-building / wardrobe / flower art work left off, know what art is missing,
 and design a system to track and release items, including seasonal and future
 items"). **Design only: nothing under `src/`, `libs/` or api-time changes
 until the owner approves it and implementation tickets exist.** Doc 18 is
-what happens when a fleet proposal is read as a work order. Every decision
+what happens when an automated job's proposal is read as a work order. Every decision
 the owner has to take is marked **Decision for the owner**, with options and
 a recommendation. The recommendation is a recommendation, not an approval._
 
@@ -113,9 +113,9 @@ Festival (doc 13 §4, §6 and §10; doc 20's lantern wall) with no code behind i
 
 ### 1.2 The art state
 
-- **Pipeline** (operator machine, `~/pokemon-assets`, not in any fleet
-  checkout): `scripts/sheet/pixelize.py`, `crop-decor.py` (no batch mode),
-  `sheet.py`, `pipeline/bin/{ingest,serve-staging,diff-cdn,upload,r2-auth}.sh`,
+- **Pipeline** (the maintainers' asset workspace, `~/pokemon-assets`, not
+  public): `scripts/sheet/pixelize.py`, `crop-decor.py` (no batch mode),
+  `sheet.py`, `pipeline/bin/{ingest,serve-staging,diff-cdn,upload}.sh`,
   `custom/PROMPTS.md`. The D5 tileset fill-strip exporter does not exist.
   Staging == live CDN at 93 object sheets. Three crops are uncleaned in
   `custom/wip/`: `Painting_Hut`, `Garland_White`, `Window_Round`.
@@ -377,8 +377,7 @@ No author can know it when they write the row.
 
 > **Corrected 2026-11-21.** The release train and its release PR are gone
 > and `develop` is frozen (superseded 2026-09-29). Work merges to `main`, and a release is
-> a deploy: Build Site Images (`build-sites.yml`, `site=pmd-online`, from
-> `main` or `hotfix/*`) cuts the tag and its draft, and the version names
+> a deploy: the deploy pipeline (from `main` or `hotfix/*`) cuts the tag and its draft, and the version names
 > the singularity commit being **deployed**. The argument holds unchanged:
 > the version is minted after the item's PR merged, so no author can know
 > it. Read option (a)'s "bot commit on `develop`" below as a commit on
@@ -797,7 +796,7 @@ what makes them countable.
 ## 5. Ticket breakdown
 
 Sizes: S ≤ a day of agent work, M a few, L more. "Operator" means the owner's
-machine (`~/pokemon-assets`); no fleet job can run it.
+machine (`~/pokemon-assets`); no automated job can run it.
 
 | Ticket | Owner of the work | Size | Depends on | Scope |
 | --- | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 # 61 — Story audit, November 2026: the story as shipped, the placeholder map, continuity, direction
 
-_Provenance: **written by a fleet job as a writeup**, 2026-11-01, from the
+_Provenance: **written by an automated job as a writeup**, 2026-11-01, from the
 owner's brief the same day: "I want to do a writeup/audit on the entire
 acts/story lines of the game. I want to do another pass on everything we
 implemented. I am not sure we are heading in the right direction with the
@@ -719,7 +719,7 @@ Three documents point the same way, each adding a layer:
   Deoxys, two Partner vignettes, and the lake trio ending in Azelf's first
   vow. Twelve ripple choices across the game; three vows; the unbinding of
   Pecharunt; the farewell and the return.
-- **Doc 20 / doc 21** (fleet proposal, September): keep every beat, unhook
+- **Doc 20 / doc 21** (an automated job's proposal, September): keep every beat, unhook
   them from the dungeon index, hang them on regions and threads with gates;
   rewrite every Keeper under "wants something small, dislikes somebody,
   opinions before omens"; make two ripples open real optional branches
@@ -779,7 +779,7 @@ under doc 20's rules as they are written.
   already on the board have to be rewritten or moved, since they spend
   Uxie's voice at rank 1. Order of magnitude: Act 1 took from July to
   mid-October with the pipeline being built underneath it; Act 2 on the
-  finished pipeline is plausibly six to eight weeks of fleet content work
+  finished pipeline is plausibly six to eight weeks of automated content work
   if the owner writes or approves the scene briefs up front.
 - *Keeps*: everything. Act 1 is written to be this story's prologue.
 - *Risk*: the thing the owner is unsure about is the direction, and this
@@ -833,7 +833,7 @@ becomes a first-meeting scene with the region's want in it.
   becomes the model instead of the side thread; the quest board as is.
 - *Risk*: it is a different game emotionally. The farewell and the return
   are the thesis's proof, and this option can keep them only as an
-  epilogue. It also plays to the fleet's strength (lines, tables,
+  epilogue. It also plays to the automated jobs' strength (lines, tables,
   chatter) and away from staged S scenes, which may or may not be the
   trade the owner wants.
 

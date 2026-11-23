@@ -8,8 +8,8 @@ decision below, which stands as the record of 2026-11-19. B1 and C1, built
 under B, are kept: the house model stands in walk mode's slot view, and a
 deed holder's lot is decorated over its camp.
 
-2026-11-19, fleet job 6376 (planning ticket #4397). From doc 76 §2.4 rows
-E1–E3 and §4 item 1 (the 3D parity audit, fleet job 6370), and the handoff
+2026-11-19, automated job 6376 (planning ticket #4397). From doc 76 §2.4 rows
+E1–E3 and §4 item 1 (the 3D parity audit, automated job 6370), and the handoff
 `docs/handoffs/2026-11-18-3d-parity-audit.md` item 13. Read from the code;
 nothing was run.
 

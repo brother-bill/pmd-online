@@ -1,6 +1,6 @@
 # 28 — The Guild Register: verified Pokémon and items, the roster cap, pagination
 
-_Provenance: **written by the owner** (PR #18, 2026-09-11, from the owner's decisions of the same day). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (PR #18, 2026-09-11, from the owner's decisions of the same day). Automated jobs have since edited it in place as each part shipped._
 
 _Status: first pass, 2026-09-09, from the owner's decisions of the same day.
 Binds [doc 24](24-trading-and-market.md) (only registered goods trade),
@@ -98,7 +98,7 @@ the species, not the payload. That is the fairness property that matters.
 
 ### 3.1 Wild recruits: the acquisition protocol, v1 (rewritten 2026-10-16)
 
-_Status: **architecture only** (fleet job 3471, #2278). Nothing in this
+_Status: **architecture only** (automated job 3471, #2278). Nothing in this
 section is built, and **every number in it is a design value until ticket 4
 enforces it** — the ticket split, the declared file paths and the decisions
 taken here are in

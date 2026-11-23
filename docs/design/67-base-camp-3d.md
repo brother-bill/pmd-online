@@ -1,6 +1,6 @@
 # 67 — The base camp in 3D: the Forest pilot, as built
 
-_Provenance: written 2026-11-02 by fleet job 4776, the last child of #3303,
+_Provenance: written 2026-11-02 by automated job 4776, the last child of #3303,
 from the merged code at `16ebff8c` (pmd-online `main`, #1255), read file by
 file. **As built, not a plan.** Where this doc and the code disagree, the
 code wins; line numbers drift, so read the file before trusting a line. The
@@ -1109,8 +1109,8 @@ added 3 to 8 fps depending on what else stood. Render scale 0.5 instead of
 0.75 bought ~1 fps while the foliage stood, so the row keeps Low's 0.75.
 
 **Owed: the phone-profile numbers.** The table above (§9.2, desktop
-SwiftShader) is the only browser measurement so far. Fleet jobs cannot
-launch a browser (`config/fleet-e2e-guard.mjs`), and the phone probe has
+SwiftShader) is the only browser measurement so far. Automated jobs cannot
+launch a browser (the monorepo's e2e guard), and the phone probe has
 never run. The target is
 doc 58 §1.7's: at least 30 fps at Light on the software floor. The e2e test
 (§11) records one `camp3d-bench` annotation per CI run at the device's

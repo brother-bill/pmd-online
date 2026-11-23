@@ -192,23 +192,10 @@ Clear the override afterwards with `?assets=` or the F3 menu's
 `feature/` is the hand-managed prefix: no ingest category, no manifest and
 no `validate:content` row. The keys are unversioned (no `?v=`), so do not
 mark them immutable. A later re-cut of the same key needs a Cloudflare purge
-of that URL. Bucket and profile are as in `scripts/title-capture/README.md`.
-From this folder:
-
-```bash
-CC="public, max-age=86400"
-aws s3 cp feature/world-map s3://pmd-online-images/feature/world-map \
-    --recursive --exclude "*" --include "*.png" \
-    --profile r2-prod --content-type image/png --cache-control "$CC"
-# then confirm all 14 keys answer 200:
-for k in backdrop node-frame $(ls feature/world-map/emblem | sed 's/\.png$//;s/^/emblem\//'); do
-  curl -s -o /dev/null -w "%{http_code} feature/world-map/$k.png\n" "https://assets.tahatime.com/feature/world-map/$k.png"
-done
-```
-
-Before that upload each key returned 404. Cloudflare may have cached those
-misses, so if a key still 404s after an upload, purge
-`https://assets.tahatime.com/feature/world-map/*`.
+of that URL. A maintainer uploaded the 14 PNGs under
+`feature/world-map/` (`image/png`, a one-day cache) and confirmed each key
+answers 200. Before that upload each key returned 404, and the edge may
+cache such a miss, so a key that still 404s after an upload needs a purge.
 
 No app deploy is needed: the next time a player opens the map, each probe
 succeeds and the placeholder steps aside.

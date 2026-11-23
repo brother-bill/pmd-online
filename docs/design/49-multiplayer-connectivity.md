@@ -1,14 +1,13 @@
 # 49 — Multiplayer connectivity: signaling, ICE routes and owned infrastructure
 
-_Provenance: written by a fleet job on 2026-09-25 as a **measured proposal**.
+_Provenance: written by an automated job on 2026-09-25 as a **measured proposal**.
 The relay pin in §2 shipped with it, because it only replaces a proven-dead
 default. Everything under §5 and §6 is a recommendation that needs an owner
-decision. Nothing in production infra was changed, since the private infra
-repository belongs to another lane._
+decision. Nothing in production infrastructure was changed by it._
 
 _**Status, 2026-10-06: decided, and mostly built.** The owner chose **option
-D** (coturn on Hetzner), not the C this doc recommended, and placed it in the
-EU only, on hub-eu-1 (doc 52, 2026-09-30). The diagnostics in §3 reach
+D** (a self-hosted coturn), not the C this doc recommended, and placed it in the
+EU only, on a server the project already runs (doc 52, 2026-09-30). The diagnostics in §3 reach
 players and Sentry. §5 and §6 mark what was decided and what was built, and
 §7 records the state and the weak points on 2026-10-06 (#1579)._
 
@@ -19,7 +18,7 @@ link easier to survive. It did not ask what the link rides on.
 
 ## §1 The question, answered
 
-> Do Trystero and free servers make multiplayer slow? Would the Hetzner EU/NA
+> Do Trystero and free servers make multiplayer slow? Would [our own] EU/NA
 > hosts help?
 
 A party connection has three legs, and each fails in its own way:
@@ -28,7 +27,7 @@ A party connection has three legs, and each fails in its own way:
 |---|---|---|---|
 | **Signaling** (finding the room, swapping SDP) | Public Nostr relays over WebSocket | How long **joining** takes, and whether it works | Removing the dependence on volunteers (§5 A/B) |
 | **ICE route**, direct | Browser to browser. STUN (Google, Cloudflare) only discovers the address | Latency **during play**, fixed by geography | Nothing. No server sits on this path |
-| **ICE route**, relayed | coturn 4.18 on hub-eu-1 (Falkenstein) at `turn.pmd-online.com`, UDP and TCP 3478. TURN over TLS is staged off. **Signed-in players only**: api-time mints HMAC credentials on `GET /api/pmd/turn-credentials` (TTL 3600 s, bucketed, 10 a minute), and the party room passes them as `turnConfig` (doc 52 §2; `docs/audit/1406-ios-party.md` §5–§6). A guest's strict-NAT pair still does not connect | Whether strict-NAT players can play | Built: option D, EU only (§5). TLS and guests are what is left (§7) |
+| **ICE route**, relayed | coturn 4.18 on one EU server at `turn.pmd-online.com`, UDP and TCP 3478. TURN over TLS is staged off. **Signed-in players only**: api-time mints HMAC credentials on `GET /api/pmd/turn-credentials` (TTL 3600 s, bucketed, 10 a minute), and the party room passes them as `turnConfig` (doc 52 §2; `docs/audit/1406-ios-party.md` §5–§6). A guest's strict-NAT pair still does not connect | Whether strict-NAT players can play | Built: option D, EU only (§5). TLS and guests are what is left (§7) |
 
 So the free servers were **not** making play laggy. After `onPeerJoin`,
 no game message touches a relay. They **were** making joining slow and
@@ -120,7 +119,7 @@ pinned relay delivered none. The run's JSON is its `signaling-probe`
 artifact. It prunes nothing: that is still the re-probe above, by hand.
 
 **Re-probe, 2026-09-30** (doc 52 §3.2 cause 5, ticket 10). Five trials per
-relay, from a US fleet box, pinned list and `--all`. Raw output, the pinned
+relay, from a US machine, pinned list and `--all`. Raw output, the pinned
 relays' NIP-11 `software` and a connect-probe run are in
 [`../audit/2026-09-30-signaling-probe.json`](../audit/2026-09-30-signaling-probe.json).
 
@@ -226,19 +225,17 @@ sometimes fails" and not as "broken".
 
 ## §5 Owned infrastructure: options, costs and upkeep
 
-The existing hosts (guidelines/platform/orchestration-plan-2026-09.md §1.1):
-`tahatime-prod` is a Hetzner **Ashburn** cpx11 (2 vCPU / 1.9 GB, about 63%
-used) behind **Cloudflare Tunnel**. Its planned firewall is "SSH from you,
-nothing public". There is no EU pmd host today. Brobot's k3s is planned in
-an EU location.
+When this was written, the project's API ran on one small US server that
+was already well used, reached only through **Cloudflare Tunnel**, with no
+public ports open. There was no EU host for the game.
 
 | Option | Fixes | Cost | Upkeep / constraints |
 |---|---|---|---|
 | **A. Keep public relays, pinned + probed** (shipped) | Signaling reliability, mostly | 0 | Re-probe when joins degrade. Still volunteers with no SLA |
-| **B. Own a Nostr relay (strfry) and add it to the pinned list** | Guarantees one relay we control. Keeps the public ones as fallback, with no client protocol change | About 50-100 MB RAM. Signaling traffic is KBs per join | A WebSocket fits behind the existing Cloudflare Tunnel, so no new public port. Needs a write policy (accept only ephemeral kinds 20000-29999, rate limit) or it becomes a public relay. Sharing the 63%-used prod box is the risk; a separate €4-6 EU box, or the k3s cluster once it exists, avoids that. Region barely matters: about 1 RTT per signaling message |
+| **B. Own a Nostr relay (strfry) and add it to the pinned list** | Guarantees one relay we control. Keeps the public ones as fallback, with no client protocol change | About 50-100 MB RAM. Signaling traffic is KBs per join | A WebSocket fits behind the existing Cloudflare Tunnel, so no new public port. Needs a write policy (accept only ephemeral kinds 20000-29999, rate limit) or it becomes a public relay. Sharing the busy API server is the risk; a separate small EU server, or the cluster once it exists, avoids that. Region barely matters: about 1 RTT per signaling message |
 | **B'. Own WebSocket signaling (Trystero's non-Nostr strategy, or custom)** | Same as B, fewer moving parts | Similar | A **client protocol change**: old builds cannot reach it, so it would need a dual-strategy transition. Not worth it over B |
 | **C. Cloudflare Realtime TURN** | Strict-NAT pairs that fail today | $0.05 per GB relayed (Cloudflare docs). Only relayed pairs cost. A 4-player run's data channel is on the order of KB/s, so real cost is cents | Short-lived credentials need a **backend call** (api-time mints `iceServers` with a TTL; the API token never reaches the client). Anycast picks the nearest PoP, so region is solved. TLS on 443 gets through strict firewalls |
-| **D. coturn on Hetzner, per region** | Same as C | One small box per region. US traffic allowance is 1 TB vs 20 TB in the EU, about €1/TB over (secondary sources, check hetzner.com before ordering) | Needs **public UDP/TCP ports**, which Cloudflare Tunnel cannot carry. That conflicts with the "nothing public" firewall. Needs an NA box for NA pairs (an EU TURN adds a transatlantic detour to an NA-to-NA relayed pair), TURN REST secrets rotated through api-time, and abuse monitoring. The most upkeep of any option |
+| **D. Self-hosted coturn, per region** | Same as C | One small server per region. Rented servers include a monthly traffic allowance, often much smaller in the US than in the EU, with a per-TB charge above it | Needs **public UDP/TCP ports**, which Cloudflare Tunnel cannot carry. That conflicts with the "no public ports" rule. Needs an NA box for NA pairs (an EU TURN adds a transatlantic detour to an NA-to-NA relayed pair), TURN REST secrets rotated through api-time, and abuse monitoring. The most upkeep of any option |
 
 What STUN already gives: the four configured STUN servers are only asked
 for an address, never relay traffic, and are fine as they are.
@@ -251,10 +248,10 @@ was proposed. What each option came to:
 - **B and B': not built.** Nothing has needed them yet.
 - **C: not chosen.** Doc 52 §6 keeps the swap cheap: only api-time's
   minting would change.
-- **D: chosen and built, in the EU only.** coturn runs on hub-eu-1, not a
-  new box, with no NA box. hub-eu-1's firewall now carries TURN rules beside
-  its operator-only SSH rule, so the "nothing public" constraint above no
-  longer holds (doc 52 §2.2). §7.1 has the configuration.
+- **D: chosen and built, in the EU only.** coturn runs on an EU server the
+  project already had, not a new one, with no NA server. That server now
+  opens the TURN ports, so the "no public ports" constraint above no
+  longer holds for it (doc 52 §2.2). §7.1 has the configuration.
 
 ## §6 Recommendation and follow-ups
 
@@ -290,8 +287,8 @@ Each item is marked with what became of it by 2026-10-06.
 4. _**Not needed so far.** The 2026-09-30 re-probe pruned nothing (§2).
    #1630 runs that probe weekly in CI, so the next rot shows up there._
    **If public relays keep rotting:** option **B**, one strfry with an
-   ephemeral-only write policy, placed behind the tunnel on the k3s cluster
-   rather than on the prod cpx11. Add it to `PARTY_SIGNALING_RELAYS`
+   ephemeral-only write policy, placed behind the tunnel on the cluster
+   rather than on the API server. Add it to `PARTY_SIGNALING_RELAYS`
    alongside the public ones, never instead of them.
 5. _**Half done.** The diagnostics view and the connection report name the
    route (direct LAN, direct through NAT, relayed). `unavailable` is still
@@ -313,9 +310,9 @@ Each item is marked with what became of it by 2026-10-06.
 
 ## §7 State on 2026-10-06 (#1579)
 
-_Written 2026-10-06 for #1579, docs only. The infra facts are the private infra
-repository's `main` at `ec669c4`, as `docs/audit/1406-ios-party.md` §5–§6 read them on
-2026-10-04; the infra repo was not re-read for this section. Code lines are
+_Written 2026-10-06 for #1579, docs only. The server facts are as they stood
+on 2026-10-04 (`docs/audit/1406-ios-party.md` §5–§6), and were not re-read
+for this section. Code lines are
 pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
 `dist/`._
 
@@ -323,13 +320,13 @@ pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
 
 | | State | Source |
 |---|---|---|
-| Relay | coturn 4.18 (`coturn/coturn:4.18.0`) on hub-eu-1, the Hetzner cx33 in Falkenstein. It shares the box with the k3s control plane, Flux, CNPG and the CI runner. Reached at `turn.pmd-online.com`, a DNS-only record | audit §6; doc 52 §2.1–§2.2 |
+| Relay | coturn 4.18 (`coturn/coturn:4.18.0`) on one EU server, which also runs other services. Reached at `turn.pmd-online.com`, a DNS-only record | audit §6; doc 52 §2.1–§2.2 |
 | Listeners | UDP 3478 and TCP 3478. TURNS (5349, and 443 through `aux-server`) is merged but staged off with `tls.enabled: false` | audit §5; doc 52 §2.2 |
-| Relay range | **49152–59151, live since 2026-10-07** (#1626). When this section was written, the firewall held it to 49152–50151 (1,000 ports, about **25 signed-in party clients at once**, §7.2 item 7) and `relayPorts.max: 50151` held coturn to that rule. The operator applied the widening and the release on 2026-10-07; coturn runs `max-port=59151`, and UDP 51820 stays with WireGuard, so 9,999 ports are usable | audit §5–§6; doc 52 §2.2 |
+| Relay range | **49152–59151, live since 2026-10-07** (#1626). When this section was written, only 49152–50151 was open (1,000 ports, about **25 signed-in party clients at once**, §7.2 item 7) and `relayPorts.max: 50151` held coturn to that. The range was widened on 2026-10-07; coturn runs `max-port=59151`, and one port in the range is kept for the server's own use, so 9,999 ports are usable | audit §5–§6; doc 52 §2.2 |
 | Quotas | `user-quota` 120, `total-quota` 9000. `max-bps` is 262,144 B/s per allocation and `bps-capacity` is 6,250,000 B/s for the server. Both are provisional, because relayed traffic has never been measured | audit §5–§6 |
 | Credentials | `GET /api/pmd/turn-credentials` on api-time, bearer only. HMAC-SHA1 TURN REST credentials with a 3600 s TTL. The expiry is bucketed to TTL/4, so a re-fetch inside a bucket reuses the username, and the route allows 10 a minute per user. The client answers within 1.5 s and lets the fetch run on to 8 s. It refreshes at 75% of the TTL and retries every 60 s (`balance.config.ts:360-363`) | doc 52 §2.4; `turn-credentials.service.ts` |
 | Client | `turnConfig: [turnServerOf(turn)]` beside the pinned `relayConfig`, under the default ICE policy (`party-session.service.ts:1027-1037`). A late or refreshed set goes in through `applyTurnCredentials` (`:490-492`) | doc 52 §2.4 |
-| Runbook | Checks A–D have empty result rows: A is the `turnutils_uclient` smoke, then the denied-private-peer and expiry checks, and D is TLS. Recording them is #1626 | audit §5–§6; doc 52 header |
+| Acceptance checks | Checks A–D had no recorded results yet: A is the `turnutils_uclient` smoke, then the denied-private-peer and expiry checks, and D is TLS. Recording them is #1626 | audit §5–§6; doc 52 header |
 | Production | **The owner's connection report on 2026-10-06 read `turn: ok` on a direct route.** api-time production therefore mints credentials, which answers the audit's open "200 or `503 turn_unconfigured`" question (§5). ICE chose a direct pair because one existed, as designed. No relayed pair has been seen in production yet | the owner's report, in #1579 |
 
 ### §7.2 The weak points
@@ -354,7 +351,7 @@ pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
    and TCP 3478 but allows 443 gets no relay, even for a signed-in player.
    The chart, the Secret name and the 443 aux listener are all merged. What
    is missing is the certificate (its Cloudflare DNS-01 token) and the
-   switch. That is #1631, the owner's infra step after #1626.
+   switch. That is #1631, a maintainer's server step after #1626.
 4. **Late credentials miss the 20-offer pool.** Trystero builds 20 pooled
    offers at warmup, using the config of that moment (`offer-pool.mjs:5`,
    `poolSize = 20`). A set that lands after the 1.5 s answer bound reaches
@@ -407,8 +404,8 @@ pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
    does not change this. A data channel retransmits while its link lives,
    relayed or not, and loses what it held when the link closes.
 
-The owner's infra steps are tickets, not weak points: #1626 (the full relay
-range, and runbook checks A–D, including credential expiry) and #1631 (TURN
+The server steps are tickets, not weak points: #1626 (the full relay
+range, and acceptance checks A–D, including credential expiry) and #1631 (TURN
 over TLS). api-time's
 `PMD_TURN_SECRET` and `PMD_TURN_URLS` are done: the owner's report read
 `turn: ok` (§7.1).
@@ -466,7 +463,7 @@ like a fallback for a pair ICE cannot connect. It is the wrong one:
   (doc 50 §8, `:727`). "Guests have no account and so cannot enter. They
   keep P2P parties" (doc 50 `:740`). The players TURN cannot reach (item 2)
   are the ones pmd-world cannot reach either.
-- **It is EU-only.** It runs as one replica on hub-eu-1 (doc 50 `:144`). A
+- **It is EU-only.** It runs as one replica in the EU (doc 50 §3.3). A
   US player is 90–150 ms each way, which doc 50 itself calls not fine for
   combat, and "one more reason dungeons stay P2P" (`:147-151`). TURN puts
   that detour only on the pairs that need it. A world relay would put it on
@@ -474,8 +471,8 @@ like a fallback for a pair ICE cannot connect. It is the wrong one:
 - **Its frames are 4 KB.** A bigger frame is dropped with a strike
   (`WORLD_MAX_FRAME_BYTES = 4096`, doc 50 §10.1, `:764`). The relay fans out
   only the `WORLD_ACTIONS` allow-list (presence, chat, emote, the two invite
-  actions and rhythm; `libs/pmd-contracts/src/world.ts:167-176` in the
-  superproject). Floor sync, snapshots and combat
+  actions and rhythm; `WORLD_ACTIONS` in `@singularity/pmd-contracts`'
+  `world.ts`). Floor sync, snapshots and combat
   outcomes are none of those. Carrying them would take chunking and a new
   allow-list on a server whose design is that it never simulates the game.
 - **Doc 50 lists it as "Not planned".** "A party larger than 8: the party
@@ -490,12 +487,12 @@ like a fallback for a pair ICE cannot connect. It is the wrong one:
 |---|---|---|---|
 | #1624 | Bring doc 49 up to date: this section | — | — |
 | #1625 | Prefetch TURN credentials before a party join, so the offer pool is built with a relay | 4 | — |
-| #1626 | TURN relay: open the full 49152–59151 port range, and record runbook checks A–D, including credential expiry. The owner's infra step | 7 | — |
+| #1626 | TURN relay: open the full 49152–59151 port range, and record acceptance checks A–D, including credential expiry. A maintainer's server step | 7 | — |
 | #1627 | Connectivity outcome telemetry: sampled success, no-peer, time to first peer, link drops and host migration | 1 | — |
 | #1628 | Issue report: intent-delivery counts and searchable connectivity tags | 1, 8 | — |
 | #1629 | Co-op: a quiet sync chip while intents are unacknowledged, and a notice when delivery gives up (doc 39 §2.12) | 8 | — |
 | #1630 | Run the signaling-relay probe weekly in CI, and fail when the pinned list rots (§2) | — | — |
-| #1631 | TURN over TLS (phase B): TURNS on 5349 and 443. The owner's infra step | 3 | #1626 |
+| #1631 | TURN over TLS (phase B): TURNS on 5349 and 443. A maintainer's server step | 3 | #1626 |
 | #1632 | Read two weeks of connectivity telemetry from Sentry into this section, and decide the next relay steps | 1 | #1627 |
 | #1633 | Guest TURN: relay credentials for signed-out players | 2 | #1632 |
 
@@ -593,7 +590,7 @@ the paired event (§7.6.2). What can be read:
   pay for, and the measurement gap does not matter yet;
 - at 5 % or more, Q8's relayed `medianMs` values. The bar for an owner-gated
   NA-box ticket is a **median relayed RTT of 200 ms or more** across at
-  least 10 reports. That is above an EU–EU relayed pair through Falkenstein
+  least 10 reports. That is above an EU–EU relayed pair through the EU relay
   and below an NA–NA pair hair-pinned through it (two transatlantic legs
   each way). Without a region these values can only bound the question.
   So at ≥ 5 % the next step is a telemetry ticket first (a coarse region

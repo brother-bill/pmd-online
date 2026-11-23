@@ -1,6 +1,6 @@
 # 25 — The Marowak Dojo: solo mazes, and sparring with friends
 
-_Provenance: **written by the owner** (PR #18, 2026-09-11). Fleet jobs have since edited it in place as each part shipped._
+_Provenance: **written by the owner** (PR #18, 2026-09-11). Automated jobs have since edited it in place as each part shipped._
 
 _Status: first pass, 2026-09-09. One of the six feature documents under
 [doc 19](19-town-features.md), whose §1 (the three rules), §5 (authority
@@ -834,7 +834,7 @@ thread; the dojo only inherits the belt.
   doc 21's token day-caps).
 - **Offline**: a maze plays with the network down; the Spar tab shows the
   local spar record, which needs no network.
-- **e2e** (deploy-time, not fleet): open the dojo via
+- **e2e** (deploy-time, not in automated jobs): open the dojo via
   `openHubStation('dojo')`, enter `marowak-first`, win with the test-api
   `useMove` hook, see tickets on the Prizes tab.
 
@@ -883,7 +883,7 @@ authored line ("The mats are empty.") behind the tab so T5b has a home.
 - Every string is a `story.*` key in all three locales; `pnpm run
   validate:story-keys` green.
 - `pnpm exec eslint .`, `tsc --noEmit -p tsconfig.app.json`, `pnpm run
-  test` green. Skip Playwright (fleet job).
+  test` green. Skip Playwright (automated job).
 - Report `git status --porcelain` in the handoff.
 
 ### T5b — Sparring: teams on the floor-sync spine
@@ -916,6 +916,6 @@ rematch), §5.1 (level cap copies), §6's Spar panel, sidebar and results.
 - No word "rank" or "ranked" in any sparring string; records render as
   *claimed*.
 - `pnpm exec eslint .`, `tsc --noEmit -p tsconfig.app.json`, `pnpm run
-  test`, `pnpm run validate:story-keys` green. Skip Playwright (fleet
+  test`, `pnpm run validate:story-keys` green. Skip Playwright (automated
   job).
 - Report `git status --porcelain` in the handoff.
