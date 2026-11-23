@@ -15,7 +15,7 @@ import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zone-maps';
 import { campSolidBoxes, reachGrid } from '../../../../../testing/station-reach';
 import { CampFoliage, hedgeBushes } from './camp-3d-foliage';
-import { CampGrass } from './camp-3d-grass';
+import { CampBladeGrass } from './camp-3d-blade-grass';
 import { CampLook } from './camp-3d-look';
 import { foliageUniforms } from './camp-3d-materials';
 import { campSceneryPlacements, sceneryStandIns } from './camp-3d-scenery';
@@ -224,9 +224,9 @@ describe('the Snow\'s own world (doc 67 §14.5)', () => {
         expect(foliage.counts().flowers).toBe(0);
         expect(foliage.counts().ferns).toBe(0);
         foliage.dispose();
-        const grass = new CampGrass(world, foliageUniforms(), { seed: 'snow', share: biome.grass.share });
+        const grass = new CampBladeGrass(world, foliageUniforms(), { seed: 'snow', share: biome.grass.share });
         grass.applyGraphics(graphicsPreset('ultra'));
-        expect(grass.scattered).toBe(0);
+        expect([grass.scatter.max, grass.scattered, grass.count]).toEqual([0, 0, 0]);
         grass.dispose();
         expect(CAMP_3D_TERRAINS.filter(terrain => campBiome(terrain).snowfall !== undefined)).toEqual(['snow']);
     });
@@ -366,15 +366,14 @@ describe('the Cliff\'s own world (doc 67 §14.7)', () => {
         }
         expect(fallen).toEqual([]);
         foliage.dispose();
-        const grass = new CampGrass(world, foliageUniforms(), { seed: 'cliff', share: biome.grass.share });
+        // A blade's root, a cheaper read than a tuft's matrix: a hundred thousand of them.
+        const grass = new CampBladeGrass(world, foliageUniforms(), { seed: 'cliff', share: biome.grass.share });
         grass.applyGraphics(graphicsPreset('ultra'));
-        for (const mesh of grass.meshes) {
-            for (let i = 0; i < mesh.count; i++) {
-                mesh.getMatrixAt(i, m);
-                at.setFromMatrixPosition(m);
-                expect(world.fallAt(at.x, at.z)).toBe(0);
-            }
-        }
+        expect(grass.count).toBeGreaterThan(0);
+        const { root } = grass.scatter;
+        let over = 0;
+        for (let i = 0; i < grass.count; i++) if (world.fallAt(root[i * 4], root[i * 4 + 2]) > 0) over++;
+        expect(over).toBe(0);
         grass.dispose();
     });
 

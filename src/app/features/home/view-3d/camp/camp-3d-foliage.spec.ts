@@ -56,8 +56,8 @@ describe('CampFoliage', () => {
     };
 
     it('draws everything as named instanced meshes, opaque, culled by setting rather than by frustum', () => {
-        // The world's draws less the sky, the pond and the grass's variants (`CampGrass`).
-        expect(all).toHaveLength(CAMP_3D.worldCalls - 2 - CAMP_3D.grass.variants.length);
+        // The world's draws less the sky, the pond and the lawn's one draw of blades (`CampBladeGrass`).
+        expect(all).toHaveLength(CAMP_3D.worldCalls - 2 - 1);
         expect([named('tree-bark').length, named('tree-leaves').length, named('tree-far').length]).toEqual([variants, variants, variants]);
         expect([named('bush').length, named('rock').length]).toEqual([3, 4]);
         for (const mesh of all) {

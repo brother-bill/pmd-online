@@ -110,14 +110,26 @@ describe('scatterCampBlades', () => {
 
     it('grows only on grass ground, within reach, clear of every keep-out, rooted on the ground', () => {
         const { reach } = CAMP_3D.grass;
+        let inCamp = 0;
+        let outside = 0;
         for (let i = 0; i < field.count; i++) {
             const { x, y, z } = rootOf(i);
+            if (world.campDistance(x, z) === 0) inCamp++;
+            else outside++;
             expect(grassGround(world, x, z), `${x},${z}`).toBe(true);
             expect(clearOfKeepOut(keepOut, x, z), `${x},${z}`).toBe(true);
             expect(Math.hypot(x - world.centre.x, z - world.centre.z)).toBeLessThanOrEqual(reach + 1e-6);
             // Just under the drawn ground.
             expect(y + BLADE_SINK).toBeCloseTo(meshAt(x, z), 5);
         }
+        // The walked camp and the hills round it both get a lawn.
+        expect([inCamp, outside].every(n => n > 0)).toBe(true);
+        // The stall's ground grows blades until it is kept out.
+        const stall = keepOut[keepOut.length - 1];
+        const open = scatterCampBlades(world, 'forest', MAX);
+        const inStall = Array.from({ length: open.count }, (_, i) => [open.root[i * 4], open.root[i * 4 + 2]])
+            .some(([x, z]) => x >= stall.x0 && x <= stall.x1 && z >= stall.z0 && z <= stall.z1);
+        expect(inStall).toBe(true);
     });
 
     it('thins into a keep-out\'s edge: blades by one are shorter than in the open', () => {

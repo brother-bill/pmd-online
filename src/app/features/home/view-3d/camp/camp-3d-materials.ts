@@ -206,7 +206,7 @@ export function foliageMaterials(uniforms: FoliageUniforms, leafTexture: THREE.T
     };
 }
 
-/** The grass tufts' material (`CampGrass`): the forest's wind and rim, on its own so the grass can be built apart. */
+/** The grass tufts' material (the lake's near bank, `lakeside-grass.ts`; the camp grows blades): the forest's wind and rim. */
 export function grassMaterial(uniforms: FoliageUniforms): THREE.MeshLambertMaterial {
     return stylize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, {
         amp: CAMP_3D.wind.grass, rim: CAMP_3D.wind.rim.grass, key: 'grass',

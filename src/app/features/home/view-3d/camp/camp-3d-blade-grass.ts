@@ -5,7 +5,7 @@ import type { CampBiomeGrass } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { clearOfKeepOut } from './camp-3d-foliage';
-import { campGrassShown, grassGround, type CampLawn } from './camp-3d-grass';
+import { campGrassShown, grassGround, grassGroundBesideDirt, grassOffDirt, type CampLawn } from './camp-3d-grass';
 import { CAMP_GROUND_NOISE_GLSL, gridLines, type CampGroundOptions } from './camp-3d-ground';
 import type { FoliageUniforms } from './camp-3d-materials';
 import { fbm, smoothstep } from './camp-noise';
@@ -26,13 +26,13 @@ import type { CampWorld, WorldRect } from './camp-world';
  *   and the ground's under it, square-root bytes, with the ground's normal's x
  *   and z in their fourth).
  * - **Where and which.** `scatterCampBlades`: seeded from the camp, never
- *   the gameplay RNG, on grass ground clear of every keep-out (the tufts'
- *   rules, `grassGround`, `campCoverKeepOut`), denser in meadows, full on
+ *   the gameplay RNG, on grass ground clear of every keep-out (`grassGround`,
+ *   `campCoverKeepOut`), denser in meadows, full on
  *   the camp and round it, thinning out where the camera never looks.
  *   The ground's colour, normal and edge are read off a grid
  *   (`sampleBladeGround`) rather than per blade: a blade near a path, the
  *   pond or a keep-out grows shorter, so the lawn thins into it.
- * - **When.** As the tufts (`campGrassShown`): a setting draws the first
+ * - **When.** `campGrassShown`: a setting draws the first
  *   `foliageDensity` share of the scatter from `grass.fromDensity` up, and
  *   none below it (Low and the software row).
  * - **Shader.** Three's Lambert with `onBeforeCompile` (`patchBladeShader`),
@@ -86,10 +86,15 @@ interface BladeGround {
 
 /**
  * The grid the blades read their ground from, world units a cell. Its
- * diagonal (0.35) is narrower than any strip of non-grass ground (a trail's
- * dirt is 0.6 or more across), so a strip that crosses a cell covers one of
- * its corners: a cell whose four corners are open is all grass ground, and
- * only a blade in a cell with a closed corner needs the exact test.
+ * diagonal (0.35) is narrower than any strip of dirt (a trail's is 0.6 or
+ * more across), so a strip that crosses a cell covers one of its corners:
+ * a cell whose four corners are open has no dirt in it, and only a blade
+ * in a cell with a closed corner needs the dirt's costly test. The pond's,
+ * the pools', the bank's and the drop's edges follow the heightmap's own
+ * texels, finer than the grid, so every blade takes their cheap test
+ * (`grassGroundBesideDirt`; `camp-3d-cover.spec.ts` holds every blade of
+ * every real camp to the whole rule, and caught a pool's shore and specks
+ * of bank slipping between the nodes when they were the grid's too).
  */
 const GROUND_STEP = 0.25;
 
@@ -272,8 +277,8 @@ interface BladeScatterGround {
  * whatever order the settings come in, blade `i` is the same blade. Each
  * blade lands on the camp and round it (`bladeRect`); its ground (colour,
  * normal, edge) is the grid's (`sampleBladeGround`) and its root the drawn
- * mesh's (`campGroundMeshHeight`); the exact grass-ground test runs only
- * in a grid cell with a closed corner.
+ * mesh's (`campGroundMeshHeight`); the dirt's test runs only in a grid
+ * cell with a closed corner, the rest of grass ground's for every blade.
  */
 export class CampBladeScatter implements CampBladeField {
     readonly root: Float32Array;
@@ -338,7 +343,8 @@ export class CampBladeScatter implements CampBladeField {
             if ((x - centre.x) ** 2 + (z - centre.z) ** 2 > reach2) continue;
             sampleAt(field, field.edge, 1, x, z, one);
             const edge = one[0];
-            if (edge <= 0 || !clearOfKeepOut(keepOut, x, z) || (!cellOpen(field, x, z) && !grassGround(world, x, z))) continue;
+            if (edge <= 0 || !clearOfKeepOut(keepOut, x, z) || !grassGroundBesideDirt(world, x, z)) continue;
+            if (!cellOpen(field, x, z) && !grassOffDirt(world, x, z)) continue;
             const k = count * 4;
             root[k] = x;
             root[k + 1] = groundAt(x, z) - BLADE_SINK;

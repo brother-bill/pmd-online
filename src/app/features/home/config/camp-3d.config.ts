@@ -524,30 +524,23 @@ export const CAMP_3D = {
         flowerColours: [0xe8433f, 0xf5c53a, 0x5a7fe0, 0xf4f1ea, 0xb16ad8, 0xff8a4a],
     },
     /**
-     * The grass (`camp-3d-grass.ts`, #3303 step 7; denser, owner 2026-11-21):
-     * one instanced draw per tuft variant, `tufts` of them scattered once
-     * within `reach` of the camp's centre, seeded by the camp, on grass
-     * ground only (never the yard's dirt, the path, the pond or the camp's
-     * tree bank) and clear of the yard, the ways off and Sudowoodo's stall.
+     * The grass every camp shares (`camp-3d-grass.ts`): its blades scatter
+     * within `reach` of the camp's centre, and a setting draws them only
+     * from `fromDensity` of cover up, so Low (Light, 0.35) and the software
+     * row draw none, and Medium (0.6), High and Ultra draw theirs. The camp's
+     * lawn is the blades (`blades`, owner 2026-11-23); until then it was
+     * tufts, 18,000 of one 96-triangle shape until 2026-11-22 and then
+     * 30,000 of the three `variants`. `triangleBudget` is that first Ultra
+     * lawn, still every camp's cap (`camp-3d-cover.spec.ts`).
      *
-     * It is the phone tier's biggest single saving, so it is Full's alone:
-     * a setting draws its share of the tufts only from `fromDensity` of
-     * cover up. Low (Light, 0.35) draws none; Medium (0.6), High (Full)
-     * and Ultra draw theirs. Until 2026-11-22 it was 18,000 tufts of one
-     * 96-triangle shape (High 15,300 tufts, 1.47M of the camp's 3.43M
-     * triangles); `triangleBudget` is that Ultra lawn, and the denser lawn
-     * of cheaper tufts stays under it at every setting
-     * (`camp-3d-grass.spec.ts`), so more tufts cost no more triangles.
-     * A variant's `share` is its part of the scatter, `tall` grown in
-     * the noise's patches (a camp's own mix is its biome row's,
-     * `CampBiomeGrass`); `sway` multiplies its blades' wind weight, so the
-     * tall wisps move more than the lawn and the low clumps less, all of
-     * them still under Reduce Motion (`uWind` 0 stills every weight);
-     * `jitter` is each tuft's color (hue and lightness, ±half) and height
-     * (±half).
+     * `variants` are the tufts the lake's near bank still grows
+     * (`lakeside-grass.ts`, its own count and mix in `FISHING_3D.grass`):
+     * a short lawn, a low broad clump and tall wisps, each built by
+     * `grassTuft` from its blade count, segments and size, `sway`
+     * multiplying its blades' wind weight (Reduce Motion's `uWind` 0 still
+     * stills every one).
      */
     grass: {
-        tufts: 30000,
         reach: 34,
         fromDensity: 0.5,
         triangleBudget: 18000 * 96,
@@ -556,22 +549,21 @@ export const CAMP_3D = {
             { name: 'clump', share: 0.3, sway: 0.7, blades: 14, segs: 2, spread: 0.17, height: 0.09, heightSpread: 0.09, lean: 0.05, width: 0.05 },
             { name: 'tall', share: 0.2, sway: 1.8, blades: 7, segs: 4, spread: 0.1, height: 0.3, heightSpread: 0.24, lean: 0.12, width: 0.034 },
         ],
-        jitter: { hue: 0.04, light: 0.16, height: 0.3 },
     },
     /**
      * The blade lawn (`camp-3d-blade-grass.ts`, owner 2026-11-23, after
      * spacejack/terra's idea): single thin blades, one strip of `segs`
      * rows and a pointed tip (`2 × segs − 1` triangles), drawn as ONE
-     * instanced draw, a camp whose biome row asks for it
-     * (`CampBiomeGrass.blades`) growing them in place of the tufts.
+     * instanced draw, on every camp: a camp grows its `CampBiomeGrass`
+     * share of `count`, at its own height and tint (the Snow none).
      *
      * - **How many.** `count` scattered once at full density (Ultra) from
      *   the camp's seed; a setting draws the first `foliageDensity` share
      *   of them from `grass.fromDensity` up, none below (Low and the
      *   software row). At 7 triangles and 9 vertices a blade, every preset
-     *   draws fewer of both than the tufts did there, the Forest's shrubs
-     *   counted in (Ultra's 230,000 are 1.61M triangles, under
-     *   `grass.triangleBudget`).
+     *   draws fewer of both than the tufts did there, each camp's shrubs
+     *   counted in (the Forest's and the Garden's Ultra 230,000 are 1.61M
+     *   triangles, under `grass.triangleBudget`).
      * - **Where.** Grass ground off every keep-out, as the tufts. Dense
      *   in meadows of `meadow` noise and thin between (`floor` of the
      *   density there), full on the camp and `falloff.from` units round it,
@@ -627,8 +619,8 @@ export const CAMP_3D = {
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
      * a near and a far draw per tree variant and its bark, the ground
      * cover (flower heads and stems, ferns, three bushes, the camp's
-     * three shrubs, four rocks) and the grass, one a tuft variant (the
-     * Forest's blades, one). Each ground pickup is one more, like a yard piece. A slot
+     * three shrubs, four rocks) and the grass, one draw of blades (three
+     * tuft variants until 2026-11-23). Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
      * and `models`. The authored landscape (`CampScenery`) is not in
@@ -638,7 +630,7 @@ export const CAMP_3D = {
      */
     houseCalls: 1,
     sceneryCalls: 2,
-    worldCalls: 2 + 8 * 3 + 10 + 3 + 3,
+    worldCalls: 2 + 8 * 3 + 10 + 3 + 1,
     /**
      * The phone tiers' measured budget (#3303 step 7, doc 58 §1.7), held
      * EXACTLY by `camp-3d-scene.spec.ts`, so a new draw is a decision that
@@ -680,9 +672,8 @@ export const CAMP_3D = {
      * and none at Light (`shrubsFrom`). 2026-11-23 (owner, blade grass):
      * −2 main at Full, the Forest's lawn ONE draw of single blades
      * (`blades`) where its tufts were three; casting nothing, kept from
-     * GTAO, none at Light. Every other camp keeps its three tuft draws
-     * until the blades' look is approved, so its Full main pass is this
-     * one plus two at most (`worldCalls` still counts the three).
+     * GTAO, none at Light. The same day, the owner approved the look and
+     * every camp's lawn became the same one draw (`worldCalls` −2).
      */
     drawBudget: {
         full: { main: 77, shadow: 44, ao: 18 },

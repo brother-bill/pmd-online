@@ -19,9 +19,9 @@ import type { CampId } from '../../../shared/config/terrain-registry';
  *   colours (each a dark, mid and light hex), absent the Forest's.
  * - `cover`: the ground cover's counts, as `CAMP_3D.cover`, plus the
  *   scattered rocks' size and colour (`rockScale`, `rockColour`, `moss`).
- * - `grass`: the share of `CAMP_3D.grass.tufts` the camp grows, and how
- *   its tufts look (`CampBiomeGrass`: the variants' mix, their height, a
- *   tint), absent the Forest's.
+ * - `grass`: the share of `CAMP_3D.blades.count` the camp grows, and how
+ *   its blades look (`CampBiomeGrass`: their height, a tint), absent the
+ *   Forest's.
  * - `look`: the light, sky and fog per time of day (`camp-3d-look.ts`).
  *
  * Deliberately free of three.js, like `camp-3d.config.ts`.
@@ -141,21 +141,15 @@ export interface CampBiomeRiver {
 }
 
 /**
- * A camp's lawn (`CampGrass`): `share` of `CAMP_3D.grass.tufts`; `mix` the
- * scatter's part of each tuft variant in `CAMP_3D.grass.variants`' order
- * (lawn, clump, tall; the tall wisps grow in patches, up to twice their
- * part inside one), absent the variants' own shares; `height` multiplies
- * every tuft's height, absent 1; `tint` leans the tufts' color from the
- * ground's grass color toward `colour` (sRGB hex) by `amount` (0..1),
- * absent none. Height and tint cost nothing: the triangles are the mix's.
- * `blades`: the camp grows the blade lawn (`CampBladeGrass`,
- * `CAMP_3D.blades`, `share` of its `count`) in place of the tufts, which
- * then read none of `mix`, `height` and `tint`; absent, the tufts.
+ * A camp's lawn of single blades (`CampBladeGrass`, `CAMP_3D.blades`, owner
+ * 2026-11-23): `share` of `CAMP_3D.blades.count`, 0 for none; `height`
+ * multiplies every blade's height, absent 1; `tint` leans each blade's own
+ * color from the ground's grass color toward `colour` (sRGB hex) by
+ * `amount` (0..1), absent none, the root keeping the ground's. Height and
+ * tint cost nothing: the triangles are the share's.
  */
 export interface CampBiomeGrass {
     readonly share: number;
-    readonly blades?: boolean;
-    readonly mix?: readonly [number, number, number];
     readonly height?: number;
     readonly tint?: { readonly colour: number; readonly amount: number };
 }
@@ -290,8 +284,8 @@ const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
     forest: CAMP_3D.forest,
     cover: { ...CAMP_3D.cover, shrubs: 120, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0 },
-    // Single blades, not tufts (owner 2026-11-23, `CAMP_3D.blades`).
-    grass: { share: 1, blades: true },
+    // The whole of `CAMP_3D.blades.count`, the Forest's own height and color.
+    grass: { share: 1 },
     water: CAMP_3D.water,
     lightColumn: null,
     look: { times: CAMP_3D.look.times, fog: CAMP_3D.look.fog },
@@ -362,7 +356,7 @@ const CAVESTOP: CampBiome = {
         viewClear: 9,
     },
     // A shaded hollow: single blades (owner 2026-11-23), a little shorter.
-    grass: { share: 0.7, blades: true, height: 0.9 },
+    grass: { share: 0.7, height: 0.9 },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
@@ -446,7 +440,7 @@ const SPRING: CampBiome = {
         viewClear: 0,
     },
     // Lush and damp: single blades (owner 2026-11-23), taller.
-    grass: { share: 0.85, blades: true, height: 1.12 },
+    grass: { share: 0.85, height: 1.12 },
     water: {
         ...CAMP_3D.water,
         // The painting's teal, a lit shallow over a deep green-blue; the shore
@@ -665,7 +659,7 @@ const GARDEN: CampBiome = {
         ],
     },
     // A full tended lawn: single blades (owner 2026-11-23), a little taller.
-    grass: { share: 1, blades: true, height: 1.06 },
+    grass: { share: 1, height: 1.06 },
     water: CAMP_3D.water,
     lightColumn: {
         // The painting's green shaft into the Gracidea on the stump.
@@ -761,7 +755,7 @@ const CLIFF: CampBiome = {
         viewClear: 6,
     },
     // A ledge in the wind: single blades (owner 2026-11-23), half the Forest's.
-    grass: { share: 0.5, blades: true },
+    grass: { share: 0.5 },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
@@ -866,7 +860,7 @@ const CANYON: CampBiome = {
         viewClear: 6,
     },
     // Sparse dry grass: single blades (owner 2026-11-23), a third of the Forest's, leaning to straw.
-    grass: { share: 0.3, blades: true, height: 0.95, tint: { colour: 0xd8c27a, amount: 0.35 } },
+    grass: { share: 0.3, height: 0.95, tint: { colour: 0xd8c27a, amount: 0.35 } },
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
