@@ -47,7 +47,7 @@ import { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
 import type * as Camp3dWildFlowersChunk from './camp-3d-wild-flowers';
-import { CampLazyWildFlowers } from './camp-3d-wild-flower-host';
+import { campFlowerKeepOut, CampLazyWildFlowers } from './camp-3d-wild-flower-host';
 import { campCoverKeepOut, CampGrass, CampLazyLawn, type CampLawn } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
 import { CampLook } from './camp-3d-look';
@@ -488,11 +488,12 @@ export class Camp3dScene {
             const grassShare = (options.foliage ?? FULL_FOLIAGE).cover * biome.grass.share;
             const ground = options.ground ?? CAMP_3D.world;
             const mesh = { size: ground.size, coarseStep: ground.coarseStep * this.groundStepScale };
-            // The Forest grows single blades (owner 2026-11-23), their own chunk; every
-            // other camp keeps its tufts until that look is approved.
-            this.grass = biome.grass.blades
+            // A camp whose biome grows single blades (owner 2026-11-23) loads them as
+            // their own chunk, in its own look; a camp without keeps its tufts.
+            const blades = biome.grass.blades;
+            this.grass = blades
                 ? new CampLazyLawn(() => this.loadBladeGrass().then(chunk => new chunk.CampBladeGrass(this.world, this.uniforms, {
-                    seed: this.facts.terrainId, share: grassShare, keepOut, mesh,
+                    seed: this.facts.terrainId, share: grassShare, keepOut, mesh, look: blades,
                 })))
                 : new CampGrass(this.world, this.uniforms, { seed: this.facts.terrainId, share: grassShare, keepOut, look: biome.grass });
             built.push(this.grass);
@@ -502,7 +503,13 @@ export class Camp3dScene {
             const wild = biome.cover.wildFlowers;
             this.wildFlowers = wild
                 ? new CampLazyWildFlowers(() => this.loadWildFlowers().then(chunk => new chunk.CampWildFlowers(
-                    chunk.scatterWildFlowers(this.world, wild, this.facts.terrainId, keepOut, (options.foliage ?? FULL_FOLIAGE).cover),
+                    chunk.scatterWildFlowers(this.world, wild, {
+                        seed: this.facts.terrainId,
+                        keepOut,
+                        clear: campFlowerKeepOut(this.facts, this.field.worldPerPx),
+                        detail: (options.foliage ?? FULL_FOLIAGE).cover,
+                        lawn: biome.grass.blades,
+                    }),
                     this.uniforms,
                     id => this.models.load(id, this.noModel, 'phone').then(model => (model === this.noModel ? null : model)),
                 )))

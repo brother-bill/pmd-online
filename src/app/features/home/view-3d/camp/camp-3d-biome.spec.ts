@@ -15,6 +15,7 @@ import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zone-maps';
 import { campSolidBoxes, reachGrid } from '../../../../../testing/station-reach';
 import { CampFoliage, hedgeBushes } from './camp-3d-foliage';
+import { CampBladeGrass } from './camp-3d-blade-grass';
 import { CampGrass } from './camp-3d-grass';
 import { CampLook } from './camp-3d-look';
 import { foliageUniforms } from './camp-3d-materials';
@@ -370,13 +371,13 @@ describe('the Cliff\'s own world (doc 67 §14.7)', () => {
         }
         expect(fallen).toEqual([]);
         foliage.dispose();
-        const grass = new CampGrass(world, foliageUniforms(), { seed: 'cliff', share: biome.grass.share });
+        // Its lawn is blades (2026-11-23), both layers rooted above the drop.
+        const grass = new CampBladeGrass(world, foliageUniforms(), { seed: 'cliff', share: biome.grass.share, look: biome.grass.blades });
         grass.applyGraphics(graphicsPreset('ultra'));
-        for (const mesh of grass.meshes) {
-            for (let i = 0; i < mesh.count; i++) {
-                mesh.getMatrixAt(i, m);
-                at.setFromMatrixPosition(m);
-                expect(world.fallAt(at.x, at.z)).toBe(0);
+        expect(grass.count).toBeGreaterThan(0);
+        for (const of of [grass.scatter, grass.under]) {
+            for (let i = 0; i < of.count; i++) {
+                if (world.fallAt(of.root[i * 4], of.root[i * 4 + 2]) > 0) expect.fail(`a blade at ${of.root[i * 4]},${of.root[i * 4 + 2]} on the drop`);
             }
         }
         grass.dispose();

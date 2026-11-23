@@ -2,12 +2,15 @@ import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import type { CampBiomeBlades } from '../../config/camp-biome.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
+import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { clearOfKeepOut } from './camp-3d-foliage';
 import { campGrassShown, grassGround, type CampLawn } from './camp-3d-grass';
 import { gridLines, type CampGroundOptions } from './camp-3d-ground';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
 import type { FoliageUniforms } from './camp-3d-materials';
+import { lawnLookHeight, lawnLush, lawnNoiseAt, lawnPatch } from './camp-3d-lawn-height';
 import { fbm, smoothstep } from './camp-noise';
 import type { CampWorld, WorldRect } from './camp-world';
 
@@ -18,22 +21,27 @@ import type { CampWorld, WorldRect } from './camp-world';
  * times, built in the vertex shader from per-blade numbers, shaded from a
  * dark root to a lit tip over the ground's own colour); the code is ours.
  *
- * - **One draw.** A `Mesh` on an `InstancedBufferGeometry`: the base is one
- *   strip (`bladeStrip`: x across the blade, -1..1, and y up it, 0..1,
- *   rows of two and a pointed tip), and each blade is four attributes:
- *   `aRoot` (its root, world, and its turn), `aShape` (width, height, lean
- *   and curve, a byte each), `aColour` and `aGround` (the blade's colour
- *   and the ground's under it, square-root bytes, with the ground's normal's x
- *   and z in their fourth).
- * - **Where and which.** `scatterCampBlades`: seeded from the camp, never
+ * - **Two draws, one material.** Each a `Mesh` on an
+ *   `InstancedBufferGeometry`: the blades (a strip of `segs` rows,
+ *   `bladeStrip`: x across the blade, -1..1, and y up it, 0..1, rows of
+ *   two and a pointed tip) and under them the short under-layer
+ *   (`blades.under`, two rows: owner, "less empty space between blades").
+ *   Each blade is five attributes: `aRoot` (its root, world, and its turn),
+ *   `aShape` (width, height, lean and curve, a byte each), `aColour` and
+ *   `aGround` (the blade's colour and the ground's under it, square-root
+ *   bytes, with the ground's normal's x and z in their fourth) and `aKind`
+ *   (its dry tip, broad leaf, seed head and sway weight).
+ * - **Where and which.** `CampBladeScatter`: seeded from the camp, never
  *   the gameplay RNG, on grass ground clear of every keep-out (the tufts'
  *   rules, `grassGround`, `campCoverKeepOut`), denser in meadows, full on
  *   the camp and round it, thinning out where the camera never looks.
- *   The ground's colour, normal and edge are read off a grid
- *   (`sampleBladeGround`) rather than per blade: a blade near a path, the
- *   pond or a keep-out grows shorter, so the lawn thins into it.
+ *   The ground's colour, normal, edge and four noises (the meadows, the
+ *   height patches, the colour patches and the dry ones) are read off a
+ *   grid (`CampBladeGround`) rather than per blade, one grid for both
+ *   layers: a blade near a path, the pond or a keep-out grows shorter, so
+ *   the lawn thins into it.
  * - **When.** As the tufts (`campGrassShown`): a setting draws the first
- *   `foliageDensity` share of the scatter from `grass.fromDensity` up, and
+ *   `foliageDensity` share of each layer from `grass.fromDensity` up, and
  *   none below it (Low and the software row).
  * - **Shader.** Three's Lambert with `onBeforeCompile` (`patchBladeShader`),
  *   so the sun and the sky's light by time of day, the fog and the sun's
@@ -43,6 +51,9 @@ import type { CampWorld, WorldRect } from './camp-world';
  *
  * It casts no shadow and is kept from the AO pass, as the tufts were.
  */
+
+/** Which of the two draws a scatter fills: the blades, or the short layer under them. */
+export type CampBladeLayer = 'blades' | 'under';
 
 /** The scatter as the draw's attribute arrays: four numbers a blade each. */
 export interface CampBladeField {
@@ -55,21 +66,44 @@ export interface CampBladeField {
     readonly colour: Uint8Array;
     /** The ground's colour under it (bytes as `colour`'s) and the ground normal's z. */
     readonly ground: Uint8Array;
+    /** Its dry tip (0..1), broad leaf (0 or 1), seed head (0 or 1) and sway weight (a byte of 0..`SWAY_MAX`). */
+    readonly kind: Uint8Array;
 }
 
-/** The tallest blade: the shape byte's 255 is this high. */
-export const BLADE_MAX_HEIGHT = (CAMP_3D.blades.height.min + CAMP_3D.blades.height.spread) * (1 + CAMP_3D.blades.meadowHeight);
+/** A seed head stands this much taller than its blade would; a broad leaf this much shorter and `BROAD_WIDTH` wider. */
+const SEED_HEIGHT = 1.3;
+const BROAD_HEIGHT = 0.7;
+const BROAD_WIDTH = 1.8;
+/** A broad leaf's green, darker than a blade's. */
+const BROAD_SHADE = 0.88;
 
-/** Triangles a blade: a quad a row and the tip. */
-export const BLADE_TRIANGLES = 2 * CAMP_3D.blades.segs - 1;
+/** The heaviest sway weight a blade's byte holds. */
+export const SWAY_MAX = 2;
+
+/** The tallest blade: the shape byte's 255 is this high. */
+export const BLADE_MAX_HEIGHT = (CAMP_3D.blades.height.min + CAMP_3D.blades.height.spread)
+    * (1 + CAMP_3D.blades.meadowHeight) * CAMP_3D.blades.patches.tall * CAMP_3D.blades.maxLook * SEED_HEIGHT;
+
+/** Triangles a blade of `segs` rows: a quad a row and the tip. */
+export const bladeTriangles = (segs: number) => 2 * segs - 1;
+
+/** Triangles a blade, and an under-blade. */
+export const BLADE_TRIANGLES = bladeTriangles(CAMP_3D.blades.segs);
+export const UNDER_TRIANGLES = bladeTriangles(CAMP_3D.blades.under.segs);
+
+/** Each layer's seed salt, rows and how many it scatters at full density. */
+const LAYERS: Readonly<Record<CampBladeLayer, { readonly salt: string; readonly segs: number; readonly count: number }>> = {
+    blades: { salt: 'camp-3d-blades', segs: CAMP_3D.blades.segs, count: CAMP_3D.blades.count },
+    under: { salt: 'camp-3d-blades-under', segs: CAMP_3D.blades.under.segs, count: CAMP_3D.blades.under.count },
+};
 
 /**
  * The ground under the scatter, every `step` units over the rect the blades
  * may grow in: open (grass ground, clear of every keep-out) or not, that
  * box-blurred over `CAMP_3D.blades.edge` (1 well inside the lawn, falling
- * to 0 across its edge), and its colour and normal.
+ * to 0 across its edge), its colour and normal, and the four noises.
  */
-interface BladeGround {
+interface BladeGroundGrid {
     readonly x0: number;
     readonly z0: number;
     readonly nx: number;
@@ -82,6 +116,8 @@ interface BladeGround {
     readonly colour: Float32Array;
     /** The ground normal's x and z a node. */
     readonly normal: Float32Array;
+    /** The meadow, height-patch, colour-patch and dry-patch noises a node (`fbm`, about -0.75..0.75). */
+    readonly noise: Float32Array;
 }
 
 /**
@@ -93,10 +129,9 @@ interface BladeGround {
  */
 const GROUND_STEP = 0.25;
 
-/** The rect the blades may grow in: the camp and `falloff.to` round it, within `grass.reach` of its centre. */
-function bladeRect(world: CampWorld): WorldRect {
+/** The rect the blades may grow in: the camp and `pad` round it, within `grass.reach` of its centre. */
+function bladeRect(world: CampWorld, pad: number = CAMP_3D.blades.falloff.to): WorldRect {
     const { reach } = CAMP_3D.grass;
-    const pad = CAMP_3D.blades.falloff.to;
     const { camp, centre } = world;
     return {
         x0: Math.max(camp.x0 - pad, centre.x - reach), z0: Math.max(camp.z0 - pad, centre.z - reach),
@@ -104,7 +139,7 @@ function bladeRect(world: CampWorld): WorldRect {
     };
 }
 
-function sampleBladeGround(world: CampWorld, keepOut: readonly WorldRect[], rect: WorldRect): BladeGround {
+function sampleBladeGround(world: CampWorld, keepOut: readonly WorldRect[], rect: WorldRect): BladeGroundGrid {
     const step = GROUND_STEP;
     const x0 = rect.x0 - step;
     const z0 = rect.z0 - step;
@@ -112,12 +147,23 @@ function sampleBladeGround(world: CampWorld, keepOut: readonly WorldRect[], rect
     const nz = Math.ceil((rect.z1 - rect.z0) / step) + 3;
     const height = new Float32Array(nx * nz);
     const open = new Float32Array(nx * nz);
+    const noise = new Float32Array(nx * nz * 4);
+    const { tone, dry } = CAMP_3D.blades;
+    const { centre } = world;
     for (let j = 0; j < nz; j++) {
         for (let i = 0; i < nx; i++) {
+            const k = j * nx + i;
             const x = x0 + i * step;
             const z = z0 + j * step;
-            height[j * nx + i] = world.heightAt(x, z);
-            open[j * nx + i] = grassGround(world, x, z) && clearOfKeepOut(keepOut, x, z) ? 1 : 0;
+            height[k] = world.heightAt(x, z);
+            open[k] = grassGround(world, x, z) && clearOfKeepOut(keepOut, x, z) ? 1 : 0;
+            const u = x - centre.x;
+            const v = z - centre.z;
+            const [meadowNoise, patchNoise] = lawnNoiseAt(centre, x, z);
+            noise[k * 4] = meadowNoise;
+            noise[k * 4 + 1] = patchNoise;
+            noise[k * 4 + 2] = fbm(u * tone.scale - 23, v * tone.scale + 5, 2);
+            noise[k * 4 + 3] = fbm(u * dry.scale + 61, v * dry.scale + 29, 2);
         }
     }
     const normal = new Float32Array(nx * nz * 2);
@@ -139,7 +185,7 @@ function sampleBladeGround(world: CampWorld, keepOut: readonly WorldRect[], rect
         }
     }
     const edge = boxBlur(open, nx, nz, Math.max(1, Math.round(CAMP_3D.blades.edge / step)));
-    return { x0, z0, nx, nz, step, open, edge, colour, normal };
+    return { x0, z0, nx, nz, step, open, edge, colour, normal, noise };
 }
 
 /** A box blur of radius `r` cells, both ways (edges clamped). */
@@ -163,7 +209,7 @@ function boxBlur(field: Float32Array, nx: number, nz: number, r: number): Float3
 }
 
 /** Bilinear read of `width` numbers a node at (x, z), into `out`. */
-function sampleAt(ground: BladeGround, field: Float32Array, width: number, x: number, z: number, out: number[]): void {
+function sampleAt(ground: BladeGroundGrid, field: Float32Array, width: number, x: number, z: number, out: number[]): void {
     const { nx, nz, step } = ground;
     const fx = Math.min(nx - 1.001, Math.max(0, (x - ground.x0) / step));
     const fz = Math.min(nz - 1.001, Math.max(0, (z - ground.z0) / step));
@@ -180,13 +226,13 @@ function sampleAt(ground: BladeGround, field: Float32Array, width: number, x: nu
     }
 }
 
-const byte = (share: number) => Math.round(Math.min(1, Math.max(0, share)) * 255);
+const byte = (share: number) => Math.round(clamp01(share) * 255);
 
 /** A linear colour channel as a byte of its square root, so the darks keep their steps; the shader squares it back. */
 const gammaByte = (linear: number) => byte(Math.sqrt(Math.max(0, linear)));
 
 /** Are all four grid nodes round (x, z) open? */
-function cellOpen(ground: BladeGround, x: number, z: number): boolean {
+function cellOpen(ground: BladeGroundGrid, x: number, z: number): boolean {
     const { nx, nz, step, open } = ground;
     const i = Math.min(nx - 2, Math.max(0, Math.floor((x - ground.x0) / step)));
     const j = Math.min(nz - 2, Math.max(0, Math.floor((z - ground.z0) / step)));
@@ -249,47 +295,129 @@ export function campGroundMeshHeight(world: CampWorld, rect: WorldRect, mesh: Ca
     };
 }
 
-/** The blade scatter's reading of the ground, made at its first blade. */
-interface BladeScatterGround {
-    readonly rect: WorldRect;
-    readonly field: BladeGround;
-    readonly groundAt: (x: number, z: number) => number;
+/**
+ * The camp's ground as the blades read it, made once at the first blade
+ * either layer scatters and shared by both: the blades' rect, its grid
+ * (`sampleBladeGround`) and the drawn mesh's heights over it.
+ */
+export class CampBladeGround {
+    private reading: { readonly rect: WorldRect; readonly grid: BladeGroundGrid; readonly heightAt: (x: number, z: number) => number } | null = null;
+
+    constructor(
+        readonly world: CampWorld,
+        readonly keepOut: readonly WorldRect[] = [],
+        private readonly mesh: CampBladeMesh = CAMP_3D.world,
+    ) {}
+
+    /** Has anything read it yet? Low and the software row never do. */
+    get read(): boolean {
+        return this.reading !== null;
+    }
+
+    get rect(): WorldRect {
+        return this.ensure().rect;
+    }
+
+    get grid(): BladeGroundGrid {
+        return this.ensure().grid;
+    }
+
+    heightAt(x: number, z: number): number {
+        return this.ensure().heightAt(x, z);
+    }
+
+    private ensure() {
+        if (!this.reading) {
+            const rect = bladeRect(this.world);
+            this.reading = { rect, grid: sampleBladeGround(this.world, this.keepOut, rect), heightAt: campGroundMeshHeight(this.world, rect, this.mesh) };
+        }
+        return this.reading;
+    }
+}
+
+/** A biome's look (`CampBiomeBlades`) over the Forest's (`CAMP_3D.blades`), its colours linear. */
+interface BladeLook {
+    readonly height: number;
+    readonly floor: number;
+    readonly tone: { readonly sunlit: readonly [number, number, number]; readonly deep: readonly [number, number, number] };
+    readonly dry: { readonly share: number; readonly patch: number };
+    readonly kinds: { readonly seed: number; readonly broad: number };
+}
+
+function bladeLook(look: CampBiomeBlades = {}): BladeLook {
+    const b = CAMP_3D.blades;
+    const tone = look.tone ?? b.tone;
+    return {
+        height: lawnLookHeight(look),
+        floor: look.floor ?? b.meadow.floor,
+        tone: { sunlit: tone.sunlit, deep: tone.deep },
+        dry: look.dry ?? b.dry,
+        kinds: look.kinds ?? b.kinds,
+    };
+}
+
+/** The straw a biome's dry tips and seed heads turn to, linear. */
+export function bladeDryColour(look: CampBiomeBlades = {}): THREE.Color {
+    return new THREE.Color((look.dry ?? CAMP_3D.blades.dry).colour);
+}
+
+export interface CampBladeScatterOptions {
+    /** Which draw it fills; absent, the blades. */
+    readonly layer?: CampBladeLayer;
+    /** The camp's look (`CampBiomeGrass.blades`); absent, the Forest's. */
+    readonly look?: CampBiomeBlades;
 }
 
 /**
- * The scatter as a seeded STREAM (`mulberry32(hashString('camp-3d-blades:<seed>'))`,
- * never the gameplay RNG): `fillTo(n)` carries it on to `n` blades, so a
- * setting scatters only what it draws (Low and the software row none, not
- * even the ground's grid), a denser one carries the same stream on, and
- * whatever order the settings come in, blade `i` is the same blade. Each
- * blade lands on the camp and round it (`bladeRect`); its ground (colour,
- * normal, edge) is the grid's (`sampleBladeGround`) and its root the drawn
- * mesh's (`campGroundMeshHeight`); the exact grass-ground test runs only
- * in a grid cell with a closed corner.
+ * One layer's scatter as a seeded STREAM
+ * (`mulberry32(hashString('<layer salt>:<seed>'))`, never the gameplay
+ * RNG): `fillTo(n)` carries it on to `n` blades, so a setting scatters
+ * only what it draws (Low and the software row none, not even the
+ * ground's grid), a denser one carries the same stream on, and whatever
+ * order the settings come in, blade `i` is the same blade. Each blade lands
+ * on the camp and round it (`bladeRect`); its ground (colour, normal, edge,
+ * noises) is the grid's and its root the drawn mesh's
+ * (`campGroundMeshHeight`); the exact grass-ground test runs only in a
+ * grid cell with a closed corner.
+ *
+ * - **The blades.** Dense in meadows (`meadow`, a thin patch keeping the
+ *   look's `floor`), taller there; short broad lawn or tall thin curling
+ *   wisps in `patches`; a share of seed heads (more among the wisps) and
+ *   broad leaves (more in the short lawn); coloured toward the look's
+ *   sunlit or deep green in `tone` patches, with straw tips at the `dry`
+ *   share, more in a dry patch.
+ * - **The under-layer.** Full on the camp and `under.falloff.from` round
+ *   it, none by `under.falloff.to`; densest where the meadows are thin
+ *   (`under.thin`); short, broad, darker (`under.shade`), in the same
+ *   colour patches, swaying least.
  */
 export class CampBladeScatter implements CampBladeField {
     readonly root: Float32Array;
     readonly shape: Uint8Array;
     readonly colour: Uint8Array;
     readonly ground: Uint8Array;
+    readonly kind: Uint8Array;
+    readonly layer: CampBladeLayer;
     private filled = 0;
     private tries = 0;
     private readonly rng: () => number;
-    private reading: BladeScatterGround | null = null;
+    private readonly look: BladeLook;
 
     constructor(
-        private readonly world: CampWorld,
+        private readonly reading: CampBladeGround,
         seed: string,
         /** The most it will ever hold: what Ultra draws. */
         readonly max: number,
-        private readonly keepOut: readonly WorldRect[] = [],
-        private readonly mesh: CampBladeMesh = CAMP_3D.world,
+        options: CampBladeScatterOptions = {},
     ) {
-        this.rng = mulberry32(hashString(`camp-3d-blades:${seed}`));
+        this.layer = options.layer ?? 'blades';
+        this.rng = mulberry32(hashString(`${LAYERS[this.layer].salt}:${seed}`));
+        this.look = bladeLook(options.look);
         this.root = new Float32Array(max * 4);
         this.shape = new Uint8Array(max * 4);
         this.colour = new Uint8Array(max * 4);
         this.ground = new Uint8Array(max * 4);
+        this.kind = new Uint8Array(max * 4);
     }
 
     /** Blades scattered so far. */
@@ -301,16 +429,22 @@ export class CampBladeScatter implements CampBladeField {
     fillTo(n: number): number {
         const target = Math.min(n, this.max);
         if (target <= this.filled) return this.filled;
-        const { world, keepOut, rng, root, shape, colour, ground } = this;
-        const reading = this.reading ??= this.readGround();
-        const { rect, field, groundAt } = reading;
+        const { reading, rng, root, shape, colour, ground, kind, look } = this;
+        const { world, keepOut } = reading;
+        const field = reading.grid;
+        const under = this.layer === 'under';
         const config = CAMP_3D.blades;
+        const u = config.under;
+        const rect = under ? clipRect(reading.rect, bladeRect(world, u.falloff.to)) : reading.rect;
+        const falloff = under ? { ...u.falloff, floor: 0 } : config.falloff;
         const { centre } = world;
         const reach2 = CAMP_3D.grass.reach ** 2;
-        const { meadow, falloff, jitter, height } = config;
+        const { height, jitter, sway } = config;
         const one = [0];
         const rgb = [0, 0, 0];
         const nxz = [0, 0];
+        const noise = [0, 0, 0, 0];
+        const { sunlit, deep } = look.tone;
         const w = rect.x1 - rect.x0;
         const d = rect.z1 - rect.z0;
         const most = this.max * 12;
@@ -321,52 +455,99 @@ export class CampBladeScatter implements CampBladeField {
             const keep = 1 - (1 - falloff.floor) * smoothstep(falloff.from, falloff.to, world.campDistance(x, z));
             const pick = rng();
             if (pick >= keep) continue;
-            const lush = smoothstep(-0.3, 0.3, fbm((x - centre.x) * meadow.scale + 7, (z - centre.z) * meadow.scale, 2));
-            if (pick >= keep * (meadow.floor + (1 - meadow.floor) * lush)) continue;
+            sampleAt(field, field.noise, 4, x, z, noise);
+            const lush = lawnLush(noise[0]);
+            // The blades crowd the meadows; the under-layer fills in between them.
+            if (pick >= keep * (under ? 1 - u.thin * lush : look.floor + (1 - look.floor) * lush)) continue;
             if ((x - centre.x) ** 2 + (z - centre.z) ** 2 > reach2) continue;
             sampleAt(field, field.edge, 1, x, z, one);
             const edge = one[0];
             if (edge <= 0 || !clearOfKeepOut(keepOut, x, z) || (!cellOpen(field, x, z) && !grassGround(world, x, z))) continue;
             const k = count * 4;
             root[k] = x;
-            root[k + 1] = groundAt(x, z) - BLADE_SINK;
+            root[k + 1] = reading.heightAt(x, z) - BLADE_SINK;
             root[k + 2] = z;
             root[k + 3] = rng() * Math.PI * 2;
-            const tall = (height.min + height.spread * rng()) * (1 + config.meadowHeight * lush) * (0.35 + 0.65 * smoothstep(0.2, 0.85, edge));
-            shape[k] = byte(rng());
+            const edgeHeight = 0.35 + 0.65 * smoothstep(0.2, 0.85, edge);
+            // Short broad lawn in some patches, tall thin wisps in others, the rest between.
+            const { short, wisps, height: patch } = lawnPatch(noise[1]);
+            const rHeight = rng();
+            const rWidth = rng();
+            const rLean = rng();
+            const rCurve = rng();
+            const rKind = rng();
+            const rWarm = rng();
+            const rLight = rng();
+            const rDry = rng();
+            let tall: number;
+            let widthByte: number;
+            let leanByte: number;
+            let curveByte: number;
+            let seedHead = false;
+            let broad = false;
+            let swayWeight: number;
+            if (under) {
+                tall = (u.height.min + u.height.spread * rHeight) * look.height * edgeHeight;
+                widthByte = (u.width.min - config.width.min + u.width.spread * rWidth) / config.width.spread;
+                leanByte = (u.lean * rLean) / config.lean;
+                curveByte = (u.curve * rCurve) / config.curve;
+                swayWeight = sway.under;
+            } else {
+                seedHead = rKind < look.kinds.seed * (0.2 + 2 * wisps);
+                broad = !seedHead && rKind > 1 - look.kinds.broad * (0.5 + 2 * short);
+                tall = (height.min + height.spread * rHeight) * (1 + config.meadowHeight * lush) * patch * look.height * edgeHeight
+                    * (seedHead ? SEED_HEIGHT : broad ? BROAD_HEIGHT : 1);
+                // Wisps thinner, the short lawn broader; a seed head's stem thin, a broad leaf wide.
+                widthByte = seedHead ? 0.1 + 0.35 * rWidth : broad ? 0.5 + 0.5 * rWidth : rWidth * (1 - 0.4 * wisps) + 0.25 * short;
+                // Most stand near upright and a few lean far; the wisps lean and curl most, the short lawn least.
+                leanByte = rLean * Math.sqrt(rLean) * (0.7 + 0.6 * wisps - 0.4 * short);
+                curveByte = broad ? 0.6 + 0.4 * rCurve : rCurve * (0.65 + 0.35 * wisps - 0.3 * short);
+                swayWeight = seedHead ? sway.seed : broad ? sway.broad : sway.blade + (sway.tall - sway.blade) * wisps;
+            }
+            shape[k] = byte(widthByte);
             shape[k + 1] = byte(tall / BLADE_MAX_HEIGHT);
-            shape[k + 2] = byte(rng());
-            shape[k + 3] = byte(rng());
+            shape[k + 2] = byte(leanByte);
+            shape[k + 3] = byte(curveByte);
             sampleAt(field, field.colour, 3, x, z, rgb);
             sampleAt(field, field.normal, 2, x, z, nxz);
-            // A warm or cool lean (red against blue) and a lightness, over the ground's grass.
-            const warm = jitter.hue * (rng() - 0.5) * 4;
-            const light = 1 + jitter.light * (rng() - 0.5);
-            colour[k] = gammaByte(rgb[0] * (1 + warm) * light);
-            colour[k + 1] = gammaByte(rgb[1] * light);
-            colour[k + 2] = gammaByte(rgb[2] * (1 - warm) * light);
+            // The colour patch: the ground's grass times the look's sunlit or deep factors, by the patch's depth.
+            const t = smoothstep(-0.3, 0.3, noise[2]) * 2 - 1;
+            const to = t > 0 ? sunlit : deep;
+            const by = Math.abs(t);
+            // A warm or cool lean (red against blue) and a lightness, per blade.
+            const warm = jitter.hue * (rWarm - 0.5) * 4;
+            const light = (1 + jitter.light * (rLight - 0.5)) * (under ? u.shade : broad ? BROAD_SHADE : 1);
+            colour[k] = gammaByte(rgb[0] * (1 + (to[0] - 1) * by) * (1 + warm) * light);
+            colour[k + 1] = gammaByte(rgb[1] * (1 + (to[1] - 1) * by) * light);
+            colour[k + 2] = gammaByte(rgb[2] * (1 + (to[2] - 1) * by) * (1 - warm) * light);
             colour[k + 3] = byte(nxz[0] * 0.5 + 0.5);
             ground[k] = gammaByte(rgb[0]);
             ground[k + 1] = gammaByte(rgb[1]);
             ground[k + 2] = gammaByte(rgb[2]);
             ground[k + 3] = byte(nxz[1] * 0.5 + 0.5);
+            // A straw tip at the dry share, more in a dry patch (a seed head's spike is straw anyway).
+            const dryShare = under ? 0 : look.dry.share + look.dry.patch * smoothstep(0.1, 0.45, noise[3]);
+            kind[k] = rDry < dryShare ? byte(0.55 + 0.45 * (rDry / dryShare)) : 0;
+            kind[k + 1] = broad ? 255 : 0;
+            kind[k + 2] = seedHead ? 255 : 0;
+            kind[k + 3] = byte(swayWeight / SWAY_MAX);
             count++;
         }
         this.filled = count;
         return count;
     }
-
-    private readGround(): BladeScatterGround {
-        const rect = bladeRect(this.world);
-        return { rect, field: sampleBladeGround(this.world, this.keepOut, rect), groundAt: campGroundMeshHeight(this.world, rect, this.mesh) };
-    }
 }
 
-/** The whole scatter at once, up to `max` blades: the stream's first `max`. */
+function clipRect(a: WorldRect, b: WorldRect): WorldRect {
+    return { x0: Math.max(a.x0, b.x0), z0: Math.max(a.z0, b.z0), x1: Math.min(a.x1, b.x1), z1: Math.min(a.z1, b.z1) };
+}
+
+/** The whole of one layer's scatter at once, up to `max` blades: the stream's first `max`. */
 export function scatterCampBlades(
     world: CampWorld, seed: string, max: number, keepOut: readonly WorldRect[] = [], mesh: CampBladeMesh = CAMP_3D.world,
-): CampBladeField {
-    const scatter = new CampBladeScatter(world, seed, max, keepOut, mesh);
+    options: CampBladeScatterOptions = {},
+): CampBladeScatter {
+    const scatter = new CampBladeScatter(new CampBladeGround(world, keepOut, mesh), seed, max, options);
     scatter.fillTo(max);
     return scatter;
 }
@@ -391,10 +572,13 @@ const f = (n: number) => n.toFixed(4);
 
 // (GLSL notes, kept out of the shipped string:)
 // The blade grows from its root along up, bends forward (its face normal)
-// by lean·t + curve·t², and the wind pushes its tip down wind by t²; the
-// height loses a little of what the bend takes, so a bent blade is not
-// longer. Its normal is the ground's at the root, leaning to the face
-// turned to the camera up the blade, and rounded across it.
+// by lean·t + curve·t², and the wind pushes its tip down wind by t², times
+// its sway weight; the height loses a little of what the bend takes, so a
+// bent blade is not longer. Its width tapers to the tip, flared at the
+// root; a broad leaf swells to its middle (a sine) and a seed head is a
+// thin stem under a spike from half way up. Its normal is the ground's at
+// the root, leaning to the face turned to the camera up the blade, and
+// rounded across it.
 // Past its leader by fade.from..fade.to (along the camera's distance) it
 // shrinks to nothing and takes the ground's colour.
 function bladeVertex(): { pars: string; body: string } {
@@ -408,12 +592,14 @@ attribute vec4 aRoot;
 attribute vec4 aShape;
 attribute vec4 aColour;
 attribute vec4 aGround;
+attribute vec4 aKind;
 uniform float uTime;
 uniform float uWind;
 uniform vec3 uFocus;
 varying vec3 vBladeColour;
 varying vec3 vBladeGround;
 varying vec2 vBlade;
+varying vec2 vBladeKind;
 varying float vBladeFade;
 ${CAMP_GROUND_NOISE_GLSL}`,
         body: /* glsl */ `
@@ -426,14 +612,19 @@ float bgT = position.y;
 float bgH = aShape.y * ${f(BLADE_MAX_HEIGHT)} * (1.0 - vBladeFade);
 float bgBend = (aShape.z * ${f(b.lean)} + aShape.w * ${f(b.curve)} * bgT) * bgT;
 float bgGust = campGroundNoise(bgRoot.xz * ${f(w.scale)} - ${windDir} * (uTime * ${f(w.speed)}));
-float bgPush = uWind * (bgGust * bgGust * ${f(w.bend)} + sin(uTime * 2.3 + dot(bgRoot.xz, vec2(4.7, 6.1))) * ${f(w.flutter)}) * bgT * bgT;
-vec3 bgAt = bgRoot + bgSide * (position.x * (${f(b.width.min)} + aShape.x * ${f(b.width.spread)}) * pow(max(1.0 - bgT, 0.0), 0.6))
-    + (bgFwd * bgBend + ${windDir3} * bgPush) * bgH;
+float bgPush = uWind * (bgGust * bgGust * ${f(w.bend)} + sin(uTime * 2.3 + dot(bgRoot.xz, vec2(4.7, 6.1))) * ${f(w.flutter)}) * bgT * bgT * aKind.w * ${f(SWAY_MAX)};
+float bgRest = max(1.0 - bgT, 0.0);
+float bgTaper = pow(bgRest, 0.6) * (1.0 + ${f(b.flare)} * bgRest * bgRest * bgRest);
+float bgLeaf = sin(3.14159 * (0.15 + 0.85 * bgT)) * ${f(BROAD_WIDTH)};
+float bgSeed = 0.35 + 0.85 * smoothstep(0.5, 0.75, bgT);
+float bgWidth = (${f(b.width.min)} + aShape.x * ${f(b.width.spread)}) * mix(mix(bgTaper, bgLeaf, aKind.y), bgSeed, aKind.z);
+vec3 bgAt = bgRoot + bgSide * (position.x * bgWidth) + (bgFwd * bgBend + ${windDir3} * bgPush) * bgH;
 bgAt.y += bgH * bgT * (1.0 - 0.4 * (bgBend * bgBend + bgPush * bgPush));
 vec3 bgUp = vec3(aColour.w * 2.0 - 1.0, 0.0, aGround.w * 2.0 - 1.0);
 bgUp.y = sqrt(max(1.0 - dot(bgUp.xz, bgUp.xz), 0.0));
 vec3 objectNormal = normalize(bgUp + (bgFwd * sign(dot(bgFwd, bgEye) + 1e-4) * 0.25 + bgSide * position.x * 0.25) * bgT);
 vBlade = position.xy;
+vBladeKind = aKind.xz;
 vBladeColour = aColour.rgb * aColour.rgb;
 vBladeGround = aGround.rgb * aGround.rgb;
 `,
@@ -441,22 +632,27 @@ vBladeGround = aGround.rgb * aGround.rgb;
 }
 
 const FRAGMENT_PARS = /* glsl */ `
+uniform vec3 uBladeDry;
 varying vec3 vBladeColour;
 varying vec3 vBladeGround;
 varying vec2 vBlade;
+varying vec2 vBladeKind;
 varying float vBladeFade;
 `;
 
 // (GLSL notes, kept out of the shipped string:)
 // Root to tip: the ground's colour at the root, the blade's own darkened
-// and desaturated low on it, lit and warmed at the tip; its edges a little
-// darker than its midrib; far away, the ground's colour again.
+// and desaturated low on it, lit and warmed at the tip, a dry tip turning
+// to straw over its top half and a seed head's spike straw, a little
+// darker; its edges a little darker than its midrib; far away, the
+// ground's colour again.
 function bladeColour(): string {
     const b = CAMP_3D.blades;
     return /* glsl */ `
 float bgL = dot(vBladeColour, vec3(0.2126, 0.7152, 0.0722));
-vec3 bgC = mix(mix(vec3(bgL), vBladeColour, ${f(b.rootSat)}) * ${f(b.rootDark)},
-    vBladeColour * vec3(${b.tipWarm.map(f).join(', ')}) * ${f(b.tipLight)}, smoothstep(0.1, 1.0, vBlade.y));
+vec3 bgTip = mix(vBladeColour * vec3(${b.tipWarm.map(f).join(', ')}) * ${f(b.tipLight)}, uBladeDry, vBladeKind.x * smoothstep(0.45, 1.0, vBlade.y));
+bgTip = mix(bgTip, uBladeDry * 0.8, vBladeKind.y * smoothstep(0.45, 0.7, vBlade.y));
+vec3 bgC = mix(mix(vec3(bgL), vBladeColour, ${f(b.rootSat)}) * ${f(b.rootDark)}, bgTip, smoothstep(0.1, 1.0, vBlade.y));
 bgC = mix(vBladeGround, bgC, smoothstep(0.0, 0.3, vBlade.y)) * (1.0 - ${f(b.rib)} * vBlade.x * vBlade.x);
 diffuseColor.rgb *= mix(bgC, vBladeGround, vBladeFade);
 `;
@@ -489,12 +685,18 @@ export const BLADE_SHADER_ANCHORS = {
     fragment: ['#include <common>', '#include <color_fragment>', '#include <normal_fragment_begin>', '#include <lights_fragment_end>'],
 } as const;
 
+/** The blades' own uniform: the straw of a dry tip and a seed head, linear. */
+export interface BladeUniforms {
+    readonly uBladeDry: THREE.IUniform<THREE.Color>;
+}
+
 /** Three's Lambert program as the blades' (`onBeforeCompile`'s body, exported for its spec). */
 export function patchBladeShader(
     shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, THREE.IUniform> },
     uniforms: Pick<FoliageUniforms, 'uTime' | 'uWind' | 'uFocus'>,
+    blade: BladeUniforms = { uBladeDry: { value: bladeDryColour() } },
 ): void {
-    Object.assign(shader.uniforms, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus });
+    Object.assign(shader.uniforms, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus, uBladeDry: blade.uBladeDry });
     const vertex = bladeVertex();
     shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n${vertex.pars}`)
@@ -507,10 +709,10 @@ export function patchBladeShader(
         .replace('#include <lights_fragment_end>', bladeBackLight());
 }
 
-/** The blades' material: Lambert, both faces, patched. */
-export function bladeGrassMaterial(uniforms: FoliageUniforms): THREE.MeshLambertMaterial {
+/** The blades' material: Lambert, both faces, patched; both layers draw on it, one program. */
+export function bladeGrassMaterial(uniforms: FoliageUniforms, blade?: BladeUniforms): THREE.MeshLambertMaterial {
     const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-    material.onBeforeCompile = shader => patchBladeShader(shader, uniforms);
+    material.onBeforeCompile = shader => patchBladeShader(shader, uniforms, blade);
     material.customProgramCacheKey = () => 'camp-blades';
     return material;
 }
@@ -518,34 +720,30 @@ export function bladeGrassMaterial(uniforms: FoliageUniforms): THREE.MeshLambert
 export interface CampBladeGrassOptions {
     /** What the scatter is seeded from: the camp (its terrain id). */
     readonly seed: string;
-    /** Multiplies `CAMP_3D.blades.count`: a spec builds a sliver. */
+    /** Multiplies both layers' counts (`CAMP_3D.blades.count`, `under.count`): the camp's share, or a spec's sliver. */
     readonly share?: number;
     /** Ground nothing grows on (`campCoverKeepOut`). */
     readonly keepOut?: readonly WorldRect[];
     /** The ground mesh the blades root on; absent, `CAMP_3D.world`'s. */
     readonly mesh?: CampBladeMesh;
+    /** The camp's look (`CampBiomeGrass.blades`); absent, the Forest's. */
+    readonly look?: CampBiomeBlades;
 }
 
-export class CampBladeGrass implements CampLawn {
-    /** `camp-3d-grass`, holding the one draw `camp-3d-grass:blades`. */
-    readonly group = new THREE.Group();
+/** One layer's draw: its scatter, its mesh and the attributes it uploads. */
+class BladeDraw {
     readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshLambertMaterial>;
-    readonly meshes: readonly THREE.Mesh[];
-    readonly scatter: CampBladeScatter;
     private readonly attributes: readonly THREE.InstancedBufferAttribute[];
 
-    constructor(world: CampWorld, uniforms: FoliageUniforms, options: CampBladeGrassOptions) {
-        const share = options.share ?? 1;
-        const max = share > 0 ? Math.max(1, Math.round(CAMP_3D.blades.count * share)) : 0;
-        this.scatter = new CampBladeScatter(world, options.seed, max, options.keepOut, options.mesh);
-        const strip = bladeStrip();
+    constructor(readonly scatter: CampBladeScatter, material: THREE.MeshLambertMaterial, readonly triangles: number) {
+        const strip = bladeStrip(LAYERS[scatter.layer].segs);
         const geometry = new THREE.InstancedBufferGeometry();
         geometry.setAttribute('position', new THREE.BufferAttribute(strip.position, 3));
         // Never read (the shader makes each blade's normal), but three flat-shades
         // a Lambert geometry with no normal, and that drops the varying the blade's lives in.
         geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(strip.position.length), 3));
         geometry.setIndex(new THREE.BufferAttribute(strip.index, 1));
-        const { root, shape, colour, ground } = this.scatter;
+        const { root, shape, colour, ground, kind } = scatter;
         // At least one blade's room, so the buffers exist for a camp with none.
         const room = (array: Float32Array | Uint8Array) => (array.length > 0 ? array : new (array.constructor as Uint8ArrayConstructor)(4));
         this.attributes = [
@@ -553,24 +751,21 @@ export class CampBladeGrass implements CampLawn {
             new THREE.InstancedBufferAttribute(room(shape), 4, true),
             new THREE.InstancedBufferAttribute(room(colour), 4, true),
             new THREE.InstancedBufferAttribute(room(ground), 4, true),
+            new THREE.InstancedBufferAttribute(room(kind), 4, true),
         ];
-        ['aRoot', 'aShape', 'aColour', 'aGround'].forEach((name, i) => geometry.setAttribute(name, this.attributes[i]));
+        ['aRoot', 'aShape', 'aColour', 'aGround', 'aKind'].forEach((name, i) => geometry.setAttribute(name, this.attributes[i]));
         geometry.instanceCount = 0;
-        this.mesh = new THREE.Mesh(geometry, bladeGrassMaterial(uniforms));
-        this.mesh.name = 'camp-3d-grass:blades';
+        this.mesh = new THREE.Mesh(geometry, material);
+        this.mesh.name = scatter.layer === 'blades' ? 'camp-3d-grass:blades' : 'camp-3d-grass:under';
         this.mesh.castShadow = false;
         this.mesh.receiveShadow = true;
         // The blades span the whole valley, and the strip's own box is not theirs.
         this.mesh.frustumCulled = false;
         this.mesh.visible = false;
-        this.meshes = [this.mesh];
-        this.group.name = 'camp-3d-grass';
-        this.group.add(this.mesh);
     }
 
-    /** Draw at a setting: its share of `max`, scattering on to it first, or none on Light. */
-    applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): void {
-        const want = campGrassShown(settings) ? Math.floor(this.scatter.max * settings.foliageDensity) : 0;
+    /** Draw `want` blades, scattering on to them first and uploading only what is new. */
+    show(want: number): void {
         const from = this.scatter.count;
         const to = this.scatter.fillTo(want);
         if (to > from) {
@@ -586,24 +781,71 @@ export class CampBladeGrass implements CampLawn {
         this.mesh.visible = drawn > 0;
     }
 
-    /** Blades drawn now. */
     get count(): number {
         return this.mesh.visible ? this.mesh.geometry.instanceCount : 0;
     }
+}
 
-    /** Blades scattered so far: the densest setting asked for yet. */
+export class CampBladeGrass implements CampLawn {
+    /** `camp-3d-grass`, holding the two draws `camp-3d-grass:blades` and `camp-3d-grass:under`. */
+    readonly group = new THREE.Group();
+    /** The blades' draw, and the under-layer's. */
+    readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshLambertMaterial>;
+    readonly underMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshLambertMaterial>;
+    readonly meshes: readonly THREE.Mesh[];
+    readonly scatter: CampBladeScatter;
+    readonly under: CampBladeScatter;
+    /** Their one ground reading, made at the first blade either scatters. */
+    readonly reading: CampBladeGround;
+    private readonly draws: readonly BladeDraw[];
+    private readonly material: THREE.MeshLambertMaterial;
+
+    constructor(world: CampWorld, uniforms: FoliageUniforms, options: CampBladeGrassOptions) {
+        // A camp with no grass (the Snow's share 0) scatters none, not one.
+        const max = (count: number, part: number) => {
+            const share = (options.share ?? 1) * part;
+            return share > 0 ? Math.max(1, Math.round(count * share)) : 0;
+        };
+        this.reading = new CampBladeGround(world, options.keepOut, options.mesh);
+        this.scatter = new CampBladeScatter(this.reading, options.seed, max(CAMP_3D.blades.count, 1), { layer: 'blades', look: options.look });
+        this.under = new CampBladeScatter(this.reading, options.seed, max(CAMP_3D.blades.under.count, options.look?.under ?? 1), { layer: 'under', look: options.look });
+        this.material = bladeGrassMaterial(uniforms, { uBladeDry: { value: bladeDryColour(options.look) } });
+        this.draws = [new BladeDraw(this.scatter, this.material, BLADE_TRIANGLES), new BladeDraw(this.under, this.material, UNDER_TRIANGLES)];
+        [this.mesh, this.underMesh] = this.draws.map(draw => draw.mesh);
+        this.meshes = [this.mesh, this.underMesh];
+        this.group.name = 'camp-3d-grass';
+        this.group.add(...this.meshes);
+    }
+
+    /** Draw at a setting: each layer's share of its `max`, scattering on to it first, or none on Light. */
+    applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): void {
+        const shown = campGrassShown(settings);
+        for (const draw of this.draws) draw.show(shown ? Math.floor(draw.scatter.max * settings.foliageDensity) : 0);
+    }
+
+    /** Blades drawn now, both layers. */
+    get count(): number {
+        return this.draws.reduce((sum, draw) => sum + draw.count, 0);
+    }
+
+    /** Blades drawn now per layer: the blades, the under-layer. */
+    get counts(): readonly [number, number] {
+        return [this.draws[0].count, this.draws[1].count];
+    }
+
+    /** Blades scattered so far, both layers: the densest setting asked for yet. */
     get scattered(): number {
-        return this.scatter.count;
+        return this.scatter.count + this.under.count;
     }
 
     /** Triangles drawn now. */
     get triangles(): number {
-        return this.count * BLADE_TRIANGLES;
+        return this.draws.reduce((sum, draw) => sum + draw.count * draw.triangles, 0);
     }
 
     dispose(): void {
         this.group.removeFromParent();
-        this.mesh.geometry.dispose();
-        this.mesh.material.dispose();
+        for (const mesh of this.meshes) mesh.geometry.dispose();
+        this.material.dispose();
     }
 }

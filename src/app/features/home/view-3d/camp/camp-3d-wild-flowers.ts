@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
-import type { CampBiomeWildFlower, CampBiomeWildFlowers } from '../../config/camp-biome.config';
+import type { CampBiomeBlades, CampBiomeWildFlower, CampBiomeWildFlowers } from '../../config/camp-biome.config';
 import { FLOWER_COLOUR_TINT, type FlowerColour, type FlowerSpecies } from '../../../../shared/config/flower-genetics';
 import { flowerModelId } from '../../../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { FLOWER_PETALS_MATERIAL } from './camp-3d-flower';
 import { clearOfKeepOut, compose, instanced, keptAtShare, show, type FoliageKeepOut } from './camp-3d-foliage';
 import { grassGround } from './camp-3d-grass';
+import { lawnLush, lawnNoiseAt, lawnPatch, lawnTopAt } from './camp-3d-lawn-height';
 import { stylize, type FoliageUniforms } from './camp-3d-materials';
 import { campWildFlowersShown, type CampWildFlowerDraws } from './camp-3d-wild-flower-host';
 import type { CampWorld, WorldRect } from './camp-world';
@@ -25,8 +26,9 @@ import type { CampWorld, WorldRect } from './camp-world';
  * - **Scatter** (`scatterWildFlowers`): pure, seeded from the camp
  *   (`camp-3d-wild-flowers:<terrain>`), never the gameplay RNG or the
  *   forest's own stream, so the trees, bushes, ferns and rocks stand where
- *   they did. Meadow drifts on the lawn's ground off every keep-out, water
- *   drifts in the shallows of the camp's water.
+ *   they did. Colonies of mixed drifts in the lawn's meadows, off every
+ *   keep-out, sign and walk-up point, each bloom over the lawn where it
+ *   stands; water drifts in the shallows of the camp's water.
  * - **Draws** (`wildFlowerParts`): each model is taken apart ONCE, when it
  *   lands, into one geometry per material of the file (the white `petals`,
  *   which a plant's tint colours, and the stem with its heads' centres),
@@ -80,19 +82,32 @@ function pickKind(kinds: readonly CampBiomeWildFlower[], roll: number): CampBiom
     return kinds[kinds.length - 1];
 }
 
+/** What a camp's scatter reads besides its world and its kinds. */
+export interface WildFlowerScatter {
+    /** The camp's seed: its terrain id, as the grass's. */
+    readonly seed: string;
+    /** Ground nothing grows on (`campCoverKeepOut`: the yard's grid, the ways off, the stall). */
+    readonly keepOut?: readonly WorldRect[];
+    /** Circles no flower stands in (`campFlowerKeepOut`: the walk-up and arrival points and the signs). */
+    readonly clear?: readonly FoliageKeepOut[];
+    /** Multiplies the colonies and the water drifts (a spec builds a sliver); absent, 1. */
+    readonly detail?: number;
+    /** The camp's blade lawn (`CampBiome.grass.blades`), which every bloom clears; absent, a camp with no blades. */
+    readonly lawn?: CampBiomeBlades;
+}
+
 /**
  * Every wild flower a camp grows, at full density, in drifts: the meadow's
- * first, then the water's. `detail` multiplies the drift counts (a spec
- * builds a sliver). Deterministic: the same camp, keep-outs and detail grow
- * the same flowers every build.
+ * colonies first, then the water's drifts. Deterministic: the same camp,
+ * keep-outs and detail grow the same flowers every build.
  */
-export function scatterWildFlowers(
-    world: CampWorld, flowers: CampBiomeWildFlowers, seed: string, keepOut: readonly WorldRect[] = [], detail = 1,
-): WildFlowerPlant[] {
+export function scatterWildFlowers(world: CampWorld, flowers: CampBiomeWildFlowers, scatter: WildFlowerScatter): WildFlowerPlant[] {
     const config = CAMP_3D.wildFlowers;
-    const rng = mulberry32(hashString(`camp-3d-wild-flowers:${seed}`));
+    const { keepOut = [], clear = [], detail = 1, lawn } = scatter;
+    const rng = mulberry32(hashString(`camp-3d-wild-flowers:${scatter.seed}`));
     const out: WildFlowerPlant[] = [];
     let drift = 0;
+    const clearOfCircles = (x: number, z: number) => clear.every(c => Math.hypot(x - c.x, z - c.z) >= c.r);
 
     /** Up to `n` plants of `kind` round (cx, cz), each where `ok` holds and `gap` from the rest; the drift's count. */
     const grow = (
@@ -112,7 +127,9 @@ export function scatterWildFlowers(
         const range = floating ? config.floatWidth : config.height;
         for (const [x, z] of spots) {
             const turn = rng() * TAU;
-            const size = range.min + rng() * range.spread;
+            const rolled = range.min + rng() * range.spread;
+            // A meadow bloom clears the lawn where it stands, however tall that grows there.
+            const size = floating || !lawn ? rolled : Math.max(rolled, lawnTopAt(world.centre, x, z, lawn) + config.clearance);
             const petals = new THREE.Color(FLOWER_COLOUR_TINT[colour])
                 .offsetHSL((rng() - 0.5) * config.jitter.hue, 0, 0)
                 .multiplyScalar(1 + (rng() - 0.5) * config.jitter.light);
@@ -124,19 +141,34 @@ export function scatterWildFlowers(
     };
 
     if (flowers.meadow.length) {
+        // The open lawn: its ground, off every keep-out and walk-up point, never in the tall wisps.
         const meadow = (x: number, z: number): boolean =>
-            world.campDistance(x, z) <= config.offEdge && grassGround(world, x, z) && clearOfKeepOut(keepOut, x, z);
+            world.campDistance(x, z) <= config.offEdge && grassGround(world, x, z) && clearOfKeepOut(keepOut, x, z) && clearOfCircles(x, z)
+            && (!lawn || lawnPatch(lawnNoiseAt(world.centre, x, z)[1]).wisps <= config.wisps);
+        const footAt = (px: number, pz: number) => world.heightAt(px, pz) - FOOT_SINK;
         const { camp } = world;
-        const w = camp.x1 - camp.x0 + 2 * config.offEdge;
-        const h = camp.z1 - camp.z0 + 2 * config.offEdge;
-        const want = Math.round(config.drifts * detail);
-        for (let i = 0, made = 0; i < want * 12 && made < want; i++) {
-            const x = camp.x0 - config.offEdge + rng() * w;
-            const z = camp.z0 - config.offEdge + rng() * h;
+        const want = Math.round(config.colonies * detail);
+        for (let i = 0, made = 0; i < want * 30 && made < want; i++) {
+            // Most colonies in the camp, the rest in the lawn round it.
+            const off = rng() < config.inCamp ? 0 : config.offEdge;
+            const x = camp.x0 - off + rng() * (camp.x1 - camp.x0 + 2 * off);
+            const z = camp.z0 - off + rng() * (camp.z1 - camp.z0 + 2 * off);
             if (!meadow(x, z)) continue;
-            const kind = pickKind(flowers.meadow, rng());
-            const n = config.plants.min + Math.floor(rng() * (config.plants.spread + 1));
-            if (grow(kind, x, z, n, meadow, (px, pz) => world.heightAt(px, pz) - FOOT_SINK, false) > 0) made++;
+            // Colonies keep to the lawn's meadows: `meadowFloor` of them in the open, every one in a meadow's heart.
+            if (lawn && rng() > config.meadowFloor + (1 - config.meadowFloor) * lawnLush(lawnNoiseAt(world.centre, x, z)[0])) continue;
+            const drifts = config.colonyDrifts.min + Math.floor(rng() * (config.colonyDrifts.spread + 1));
+            let grew = 0;
+            for (let d = 0; d < drifts; d++) {
+                const r = d === 0 ? 0 : config.colonyRadius * (0.45 + 0.55 * rng());
+                const a = rng() * TAU;
+                const cx = x + Math.cos(a) * r;
+                const cz = z + Math.sin(a) * r;
+                if (!meadow(cx, cz)) continue;
+                const kind = pickKind(flowers.meadow, rng());
+                const n = config.plants.min + Math.floor(rng() * (config.plants.spread + 1));
+                if (grow(kind, cx, cz, n, meadow, footAt, false) > 0) grew++;
+            }
+            if (grew) made++;
         }
     }
 
@@ -147,7 +179,7 @@ export function scatterWildFlowers(
             const shallows = (x: number, z: number): boolean => {
                 if (x < rect.x || x > rect.x + rect.w || z < rect.z || z > rect.z + rect.h) return false;
                 const depth = body.waterY - world.heightAt(x, z);
-                return depth >= config.depth.min && depth <= config.depth.max && clearOfKeepOut(keepOut, x, z);
+                return depth >= config.depth.min && depth <= config.depth.max && clearOfKeepOut(keepOut, x, z) && clearOfCircles(x, z);
             };
             for (let i = 0, made = 0; i < want * 40 && made < want; i++) {
                 const x = rect.x + rng() * rect.w;

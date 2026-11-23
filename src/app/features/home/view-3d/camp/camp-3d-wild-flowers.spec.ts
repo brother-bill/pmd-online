@@ -14,13 +14,15 @@ import { graphicsPreset, type GraphicsPreset } from '../../../../shared/lib/grap
 import { EXTERIOR_ID, exteriorSize } from '../../../../shared/lib/home-layout/placement';
 import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson } from '../../../../../testing/home-zone-maps';
+import { friendPlotSigns } from '../../config/friend-plots';
 import { yardOrigin } from '../../scenes/base-ground';
-import { campGround } from '../../scenes/yard-camp-view';
-import { BLADE_MAX_HEIGHT } from './camp-3d-blade-grass';
+import { campGround, campPlotFacts } from '../../scenes/yard-camp-view';
+import { BLADE_MAX_HEIGHT, CampBladeGrass } from './camp-3d-blade-grass';
 import { clearOfKeepOut } from './camp-3d-foliage';
 import { campCoverKeepOut, grassGround } from './camp-3d-grass';
+import { lawnNoiseAt, lawnPatch, lawnTopAt } from './camp-3d-lawn-height';
 import { foliageUniforms } from './camp-3d-materials';
-import { CampLazyWildFlowers, campWildFlowersShown, type CampWildFlowerDraws } from './camp-3d-wild-flower-host';
+import { campFlowerKeepOut, CampLazyWildFlowers, campWildFlowersShown, type CampWildFlowerDraws } from './camp-3d-wild-flower-host';
 import { CampWildFlowers, scatterWildFlowers, wildFlowerParts, type WildFlowerPlant } from './camp-3d-wild-flowers';
 import { decodeCampHeightfield } from './camp-heightfield';
 import { campWorld } from './camp-world';
@@ -60,9 +62,9 @@ const PRESETS = ['software', 'low', 'medium', 'high', 'ultra'] as const satisfie
 const FOREST: Readonly<Record<(typeof PRESETS)[number], { readonly plants: number; readonly triangles: number }>> = {
     software: { plants: 0, triangles: 0 },
     low: { plants: 0, triangles: 0 },
-    medium: { plants: 115, triangles: 148_142 },
-    high: { plants: 160, triangles: 207_494 },
-    ultra: { plants: 192, triangles: 246_962 },
+    medium: { plants: 129, triangles: 162_987 },
+    high: { plants: 191, triangles: 241_239 },
+    ultra: { plants: 227, triangles: 287_948 },
 };
 
 /** A flower file's shape (`camp-3d-flower.ts`): a stem, and a head at its pivot of white petals and a centre in the stem's material. */
@@ -107,22 +109,20 @@ function phoneModels(heavier = 1, missing: readonly string[] = []) {
     });
 }
 
-/** A camp at full size, as the scene builds it: its world and keep-outs, and its wild flowers scattered. */
+/** A camp at full size, as the scene builds it: its facts, world and keep-outs, and its wild flowers scattered. */
 function buildCamp(id: TerrainId) {
     const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, `public/maps/heightmaps/${id}.png`)));
     const ground = campGround(terrainFor(id), readDistrictMap(terrainMapJson(id)))!;
     const size = exteriorSize(0);
-    const facts = {
-        yard: { id: EXTERIOR_ID, ...size, placed: [] },
-        yardOrigin: yardOrigin(ground.door, 0, size),
-        exits: ground.exits,
-        wares: ground.wares,
-    };
+    const facts = campPlotFacts(ground, { origin: yardOrigin(ground.door, 0, size), size, room: { id: EXTERIOR_ID, ...size, placed: [] }, dressing: [] }, null);
     const biome = campBiome(id);
     const world = campWorld(field, facts, biome.world);
     const keepOut = campCoverKeepOut(facts, world);
-    const plants = biome.cover.wildFlowers ? scatterWildFlowers(world, biome.cover.wildFlowers, id, keepOut) : [];
-    return { biome, world, keepOut, plants };
+    const clear = campFlowerKeepOut(facts, field.worldPerPx);
+    const plants = biome.cover.wildFlowers
+        ? scatterWildFlowers(world, biome.cover.wildFlowers, { seed: id, keepOut, clear, lawn: biome.grass.blades })
+        : [];
+    return { biome, facts, field, world, keepOut, clear, plants };
 }
 
 const triangleCount = (geometry: THREE.BufferGeometry) => geometry.index!.count / 3;
@@ -156,12 +156,11 @@ describe('the camps\' wild flower rows', () => {
         expect(campBiome('forest').cover.wildFlowers).toBeDefined();
     });
 
-    it('shows from the lawn\'s own density, and stands every meadow bloom over the tallest blade', () => {
+    it('shows from the lawn\'s own density', () => {
         expect(CAMP_3D.wildFlowers.fromDensity).toBe(CAMP_3D.grass.fromDensity);
         expect(campWildFlowersShown(graphicsPreset('low'))).toBe(false);
         expect(campWildFlowersShown(graphicsPreset('software'))).toBe(false);
         for (const preset of ['medium', 'high', 'ultra'] as const) expect(campWildFlowersShown(graphicsPreset(preset)), preset).toBe(true);
-        expect(CAMP_3D.wildFlowers.height.min).toBeGreaterThan(BLADE_MAX_HEIGHT);
     });
 });
 
@@ -172,8 +171,8 @@ describe('the Forest\'s wild flowers, full size', () => {
     it('scatters drifts of one species and one colour each, every kind of its row among them', () => {
         const drifts = new Map<number, WildFlowerPlant[]>();
         for (const plant of plants) drifts.set(plant.drift, [...(drifts.get(plant.drift) ?? []), plant]);
-        expect(drifts.size).toBe(CAMP_3D.wildFlowers.drifts + CAMP_3D.wildFlowers.waterDrifts);
-        expect(plants).toHaveLength(192);
+        expect(drifts.size).toBe(64);
+        expect(plants).toHaveLength(227);
         for (const [drift, mine] of drifts) {
             expect(new Set(mine.map(plant => plant.species)).size, `drift ${drift}`).toBe(1);
             expect(new Set(mine.map(plant => plant.colour)).size, `drift ${drift}`).toBe(1);
@@ -185,6 +184,74 @@ describe('the Forest\'s wild flowers, full size', () => {
         expect(new Set(plants.map(plant => plant.species))).toEqual(new Set([...wild.meadow, ...wild.water].map(kind => kind.species)));
     });
 
+    it('clusters its drifts in colonies: nearly every drift has another of the colony beside it, mostly in the camp', () => {
+        const { colonyRadius, radius, offEdge } = CAMP_3D.wildFlowers;
+        const seeds = new Map<number, WildFlowerPlant>();
+        for (const plant of plants.filter(p => !p.floating)) if (!seeds.has(plant.drift)) seeds.set(plant.drift, plant);
+        const firsts = [...seeds.values()];
+        const neighboured = firsts.filter(a => firsts.some(b => b !== a && Math.hypot(a.x - b.x, a.z - b.z) <= colonyRadius + radius));
+        expect(neighboured.length / firsts.length).toBeGreaterThan(0.8);
+        // More of them in the camp the camera opens on than its share of the ground they may grow on.
+        const { camp } = world;
+        const campShare = ((camp.x1 - camp.x0) * (camp.z1 - camp.z0)) / ((camp.x1 - camp.x0 + 2 * offEdge) * (camp.z1 - camp.z0 + 2 * offEdge));
+        const inCamp = firsts.filter(p => world.campDistance(p.x, p.z) === 0).length / firsts.length;
+        expect(inCamp).toBeGreaterThan(campShare);
+    });
+
+    it('stands no flower on a sign, a slot sign, the stall, a walk-up point or the arrival spot, with room to spare', () => {
+        const { stationClear } = CAMP_3D.wildFlowers;
+        const k = camp.field.worldPerPx;
+        // The facts carry the map's walk-up points and the walker's arrival spot.
+        expect(camp.facts.stations).toContainEqual({ x: 350, y: 304 });
+        // Its friend-plot slots' signs among them, whichever source read the facts.
+        const lots = friendPlotSigns('forest');
+        expect(lots.length).toBeGreaterThan(0);
+        for (const lot of lots) expect(camp.facts.stations).toContainEqual({ x: lot.x, y: lot.y });
+        const points = [...camp.facts.stations!, camp.facts.sign!, camp.facts.wares!];
+        for (const plant of plants) {
+            for (const point of points) {
+                const d = Math.hypot(plant.x - point.x * k, plant.z - point.y * k);
+                if (d < stationClear) expect.fail(`${plant.species} at ${plant.x.toFixed(2)},${plant.z.toFixed(2)} stands ${d.toFixed(2)} from (${point.x},${point.y})`);
+            }
+            for (const circle of camp.clear) expect(Math.hypot(plant.x - circle.x, plant.z - circle.z)).toBeGreaterThanOrEqual(circle.r);
+        }
+        // A sign's half-width (the crossroads model's is 0.88), a bloom's and a margin.
+        expect(stationClear).toBeGreaterThan(0.88 + CAMP_3D.wildFlowers.height.min / 2);
+        expect(camp.clear).toHaveLength(points.length + camp.facts.exits!.length);
+    });
+
+    it('stands every meadow bloom over the lawn where it grows: over its tallest blade there, out of the tall wisps', () => {
+        const { clearance, wisps } = CAMP_3D.wildFlowers;
+        const look = camp.biome.grass.blades;
+        for (const plant of plants.filter(p => !p.floating)) {
+            const at = `${plant.species} at ${plant.x.toFixed(2)},${plant.z.toFixed(2)}`;
+            expect(plant.size, at).toBeGreaterThanOrEqual(lawnTopAt(world.centre, plant.x, plant.z, look) + clearance - 1e-9);
+            expect(lawnPatch(lawnNoiseAt(world.centre, plant.x, plant.z)[1]).wisps, at).toBeLessThanOrEqual(wisps);
+        }
+        // No height the lawn could grow is under a bloom by rule alone: the byte's top is far over every bloom.
+        expect(BLADE_MAX_HEIGHT).toBeGreaterThan(CAMP_3D.wildFlowers.height.min + CAMP_3D.wildFlowers.height.spread);
+    });
+
+    it('clears every real blade of the Forest\'s lawn round each bloom at Ultra, seed stalks aside', () => {
+        const grass = new CampBladeGrass(world, foliageUniforms(), { seed: 'forest', share: camp.biome.grass.share, keepOut, look: camp.biome.grass.blades });
+        grass.applyGraphics(graphicsPreset('ultra'));
+        const { root, shape, kind, count } = grass.scatter;
+        const near = 0.4;
+        let checked = 0;
+        for (const plant of plants.filter(p => !p.floating)) {
+            for (let i = 0; i < count; i++) {
+                const dx = root[i * 4] - plant.x;
+                const dz = root[i * 4 + 2] - plant.z;
+                if (Math.abs(dx) > near || Math.abs(dz) > near || Math.hypot(dx, dz) > near || kind[i * 4 + 2]) continue;
+                checked++;
+                const blade = (shape[i * 4 + 1] / 255) * BLADE_MAX_HEIGHT;
+                if (blade >= plant.size) expect.fail(`a ${blade.toFixed(3)} blade overtops the ${plant.size.toFixed(3)} ${plant.species} at ${plant.x.toFixed(2)},${plant.z.toFixed(2)}`);
+            }
+        }
+        expect(checked).toBeGreaterThan(10_000);
+        grass.dispose();
+    }, 60_000);
+
     it('grows every meadow bloom on the lawn, off every keep-out and path, near the camp, over the blades', () => {
         const { offEdge, height, gap } = CAMP_3D.wildFlowers;
         for (const plant of plants.filter(p => !p.floating)) {
@@ -194,7 +261,9 @@ describe('the Forest\'s wild flowers, full size', () => {
             expect(world.dirtWeight(plant.x, plant.z), at).toBeLessThan(0.25);
             expect(world.campDistance(plant.x, plant.z), at).toBeLessThanOrEqual(offEdge);
             expect(plant.size, at).toBeGreaterThanOrEqual(height.min);
-            expect(plant.size, at).toBeLessThanOrEqual(height.min + height.spread);
+            // Its rolled height, or raised to clear the lawn there.
+            const lawnTop = lawnTopAt(world.centre, plant.x, plant.z, camp.biome.grass.blades) + CAMP_3D.wildFlowers.clearance;
+            expect(plant.size, at).toBeLessThanOrEqual(Math.max(height.min + height.spread, lawnTop) + 1e-9);
             expect(plant.y, at).toBeCloseTo(world.heightAt(plant.x, plant.z), 1);
         }
         // A drift's plants never stand inside one another.
