@@ -50,7 +50,7 @@ export function v8Inserts() {
         shot({ id: 'party', at: m, end: m + BEAT + 0.05, clip: 'mp-dungeon', clipIn: 2.95, from: [0.47, 0.43, 1.65], to: [0.47, 0.43, 1.72], fadeIn: 0.1 }),
         shot({ id: 'cafe', at: m + BEAT, end: m + 2 * BEAT + 0.05, clip: 'cafe', clipIn: 1.2, from: [0.5, 0.53, 1.22], to: [0.5, 0.53, 1.27], fadeIn: 0.08 }),
         shot({ id: 'stadium', at: m + 2 * BEAT, end: m + 3 * BEAT + 0.05, clip: 'stadium', clipIn: 6.4, from: [0.5, 0.52, 1.25], to: [0.5, 0.52, 1.3], fadeIn: 0.08 }),
-        shot({ id: 'pond', at: m + 3 * BEAT, end: 12.3, clip: 'fishing', clipIn: 0.95, from: [0.45, 0.63, 1.32], to: [0.45, 0.64, 1.38], fadeIn: 0.08, fadeOut: 0.32 }),
+        shot({ id: 'pond', at: m + 3 * BEAT, end: 12.3, clip: 'fishing', clipIn: 0.95, rate: 0.55, from: [0.47, 0.66, 1.5], to: [0.47, 0.665, 1.55], fadeIn: 0.08, fadeOut: 0.32 }),
     ];
 }
 
