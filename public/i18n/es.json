@@ -4966,6 +4966,37 @@
                     "bought": "¡Aprendida: {{name}}! Está en la lista de fabricación de su estación."
                 }
             },
+            "wares": {
+                "weekday": {
+                    "monday": "Género del lunes",
+                    "tuesday": "Género del martes",
+                    "wednesday": "Género del miércoles",
+                    "thursday": "Género del jueves",
+                    "friday": "Género del viernes",
+                    "saturday": "Género del sábado",
+                    "sunday": "Género del domingo"
+                },
+                "season": {
+                    "new-year": "Ya llegó el género de Año Nuevo, hasta el {{until}}",
+                    "valentines": "Ya llegó el género de San Valentín, hasta el {{until}}",
+                    "spring": "Ya llegó el género de primavera, hasta el {{until}}",
+                    "summer": "Ya llegó el género de verano, hasta el {{until}}",
+                    "halloween": "Ya llegó el género de Halloween, hasta el {{until}}",
+                    "harvest": "Ya llegó el género de la cosecha, hasta el {{until}}",
+                    "winter-holidays": "Ya llegó el género de las fiestas de invierno, hasta el {{until}}"
+                },
+                "season_name": {
+                    "new-year": "Año Nuevo",
+                    "valentines": "San Valentín",
+                    "spring": "Primavera",
+                    "summer": "Verano",
+                    "halloween": "Halloween",
+                    "harvest": "Cosecha",
+                    "winter-holidays": "Fiestas de invierno"
+                },
+                "next_stock": "Género nuevo: {{time}}",
+                "seasonal_row": "De temporada: {{season}}"
+            },
             "bagFull": "{{keeper}}: “¡Tu bolsa está llenísima! Haz sitio primero.”",
             "keeper": {
                 "kecleon": "Kecleon",
