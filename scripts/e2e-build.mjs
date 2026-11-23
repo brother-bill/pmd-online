@@ -20,6 +20,8 @@
 // Usage (from apps/pmd-online/):
 //   node scripts/e2e-build.mjs                 # ng build --configuration e2e
 //   node scripts/e2e-build.mjs --check-built   # is there a build to serve?
+//   node scripts/e2e-build.mjs --community     # ng build --configuration community-e2e
+//                                              # (e2e/tests/community-build.spec.ts)
 // Tests: node --test scripts/e2e-build.test.mjs
 
 import { spawn } from 'node:child_process';
@@ -43,7 +45,18 @@ export const EXIT_GRACE_MS = 60_000;
 /** From SIGTERM to SIGKILL for a group that ignores the first. */
 export const KILL_GRACE_MS = 5_000;
 
+/**
+ * The community build with the test hooks (`environment.community-e2e.ts`),
+ * which `e2e/tests/community-build.spec.ts` serves on a port of its own.
+ */
+export const COMMUNITY_E2E_DIST = fileURLToPath(
+    new URL('../../../dist/apps/pmd-online-community-e2e/browser/', import.meta.url),
+);
+
 const BUILD = { command: 'ng', args: ['build', '--configuration', 'e2e'] };
+
+/** `--community`'s build: the same watchdog, the other configuration. */
+export const COMMUNITY_BUILD_ARGS = Object.freeze(['build', '--configuration', 'community-e2e']);
 
 // eslint-disable-next-line no-control-regex
 const ANSI = /\u001b\[[0-9;]*m/g;
@@ -187,11 +200,16 @@ export function checkBuilt({ dist = E2E_DIST, now = Date.now(), out = process.st
 async function main(argv) {
     if (argv.includes('--check-built')) return checkBuilt();
 
+    const community = argv.includes('--community');
+    const dist = community ? COMMUNITY_E2E_DIST : E2E_DIST;
     const controller = new AbortController();
     for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => controller.abort());
-    const { code, killed } = await superviseBuild({ signal: controller.signal });
-    if (code === 0 && !builtIndex()) {
-        process.stderr.write(`[e2e:build] ng build ${killed ? 'was judged' : 'exited'} successful, but ${E2E_DIST} has no index.html.\n`);
+    const { code, killed } = await superviseBuild({
+        signal: controller.signal,
+        ...(community ? { args: [...COMMUNITY_BUILD_ARGS] } : {}),
+    });
+    if (code === 0 && !builtIndex(dist)) {
+        process.stderr.write(`[e2e:build] ng build ${killed ? 'was judged' : 'exited'} successful, but ${dist} has no index.html.\n`);
         return 1;
     }
     return code;

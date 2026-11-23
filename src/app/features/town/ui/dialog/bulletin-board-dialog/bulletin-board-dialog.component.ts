@@ -80,6 +80,7 @@ import { PmdScrollShellComponent } from '../../../../../shared/components/scroll
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
 import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
+import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 
 /** Per-instance ids for the notes region's label. */
 let notesLabelSeq = 0;
@@ -776,6 +777,8 @@ export class BulletinBoardDialogComponent {
 
     protected readonly rescueRp = RESCUE_REWARD_RP;
     protected readonly signedIn = this.auth.isSignedIn;
+    /** False in the community build: no live rescue board, only the codes. */
+    private readonly online = inject(ONLINE_FEATURES);
     protected readonly rescueJobs = signal<RescueJob[]>([]);
     protected readonly mineJobs = signal<RescueJob[]>([]);
     private readonly destroyRef = inject(DestroyRef);
@@ -966,10 +969,13 @@ export class BulletinBoardDialogComponent {
                         // message, which a non-empty list no longer shows.
                         // Four whole sentences rather than a joined suffix,
                         // so a translation is never two halves glued.
+                        // In the community build (no server) there is no live
+                        // board to sign in for, so the codes stand alone,
+                        // and the empty message below says why.
                         detail: this.t(
                             this.myCode()
-                                ? this.signedIn() ? 'story.board.codes.detail-mine' : 'story.board.codes.detail-mine-signed-out'
-                                : this.signedIn() ? 'story.board.codes.detail-friend' : 'story.board.codes.detail-friend-signed-out',
+                                ? this.signedIn() || !this.online ? 'story.board.codes.detail-mine' : 'story.board.codes.detail-mine-signed-out'
+                                : this.signedIn() || !this.online ? 'story.board.codes.detail-friend' : 'story.board.codes.detail-friend-signed-out',
                         ),
                         bonus: '',
                         action: this.t('story.board.action.open'),
@@ -1090,6 +1096,7 @@ export class BulletinBoardDialogComponent {
             case 'expeditions':
                 return this.t('story.board.empty.expeditions');
             default:
+                if (!this.online) return this.t('online_unavailable.title');
                 return this.t(this.signedIn() ? 'story.board.empty.rescue' : 'story.board.empty.rescue-signed-out');
         }
     });

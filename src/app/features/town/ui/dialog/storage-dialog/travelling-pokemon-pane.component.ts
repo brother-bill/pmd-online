@@ -49,6 +49,8 @@ import {
 } from './travelling-rows';
 import type { TravelOrigin, TravellingFilter, TravellingRow } from './travelling-rows';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
+import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 
 type BrobotState = TravellingListState | { kind: 'loading' };
 type MinecraftState = MinecraftListState | { kind: 'loading' };
@@ -103,7 +105,9 @@ interface Candidate {
     selector: 'app-travelling-pokemon-pane',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, 
+    imports: [
+        LibGameButtonDirective,
+        OnlineUnavailableComponent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
@@ -111,7 +115,11 @@ interface Candidate {
         SpeciesArtNoteComponent,
     ],
     template: `
-        @if (picking()) {
+        <!-- Pokémon travel through api-time (brobot, Minecraft): the
+             community build has no server, so the pane says so. -->
+        @if (!online) {
+        <app-online-unavailable class="note" />
+        } @else if (picking()) {
         <p class="note cap">{{ t('minecraftTravel.picker.intro') }}</p>
         @if (unregisteredCount() > 0) {
         <p class="note dim cap">
@@ -607,6 +615,8 @@ interface Candidate {
 })
 export class TravellingPokemonPaneComponent implements OnInit {
     private readonly brobotTransfers = inject(BrobotTransferService);
+    /** False in the community build: nothing travels, and the pane says why. */
+    protected readonly online = inject(ONLINE_FEATURES);
     private readonly minecraftTransfers = inject(MinecraftTransferService);
     private readonly save = inject(SaveService);
     private readonly dialogs = inject(DialogService);
@@ -732,7 +742,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
     });
 
     constructor() {
-        void this.refreshBrobot();
+        if (this.online) void this.refreshBrobot();
     }
 
     ngOnInit(): void {

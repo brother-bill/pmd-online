@@ -56,3 +56,6 @@ testem.log
 .DS_Store
 Thumbs.db
 __pycache__/
+
+# The community build's local asset tree (environment.community.ts, README "Building").
+/assets-local

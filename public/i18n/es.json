@@ -53,6 +53,11 @@
         "outage_title": "Servicio en línea en mantenimiento",
         "outage_description": "Puedes seguir jugando tu aventura local. Las funciones en línea se recuperarán automáticamente cuando vuelva el servicio."
     },
+    "online_unavailable": {
+        "title": "Las funciones en línea no están disponibles en esta versión.",
+        "body": "Esta copia del juego funciona sin conexión. Tu aventura se guarda en este dispositivo.",
+        "close": "Cerrar"
+    },
     "connection_health": {
         "slow_title": "La conexión con los servidores del juego va lenta, reintentando",
         "slow_description": "Tu aventura sigue en este dispositivo. Puede que todo tarde más de lo normal en cargar.",

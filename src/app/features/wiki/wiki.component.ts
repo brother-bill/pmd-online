@@ -9,10 +9,18 @@ import { WIKI_SECTIONS } from './wiki.content';
 import { WikiDiscussionComponent } from './wiki-discussion/wiki-discussion.component';
 import { WikiPlantingGuideButtonComponent } from './planting-guide-button/planting-guide-button.component';
 import { PlantingTimelapseComponent } from '../home/ui/planting-timelapse/planting-timelapse.component';
+import { OnlineUnavailableComponent } from '../../shared/components/online-unavailable/online-unavailable.component';
+import { ONLINE_FEATURES } from '../../shared/lib/http/online-features';
 
 @Component({
     selector: 'app-wiki',
-    imports: [NgTemplateOutlet, PlantingTimelapseComponent, WikiDiscussionComponent, WikiPlantingGuideButtonComponent],
+    imports: [
+        NgTemplateOutlet,
+        OnlineUnavailableComponent,
+        PlantingTimelapseComponent,
+        WikiDiscussionComponent,
+        WikiPlantingGuideButtonComponent,
+    ],
     templateUrl: './wiki.component.html',
     styleUrl: './wiki.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,6 +30,8 @@ export class WikiComponent {
     readonly embedded = input(false);
     readonly section = input('');
     private readonly translation = inject(TranslationService);
+    /** False in the community build: no comments or patch notes, only the notice. */
+    protected readonly online = inject(ONLINE_FEATURES);
     protected journalLanguage(): string { return this.translation.getCurrentLang() || 'en'; }
     protected t(key: string): string { return this.translation.instant(key, { range: DANGER_RANGE_TILES, seconds: BALANCE.coopTurnTimeoutMs / 1000 }); }
     protected readonly sections = WIKI_SECTIONS;

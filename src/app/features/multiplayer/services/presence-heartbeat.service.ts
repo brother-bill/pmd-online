@@ -7,6 +7,7 @@ import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { HeartbeatScheduler } from '../lib/presence/heartbeat-scheduler';
 import { UUID_V4, uuidV4 } from '../lib/presence/uuid-v4';
 import { SceneService } from '../../../core/services/scene/scene.service';
+import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 
 /** The tab's session id: one per tab, kept across a reload of it. */
 export const PRESENCE_SESSION_KEY = 'pmd:presence-session';
@@ -65,6 +66,7 @@ export class PresenceHeartbeatService {
     private readonly scenes = inject(SceneService);
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly online = inject(ONLINE_FEATURES);
 
     private started = false;
     private sessionId: string | null = null;
@@ -74,7 +76,8 @@ export class PresenceHeartbeatService {
     });
 
     start(): void {
-        if (this.started) return;
+        // The community build has no server to beat to.
+        if (this.started || !this.online) return;
         this.started = true;
 
         const onVisibility = () => this.scheduler.setHidden(this.document.visibilityState === 'hidden');

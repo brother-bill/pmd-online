@@ -21,6 +21,8 @@ import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { ISSUE_REPORT_DIALOG } from '../../../../../core/dialogs/issue-report.dialog';
 import { provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
+import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
+import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 
 type Phase = 'editing' | 'sending' | FeedbackOutcome;
 
@@ -46,10 +48,15 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
     selector: 'app-issue-report-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibCopyDirective, LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [LibCopyDirective, LibGameButtonDirective, OnlineUnavailableComponent, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.issueReport.title')" [title]="t('story.issueReport.title')">
             <div class="content">
+                <!-- The community build sends reports nowhere: no server, no
+                     tracker. Say so, and offer nothing to send. -->
+                @if (!online) {
+                <app-online-unavailable class="status" />
+                } @else {
                 @if (phase() !== 'sent') {
                 <label class="field-label" for="issue-report-message">{{ t('story.issueReport.messageLabel') }}</label>
                 <textarea
@@ -92,6 +99,7 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
                     </button>
                 </div>
                 }
+                }
             </div>
 
             <div class="actions" pmdDialogFooter>
@@ -110,7 +118,7 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
                     {{ t('story.issueReport.copy') }}
                 </button>
                 }
-                @if (canSend()) {
+                @if (online && canSend()) {
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="send-report"
@@ -208,6 +216,8 @@ export class IssueReportDialogComponent {
 
     private readonly trans = inject(TranslationService);
     private readonly reports = inject(IssueReportService);
+    /** False in the community build: the dialog says reports are not available. */
+    protected readonly online = inject(ONLINE_FEATURES);
     private readonly injector = inject(Injector);
 
     protected readonly maxChars = BALANCE.issueReportMaxChars;

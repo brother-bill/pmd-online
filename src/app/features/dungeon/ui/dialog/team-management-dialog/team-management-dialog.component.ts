@@ -78,6 +78,8 @@ import {
 import type { TypeName } from '@pkmn/data';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
+import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 
 interface MemberMoveDetail {
     name: string;
@@ -214,7 +216,9 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
     selector: 'app-team-management-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, 
+    imports: [
+        LibGameButtonDirective,
+        OnlineUnavailableComponent,
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         RegisteredSealComponent,
@@ -291,7 +295,10 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     </button>
                     }
                     <p class="hint">{{ tabHint() }}</p>
-                    @if (tab() !== 'any' && !signedIn()) {
+                    @if (tab() !== 'any' && !online) {
+                    <!-- The community build registers nothing: no server. -->
+                    <app-online-unavailable class="guest-note" [compact]="true" />
+                    } @else if (tab() !== 'any' && !signedIn()) {
                     <p class="guest-note" role="note">{{ t('story.register.guest') }}</p>
                     }
                 </div>
@@ -1298,6 +1305,8 @@ export class TeamManagementDialogComponent {
     private readonly sync = inject(SyncService);
     private readonly registry = inject(RegistryService);
     private readonly auth = inject(PmdAuthService);
+    /** False in the community build: the Guild Register is the server's. */
+    protected readonly online = inject(ONLINE_FEATURES);
     private readonly dialogs = inject(DialogService);
     private readonly session = inject(PartySessionService);
     private readonly portraits = inject(PortraitLoaderService);

@@ -53,6 +53,11 @@
         "outage_title": "Online service under maintenance",
         "outage_description": "Your local adventure remains playable. Online features will recover automatically when service returns."
     },
+    "online_unavailable": {
+        "title": "Online features are not available in this build.",
+        "body": "This copy of the game plays fully offline. Your adventure is saved on this device.",
+        "close": "Close"
+    },
     "connection_health": {
         "slow_title": "Connection to the game servers is slow, retrying",
         "slow_description": "Your adventure keeps going on this device. Loading may take longer than usual.",
