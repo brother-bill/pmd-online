@@ -773,8 +773,13 @@ export const CAMP_3D = {
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the yard editor's layer
      * (`camp-3d-editor.ts`, `Camp3dScene.loadEditor`) and the model loaders
-     * (GLTF and Draco, `PmdModelLibrary`'s dynamic imports). Measured
-     * 175,476 B (2026-11-23: every camp's own lawn mix and shrub
+     * (GLTF and Draco, `PmdModelLibrary`'s dynamic imports), and so is the
+     * Forest's blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone,
+     * `Camp3dScene.loadBladeGrass`, asked for by a setting that draws grass).
+     * Measured 176,300 B (2026-11-23: the lazy lawn and the scene's choice
+     * of lawn, +293 B over 176,007 B on `main` the same day, the blades
+     * themselves left out: in the chunk they measured 179,405 B, over the
+     * ceiling); 175,476 B (2026-11-23: every camp's own lawn mix and shrub
      * palettes, the tufts' sway weights; +158 B); 175,318 B (2026-11-22: the denser grass, its three tuft variants and
      * keep-outs, and the Forest's three shrubs, owner 2026-11-21; 3,882 B
      * under the 175 KB ceiling); 174,082 B (2026-11-22: the yard editor's layer, the room's cursor,
