@@ -105,6 +105,10 @@ export interface PlotLotSignFrame {
  *    (`PlotLotSignFact`), with its words as the facts were read. Which of
  *    them stand, and what they say, follows the frame (`PlotFrame.lotSigns`).
  *    Absent or empty: none (a friend plot's lot view).
+ *  - `stations`: every point the map lets a player walk up to or arrive
+ *    on (`campStations`: the map's stations but the house, whose door is
+ *    the yard's, and its arrival spot), so a 3D view keeps its tall cover
+ *    off them (the wild flowers, `campFlowerKeepOut`). Absent: none known.
  *  - `wares`: where Sudowoodo's stand stands on the owner's own camp, its
  *    model's middle, in front of where he stands (`waresStandPoint`, in
  *    `wares-stall.ts`). Sudowoodo himself is a body in the frame
@@ -129,6 +133,7 @@ export interface PlotFacts {
     readonly dressing?: readonly PlacedItem[];
     readonly exits?: readonly PlotExitFact[];
     readonly lotSigns?: readonly PlotLotSignFact[];
+    readonly stations?: readonly PlotPoint[];
     readonly wares?: PlotPoint | null;
 }
 

@@ -7,8 +7,10 @@ import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { clearOfKeepOut } from './camp-3d-foliage';
 import { campGrassShown, grassGround, type CampLawn } from './camp-3d-grass';
-import { CAMP_GROUND_NOISE_GLSL, gridLines, type CampGroundOptions } from './camp-3d-ground';
+import { gridLines, type CampGroundOptions } from './camp-3d-ground';
+import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
 import type { FoliageUniforms } from './camp-3d-materials';
+import { lawnLookHeight, lawnLush, lawnNoiseAt, lawnPatch } from './camp-3d-lawn-height';
 import { fbm, smoothstep } from './camp-noise';
 import type { CampWorld, WorldRect } from './camp-world';
 
@@ -146,7 +148,7 @@ function sampleBladeGround(world: CampWorld, keepOut: readonly WorldRect[], rect
     const height = new Float32Array(nx * nz);
     const open = new Float32Array(nx * nz);
     const noise = new Float32Array(nx * nz * 4);
-    const { meadow, patches, tone, dry } = CAMP_3D.blades;
+    const { tone, dry } = CAMP_3D.blades;
     const { centre } = world;
     for (let j = 0; j < nz; j++) {
         for (let i = 0; i < nx; i++) {
@@ -157,8 +159,9 @@ function sampleBladeGround(world: CampWorld, keepOut: readonly WorldRect[], rect
             open[k] = grassGround(world, x, z) && clearOfKeepOut(keepOut, x, z) ? 1 : 0;
             const u = x - centre.x;
             const v = z - centre.z;
-            noise[k * 4] = fbm(u * meadow.scale + 7, v * meadow.scale, 2);
-            noise[k * 4 + 1] = fbm(u * patches.scale + 41, v * patches.scale - 13, 2);
+            const [meadowNoise, patchNoise] = lawnNoiseAt(centre, x, z);
+            noise[k * 4] = meadowNoise;
+            noise[k * 4 + 1] = patchNoise;
             noise[k * 4 + 2] = fbm(u * tone.scale - 23, v * tone.scale + 5, 2);
             noise[k * 4 + 3] = fbm(u * dry.scale + 61, v * dry.scale + 29, 2);
         }
@@ -345,7 +348,7 @@ function bladeLook(look: CampBiomeBlades = {}): BladeLook {
     const b = CAMP_3D.blades;
     const tone = look.tone ?? b.tone;
     return {
-        height: Math.min(look.height ?? 1, b.maxLook),
+        height: lawnLookHeight(look),
         floor: look.floor ?? b.meadow.floor,
         tone: { sunlit: tone.sunlit, deep: tone.deep },
         dry: look.dry ?? b.dry,
@@ -436,7 +439,7 @@ export class CampBladeScatter implements CampBladeField {
         const falloff = under ? { ...u.falloff, floor: 0 } : config.falloff;
         const { centre } = world;
         const reach2 = CAMP_3D.grass.reach ** 2;
-        const { patches, height, jitter, sway } = config;
+        const { height, jitter, sway } = config;
         const one = [0];
         const rgb = [0, 0, 0];
         const nxz = [0, 0];
@@ -453,7 +456,7 @@ export class CampBladeScatter implements CampBladeField {
             const pick = rng();
             if (pick >= keep) continue;
             sampleAt(field, field.noise, 4, x, z, noise);
-            const lush = smoothstep(-0.3, 0.3, noise[0]);
+            const lush = lawnLush(noise[0]);
             // The blades crowd the meadows; the under-layer fills in between them.
             if (pick >= keep * (under ? 1 - u.thin * lush : look.floor + (1 - look.floor) * lush)) continue;
             if ((x - centre.x) ** 2 + (z - centre.z) ** 2 > reach2) continue;
@@ -467,8 +470,7 @@ export class CampBladeScatter implements CampBladeField {
             root[k + 3] = rng() * Math.PI * 2;
             const edgeHeight = 0.35 + 0.65 * smoothstep(0.2, 0.85, edge);
             // Short broad lawn in some patches, tall thin wisps in others, the rest between.
-            const short = smoothstep(-0.08, -0.4, noise[1]);
-            const wisps = smoothstep(0.08, 0.4, noise[1]);
+            const { short, wisps, height: patch } = lawnPatch(noise[1]);
             const rHeight = rng();
             const rWidth = rng();
             const rLean = rng();
@@ -493,7 +495,6 @@ export class CampBladeScatter implements CampBladeField {
             } else {
                 seedHead = rKind < look.kinds.seed * (0.2 + 2 * wisps);
                 broad = !seedHead && rKind > 1 - look.kinds.broad * (0.5 + 2 * short);
-                const patch = 1 + (patches.tall - 1) * wisps - (1 - patches.short) * short;
                 tall = (height.min + height.spread * rHeight) * (1 + config.meadowHeight * lush) * patch * look.height * edgeHeight
                     * (seedHead ? SEED_HEIGHT : broad ? BROAD_HEIGHT : 1);
                 // Wisps thinner, the short lawn broader; a seed head's stem thin, a broad leaf wide.

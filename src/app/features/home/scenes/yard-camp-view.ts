@@ -50,6 +50,8 @@ export interface CampGround {
     readonly exits: readonly PlotExitFact[];
     /** The friend-plot slot signs, where the source reads them (the outdoor plot); absent, none. */
     readonly lotSigns?: readonly PlotLotSignFact[];
+    /** Every walk-up and arrival point of the map (`campStations`); absent, none. */
+    readonly stations?: readonly PlotPoint[];
     /** Where Sudowoodo's stand stands on this camp (`waresStandPoint`); absent or null, none. */
     readonly wares?: PlotPoint | null;
 }
@@ -84,6 +86,7 @@ export function campPlotFacts(ground: CampGround, yard: CampYard, house: CampHou
         sign: ground.sign ? { ...ground.sign } : null,
         exits: ground.exits.map(exit => ({ dir: exit.dir, trigger: { ...exit.trigger }, path: { ...exit.path } })),
         ...(ground.lotSigns ? { lotSigns: ground.lotSigns.map(sign => ({ ...sign })) } : {}),
+        ...(ground.stations ? { stations: ground.stations.map(point => ({ x: point.x, y: point.y })) } : {}),
         ...(ground.wares ? { wares: { ...ground.wares } } : {}),
     };
 }
@@ -92,6 +95,25 @@ export function campPlotFacts(ground: CampGround, yard: CampYard, house: CampHou
 export function campDoor(map: Pick<DistrictMapData, 'stations'>): MapPoint | undefined {
     const station = map.stations.find(point => point.name === 'house');
     return station ? { x: station.x, y: station.y } : undefined;
+}
+
+/**
+ * Every point of a camp's map a player walks up to or arrives on, plot-world
+ * px: each point on its "Stations" layer but the house (its door is the
+ * yard's, which the cover keeps off already), each friend-plot slot's sign
+ * (`friendPlotSigns`, whether or not the source stands them), and the
+ * arrival spot the walker stands on when the camp opens (`arrivalPoint`).
+ * Each point once.
+ */
+export function campStations(terrain: Pick<TerrainDef, 'id' | 'descriptor'>, map: DistrictMapData): PlotPoint[] {
+    const points: PlotPoint[] = [];
+    const add = (point: { readonly x: number; readonly y: number }) => {
+        if (!points.some(p => p.x === point.x && p.y === point.y)) points.push({ x: point.x, y: point.y });
+    };
+    for (const station of map.stations) if (station.name !== 'house') add(station);
+    for (const sign of friendPlotSigns(terrain.id)) add(sign);
+    add(arrivalPoint(terrain.descriptor, map).spawn);
+    return points;
 }
 
 /** The camp's ground read off its map (`readDistrictMap`), or undefined on a map with no door. */
@@ -106,6 +128,7 @@ export function campGround(terrain: Pick<TerrainDef, 'id' | 'descriptor'>, map: 
         painting: { key: belowTextureKey(descriptor), image: descriptor.image ?? null, w: map.widthPx, h: map.heightPx },
         door,
         sign: sign ? { x: sign.x, y: sign.y } : null,
+        stations: campStations(terrain, map),
         exits: campExitFacts(exitSigns(descriptor.exits, districtExitRects(descriptor, map), { width: map.widthPx, height: map.heightPx })),
         // The owner's own camp (the yard pane is only ever theirs): Sudowoodo's stall stands on it.
         wares: stall ? waresStandPoint(stall) : null,

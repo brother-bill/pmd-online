@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
 
 /**
  * The foliage's materials (ticket #3338): Lambert with vertex colour, plus
@@ -19,6 +20,14 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *     dx = (sin(t·1.7 + ph)·.6 + sin(t·4.1 + ph·2.3 + y·3)·.2) · w
  *     dz = (cos(t·1.3 + ph·1.4)·.45 + cos(t·3.3 + x·3)·.15) · w
  *     dy = −|sin(t·1.7 + ph)| · w · .12;   ph = dot(instancePos.xz, (.23, .17))
+ *
+ * Or, `wind: 'field'`, the blade lawn's (`CAMP_3D.blades.wind`): value noise
+ * scrolling across the camp, read at the instance's root, so a gust crosses
+ * a meadow's flowers, ferns and bushes as it crosses the grass round them.
+ * Each vertex is pushed DOWN WIND (world axes, whatever the instance's turn)
+ * by `sway × amp × uWind × (gust² · bend + flutter)` of the instance's
+ * scale, and drops a little as it bends. `uWind` 0 (Reduce Motion) holds
+ * every one still, as it holds the blades.
  *
  * And the camera's FADE (owner playtest 2026-11-04: the lens inside a
  * conifer turned the frame flat green). Still opaque: a fragment is kept or
@@ -118,6 +127,36 @@ transformed.z += (cos(uTime * 1.3 + windPhase * 1.4) * 0.45 + cos(uTime * 3.3 + 
 transformed.y -= abs(sin(uTime * 1.7 + windPhase)) * windW * 0.12;
 `;
 
+const FIELD_WIND_PARS = /* glsl */ `
+attribute float sway;
+uniform float uTime, uWind, uAmp;
+${CAMP_GROUND_NOISE_GLSL}`;
+
+/** The lawn's wind (`CAMP_3D.blades.wind`), written into the shader. */
+const FIELD = CAMP_3D.blades.wind;
+
+// (GLSL notes, kept out of the shipped string:)
+// windFrame is the instance's turn R times its scale s; its transpose over
+// s is R undone, so `windLocal` is the world's down-wind axis in the
+// plant's own frame, and a push of p there moves a vertex p·s world units
+// down wind: a plant built one unit tall bends by p of its height.
+const FIELD_WIND_VERTEX = /* glsl */ `
+mat3 windFrame = mat3(modelMatrix);
+vec3 windRoot = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+#ifdef USE_INSTANCING
+    windFrame = windFrame * mat3(instanceMatrix);
+    windRoot = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+#endif
+vec2 windDir = vec2(${FIELD.dir[0].toFixed(4)}, ${FIELD.dir[1].toFixed(4)});
+float windGust = campGroundNoise(windRoot.xz * ${FIELD.scale.toFixed(4)} - windDir * (uTime * ${FIELD.speed.toFixed(4)}));
+float windPush = sway * uAmp * uWind * (windGust * windGust * ${FIELD.bend.toFixed(4)}
+    + sin(uTime * 2.3 + dot(windRoot.xz, vec2(4.7, 6.1))) * ${FIELD.flutter.toFixed(4)});
+float windScale = max(length(windFrame[0]), 1e-4);
+vec3 windLocal = transpose(windFrame) * vec3(windDir.x, 0.0, windDir.y) / windScale;
+transformed += windLocal * windPush;
+transformed.y -= 0.4 * windPush * windPush;
+`;
+
 const RIM_PARS = /* glsl */ `
 uniform vec3 uRim;
 uniform float uRimK;
@@ -144,6 +183,8 @@ export const CARD_FADE = {
 export interface StylizeOptions {
     /** Wind amplitude (`CAMP_3D.wind`). */
     readonly amp: number;
+    /** Which wind: `sway`, each instance on its own sines (the default), or `field`, the lawn's scrolling gusts. */
+    readonly wind?: 'sway' | 'field';
     /** Rim strength; 0 leaves the fragment shader alone. */
     readonly rim?: number;
     /** Names the program, so materials that differ only in uniforms share none by accident. */
@@ -153,53 +194,59 @@ export interface StylizeOptions {
 /** Give a Lambert material the wind, the rim light and the camera's fade. */
 export function stylize<M extends THREE.MeshLambertMaterial>(material: M, uniforms: FoliageUniforms, options: StylizeOptions): M {
     const rim = options.rim ?? 0;
+    const field = options.wind === 'field';
     material.onBeforeCompile = shader => {
         Object.assign(shader.uniforms, uniforms, { uAmp: { value: options.amp }, uRimK: { value: rim } });
         shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', `#include <common>\n${WIND_PARS}${FADE_VERTEX_PARS}`)
-            .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND_VERTEX}`)
+            .replace('#include <common>', `#include <common>\n${field ? FIELD_WIND_PARS : WIND_PARS}${FADE_VERTEX_PARS}`)
+            .replace('#include <begin_vertex>', `#include <begin_vertex>\n${field ? FIELD_WIND_VERTEX : WIND_VERTEX}`)
             .replace('#include <project_vertex>', `#include <project_vertex>\n${FADE_VERTEX}`);
         shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', `#include <common>\n${FADE_FRAGMENT_PARS}${rim > 0 ? RIM_PARS : ''}`)
             .replace('#include <clipping_planes_fragment>', fadeFragment());
         if (rim > 0) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', RIM_FRAGMENT);
     };
-    material.customProgramCacheKey = () => `camp-foliage-${options.key}-${options.amp}-${rim}`;
+    material.customProgramCacheKey = () => `camp-foliage-${options.key}-${options.amp}-${rim}${field ? '-field' : ''}`;
     return material;
 }
 
 export interface FoliageMaterials {
-    /** Oak canopies and bushes: leaf cards cut out of the leaf texture. */
+    /** Oak canopies: leaf cards cut out of the leaf texture. */
     readonly leaves: THREE.MeshLambertMaterial;
+    /** Bushes, hedges and shrubs: their cards cut out of the round leaves, in the lawn's field wind. */
+    readonly bush: THREE.MeshLambertMaterial;
     readonly conifer: THREE.MeshLambertMaterial;
     readonly bark: THREE.MeshLambertMaterial;
-    /** Flowers and ferns. */
+    /** Flowers and ferns, in the lawn's field wind. */
     readonly plants: THREE.MeshLambertMaterial;
     readonly rock: THREE.MeshLambertMaterial;
     readonly all: readonly THREE.MeshLambertMaterial[];
     dispose(): void;
 }
 
-export function foliageMaterials(uniforms: FoliageUniforms, leafTexture: THREE.Texture): FoliageMaterials {
+/** `bushTexture`: the bushes' round leaves (`leafClusterTexture(size, 'round')`); absent, the trees' own. */
+export function foliageMaterials(uniforms: FoliageUniforms, leafTexture: THREE.Texture, bushTexture: THREE.Texture = leafTexture): FoliageMaterials {
     const { wind } = CAMP_3D;
-    const leaves = stylize(new THREE.MeshLambertMaterial({
+    const cards = (map: THREE.Texture) => new THREE.MeshLambertMaterial({
         vertexColors: true,
-        map: leafTexture,
+        map,
         alphaTest: CAMP_3D.forest.alphaTest,
         alphaToCoverage: true,
         side: THREE.DoubleSide,
-    }), uniforms, { amp: wind.leaves, rim: wind.rim.leaves, key: 'leaves' });
+    });
+    const leaves = stylize(cards(leafTexture), uniforms, { amp: wind.leaves, rim: wind.rim.leaves, key: 'leaves' });
+    const bush = stylize(cards(bushTexture), uniforms, { amp: wind.field.bushes, rim: wind.rim.leaves, key: 'bush', wind: 'field' });
     const conifer = stylize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, {
         amp: wind.conifer, rim: wind.rim.conifer, key: 'conifer',
     });
     const bark = stylize(new THREE.MeshLambertMaterial({ vertexColors: true }), uniforms, { amp: wind.bark, key: 'bark' });
     const plants = stylize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, {
-        amp: wind.plants, rim: wind.rim.plants, key: 'plants',
+        amp: wind.field.plants, rim: wind.rim.plants, key: 'plants', wind: 'field',
     });
     const rock = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const all = [leaves, conifer, bark, plants, rock];
+    const all = [leaves, bush, conifer, bark, plants, rock];
     return {
-        leaves, conifer, bark, plants, rock, all,
+        leaves, bush, conifer, bark, plants, rock, all,
         dispose: () => {
             for (const material of all) material.dispose();
         },

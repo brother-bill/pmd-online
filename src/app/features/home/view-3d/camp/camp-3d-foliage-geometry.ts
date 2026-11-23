@@ -16,10 +16,15 @@ import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
  *   SPHERIZED toward the canopy's centre, so it shades as one soft volume.
  * - **Conifers**: 7–8 tiers of drooping leaf petals in two staggered
  *   rings, normals blended halfway to up.
- * - **Bushes** are small canopies; **grass** 12-blade tufts with up
- *   normals (they light like the ground); **flowers** a 6-petal head on a
- *   stem; **ferns** 7 fronds; **rocks** noise-bumped icospheres with a moss
- *   cap and dark undersides.
+ * - **Bushes** (and the shrubs) are small canopies built as rounded
+ *   masses (owner 2026-11-23: no hard jagged silhouettes, `BUSH_CANOPY`):
+ *   fuller cores, fewer leaf cards hugging them, cut out of the ROUND leaf
+ *   texture, normals bent out from the canopy's heart, dark inside to light
+ *   outside, darkest at the foot. **Grass** 12-blade tufts with up normals
+ *   (they light like the ground); **flowers** a 6-petal head on a stem (the
+ *   camps that grow no flower models); **ferns** arching fronds of rounded
+ *   leaflets; **rocks** noise-bumped icospheres with a moss cap and dark
+ *   undersides.
  *
  * Deterministic: each builder takes a seed and draws from its own
  * `mulberry32` stream, so a camp grows the same forest every visit.
@@ -142,7 +147,29 @@ interface CanopyOptions {
     readonly swayTop?: number;
     /** How far each normal is pulled from its clump's toward the canopy centre's. */
     readonly spherize?: number;
+    /** Each clump's opaque core, as a share of its radius, and how lumpy (noise) it is. */
+    readonly core?: number;
+    readonly lumps?: number;
+    /** Where a card stands off its clump's centre, and its size, each `min + rng × spread` of the radius. */
+    readonly cardOut?: readonly [number, number];
+    readonly cardSize?: readonly [number, number];
+    /** Inside to outside: the shade at the canopy's heart and at its rim (absent, none). */
+    readonly radial?: readonly [number, number];
+    /** The foot's contact: under `height` the shade falls to `dark` at the ground (absent, none). */
+    readonly foot?: { readonly height: number; readonly dark: number };
 }
+
+/**
+ * The bushes' and shrubs' canopy (owner 2026-11-23: "no hard jagged
+ * silhouettes"): fuller cores, fewer cards and smaller, lying close on them,
+ * so the outline is the soft lump of the cores with leaves breaking it, not
+ * a burst of cards; normals pulled hard to the heart, so each bush shades as
+ * one rounded mass; dark inside to light outside; darkest at its foot.
+ */
+export const BUSH_CANOPY = {
+    swayBase: 0.05, swayTop: 0.25, spherize: 0.78, core: 0.9, lumps: 0.12,
+    cardOut: [0.62, 0.26], cardSize: [0.5, 0.26], radial: [0.66, 1.08], foot: { height: 0.32, dark: 0.5 },
+} as const satisfies CanopyOptions;
 
 /**
  * A fluffy canopy: per clump an opaque lumpy core plus leaf cards, normals
@@ -151,7 +178,9 @@ interface CanopyOptions {
  * square; the cores sample its opaque centre.
  */
 function canopy(clumps: readonly Clump[], rng: Rng, pal: Palette, options: CanopyOptions = {}): THREE.BufferGeometry {
-    const { cards = 26, swayBase = 0.35, swayTop = 0.9, spherize = 0.55 } = options;
+    const { cards = 26, swayBase = 0.35, swayTop = 0.9, spherize = 0.55, core: coreShare = 0.8, lumps = 0.18 } = options;
+    const [outMin, outSpread] = options.cardOut ?? [0.6, 0.4];
+    const [sizeMin, sizeSpread] = options.cardSize ?? [0.62, 0.38];
     const centre = new THREE.Vector3();
     let minY = Infinity;
     let maxY = -Infinity;
@@ -162,12 +191,17 @@ function canopy(clumps: readonly Clump[], rng: Rng, pal: Palette, options: Canop
     }
     centre.divideScalar(clumps.length);
     centre.y -= 0.25;
+    // The canopy's reach from its heart, for the inside-to-outside shade.
+    let reach = 1e-6;
+    for (const k of clumps) reach = Math.max(reach, k.c.distanceTo(centre) + k.r);
     const soup = new Soup();
     const c = new THREE.Color();
     const shade = (p: THREE.Vector3, up: number): number => {
         const t = Math.min(1, Math.max(0, (p.y - minY) / (maxY - minY)));
         c.copy(pal[0]).lerp(pal[1], smoothstep(0, 0.55, t)).lerp(pal[2], smoothstep(0.5, 1, t));
         c.multiplyScalar(0.78 + 0.32 * (up * 0.5 + 0.5));
+        if (options.radial) c.multiplyScalar(lerp(options.radial[0], options.radial[1], smoothstep(0.25, 0.95, p.distanceTo(centre) / reach)));
+        if (options.foot) c.multiplyScalar(lerp(options.foot.dark, 1, smoothstep(0, options.foot.height, p.y)));
         return t;
     };
     const normalAt = (p: THREE.Vector3, clump: THREE.Vector3): THREE.Vector3 => {
@@ -175,11 +209,11 @@ function canopy(clumps: readonly Clump[], rng: Rng, pal: Palette, options: Canop
         return own.lerp(p.clone().sub(centre).normalize(), spherize).normalize();
     };
     for (const k of clumps) {
-        const core = new THREE.IcosahedronGeometry(k.r * 0.8, 1);
+        const core = new THREE.IcosahedronGeometry(k.r * coreShare, 1);
         const cp = core.getAttribute('position');
         for (let i = 0; i < cp.count; i++) {
             const p = new THREE.Vector3().fromBufferAttribute(cp, i);
-            p.multiplyScalar(1 + noise3(p.x * 2 + k.c.x, p.y * 2, p.z * 2 + k.c.z) * 0.18).add(k.c);
+            p.multiplyScalar(1 + noise3(p.x * 2 + k.c.x, p.y * 2, p.z * 2 + k.c.z) * lumps).add(k.c);
             const t = shade(p, p.clone().sub(k.c).normalize().y);
             c.multiplyScalar(0.92);
             soup.vertex(p, normalAt(p, k.c), c, 0.5, 0.5, lerp(swayBase, swayTop, t));
@@ -192,8 +226,8 @@ function canopy(clumps: readonly Clump[], rng: Rng, pal: Palette, options: Canop
             dir.normalize();
             if (dir.y < -0.4) dir.y *= 0.5;
             dir.normalize();
-            const p = k.c.clone().addScaledVector(dir, k.r * (0.6 + 0.4 * rng()));
-            const s = k.r * (0.62 + 0.38 * rng());
+            const p = k.c.clone().addScaledVector(dir, k.r * (outMin + outSpread * rng()));
+            const s = k.r * (sizeMin + sizeSpread * rng());
             const a = new THREE.Vector3(rng() * 2 - 1, rng() * 2 - 1, rng() * 2 - 1).normalize();
             const ax = new THREE.Vector3().crossVectors(a, dir).normalize();
             const ay = new THREE.Vector3().crossVectors(dir, ax).normalize();
@@ -316,7 +350,7 @@ export function bush(seed: number, pal: Palette): THREE.BufferGeometry {
         const d = r() * 0.35;
         clumps.push({ c: new THREE.Vector3(Math.cos(a) * d, 0.32 + r() * 0.2, Math.sin(a) * d), r: 0.32 + r() * 0.16 });
     }
-    return canopy(clumps, r, pal, { cards: 30, swayBase: 0.05, swayTop: 0.25, spherize: 0.6 });
+    return canopy(clumps, r, pal, { ...BUSH_CANOPY, cards: 22 });
 }
 
 /** The other shrubs (`cover.shrubs`): an upright privet, a low spreading mound, a shrub in flower. */
@@ -358,7 +392,7 @@ export function shrub(kind: ShrubKind, seed: number, pal: Palette = SHRUB_PALETT
             clumps.push({ c: new THREE.Vector3(Math.cos(a) * d, 0.34 + r() * 0.26, Math.sin(a) * d), r: 0.3 + r() * 0.12 });
         }
     }
-    return canopy(clumps, r, pal, { cards: kind === 'spreading' ? 22 : 28, swayBase: 0.05, swayTop: 0.25, spherize: 0.6 });
+    return canopy(clumps, r, pal, { ...BUSH_CANOPY, cards: kind === 'spreading' ? 18 : 22 });
 }
 
 /**
@@ -496,38 +530,68 @@ export function flowerStem(): THREE.BufferGeometry {
     return geometry;
 }
 
+/**
+ * A fern (owner 2026-11-23: "curved fronds with leaflets", no jagged
+ * spikes): `FERN.fronds` fronds arching out of a crown and drooping at the
+ * tip, each a pair of rounded leaflets every step of the way, shortening
+ * toward the tip, and one at the tip. A leaflet is five points, a blunt
+ * rounded lobe (three triangles), angled forward and a little down. Normals
+ * lean out from the crown's heart and up, so the spray shades as one soft
+ * mass; dark at the heart to light at the tips, darkest at the foot. The
+ * wind weighs the tips (`sway`, t² × 0.3, as before).
+ */
+export const FERN = { fronds: 7, pairs: 6, leaflet: 0.13, width: 0.36 } as const;
+
 export function fern(seed: number): THREE.BufferGeometry {
     const r = mulberry32(seed);
     const soup = new Soup();
-    const fronds = 7;
-    const up = { x: 0, y: 1, z: 0 };
     const c = new THREE.Color();
-    const p = new THREE.Vector3();
-    const put = (x: number, y: number, z: number, t: number) => {
-        c.setRGB(lerp(0.1, 0.26, t), lerp(0.26, 0.48, t), lerp(0.09, 0.13, t));
-        soup.vertex(p.set(x, y, z), up, c, 0.5, 0.5, t * t * 0.3);
+    const n = new THREE.Vector3();
+    const heart = new THREE.Vector3(0, -0.14, 0);
+    const up = new THREE.Vector3(0, 1, 0);
+    const put = (p: THREE.Vector3, t: number, out: number) => {
+        const k = smoothstep(0, 1, t * 0.75 + out * 0.25);
+        c.setRGB(lerp(0.09, 0.3, k), lerp(0.22, 0.52, k), lerp(0.08, 0.15, k));
+        c.multiplyScalar(lerp(0.55, 1, smoothstep(0, 0.14, p.y)));
+        n.copy(p).sub(heart).normalize().lerp(up, 0.45).normalize();
+        soup.vertex(p, n, c, 0.5, 0.5, t * t * 0.3);
     };
-    for (let f = 0; f < fronds; f++) {
-        const a = (f / fronds) * Math.PI * 2 + r() * 0.4;
+    const leaflet = (base: THREE.Vector3, dir: THREE.Vector3, across: THREE.Vector3, length: number, t: number) => {
+        const w = length * FERN.width;
+        const at = (along: number, side: number) => base.clone().addScaledVector(dir, along * length).addScaledVector(across, side * w);
+        const pts = [base, at(0.35, 1), at(0.78, 0.55), at(0.78, -0.55), at(0.35, -1)];
+        const outs = [0, 0.7, 1, 1, 0.7];
+        for (const [a, b] of [[1, 2], [2, 3], [3, 4]]) {
+            put(pts[0], t, outs[0]);
+            put(pts[a], t, outs[a]);
+            put(pts[b], t, outs[b]);
+        }
+    };
+    for (let f = 0; f < FERN.fronds; f++) {
+        const a = (f / FERN.fronds) * Math.PI * 2 + r() * 0.4;
         const length = 0.45 + r() * 0.25;
-        const segs = 9;
+        const rise = (0.3 + r() * 0.1) * (length / 0.6);
         const ca = Math.cos(a);
         const sa = Math.sin(a);
-        const along = (t: number) => [ca * length * t, 0.05 + Math.sin(t * Math.PI * 0.85) * 0.32 * length / 0.6 - t * t * 0.12, sa * length * t] as const;
-        for (let s = 0; s < segs; s++) {
-            const t0 = s / segs;
-            const t1 = (s + 1) / segs;
-            const [x0, y0, z0] = along(t0);
-            const [x1, y1, z1] = along(t1);
-            const leaflet = 0.09 * (1 - t0) + 0.02;
-            for (const side of [-1, 1]) {
-                const px = -sa * side * leaflet;
-                const pz = ca * side * leaflet;
-                put(x0, y0, z0, t0);
-                put(x1, y1, z1, t1);
-                put(x0 + px + ca * 0.03, y0 - 0.02, z0 + pz + sa * 0.03, t0);
+        const along = (t: number) => new THREE.Vector3(ca * length * t, 0.04 + Math.sin(t * Math.PI * 0.85) * rise - t * t * 0.12, sa * length * t);
+        const side = new THREE.Vector3(-sa, 0, ca);
+        for (let k = 0; k < FERN.pairs; k++) {
+            const t = (k + 0.6) / (FERN.pairs + 0.6);
+            const base = along(t);
+            const tangent = along(Math.min(1, t + 0.04)).sub(base).normalize();
+            const size = (FERN.leaflet * Math.pow(1 - t, 0.6) + 0.025) * (length / 0.6);
+            for (const sign of [-1, 1]) {
+                const dir = side.clone().multiplyScalar(sign * 0.78).addScaledVector(tangent, 0.62);
+                dir.y -= 0.22;
+                dir.normalize();
+                const across = new THREE.Vector3().crossVectors(dir, up).normalize().lerp(tangent, 0.3).normalize();
+                leaflet(base, dir, across, size, t);
             }
         }
+        // The tip's own leaflet, straight on.
+        const tip = along(1);
+        const tangent = tip.clone().sub(along(0.96)).normalize();
+        leaflet(tip.clone().addScaledVector(tangent, -0.01), tangent, side, (FERN.leaflet * 0.35 + 0.02) * (length / 0.6), 1);
     }
     return soup.geometry();
 }
@@ -582,7 +646,14 @@ export function rock(seed: number, moss = true, tint?: number, cap?: number): TH
  * an opaque core, each leaf with a darker midrib; alpha 255 inside a leaf,
  * 0 between them. The vertex colour does the green.
  */
-export function leafClusterPixels(size: number, seed = 5): Uint8Array {
+/**
+ * A leaf's outline in the cutout: `pointed`, the slice's lens (the trees'),
+ * or `round`, a broad blunt oval (the bushes' and shrubs', owner
+ * 2026-11-23: no hard jagged silhouettes).
+ */
+export type LeafShape = 'pointed' | 'round';
+
+export function leafClusterPixels(size: number, seed = 5, shape: LeafShape = 'pointed'): Uint8Array {
     const data = new Uint8Array(size * size * 4);
     const r = mulberry32(seed);
     const k = size / 256;
@@ -617,7 +688,7 @@ export function leafClusterPixels(size: number, seed = 5): Uint8Array {
                 const u = dx * cos + dy * sin;
                 const v = -dx * sin + dy * cos;
                 const along = (v + 0.075 * s) / (1.075 * s);
-                const half = 0.4 * s * (1 - along * along);
+                const half = shape === 'round' ? 0.5 * s * Math.sqrt(Math.max(0, 1 - along * along)) : 0.4 * s * (1 - along * along);
                 if (half <= 0 || Math.abs(u) > half) continue;
                 const rib = Math.abs(u) < 0.75 * k && Math.abs(v) < 0.8 * s;
                 paint(x, y, rib ? Math.round(grey * 0.82) : grey);
@@ -631,8 +702,8 @@ export function leafClusterPixels(size: number, seed = 5): Uint8Array {
  * The leaf texture. No mipmaps: averaged alpha would fall under the
  * cutout's alphaTest and distant canopies would vanish.
  */
-export function leafClusterTexture(size: number): THREE.DataTexture {
-    const texture = new THREE.DataTexture(leafClusterPixels(size), size, size, THREE.RGBAFormat);
+export function leafClusterTexture(size: number, shape: LeafShape = 'pointed'): THREE.DataTexture {
+    const texture = new THREE.DataTexture(leafClusterPixels(size, 5, shape), size, size, THREE.RGBAFormat);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.generateMipmaps = false;
     texture.minFilter = THREE.LinearFilter;

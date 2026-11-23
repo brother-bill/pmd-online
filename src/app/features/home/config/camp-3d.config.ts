@@ -321,7 +321,6 @@ export const CAMP_3D = {
         conifer: 0.05,
         bark: 0.05,
         grass: 1.0,
-        plants: 0.6,
         /**
          * The gust every plant shares: `base + swing·sin(t·rate + x·x + z·z)`,
          * world units and seconds. The foliage shader writes it into its
@@ -329,6 +328,16 @@ export const CAMP_3D = {
          * (`campWindGust`), so a gust crossing the yard bends both together.
          */
         gust: { base: 0.65, swing: 0.35, rate: 0.55, x: 0.06, z: 0.04 },
+        /**
+         * The lawn's field wind (`stylize`'s `field`, `blades.wind`) on the
+         * ground cover, each its share of the blades' bend (owner 2026-11-23:
+         * the grass's wind, smaller): the ferns (and the heads of a camp
+         * with no flower models) and the bushes and shrubs. A fern's tip
+         * weighs 0.3 of its height and a bush's crown 0.25, so at a full
+         * gust a fern bends about a tenth of a unit and a bush half that,
+         * where a tall blade bends 0.55 of its height.
+         */
+        field: { plants: 0.6, bushes: 0.45 },
         /** Rim strength per material, times the time of day's. */
         rim: { leaves: 0.55, conifer: 0.4, grass: 0.25, plants: 0.2 },
     },
@@ -521,7 +530,98 @@ export const CAMP_3D = {
         /** Flowers and bushes never thin below this share. */
         flowerFloor: 0.4,
         bushFloor: 0.5,
+        /**
+         * Each bush's, shrub's and fern's own tint over its palette (owner
+         * 2026-11-23): `hue` warms or cools it by up to that much (± half,
+         * red up and blue down together), `light` lightens or darkens it
+         * (± half). From a stream of its own, so nothing moves.
+         */
+        tint: { hue: 0.16, light: 0.2 },
+        /**
+         * The soft dark contact under each one (`ContactShadows`, one draw
+         * for all of them), from `grass.fromDensity` up, where the lawn
+         * grows round them: `alpha`, fainter by `underShadowMap` where the
+         * sun casts, and its width over the plant's reach (`reach`, its
+         * radius at its scale).
+         */
+        contact: { alpha: 0.34, underShadowMap: 0.55, reach: 2.3, fernReach: 1.3 },
         flowerColours: [0xe8433f, 0xf5c53a, 0x5a7fe0, 0xf4f1ea, 0xb16ad8, 0xff8a4a],
+    },
+    /**
+     * The wild flowers (`camp-3d-wild-flowers.ts`, owner 2026-11-23: the
+     * procedural star heads were "ugly and too jagged", and the flower beds'
+     * seventeen Tripo blooms already ship): a camp whose biome row lists
+     * kinds (`CampBiome.cover.wildFlowers`) grows those MODELS in place of the
+     * star heads, in small drifts of one species, from the camp's own seed.
+     *
+     * - **Where.** `colonies` colonies, each `colonyDrifts` drifts (min,
+     *   spread) within `colonyRadius` of its seed, mixed kinds side by side
+     *   as a meadow grows them (operator review 2026-11-23: denser,
+     *   "clustered naturally rather than evenly scattered"). A colony's seed
+     *   lies in the camp `inCamp` of the time, else up to `offEdge` units
+     *   off it, where the blade lawn is thick (`blades.falloff`), and keeps
+     *   to the lawn's meadows: kept `meadowFloor` of the time in the open,
+     *   always in a meadow's heart (`lawnLush`). A drift is `plants.min` to
+     *   `plants.min + plants.spread` plants of ONE species within `radius`
+     *   of its seed, at least `gap` apart. Every plant stands on the lawn's
+     *   ground (`grassGround`), clear of every keep-out (the yard's grid,
+     *   the paths, the ways off, Sudowoodo's stall), never where the lawn's
+     *   tall-wisp weight passes `wisps` (flowers grow in the open lawn, not
+     *   in the long grass), and `stationClear` off every walk-up and arrival
+     *   point, sign and slot sign (`campFlowerKeepOut`: a sign's half-width,
+     *   a bloom's and a margin; operator review 2026-11-23, bellflowers on
+     *   the plot-sale signs and at the arrival). A biome's water kind (the
+     *   lotus) floats in `waterDrifts` drifts of `waterPlants` on its water,
+     *   where the ground lies `depth.min` to `depth.max` under the surface:
+     *   the shallows, never the dry bank.
+     * - **Size.** A meadow bloom's top stands `height` (min and spread) over
+     *   its foot, and at least `clearance` over the tallest blade the lawn
+     *   grows where it stands (`lawnTopAt`: the blades' height range,
+     *   lifted by the meadow and the patch there; a seed stalk is meant to
+     *   stand over it). So a bloom clears the lawn round it however tall
+     *   that grows. A floating one is `floatWidth` across.
+     * - **Colour.** A drift wears one of its kind's colours
+     *   (`FLOWER_COLOUR_TINT`, on the model's white petals), each plant's
+     *   turned by up to `jitter.hue` (± half) and lit by `jitter.light`
+     *   (± half); the stem takes `jitter.stem` of lightness.
+     * - **Cost.** Every model at its PHONE tier (about 1,200 to 1,400
+     *   triangles a plant, measured 2026-11-23): at camp zoom a bloom is a
+     *   few dozen pixels tall and the desktop tier's 4,500 read no better.
+     *   One instanced draw per material of a file (petals, stem), so two a
+     *   kind; none cast a shadow, none in the AO pass. Shown from
+     *   `fromDensity` of foliage density up (`grass.fromDensity`, which the
+     *   spec holds equal): Medium, High and Ultra. Low and the software row
+     *   draw none and fetch none. A setting keeps its density's share of
+     *   the DRIFTS, whole (`keptAtShare`), and never more than
+     *   `triangleBudget` times its density, read off the files that landed.
+     * - **Wind.** The lawn's (`stylize`'s `field`) at `wind` of its bend,
+     *   weighted from 0 at the foot to 1 at the top; a floating bloom rides
+     *   still. Reduce Motion holds them.
+     */
+    wildFlowers: {
+        colonies: 26,
+        colonyDrifts: { min: 2, spread: 2 },
+        colonyRadius: 2,
+        inCamp: 0.65,
+        meadowFloor: 0.3,
+        offEdge: 6,
+        plants: { min: 2, spread: 3 },
+        radius: 0.7,
+        gap: 0.28,
+        wisps: 0.5,
+        stationClear: 1.4,
+        waterDrifts: 3,
+        waterPlants: { min: 2, spread: 2 },
+        depth: { min: 0.06, max: 0.4 },
+        height: { min: 0.44, spread: 0.14 },
+        clearance: 0.08,
+        floatWidth: { min: 0.32, spread: 0.12 },
+        jitter: { hue: 0.03, light: 0.16, stem: 0.14 },
+        fromDensity: 0.5,
+        triangleBudget: 300_000,
+        wind: 0.45,
+        /** The most kinds a camp lists, meadow and water together: `worldCalls` counts two draws each. */
+        maxKinds: 5,
     },
     /**
      * The grass (`camp-3d-grass.ts`, #3303 step 7; denser, owner 2026-11-21):
@@ -668,8 +768,10 @@ export const CAMP_3D = {
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
      * a near and a far draw per tree variant and its bark, the ground
      * cover (flower heads and stems, ferns, three bushes, the camp's
-     * three shrubs, four rocks) and the grass, one a tuft variant (the
-     * blades and their under-layer, two). Each ground pickup is one more, like a yard piece. A slot
+     * three shrubs, four rocks), the grass, one a tuft variant (the
+     * blades and their under-layer, two), the wild flowers where their
+     * models stand (`wildFlowers`: two a kind, `maxKinds` at most, in place
+     * of the heads and stems), and the cover's soft contacts (one). Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
      * and `models`. The authored landscape (`CampScenery`) is not in
@@ -679,7 +781,7 @@ export const CAMP_3D = {
      */
     houseCalls: 1,
     sceneryCalls: 2,
-    worldCalls: 2 + 8 * 3 + 10 + 3 + 3,
+    worldCalls: 2 + 8 * 3 + 10 + 3 + 3 + 2 * 5 + 1,
     /**
      * The phone tiers' measured budget (#3303 step 7, doc 58 §1.7), held
      * EXACTLY by `camp-3d-scene.spec.ts`, so a new draw is a decision that
@@ -728,10 +830,35 @@ export const CAMP_3D = {
      * with grass took the blades (the Snow keeps its bare field and builds
      * no tuft), so no camp draws more grass than this case's two;
      * `worldCalls` still counts three, the tufts' at most.
+     * 2026-11-23 (owner, wild flowers): −2 main at both, the Forest's
+     * procedural flower heads and stems gone; its flowers are the bloom
+     * MODELS (`wildFlowers`), which the case does not stand (its models are
+     * placeholders), so they are `wildFlowerDrawBudget`, on top of this, once
+     * their files land. Heads and stems cast nothing and were kept from GTAO,
+     * so the shadow and AO passes are unchanged. Every other camp keeps its
+     * two (`worldCalls` still counts them). The same day, +1 main at Full:
+     * the soft contacts under the bushes, shrubs and ferns
+     * (`cover.contact`), ONE instanced draw for all of them from
+     * `grass.fromDensity` up, casting nothing and kept from GTAO; Light lays
+     * none.
      */
     drawBudget: {
-        full: { main: 78, shadow: 44, ao: 18 },
-        light: { main: 76, shadow: 0, ao: 0 },
+        full: { main: 77, shadow: 44, ao: 18 },
+        light: { main: 74, shadow: 0, ao: 0 },
+    },
+    /**
+     * What the Forest's wild flowers add to `drawBudget` once every kind's
+     * model stands (`CampWildFlowers`), held EXACTLY by the same spec on
+     * models of the shipped files' shape (a stem, and heads of petals and
+     * a centre): one call per MATERIAL of a file a kind (its petals, its
+     * stem), however many plants or heads, so its five kinds are ten. None
+     * casts the sun's shadow and GTAO sees none. Light draws none (none
+     * below `wildFlowers.fromDensity`, and none fetched). The heads and stems
+     * they replace were two; recorded 2026-11-23.
+     */
+    wildFlowerDrawBudget: {
+        full: { main: 10, shadow: 0, ao: 0 },
+        light: { main: 0, shadow: 0, ao: 0 },
     },
     /**
      * What the Forest's authored scenery adds to `drawBudget` once every

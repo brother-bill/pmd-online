@@ -22,7 +22,9 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    needs neither. The blade lawn (`camp-3d-blade-grass.ts`, a camp
  *    whose biome grows blades asks for it at build) is a chunk of its own
  *    too: every camp with grass grows blades since 2026-11-23, and the
- *    tufts stay behind in this chunk for a biome row without them. Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
+ *    tufts stay behind in this chunk for a biome row without them. So are
+ *    the wild flowers (`camp-3d-wild-flowers.ts`, asked for the first time
+ *    a setting shows them: never on Low or the software row). Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
  *    to the next 5 KB (held both ways, so it stays a measure), never above
  *    175 KB.
  * 2. **No model loader.** The props ask `PmdModelLibrary` for their model
@@ -139,6 +141,10 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         expect(editor).toEqual([]);
         // So is the Forest's blade lawn (`Camp3dScene.loadBladeGrass`, its builder and shader), asked for at build.
         expect(inputs.filter(input => /camp-3d-blade-grass\.ts/.test(input))).toEqual([]);
+        // And the wild flowers' scatter and draws (`Camp3dScene.loadWildFlowers`), asked for when a setting first shows them:
+        // only their small host (`camp-3d-wild-flower-host.ts`) is in here.
+        expect(inputs.filter(input => /camp-3d-wild-flowers\.ts/.test(input))).toEqual([]);
+        expect(inputs.some(input => input.endsWith('camp-3d-wild-flower-host.ts'))).toBe(true);
     }, 60_000);
 
     it('is imported only by the camp walk host and the docked editor, each inside @defer', () => {

@@ -1,4 +1,5 @@
 import { CAMP_3D } from './camp-3d.config';
+import type { FlowerColour, FlowerSpecies } from '../../../shared/config/flower-genetics';
 import type { CampId } from '../../../shared/config/terrain-registry';
 
 /**
@@ -193,6 +194,28 @@ export interface CampBiomeShrubPalettes {
     readonly flowering: CampBiomePalette;
 }
 
+/**
+ * A wild flower a camp grows (`CAMP_3D.wildFlowers`): a species whose bloom
+ * model ships (`flowerModelId(species, 'bloom')`), the colours its drifts
+ * wear (each one of the species' own, `FLOWER_SPECIES_ROWS`), and its share
+ * of the drifts by weight.
+ */
+export interface CampBiomeWildFlower {
+    readonly species: FlowerSpecies;
+    readonly colours: readonly FlowerColour[];
+    readonly weight: number;
+}
+
+/**
+ * A camp's wild flowers: the kinds of its meadows, and the kinds that float
+ * on its water (the lotus, only there). Three to five kinds a camp, chosen
+ * to fit it; a camp with none keeps the procedural heads (`flowerColours`).
+ */
+export interface CampBiomeWildFlowers {
+    readonly meadow: readonly CampBiomeWildFlower[];
+    readonly water: readonly CampBiomeWildFlower[];
+}
+
 /** One hedge row: a painting-px polyline, a bush every `spacing` world units at `scale`. */
 export interface CampBiomeHedge {
     readonly points: readonly (readonly [number, number])[];
@@ -293,6 +316,11 @@ export interface CampBiome {
          * were measured keeps those rows as they were (`CAMP_3D.grass.fromDensity`).
          */
         readonly shrubsFrom?: number;
+        /**
+         * The flower models it grows wild (`CampWildFlowers`), in place of the
+         * procedural heads; absent, the heads in `flowerColours`.
+         */
+        readonly wildFlowers?: CampBiomeWildFlowers;
     };
     readonly grass: CampBiomeGrass;
     /** The water's colours (the west pond and any pool), as `CAMP_3D.water`'s. */
@@ -311,7 +339,20 @@ export interface CampBiome {
 const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
     forest: CAMP_3D.forest,
-    cover: { ...CAMP_3D.cover, shrubs: 120, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0 },
+    cover: {
+        ...CAMP_3D.cover, shrubs: 120, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0,
+        // A woodland meadow's (owner 2026-11-23): daisies and poppies in the open, windflowers and
+        // bellflowers at the wood's edge, and lotus in the pond's shallows.
+        wildFlowers: {
+            meadow: [
+                { species: 'daisy', colours: ['white', 'yellow'], weight: 3 },
+                { species: 'poppy', colours: ['red', 'orange'], weight: 2 },
+                { species: 'windflower', colours: ['white', 'purple', 'blue'], weight: 2 },
+                { species: 'bellflower', colours: ['blue', 'purple'], weight: 2 },
+            ],
+            water: [{ species: 'lotus', colours: ['pink', 'white'], weight: 1 }],
+        },
+    },
     // Single blades, not tufts (owner 2026-11-23, `CAMP_3D.blades`, its own look).
     grass: { share: 1, blades: {} },
     water: CAMP_3D.water,
