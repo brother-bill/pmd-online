@@ -18,7 +18,8 @@ import { HOUSES } from '../../../../shared/config/home/house-registry';
 import { blockedYardCells, yardOrigin } from '../../scenes/base-ground';
 import type { Camp3dModelSource } from './camp-3d-props';
 import { CampFoliage } from './camp-3d-foliage';
-import { grassGround, scatterCampGrass } from './camp-3d-grass';
+import { scatterCampBlades } from './camp-3d-blade-grass';
+import { grassGround } from './camp-3d-grass';
 import { foliageUniforms } from './camp-3d-materials';
 import { CampScenery, campSceneryPlacements } from './camp-3d-scenery';
 import { campYardSquare, decodeCampHeightfield } from './camp-heightfield';
@@ -38,7 +39,8 @@ const APP_ROOT = ['.', 'apps/pmd-online']
 
 /** The two sizes the ticket names: the long strip and the largest. */
 const SIZES = YARD_PLOTS.filter(plot => plot.id === 'farm-strip' || plot.id === 'full');
-const GRASS = Math.round(CAMP_3D.grass.tufts * 0.25);
+/** A tenth of the blade lawn: enough to cover the yard's ground many times over. */
+const GRASS = Math.round(CAMP_3D.blades.count * 0.1);
 const DETAIL = { cover: 0.25, reach: 60 };
 
 /** A model for every slot, as the library hands one back for a shipped row, so every piece stands. */
@@ -108,9 +110,12 @@ describe.each(CAMP_3D_TERRAINS.flatMap(camp => SIZES.map(size => [camp, size] as
     });
 
     it('grows no grass on the yard', () => {
-        const tufts = scatterCampGrass(world, camp, GRASS);
-        expect(tufts.length).toBeGreaterThan(0);
-        expect(tufts.filter(({ x, z }) => inYard(x, z))).toEqual([]);
+        // Grass ground alone keeps it off: no keep-outs given.
+        const { count, root } = scatterCampBlades(world, camp, GRASS);
+        expect(count).toBeGreaterThan(0);
+        const onYard: string[] = [];
+        for (let i = 0; i < count; i++) if (inYard(root[i * 4], root[i * 4 + 2])) onYard.push(`${root[i * 4]},${root[i * 4 + 2]}`);
+        expect(onYard).toEqual([]);
     });
 
     it('grows no tree, bush, rock, fern or flower on the yard, with the scenery\'s keep-outs in and out (a map-box piece\'s aside)', async () => {

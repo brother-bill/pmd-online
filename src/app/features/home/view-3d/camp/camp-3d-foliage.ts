@@ -22,8 +22,8 @@ import type { CampWorld, WorldRect } from './camp-world';
  * Draws: per tree variant one bark, one canopy and one billboard draw;
  * the ferns one; three bushes, the camp's three shrubs and four rocks.
  * Every one an `InstancedMesh`, hidden when it draws nothing. The grass is
- * `CampGrass` (`camp-3d-grass.ts`), the scene's own draw, because the phone
- * tier drops it whole. The flowers are the bloom MODELS a biome lists
+ * `CampBladeGrass` (`camp-3d-blade-grass.ts`), the scene's own lazy chunk,
+ * because the phone tier drops it whole. The flowers are the bloom MODELS a biome lists
  * (`cover.wildFlowers`): `CampWildFlowers`, the scene's own lazy chunk.
  *
  * The forest grows where the 2D camp cannot be walked: off the camp's edge,

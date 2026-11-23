@@ -17,10 +17,10 @@ import { campWorld } from './camp-world';
 const world = campWorld(campTestField(), { yard: { id: EXTERIOR_ID, w: 6, h: 6, placed: [] }, yardOrigin: FLAT_YARD_ORIGIN });
 const DETAIL = { cover: 0.1, reach: 40 };
 /**
- * The forest's own instanced draws in `CAMP_3D.worldCalls`: less the sky, the pond, the grass's variants, the wild
- * flowers (two a kind) and the cover's contacts (one, in a group of its own: `ContactShadows`).
+ * The forest's own instanced draws in `CAMP_3D.worldCalls`: less the sky, the pond, the lawn's two (the blades and
+ * their under-layer), the wild flowers (two a kind) and the cover's contacts (one, in a group of its own: `ContactShadows`).
  */
-const FOREST_CALLS = CAMP_3D.worldCalls - 2 - CAMP_3D.grass.variants.length - 2 * CAMP_3D.wildFlowers.maxKinds - 1;
+const FOREST_CALLS = CAMP_3D.worldCalls - 2 - 2 - 2 * CAMP_3D.wildFlowers.maxKinds - 1;
 
 function instances(mesh: THREE.InstancedMesh): THREE.Vector3[] {
     const m = new THREE.Matrix4();
@@ -61,7 +61,7 @@ describe('CampFoliage', () => {
     };
 
     it('draws everything as named instanced meshes, opaque, culled by setting rather than by frustum', () => {
-        // The world's draws less the sky, the pond, the grass's variants (`CampGrass`) and the wild flowers.
+        // The world's draws less the sky, the pond, the lawn's two and the wild flowers.
         expect(all).toHaveLength(FOREST_CALLS);
         expect([named('tree-bark').length, named('tree-leaves').length, named('tree-far').length]).toEqual([variants, variants, variants]);
         expect([named('bush').length, named('rock').length]).toEqual([3, 4]);
