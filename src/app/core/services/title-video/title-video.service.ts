@@ -1,10 +1,22 @@
-import { Injectable, effect, inject } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
 import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import type { MediaVolume } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { titleIntroVideoPath } from '../../../shared/config/title-registry';
 import { MUSIC_BASE_VOLUME } from '../music/music.service';
+import { filmRect } from '../../../shared/lib/video/film-fit';
+import type { FilmRect } from '../../../shared/lib/video/film-fit';
+
+/** The Skip control while it is up: what it says, and whether it is going with the picture. */
+export interface IntroSkipState {
+    /** The visible words ("Skip ▸"). */
+    text: string;
+    /** The accessible name: every way there is to skip. */
+    label: string;
+    /** Set by `fadeOut`: the control fades with the picture over this many ms. */
+    leavingMs: number | null;
+}
 
 /**
  * The film's level under the player's sliders: exactly the music service's
@@ -25,8 +37,15 @@ export function filmGain(musicGain: number): number {
  * Three things come free that way and all three are load-bearing here:
  * `canplay` (so the loading bar can honestly wait for it), the
  * `NotAllowedError` from `play()` (which is the entire audio-unlock gate —
- * Phaser swallows it), and `object-fit: contain` letterboxing at any
- * viewport without a line of scaling maths.
+ * Phaser swallows it), and the browser's own decoder and audio routing.
+ *
+ * The picture is placed by `filmRect` (`shared/lib/video/film-fit.ts`), the
+ * rule the title screen's loop uses too, so the film hands over to the loop
+ * on the same rectangle at every window size (owner 2026-11-23: the loop was
+ * stretched while this kept its bars). The element is sized to that
+ * rectangle, not to the whole layer, so its own box IS the picture, and
+ * `picture` publishes it for the Skip control (`IntroSkipComponent`), which
+ * stands inside it rather than across its edge.
  *
  * It is a SERVICE rather than a component because its lifetime spans three
  * Phaser scenes: the preloader creates and buffers it, the preloader's gate
@@ -46,7 +65,8 @@ export class TitleVideoService {
     private root: HTMLDivElement | null = null;
     private video: HTMLVideoElement | null = null;
     private plate: HTMLDivElement | null = null;
-    private hint: HTMLParagraphElement | null = null;
+    private resize: ResizeObserver | null = null;
+    private skipHandlers: (() => void)[] = [];
     /** True between `play()` and `fadeOut()` — when the sliders may move the level. */
     private playing = false;
 
@@ -57,6 +77,16 @@ export class TitleVideoService {
      * its audio then has to stay on `video.volume`, fade and all.
      */
     private routable = true;
+
+    /**
+     * The film's picture in the layer, in CSS px from the layer's top-left
+     * (the canvas box's, since the layer covers it). Null while the layer is
+     * down. The Skip control is laid out inside it.
+     */
+    readonly picture = signal<FilmRect | null>(null);
+
+    /** The Skip control, while it is up (`showSkip`); null otherwise. */
+    readonly skip = signal<IntroSkipState | null>(null);
 
     constructor() {
         // The sliders move the film live, the way they move any BGM — but
@@ -114,7 +144,7 @@ export class TitleVideoService {
         // tapping the picture — the most obvious way to skip on a phone —
         // the one place that does not.
         root.appendChild(video);
-        // The white the film ends in, above the picture and below the hint.
+        // The white the film ends in, above the picture and below the Skip button.
         const plate = document.createElement('div');
         plate.className = 'pmd-intro-plate';
         // Inline as well as in the stylesheet: the fade reads and writes this
@@ -126,6 +156,13 @@ export class TitleVideoService {
         this.root = root;
         this.video = video;
         this.plate = plate;
+        // The layer follows the canvas box (a window resize, the game
+        // widening to the window): re-place the picture with it. Observed
+        // from the start, so the size is right on the frame it is revealed.
+        if (typeof ResizeObserver !== 'undefined') {
+            this.resize = new ResizeObserver(() => this.layout());
+            this.resize.observe(root);
+        }
 
         this.prepared = this.loadSource(video).then(ok => {
             if (ok) return true;
@@ -190,6 +227,31 @@ export class TitleVideoService {
         if (!this.root) return;
         this.root.hidden = false;
         this.root.style.opacity = '1';
+        this.layout();
+    }
+
+    /**
+     * Size the element to the film's picture in the layer (`filmRect`) and
+     * publish it. A hidden layer measures 0×0 and publishes nothing.
+     */
+    private layout(): void {
+        const root = this.root;
+        const video = this.video;
+        if (!root || !video) return;
+        const rect = filmRect(root.clientWidth, root.clientHeight);
+        video.style.left = `${rect.x}px`;
+        video.style.top = `${rect.y}px`;
+        video.style.width = `${rect.width}px`;
+        video.style.height = `${rect.height}px`;
+        const shown = rect.width > 0 && rect.height > 0 ? rect : null;
+        const was = this.picture();
+        if (
+            shown === was ||
+            (shown && was && shown.x === was.x && shown.y === was.y && shown.width === was.width && shown.height === was.height)
+        ) {
+            return;
+        }
+        this.picture.set(shown);
     }
 
     onEnded(fn: () => void): void {
@@ -200,15 +262,23 @@ export class TitleVideoService {
         this.video?.addEventListener('error', fn, { once: true });
     }
 
-    /** The corner "Skip ▸" hint, shown a beat into the film. */
-    showHint(text: string, label: string): void {
-        if (!this.root || this.hint) return;
-        const hint = document.createElement('p');
-        hint.className = 'pmd-intro-skip';
-        hint.textContent = text;
-        hint.setAttribute('aria-label', label);
-        this.root.appendChild(hint);
-        this.hint = hint;
+    /**
+     * The "Skip ▸" button, a beat into the film, in the picture's bottom
+     * corner (`IntroSkipComponent` draws it from `skip` and `picture`).
+     */
+    showSkip(text: string, label: string): void {
+        if (!this.root || this.skip()) return;
+        this.skip.set({ text, label, leavingMs: null });
+    }
+
+    /** Called when the Skip button is pressed (a click, a tap, Enter or Space on it). */
+    onSkip(fn: () => void): void {
+        this.skipHandlers.push(fn);
+    }
+
+    /** The Skip button's press: whoever listens (`IntroScene`) ends the film. */
+    requestSkip(): void {
+        for (const fn of this.skipHandlers) fn();
     }
 
     /**
@@ -227,11 +297,9 @@ export class TitleVideoService {
             plate.style.transition = `opacity ${ms}ms ease-in`;
             plate.style.opacity = '1';
         }
-        // The hint goes with the picture, not with the plate.
-        if (this.hint) {
-            this.hint.style.transition = `opacity ${Math.min(ms, 250)}ms linear`;
-            this.hint.style.opacity = '0';
-        }
+        // The Skip button goes with the picture, not with the plate.
+        const skip = this.skip();
+        if (skip) this.skip.set({ ...skip, leavingMs: Math.min(ms, 250) });
         // The sound rides the same window. `MediaVolume` fades the GainNode
         // where it can and steps `video.volume` where it cannot — on iOS the
         // latter is a no-op, which is the whole point of routing the film.
@@ -241,7 +309,10 @@ export class TitleVideoService {
         return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    /** Stop and take the whole layer down — the intro happens once per load. */
+    /**
+     * Stop and take the whole layer down — the intro happens once per load.
+     * A later `prepare()` builds it afresh (only the test API asks).
+     */
     teardown(): void {
         const video = this.video;
         if (video) {
@@ -250,11 +321,16 @@ export class TitleVideoService {
             video.removeAttribute('src');
             video.load();
         }
+        this.resize?.disconnect();
+        this.resize = null;
         this.root?.remove();
         this.root = null;
         this.video = null;
         this.plate = null;
-        this.hint = null;
+        this.skipHandlers = [];
+        this.skip.set(null);
+        this.picture.set(null);
+        this.prepared = null;
         this.ready = false;
         this.playing = false;
     }

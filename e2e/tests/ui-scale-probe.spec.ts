@@ -19,6 +19,8 @@ import { phoneFloorFaultLines } from '../helpers/phone-floors';
 import { expectStoryBoxClearOfDeck } from '../helpers/story-box';
 import { phoneMoveWheel } from '../helpers/move-wheel';
 import { BALANCE } from '@pmd-app/shared/config/balance.config';
+import { TITLE_SCREEN_POSTER } from '@pmd-app/shared/config/title-registry';
+import { filmRect, rectInside, type FilmRect } from '@pmd-app/shared/lib/video/film-fit';
 import {
     expectReadableAtZoom,
     expectReadableTitleScreen,
@@ -62,6 +64,15 @@ import { overlapFaults, unreachableControls } from '../helpers/dialog-reach';
  *   and 1920x1080, every HUD dock (`app-hud-dock`) item is inside the canvas
  *   box and no two intersect, in the house, the dock's fullest corner in 2D
  *   (Chat, Decorate, Residents), reached by the plot and door warps.
+ * - **The front door's two films, one box** (owner 2026-11-23), on the
+ *   shared page: at 16:10 and at 21:9 the intro's `<video>` (raised over
+ *   the square by `__pmdTestApi.showIntroFilm`) and the title screen's
+ *   poster (and its loop, where this browser can decode H.264) cover the
+ *   same rectangle, `filmRect` of the canvas, so the handover cannot jump;
+ *   at 21:9 that rectangle is 16:9 with bars, never stretched; and the Skip
+ *   button's rect lies inside the picture, never across its edge. The fit
+ *   rule itself is `film-fit.spec.ts`; both halves' use of it are
+ *   `title-video.service.spec.ts` and `title-film-fit.spec.ts`.
  * - **World text at three DPRs** (R22): a chat bubble and the square's
  *   labels, measured off the quad Phaser hands the GPU against the canvas's
  *   device-pixel box (`__pmdTestApi.worldTextPixelGrid()`). DPR 1 runs on
@@ -585,7 +596,122 @@ test.describe('desktop, 2560x1440', () => {
                 .toEqual([]);
         }
     });
+    // Not @smoke: the tier's desktop probe stays one boot and no title.
+    test('the intro and the title loop share one 16:9 box, and Skip stands inside the picture', async ({ game }) => {
+        await game.skipWithoutAssets([TITLE_SCREEN_POSTER]);
+        const { page } = game;
+
+        // The windows the owner's report names, wider and taller than 16:9.
+        const shapes = [
+            // 16:10: taller than the game, which keeps 16:9 with page bands.
+            { width: 1680, height: 1050 },
+            // 21:9: wider, and the game widens to it — the film does not.
+            { width: 2520, height: 1080 },
+        ];
+
+        for (const [index, viewport] of shapes.entries()) {
+            const where = `${viewport.width}x${viewport.height}`;
+            await page.setViewportSize(viewport);
+            await settledLayout(page, viewport);
+
+            // The intro, over whatever scene is up (the square, then the title).
+            const shown = await page.evaluate(() => (window as any).__pmdTestApi.showIntroFilm() as boolean);
+            expect(shown, `${where}: the intro layer did not come up`).toBe(true);
+            const skip = page.locator('[data-intro-skip]');
+            await expect(skip, `${where}: the Skip button`).toBeVisible();
+            const intro = await page.evaluate(() => {
+                const box = (selector: string) => {
+                    const r = document.querySelector(selector)?.getBoundingClientRect();
+                    return r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null;
+                };
+                return {
+                    canvas: box('#game-container canvas'),
+                    video: box('.pmd-intro-video'),
+                    frame: box('[data-intro-picture]'),
+                    skip: box('[data-intro-skip]'),
+                };
+            });
+            await page.evaluate(() => (window as any).__pmdTestApi.hideIntroFilm());
+
+            const canvas = intro.canvas!;
+            const want = offset(filmRect(canvas.width, canvas.height), canvas);
+            expectBox(intro.video, want, `${where}: the intro's <video>`);
+            expectBox(intro.frame, want, `${where}: the Skip button's frame`);
+            expect(
+                rectInside(intro.skip!, intro.video!, 1),
+                `${where}: Skip ${JSON.stringify(intro.skip)} is not inside the picture ${JSON.stringify(intro.video)}`,
+            ).toBe(true);
+            expect(intro.skip!.height, `${where}: Skip is shorter than a finger's 44px`).toBeGreaterThanOrEqual(44 - 0.5);
+            if (viewport.width / viewport.height > 16 / 9 + 0.01) {
+                // Wider than the film: bars at the sides, never a stretch.
+                expect(intro.video!.width, `${where}: the picture fills the canvas, so it is stretched`).toBeLessThan(
+                    canvas.width - 10,
+                );
+            }
+
+            // The title screen, on the same window: from the square the first
+            // time, and the second time a live resize of the screen itself.
+            if (index === 0) {
+                const started = await page.evaluate(() => (window as any).__pmdTestApi.showTitleScreen() as boolean);
+                expect(started, 'no scene to start the title from').toBe(true);
+                await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'TitleScene');
+            }
+            // Polled: the game re-fits a debounce after the window, and the
+            // scene re-places the film on Phaser's resize after that.
+            let title: { canvas: FilmRect; poster: FilmRect | null; loop: FilmRect | null } | null = null;
+            await expect
+                .poll(
+                    async () => {
+                        title = await page.evaluate(() => (window as any).__pmdTestApi.titleFilmRects());
+                        if (!title?.poster) return 'no poster drawn';
+                        return boxFaults(title.poster, intro.video!);
+                    },
+                    { message: `${where}: the title poster never took the intro's box`, timeout: 15_000 },
+                )
+                .toEqual([]);
+            const drawn = title!;
+            if (drawn.loop) {
+                expect(boxFaults(drawn.loop, intro.video!), `${where}: the title loop against the intro`).toEqual([]);
+            }
+            console.log(
+                `[title-film] ${where}: canvas ${fmt(canvas)}, intro ${fmt(intro.video!)}, ` +
+                    `title poster ${fmt(drawn.poster!)}, loop ${drawn.loop ? fmt(drawn.loop) : 'not playing'}, skip ${fmt(intro.skip!)}`,
+            );
+        }
+
+        // On to the main menu, as a real load goes; the next reset walks home from there.
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'MainMenuScene', undefined, {
+            timeout: 30_000,
+        });
+    });
 });
+
+/** Film boxes: two measurement paths (DOM layout, Phaser bounds), a CSS px of rounding each. */
+const FILM_BOX_TOLERANCE_PX = 2;
+
+/** A rectangle in a box, moved into the box's own client position. */
+function offset(rect: FilmRect, box: { x: number; y: number }): FilmRect {
+    return { x: box.x + rect.x, y: box.y + rect.y, width: rect.width, height: rect.height };
+}
+
+/** Each edge of `got` that is off `want` by more than the tolerance, named. */
+function boxFaults(got: FilmRect, want: FilmRect): string[] {
+    const faults: string[] = [];
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+        if (Math.abs(got[key] - want[key]) > FILM_BOX_TOLERANCE_PX) faults.push(`${key} ${got[key].toFixed(1)}, want ${want[key].toFixed(1)}`);
+    }
+    return faults;
+}
+
+function expectBox(got: FilmRect | null, want: FilmRect, what: string): void {
+    expect(got, `${what} is not in the page`).not.toBeNull();
+    expect(boxFaults(got!, want), `${what} against filmRect of the canvas`).toEqual([]);
+}
+
+function fmt(r: FilmRect): string {
+    return `${r.width.toFixed(0)}x${r.height.toFixed(0)}@${r.x.toFixed(0)},${r.y.toFixed(0)}`;
+}
 
 /** One world label's R22 numbers (`world-text-probe.ts`). */
 interface TextGrid {

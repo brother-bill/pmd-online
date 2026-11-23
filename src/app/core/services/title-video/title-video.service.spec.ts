@@ -147,14 +147,15 @@ describe('TitleVideoService: the film has a soundtrack', () => {
         await ready;
         await graph.unlock();
         await service.play();
-        service.showHint('Skip', 'skip');
+        service.showSkip('Skip', 'skip');
 
         const plate = host.querySelector<HTMLElement>('.pmd-intro-plate');
         expect(plate?.style.opacity).toBe('0');
         const done = service.fadeOut(700);
         expect(plate?.style.opacity).toBe('1');
         expect(plate?.style.transition).toContain('700ms');
-        expect(host.querySelector<HTMLElement>('.pmd-intro-skip')?.style.opacity).toBe('0');
+        // The Skip button goes with the picture, on a quarter second at most.
+        expect(service.skip()?.leavingMs).toBe(250);
 
         await vi.advanceTimersByTimeAsync(700);
         await done;
@@ -197,6 +198,95 @@ describe('TitleVideoService: the film has a soundtrack', () => {
         // still applies, on the attribute this time.
         expect(audio.context().sources).toHaveLength(0);
         expect(video().volume).toBeCloseTo(MUSIC_BASE_VOLUME * 0.21, 5);
+    });
+});
+
+describe('TitleVideoService: the picture and its Skip button', () => {
+    let restoreMedia: () => void;
+    let host: HTMLDivElement;
+    let service: TitleVideoService;
+
+    beforeEach(() => {
+        restoreMedia = stubMediaElementPlayback();
+        host = document.createElement('div');
+        document.body.appendChild(host);
+        service = TestBed.inject(TitleVideoService);
+        service.attach(host);
+    });
+
+    afterEach(() => {
+        service.teardown();
+        host.remove();
+        restoreMedia();
+    });
+
+    /** jsdom lays nothing out: give the layer the canvas box's size. */
+    function sizeLayer(width: number, height: number): HTMLElement {
+        const root = host.querySelector<HTMLElement>('.pmd-intro-layer');
+        if (!root) throw new Error('prepare() built no layer');
+        Object.defineProperty(root, 'clientWidth', { configurable: true, value: width });
+        Object.defineProperty(root, 'clientHeight', { configurable: true, value: height });
+        return root;
+    }
+
+    it('sizes the element to the contained picture, the rule the title loop uses (filmRect)', () => {
+        void service.prepare({ video: 'intro' });
+        sizeLayer(2520, 1080);
+        expect(service.picture()).toBeNull();
+        service.reveal();
+
+        // A 21:9 box: the 16:9 picture in the middle, bars either side.
+        expect(service.picture()).toEqual({ x: 300, y: 0, width: 1920, height: 1080 });
+        const video = host.querySelector<HTMLVideoElement>('video')!;
+        expect([video.style.left, video.style.top, video.style.width, video.style.height]).toEqual([
+            '300px',
+            '0px',
+            '1920px',
+            '1080px',
+        ]);
+    });
+
+    it('publishes no picture while the layer has no size', () => {
+        void service.prepare({ video: 'intro' });
+        sizeLayer(0, 0);
+        service.reveal();
+        expect(service.picture()).toBeNull();
+    });
+
+    it('raises the Skip button once, and its press reaches every listener', () => {
+        void service.prepare({ video: 'intro' });
+        const skipped: string[] = [];
+        service.onSkip(() => skipped.push('scene'));
+
+        service.showSkip('Skip ▸', 'Skip the intro');
+        service.showSkip('again', 'again');
+        expect(service.skip()).toEqual({ text: 'Skip ▸', label: 'Skip the intro', leavingMs: null });
+
+        service.requestSkip();
+        expect(skipped).toEqual(['scene']);
+    });
+
+    it('has no Skip button before the layer exists', () => {
+        service.showSkip('Skip ▸', 'Skip the intro');
+        expect(service.skip()).toBeNull();
+    });
+
+    it('takes the button, the picture and the listeners down with the layer, and can build it again', () => {
+        void service.prepare({ video: 'intro' });
+        sizeLayer(1920, 1080);
+        service.reveal();
+        const skipped: string[] = [];
+        service.onSkip(() => skipped.push('old'));
+        service.showSkip('Skip ▸', 'Skip the intro');
+
+        service.teardown();
+        expect(service.skip()).toBeNull();
+        expect(service.picture()).toBeNull();
+        service.requestSkip();
+        expect(skipped).toEqual([]);
+
+        void service.prepare({ video: 'intro' });
+        expect(host.querySelectorAll('.pmd-intro-layer')).toHaveLength(1);
     });
 });
 

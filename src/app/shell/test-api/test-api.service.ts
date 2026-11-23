@@ -66,6 +66,7 @@ import { BALANCE } from '../../shared/config/balance.config';
 import { AppearanceService } from '../../core/services/appearance/appearance.service';
 import type { IDungeonAnimationDriver } from '../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { SceneService } from '../../core/services/scene/scene.service';
+import { TitleVideoService } from '../../core/services/title-video/title-video.service';
 import { Scenes } from '../../shared/enums/scenes';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../core/services/town-menu/hub-menu.service';
@@ -341,6 +342,7 @@ export class TestApiService implements TestApiHookSink {
      * rather than leaking raw keys into e2e assertions.
      */
     private readonly trans = inject(TranslationService);
+    private readonly titleVideo = inject(TitleVideoService);
     private readonly save = inject(SaveService);
     private readonly appearance = inject(AppearanceService);
     private readonly grants = inject(ItemGrantService);
@@ -1751,6 +1753,47 @@ export class TestApiService implements TestApiHookSink {
                 if (!scene) return false;
                 scene.scene.start(Scenes.Title, { fadeFrom: 'black' });
                 return true;
+            },
+
+            /**
+             * The title screen's film boxes in client px: the poster, the
+             * loop once it plays (null when it is not drawn), and the
+             * canvas. Null off the title screen. A layout probe holds them
+             * equal to the intro's `<video>` (`showIntroFilm`), since both
+             * are placed by `filmRect`.
+             */
+            titleFilmRects: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    filmClientRects?: () => unknown;
+                } | null;
+                if (scene?.scene?.key !== Scenes.Title || typeof scene.filmClientRects !== 'function') return null;
+                return scene.filmClientRects();
+            },
+
+            /**
+             * Raise the intro film's layer and its Skip button over the live
+             * scene, as the intro does a beat into the film — the suite boots
+             * with `?title=0`, past it — so a layout probe can measure the
+             * picture (`.pmd-intro-video`) and the button
+             * (`[data-intro-skip]`). Nothing plays: the box is layout, and
+             * the film's sound needs the boot gate's gesture. Pressing the
+             * button does nothing here (no IntroScene listens). Take it down
+             * with `hideIntroFilm`.
+             */
+            showIntroFilm: () => {
+                void this.titleVideo.prepare({ video: String(this.trans.instant('title.intro.aria')) });
+                this.titleVideo.reveal();
+                this.titleVideo.showSkip(
+                    `${this.trans.instant('title.intro.skip')} ▸`,
+                    String(this.trans.instant('title.intro.skip_aria')),
+                );
+                return this.titleVideo.skip() !== null;
+            },
+
+            /** Take `showIntroFilm`'s layer down, as the intro does when it ends. */
+            hideIntroFilm: () => {
+                this.titleVideo.teardown();
             },
 
             /**
