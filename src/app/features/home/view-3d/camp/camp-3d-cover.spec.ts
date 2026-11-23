@@ -33,7 +33,8 @@ import { campWorld } from './camp-world';
  * - From Medium up, the grass's triangles and the shrubs' together stay
  *   within the camp's old lawn: its share of 18,000 tufts of 96 triangles,
  *   the setting's density of them (`CAMP_3D.grass.triangleBudget` is the
- *   Forest's at Ultra).
+ *   Forest's at Ultra). A camp that grew no lawn (the Snow) has the
+ *   Forest's lawn as its cap, the budget every camp shares.
  * - No tuft or shrub stands in a keep-out (the yard's grid, a way off,
  *   the stall), and the same camp grows the same cover every build.
  */
@@ -83,9 +84,9 @@ const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readon
     snow: {
         software: { grass: [0, 0, 0], shrubs: 0 },
         low: { grass: [0, 0, 0], shrubs: 0 },
-        medium: { grass: [0, 0, 0], shrubs: 0 },
-        high: { grass: [0, 0, 0], shrubs: 0 },
-        ultra: { grass: [0, 0, 0], shrubs: 0 },
+        medium: { grass: [0, 0, 0], shrubs: 29 },
+        high: { grass: [0, 0, 0], shrubs: 41 },
+        ultra: { grass: [0, 0, 0], shrubs: 50 },
     },
     garden: {
         software: { grass: [0, 0, 0], shrubs: 0 },
@@ -168,7 +169,7 @@ describe.each(CAMP_3D_TERRAINS.map(id => [id]))('the %s camp\'s grass and shrubs
         for (const preset of ['medium', 'high', 'ultra'] as const) {
             const settings = graphicsPreset(preset);
             camp.at(preset);
-            const cap = Math.floor(Math.round(OLD_LAWN.tufts * before.share) * settings.foliageDensity) * OLD_LAWN.triangles;
+            const cap = Math.floor(Math.round(OLD_LAWN.tufts * (before.share || 1)) * settings.foliageDensity) * OLD_LAWN.triangles;
             expect(camp.grass.triangles + camp.shrubTriangles(), preset).toBeLessThanOrEqual(cap);
             expect(camp.grass.triangles + camp.shrubTriangles(), preset).toBeLessThanOrEqual(CAMP_3D.grass.triangleBudget);
         }

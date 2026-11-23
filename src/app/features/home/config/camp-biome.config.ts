@@ -516,6 +516,12 @@ const SNOW: CampBiome = {
                 [0x26423e, 0x5e7e76, 0xeef2f6],
             ],
             bushes: [[0x2a4448, 0x6a8a90, 0xe4ecf2], [0x2e4640, 0x708e86, 0xeaf0f4], [0x283e46, 0x627e8c, 0xdde8f0]],
+            // Winter scrub under its snow: a frosted juniper, a frosted heath, a winterberry's red.
+            shrubs: {
+                upright: [0x1e3a3a, 0x4e706a, 0xeef2f6],
+                spreading: [0x2a4448, 0x66848a, 0xe6eef4],
+                flowering: [0x2a3e36, 0x4a6656, 0xd23a3a],
+            },
         },
     },
     cover: {
@@ -523,6 +529,9 @@ const SNOW: CampBiome = {
         flowerPatches: 0,
         ferns: 0,
         bushes: 60,
+        // On the drifts and the mountainsides, never the field, from Medium up.
+        shrubs: 50,
+        shrubsFrom: CAMP_3D.grass.fromDensity,
         rocks: 160,
         pondRocks: 0,
         flowerColours: [0xffffff],
@@ -534,6 +543,7 @@ const SNOW: CampBiome = {
         bankFootprint: 2.2,
         viewClear: 8,
     },
+    // Bare snow, as the painting is (§14.5): the shrubs carry the field's variety.
     grass: { share: 0 },
     water: CAMP_3D.water,
     lightColumn: null,
