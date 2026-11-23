@@ -18,10 +18,12 @@ import type { Home3dShell } from './home-3d-layout';
  *    floor (one transparent draw gone), and like any `aoMap` it takes down
  *    only the indirect light: the window's shaft, the key and a lamp still
  *    fall on the corner as on the rest of the floor.
- *  - PER-CELL LIGHT: every floor cell's indirect light is taken down by a
- *    share of up to `cellVariation`, from a fixed stream, so twelve columns
- *    of the same plank do not read as one picture stamped twelve times. It
- *    steps on the cell grid, the editor's grid, and nowhere else.
+ *  - A SOFT LIGHT across the floor: its indirect light is taken down by up
+ *    to `light.variation`, a field that rises and falls over
+ *    `light.periodCells` cells from a fixed stream (`home3dFloorLight`). It
+ *    used to be one share a cell, stepping on the cell grid, and with the
+ *    floor woven from varied tiles (#4727) that step was the one grid left
+ *    on it: the field now crosses cell edges and never steps.
  *
  * Pure but for the texture: a map is a size and its bytes, so a spec reads
  * the shade at a point without a renderer.
@@ -45,18 +47,38 @@ export function home3dCornerShade(distance: number, edge: { readonly reach: numb
     return 1 - edge.strength * Math.pow(1 - t, falloff);
 }
 
+/** A floor's light at a point, `x` across from its left edge and `y` from its back, both in cells. */
+export type Home3dFloorLight = (x: number, y: number) => number;
+
+const smoothstep = (t: number): number => t * t * (3 - 2 * t);
+
 /**
- * Every floor cell's light, row-major from the back-left cell: a share in
- * `[1 - cellVariation, 1]`, from a stream seeded by `cellSeed` alone (never
- * the gameplay stream), so a room's floor looks the same on every visit and
- * on every device.
+ * The floor's soft light: a share in `[1 - light.variation, 1]` at any
+ * point, smooth value noise over a lattice `light.periodCells` cells apart,
+ * its values from a stream seeded by `light.seed` alone (never the gameplay
+ * stream), so a room's floor looks the same on every visit and on every
+ * device. The period is not a whole number of cells, so the lattice never
+ * lines up with the editor's grid, and the light is continuous everywhere:
+ * nothing steps at a cell's edge.
  */
-export function home3dCellLight(cells: { readonly w: number; readonly h: number }): Float32Array {
-    const { cellVariation, cellSeed } = HOME_3D.surfaces;
-    const next = mulberry32(hashString(cellSeed));
-    const out = new Float32Array(Math.max(0, cells.w * cells.h));
-    for (let i = 0; i < out.length; i++) out[i] = 1 - cellVariation * next();
-    return out;
+export function home3dFloorLight(cells: { readonly w: number; readonly h: number }): Home3dFloorLight {
+    const { variation, periodCells, seed } = HOME_3D.surfaces.light;
+    const nx = Math.max(1, Math.ceil(Math.max(0, cells.w) / periodCells)) + 1;
+    const ny = Math.max(1, Math.ceil(Math.max(0, cells.h) / periodCells)) + 1;
+    const next = mulberry32(hashString(seed));
+    const lattice = new Float32Array(nx * ny);
+    for (let i = 0; i < lattice.length; i++) lattice[i] = next();
+    return (x, y) => {
+        const gx = Math.min(nx - 1, Math.max(0, x / periodCells));
+        const gy = Math.min(ny - 1, Math.max(0, y / periodCells));
+        const i = Math.min(nx - 2, Math.floor(gx));
+        const j = Math.min(ny - 2, Math.floor(gy));
+        const tx = smoothstep(gx - i);
+        const ty = smoothstep(gy - j);
+        const top = lattice[j * nx + i] + (lattice[j * nx + i + 1] - lattice[j * nx + i]) * tx;
+        const bottom = lattice[(j + 1) * nx + i] + (lattice[(j + 1) * nx + i + 1] - lattice[(j + 1) * nx + i]) * tx;
+        return 1 - variation * (top + (bottom - top) * ty);
+    };
 }
 
 function toByte(value: number): number {
@@ -66,7 +88,7 @@ function toByte(value: number): number {
 /**
  * The floor's map: `texelsPerCell` to a cell, row 0 at the FRONT (the floor
  * plane's v = 0, as it lies rotated with its top reaching back). Each texel
- * is its cell's light times the shade of every edge the floor meets.
+ * is the floor's soft light there times the shade of every edge it meets.
  */
 export function home3dFloorOcclusion(shell: Home3dShell): Home3dOcclusionMap {
     const { texelsPerCell: per, standing, lowWall } = HOME_3D.surfaces.occlusion;
@@ -75,20 +97,19 @@ export function home3dFloorOcclusion(shell: Home3dShell): Home3dOcclusionMap {
     const height = Math.max(1, floor.cells.h * per);
     const left = floor.x - floor.w / 2;
     const front = floor.z + floor.d / 2;
-    const cellLight = home3dCellLight(floor.cells);
+    const light = home3dFloorLight(floor.cells);
     const data = new Uint8Array(width * height);
     for (let j = 0; j < height; j++) {
         const z = front - ((j + 0.5) / height) * floor.d;
-        // The cell row, counted from the back as the cells are.
-        const row = Math.min(floor.cells.h - 1, Math.floor((height - 1 - j) / per));
+        // In cells, counted from the back as the cells are.
+        const fromBack = (height - j - 0.5) / per;
         for (let i = 0; i < width; i++) {
             const x = left + ((i + 0.5) / width) * floor.w;
-            const column = Math.min(floor.cells.w - 1, Math.floor(i / per));
             const shade = home3dCornerShade(z - wallZ, standing)
                 * home3dCornerShade(x - left, standing)
                 * home3dCornerShade(left + floor.w - x, lowWall)
                 * home3dCornerShade(front - z, lowWall);
-            data[j * width + i] = toByte(shade * (cellLight[row * floor.cells.w + column] ?? 1));
+            data[j * width + i] = toByte(shade * light((i + 0.5) / per, fromBack));
         }
     }
     return { width, height, data };

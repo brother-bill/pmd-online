@@ -31,7 +31,7 @@ import { particleSheetPath, type ParticleFlipbookSheet } from '../../../../share
 import { StageSetCamera, type StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
 import { webglGpuRenderer } from '../../../../shared/lib/three/three-stage';
 import type { ThreeQualityBench } from '../../../../shared/lib/three/three-quality.service';
-import type { Home3dArt, Home3dSheetLookup } from '../home/home-3d-art';
+import { loadHome3dArt, type Home3dArt, type Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dCursorState } from '../home/home-3d-cursor';
 import { home3dOutlineTarget } from '../home/home-3d-editor-surface';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
@@ -1334,8 +1334,7 @@ export class Camp3dScene {
     }
 
     private loadArt(art: Home3dArt): Promise<THREE.Texture> {
-        if (art.kind === 'atlas') return this.textures.atlasFrame(art.base, art.frame);
-        return art.region ? this.textures.imageRegion(art.image, art.region) : this.textures.image(art.image);
+        return loadHome3dArt(this.textures, art);
     }
 
     private readonly mountActor = async (actor: Camp3dActor): Promise<PmdBillboard> => {

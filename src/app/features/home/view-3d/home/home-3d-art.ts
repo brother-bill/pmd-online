@@ -1,9 +1,14 @@
+import type * as THREE from 'three';
+
+import type { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
 import { turnaroundFrame } from '../../../../shared/lib/home-layout/furniture-3d-kind';
 import { CELL_PX, WALL_FACE_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
 import { atlasSwatch, isSheetSwatch, type SwatchRef, type SwatchSection } from '../../../../shared/config/swatch-registry';
 import { houseDoorRow, type ResolvedHouseVisual } from '../../lib/house-visual';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
+import { surfaceFrameIndices } from './home-3d-surface-frames';
+import { home3dWeave, type Home3dWeaveFace } from './home-3d-surface-weave';
 
 /**
  * Which picture each part of the 3D room is cut from (ticket #1583) — the
@@ -21,7 +26,12 @@ import { PLOT_SIGN_ART } from '../../config/friend-plots';
  *    sheets WHOLE, one cell at a time by UV (`home3dHouseArt`), so its
  *    flicker steps without a texture per cell.
  *
- * Pure: the view hands in the manifest lookup (`SheetLoaderService.get`).
+ * - a dungeon swatch WEAVES each face from its atlas's frames
+ *   (`home-3d-surface-weave.ts`, #4727): one picture a face, its tiles the
+ *   tileset's variants, the wall's edge frames along its foot and top.
+ *
+ * Pure but for `loadHome3dArt`: the view hands in the manifest lookup
+ * (`SheetLoaderService.get`).
  */
 
 export interface Home3dRegion {
@@ -47,12 +57,37 @@ export interface Home3dAtlasArt {
     readonly frame: string;
 }
 
-export type Home3dArt = Home3dImageArt | Home3dAtlasArt;
+/**
+ * A face composed from one dungeon atlas (#4727): the atlas, and the grid
+ * of tiles it is woven into, `cols` across and `rows` down. Which frame
+ * each tile is comes from the atlas's own frame names at load
+ * (`home3dWeave`), and the face is drawn as ONE picture.
+ */
+export interface Home3dWeaveArt {
+    readonly kind: 'weave';
+    readonly base: string;
+    readonly section: SwatchSection;
+    /** The swatch's own variant: the weave's ground. */
+    readonly variant: string;
+    readonly face: Home3dWeaveFace;
+    readonly cols: number;
+    readonly rows: number;
+}
 
-/** A surface's picture, and how many times it repeats up one column of the wall face. */
+export type Home3dArt = Home3dImageArt | Home3dAtlasArt | Home3dWeaveArt;
+
+/** What a surface weaves from: a `Home3dWeaveArt` without the face it is laid on. */
+export type Home3dSurfaceWeave = Pick<Home3dWeaveArt, 'base' | 'section' | 'variant'>;
+
+/**
+ * A surface's picture, and how many times it repeats up one column of the
+ * wall face. A dungeon swatch also names its `weave`: the room lays that
+ * on each face, and draws the one tile in `art` only if the weave fails.
+ */
 export interface Home3dSurfaceArt {
     readonly art: Home3dArt | null;
     readonly repeatY: number;
+    readonly weave?: Home3dSurfaceWeave | null;
 }
 
 export type Home3dSheetLookup = (key: string) =>
@@ -95,15 +130,44 @@ export function home3dSurfaceArt(
     }
     const atlas = atlasSwatch(ref);
     if (!atlas) return { art: null, repeatY: fillRows };
+    const base = `tilesets/${atlas.tileset}/dungeon-atlas`;
     return {
         art: {
             kind: 'atlas',
-            base: `tilesets/${atlas.tileset}/dungeon-atlas`,
-            // Index 0 is every atlas's solid middle tile, as in 2D.
-            frame: `tileset_${atlas.variant}_${section}_0`,
+            base,
+            // The one-tile fallback is the solid middle, index 7 by the 47-rule
+            // table; index 0 is a mass's top-left corner (`survey.md`, #4727).
+            frame: `tileset_${atlas.variant}_${section}_${surfaceFrameIndices().solidMiddle}`,
         },
         repeatY: fillRows,
+        weave: { base, section, variant: atlas.variant },
     };
+}
+
+/** The `PmdAssetTextures` calls a 3D view's pictures go through. */
+export type Home3dArtTextures = Pick<PmdAssetTextures, 'atlasFrame' | 'atlasFrameNames' | 'atlasTiles' | 'image' | 'imageRegion'>;
+
+/**
+ * Load any `Home3dArt` through a view's texture registry: the room's and
+ * the camp's one way in. A weave reads the atlas's frame names, weaves the
+ * face (`home3dWeave`) and draws its tiles as one picture; it fails when
+ * the atlas has no solid middle in the section.
+ */
+export async function loadHome3dArt(textures: Home3dArtTextures, art: Home3dArt): Promise<THREE.Texture> {
+    if (art.kind === 'atlas') return textures.atlasFrame(art.base, art.frame);
+    if (art.kind === 'weave') {
+        const weave = home3dWeave(await textures.atlasFrameNames(art.base), {
+            section: art.section,
+            variant: art.variant,
+            face: art.face,
+            cols: art.cols,
+            rows: art.rows,
+            salt: art.base,
+        });
+        if (!weave) throw new Error(`atlas ${art.base} has no ${art.section} middle to weave`);
+        return textures.atlasTiles(art.base, weave);
+    }
+    return art.region ? textures.imageRegion(art.image, art.region) : textures.image(art.image);
 }
 
 /**

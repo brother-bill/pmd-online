@@ -40,7 +40,7 @@ import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
-import type { Home3dArt } from './home-3d-art';
+import { loadHome3dArt, type Home3dArt } from './home-3d-art';
 import { Home3dCursor, type Home3dCursorState, type Home3dGhostKind, type Home3dGhostModel } from './home-3d-cursor';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
 import { home3dOutlineTarget } from './home-3d-editor-surface';
@@ -1078,8 +1078,7 @@ export class Home3dScene {
     }
 
     private loadArt(art: Home3dArt): Promise<THREE.Texture> {
-        if (art.kind === 'atlas') return this.textures.atlasFrame(art.base, art.frame);
-        return art.region ? this.textures.imageRegion(art.image, art.region) : this.textures.image(art.image);
+        return loadHome3dArt(this.textures, art);
     }
 
     private readonly mountActor = async (actor: Home3dActor): Promise<PmdBillboard> => {

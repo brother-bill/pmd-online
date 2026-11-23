@@ -34,6 +34,47 @@ export class PmdAssetTextures {
         });
     }
 
+    /** Every frame name an atlas lists, in its own order: what a caller picks tiles from. */
+    async atlasFrameNames(base: string): Promise<readonly string[]> {
+        if (this.disposed) throw new Error('PmdAssetTextures: disposed');
+        return Object.keys((await this.loadAtlas(base)).frames);
+    }
+
+    /**
+     * A grid of one atlas's frames drawn into ONE texture, `cols` across and
+     * `rows` down, row 0 at the top (`tiles` row-major): a 3D room's face
+     * woven from a tileset (#4727). Every tile must be the same size, and the
+     * picture is that size times the grid, so each atlas pixel stays one
+     * texel and every seam between tiles falls on a whole texel. The same
+     * grid of the same atlas is one texture.
+     */
+    atlasTiles(base: string, grid: { readonly cols: number; readonly rows: number; readonly tiles: readonly string[] }): Promise<THREE.Texture> {
+        const { cols, rows, tiles } = grid;
+        return this.texture(`tiles:${base}:${cols}x${rows}:${tiles.join(',')}`, async () => {
+            if (!(cols > 0 && rows > 0) || tiles.length !== cols * rows) {
+                throw new Error(`atlas ${base}: ${tiles.length} tiles do not fill a ${cols}x${rows} grid`);
+            }
+            const [atlas, image] = await Promise.all([this.loadAtlas(base), this.loadImage(`${base}.png`)]);
+            const frames = tiles.map(name => {
+                const entry = atlas.frames[name];
+                if (!entry) throw new Error(`atlas ${base} has no frame ${name}`);
+                return entry.frame;
+            });
+            const { w, h } = frames[0];
+            if (frames.some(frame => frame.w !== w || frame.h !== h)) throw new Error(`atlas ${base}: tiles of more than one size`);
+            const canvas = document.createElement('canvas');
+            canvas.width = cols * w;
+            canvas.height = rows * h;
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('2D canvas is unavailable');
+            context.imageSmoothingEnabled = false;
+            frames.forEach((frame, i) => {
+                context.drawImage(image, frame.x, frame.y, w, h, (i % cols) * w, Math.floor(i / cols) * h, w, h);
+            });
+            return this.textureFromImage(canvas);
+        });
+    }
+
     /**
      * One rectangle of a plain image — the first frame of an `objects/`
      * strip, say, whose PNG is every frame side by side.

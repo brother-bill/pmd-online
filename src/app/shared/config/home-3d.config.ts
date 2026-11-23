@@ -253,10 +253,17 @@ export const HOME_3D = {
      *   standing walls (back, left) reach furthest; the low side wall and
      *   the front lip, `lowWall`. On a wall face: `floor` up from the floor,
      *   `beam` down from the beam, `corner` out from the inside corner.
-     * - `cellVariation`: every floor cell's indirect light is taken down by
-     *   up to this share, from a fixed stream (`cellSeed`), so a big floor
-     *   does not read as one tile stamped over and over. The editor's grid
-     *   is the cells, so the variation lines up with it, never across it.
+     * - `light`: the floor's indirect light is taken down by up to
+     *   `variation`, a soft field that rises and falls over `periodCells`
+     *   cells (`home3dFloorLight`, from a fixed `seed`). The period is not a
+     *   whole number of cells, so the field crosses cell edges and never
+     *   steps on them: it used to be one share a cell, and that drew the
+     *   editor's grid over the floor a second time (#4727).
+     * - `weave`: which atlas frame each tile of a woven face is
+     *   (`home-3d-surface-weave.ts`, #4727). The swatch's own variant is the
+     *   ground, picked at `groundShare`; the tileset's other variants are
+     *   the accents, and an accent never stands beside a copy of itself.
+     *   `seed` is the fixed stream's, with the face and the atlas added.
      */
     surfaces: {
         anisotropy: { full: 8, light: 2 },
@@ -269,8 +276,8 @@ export const HOME_3D = {
             beam: { reach: 0.1, strength: 0.3 },
             corner: { reach: 0.28, strength: 0.45 },
         },
-        cellVariation: 0.1,
-        cellSeed: 'home-3d-floor-cells',
+        light: { variation: 0.1, periodCells: 3.3, seed: 'home-3d-floor-light' },
+        weave: { groundShare: 0.65, seed: 'home-3d-surface-weave' },
     },
     /**
      * A room's cutaway dressing (`buildHome3dDiorama`, owner 2026-11-04: the
