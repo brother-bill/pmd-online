@@ -22,14 +22,14 @@ import type { CampWorld, WorldRect } from './camp-world';
  * Draws: per tree variant one bark, one canopy and one billboard draw;
  * flower heads, flower stems and ferns one each; three bushes and four
  * rocks. Every one an `InstancedMesh`, hidden when it draws nothing. The
- * grass is `CampGrass` (`camp-3d-grass.ts`), the scene's own draw, because
- * the phone tier drops it whole. A camp whose biome grows the flower MODELS
+ * grass is `CampBladeGrass` (`camp-3d-blade-grass.ts`), the scene's own
+ * lazy chunk, because the phone tier drops it whole. A camp whose biome grows the flower MODELS
  * (`cover.wildFlowers`, the Forest's) has no flower heads or stems here:
  * its flowers are `CampWildFlowers`, the scene's own lazy chunk.
  *
  * The forest grows where the 2D camp cannot be walked: off the camp's edge,
  * and inside it only on the tree bank under the map's edge trees
- * (`CampWorld.onBank`). Flowers and `CampGrass`'s tufts are the only
+ * (`CampWorld.onBank`). Flowers and the lawn's blades are the only
  * cover inside the walkable camp: things you walk through, never a thing
  * you would walk into. Nothing here collides: the walker is the 2D plot's, in float
  * coordinates, and the 3D view draws what it is told.

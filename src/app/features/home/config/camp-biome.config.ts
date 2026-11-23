@@ -20,9 +20,8 @@ import type { CampId } from '../../../shared/config/terrain-registry';
  *   colours (each a dark, mid and light hex), absent the Forest's.
  * - `cover`: the ground cover's counts, as `CAMP_3D.cover`, plus the
  *   scattered rocks' size and colour (`rockScale`, `rockColour`, `moss`).
- * - `grass`: the share of `CAMP_3D.grass.tufts` the camp grows, and how
- *   its tufts look (`CampBiomeGrass`: the variants' mix, their height, a
- *   tint), absent the Forest's.
+ * - `grass`: the share of `CAMP_3D.blades.count` the camp grows, and how
+ *   its blades look (`CampBiomeGrass`), absent no lawn at all.
  * - `look`: the light, sky and fog per time of day (`camp-3d-look.ts`).
  *
  * Deliberately free of three.js, like `camp-3d.config.ts`.
@@ -163,24 +162,16 @@ export interface CampBiomeBlades {
 }
 
 /**
- * A camp's lawn (`CampGrass`): `share` of `CAMP_3D.grass.tufts`; `mix` the
- * scatter's part of each tuft variant in `CAMP_3D.grass.variants`' order
- * (lawn, clump, tall; the tall wisps grow in patches, up to twice their
- * part inside one), absent the variants' own shares; `height` multiplies
- * every tuft's height, absent 1; `tint` leans the tufts' color from the
- * ground's grass color toward `colour` (sRGB hex) by `amount` (0..1),
- * absent none. Height and tint cost nothing: the triangles are the mix's.
- * `blades`: the camp grows the blade lawn (`CampBladeGrass`,
- * `CAMP_3D.blades`, `share` of its `count` and its under-layer's) in its
- * own look (`CampBiomeBlades`, `{}` the Forest's) in place of the tufts,
- * which then read none of `mix`, `height` and `tint`; absent, the tufts.
+ * A camp's lawn: `blades`, the blade lawn (`CampBladeGrass`,
+ * `CAMP_3D.blades`) in the camp's own look (`CampBiomeBlades`, `{}` the
+ * Forest's), `share` of its `count` and its under-layer's. A camp without
+ * `blades` (the Snow, `share` 0) grows no lawn and never asks for its
+ * chunk. The tufts' `mix`, `height` and `tint` went with the tufts
+ * (2026-11-23): every camp with grass grew blades, which read none of them.
  */
 export interface CampBiomeGrass {
     readonly share: number;
     readonly blades?: CampBiomeBlades;
-    readonly mix?: readonly [number, number, number];
-    readonly height?: number;
-    readonly tint?: { readonly colour: number; readonly amount: number };
 }
 
 /**
@@ -426,7 +417,7 @@ const CAVESTOP: CampBiome = {
     },
     // A shaded hollow, in blades (2026-11-23): a little shorter, deep green in the shade, broad mossy leaves, few seed heads.
     grass: {
-        share: 0.7, mix: [0.45, 0.4, 0.15], height: 0.9,
+        share: 0.7,
         blades: {
             height: 0.9,
             tone: { sunlit: [1.06, 1.04, 0.9], deep: [0.66, 0.8, 0.9] },
@@ -519,7 +510,7 @@ const SPRING: CampBiome = {
     },
     // Lush and damp, in blades (2026-11-23): taller, blue-green to minty, thick everywhere, wet broad leaves, hardly a dry tip.
     grass: {
-        share: 0.85, mix: [0.4, 0.3, 0.3], height: 1.12,
+        share: 0.85,
         blades: {
             height: 1.12,
             tone: { sunlit: [1.1, 1.1, 0.96], deep: [0.68, 0.84, 0.98] },
@@ -747,7 +738,7 @@ const GARDEN: CampBiome = {
     },
     // A full tended lawn, in blades (2026-11-23): even and a little short, bright green, clover-like broad leaves, few gone to seed.
     grass: {
-        share: 1, mix: [0.55, 0.3, 0.15], height: 1.06,
+        share: 1,
         blades: {
             height: 0.9,
             // The lawn's ground is light: both ends darker than it, so the blades read against it.
@@ -853,7 +844,7 @@ const CLIFF: CampBiome = {
     },
     // A ledge in the wind, in blades (2026-11-23): bright yellow-green, more of it going to seed and dry at the tips.
     grass: {
-        share: 0.5, mix: [0.5, 0.2, 0.3],
+        share: 0.5,
         blades: {
             // The ledge's ground is pale: both ends darker than it, so the blades read against it.
             tone: { sunlit: [0.9, 0.86, 0.64], deep: [0.56, 0.7, 0.76] },
@@ -967,7 +958,7 @@ const CANYON: CampBiome = {
     },
     // Dry bunchgrass, in blades (2026-11-23): clumped (a low floor), leaning to straw and olive, many dry tips and seed heads, a thin under-layer.
     grass: {
-        share: 0.4, mix: [0.2, 0.45, 0.35], height: 0.95, tint: { colour: 0xd8c27a, amount: 0.35 },
+        share: 0.4,
         blades: {
             height: 0.95,
             // Its floor is light: both ends darker than it, straw in the sun and olive in the deep.

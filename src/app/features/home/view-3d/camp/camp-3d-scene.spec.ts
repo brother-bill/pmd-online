@@ -777,9 +777,9 @@ describe('Camp3dScene — video settings (#3531)', () => {
         expect(ultra.grass).toBeGreaterThan(0);
 
         scene.setGraphics(graphicsPreset('high'));
-        // Each variant floors its own share.
+        // Each of the lawn's two layers (the blades, the under-layer) floors its own share.
         expect(Math.floor(ultra.grass * 0.85) - scene.counts().grass).toBeGreaterThanOrEqual(0);
-        expect(Math.floor(ultra.grass * 0.85) - scene.counts().grass).toBeLessThan(CAMP_3D.grass.variants.length);
+        expect(Math.floor(ultra.grass * 0.85) - scene.counts().grass).toBeLessThan(2);
         expect(scene.counts().foliage.ferns).toBe(Math.floor(ultra.foliage.ferns * 0.85));
 
         scene.setGraphics(graphicsPreset('low'));

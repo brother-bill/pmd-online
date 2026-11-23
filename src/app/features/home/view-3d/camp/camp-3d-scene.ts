@@ -48,7 +48,7 @@ import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } fro
 import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
 import type * as Camp3dWildFlowersChunk from './camp-3d-wild-flowers';
 import { campFlowerKeepOut, CampLazyWildFlowers } from './camp-3d-wild-flower-host';
-import { campCoverKeepOut, CampGrass, CampLazyLawn, type CampLawn } from './camp-3d-grass';
+import { campCoverKeepOut, CampLazyLawn } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
 import { CampLook } from './camp-3d-look';
 import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
@@ -170,7 +170,7 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly actors: number;
     readonly actorsShown: number;
     readonly foliage: FoliageCounts;
-    /** Grass tufts, or blades where the camp grows them (`CampBiomeGrass.blades`), drawn now: none on Light. */
+    /** Grass blades (`CampBiomeGrass.blades`), both layers, drawn now: none on Light, none on a camp without grass. */
     readonly grass: number;
     /** The flower models growing wild (`CAMP_3D.wildFlowers`), plants drawn now: none on Light, none until their files land. */
     readonly wildFlowers: number;
@@ -209,8 +209,8 @@ function heapBytes(): number | null {
  * - **World.** `CampFoliage`: instanced oaks and conifers (opaque cut-out
  *   canopies, never a transparent sort) with baked billboards past the
  *   impostor distance, flowers, ferns, bushes and rocks, and the lawn,
- *   `CampGrass`'s tufts or, where the biome asks (the Forest),
- *   `CampBladeGrass`'s single blades, all in one wind; `CampPond`, the shared water; `CampLook`,
+ *   `CampBladeGrass`'s single blades where the biome grows grass, all in
+ *   one wind; `CampPond`, the shared water; `CampLook`,
  *   the sky, sun, fill, fog and tone per time of day.
  * - **Props.** `Camp3dProps`: the house through `Home3dHouseFacade`, the
  *   yard's pieces through the room's own layout and builders, laid at
@@ -298,7 +298,7 @@ export class Camp3dScene {
     private readonly wildFlowers: CampLazyWildFlowers | null;
     /** What `PmdModelLibrary.load` hands back for a model it has no file for: the wild flowers' "none". */
     private readonly noModel = new THREE.Object3D();
-    private readonly grass: CampLawn;
+    private readonly grass: CampLazyLawn;
     /**
      * What stands on the camp. Built once with the view: a new yard restages
      * it piece by piece (`Camp3dProps.restage`, doc 77 §2.2, A3), so the
@@ -488,14 +488,14 @@ export class Camp3dScene {
             const grassShare = (options.foliage ?? FULL_FOLIAGE).cover * biome.grass.share;
             const ground = options.ground ?? CAMP_3D.world;
             const mesh = { size: ground.size, coarseStep: ground.coarseStep * this.groundStepScale };
-            // A camp whose biome grows single blades (owner 2026-11-23) loads them as
-            // their own chunk, in its own look; a camp without keeps its tufts.
+            // The blades (owner 2026-11-23) load as their own chunk, in the camp's own
+            // look; a camp without grass (the Snow) asks for none and draws none.
             const blades = biome.grass.blades;
-            this.grass = blades
-                ? new CampLazyLawn(() => this.loadBladeGrass().then(chunk => new chunk.CampBladeGrass(this.world, this.uniforms, {
+            this.grass = new CampLazyLawn(blades
+                ? () => this.loadBladeGrass().then(chunk => new chunk.CampBladeGrass(this.world, this.uniforms, {
                     seed: this.facts.terrainId, share: grassShare, keepOut, mesh, look: blades,
-                })))
-                : new CampGrass(this.world, this.uniforms, { seed: this.facts.terrainId, share: grassShare, keepOut, look: biome.grass });
+                }))
+                : null);
             built.push(this.grass);
             this.scene.add(this.grass.group);
             // The flower models, in drifts, where the biome grows them: the chunk, and each
@@ -1279,9 +1279,9 @@ export class Camp3dScene {
         return this.wildFlowers?.ready ?? Promise.resolve();
     }
 
-    /** Settles once the lawn stands: at once for the tufts, when the blades' chunk lands (or fails) for them. */
+    /** Settles once the lawn stands: when the blades' chunk lands (or fails), at once with none asked for. */
     grassSettled(): Promise<void> {
-        return this.grass instanceof CampLazyLawn ? this.grass.ready : Promise.resolve();
+        return this.grass.ready;
     }
 
     /**
