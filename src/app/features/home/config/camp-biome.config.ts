@@ -664,8 +664,8 @@ const GARDEN: CampBiome = {
             { points: [[312, 194], [282, 194], [270, 182], [264, 174]], spacing: 0.26, scale: 0.52 },
         ],
     },
-    // A full tended lawn: mostly lawn and clumps, a little taller, long wisps only in its patches.
-    grass: { share: 1, mix: [0.55, 0.3, 0.15], height: 1.06 },
+    // A full tended lawn: single blades (owner 2026-11-23), a little taller.
+    grass: { share: 1, blades: true, height: 1.06 },
     water: CAMP_3D.water,
     lightColumn: {
         // The painting's green shaft into the Gracidea on the stump.
