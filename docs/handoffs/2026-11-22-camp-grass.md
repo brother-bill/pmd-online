@@ -680,3 +680,203 @@ If the look needs tuning, it is all in `CAMP_3D.blades`:
   software row, which draws no grass.
 - `git push` answered 403 (the container's token is read-only), so the
   runner publishes the branch and opens the pull request.
+
+## Blade grass, denser and more varied, then every camp (2026-11-23)
+
+Owner, 2026-11-23, on the Forest's blades from #1774: "yes the grass
+blades are looking much better, if there could be less empty space
+between blades or more variance it would be perfect."
+
+**Not for auto-land: the operator screenshots it on High for the owner.**
+The pictures here came from SwiftShader (software GL) in a throwaway
+harness, without the post chain (AO, bloom). Software GL cannot show the
+look, and in the game the software row draws no grass at all. The
+harness only proves that the shader compiles and draws, and it gives a
+rough before and after.
+
+### What changed (`camp-3d-blade-grass.ts`, `CAMP_3D.blades`)
+
+- **An under-layer.** A second draw on the blades' one material (one
+  program): `camp-3d-grass:under`, short broad blades of two rows
+  (3 triangles, 5 vertices). It has its own seeded stream
+  (`camp-3d-blades-under:<camp>`). It is full on the camp and 1 unit
+  round it, gone by 4 units, which is where the camera sees the ground
+  up close. It is densest where the meadows are thin (`under.thin`),
+  darker (`under.shade`) and sways least.
+- **Fewer, cheaper gaps.** The blades widen at the root (`flare` 0.35)
+  and have a wider width range. The thin patches keep 0.45 of the
+  density, not 0.22. The blades drop from 230,000 to 200,000 at Ultra
+  and fall off by 9 units round the camp, not 10. Both layers together
+  put **601 blades on each unit of the Forest camp's own grass at High,
+  against 317 before (1.9x)**. `camp-3d-cover.spec.ts` holds at least
+  1.5x.
+- **Variance in patches, not per blade only.** All four noises are read
+  off the ground's 0.25-unit grid, so no noise runs per blade:
+  - height patches (`patches`): a short broad upright lawn (x0.55) in
+    some, tall thin curling wisps (x1.75, swaying 1.5x) in others. The
+    tallest tenth is 2.5x the shortest, against 2.1x before;
+  - color patches (`tone`): the ground's green times `sunlit` (a
+    lighter yellow-green) or `deep` (a darker, bluer green), the
+    ground's own between, so on the whole the lawn keeps the ground's
+    green;
+  - dry patches (`dry`): straw tips (`uBladeDry`, a uniform, so one
+    program serves every camp), a low share plus more inside a patch.
+- **Two more shapes at a low share** (`kinds`), in the vertex shader
+  from a fifth attribute, `aKind` (dry, broad, seed, sway). Seed heads
+  are a thin stem under a straw spike, 1.3x tall, gathered among the
+  wisps. Broad leaves are short and wide, swelling to their middle and
+  drooping, gathered in the short lawn.
+- **Wind.** Each blade has a sway weight (`sway`) inside the push, so
+  `bgPush = uWind * (...) * aKind.w`: Reduce Motion's `uWind` 0 still
+  holds every blade still (spec).
+- Unchanged: Low and software scatter nothing and draw nothing, the
+  keep-outs (`campCoverKeepOut`), the time-of-day tint (three's lights),
+  the fade, the lazy chunk and the shared ground reading. Both layers
+  read the grid once (`CampBladeGround`).
+
+### Each camp's look (`CampBiomeGrass.blades`, `CampBiomeBlades`)
+
+`blades` is now the camp's look rather than a switch: `height`, `tone`
+(sunlit and deep factors), `dry` (share, patch, straw), `kinds`, `floor`
+(the thin patches' density) and `under` (the share of the under-layer).
+Every camp with grass grows blades, one commit a camp, and the Snow keeps
+its bare field.
+
+| Camp | Share | Height | Tone (sunlit / deep) | Dry tips | Seed / broad | Floor | Under |
+|---|---|---|---|---|---|---|---|
+| Forest | 1 | 1 | 1.2,1.1,0.82 / 0.74,0.85,0.92 | 3.2% | 1.7% / 2.9% | 0.45 | 1 |
+| Cliff | 0.5 | 1 | 0.9,0.86,0.64 / 0.56,0.7,0.76 | 4.2% | 2.8% / 1.7% | 0.4 | 1 |
+| Cave Stop | 0.7 | 0.9 | 1.06,1.04,0.9 / 0.66,0.8,0.9 | 1.2% | 0.8% / 4.8% | 0.45 | 1 |
+| Canyon | 0.4 (tufts 0.3) | 0.95 | 1.04,0.9,0.6 / 0.68,0.74,0.62 | 9.9% | 3.1% / 0.8% | 0.15 | 0.6 |
+| Spring | 0.85 | 1.12 | 1.1,1.1,0.96 / 0.68,0.84,0.98 | 0.8% | 1.5% / 4.5% | 0.55 | 1 |
+| Garden | 1 | 0.9 | 0.94,0.92,0.7 / 0.6,0.75,0.8 | 0.8% | 0.6% / 4.3% | 0.65 | 1 |
+
+(The shares of dry tips, seed heads and broad leaves are measured on each
+camp at High.) The Cliff, Garden and Canyon have light painted grounds,
+and a blade lit like the ground reads pale and silvery on them in
+SwiftShader. Their tone factors are therefore both below 1, so the blades
+come out darker than the ground. **This is the first thing to check on a
+GPU:** if they still read washed out, lower those camps' `tone` factors
+(one row each in `camp-biome.config.ts`).
+
+### Cost per preset (instances, triangles), measured
+
+The probe behind `camp-3d-cover.spec.ts`: each camp's real heightmap, map
+exits and stall, a new player's yard. "Cap" is the rule the handoff set,
+grass plus shrubs within the camp's old lawn (its share of 18,000 tufts of
+96 triangles, at the setting's density). Every camp stays within it at
+every preset, and the cover spec holds that. Low and software: 0
+instances, 0 triangles, 0 draws, before and after, for every camp.
+
+#### Forest (before: #1774's blades)
+
+| Preset | Before: blades | Before: triangles | After: blades + under | After: triangles | Grass + shrubs | Cap | Vertices before / after |
+|---|---|---|---|---|---|---|---|
+| medium | 138,000 | 966,000 | 120,000 + 52,800 | 998,400 | 1,035,660 | 1,036,800 | 1,242,000 / 1,344,000 |
+| high | 195,500 | 1,368,500 | 170,000 + 74,800 | 1,414,400 | 1,467,428 | 1,468,800 | 1,759,500 / 1,904,000 |
+| ultra | 230,000 | 1,610,000 | 200,000 + 88,000 | 1,664,000 | 1,727,072 | 1,728,000 | 2,070,000 / 2,240,000 |
+
+The vertices rise 8%, still under the tufts' 1,357,080 / 1,922,490 /
+2,261,926 from before the blades. The vertex shader does a little more per
+vertex (a sine for the broad leaf, a smoothstep for the seed head), and
+frame time on a GPU is unmeasured.
+
+#### The other camps (before: their tufts, step 4)
+
+| Camp | Preset | Before: tufts | Before: grass + shrubs | After: blades + under | After: grass triangles | After: grass + shrubs | Cap |
+|---|---|---|---|---|---|---|---|
+| Cliff | medium | 8,998 | 504,120 | 60,000 + 26,400 | 499,200 | 508,380 | 518,400 |
+| Cliff | high | 12,749 | 713,506 | 85,000 + 37,400 | 707,200 | 719,440 | 734,400 |
+| Cliff | ultra | 15,000 | 840,384 | 100,000 + 44,000 | 832,000 | 847,300 | 864,000 |
+| Cave Stop | medium | 12,599 | 714,302 | 84,000 + 36,960 | 698,880 | 719,040 | 725,760 |
+| Cave Stop | high | 17,848 | 1,012,710 | 119,000 + 52,360 | 990,080 | 1,019,456 | 1,028,160 |
+| Cave Stop | ultra | 21,000 | 1,192,418 | 140,000 + 61,600 | 1,164,800 | 1,200,224 | 1,209,600 |
+| Canyon | medium | 5,399 | 315,632 | 48,000 + 12,672 | 374,016 | 389,568 | 466,560 |
+| Canyon | high | 7,648 | 447,040 | 68,000 + 17,952 | 529,856 | 551,816 | 660,960 |
+| Canyon | ultra | 9,000 | 526,936 | 80,000 + 21,120 | 623,360 | 650,072 | 777,600 |
+| Spring | medium | 15,298 | 872,654 | 102,000 + 44,880 | 848,640 | 876,756 | 881,280 |
+| Spring | high | 21,674 | 1,236,238 | 144,500 + 63,580 | 1,202,240 | 1,241,948 | 1,248,480 |
+| Spring | ultra | 25,500 | 1,455,448 | 170,000 + 74,800 | 1,414,400 | 1,462,100 | 1,468,800 |
+| Garden | medium | 17,999 | 1,018,714 | 120,000 + 52,800 | 998,400 | 1,028,856 | 1,036,800 |
+| Garden | high | 25,499 | 1,443,434 | 170,000 + 74,800 | 1,414,400 | 1,457,780 | 1,468,800 |
+| Garden | ultra | 30,000 | 1,698,848 | 200,000 + 88,000 | 1,664,000 | 1,715,660 | 1,728,000 |
+
+Draws: at Full every camp with grass goes from three tuft draws to two
+blade draws. The Forest goes from one to two (`CAMP_3D.drawBudget.full.main`
+77 to 78, held exactly by `camp-3d-scene.spec.ts`), and `worldCalls`
+stays 42, an upper bound. The Canyon draws more triangles than its tufts
+did (+123k at High), still within its old lawn of 0.45, which it gave up
+in step 4.
+
+Build time (Node, this box, High): Forest 460 ms (grid 80, blades 270,
+under-layer 130), against about 320 ms for #1774's single layer. The
+other camps take 280 to 410 ms. It is paid once, when the camp is
+entered at a setting that draws grass, and never at Low or software.
+
+### How it was looked at
+
+A throwaway harness (in `/tmp`, not committed, with the old blade module
+copied aside for the before) rendered each camp with the camp's own
+ground, `CampFoliage` (Forest only), `CampLook`, ACES and PCF shadows on
+SwiftShader at 960 x 540, at distance 6 and 3:
+
+- No shader errors, on any camp, for either layer.
+- Forest: the bare ground between blades at distance 3 is mostly
+  covered, the tall-wisp patches stand out, and the seed heads gather
+  in them. A first try, which leaned the color toward fixed hexes,
+  washed the lawn pale yellow; that is why `tone` multiplies the
+  ground's own green. At distance 14 the fade still leaves no line, and
+  at golden hour the back-light still lifts the tips.
+- Cave Stop and Spring read dense and green. The Cliff, Garden and
+  Canyon read pale (above).
+
+### What the operator should screenshot (on a real GPU, High)
+
+1. The Forest at noon, distance 6 and 3 (the owner's "close" capture):
+   are the gaps gone, and do the patches read as patches (tall wisps,
+   short lawn, sunlit against deep green)?
+2. The same at golden hour and at night.
+3. The Cliff, Garden and Canyon at noon, distance 6: do the blades read
+   against the light ground, or wash out?
+4. Cave Stop and Spring at noon, distance 6.
+5. Medium and Ultra on the Forest: frame rate (Dev tools' FPS, if on).
+6. Low: no grass, as before. Reduce Motion on: still.
+
+Tuning is all data: `CAMP_3D.blades` (the counts, `under`, `patches`,
+`tone`, `dry`, `kinds`, `sway`, `flare`) and each camp's
+`grass.blades` row.
+
+### Behavior (decided)
+
+- Gaps are filled with the brief's cheaper route, a base flare and a
+  two-row under-layer, rather than more full blades: the cap (grass
+  plus shrubs within the old lawn, at every preset) holds without a
+  third LOD draw.
+- The under-layer grows only on the camp and 4 units round it. Farther
+  out the camera sees the ground at a grazing angle, where the blades
+  already overlap.
+- `tone` is a factor on the ground's own grass color, not a hex to lean
+  to, so each camp's lawn stays its ground's green, and the patch
+  extremes are the camp's palette.
+- The dry straw is a uniform (`uBladeDry`), not a constant baked into the
+  shader, so the program cache key `camp-blades` is right for every camp.
+- `CampGrass` (the tufts) stays: the Snow builds it with no tufts, and a
+  biome row without `blades` still grows tufts. That is the way back for
+  one camp if the owner prefers its old look.
+- The Canyon's share rose from 0.3 to 0.4 (its old lawn was 0.45):
+  single blades at 0.3 over its large ground read bald. It stays the
+  sparsest camp per unit of ground (69 + 35 blades a unit on the camp at
+  High).
+
+### Verification (this pass)
+
+- `pnpm run test:dir src/app/features/home`: green after every camp's
+  commit (see below for the full suite). The new and changed specs:
+  `camp-3d-blade-grass.spec.ts` (under-layer stream, keep-outs, falloff
+  and sway; patches of height and color; kinds and dry shares; both
+  layers' budget; Reduce Motion with the sway weight; a camp's look),
+  `camp-3d-cover.spec.ts` (every camp's blades per preset, the cap,
+  keep-outs for both layers, determinism, the Forest's 1.5x density) and
+  `camp-3d-biome.spec.ts` (no blade on the Cliff's drop).
+- `pnpm run typecheck`: all five projects clean. `pnpm run lint`: exit 0,
+  and `eslint src/app/features/home --no-cache` exit 0.
