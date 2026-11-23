@@ -1,12 +1,11 @@
 import { EventEmitter } from 'node:events';
 import { readdirSync, readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import type Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import BG_MANIFEST from '../../../../../testing/fixtures/bg-manifest.json';
+import { standInPainting } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { sheetFrameName, sheetTextureKey } from '../../../../shared/lib/rendering/sheet-manifest';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
 import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
@@ -25,14 +24,14 @@ import { selectBiome } from '../../../../core/scenes/district-kit/ambience/biome
  * east waterfall: #1746 gave the River group fireflies, the mote's texture
  * was reserved while the water still waited on the painting's pixels, and
  * the eighth region found the texture cap spent. So this mounts the real
- * `DistrictAmbience` on each decoded painting, with its registry row, its
+ * `DistrictAmbience` on each painting's stand-in (its size and its real
+ * alpha, which is all a budget reads of the pixels), with its registry row, its
  * weather sheets from the manifest fixture, at both qualities, by day and at
  * night (when glints and fireflies join), and holds every one to: ready, no
  * issue, every authored water and lava region on, inside every limit. A new
  * sidecar is covered by being in `public/zone-ambience/`.
  */
 
-const ART = 'docs/reference/zone-paintings/staging/feature/zone';
 const SLUGS = readdirSync('public/zone-ambience').filter(file => file.endsWith('.json')).map(file => file.slice(0, -'.json'.length)).sort();
 const limits = BALANCE.zoneAmbience.limits;
 const CASES = [
@@ -109,8 +108,7 @@ describe('every shipped zone sidecar fits one visit budget', () => {
 
     it.each(SLUGS)('%s mounts every authored region with nothing dropped', async slug => {
         const sidecar: unknown = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8'));
-        const png = decodePng(readFileSync(`${ART}/${slug}.png`), inflateSync);
-        const image = { width: png.width, height: png.height, data: new Uint8ClampedArray(png.data.buffer, png.data.byteOffset, png.data.length) };
+        const image = standInPainting(slug);
         const spec: ZoneAmbienceSpec | null = parseZoneAmbienceSpec(sidecar, slug, image);
         expect(spec, `${slug} parses against its painting`).not.toBeNull();
         // A biome's surface (caustics, the pulse) is one more region, drawn only over a sidecar's water.

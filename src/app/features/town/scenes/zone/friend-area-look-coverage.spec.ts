@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { ZONE_REGISTRY, type ZoneTag } from '../../../../shared/config/zones/zone-registry';
 import { FRIEND_AREA_SLUGS } from '../../../../shared/lib/camp-housing/camps.config';
 import { parseZoneAmbienceSpec, ZONE_MOODS } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
+import ZONE_MANIFEST from '../../../../../testing/fixtures/zone-manifest.json';
+import { RESCUE_ZONE_COUNT } from '../../../../../testing/zone-pixels/zone-art-pins';
 
 /**
  * Every Friend Area has a look (parent #4613): all 57 `FRIEND_AREA_SLUGS`
@@ -24,11 +26,8 @@ import { parseZoneAmbienceSpec, ZONE_MOODS } from '../../../../shared/lib/zone-a
  * Not `island`: Final Island floats in a void.
  */
 
-const ART = 'docs/reference/zone-paintings/staging/feature/zone';
-const manifest = JSON.parse(readFileSync(`${ART}/manifest.json`, 'utf8')) as {
-    zones: { slug: string; width: number; height: number }[];
-};
-const PAINTINGS = new Map(manifest.zones.map(zone => [zone.slug, { width: zone.width, height: zone.height }]));
+/** The Rescue Team rows of the zone manifest (the staged painting manifest, row for row). */
+const PAINTINGS = new Map(ZONE_MANIFEST.zones.slice(0, RESCUE_ZONE_COUNT).map(zone => [zone.slug, { width: zone.width, height: zone.height }]));
 const WATER_TAGS: readonly ZoneTag[] = ['pond', 'lake', 'river', 'swamp', 'beach'];
 
 interface Area {
