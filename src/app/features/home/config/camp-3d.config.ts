@@ -538,8 +538,12 @@ export const CAMP_3D = {
      * of cheaper tufts stays under it at every setting
      * (`camp-3d-grass.spec.ts`), so more tufts cost no more triangles.
      * A variant's `share` is its part of the scatter, `tall` grown in
-     * the noise's patches; `jitter` is each tuft's color (hue and
-     * lightness, ±half) and height (±half).
+     * the noise's patches (a camp's own mix is its biome row's,
+     * `CampBiomeGrass`); `sway` multiplies its blades' wind weight, so the
+     * tall wisps move more than the lawn and the low clumps less, all of
+     * them still under Reduce Motion (`uWind` 0 stills every weight);
+     * `jitter` is each tuft's color (hue and lightness, ±half) and height
+     * (±half).
      */
     grass: {
         tufts: 30000,
@@ -547,9 +551,9 @@ export const CAMP_3D = {
         fromDensity: 0.5,
         triangleBudget: 18000 * 96,
         variants: [
-            { name: 'lawn', share: 0.5, blades: 9, segs: 3, spread: 0.13, height: 0.13, heightSpread: 0.14, lean: 0.07, width: 0.042 },
-            { name: 'clump', share: 0.3, blades: 14, segs: 2, spread: 0.17, height: 0.09, heightSpread: 0.09, lean: 0.05, width: 0.05 },
-            { name: 'tall', share: 0.2, blades: 7, segs: 4, spread: 0.1, height: 0.3, heightSpread: 0.24, lean: 0.12, width: 0.034 },
+            { name: 'lawn', share: 0.5, sway: 1, blades: 9, segs: 3, spread: 0.13, height: 0.13, heightSpread: 0.14, lean: 0.07, width: 0.042 },
+            { name: 'clump', share: 0.3, sway: 0.7, blades: 14, segs: 2, spread: 0.17, height: 0.09, heightSpread: 0.09, lean: 0.05, width: 0.05 },
+            { name: 'tall', share: 0.2, sway: 1.8, blades: 7, segs: 4, spread: 0.1, height: 0.3, heightSpread: 0.24, lean: 0.12, width: 0.034 },
         ],
         jitter: { hue: 0.04, light: 0.16, height: 0.3 },
     },

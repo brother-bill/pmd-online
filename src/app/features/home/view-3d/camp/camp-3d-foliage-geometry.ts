@@ -400,9 +400,11 @@ export function solidBush(seed: number, pal: Palette): THREE.BufferGeometry {
 /**
  * A tuft's build (`CAMP_3D.grass.variants`): its blade count and segments
  * (2 triangles a segment), its footprint's radius, each blade's height
- * (`height` plus up to `heightSpread`), outward lean and base width.
+ * (`height` plus up to `heightSpread`), outward lean and base width, and
+ * `sway`, its blades' wind weight over the slice's (absent, 1).
  */
 export interface GrassTuftShape {
+    readonly sway?: number;
     readonly blades: number;
     readonly segs: number;
     readonly spread: number;
@@ -419,6 +421,7 @@ export function grassTuft(seed: number, shape: GrassTuftShape = SLICE_TUFT): THR
     const r = mulberry32(seed);
     const soup = new Soup();
     const { blades, segs } = shape;
+    const sway = shape.sway ?? 1;
     const up = { x: 0, y: 1, z: 0 };
     const c = new THREE.Color();
     const p = new THREE.Vector3();
@@ -443,7 +446,7 @@ export function grassTuft(seed: number, shape: GrassTuftShape = SLICE_TUFT): THR
                 p.set(px + Math.cos(face) * ww * side, h * t, pz + Math.sin(face) * ww * side);
                 const v = lerp(0.72, 1.1, t);
                 c.setRGB(v * 0.97, v, v * (0.82 + 0.1 * t));
-                soup.vertex(p, up, c, 0.5, 0.5, Math.pow(t, 1.6) * 0.18);
+                soup.vertex(p, up, c, 0.5, 0.5, Math.pow(t, 1.6) * 0.18 * sway);
             }
         }
         for (let s = 0; s < segs; s++) {
