@@ -1,0 +1,244 @@
+/**
+ * The 3D home room as it draws every dungeon swatch (#4727, ticket T1: the
+ * "before" the surface tickets compare against; owner 2026-11-23, the 3D
+ * room's walls and floors are one dungeon tile on a grid). Evidence only,
+ * nothing is asserted and nothing the game draws changes.
+ *
+ * Boots a BUILT app, stands in the tier-2 house (one 12x8 room) with the
+ * room emptied, opens the 3D editor and leaves the stage camera at its
+ * default framing. For each tileset it puts `swatch_wall_<tileset>` and/or
+ * `swatch_floor_<tileset>` in the Bag, applies them with
+ * `__pmdTestApi.homeEditor.swatch(id)`, waits for the atlas to arrive and
+ * a few drawn frames (`__pmdTestApi.home3d.state().frames`), and
+ * screenshots the room.
+ *
+ * Writes, under OUT (default `docs/art/home-surfaces/before`):
+ *   sheet-<section>-NN.jpg   labeled contact sheets, 24 rooms each,
+ *                            downscaled JPEG so the folder stays small;
+ *   capture.json             per tileset: what each apply returned (a
+ *                            refusal is recorded with the editor's
+ *                            announcement, never fatal) and the shot.
+ * and one full-size PNG per room under SHOTS (default
+ * `dist/home-surfaces-shots`, not committed).
+ *
+ * Resumable: a tileset whose shot is already in SHOTS is not shot again, and
+ * capture.json is rewritten after every room, merged with the last run's.
+ *
+ * The tileset list is `survey.json`'s (registry order), so run
+ * `pnpm run survey:home-surfaces` first.
+ *
+ *   pnpm run e2e:build      # or: node ../../scripts/fleet-e2e-bundle.mjs pmd-online
+ *   (cd ../../dist/apps/pmd-online-e2e/browser && python3 -m http.server 4374 --bind 127.0.0.1 &)
+ *   node scripts/capture-home-3d-surfaces.cjs http://127.0.0.1:4374 \
+ *       [--out <dir>] [--shots <dir>] [--only TinyWoods,MtBlaze] [--section wall|floor|both] [--hold <ms>]
+ *
+ * `--section both` (the default) applies the tileset's wall AND floor and
+ * shoots the room once: one sheet set covers both swatches. `wall` or
+ * `floor` applies only that one, so the other surface stays the house's own
+ * for every shot. `--hold` is the pause after the atlas arrives and a few
+ * frames are drawn, before the shot (1500 ms).
+ *
+ * The e2e configuration because the production build has no
+ * `__pmdTestApi`. Boots through `@singularity/pmd-capture`'s automation
+ * (`pnpm exec turbo run build --filter=@singularity/pmd-capture` from the
+ * superproject root once). Not a spec: the waits are commands to let a
+ * texture land.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require(
+    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
+);
+const auto = require(path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation/index.js'));
+
+function parseArgs(argv) {
+    const args = {
+        base: argv[0],
+        out: path.resolve(__dirname, '../docs/art/home-surfaces/before'),
+        shots: path.resolve(__dirname, '../dist/home-surfaces-shots'),
+        only: null,
+        section: 'both',
+        hold: 1500,
+    };
+    for (let i = 1; i < argv.length; i++) {
+        const arg = argv[i];
+        if (arg === '--out') args.out = path.resolve(argv[++i]);
+        else if (arg === '--shots') args.shots = path.resolve(argv[++i]);
+        else if (arg === '--only') args.only = new Set(argv[++i].split(',').filter(Boolean));
+        else if (arg === '--section') args.section = argv[++i];
+        else if (arg === '--hold') args.hold = Number(argv[++i]);
+    }
+    if (!args.base || !['wall', 'floor', 'both'].includes(args.section)) {
+        console.error('usage: capture-home-3d-surfaces.cjs <base url> [--out <dir>] [--shots <dir>] [--only a,b] [--section wall|floor|both]');
+        process.exit(2);
+    }
+    return args;
+}
+
+const ARGS = parseArgs(process.argv.slice(2));
+const SURVEY = require(path.resolve(__dirname, '../docs/art/home-surfaces/survey.json'));
+const SECTIONS = ARGS.section === 'both' ? ['wall', 'floor'] : [ARGS.section];
+const PER_SHEET = 24;
+const SHEET_COLUMNS = 4;
+const THUMB_W = 440;
+const VIEWPORT = { width: 1280, height: 720 };
+
+const ALL = SURVEY.tilesets.map(t => t.tileset);
+const swatchId = (section, tileset) => `swatch_${section}_${tileset.toLowerCase()}`;
+const shotFile = tileset => `${tileset}-${ARGS.section}.png`;
+const shot = tileset => fs.existsSync(path.join(ARGS.shots, shotFile(tileset)));
+const todo = ALL.filter(t => (!ARGS.only || ARGS.only.has(t)) && !shot(t));
+
+/** A few drawn frames past now, then a short hold for the texture upload. */
+async function settle(page, ms) {
+    const start = await page.evaluate(() => window.__pmdTestApi.home3d?.state().frames ?? 0);
+    await page
+        .waitForFunction(n => (window.__pmdTestApi.home3d?.state().frames ?? 0) > n + 3, start, { timeout: 30000 })
+        .catch(() => undefined);
+    await page.waitForTimeout(ms);
+}
+
+/** The room's box on screen: its cells, grown up for the back wall's face. */
+async function roomClip(page) {
+    const corners = await page.evaluate(() => {
+        const api = window.__pmdTestApi.home3d;
+        const size = api.state().size;
+        if (!size) return null;
+        return [[-1, -1], [size.w, -1], [-1, size.h], [size.w, size.h]].map(([x, y]) => api.cellToClient(x, y));
+    });
+    if (!corners || corners.some(p => !p)) return null;
+    const xs = corners.map(p => p.x);
+    const ys = corners.map(p => p.y);
+    const cell = Math.abs(corners[1].x - corners[0].x) / 14;
+    const x = Math.max(0, Math.min(...xs) - cell / 2);
+    const y = Math.max(0, Math.min(...ys) - 3 * cell);
+    // Not past the right corner: the editor's side panel starts there.
+    const right = Math.min(VIEWPORT.width, Math.max(...xs));
+    const bottom = Math.min(VIEWPORT.height, Math.max(...ys));
+    return { x, y, width: right - x, height: bottom - y };
+}
+
+(async () => {
+    fs.mkdirSync(ARGS.out, { recursive: true });
+    fs.mkdirSync(ARGS.shots, { recursive: true });
+    const ledger = path.join(ARGS.out, 'capture.json');
+    const before = fs.existsSync(ledger) ? JSON.parse(fs.readFileSync(ledger, 'utf8')).results : [];
+    const results = [];
+    const writeLedger = () => {
+        const fresh = new Map(results.map(r => [`${r.tileset}:${r.section}`, r]));
+        const merged = [...before.filter(r => !fresh.has(`${r.tileset}:${r.section}`)), ...results];
+        merged.sort((a, b) => ALL.indexOf(a.tileset) - ALL.indexOf(b.tileset) || a.section.localeCompare(b.section));
+        fs.writeFileSync(ledger, JSON.stringify({ base: ARGS.base, date: new Date().toISOString(), results: merged }, null, 1) + '\n');
+    };
+
+    const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+    if (todo.length > 0) {
+        const page = await browser.newPage({ baseURL: ARGS.base, viewport: VIEWPORT, deviceScaleFactor: 1 });
+        // Reduced motion snaps the camera to its framing (doc 56 §4).
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        page.on('pageerror', e => console.log('pageerror', e.message));
+        await auto.bootToHub(page);
+        await page.evaluate(
+            async ids => {
+                await window.__pmdTestApi.setHomeTier(2);
+                for (const id of ids) await window.__pmdTestApi.addToBag(id, 1);
+            },
+            todo.flatMap(t => SECTIONS.map(s => swatchId(s, t))),
+        );
+        await auto.enterPlot(page);
+        for (let i = 0; i < 60; i++) {
+            if (await page.evaluate(() => window.__pmdTestApi.openPlotHouse())) break;
+            await page.waitForTimeout(1000);
+        }
+        await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'HomeRoomScene', undefined, { timeout: 60000 });
+        await page.evaluate(() => window.__pmdTestApi.homeRendererPreference.clear());
+        await page.evaluate(() => window.__pmdTestApi.homeEditor.open());
+        await page.waitForFunction(() => window.__pmdTestApi.home3dOverlay.isOpen(), undefined, { timeout: 30000 });
+        // An empty room: lift whatever the house starts with back to storage.
+        await page.evaluate(async () => {
+            const e = window.__pmdTestApi.homeEditor;
+            e.room(0);
+            for (let guard = 0; guard < 4; guard++) {
+                const placed = e.state().placed;
+                if (!placed.length) break;
+                for (const p of [...placed].reverse()) {
+                    e.cursor(p.x, p.y);
+                    if (await e.lift()) await e.putAway();
+                }
+            }
+            // The cursor in the front corner, out of the back wall's way.
+            const size = window.__pmdTestApi.home3d?.state().size;
+            e.cursor(0, size ? size.h - 1 : 7);
+        });
+        await settle(page, 1500);
+
+        for (const tileset of todo) {
+            // Both halves of the atlas, read to the end: the texture is cut from the PNG once
+            // the JSON names the frame. A cached file asks for nothing, hence the timeout.
+            const arrived = file =>
+                page
+                    .waitForResponse(r => r.url().includes(`/tilesets/${tileset}/${file}`), { timeout: 20000 })
+                    .then(r => r.finished())
+                    .then(() => true, () => false);
+            const atlas = Promise.all([arrived('dungeon-atlas.json'), arrived('dungeon-atlas.png')]).then(both => both.every(Boolean));
+            const applied = {};
+            for (const section of SECTIONS) {
+                const id = swatchId(section, tileset);
+                applied[section] = await page.evaluate(async id => {
+                    const e = window.__pmdTestApi.homeEditor;
+                    const ok = await e.swatch(id);
+                    return ok ? 'applied' : `refused: ${e.state().announcement}`;
+                }, id);
+            }
+            const fetched = await atlas;
+            await settle(page, ARGS.hold);
+            const result = { tileset, section: ARGS.section, ...applied, atlasFetched: fetched, shot: null };
+            const clip = await roomClip(page);
+            await page.screenshot({ path: path.join(ARGS.shots, shotFile(tileset)), ...(clip ? { clip } : {}) });
+            result.shot = shotFile(tileset);
+            result.state = await page.evaluate(() => {
+                const s = window.__pmdTestApi.home3d.state();
+                const e = window.__pmdTestApi.homeEditor.state();
+                return { quality: s.quality, wallpaper: e.wallpaper, floor: e.floor };
+            });
+            console.log(tileset, JSON.stringify(applied), fetched ? '' : '(atlas not fetched: cached or never asked for)');
+            results.push(result);
+            writeLedger();
+        }
+        await page.close();
+    }
+
+    // Contact sheets over every room shot so far, in registry order, so they do not depend on the runs.
+    const done = JSON.parse(fs.readFileSync(ledger, 'utf8')).results.filter(r => r.section === ARGS.section);
+    const byTileset = new Map(done.map(r => [r.tileset, r]));
+    const rows = ALL.filter(shot).map(t => ({ tileset: t, result: byTileset.get(t) }));
+    const sheetPage = await browser.newPage({ viewport: { width: SHEET_COLUMNS * (THUMB_W + 8) + 8, height: 600 } });
+    const verdictText = r => (r ? SECTIONS.map(s => `${s}: ${r[s] ?? '—'}`).join(' · ') : 'no ledger row');
+    for (let s = 0; s * PER_SHEET < rows.length; s++) {
+        const chunk = rows.slice(s * PER_SHEET, (s + 1) * PER_SHEET);
+        const cards = chunk.map(({ tileset, result }) => {
+            const b64 = fs.readFileSync(path.join(ARGS.shots, shotFile(tileset))).toString('base64');
+            const refused = result && SECTIONS.some(sec => result[sec] !== 'applied');
+            return `<figure style="margin:0;background:#2a2a36;padding:4px">
+ <img src="data:image/png;base64,${b64}" style="width:${THUMB_W}px;display:block">
+ <figcaption style="padding-top:3px"><b>${tileset}</b><br><span style="color:${refused ? '#f88' : '#9a9'}">${verdictText(result)}</span></figcaption>
+</figure>`;
+        });
+        const html = `<html><body style="margin:0;background:#1b1b24;color:#eee;font:12px sans-serif">
+<div style="padding:6px 8px">#4727 before: 3D room, ${ARGS.section === 'both' ? 'wall and floor' : ARGS.section} swatch per tileset, sheet ${s + 1}</div>
+<div style="display:grid;grid-template-columns:repeat(${SHEET_COLUMNS}, ${THUMB_W + 8}px);gap:0 0;padding:0 4px 4px">${cards.join('')}</div></body></html>`;
+        await sheetPage.setContent(html, { waitUntil: 'load' });
+        await sheetPage.screenshot({
+            path: path.join(ARGS.out, `sheet-${ARGS.section}-${String(s + 1).padStart(2, '0')}.jpg`),
+            fullPage: true,
+            type: 'jpeg',
+            quality: 72,
+        });
+    }
+    await browser.close();
+    const refused = done.filter(r => SECTIONS.some(sec => r[sec] !== 'applied'));
+    console.log(`${rows.length} rooms on ${Math.ceil(rows.length / PER_SHEET)} sheets under ${ARGS.out}; ${refused.length} with a refused apply.`);
+})().catch(e => {
+    console.error(e);
+    process.exit(1);
+});

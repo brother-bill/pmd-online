@@ -1,0 +1,1051 @@
+{
+ "base": "http://127.0.0.1:4374",
+ "date": "2026-11-23T18:32:12.770Z",
+ "results": [
+  {
+   "tileset": "TinyWoods",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "TinyWoods-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "TinyWoods",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "TinyWoods",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "FrostyForest",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "FrostyForest-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "FrostyForest",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "FrostyForest",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "MtThunder",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "MtThunder-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "MtThunder",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "MtThunder",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "MtBlaze",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "MtBlaze-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "MtBlaze",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "MtBlaze",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "WesternCave1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "WesternCave1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "WesternCave1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "WesternCave1",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "BuriedRelic1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "BuriedRelic1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "BuriedRelic1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "BuriedRelic1",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "LightningField",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "LightningField-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "LightningField",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "LightningField",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "DeepDarkCrater",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "DeepDarkCrater-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "DeepDarkCrater",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "DeepDarkCrater",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "NorthwindField",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "NorthwindField-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "NorthwindField",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "NorthwindField",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "SurroundedSea",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "SurroundedSea-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "SurroundedSea",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "SurroundedSea",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "MtFaraway2",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "MtFaraway2-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "MtFaraway2",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "MtFaraway2",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "PurityForest2",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "PurityForest2-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "PurityForest2",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "PurityForest2",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "RockAegisCave",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "RockAegisCave-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "RockAegisCave",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "RockAegisCave",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "IceAegisCave",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "IceAegisCave-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "IceAegisCave",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "IceAegisCave",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "SteelAegisCave",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "SteelAegisCave-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "SteelAegisCave",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "SteelAegisCave",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "PitfallValley1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "PitfallValley1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "PitfallValley1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "PitfallValley1",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "NorthernRange1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "NorthernRange1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "NorthernRange1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "NorthernRange1",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "StormySea1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "StormySea1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "StormySea1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "StormySea1",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "MagmaCavern2",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "MagmaCavern2-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "MagmaCavern2",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "MagmaCavern2",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "SkyTower",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "SkyTower-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "SkyTower",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "SkyTower",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "WishCave1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "WishCave1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "WishCave1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "WishCave1",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "MeteorCave",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "MeteorCave-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "MeteorCave",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "MeteorCave",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "FoggyForest",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "FoggyForest-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "FoggyForest",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "FoggyForest",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "QuicksandCave",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "QuicksandCave-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "QuicksandCave",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "QuicksandCave",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "CrystalCrossing",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "CrystalCrossing-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "CrystalCrossing",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "CrystalCrossing",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "TemporalTower",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "TemporalTower-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "TemporalTower",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "TemporalTower",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "SpacialRift1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "SpacialRift1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "SpacialRift1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "SpacialRift1",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "MagmaCavern3",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "MagmaCavern3-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "MagmaCavern3",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "MagmaCavern3",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "ConcealedRuins",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "ConcealedRuins-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "ConcealedRuins",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "ConcealedRuins",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "WorldAbyss2",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "WorldAbyss2-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "WorldAbyss2",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "WorldAbyss2",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "TheNightmare",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "TheNightmare-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "TheNightmare",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "TheNightmare",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "MiracleSea",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "MiracleSea-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "MiracleSea",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "MiracleSea",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "WaterfallPond",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "WaterfallPond-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "WaterfallPond",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "WaterfallPond",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "DarkCrater",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "DarkCrater-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "DarkCrater",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "DarkCrater",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "SkyPeakSummitPass",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "SkyPeakSummitPass-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "SkyPeakSummitPass",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "SkyPeakSummitPass",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "HiddenLand",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "HiddenLand-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "HiddenLand",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "HiddenLand",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "FinalMaze2",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "FinalMaze2-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "FinalMaze2",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "FinalMaze2",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "MtSteel2",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "MtSteel2-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "MtSteel2",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "MtSteel2",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "GreatCanyon",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "GreatCanyon-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "GreatCanyon",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "GreatCanyon",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "LushPrairie",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "LushPrairie-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "LushPrairie",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "LushPrairie",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "SkyPeak4thPass",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "SkyPeak4thPass-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "SkyPeak4thPass",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "SkyPeak4thPass",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "AmpPlains",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "AmpPlains-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "AmpPlains",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "AmpPlains",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "WyvernHill",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "WyvernHill-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "WyvernHill",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "WyvernHill",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "FarAmpPlains",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "FarAmpPlains-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "FarAmpPlains",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "FarAmpPlains",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "NorthernDesert1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "NorthernDesert1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "NorthernDesert1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "NorthernDesert1",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "VastIceMountain",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "VastIceMountain-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "VastIceMountain",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "VastIceMountain",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "CraggyCoast",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "CraggyCoast-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "CraggyCoast",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "CraggyCoast",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "MystifyingForest",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "MystifyingForest-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "MystifyingForest",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "MystifyingForest",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "DarknightRelic",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "DarknightRelic-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "DarknightRelic",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "DarknightRelic",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "TreeshroudForest1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "TreeshroudForest1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "TreeshroudForest1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "TreeshroudForest1",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "DarkWasteland",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "DarkWasteland-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "DarkWasteland",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "DarkWasteland",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "SouthernCavern1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "SouthernCavern1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "SouthernCavern1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "SouthernCavern1",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "CrystalCave1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "CrystalCave1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "CrystalCave1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "CrystalCave1",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "DeepSealedRuin",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "DeepSealedRuin-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "DeepSealedRuin",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "DeepSealedRuin",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "SteamCave",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": true,
+   "shot": "SteamCave-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "SteamCave",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "SteamCave",
+     "variant": "0"
+    }
+   }
+  }
+ ]
+}

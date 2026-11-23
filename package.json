@@ -61,6 +61,7 @@
         "probe:signaling": "node docs/audit/probe-signaling-relays.mjs",
         "convert:wardrobe-art": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/convert-wardrobe-art.ts",
         "gate:thumbs": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/gate-thumbs.ts",
+        "survey:home-surfaces": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/survey-home-surfaces.ts",
         "author:zone-collision": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/author-zone-collision.ts",
         "render:zone-collision": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/render-zone-collision.ts",
         "repaint:zone-collision": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/repaint-zone-collision.ts",
