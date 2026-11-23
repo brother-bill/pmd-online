@@ -1,11 +1,9 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
+import MANIFEST from '../../../../../../testing/fixtures/zone-manifest.json';
+import { decodeRuns, loadPixelFixture, paintingFacts, standInPainting } from '../../../../../../testing/zone-pixels/pixel-fixtures';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { lightingAtMinute } from '../../../../../shared/lib/lighting/lighting-clock';
-import { decodePng } from '../../../../../shared/lib/wardrobe/wardrobe-art';
 import type { ZoneAmbienceDependencies, ZoneAmbienceQuality, ZoneAmbienceSpec } from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { DISTRICT_LIGHTING_DEPTHS } from '../../district-plumbing';
@@ -15,21 +13,31 @@ import { bakeLavaFrame, lavaCycleSeconds, lavaFrameIndex } from './lava-frame';
 import { rasterLavaRegions } from './lava-regions';
 import { LAVA_SURFACE_DEPTH, LavaRenderer } from './lava-renderer';
 
-// Volcanic Pit's native painting, held to the manifest's hash as
-// zone-water-real-zones.spec.ts holds its paintings. The regions below are
-// traced on its six painted lava falls (a probe of the lava palette's
-// connected components: x 65-94 down to y 136 over a foot 57-102 to y 167,
-// mirrored at 385-414, and the short falls at 193-206 and 25-38); no shipped
-// sidecar authors lava yet, so this spec carries its own.
-const ART = 'docs/reference/zone-paintings/staging/feature/zone';
+// Volcanic Pit at its native size. The regions below are traced on its six
+// painted lava falls (a probe of the lava palette's connected components:
+// x 65-94 down to y 136 over a foot 57-102 to y 167, mirrored at 385-414,
+// and the short falls at 193-206 and 25-38); no shipped sidecar authors lava
+// yet, so this spec carries its own. The renderer bakes from a 'pattern'
+// stand-in (the painting's size and alpha, a color per pixel hashed from its
+// position), so a frame that copies the wrong pixels still fails. What the
+// painting's own colors say (which pixels are lava, how much of each region
+// the bake moves) the zone pixel generator derived from it
+// (`src/testing/zone-pixels/lava-renderer.derive.ts`).
 const SLUG = 'volcanic-pit';
-const manifest = JSON.parse(readFileSync(`${ART}/manifest.json`, 'utf8')) as {
-    zones: { slug: string; width: number; height: number; sha256: string }[];
-};
-const bytes = readFileSync(`${ART}/${SLUG}.png`);
-const record = manifest.zones.find(row => row.slug === SLUG)!;
-const decoded = decodePng(bytes, inflateSync);
-const painting: PixelBuffer = { width: decoded.width, height: decoded.height, data: new Uint8ClampedArray(decoded.data) };
+const record = MANIFEST.zones.find(row => row.slug === SLUG)!;
+const facts = paintingFacts(SLUG);
+const painting: PixelBuffer = standInPainting(SLUG, 'pattern');
+const LAVA = loadPixelFixture<{
+    width: number;
+    height: number;
+    /** The painting's lava palette (hot orange to yellow), as runs. */
+    molten: number[];
+    regions: { id: string; bounds: { x: number; y: number; w: number; h: number } | null; px: number }[];
+    frameCount: number;
+    /** Per region: the share of its pixels the bake recolors between frame 0 and a quarter loop, on the painting's colors. */
+    changed: Record<string, number>;
+}>('lava-renderer');
+const MOLTEN = decodeRuns(LAVA.molten);
 
 const cascade = (x: number) => ({
     id: x < 240 ? 'west-cascade' : 'east-cascade', kind: 'falling' as const, height: 136,
@@ -47,8 +55,8 @@ const SPEC: ZoneAmbienceSpec = parseZoneAmbienceSpec({
             outline: [{ x: 19, y: 97 }, { x: 45, y: 97 }, { x: 45, y: 109 }, { x: 19, y: 109 }] },
     ],
 }, SLUG, painting)!;
-/** The painting's lava palette: hot orange to yellow. */
-const molten = (p: number) => painting.data[p * 4] >= 0xd0 && painting.data[p * 4 + 1] >= 0x78 && painting.data[p * 4 + 2] < 0x60;
+/** On the painting's lava palette: hot orange to yellow. */
+const molten = (p: number) => MOLTEN[p] === 1;
 
 interface FakeTexture { key: string; width: number; height: number; data: Uint8ClampedArray; filter?: number;
     frames: Map<string, { x: number; y: number; w: number; h: number }> }
@@ -140,9 +148,11 @@ function framePixels(texture: FakeTexture, name: string): Uint8ClampedArray {
 
 describe('LavaRenderer on Volcanic Pit', () => {
     it('reads the manifest painting, and every region sits on painted lava', () => {
-        expect(createHash('sha256').update(bytes).digest('hex')).toBe(record.sha256);
-        expect([painting.width, painting.height]).toEqual([record.width, record.height]);
+        expect([facts.width, facts.height]).toEqual([record.width, record.height]);
+        expect([LAVA.width, LAVA.height]).toEqual([record.width, record.height]);
         expect(SPEC).not.toBeNull();
+        // The generator's regions are this spec's.
+        expect(rasterLavaRegions(SPEC).map(raster => ({ id: raster.region.id, bounds: raster.bounds, px: raster.px }))).toEqual(LAVA.regions);
         for (const raster of rasterLavaRegions(SPEC)) {
             let lava = 0;
             raster.mask.forEach((on, p) => { if (on && molten(p)) lava++; });
@@ -187,6 +197,9 @@ describe('LavaRenderer on Volcanic Pit', () => {
                 if (middle[q] !== first[q] || middle[q + 1] !== first[q + 1] || middle[q + 2] !== first[q + 2]) changed++;
             }
             expect(changed / raster.px, raster.region.id).toBeGreaterThan(0.05);
+            // …and on the painting's own colors, the same quarter loop moves as much.
+            expect(LAVA.frameCount).toBe(BALANCE.zoneAmbience.lava.frameCount);
+            expect(LAVA.changed[raster.region.id], raster.region.id).toBeGreaterThan(0.05);
         }
         h.renderer.destroy();
     });

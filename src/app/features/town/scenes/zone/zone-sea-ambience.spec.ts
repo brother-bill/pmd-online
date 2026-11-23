@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import OBJECTS from '../../../../../testing/fixtures/objects-manifest.json';
@@ -10,6 +8,7 @@ import { mapReach, reachGrid } from '../../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../../testing/station-reach';
 import { rosterBodies } from '../../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../../testing/sprite-frames';
+import { decodeRuns, loadPixelFixture, paintingFacts, standInPainting } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { BiomeRenderer } from '../../../../core/scenes/district-kit/ambience/biome';
 import type { BiomeRendererOptions } from '../../../../core/scenes/district-kit/ambience/biome/biome-renderer';
 import { selectBiome } from '../../../../core/scenes/district-kit/ambience/biome/biome-selection';
@@ -19,8 +18,6 @@ import type { MapRect } from '../../../../core/scenes/district-kit/district-map'
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
-import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
-import type { RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import type { ZoneAmbienceDependencies, ZoneAmbienceSpec, ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
@@ -29,9 +26,11 @@ import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
 /**
  * The six sea Friend Areas' sidecars (parent #4613): their mood, the water a
  * painting shows a surface of, and the glows and lamps their night lights.
- * Every claim is read off the decoded painting the sidecar was authored on,
- * checked against the reference manifest's SHA-256 first, never off a copy of
- * the authored numbers. The `sea` biome (bubbles everywhere, caustics over
+ * Every claim is read off what the zone pixel generator derived from the
+ * painting the sidecar was authored on (its glow and open-water masks,
+ * `src/testing/zone-pixels/zone-sea-ambience.derive.ts`, and its size and
+ * alpha in the paintings fixture), never off a copy of the authored numbers.
+ * The `sea` biome (bubbles everywhere, caustics over
  * the water regions) is the biome code's, unchanged: these sidecars carry no
  * `biome`, so the registry group still picks it.
  *
@@ -49,10 +48,18 @@ import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
  *   bands.
  */
 
-const ART = 'docs/reference/zone-paintings/staging/feature/zone';
-const manifest = JSON.parse(readFileSync(`${ART}/manifest.json`, 'utf8')) as {
-    zones: { slug: string; image: string; width: number; height: number; sha256: string; source: string }[];
+const manifest = JSON.parse(readFileSync('src/testing/fixtures/zone-manifest.json', 'utf8')) as {
+    zones: { slug: string; image: string; width: number; height: number; source: string }[];
 };
+/**
+ * Per painting: `glow`, every pixel at or above its 97th-percentile luma over
+ * the opaque pixels (`glowFloor`; the brightest 3% is where it paints glow),
+ * and Treasure Sea's `openWater` palette, as runs.
+ */
+const DERIVED = loadPixelFixture<Record<string, { width: number; height: number; glowFloor: number; glow: number[]; openWater?: number[] }>>('zone-sea-ambience');
+
+/** A painting's size and real alpha, standing in for its colors, and its derived masks. */
+interface Painting { width: number; height: number; data: Uint8ClampedArray; glow: Uint8Array; openWater: Uint8Array | null }
 
 type SeaSlug = 'treasure-sea' | 'bountiful-sea' | 'serene-sea' | 'deep-sea-floor' | 'deep-sea-current' | 'seafloor-cave';
 const SEAS: Readonly<Record<SeaSlug, { mood: ZoneMood; water: boolean; group: string }>> = {
@@ -67,16 +74,21 @@ const SLUGS = Object.keys(SEAS) as SeaSlug[];
 const SHEETS = new Map((OBJECTS.sheets as SheetEntry[]).map(sheet => [sheet.key, sheet]));
 const BODIES = rosterBodies(FRAMES as SpriteFrameSizes);
 
-interface Sea { image: RgbaImage; input: unknown; spec: ZoneAmbienceSpec; fixture: ObstacleFixture }
+interface Sea { image: Painting; input: unknown; spec: ZoneAmbienceSpec; fixture: ObstacleFixture }
 const loaded = new Map<SeaSlug, Sea>();
 function sea(slug: SeaSlug): Sea {
     const cached = loaded.get(slug);
     if (cached) return cached;
-    const bytes = readFileSync(`${ART}/${slug}.png`);
     const record = manifest.zones.find(row => row.slug === slug)!;
-    expect(createHash('sha256').update(bytes).digest('hex'), `${slug} painting is the one the sidecar was traced on`).toBe(record.sha256);
-    const image = decodePng(bytes, inflateSync);
-    expect([image.width, image.height]).toEqual([record.width, record.height]);
+    const facts = paintingFacts(slug);
+    expect([facts.width, facts.height]).toEqual([record.width, record.height]);
+    const derived = DERIVED[slug]!;
+    expect([derived.width, derived.height], `${slug} masks were derived at the native size`).toEqual([facts.width, facts.height]);
+    const glow = decodeRuns(derived.glow);
+    const openWater = derived.openWater ? decodeRuns(derived.openWater) : null;
+    expect(glow).toHaveLength(facts.width * facts.height);
+    if (openWater) expect(openWater).toHaveLength(facts.width * facts.height);
+    const image: Painting = { ...standInPainting(slug), glow, openWater };
     const input: unknown = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8'));
     const spec = parseZoneAmbienceSpec(input, slug, { width: image.width, height: image.height });
     expect(spec, `${slug} sidecar parses strictly against its native painting`).not.toBeNull();
@@ -85,26 +97,18 @@ function sea(slug: SeaSlug): Sea {
     return result;
 }
 
-const luma = (image: RgbaImage, p: number) =>
-    0.2126 * image.data[p * 4] + 0.7152 * image.data[p * 4 + 1] + 0.0722 * image.data[p * 4 + 2];
-
-/** The painting's 97th-percentile luma over its opaque pixels: the brightest 3% is where it paints glow. */
-function glowFloor(image: RgbaImage): number {
-    const values: number[] = [];
-    for (let p = 0; p < image.width * image.height; p++) if (image.data[p * 4 + 3] > 0) values.push(luma(image, p));
-    values.sort((a, b) => a - b);
-    return values[Math.floor(values.length * 0.97)];
-}
-
-/** The brightest painted pixel within `radius` of a point. */
-function brightestNear(image: RgbaImage, x: number, y: number, radius: number): number {
-    let best = 0;
+/**
+ * Does the painting paint glow within `radius` of a point: is the brightest
+ * pixel there at or above the painting's 97th-percentile luma, as the
+ * generator classed each pixel?
+ */
+function glowNear(image: Painting, x: number, y: number, radius: number): boolean {
     for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
         const px = Math.round(x) + dx, py = Math.round(y) + dy;
         if (dx * dx + dy * dy > radius * radius || px < 0 || py < 0 || px >= image.width || py >= image.height) continue;
-        best = Math.max(best, luma(image, py * image.width + px));
+        if (image.glow[py * image.width + px]) return true;
     }
-    return best;
+    return false;
 }
 
 /** A lamp's art rect: one frame, its bottom edge centered on the foot (origin 0.5, 1). */
@@ -151,9 +155,8 @@ describe.each(SLUGS)('%s sea sidecar', slug => {
         const lights = spec.lights ?? [];
         expect(lights.length + (spec.lamps ?? []).length, `${slug} has something lit at night`).toBeGreaterThan(0);
         if (expected.mood === 'underwater') expect(lights.length, `${slug} glows with its own bioluminescence`).toBeGreaterThanOrEqual(4);
-        const floor = glowFloor(image);
         for (const light of lights) {
-            expect(brightestNear(image, light.x, light.y, 8), `${light.id} is on painted glow`).toBeGreaterThanOrEqual(floor);
+            expect(glowNear(image, light.x, light.y, 8), `${light.id} is on painted glow`).toBe(true);
             expect(light.radius, light.id).toBeLessThanOrEqual(Math.max(image.width, image.height) / 4);
         }
         expect(lights.length).toBeLessThanOrEqual(BALANCE.zoneAmbience.limits.maxLights);
@@ -210,7 +213,7 @@ describe.each(SLUGS)('%s sea sidecar', slug => {
 });
 
 describe('Treasure Sea open water', () => {
-    const OPEN_WATER = (r: number, g: number, b: number) => b >= 240 && r <= 100 && g >= 150;
+    // The open-water palette (pure bright blue round the wreck), as the generator classed each pixel.
     const art = () => sea('treasure-sea');
     let owned: { owner: Int16Array } | undefined;
     /** Which region owns each painting pixel (-1: none), after precedence. */
@@ -235,7 +238,7 @@ describe('Treasure Sea open water', () => {
         const { owner } = owners();
         let owned = 0, ownedWater = 0, water = 0;
         for (let p = 0; p < owner.length; p++) {
-            const open = OPEN_WATER(image.data[p * 4], image.data[p * 4 + 1], image.data[p * 4 + 2]);
+            const open = image.openWater![p] === 1;
             if (open) water++;
             if (owner[p] < 0) continue;
             owned++;

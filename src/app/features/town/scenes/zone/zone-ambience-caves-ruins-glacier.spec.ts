@@ -1,16 +1,16 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import OBJECTS from '../../../../../testing/fixtures/objects-manifest.json';
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
+import ZONE_MANIFEST from '../../../../../testing/fixtures/zone-manifest.json';
+import { decodeRuns, loadPixelFixture, paintingFacts, standInPainting } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { reachGrid, mapReach, type ObstacleFixture } from '../../../../../testing/station-reach';
 import { rosterBodies, type SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import type { MapRect } from '../../../../core/scenes/district-kit/district-map';
+import type { PixelBuffer } from '../../../../core/scenes/district-kit/district-water-mask';
 import type { ZoneAmbienceDependencies, ZoneAmbienceSpec, ZoneMood } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { parseZoneAmbienceSpec } from '../../../../shared/lib/zone-ambience/zone-ambience-contract';
 import { zoneMoodFor } from '../../../../shared/lib/zone-ambience/zone-mood';
@@ -23,13 +23,23 @@ import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
  * The ten cave, ruin and glacier Friend Areas' ambience sidecars (parent
  * #4613): the night's mood, the glows painted into the art, the lamps the
  * night stands on the painting, and the water and ice the art paints. Every
- * claim reads the decoded painting, held to the SHA-256 the zone manifest
- * records for it, or the map's own emitted collision.
+ * claim reads what the zone pixel generator derived from the painting
+ * (`src/testing/zone-pixels/zone-ambience-caves-ruins-glacier.derive.ts`:
+ * its size, the color nearest each light, the pool and ice color classes),
+ * held to the zone manifest whose byte pins the generator audits, or the
+ * map's own emitted collision.
  */
-const ART = 'docs/reference/zone-paintings/staging/feature/zone';
-const manifest = JSON.parse(readFileSync(`${ART}/manifest.json`, 'utf8')) as {
-    zones: { slug: string; image: string; width: number; height: number; sha256: string; source: string; group: string; kind: string }[];
-};
+const manifest = ZONE_MANIFEST;
+
+interface DerivedLight { id: string; x: number; y: number; radius: number; color: string; nearest: number }
+const DERIVED = loadPixelFixture<{
+    /** Per sidecar, each light as the generator read it, and the RGB distance to the nearest painted color within half its radius. */
+    lights: Record<string, DerivedLight[]>;
+    /** 0 another color, 1 a speck of the pool teals, 2 a pool (a teal component of 100 px or more). */
+    'echo-cave': { width: number; height: number; pools: number[] };
+    /** Bits: 1 the inlaid snowflake's color, 2 the disc rim's colors, 4 pale (blue at least 150 and the largest channel). */
+    'frigid-cavern': { width: number; height: number; classes: number[] };
+}>('zone-ambience-caves-ruins-glacier');
 
 interface Area { slug: string; group: string; mood: ZoneMood; water: string[] }
 const AREAS: Area[] = [
@@ -46,16 +56,16 @@ const AREAS: Area[] = [
     { slug: 'frigid-cavern', group: 'Glacier', mood: 'underground', water: ['ice-disc'] },
 ];
 
-interface Painting { image: RgbaImage; input: unknown; spec: ZoneAmbienceSpec; rasters: RasterWaterRegion[]; owner: Int16Array }
+/** The painting's stand-in (its size and real alpha, all the parse and the visit budget read), and the sidecar rastered over it. */
+interface Painting { image: PixelBuffer; input: unknown; spec: ZoneAmbienceSpec; rasters: RasterWaterRegion[]; owner: Int16Array }
 const paintings = new Map<string, Painting>();
 function painting(slug: string): Painting {
     const cached = paintings.get(slug);
     if (cached) return cached;
-    const bytes = readFileSync(`${ART}/${slug}.png`);
     const record = manifest.zones.find(row => row.slug === slug)!;
-    expect(createHash('sha256').update(bytes).digest('hex'), `${slug} is the painting the sidecar was authored on`).toBe(record.sha256);
-    const image = decodePng(bytes, inflateSync);
-    expect([image.width, image.height]).toEqual([record.width, record.height]);
+    const facts = paintingFacts(record.image);
+    expect([facts.width, facts.height], `${slug} is the painting the sidecar was authored on`).toEqual([record.width, record.height]);
+    const image = standInPainting(record.image);
     const input: unknown = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8'));
     const spec = parseZoneAmbienceSpec(input, slug, { width: image.width, height: image.height });
     expect(spec, `${slug} sidecar parses strictly against its native painting`).not.toBeNull();
@@ -67,11 +77,6 @@ function painting(slug: string): Painting {
     return art;
 }
 
-const rgbAt = (image: RgbaImage, x: number, y: number) => {
-    const p = (y * image.width + x) * 4;
-    return [image.data[p], image.data[p + 1], image.data[p + 2]] as const;
-};
-const hexRgb = (hex: string) => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16));
 const fixture = (slug: string) => JSON.parse(readFileSync(`src/testing/fixtures/zone-${slug}-obstacles.json`, 'utf8')) as ObstacleFixture;
 const sheetOf = (key: string) => OBJECTS.sheets.find(sheet => sheet.key === key);
 const loader = { exists: (_category: string, key: string) => !!sheetOf(key) };
@@ -82,7 +87,7 @@ function lampFootprints(spec: ZoneAmbienceSpec, map: ObstacleFixture): MapRect[]
         .map(lamp => zoneLampFootprint(lamp, sheetOf(objectSheetFor(loader, lamp.sheet)!)!.frame_width));
 }
 
-/** Mount the shipped water renderer on the decoded art: the visit budget, not arithmetic, decides what mounts. */
+/** Mount the shipped water renderer on the painting's stand-in: the visit budget, not arithmetic, decides what mounts. */
 async function mountedWater(art: Painting) {
     const sprite = () => {
         const object = {
@@ -149,23 +154,17 @@ describe('cave, ruin and glacier Friend Area sidecars', () => {
         });
 
         it('has at least one light source, and each painted light sits on the glow it names', () => {
-            const { spec, image } = painting(area.slug);
+            const { spec } = painting(area.slug);
             const lights = spec.lights ?? [];
             expect(lights.length, 'a painted light').toBeGreaterThan(0);
             expect(lights.length + (spec.lamps ?? []).length).toBeLessThanOrEqual(BALANCE.zoneAmbience.limits.maxLights + BALANCE.zoneAmbience.limits.maxLamps);
-            for (const light of lights) {
+            // The generator measured these lights: a moved, resized or recolored one is measured again first.
+            const derived = DERIVED.lights[area.slug] ?? [];
+            expect(derived.map(({ id, x, y, radius, color }) => ({ id, x, y, radius, color })), 'the lights the generator measured')
+                .toEqual(lights.map(({ id, x, y, radius, color }) => ({ id, x, y, radius, color })));
+            for (const light of derived) {
                 // Within half its radius the painting carries the color the light casts.
-                const target = hexRgb(light.color);
-                const window = Math.max(4, Math.round(light.radius / 2));
-                let nearest = Infinity;
-                for (let y = Math.max(0, light.y - window); y <= Math.min(image.height - 1, light.y + window); y++) {
-                    for (let x = Math.max(0, light.x - window); x <= Math.min(image.width - 1, light.x + window); x++) {
-                        if (Math.hypot(x - light.x, y - light.y) > window) continue;
-                        const [r, g, b] = rgbAt(image, x, y);
-                        nearest = Math.min(nearest, Math.hypot(r - target[0], g - target[1], b - target[2]));
-                    }
-                }
-                expect(nearest, `${light.id} ${light.color} at ${light.x},${light.y}`).toBeLessThanOrEqual(64);
+                expect(light.nearest, `${light.id} ${light.color} at ${light.x},${light.y}`).toBeLessThanOrEqual(64);
             }
         });
 
@@ -228,8 +227,8 @@ describe('cave, ruin and glacier Friend Area sidecars', () => {
 
     describe('Echo Cave pools', () => {
         const art = painting('echo-cave');
-        /** The two teal colors Echo Cave paints its pools in. */
-        const pool = ([r, g, b]: readonly number[]) => (r === 8 && g === 120 && b === 112) || (r === 24 && g === 88 && b === 72);
+        /** Each pixel's class under the two teal colors Echo Cave paints its pools in (the generator's). */
+        const classes = decodeRuns(DERIVED['echo-cave'].pools);
 
         it('are still water, one region per pool', () => {
             expect(art.spec.water.map(region => region.id).sort()).toEqual(AREAS[0].water);
@@ -238,28 +237,14 @@ describe('cave, ruin and glacier Friend Area sidecars', () => {
 
         it('own painted pool and nearly all of it', () => {
             // The pools are the teal components of 100 px or more; a speck of the same teal in the rock is not one.
-            const { width, height } = art.image;
-            const wet = new Uint8Array(width * height);
-            for (let p = 0; p < wet.length; p++) if (pool(rgbAt(art.image, p % width, Math.floor(p / width)))) wet[p] = 1;
-            const pools = new Uint8Array(width * height);
-            const seen = new Uint8Array(width * height);
-            for (let start = 0; start < wet.length; start++) {
-                if (!wet[start] || seen[start]) continue;
-                const members = [start];
-                seen[start] = 1;
-                for (let head = 0; head < members.length; head++) {
-                    const c = members[head], x = c % width, y = (c - x) / width;
-                    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-                        const n = ny * width + nx;
-                        if (nx >= 0 && ny >= 0 && nx < width && ny < height && wet[n] && !seen[n]) { seen[n] = 1; members.push(n); }
-                    }
-                }
-                if (members.length >= 100) for (const c of members) pools[c] = 1;
-            }
+            expect([DERIVED['echo-cave'].width, DERIVED['echo-cave'].height]).toEqual([art.image.width, art.image.height]);
+            expect(classes.length).toBe(art.owner.length);
+            const wet = (p: number) => classes[p]! >= 1;
+            const pools = (p: number) => classes[p] === 2;
             let owned = 0, ownedPool = 0, poolPx = 0, poolOwned = 0;
             for (let p = 0; p < art.owner.length; p++) {
-                if (art.owner[p] >= 0) { owned++; if (wet[p]) ownedPool++; }
-                if (pools[p]) { poolPx++; if (art.owner[p] >= 0) poolOwned++; }
+                if (art.owner[p] >= 0) { owned++; if (wet(p)) ownedPool++; }
+                if (pools(p)) { poolPx++; if (art.owner[p] >= 0) poolOwned++; }
             }
             expect(poolPx).toBeGreaterThan(2000);
             expect(ownedPool / owned).toBeGreaterThan(0.98);
@@ -278,10 +263,11 @@ describe('cave, ruin and glacier Friend Area sidecars', () => {
 
     describe('Frigid Cavern ice', () => {
         const art = painting('frigid-cavern');
-        /** The disc's own rim, which the ice stops short of. */
-        const rim = ([r, g, b]: readonly number[]) => (r === 184 && g === 208 && b === 224) || (r === 176 && g === 192 && b === 216);
-        /** The snowflake inlaid in the ice. */
-        const flake = ([r, g, b]: readonly number[]) => r === 176 && g === 184 && b === 224;
+        /** Each pixel's color class (the generator's): the snowflake inlaid in the ice, the disc's own rim, which the ice stops short of, and pale. */
+        const classes = decodeRuns(DERIVED['frigid-cavern'].classes);
+        const flake = (p: number) => (classes[p]! & 1) !== 0;
+        const rim = (p: number) => (classes[p]! & 2) !== 0;
+        const pale = (p: number) => (classes[p]! & 4) !== 0;
 
         it('is one faint still sheen over the frozen disc', () => {
             expect(art.spec.water).toHaveLength(1);
@@ -293,22 +279,22 @@ describe('cave, ruin and glacier Friend Area sidecars', () => {
         });
 
         it('covers the inlaid snowflake and stops inside the rim', () => {
-            let flakePx = 0, flakeOwned = 0, rimPx = 0, rimOwned = 0, owned = 0, pale = 0;
+            expect([DERIVED['frigid-cavern'].width, DERIVED['frigid-cavern'].height]).toEqual([art.image.width, art.image.height]);
+            expect(classes.length).toBe(art.owner.length);
+            let flakePx = 0, flakeOwned = 0, rimPx = 0, rimOwned = 0, owned = 0, paleOwned = 0;
             for (let p = 0; p < art.owner.length; p++) {
-                const x = p % art.image.width, y = (p - x) / art.image.width;
-                const colour = rgbAt(art.image, x, y);
-                if (flake(colour)) { flakePx++; if (art.owner[p] >= 0) flakeOwned++; }
-                if (rim(colour)) { rimPx++; if (art.owner[p] >= 0) rimOwned++; }
+                if (flake(p)) { flakePx++; if (art.owner[p] >= 0) flakeOwned++; }
+                if (rim(p)) { rimPx++; if (art.owner[p] >= 0) rimOwned++; }
                 if (art.owner[p] < 0) continue;
                 owned++;
-                if (colour[2] >= 150 && colour[2] >= colour[0] && colour[2] >= colour[1]) pale++;
+                if (pale(p)) paleOwned++;
             }
             expect(flakeOwned / flakePx).toBeGreaterThan(0.95);
             // Four of the rim's color are the snowflake's own arm tips, inside the ice; none of the rim is.
             expect(rimPx).toBeGreaterThan(2000);
             expect(rimOwned).toBeLessThanOrEqual(4);
             // Ice and its blue inlay only, nothing darker: no rock, shadow or rim shading.
-            expect(pale / owned).toBeGreaterThan(0.99);
+            expect(paleOwned / owned).toBeGreaterThan(0.99);
         });
 
         it('mounts inside the shared visit budget', async () => {
