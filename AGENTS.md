@@ -906,10 +906,26 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     the tests that did not run. Locally there is no whole-run limit. Locally, and **outside fleet jobs only**:
     `cd e2e && CI=1 PMD_E2E_WORKERS=1 npx playwright test`. The variable is
     `PMD_E2E_WORKERS`, not `CI_WORKERS` (that is the config's constant).
-    A fleet job cannot run Playwright at all: the superproject's
-    `config/fleet-e2e-guard.mjs`
-    refuses at config load, so a budget question there is answered from a
-    CI run's table.
+    A fleet job cannot run the suite: the superproject's
+    `config/fleet-e2e-guard.mjs` refuses a bare run at config load, so a
+    budget question there is answered from a CI run's table.
+  - **A fleet job MAY run the specs it wrote or touched: 1 to 3 named spec
+    files** (superproject `config/README.md`, "E2E Testing"; owner
+    2026-11-22). Build first with
+    `node ../../scripts/fleet-e2e-bundle.mjs pmd-online` (it reuses the
+    machine's cached bundle when the inputs have not changed), then
+    `cd e2e && npx playwright test tests/foo.spec.ts`. The guard pins one
+    worker, no retries and an 8-minute budget, allows one run per machine
+    at a time, and refuses a directory, a pattern, a fourth file, `--ui`,
+    `--debug` and `--repeat-each`. A run it skips prints "NOT RUN" and one
+    it stops prints "TIMED OUT": say so in the handoff instead of calling
+    the spec proven. On a runner that predates the allowance every run is
+    refused; say that too.
+  - **Do this whenever you add or change an e2e spec.** On 2026-11-22 every
+    spec an agent wrote without running it failed when the operator ran it
+    (stale positions, a window size it never saw, a tint the renderer no
+    longer sets), and three of those failures were real product bugs that
+    the unit suite had passed.
 - **The e2e suite runs against a BUILT app, not `ng serve`.**
   `pnpm run e2e:build` is `ng build --configuration e2e` into
   `dist/apps/pmd-online-e2e` (deliberately not the production output the
