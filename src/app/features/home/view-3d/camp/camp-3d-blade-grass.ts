@@ -426,7 +426,7 @@ float bgH = aShape.y * ${f(BLADE_MAX_HEIGHT)} * (1.0 - vBladeFade);
 float bgBend = (aShape.z * ${f(b.lean)} + aShape.w * ${f(b.curve)} * bgT) * bgT;
 float bgGust = campGroundNoise(bgRoot.xz * ${f(w.scale)} - ${windDir} * (uTime * ${f(w.speed)}));
 float bgPush = uWind * (bgGust * bgGust * ${f(w.bend)} + sin(uTime * 2.3 + dot(bgRoot.xz, vec2(4.7, 6.1))) * ${f(w.flutter)}) * bgT * bgT;
-vec3 bgAt = bgRoot + bgSide * (position.x * (${f(b.width.min)} + aShape.x * ${f(b.width.spread)}) * pow(1.0 - bgT, 0.6))
+vec3 bgAt = bgRoot + bgSide * (position.x * (${f(b.width.min)} + aShape.x * ${f(b.width.spread)}) * pow(max(1.0 - bgT, 0.0), 0.6))
     + (bgFwd * bgBend + ${windDir3} * bgPush) * bgH;
 bgAt.y += bgH * bgT * (1.0 - 0.4 * (bgBend * bgBend + bgPush * bgPush));
 vec3 bgUp = vec3(aColour.w * 2.0 - 1.0, 0.0, aGround.w * 2.0 - 1.0);
