@@ -408,6 +408,23 @@ export const UI_PHONE_LAYOUT_QUERY =
  */
 export const UI_SHORT_SCREEN_QUERY = `(max-height: ${UI_PHONE_MAX_SHORT_SIDE_PX}px)`;
 
+/**
+ * A short WINDOW, not just a phone: a laptop at 1280x720 or 1366x768, a
+ * desktop window that is not maximized. Every 16:9 screen up to 1080p gives
+ * a dialog the same ~331 authored px of height (`UI_DIALOG_HEIGHT_FRACTION`),
+ * but under a magnification of `UI_CHROME_MAX_MAGNIFICATION` the chrome
+ * stops shrinking, so at 720p every padding and gap is full size while
+ * at 1080p it is two thirds. The Trade Post Market showed one row of tiles
+ * there, two listings a page, under the intro line and the search's
+ * two-line hint (operator, 2026-11-23). Here a dialog with a windowed list
+ * folds that prose: the line stays for a screen reader, and a hint goes
+ * behind an info tip. Above it nothing changes. A phone held sideways is
+ * inside it too (`UI_SHORT_SCREEN_QUERY` is the narrower case); a phone
+ * held upright (390x844) is not.
+ */
+export const UI_SHORT_WINDOW_MAX_HEIGHT_PX = 800;
+export const UI_SHORT_WINDOW_QUERY = `(max-height: ${UI_SHORT_WINDOW_MAX_HEIGHT_PX}px)`;
+
 /** `UI_PHONE_LAYOUT_QUERY` as arithmetic, for code that stages a screen it is not on. */
 export function isPhoneLayout(viewportWidth: number, viewportHeight: number): boolean {
     return viewportHeight <= UI_PHONE_MAX_SHORT_SIDE_PX || viewportWidth <= UI_PHONE_MAX_SHORT_SIDE_PX;

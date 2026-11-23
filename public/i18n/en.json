@@ -3371,7 +3371,8 @@
             "title": "Trade Post",
             "search": {
                 "label": "Search",
-                "hint": "Press Enter to search. It matches a whole item or species name, not part of one."
+                "hint": "Press Enter to search. It matches a whole item or species name, not part of one.",
+                "about": "About searching"
             },
             "guest": {
                 "hint": "Only registered goods trade here. Signing in is what lets Pelipper register anything to you.",

@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { Signal } from '@angular/core';
 import { MediaMatcher } from '@angular/cdk/layout';
-import { UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY } from '../../config/ui-scale.config';
+import { UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY, UI_SHORT_WINDOW_QUERY } from '../../config/ui-scale.config';
 
 /**
  * A device that can point AT something and keep pointing at it — a mouse, a
@@ -65,6 +65,12 @@ export class PmdPointerMediaService {
      * the prose over its list away so the list keeps three rows.
      */
     readonly shortScreen = trackMediaQuery(this.matcher, this.destroyRef, UI_SHORT_SCREEN_QUERY);
+    /**
+     * True on a short WINDOW (`UI_SHORT_WINDOW_QUERY`, 800px or less): a
+     * laptop's 720p as well as a phone held sideways, where a dialog over a
+     * windowed list folds its intro and its hints to give the list its rows.
+     */
+    readonly shortWindow = trackMediaQuery(this.matcher, this.destroyRef, UI_SHORT_WINDOW_QUERY);
 }
 
 /**

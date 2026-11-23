@@ -16,6 +16,7 @@ import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import {
     LibEmptyStateComponent,
     LibGameButtonDirective,
+    LibInfoTipComponent,
     LibRovingToolbarDirective,
     LibRovingToolbarItemDirective,
 } from '@singularity/ngx-ui';
@@ -155,6 +156,25 @@ export class MarketCounterState {
  * `safe`: when it is taller than the shelf it overflows downward, never
  * over the toolbar.
  *
+ * ## Room for the shelf on a short window
+ *
+ * At 1280x720 the pane is zoomed 2, which is the chrome cap
+ * (`UI_CHROME_MAX_MAGNIFICATION`), so its ~331 authored px of height carry
+ * full-size padding, and the shelf under the subtitle, the toolbar, the
+ * search and its two-line hint was ~92 px: one row of tiles over the rail,
+ * two listings a page (operator, 2026-11-23). Two rows and the rail need
+ * 122. On a short window (`UI_SHORT_WINDOW_QUERY`) the shell folds the
+ * subtitle and this counter folds the hint, each still read by a screen
+ * reader (the panel's and the field's descriptions), and the hint is
+ * drawn in ngx-ui's `lib-info-tip` after the box, on the field's own line.
+ * That gives the shelf ~49 px, two rows, four listings a page beside the
+ * pane. Taller windows (390x844 included) are untouched, and a phone held
+ * sideways only gains. `market-shelf-room.spec.ts` holds the arithmetic.
+ *
+ * The empty footer under the shelf stays: it is the Post's live region,
+ * and a footer that grew when a notice arrived would re-window the grid
+ * under the player's cursor.
+ *
  * ## Filters and sort (doc 24 §8)
  *
  * Kind and sort are `libGameBtn` toggles with `aria-pressed` in ngx-ui's
@@ -184,6 +204,7 @@ export class MarketCounterState {
     imports: [
         LibEmptyStateComponent,
         LibGameButtonDirective,
+        LibInfoTipComponent,
         LibRovingToolbarDirective,
         LibRovingToolbarItemDirective,
         Grid,
@@ -233,7 +254,9 @@ export class MarketCounterState {
         </div>
         <!-- Outside the toolbar: a text field keeps its own arrows. The
              hint is the field's helper text, in the field's own column, so
-             it stays under the box at every width. -->
+             it stays under the box at every width. On a short window it is
+             folded: read as the field's description still, and drawn in an
+             info tip after the box, so its two lines go to the shelf. -->
         <div class="search">
             <label class="search-label" [for]="searchId">{{ t('story.market.search.label') }}</label>
             <div class="search-field">
@@ -244,8 +267,11 @@ export class MarketCounterState {
                     [attr.aria-describedby]="searchHintId"
                     (input)="setSearch($event)"
                     (keydown.enter)="reloadNow()" />
-                <p class="hint" [id]="searchHintId">{{ t('story.market.search.hint') }}</p>
+                <p class="hint" [class.sr-only]="foldHint()" [id]="searchHintId">{{ t('story.market.search.hint') }}</p>
             </div>
+            @if (foldHint()) {
+            <lib-info-tip class="search-tip" [label]="t('story.market.search.about')">{{ t('story.market.search.hint') }}</lib-info-tip>
+            }
         </div>
 
         <!-- The shelf and its pane: the ONE item-shelf layout the Kecleon
@@ -438,6 +464,14 @@ export class MarketCounterState {
                 padding: 6px;
             }
 
+            /* The folded hint's "i", on the field's line: the input's own
+               box, so the row is no taller for it. */
+            .search-tip {
+                flex: 0 0 auto;
+                align-self: center;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
             .search .hint {
                 margin: 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
@@ -561,8 +595,14 @@ export class MarketCounterComponent {
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly media = inject(PmdPointerMediaService);
     /** A phone held sideways (`UI_SHORT_SCREEN_QUERY`): the empty state's one row. */
-    private readonly shortScreen = inject(PmdPointerMediaService).shortScreen;
+    private readonly shortScreen = this.media.shortScreen;
+    /**
+     * A short window (`UI_SHORT_WINDOW_QUERY`, 1280x720 and a phone on its
+     * side): the search hint behind an info tip (see "Room for the shelf").
+     */
+    protected readonly foldHint = this.media.shortWindow;
 
     protected readonly kindFilters = KIND_FILTERS;
     protected readonly sorts = SORTS;

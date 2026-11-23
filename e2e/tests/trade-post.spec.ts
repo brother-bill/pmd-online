@@ -290,8 +290,9 @@ test('the Trade Post by keyboard: wallet, a Market buy, a stall listing and a pa
     await page.addInitScript(([key, id]) => {
         localStorage.setItem(key, JSON.stringify({ id }));
     }, [LAST_USER_HINT_KEY, ME.userId] as const);
-    // A desktop-sized window: at 1280x720 the Market's pager shows two
-    // listings a page, and this journey reads all four on one shelf.
+    // A desktop-sized window for the journey; the Market's shelf is also
+    // counted at 1280x720 below, where it showed two listings a page until
+    // the short window folded the subtitle and the search hint.
     await page.setViewportSize({ width: 1920, height: 1080 });
     const { writes } = await stubPost(page);
     await openApp(page);
@@ -312,6 +313,16 @@ test('the Trade Post by keyboard: wallet, a Market buy, a stall listing and a pa
 
     // ── Market: the shelf, by arrows; Enter opens the pane on Buy ──
     const listings = dialog.getByRole('grid', { name: M.grid.label });
+    await expect(listings.getByRole('button')).toHaveCount(4);
+    // A laptop's 1280x720: all four on one page too, two rows of two beside
+    // the pane (market-shelf-room.spec.ts has the arithmetic). Counted, not
+    // walked: the journey goes on at its own size.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await nextFrame(page);
+    await nextFrame(page);
+    await expect(listings.getByRole('button')).toHaveCount(4);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await nextFrame(page);
     await expect(listings.getByRole('button')).toHaveCount(4);
     await attachShots(page, testInfo, 'market');
     await pressUntilFocused(page, 'Tab', listings, 'the Market shelf');
