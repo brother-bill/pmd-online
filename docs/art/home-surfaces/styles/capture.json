@@ -1,0 +1,82 @@
+{
+ "base": "http://127.0.0.1:4374",
+ "date": "2026-11-24T03:57:44.578Z",
+ "results": [
+  {
+   "shot": "dome-after.jpg",
+   "style": "dome",
+   "house": "dome",
+   "tier": 2,
+   "label": "after",
+   "surfaces": "style",
+   "state": {
+    "roomId": "main",
+    "size": {
+     "w": 12,
+     "h": 8
+    },
+    "quality": "light",
+    "tint": 16185338,
+    "wallpaper": null,
+    "floor": null
+   }
+  },
+  {
+   "shot": "dome-before.jpg",
+   "style": "dome",
+   "house": "dome",
+   "tier": 2,
+   "label": "before",
+   "surfaces": "style",
+   "state": {
+    "roomId": "main",
+    "size": {
+     "w": 12,
+     "h": 8
+    },
+    "quality": "light",
+    "tint": 16185338,
+    "wallpaper": null,
+    "floor": null
+   }
+  },
+  {
+   "shot": "hut-after.jpg",
+   "style": "hut",
+   "house": "hut",
+   "tier": 3,
+   "label": "after",
+   "surfaces": "style",
+   "state": {
+    "roomId": "main",
+    "size": {
+     "w": 12,
+     "h": 8
+    },
+    "quality": "light",
+    "tint": 16251127,
+    "wallpaper": null,
+    "floor": null
+   }
+  },
+  {
+   "shot": "hut-before.jpg",
+   "style": "hut",
+   "house": "hut",
+   "tier": 3,
+   "label": "before",
+   "surfaces": "style",
+   "state": {
+    "roomId": "main",
+    "size": {
+     "w": 12,
+     "h": 8
+    },
+    "quality": "light",
+    "tint": 16251127,
+    "wallpaper": null,
+    "floor": null
+   }
+  }
+ ]
+}
