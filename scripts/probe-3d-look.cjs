@@ -63,7 +63,13 @@ const auto = require('@singularity/pmd-capture/automation');
 const BASE = process.argv[2] || 'http://127.0.0.1:4201';
 const OUT = path.resolve(process.argv[3] || path.join(APP, 'docs/review/3d-look/diagnosis'));
 const RAW = path.resolve(process.env.PROBE_RAW || '/tmp/pmd-3d-look-raw');
-const VIEWPORT = { width: 1280, height: 720 };
+/**
+ * Small, because under SwiftShader High draws a frame in ~20 s at 1280×720
+ * (2026-11-24, fleet box). Every change here takes effect on the next drawn
+ * frame (a switch, a pin, a hide), so `SETTLE` frames after one is enough.
+ */
+const VIEWPORT = { width: 960, height: 540 };
+const SETTLE = Number(process.env.PROBE_SETTLE || 2);
 const VIEWS = (process.env.PROBE_VIEWS || 'camp,house,dome,yard').split(',');
 /** Auto under SwiftShader is the software row; Ultra is left out (it never drew in time there, doc 79 §2). */
 const PRESETS = (process.env.PROBE_PRESETS || 'high,low,auto').split(',');
@@ -143,7 +149,7 @@ async function pinPreset(page, view, preset) {
             return !!state && (p === 'auto' ? state.graphics.mode === 'auto' : state.graphics.preset === p) && state.frames > 2;
         }, preset, { timeout: 300_000 });
     }
-    await drawn(page, view, 12);
+    await drawn(page, view, 6);
     const state = await page.evaluate(v => window.__pmdTestApi[v].state(), view);
     return view === 'camp3d'
         ? { preset: state.graphics.preset, mode: state.graphics.mode, gpu: state.gpu, settings: state.graphics.settings }
@@ -152,7 +158,7 @@ async function pinPreset(page, view, preset) {
 
 /** One capture; the view's outline rings hidden first (UI, not the look: `LookSwitches.hideOutlines`). */
 async function shoot(page, file, view) {
-    if (view && (await look(page, view, 'hideOutlines'))) await drawn(page, view, 2);
+    if (view && (await look(page, view, 'hideOutlines'))) await drawn(page, view, SETTLE);
     const buffer = await page.screenshot({ timeout: 280_000 });
     fs.writeFileSync(file, buffer);
     return PNG.sync.read(buffer);
@@ -320,11 +326,11 @@ async function runPreset(page, label, view, preset, times, layout, ids, toClient
     console.log(label, preset, '→', JSON.stringify(presetInfo).slice(0, 200));
     const tag = `${label}-${preset}`;
     await page.evaluate(([v, t]) => window.__pmdTestApi[v].setTimeOfDay(t), [view, times[0]]);
-    await drawn(page, view, 10);
+    await drawn(page, view, SETTLE);
 
     // The masks, with nothing that a hidden piece takes onto the floor with it.
     for (const name of ['shadowMap', 'contactShadows', 'ambientOcclusion']) await look(page, view, 'set', name, 'off');
-    await drawn(page, view, 6);
+    await drawn(page, view, SETTLE);
     const all = await shoot(page, path.join(RAW, `${tag}-mask-all.png`), view);
     const cellPx = await (async () => {
         const a = await toClient(layout.pieces[0][1] + 0.5, layout.pieces[0][2] + 0.5);
@@ -339,10 +345,10 @@ async function runPreset(page, label, view, preset, times, layout, ids, toClient
         masks.pieces.push(entry);
         if (!ids[i] || !at) continue;
         const hidden = await look(page, view, 'hidePiece', ids[i]);
-        await drawn(page, view, 4);
+        await drawn(page, view, SETTLE);
         const without = await shoot(page, path.join(RAW, `${tag}-mask-${id}.png`), view);
+        // The next hide's own wait covers this show.
         await look(page, view, 'show');
-        await drawn(page, view, 2);
         if (!hidden) continue;
         const box = { x0: Math.round(at.x - 2.5 * cellPx), x1: Math.round(at.x + 2.5 * cellPx), y0: Math.round(at.y - 5 * cellPx), y1: Math.round(at.y + 1.5 * cellPx) };
         entry.mask = diffMask(all, without, box);
@@ -352,7 +358,7 @@ async function runPreset(page, label, view, preset, times, layout, ids, toClient
     }
     const walkerAt = await toClient(layout.walker[0] + 0.5, layout.walker[1] + 0.5);
     if (walkerAt && (await look(page, view, 'hideSprites'))) {
-        await drawn(page, view, 4);
+        await drawn(page, view, SETTLE);
         const without = await shoot(page, path.join(RAW, `${tag}-mask-sprites.png`), view);
         await look(page, view, 'show');
         const box = { x0: Math.round(walkerAt.x - 2 * cellPx), x1: Math.round(walkerAt.x + 2 * cellPx), y0: Math.round(walkerAt.y - 4 * cellPx), y1: Math.round(walkerAt.y + 1 * cellPx) };
@@ -363,14 +369,14 @@ async function runPreset(page, label, view, preset, times, layout, ids, toClient
         }
     }
     await look(page, view, 'restore');
-    await drawn(page, view, 6);
+    await drawn(page, view, SETTLE);
     const maskSizes = { pieces: Object.fromEntries(masks.pieces.map(p => [p.id, p.mask?.n ?? 0])), sprite: masks.sprite?.mask.n ?? 0, cellPx: round(cellPx, 1) };
     console.log(' masks', JSON.stringify(maskSizes));
 
     const out = { preset: presetInfo, masks: maskSizes, times: {} };
     for (const time of times) {
         await page.evaluate(([v, t]) => window.__pmdTestApi[v].setTimeOfDay(t), [view, time]);
-        await drawn(page, view, 12);
+        await drawn(page, view, SETTLE);
         const shipFile = path.join(RAW, `${tag}-${time}-shipped.png`);
         const shipped = measure(await shoot(page, shipFile, view), masks);
         const row = { shipped, switches: {} };
@@ -382,11 +388,11 @@ async function runPreset(page, label, view, preset, times, layout, ids, toClient
                 row.switches[`${name}=${state}`] = { applied: false, note: report?.note ?? report?.error ?? 'no report' };
                 continue;
             }
-            await drawn(page, view, 6);
+            await drawn(page, view, SETTLE);
             const file = path.join(RAW, `${tag}-${time}-${name}-${state}.png`);
             const numbers = measure(await shoot(page, file, view), masks);
+            // Back to shipped; the next switch's own wait covers it.
             await look(page, view, 'set', name, 'shipped');
-            await drawn(page, view, 3);
             row.switches[`${name}=${state}`] = { applied: true, touched: report.touched, note: report.note, ...numbers, delta: delta(shipped, numbers) };
             console.log(`  ${name}=${state} spread=${numbers.spread} Δ=${JSON.stringify(row.switches[`${name}=${state}`].delta)}`);
             if (PAIRS.has(preset)) await pair(page, shipFile, file, path.join(OUT, `${tag}-${time}-${name}-${state}.jpg`), `${label} · ${preset} · ${time}`, `${name} = ${state}`);
