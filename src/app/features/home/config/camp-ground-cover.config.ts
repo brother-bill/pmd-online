@@ -147,7 +147,11 @@ export interface CampGroundCoverRow {
     readonly look?: GroundCoverLookRow;
 }
 
-/** Each camp's row: only the Forest's is on until the owner approves the look. */
+/**
+ * Each camp's row: every camp with a lawn grows it, each in its own look
+ * (#4818, pending the owner's review of the pictures). The Snow has no lawn,
+ * so no cover (decided at planning).
+ */
 export const CAMP_GROUND_COVER_ROWS: Readonly<Record<TerrainId, CampGroundCoverRow>> = {
     forest: { on: true },
     // A ledge in the wind: heather specks over the open lawn and dry lichen lying on it; no clover, no ferns.
@@ -200,7 +204,17 @@ export const CAMP_GROUND_COVER_ROWS: Readonly<Record<TerrainId, CampGroundCoverR
             speck: { share: 0, water: { share: 1, within: 2.5 }, heads: [0xf4f1e6, 0xf8f6f0, 0xeae6d8] },
         },
     },
-    garden: { on: false },
+    // A tended lawn: clover all through it (not only in its short patches) and white daisy specks; no litter, no ferns.
+    garden: {
+        on: true,
+        look: {
+            draws: { low: 1, tall: 0.4 },
+            clover: { floor: 0.9, tint: [0.9, 1.08, 0.9] },
+            litter: { share: 0 },
+            fern: { share: 0 },
+            speck: { share: 1, heads: [0xf6f4ea, 0xfaf8f2, 0xf3ecc8], size: { min: 0.014, spread: 0.012 } },
+        },
+    },
 };
 
 const rowOf = (id: string) => (CAMP_GROUND_COVER_ROWS as Readonly<Record<string, CampGroundCoverRow | undefined>>)[id];

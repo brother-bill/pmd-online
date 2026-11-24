@@ -171,13 +171,16 @@ describe('the ground cover and the wild flowers, one budget', () => {
 });
 
 /** The camps whose row is on. */
-const COVERED = ['forest', 'cliff', 'cavestop', 'canyon', 'spring'] as const satisfies readonly TerrainId[];
+const COVERED = ['forest', 'cliff', 'cavestop', 'canyon', 'spring', 'garden'] as const satisfies readonly TerrainId[];
 
 describe('the ground cover\'s rows', () => {
     it('has a row for every 3D camp, and the covered camps\' are on', () => {
         expect(Object.keys(CAMP_GROUND_COVER_ROWS).sort()).toEqual([...CAMP_3D_TERRAINS].sort());
         expect(CAMP_3D_TERRAINS.filter(id => campGroundCoverOn(id)).sort()).toEqual([...COVERED].sort());
         expect(campGroundCoverOn('beach')).toBe(false);
+        // Every camp with a lawn grows it; the Snow has none (decided at planning).
+        expect(CAMP_3D_TERRAINS.filter(id => campBiome(id).grass.share > 0).sort()).toEqual([...COVERED].sort());
+        expect(campGroundCoverOn('snow')).toBe(false);
     });
 });
 
@@ -339,6 +342,7 @@ const CAMP_LOOKS: Readonly<Record<Exclude<(typeof COVERED)[number], 'forest'>, {
     canyon: { ultra: { draws: [3200, 208], kinds: { clover: 0, litter: 3200, fern: 0, speck: 208 } } },
     // The pool's edge is a narrow band: its specks run out of tries at High, so Ultra draws High's.
     spring: { ultra: { draws: [8500, 274], kinds: { clover: 8500, litter: 0, fern: 0, speck: 274 } } },
+    garden: { ultra: { draws: [10000, 1040], kinds: { clover: 10000, litter: 0, fern: 0, speck: 1040 } } },
 };
 
 const builtCamps = new Map<TerrainId, { readonly camp: ReturnType<typeof realCamp>; readonly cover: CampGroundCover; readonly plants: readonly Plant[] }>();
@@ -418,6 +422,26 @@ describe('each camp\'s look, where it grows', () => {
     it('lays the Cliff\'s dry lichen over the open ledge (its `lawn`), not only at the wood\'s edge as the Forest\'s leaves', () => {
         expect(openShare('cliff', 'litter')).toBeGreaterThan(0.5);
         expect(openShare('forest', 'litter')).toBeLessThan(0.2);
+    });
+
+    it('grows the Garden\'s clover all through its lawn (its `floor`), where the Forest\'s keeps to the short patches', () => {
+        const sample = { edge: 0, colour: [0, 0, 0], normal: [0, 0], noise: [0, 0, 0, 0] };
+        // How much of a camp's clover stands in the lawn's long patches (past the clover's `patch.from`), over how much of
+        // the open lawn's blades do (out of the wood, well inside the lawn): about 1 grows all through it, toward 0 shuns them.
+        const inLong = (id: TerrainId) => {
+            const { cover, plants: grown } = coveredCamp(id);
+            const wood = new CampWoodField(cover.reading.world, cover.reading.rect);
+            const long = (points: readonly { x: number; z: number }[]) =>
+                points.filter(({ x, z }) => cover.reading.sample(x, z, sample).noise[1] > CAMP_GROUND_COVER.clover.patch.from).length / Math.max(1, points.length);
+            const blades = new CampBladeScatter(cover.reading as CampBladeGround, id, 8000);
+            blades.fillTo(8000);
+            const open = Array.from({ length: blades.count }, (_, i) => ({ x: blades.root[i * 4], z: blades.root[i * 4 + 2] }))
+                .filter(({ x, z }) => wood.at(x, z) < 0.2 && cover.reading.sample(x, z, sample).edge > 0.6);
+            return long(grown.filter(plant => plant.kind === 'clover')) / long(open);
+        };
+        // Measured 2026-11-24: the Forest's 0.62, the Garden's 1.03.
+        expect(inLong('forest')).toBeLessThan(0.75);
+        expect(inLong('garden')).toBeGreaterThan(0.9);
     });
 
     it('grows the Spring\'s white specks along its pool (`speck.water`), and none out in the lawn', () => {
@@ -520,8 +544,8 @@ describe('the lawn with its cover (`campLawn`, the blades\' chunk)', () => {
         lawn.dispose();
     });
 
-    it('is the bare lawn on a camp whose row is off', async () => {
-        const lawn = await campLawn(camp.world, foliageUniforms(), { seed: 'garden', keepOut: camp.keepOut, share: 0.01 });
+    it('is the bare lawn on a camp whose row is off (the Snow\'s, the one off: it has no lawn of its own, so the Forest\'s ground stands in)', async () => {
+        const lawn = await campLawn(camp.world, foliageUniforms(), { seed: 'snow', keepOut: camp.keepOut, share: 0.01 });
         expect(lawn).toBeInstanceOf(CampBladeGrass);
         expect(lawn.cover).toBeUndefined();
         lawn.dispose();
