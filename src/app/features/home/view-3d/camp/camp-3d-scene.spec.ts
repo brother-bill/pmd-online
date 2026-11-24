@@ -711,7 +711,8 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
 
     it('keeps a fire\'s effects to their own budget on top once their chunk lands: three point draws at Full, none at Light', async () => {
         const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('explorer_campfire_set', 2, 3)] };
-        const { scene, three } = build({ yard, graphics: graphicsForQuality('full') });
+        // Motion on: reduced motion shows the flames alone (`camp-3d-vfx.spec.ts`).
+        const { scene, three } = build({ yard, graphics: graphicsForQuality('full'), reducedMotion: false });
         await run(scene);
         await scene.vfxSettled();
         expect(scene.counts().fires).toBe(1);

@@ -937,7 +937,14 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 176,889 B (2026-11-23: the tuft lawn's code gone, unreachable
+     * Measured 177,818 B (2026-11-24: the fires' flames, embers and smoke
+     * and their shaders left for the effects chunk, `camp-3d-vfx.ts`, asked
+     * for when a setting first lights a standing fire; the fire's light,
+     * glow and flicker stay here in `camp-3d-fire-host.ts`. −751 B under
+     * `main`'s 178,569 B that day, which the decorating fit rule and the
+     * shader ground cover had grown from 176,889 B; still the 175 KB step,
+     * so #4858's water, fire, smoke and chimney work grows in that chunk,
+     * not this one); 176,889 B (2026-11-23: the tuft lawn's code gone, unreachable
      * once every camp with grass grew blades, with the blades' exact ground
      * test's `CampWorld.dirtClearance` in: −880 B under `main`'s 177,769 B
      * after the procedural flower heads went, #1782); 176,300 B (2026-11-23: the lazy lawn and the scene's choice

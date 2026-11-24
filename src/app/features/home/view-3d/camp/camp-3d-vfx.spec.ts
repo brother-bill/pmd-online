@@ -18,7 +18,7 @@ import { FIRE_COLOURS } from './camp-3d-vfx';
 
 /** A fire with its particles, as the effects chunk dresses it once it lands. */
 function litFire(): CampFire {
-    const fire = litFire();
+    const fire = new CampFire(new THREE.Vector3());
     fire.addParticles(Camp3dVfx);
     return fire;
 }
