@@ -27,8 +27,17 @@ export interface Furniture3dFitRow {
     readonly yaw?: number;
     /** A multiplier on the fitted uniform scale: below 1 for a model that should not fill its footprint. Absent: 1. */
     readonly scale?: number;
-    /** This model's own cap on the per-axis stretch (`FURNITURE_3D_FIT.maxStretch`); 1 turns it off. */
+    /**
+     * This model's own cap on the per-axis stretch (`FURNITURE_3D_FIT.maxStretch`); 1 turns it off.
+     * Above the default, a model whose proportions are wrong for its footprint (a square kotatsu on
+     * a two-cell one) is pulled out to fill it.
+     */
     readonly stretch?: number;
+    /**
+     * The tallest it stands, in placement cells (`HOME_3D.cellWorld`): a model taller than this
+     * after the fit is scaled down whole to it, never pressed (a fridge, a stool under its table).
+     */
+    readonly heightCells?: number;
     /** Where it stands in its footprint indoors (`Furniture3dAnchor`). Absent: `wall`. */
     readonly anchor?: Furniture3dAnchor;
     /**
@@ -37,23 +46,155 @@ export interface Furniture3dFitRow {
      * against its neighbors.
      */
     readonly ownSize?: true;
+    /**
+     * Why this model is let off the fit audit's thresholds
+     * (`furniture-3d-fit-audit.spec.ts`: the footprint's fill and the
+     * height bands, `FURNITURE_3D_HEIGHTS.bands`). The audit fails a model
+     * that misses one without it, and a model that carries one and misses
+     * none. `docs/review/3d-look/furniture-fit.md` lists each.
+     */
+    readonly exception?: string;
 }
+
+/*
+ * The audit's exceptions share their reasons: one wording a kind of model
+ * (`docs/review/3d-look/furniture-fit.md` reads them, grouped).
+ */
+
+/** A flat or one-sided thing: a board, a flag, a panel. The open cell around it is its shape. */
+const THIN = 'a flat or one-sided thing (a sign, a flag, a panel, a frame): it fills its width, and the open cell in front of and behind it is its shape';
+/** A thin upright: its picture's height holds it, and it is narrower than its cell because it is thin. */
+const UPRIGHT = 'a thin upright (a post, a torch, a tall lamp, a clock): its picture\'s height holds it, and the thing itself is narrower than its cell';
+/** A Pokémon's shape: never stretched, so it stands at its own proportions in its footprint. */
+const FIGURE = 'a Pokémon\'s shape, never stretched: it keeps its own proportions, a near-square figure on a two-cell footprint';
+/** Deeper than it is wide: its body runs along the depth, facing the room. */
+const DEEP = 'deeper than it is wide (its body runs along the depth, towards the room): if the model viewer shows it side-on, a `yaw` cures it instead';
+/** A square model on a two-cell footprint, too far from it for a stretch to cure. */
+const SQUARE = 'a near-square model on a two-cell footprint, which a stretch over 1.5 would distort: listed for a re-export two cells wide';
+/** A big outdoor piece sized by its own model: a tent, a house, a landmark. */
+const OWN_SHAPE = 'a big outdoor piece (a tent, a house, a landmark) that keeps its own shape: its door and its face would read stretched';
+/** Smaller than its cell by the owner's call (2026-11-24: "oversized"). */
+const SMALLER = 'held smaller than its cell (owner 2026-11-24: "oversized"): the height cap shrinks it whole and it keeps its proportions';
 
 export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dFitRow>>> = {
     // The room's Tripo pieces (2026-11-04) were generated facing +x, so a
     // bookshelf stood side-on and the bed lay across its 2x3 footprint; a
     // quarter turn puts the headboard and the shelves' face against the back
     // wall, as the 2D sprites have them.
-    bed: { yaw: -Math.PI / 2 },
-    table: { yaw: -Math.PI / 2 },
-    chair_wood: { yaw: -Math.PI / 2 },
-    lamp: { yaw: -Math.PI / 2 },
-    bookshelf: { yaw: -Math.PI / 2 },
+    // The bed is 0.89 by 1 against a 2 by 3 footprint: stretched along its
+    // length to fill it (a mattress reads longer, never wrong).
+    bed: { yaw: -Math.PI / 2, stretch: 1.35 },
+    // The owner's "oversized" four (2026-11-24): each fills its cell at its
+    // picture's height, and stands smaller now, at its own proportions.
+    table: { yaw: -Math.PI / 2, scale: 0.85, stretch: 1, exception: SMALLER },
+    chair_wood: { yaw: -Math.PI / 2, heightCells: 1.1, stretch: 1, exception: SMALLER },
+    lamp: { yaw: -Math.PI / 2, heightCells: 1.1, stretch: 1, exception: SMALLER },
+    kitchen_fridge: { heightCells: 1.75, stretch: 1, exception: SMALLER },
+    bookshelf: { yaw: -Math.PI / 2, anchor: 'back' },
     // One panel: a post at each end and two rails. Its registry size puts
     // its posts one cell apart, so a row's panels share the post between
     // them (`MODEL_REGISTRY.fence`); fitted to a cell, each panel would
     // stand its own posts beside its neighbor's.
-    fence: { ownSize: true },
+    fence: { ownSize: true, exception: THIN },
+
+    // Tiny, by the owner (2026-11-24): neither is pressed by a top nor held
+    // by its picture; each is a near-square model on a two-cell footprint,
+    // so it filled half its width. Pulled out along the width to fill it.
+    kotatsu: { stretch: 2 },
+    patchwork_quilt_bed: { stretch: 1.5 },
+
+    // Stools sit under the table they are pulled up to (`bands.stool`).
+    rustic_stool: { heightCells: 0.85 },
+    pokeball_stool: { heightCells: 0.85 },
+    cottage_mushroom_stool: { heightCells: 0.85 },
+    // Ornaments no taller than the table under them (`bands.surface`).
+    vase: { heightCells: 0.85 },
+    bouquet_vase: { heightCells: 0.85 },
+    // Tall pieces held to a fifth over a Pokémon (`bands.piece`).
+    arcade_cabinet: { heightCells: 2 },
+    loom: { heightCells: 2.1 },
+
+    // Plain boxes and tops whose model is a little short of a long
+    // footprint: stretched to fill it (1.5 at most on one axis).
+    stump_table: { stretch: 1.6 },
+    stump_table_indoors: { stretch: 1.6 },
+    storage_box: { stretch: 1.15 },
+    pool_table: { stretch: 1.35 },
+    crafting_table: { stretch: 1.3 },
+    wardrobe_closet: { stretch: 1.5 },
+    outlaw_board: { stretch: 1.5 },
+
+    // Wall pieces: their thinness is their depth, against the back wall.
+    extra_bookcase_tall: { anchor: 'back' },
+    extra_fireplace_small: { anchor: 'back' },
+    extra_fireplace_tools: { anchor: 'back' },
+    extra_grandfather_clock: { anchor: 'back' },
+    pokeball_shelf: { anchor: 'back' },
+    extra_grandfather_clock_2: { anchor: 'back', exception: UPRIGHT },
+
+    sign: { exception: THIN },
+    mission_board: { exception: THIN },
+    sign_crossroads: { exception: THIN },
+    bell: { exception: THIN },
+    explorer_compass: { exception: THIN },
+    festival_koi_flag: { exception: THIN },
+    garden_scarecrow: { exception: THIN },
+    garden_wheelbarrow: { exception: THIN },
+    music_stand: { exception: THIN },
+    spooky_candelabra: { exception: THIN },
+    toys_kite: { exception: THIN },
+    toys_rocking_horse: { exception: THIN },
+    winter_candy_cane: { exception: THIN },
+    spinning_wheel: { exception: THIN },
+    trophy_master: { exception: THIN },
+    chimecho_bell_stand: { exception: THIN },
+
+    beach_tiki_torch: { exception: UPRIGHT },
+    garden_lantern_post: { exception: UPRIGHT },
+    tech_lava_lamp: { exception: UPRIGHT },
+    garden_sunflower: { exception: UPRIGHT },
+    guild_lantern: { exception: UPRIGHT },
+    music_guitar: { exception: UPRIGHT },
+    beach_surfboard: { exception: UPRIGHT },
+
+    statue_friend: { exception: FIGURE },
+    statue_lugia: { exception: FIGURE },
+    statue_dungeon: { exception: FIGURE },
+    snorlax_beanbag: { exception: FIGURE },
+    doll_bulbasaur: { exception: DEEP },
+    statue_cyndaquil: { exception: DEEP },
+    statue_totodile: { exception: DEEP },
+    pelipper_post_box: { exception: DEEP },
+
+    stove: { exception: SQUARE },
+    chess_table: { exception: SQUARE },
+    card_table: { exception: SQUARE },
+    gummi_table: { exception: SQUARE },
+    plank_table: { exception: SQUARE },
+    campfire_set: { exception: SQUARE },
+    explorer_campfire_set: { exception: SQUARE },
+    dresser: { exception: SQUARE },
+    fountain_stone: { exception: SQUARE },
+    hot_spring: { exception: SQUARE },
+    market_stall: { exception: SQUARE },
+    spinda_juice_bar: { exception: SQUARE },
+    // Its picture is a low hearth (16 px), its model a tall chimney piece: held by the picture to 0.6 of its width.
+    fireplace: { exception: 'its picture is a low hearth and its model a tall chimney breast, so the picture\'s height holds it to 0.6 of its width: listed for a re-export as low and wide as the picture' },
+    // A potted plant: its footprint is two cells deep for its 2D height, and the plant stands in their middle.
+    plant_tall: { exception: 'a potted plant on a footprint two cells deep (the 2D picture\'s height, not the plant\'s): it stands in the middle of the two' },
+
+    tent: { exception: OWN_SHAPE },
+    tent_plain: { exception: OWN_SHAPE },
+    house_normal: { exception: OWN_SHAPE },
+    chest_open: { exception: OWN_SHAPE },
+    tent_bulbasaur: { exception: OWN_SHAPE },
+    tent_chikorita: { exception: OWN_SHAPE },
+    tent_cyndaquil: { exception: OWN_SHAPE },
+    tent_piplup: { exception: OWN_SHAPE },
+    tent_shinx: { exception: OWN_SHAPE },
+    tent_squirtle: { exception: OWN_SHAPE },
+    tent_totodile: { exception: OWN_SHAPE },
+    tent_turtwig: { exception: OWN_SHAPE },
 };
 
 /** A model's row (`FURNITURE_3D_FIT_ROWS`), empty for one with none. */

@@ -46,6 +46,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { FISHING_3D } from '../src/app/features/fishing/config/fishing-3d.config.ts';
 import { CAMP_3D } from '../src/app/features/home/config/camp-3d.config.ts';
+import { furniture3dFitRow } from '../src/app/features/home/config/furniture-3d-fit.config.ts';
 import { furniture3dTopWorld } from '../src/app/features/home/config/furniture-3d-heights.config.ts';
 import { FURNITURE_3D_FIT, furniture3dFit } from '../src/app/features/home/lib/furniture-3d-fit.ts';
 import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
@@ -788,7 +789,8 @@ export type ScaleSource = 'row' | 'fit' | 'fit (surface)' | 'row (no piece)';
 
 /**
  * How big a row's model stands: a row's own `scale`, or for a `fitted` row
- * the room's fit (`furniture3dFit`) to its piece at rot 0. The piece's
+ * the room's fit (`furniture3dFit`, with its fit row's `scale` and
+ * `heightCells`) to its piece at rot 0. The piece's
  * picture height is its `art` box (or its footprint), as `home3dPiece`
  * reads a card's; a surface piece fills `surfaceFill` of one cell.
  */
@@ -808,7 +810,7 @@ export function standScaleFor(id: string, row: ModelRow): { source: ScaleSource;
     };
     return {
         source: surface ? 'fit (surface)' : 'fit',
-        scale: size => (size[0] > 0 && size[2] > 0 ? furniture3dFit({ x: size[0], y: size[1], z: size[2] }, spot).scale : row.scale),
+        scale: size => (size[0] > 0 && size[2] > 0 ? furniture3dFit({ x: size[0], y: size[1], z: size[2] }, spot, furniture3dFitRow(id)).scale : row.scale),
     };
 }
 

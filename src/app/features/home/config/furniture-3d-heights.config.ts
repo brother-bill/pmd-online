@@ -69,7 +69,72 @@ export const FURNITURE_3D_HEIGHTS = {
      * above it (`furniture-3d-heights.spec.ts`).
      */
     leaderSpriteWorld: HOME_3D.chatHeadWorld,
+    /**
+     * The bands the fit audit holds each furniture model's stood height to
+     * (`furniture-3d-fit-audit.spec.ts`, part of #4859), in table tops
+     * (`tableTopCells`): every piece is sized against the same crate-high
+     * table, which is the owner's "the rule must be consistent". A piece's
+     * band is `furniture3dHeightBand`'s; a model that stands outside its band
+     * is fixed by its fit row (`FURNITURE_3D_FIT_ROWS`: `heightCells`,
+     * `scale`) or carries an `exception` there.
+     *
+     * Not banded, their picture's height holds them: a tall table, a flat
+     * row's model (its `flatModelCells` cap) and a piece of four cells or
+     * more that no top holds (a bed, a tent, a log pile), which is sized by
+     * its footprint.
+     */
+    bands: {
+        /** A piece held to a top (a table, a counter, a named top): its max is that piece's own top, its min a low table's. */
+        top: { min: 0.4, max: 1 },
+        /** A seat with no back: no higher than the table it is pulled up to. */
+        stool: { min: 0.5, max: 1 },
+        /** A chair, a sofa, a bench: a seat at a stool's height and a back over it. */
+        seat: { min: 0.5, max: 1.5 },
+        /** A piece on a table's top (a vase, a candle): no taller than the table under it. */
+        surface: { min: 0, max: 1 },
+        /** Anything else of one or two cells: a wardrobe, a clock or a fridge may top a Pokémon, by a fifth at most. */
+        piece: { min: 0, max: 2.5 },
+    },
 } as const;
+
+/** A height band's name (`FURNITURE_3D_HEIGHTS.bands`), or `picture` for a piece only its picture's height holds. */
+export type Furniture3dHeightBandName = keyof typeof FURNITURE_3D_HEIGHTS.bands | 'picture';
+
+/** A piece's height band, in world units; `max` is absent for `picture` (its picture's height holds it). */
+export interface Furniture3dHeightBand {
+    readonly band: Furniture3dHeightBandName;
+    readonly min: number;
+    readonly max?: number;
+}
+
+/** A stool, by a word of its id. */
+const STOOL_WORD = /(^|_)stool(_|$)/;
+/** A seat with a back, by a word of its id. */
+const SEAT_WORD = /(^|_)(chair|armchair|sofa|bench|beanbag)(_|$)/;
+/** A footprint this many cells or more is sized by its footprint and picture, never a band. */
+const LARGE_CELLS = 4;
+
+/**
+ * The height band the fit audit holds `def`'s model to (`FURNITURE_3D_HEIGHTS.bands`),
+ * in world units. In order: a surface piece; a tall table or a flat row's model
+ * (`picture`); a piece held to a top (its own top is its max); a large piece
+ * (`picture`); a stool; a seat; any other piece.
+ */
+export function furniture3dHeightBand(def: HeightRow & Pick<FurnitureDef, 'footprint'>): Furniture3dHeightBand {
+    const bands = FURNITURE_3D_HEIGHTS.bands;
+    const top = FURNITURE_3D_HEIGHTS.tableTopCells * HOME_3D.cellWorld;
+    const band = (name: keyof typeof bands, max?: number): Furniture3dHeightBand =>
+        ({ band: name, min: bands[name].min * top, max: max ?? bands[name].max * top });
+    if (def.layer === 'surface') return band('surface');
+    const flat = Object.prototype.hasOwnProperty.call(FURNITURE_3D_HEIGHTS.flatModelCells, def.id);
+    if (furniture3dIsTall(def) || flat) return { band: 'picture', min: 0 };
+    const held = furniture3dTopWorld(def);
+    if (held !== undefined) return band('top', held);
+    if (def.footprint.w * def.footprint.h >= LARGE_CELLS) return { band: 'picture', min: 0 };
+    if (STOOL_WORD.test(def.id)) return band('stool');
+    if (SEAT_WORD.test(def.id)) return band('seat');
+    return band('piece');
+}
 
 type HeightRow = Pick<FurnitureDef, 'id' | 'category' | 'surfaceSlots' | 'layer'>;
 

@@ -135,8 +135,9 @@ export interface Furniture3dFitResult {
  * How a model `size` big (its box, turned) is fitted to `spot`: scaled
  * uniformly to fill the footprint and no taller than the picture allows,
  * then, a top held low (a table), pressed down first so it keeps its
- * footprint and shrunk for what is left over (`furniture3dPress`), and
- * scaled by its row's `scale`. Last, each footprint axis the model falls
+ * footprint and shrunk for what is left over (`furniture3dPress`),
+ * scaled by its row's `scale`, and shrunk whole to its row's `heightCells`
+ * when it stands taller than that. Last, each footprint axis the model falls
  * short of is stretched to fill it, by no more than the row's `stretch` (or
  * `FURNITURE_3D_FIT.maxStretch`); only on a quarter-turn, where the
  * footprint's axes are the model's own. The model's x scales by
@@ -145,13 +146,16 @@ export interface Furniture3dFitResult {
 export function furniture3dFit(
     size: { readonly x: number; readonly y: number; readonly z: number },
     spot: Furniture3dFitSpot,
-    row: Pick<Furniture3dFitRow, 'scale' | 'stretch'> = {},
+    row: Pick<Furniture3dFitRow, 'scale' | 'stretch' | 'heightCells'> = {},
 ): Furniture3dFitResult {
     const fill = FURNITURE_3D_FIT.footprintFill;
     let scale = Math.min((spot.w * fill) / size.x, (spot.d * fill) / size.z);
     if (size.y > 0 && spot.maxH > 0) scale = Math.min(scale, (spot.maxH * FURNITURE_3D_FIT.heightAllowance) / size.y);
     const { press, shrink } = furniture3dPress(size.y * scale, spot.topH);
     scale *= shrink * (row.scale ?? 1);
+    // A row's own height cap (a fridge, a stool): scaled down whole to it, never pressed.
+    const heightCap = row.heightCells !== undefined ? row.heightCells * HOME_3D.cellWorld : undefined;
+    if (heightCap !== undefined && heightCap > 0 && size.y * scale * press > heightCap) scale *= heightCap / (size.y * scale * press);
     const quarter = spot.heading === undefined || spot.heading % 90 === 0;
     const cap = quarter ? Math.max(1, row.stretch ?? FURNITURE_3D_FIT.maxStretch) : 1;
     const stretch = (footprint: number, side: number): number => (side > 0 ? Math.min(cap, Math.max(1, (footprint * fill) / (side * scale))) : 1);

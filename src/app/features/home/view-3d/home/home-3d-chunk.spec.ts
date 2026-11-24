@@ -107,8 +107,10 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
     }, 60_000);
 
     it('is imported only by the editor and walk hosts, inside @defer', () => {
+        // `src/testing/` is spec support (the furniture fit audit stands the room's pieces), never in a bundle, as a spec is not.
         const importers = sources(join(APP_ROOT, 'src'))
             .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(CAMP_DIR + sep))
+            .filter(path => !path.startsWith(join(APP_ROOT, 'src', 'testing') + sep))
             .filter(path => /view-3d\/home\//.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
         expect(importers.sort()).toEqual([OVERLAY, WALK_HOST, MODEL_VIEWER_STAGE, LAKE_VIEW].sort());
