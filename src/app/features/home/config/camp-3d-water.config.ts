@@ -111,7 +111,7 @@ export const CAMP_3D_FALLS = {
         { x: 0.298, half: 0.054 },
     ],
     profile: [[0.486, 0.262], [0.475, 0.306], [0.445, 0.334]] as readonly (readonly [number, number])[],
-    lift: 0.025,
+    lift: 0.04,
     step: 0.06,
     run: 2.4,
     under: 0.04,

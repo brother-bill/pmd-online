@@ -189,8 +189,37 @@ export interface CampFallSheet {
     readonly foot: CampFallFoot;
 }
 
-/** Points across a sheet: its two edges and its centre line. */
-const COLUMNS = [-1, 0, 1] as const;
+/** Points across a sheet, its edges to its centre line: enough to follow the bank's own shape across. */
+const COLUMNS = [-1, -0.5, 0, 0.5, 1] as const;
+/** The centre line's column. */
+const MID = 2;
+
+/** What of the camp's world the falls stand on. */
+export type CampFallsWorld = Pick<CampWorld, 'heightAt' | 'waters' | 'camp' | 'field'>;
+
+/**
+ * The ground as `buildCampGround` DRAWS it, inside the camp: the heightfield's
+ * own grid, each cell two triangles (a → b → a+1, b → b+1 → a+1). On a
+ * bank's concave toe those lie above the smooth `heightAt` between the grid's
+ * points, and the first sheets followed `heightAt` there: the opaque ground
+ * came through them in a band across the two side falls. Outside the camp,
+ * `heightAt`.
+ */
+export function drawnGroundAt(world: CampFallsWorld, x: number, z: number): number {
+    const { camp, field } = world;
+    const fine = field.texelPx * field.worldPerPx;
+    if (x < camp.x0 || z < camp.z0 || x >= camp.x1 || z >= camp.z1) return world.heightAt(x, z);
+    const i = Math.floor((x - camp.x0) / fine);
+    const j = Math.floor((z - camp.z0) / fine);
+    const xa = camp.x0 + i * fine;
+    const za = camp.z0 + j * fine;
+    const u = (x - xa) / fine;
+    const v = (z - za) / fine;
+    const h = (di: number, dj: number) => world.heightAt(xa + di * fine, za + dj * fine);
+    return u + v <= 1
+        ? h(0, 0) + u * (h(1, 0) - h(0, 0)) + v * (h(0, 1) - h(0, 0))
+        : h(1, 1) + (1 - u) * (h(0, 1) - h(1, 1)) + (1 - v) * (h(1, 0) - h(1, 1));
+}
 
 /** The pool whose rectangle holds a point, if any. */
 function poolAt(waters: readonly CampWaterBody[], x: number, z: number): CampWaterBody | undefined {
@@ -202,7 +231,7 @@ function poolAt(waters: readonly CampWaterBody[], x: number, z: number): CampWat
  * taken from the model's unit cube to the piece as placed, then the run down
  * the bank on the ground until the centre line is under the pool's water.
  */
-export function campFallSheets(ledge: SceneryPlacement, world: Pick<CampWorld, 'heightAt' | 'waters'>): CampFallSheet[] {
+export function campFallSheets(ledge: SceneryPlacement, world: CampFallsWorld): CampFallSheet[] {
     const { sheets, profile, lift, step, run, under } = CAMP_3D_FALLS;
     const size = MODEL_REGISTRY[ledge.slot].scale * ledge.scale;
     const cos = Math.cos(ledge.yaw);
@@ -222,13 +251,14 @@ export function campFallSheets(ledge: SceneryPlacement, world: Pick<CampWorld, '
             const floor = (pool?.waterY ?? -Infinity) - under;
             const row = COLUMNS.map(u => {
                 const at = place(across(u), 0, face + d / size);
-                return { x: at.x, y: Math.max(world.heightAt(at.x, at.z) + lift, floor), z: at.z };
+                const ground = Math.max(world.heightAt(at.x, at.z), drawnGroundAt(world, at.x, at.z));
+                return { x: at.x, y: Math.max(ground + lift, floor), z: at.z };
             });
             rows.push(row);
             // The centre line is under the water line: the sheet ends here.
-            if (row[1].y <= floor + 1e-6) foot = row[1];
+            if (row[MID].y <= floor + 1e-6) foot = row[MID];
         }
-        const centre = rows.map(row => row[1]);
+        const centre = rows.map(row => row[MID]);
         const along = centre.map(() => 0);
         for (let i = 1; i < centre.length; i++) {
             along[i] = along[i - 1] + Math.hypot(centre[i].x - centre[i - 1].x, centre[i].y - centre[i - 1].y, centre[i].z - centre[i - 1].z);
@@ -337,7 +367,7 @@ export class CampFalls {
     private readonly mistColour = new THREE.Color();
 
     /** `ledges`: each placed piece of `CAMP_FALLS_KIND`; `colours`: the biome's water, the pool's own. */
-    constructor(ledges: readonly SceneryPlacement[], world: Pick<CampWorld, 'heightAt' | 'waters'>, private readonly colours: CampBiomeWater) {
+    constructor(ledges: readonly SceneryPlacement[], world: CampFallsWorld, private readonly colours: CampBiomeWater) {
         this.group.name = 'camp-3d-falls';
         this.falls = ledges.flatMap(ledge => campFallSheets(ledge, world));
         const light = new THREE.Color();

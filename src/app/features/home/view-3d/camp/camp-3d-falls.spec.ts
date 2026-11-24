@@ -13,7 +13,9 @@ import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson } from '../../../../../testing/home-zone-maps';
-import { CampFalls, campFallSheets } from './camp-3d-falls';
+import { CampFalls, campFallSheets, drawnGroundAt } from './camp-3d-falls';
+import { buildCampGround } from './camp-3d-ground';
+import { CAMP_3D } from '../../config/camp-3d.config';
 import type { CampLook } from './camp-3d-look';
 import { campSceneryPlacements } from './camp-3d-scenery';
 import { campYardSquare, decodeCampHeightfield } from './camp-heightfield';
@@ -45,6 +47,9 @@ function springWorld() {
 function look(nightShare: number, sun = 0xffffff, intensity = 3): CampLook {
     return { nightShare, sun: { color: new THREE.Color(sun), intensity } } as unknown as CampLook;
 }
+
+/** The centre line's column of five. */
+const MID = 2;
 
 const srgb = (hex: number) => new THREE.Color().setHex(hex, THREE.SRGBColorSpace);
 
@@ -91,8 +96,8 @@ describe('the Spring\'s falls on its ground', () => {
             for (const point of top) expect(point.y).toBeCloseTo(ledge.y + CAMP_3D_FALLS.profile[0][0] * size, 6);
             // Across the ledge's own width, on its face, out of the model's back.
             for (const row of fall.rows) for (const point of row) expect(Math.abs(point.x - ledge.x)).toBeLessThan(ledge.hx);
-            expect(top[1].z).toBeGreaterThan(ledge.z);
-            expect(top[1].z).toBeLessThan(ledge.z + halfDepth);
+            expect(top[MID].z).toBeGreaterThan(ledge.z);
+            expect(top[MID].z).toBeLessThan(ledge.z + halfDepth);
             // The foot: in the pool, on its water.
             const { foot } = fall;
             expect(foot.x).toBeGreaterThan(pool.rect.x);
@@ -102,11 +107,11 @@ describe('the Spring\'s falls on its ground', () => {
             expect(foot.y).toBe(pool.waterY);
             expect(world.heightAt(foot.x, foot.z)).toBeLessThan(pool.waterY);
             // A bank of a world unit or so, not the whole pool: the fall comes in at the near shore.
-            expect(foot.z - top[1].z).toBeLessThan(CAMP_3D_FALLS.run);
+            expect(foot.z - top[MID].z).toBeLessThan(CAMP_3D_FALLS.run);
             const last = fall.rows[fall.rows.length - 1];
-            expect(last[1].y).toBeCloseTo(pool.waterY - CAMP_3D_FALLS.under, 6);
-            expect(fall.above[fall.above.length - 1][1]).toBeLessThan(0);
-            expect(fall.above[0][1]).toBeGreaterThan(2);
+            expect(last[MID].y).toBeCloseTo(pool.waterY - CAMP_3D_FALLS.under, 6);
+            expect(fall.above[fall.above.length - 1][MID]).toBeLessThan(0);
+            expect(fall.above[0][MID]).toBeGreaterThan(2);
         }
     });
 
@@ -125,6 +130,29 @@ describe('the Spring\'s falls on its ground', () => {
         }
     });
 
+    it('lies over the ground as it is DRAWN, never through it: a ray down from every point above the water meets the ground mesh under it', () => {
+        const ground = buildCampGround(world, { size: CAMP_3D.world.size, coarseStep: CAMP_3D.world.coarseStep });
+        ground.mesh.updateMatrixWorld(true);
+        const ray = new THREE.Raycaster();
+        const down = new THREE.Vector3(0, -1, 0);
+        let checked = 0;
+        for (const fall of campFallSheets(ledges[0], world)) {
+            for (const row of fall.rows.slice(CAMP_3D_FALLS.profile.length)) {
+                for (const point of row.filter(p => p.y > pool.waterY)) {
+                    ray.set(new THREE.Vector3(point.x, point.y + 5, point.z), down);
+                    const hit = ray.intersectObject(ground.mesh)[0];
+                    expect(hit, `${point.x},${point.z}`).toBeDefined();
+                    expect(point.y - hit.point.y, `${point.x},${point.z}`).toBeGreaterThan(CAMP_3D_FALLS.lift * 0.9);
+                    // …and the reading the sheet takes is that mesh's own.
+                    expect(drawnGroundAt(world, point.x, point.z)).toBeCloseTo(hit.point.y, 4);
+                    checked++;
+                }
+            }
+        }
+        expect(checked).toBeGreaterThan(60);
+        ground.dispose();
+    });
+
     it('never dips into the ground it runs down, and only ever flows on, never back', () => {
         for (const fall of campFallSheets(ledges[0], world)) {
             const bank = fall.rows.slice(CAMP_3D_FALLS.profile.length);
@@ -136,7 +164,7 @@ describe('the Spring\'s falls on its ground', () => {
                 }
             }
             for (let i = 1; i < fall.along.length; i++) expect(fall.along[i]).toBeGreaterThan(fall.along[i - 1]);
-            for (let i = 1; i < fall.rows.length; i++) expect(fall.rows[i][1].y).toBeLessThanOrEqual(fall.rows[i - 1][1].y + 1e-6);
+            for (let i = 1; i < fall.rows.length; i++) expect(fall.rows[i][MID].y).toBeLessThanOrEqual(fall.rows[i - 1][MID].y + 1e-6);
         }
     });
 });
@@ -159,10 +187,10 @@ describe('CampFalls', () => {
             expect([material.transparent, material.depthWrite, material.fog]).toEqual([true, false, true]);
             expect(mesh.renderOrder).toBe(CAMP_3D_FALLS.renderOrder);
         }
-        // Three falls of three columns; a foam patch and the mist cards over each foot.
+        // Three falls of five columns; a foam patch and the mist cards over each foot.
         expect(falls.falls).toHaveLength(3);
         expect(falls.foot.geometry.getAttribute('position').count).toBe(3 * 4 * (1 + CAMP_3D_FALLS.mist.puffs));
-        const sheetPoints = falls.falls.reduce((sum, fall) => sum + fall.rows.length * 3, 0);
+        const sheetPoints = falls.falls.reduce((sum, fall) => sum + fall.rows.length * 5, 0);
         expect(falls.sheet.geometry.getAttribute('position').count).toBe(sheetPoints);
         falls.dispose();
     });
