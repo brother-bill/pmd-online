@@ -12810,6 +12810,216 @@
       "sha256": "65ca201e70c2bd02121d7deb393d29fb88d7f8fcbc855e03c1fe644bbbfc399d"
     },
     {
+      "path": "models/hearth_chimney_hood.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task fae96d3b-1972-454d-b85b-37a703cfe5d8, 5 credits), then image_to_3d v3.1 (master task 26b1c5c2-bd3f-4018-9104-4df868e598b4; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 11,063 triangles). Yawed -90 (front turned from +X to +Z); back flattened at z=0 (cut to its front half); depth scaled 0.68. The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_chimney_hood.glb hearth_chimney_hood --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4,000/11,063/11,063 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "f7698a9e72ffcbac814d1ceb05ba12ab56ef88d257dc55d66d9c3aa736ce7f37"
+    },
+    {
+      "path": "models/hearth_sink.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 6ec64138-fe2a-4816-98c9-d593b333d6bf, 5 credits), then image_to_3d v3.1 (master task eabe8112-c25a-4d9d-98d4-6bb5f47098f5; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 11,006 triangles). Yawed -90 (front turned from +X to +Z); scaled 1.4,0.88,1 (width 1.4, height 0.88). The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_sink.glb hearth_sink --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4,000/11,006/11,006 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "f0e1706b9e7b806b23fb7b96ebba15182ea986081ebd100ee2b4132e54604004"
+    },
+    {
+      "path": "models/hearth_counter_drawers.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task aca0a07d-5b6d-405a-a6fd-845104498fb0, 5 credits), then image_to_3d v3.1 (master task 2d28929a-feee-453a-89cd-0ca9bdbde7ad; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,579 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_counter_drawers.glb hearth_counter_drawers --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,579 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "814c819ff02724cfc66f8af258c3cd126cf871922570cc3edf291c4979f56147"
+    },
+    {
+      "path": "models/hearth_counter_corner.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 0e75978f-17d3-41bd-9e47-ab3fe6689da9, 5 credits), then image_to_3d v3.1 (master task f304bcd9-53c9-42d8-a5b3-ec3083d70ccc; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 8,890 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_counter_corner.glb hearth_counter_corner --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,312/4,500/8,890 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "07c527d4c706b32d1a311535ee57fe63bffd6bcf8b8c7b1f2cc4e064cfb4f167"
+    },
+    {
+      "path": "models/hearth_work_table.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task c3e654f3-f3e4-4378-9501-0e47c64117a3, 5 credits), then image_to_3d v3.1 (master task 1d9c4051-94e9-4d6e-bfa2-cbb3db6f0d84; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,760 triangles). Yawed -90 (front turned from +X to +Z); scaled 1.2,0.85,1 (width 1.2, height 0.85). The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_work_table.glb hearth_work_table --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 3,999/9,760/9,760 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "283525f8b0251bd6db17d59e29862ce1cbd55a73d8ce250cf54f10d94d8f1a61"
+    },
+    {
+      "path": "models/hearth_cupboard.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 9f21d057-b02d-4583-941f-905e5f399751, 5 credits), then image_to_3d v3.1 (master task 54f6e570-ab29-438a-8442-64c0e7566b8d; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 8,416 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_cupboard.glb hearth_cupboard --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,204/4,684/8,416 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "838df371d9b5ccba3fe87c9ff31bc8a62a66518ee65bffcc19e3c22652f5011f"
+    },
+    {
+      "path": "models/hearth_wall_cabinet.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task b223b2e9-0390-408f-9041-8cf27bf2c616, 5 credits), then image_to_3d v3.1 (master task 677c3928-9ed9-417b-9690-0d47cbe11c43; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 10,573 triangles). Yawed -90 (front turned from +X to +Z); depth scaled 0.61. The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_wall_cabinet.glb hearth_wall_cabinet --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 3,999/10,573/10,573 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "eeb4017a2691d6ff8bb3f61ff1616d43b4af1b478a6241ece183e4f327c62b43"
+    },
+    {
+      "path": "models/hearth_spice_shelf.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 7784263a-38c1-4687-8a6e-271194421dae, 5 credits), then image_to_3d v3.1 (master task 3fe15662-bd61-4079-bf29-f1345b53f852; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,234 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_spice_shelf.glb hearth_spice_shelf --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,214/4,500/9,234 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "816dc6f190d9e7f8d9841e85511b07fb03fe20c2c6a570db84e704a1c8c67e79"
+    },
+    {
+      "path": "models/hearth_pot_rack.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task c3e75a9f-6856-4d6f-a5e7-552e0ce6dc67, 5 credits), then image_to_3d v3.1 (master task 820b46ce-f755-481e-bbd3-206b6c9c8798; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 11,208 triangles). Yawed -90 (front turned from +X to +Z); scaled 1,0.82,0.65 (height 0.82, depth 0.65). The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_pot_rack.glb hearth_pot_rack --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4,000/11,208/11,208 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "84480eb5bcb248ad5581cbbe54c52649aa38561b427eb6c702327b8171114909"
+    },
+    {
+      "path": "models/hearth_chair.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task c1ccce1f-9207-4d9e-a5f6-5d4b5a3f2fb0, 5 credits), then image_to_3d v3.1 (master task f46ab32e-def6-4b20-b73d-bbf2dde80ddf; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,438 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_chair.glb hearth_chair --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,199/4,499/9,438 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "33e4c4dd3e1dfbc2952fdb9a7231110acb9bed1f6ad50599e8167d494d013c3c"
+    },
+    {
+      "path": "models/hearth_hanging_lamp.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 017db787-435e-4cae-9a00-772c2c50669f, 5 credits), then image_to_3d v3.1 (master task 112658c6-ac18-42cf-9743-8f3379f349a0; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,243 triangles). Yawed 180 (front turned from -Z to +Z); depth scaled 0.75. The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_hanging_lamp.glb hearth_hanging_lamp --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,243 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "cb9648b2cf981c118ef90a3cf8082178b1c6d6d6fb0a78431f581893d040e7b8"
+    },
+    {
+      "path": "models/hearth_cutting_board.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task f74198a1-d639-4445-a0fd-ebd7ac9ed46d, 5 credits), then image_to_3d v3.1 (master task a5414831-55a4-492a-9402-5e01523c2a99; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,884 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_cutting_board.glb hearth_cutting_board --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,884 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "036f89569ff58729e6b2769799c3c4a30c399c5d37600dd6d67dcda1d70e9310"
+    },
+    {
+      "path": "models/hearth_crock_set.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task ea264647-df02-47d1-9586-0d01abb2e226, 5 credits), then image_to_3d v3.1 (master task 5d4112e2-1738-456f-9813-c72357cc367c; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,512 triangles). Yawed -90 (front turned from +X to +Z); height scaled 1.2. The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_crock_set-v2.glb hearth_crock_set --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,199/4,567/9,512 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "7844482d53b1020ab52ad9112314cc01a8b6e7cea042db529af51f10239bee49"
+    },
+    {
+      "path": "models/brook_tub_screen.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Brookstone Washroom furniture set, docs/art/furniture-sets-2026-11/art-order/brook.json; task ids in art-order/provenance/brook.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 21b58704-f7f0-4de4-a847-9b22636b70e9, 5 credits), then image_to_3d v3.1 (master task 3b60036c-e5b4-4769-899c-b03ed400f59d; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 8,708 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/brook.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive brook_tub_screen.glb brook_tub_screen --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 3,999/8,708/8,708 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "817346c517216094a4a3ef7df62787fc55f9e582c1f0bfef25a3d352f4ab399e"
+    },
+    {
+      "path": "models/brook_water_heater.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Brookstone Washroom furniture set, docs/art/furniture-sets-2026-11/art-order/brook.json; task ids in art-order/provenance/brook.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task c7f124bf-bc7d-49aa-afba-50a1b69035cd, 5 credits), then image_to_3d v3.1 (master task 6d031cdb-0570-4ade-8656-29bd108727fd; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,064 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/brook.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive brook_water_heater.glb brook_water_heater --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,064 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "8b969c4f38d1a88252e772d6c4d430f059e5e0c45e3a0de636b9e725689fb95d"
+    },
+    {
+      "path": "models/brook_stone_stool.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Brookstone Washroom furniture set, docs/art/furniture-sets-2026-11/art-order/brook.json; task ids in art-order/provenance/brook.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 2e2ab66e-58f8-4bf1-8651-62874f0ba002, 5 credits), then image_to_3d v3.1 (master task 80d78147-39be-4b6b-82af-62a56b3b2678; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,574 triangles). No fix beyond the standard re-base to y=0 and centering (a round piece). The master's colors were then palette-baked to the set's materials (art-order/brook.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive brook_stone_stool-v2.glb brook_stone_stool --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,574 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "a2371709b9eb49a5599d536bc0e35fe2903bab3b90b0f5dd6de531a437832f00"
+    },
+    {
+      "path": "models/brook_linen_cupboard.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Brookstone Washroom furniture set, docs/art/furniture-sets-2026-11/art-order/brook.json; task ids in art-order/provenance/brook.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task eafaabff-d5ed-4e03-af5c-44a24a71f6ba, 5 credits), then image_to_3d v3.1 (master task f7543adf-8973-4967-a023-8a7998e4ef52; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,029 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/brook.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive brook_linen_cupboard.glb brook_linen_cupboard --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,635/9,029 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "2352233f25a3890e05fa202617d2fc0e4dcd197ab678f29d297c38089807bf49"
+    },
+    {
+      "path": "models/brook_bench.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Brookstone Washroom furniture set, docs/art/furniture-sets-2026-11/art-order/brook.json; task ids in art-order/provenance/brook.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 4b418d68-4739-48fc-90a2-f7e774494f4d, 5 credits), then image_to_3d v3.1 (master task 4d6ad137-dd1f-4709-91ce-547fca1d6c28; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 10,212 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/brook.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive brook_bench.glb brook_bench --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 3,999/10,212/10,212 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "53eada294df3e276d3757a932355becd803f5d02e13d4b3f60a5c6d73ee70918"
+    },
+    {
+      "path": "models/brook_soap_dish.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Brookstone Washroom furniture set, docs/art/furniture-sets-2026-11/art-order/brook.json; task ids in art-order/provenance/brook.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 3abc5d7f-1f50-45de-a942-93aac79ef8b4, 5 credits), then image_to_3d v3.1 (master task f55ccb91-59ec-40c0-826b-cbcd2789dff0; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,652 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/brook.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive brook_soap_dish.glb brook_soap_dish --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,652 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "bc3581d0d63d150caad38969abd63b2841c902d66ef5376c6a412a618cb9613d"
+    },
+    {
+      "path": "models/brook_wall_shelf.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Brookstone Washroom furniture set, docs/art/furniture-sets-2026-11/art-order/brook.json; task ids in art-order/provenance/brook.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task dab368bc-79c2-49d2-ae30-dc94df265574, 5 credits), then image_to_3d v3.1 (master task d5e38a30-98b6-4d1d-b0d2-64c3148f4594; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 10,862 triangles). Yawed -90 (front turned from +X to +Z); scaled 1,0.85,0.7 (height 0.85, depth 0.7). The master's colors were then palette-baked to the set's materials (art-order/brook.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive brook_wall_shelf.glb brook_wall_shelf --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4,068/10,862/10,862 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "c3cfb1aa3fc7355ed124a5a2181560ff8087d826bc5f2b6b17d10ad7e6ce1585"
+    },
+    {
+      "path": "models/brook_sconce.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Brookstone Washroom furniture set, docs/art/furniture-sets-2026-11/art-order/brook.json; task ids in art-order/provenance/brook.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 15a845c2-4403-4210-afca-6043305a7bdc, 5 credits), then image_to_3d v3.1 (master task 1f286e8d-060b-4dda-9d99-29cdfe0e199e; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,702 triangles). Yawed -90 (front turned from +X to +Z); depth scaled 0.86. The master's colors were then palette-baked to the set's materials (art-order/brook.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive brook_sconce-v2.glb brook_sconce --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,199/4,498/9,702 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "c13cae115c29fd95ccf5b74c911102f3378b6fbd340091067a1b07a1b90b6af4"
+    },
+    {
       "path": "models/chart_captain_chair.glb",
       "kind": "model",
       "contributors": [],

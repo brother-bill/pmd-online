@@ -931,6 +931,23 @@ describe('Camp3dScene — video settings (#3531)', () => {
         scene.dispose();
     });
 
+    it('draws the water\'s camp-scale detail from Medium up, live, and keeps Low and the software row at today\'s cost', async () => {
+        const { scene, three } = build({ graphics: graphicsPreset('low') });
+        await run(scene, 1);
+        const detailed = () => {
+            const pond = three.getObjectByName('camp-3d-pond') as THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+            return 'CAMP_WATER_DETAIL' in pond.material.defines;
+        };
+        expect(detailed()).toBe(false);
+        for (const preset of ['medium', 'high', 'ultra'] as const) {
+            scene.setGraphics(graphicsPreset(preset));
+            expect(detailed(), preset).toBe(true);
+        }
+        scene.setGraphics(graphicsPreset('software'));
+        expect(detailed()).toBe(false);
+        scene.dispose();
+    });
+
     it('the software row coarsens the ground outside the camp, live, and leaves the camp\'s own grid and every draw as Low has them', async () => {
         const { scene, three } = build({ graphics: graphicsPreset('low') });
         await run(scene, 1);

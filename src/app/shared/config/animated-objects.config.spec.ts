@@ -139,8 +139,11 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
         // then crafting v2's 33 pieces (2026-11-18),
         // then the flower art order's 34 stage strips (2026-11-18),
         // then the flower crafts' bouquets, wreaths and clover weeds (2026-11-18),
-        // then the Chartroom Study set's eight sheets (2026-11-24).
-        expect(MANIFEST.count).toBe(521);
+        // then the Hearthside Kitchen set's fourteen sheets (2026-11-24),
+        // then the other four approved sets' 37 sheets, uploaded together
+        // (2026-11-24: Snug Burrow 10, Chartroom Study 8, Brookstone
+        // Washroom 10, Emberglow Parlor 9), whichever set ships first.
+        expect(MANIFEST.count).toBe(564);
         for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);
@@ -351,7 +354,7 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
     /**
      * The approved whole-room sets' NEW rows (docs/art/furniture-sets-2026-11,
      * `art-order/<set>.json`): authored on the 24px grid and drawn at 2/3 to
-     * the nearest px, so a 24×30 chair draws at 16×20. Every row with a
+     * the nearest px, so a 24×32 base module draws at 16×21. Every row with a
      * set's prefix is one.
      */
     const ROOM_SET_24 = new Set(

@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
 import { campBiome } from '../../config/camp-biome.config';
@@ -155,12 +156,22 @@ function buildCamp(id: TerrainId) {
     const trianglesOf = (geometry: THREE.BufferGeometry) => (geometry.index ?? geometry.getAttribute('position')).count / 3;
     const shrubTriangles = () => shrubs.reduce((sum, mesh) => sum + mesh.count * trianglesOf(mesh.geometry), 0);
     const draws = () => [...grass.meshes, ...shrubs].filter(mesh => mesh.visible).length;
-    const matrices = () => [
-        ...shrubs.map(mesh => Array.from(mesh.instanceMatrix.array.slice(0, mesh.count * 16))),
-        ...(grass instanceof CampBladeGrass
-            ? [grass.scatter, grass.under].flatMap(of => [of.root, of.shape, of.colour, of.kind].map(array => Array.from(array.slice(0, of.count * 4))))
-            : []),
-    ];
+    /**
+     * Every shrub draw's instance matrices and both blade layers' attributes, as a byte length and
+     * a SHA-256 apiece, named so a mismatch says which array moved. Two Forest builds at Ultra are
+     * 4.6 million numbers: copied into arrays and compared one by one with `toEqual` that took
+     * ~1.9 s of the test's 2.3 s and timed out under load (2026-11-24); hashed it takes milliseconds.
+     */
+    const digests = (): Record<string, string> => {
+        const views: [string, ArrayBufferView][] = shrubs.map((mesh, i) => [`${i} ${mesh.name}`, mesh.instanceMatrix.array.subarray(0, mesh.count * 16)]);
+        if (grass instanceof CampBladeGrass) {
+            for (const [name, of] of [['blade', grass.scatter], ['under-blade', grass.under]] as const) {
+                for (const key of ['root', 'shape', 'colour', 'kind'] as const) views.push([`${name} ${key}`, of[key].subarray(0, of.count * 4)]);
+            }
+        }
+        const hash = (view: ArrayBufferView) => createHash('sha256').update(new Uint8Array(view.buffer, view.byteOffset, view.byteLength)).digest('hex');
+        return Object.fromEntries(views.map(([name, view]) => [name, `${view.byteLength}:${hash(view)}`]));
+    };
     /** Every shrub's point, and every blade's root, both layers. */
     const points = (): { name: string; x: number; z: number }[] => {
         const m = new THREE.Matrix4();
@@ -185,7 +196,7 @@ function buildCamp(id: TerrainId) {
         grass.dispose();
         foliage.dispose();
     };
-    return { field, ground, biome, world, keepOut, grass, foliage, shrubs, at, shrubTriangles, draws, matrices, points, dispose };
+    return { field, ground, biome, world, keepOut, grass, foliage, shrubs, at, shrubTriangles, draws, digests, points, dispose };
 }
 
 describe.each(CAMP_3D_TERRAINS.map(id => [id]))('the %s camp\'s grass and shrubs, full size', id => {
@@ -280,12 +291,24 @@ describe.each(CAMP_3D_TERRAINS.map(id => [id]))('the %s camp\'s grass and shrubs
         expect(tried).toBeGreaterThan(0);
     });
 
-    it('grows the same cover from the same camp, every build', () => {
-        camp.at('ultra');
-        const again = buildCamp(id);
-        again.at('ultra');
-        expect(again.matrices()).toEqual(camp.matrices());
-        again.dispose();
+    describe('built twice', () => {
+        // The second full-size build and its Ultra scatter (~0.7 s for the Forest alone) are the
+        // fixture, made once here; the test compares the two builds' digests.
+        let first: Record<string, string>;
+        let second: Record<string, string>;
+        beforeAll(() => {
+            camp.at('ultra');
+            first = camp.digests();
+            const again = buildCamp(id);
+            again.at('ultra');
+            second = again.digests();
+            again.dispose();
+        });
+
+        it('grows the same cover from the same camp, every build', () => {
+            expect(Object.keys(first)).toHaveLength(camp.shrubs.length + (camp.grass instanceof CampBladeGrass ? 8 : 0));
+            expect(second).toEqual(first);
+        });
     });
 });
 

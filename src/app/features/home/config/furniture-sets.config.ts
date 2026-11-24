@@ -32,7 +32,8 @@ import type { RoomEffects } from '../../../shared/config/room-effects.config';
  * crafted, so finishing one may need a recipe.
  */
 
-export type FurnitureSetId = 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'chart';
+export type FurnitureSetId =
+    | 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth' | 'brook' | 'chart';
 
 export interface FurnitureSetDef {
     id: FurnitureSetId;
@@ -135,6 +136,70 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
         ],
         minPieces: 4,
         effects: { ambience: 'snow', light: 'candle' },
+    },
+    {
+        // Hearthside Kitchen (art-order/hearth.json): 22 pieces, 8 existing and 14 NEW, in the
+        // approved board's order. Its existing rows alone cannot complete it.
+        id: 'hearth',
+        nameKey: 'story.home.sets.hearth',
+        effectKey: 'story.home.set-effects.hearth',
+        members: [
+            'stove',
+            'hearth_chimney_hood',
+            'logs_small',
+            'kitchen_counter',
+            'hearth_sink',
+            'hearth_counter_drawers',
+            'hearth_counter_corner',
+            'hearth_work_table',
+            'rustic_stool',
+            'hearth_cupboard',
+            'hearth_wall_cabinet',
+            'hearth_spice_shelf',
+            'hearth_pot_rack',
+            'dining_table',
+            'hearth_chair',
+            'hearth_hanging_lamp',
+            'hearth_rag_rug',
+            'clock',
+            'hearth_cutting_board',
+            'hearth_crock_set',
+            'teaset',
+            'flowerpot_white',
+        ],
+        minPieces: 15,
+        effects: { light: 'dawn', mood: 'cosy' },
+    },
+    {
+        // Brookstone Washroom (art-order/brook.json): 20 pieces, 10 existing and 10 NEW, in the
+        // approved board's order. Its existing rows alone cannot complete it.
+        id: 'brook',
+        nameKey: 'story.home.sets.brook',
+        effectKey: 'story.home.set-effects.brook',
+        members: [
+            'bathtub',
+            'brook_tub_screen',
+            'brook_water_heater',
+            'brook_stone_stool',
+            'bath_sink',
+            'bath_toilet',
+            'brook_linen_cupboard',
+            'brook_bench',
+            'wall_mirror',
+            'bath_towel_rack',
+            'brook_wall_shelf',
+            'brook_frosted_window',
+            'wall_wreath',
+            'brook_sconce',
+            'brook_bath_mat',
+            'carpet_tidepool',
+            'brook_soap_dish',
+            'bath_rubber_duck',
+            'woven_basket',
+            'plant_leafy',
+        ],
+        minPieces: 14,
+        effects: { ambience: 'sparkles', mood: 'restful' },
     },
     {
         // Chartroom Study (art-order/chart.json): 20 pieces, 12 existing and 8 NEW, in the

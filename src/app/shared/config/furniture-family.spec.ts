@@ -13,6 +13,15 @@ const IDS = Object.keys(FURNITURE_REGISTRY);
 
 /** The NEW rows each approved set has shipped so far, as its art order lists them. */
 const ROOM_SET_NEW_ROWS: Partial<Record<FurnitureFamily, readonly string[]>> = {
+    hearth: [
+        'hearth_chimney_hood', 'hearth_sink', 'hearth_counter_drawers', 'hearth_counter_corner', 'hearth_work_table',
+        'hearth_cupboard', 'hearth_wall_cabinet', 'hearth_spice_shelf', 'hearth_pot_rack', 'hearth_chair',
+        'hearth_hanging_lamp', 'hearth_rag_rug', 'hearth_cutting_board', 'hearth_crock_set',
+    ],
+    brook: [
+        'brook_tub_screen', 'brook_water_heater', 'brook_stone_stool', 'brook_linen_cupboard', 'brook_bench',
+        'brook_wall_shelf', 'brook_frosted_window', 'brook_sconce', 'brook_bath_mat', 'brook_soap_dish',
+    ],
     chart: [
         'chart_captain_chair', 'chart_map_table', 'chart_map_chest', 'chart_bookcase_corner',
         'chart_ship_lantern', 'chart_compass_rug', 'chart_spyglass', 'chart_inkstand',

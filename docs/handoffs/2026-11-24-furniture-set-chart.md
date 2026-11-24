@@ -3,9 +3,11 @@
 The third set in the approved list of
 `docs/art/furniture-sets-2026-11/README.md` (Snug Burrow, Hearthside Kitchen,
 Chartroom Study, Brookstone Washroom, Emberglow Parlor), built from
-`art-order/chart.json` and its `provenance/chart.json`. Neither set 1 nor
-set 2 was on `main` when this branched, so `chart` is the first row after the
-six art-group sets at the END of `FURNITURE_SETS`.
+`art-order/chart.json` and its `provenance/chart.json`. Hearthside Kitchen
+(set 2, #1853) and Brookstone Washroom (set 4, #1856) landed on `main` while
+this was in review, so after merging `origin/main` the order in
+`FURNITURE_SETS` is the six art-group sets, then `hearth`, `brook` and
+`chart`, in landing order, with `chart` at the END.
 
 ## Precondition
 
@@ -34,7 +36,7 @@ with a cache-busting query: the 8 sheets (`objects/Chart_*.None.png` and
   `measure:furniture-models -- --write`. The lantern is `UPRIGHT` in
   `FURNITURE_3D_FIT_ROWS`, like the other thin lamps.
 - **The fit audit and wall models**: this is set 2's change (fleet job 6913,
-  not yet on `main`), applied as the same patch so the two merge cleanly. The
+  on `main` since #1853), applied as the same patch, so it merged cleanly. The
   audit (`src/testing/furniture-3d-fit-audit.ts`) sizes a wall row's model as
   `home3dHangModel` hangs it, and the fit audit spec checks a hung row against
   `home3dHangModel`. Both review docs (`furniture-fit.md`, `scale/README.md`)
@@ -64,6 +66,22 @@ with a cache-busting query: the 8 sheets (`objects/Chart_*.None.png` and
   re-recorded the way it was first made (the roll with `setSlots` at 0, over
   today's catalog). The same method on the old catalog gave back the old
   golden exactly, and the slots still add exactly two set rows each day.
+
+## The merge with sets 2 and 4 (2026-11-24)
+
+`origin/main` was merged into this branch and into the singularity branch.
+Every hand-written list keeps all three sets' rows, `hearth` and `brook`
+first, and every spec count is main's plus this set's (wall rows 39, flat
+rows 64, own-model slots 18, real registry rows 383). The manifest count stays
+564: main's fixture already listed this set's 8 sheets. No generated file was
+merged by hand. Each was taken from `main` and rewritten by its script:
+`emit:objects-manifest` (no change, the CDN's manifest is main's),
+`audit:furniture-projection`, `measure:furniture-models -- --write`,
+`audit:furniture-fit -- --write`, `audit:model-scale -- --write`,
+`generate:credits`, `i18n:state` and, in singularity,
+`generate:market-items`. The `BEFORE_SET_SLOTS` golden was re-recorded by
+the same method, the roll with `setSlots` at 0 over the merged catalog. That
+method over main's catalog gives back main's golden exactly.
 
 ## Behavior (decided)
 
@@ -98,14 +116,6 @@ with a cache-busting query: the 8 sheets (`objects/Chart_*.None.png` and
   players only after api-time is redeployed on a singularity build that
   carries the regenerated `market-items.generated.ts`. Until then the client
   and server rolls disagree on the new rows.
-- **Merging with set 2 (job 6913).** Both branches append to the same lists
-  (`FURNITURE_SETS`, `FurnitureSetId`, `LABELS`, the registry, the model
-  rows, the i18n packs, `manual.json`, the manifest fixture, the generated
-  catalog and bounds) and both bump the same spec counts. Whichever lands
-  second keeps both sets, in landing order, and sums the counts. It then
-  regenerates the catalog, the projection audit, the fit and scale docs and
-  the `BEFORE_SET_SLOTS` golden, and runs `i18n:state`. The fit-audit change
-  is the identical patch in both.
 - `rescue-gift-items.generated.ts` and `gift-catalog.generated.ts` (singularity)
   are not regenerated. Their generators read only the canonical pmd-online
   `origin/main`, so they run after this merges: `pnpm run
