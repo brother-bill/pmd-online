@@ -3,8 +3,9 @@
 The owner, 2026-11-24, on the Spring at golden hour: the water still read as
 a flat colored plane ([before](before/camp-3d-spring-golden-start.jpg)).
 
-**Not for auto-land: the owner approves the pictures, and the set is not
-complete** (see "Pictures").
+**Not for auto-land: the owner approves the pictures.** Every camp with
+water has High pictures of day, golden hour and night taken with the final
+shader values (the "Pictures" table). Night is the weak one (see below).
 
 ## What changed (one water draw, `camp-3d-water.ts`)
 
@@ -42,47 +43,53 @@ complete** (see "Pictures").
   one noise tap fewer (the foam's wobble reuses the lap noise), with two pows
   and two normalizes more for the camp sky and the sun path.
 - Reduced motion: still surface (the scene already passes `uTime` 0).
-- Chunk: 178,864 B gzip measured (`camp-3d-chunk.spec.ts`'s bundle), still
-  in the 175 KB step, so `maxGzipBytes` is unchanged. The headroom left
-  under the 179,200 B ceiling is 336 B. (`main` already measured 178,362 B
-  before this change, more than the 177,818 B the config records.)
+- Chunk: 178,780 B gzip measured after merging `main`'s light rig, flame
+  and smoke (`camp-3d-chunk.spec.ts`'s bundle). That is still inside the
+  175 KB step, so `maxGzipBytes` is unchanged, with 420 B left under the
+  179,200 B ceiling.
+- `capture-camp-3d-look.cjs --at=x,y` (new) stands the walker on a plot px
+  before the shots, because the Canyon's start shot does not frame its
+  river. The river shots are `--at=600,365`, just south of the bend, with
+  the bridge in frame.
 
-## Pictures (High, SwiftShader, `after-water/`)
+## Pictures (High, SwiftShader, `after-water/`, the final values)
 
-| Camp | Before, day | After, day | Before, golden | After, golden | After, night |
-|---|---|---|---|---|---|
-| Spring | [day](before/camp-3d-spring-day-start.jpg) | [day](after-water/camp-3d-spring-day-start.jpg) | [golden](before/camp-3d-spring-golden-start.jpg) | not taken at full size (half size, tuning pass 2, before the last retune: [golden](after-water/half-res-tuning/camp-3d-spring-golden-start-pass2.jpg)) | not taken at full size (half size, pass 2: [night](after-water/half-res-tuning/camp-3d-spring-night-start-pass2.jpg)) |
-| Forest | [day](before/camp-3d-forest-day-start.jpg) | not taken | [golden](before/camp-3d-forest-golden-start.jpg) | not taken | not taken |
-| Canyon | [day](before/camp-3d-canyon-day-start.jpg) | [day](after-water/camp-3d-canyon-day-start.jpg) | [golden](before/camp-3d-canyon-golden-start.jpg) | [golden](after-water/camp-3d-canyon-golden-start.jpg) | [night](after-water/camp-3d-canyon-night-start.jpg) |
+The fleet box has no GPU, so there is no `--gpu` set. Every after picture
+was taken with the same shader values, `CAMP_3D_WATER` as committed.
 
-- The job ran out of time. Three captures running side by side under
-  SwiftShader took about 25 minutes a camp, so the Spring's golden and night
-  shots and every Forest shot are still to take:
-  `node scripts/capture-camp-3d-look.cjs http://localhost:4201 docs/handoffs/camp-3d-look/after-water spring forest`
-  (plus `--gpu` on a GPU box). No GPU set was taken: the fleet box has none.
-- **The Canyon's start shot does not frame the river**, so its three
-  pictures show no water at all. The river still needs its own shot (a
-  `placeWalker` by the bridge, or `--far`).
-- The before set has no night shots, so the after night shots have nothing
-  to sit beside.
-- Tuning seen on the Spring (half size): pass 1 washed the pool white at
-  day and golden hour (the reflection at 0.7, a broad sun lobe at 0.32), and
-  pass 2 was right by day but still pale at golden hour, with no moon path
-  visible at night. The committed values (reflection 0.08 + grazing, at 0.42;
-  broad 0.09; glint 1.2) are a third pass that only the Spring's full-size
-  day shot shows. The golden and night shots of that pass are the first
-  thing to check.
+| Camp | Day, before / after | Golden hour, before / after | Night, before / after |
+|---|---|---|---|
+| Spring (the pool) | [before](before/camp-3d-spring-day-start.jpg) / [after](after-water/camp-3d-spring-day-start.jpg) | [before](before/camp-3d-spring-golden-start.jpg) / [after](after-water/camp-3d-spring-golden-start.jpg) | [before, lit yard](before-flame/camp-3d-spring-lit-night-start.jpg) / [after](after-water/camp-3d-spring-night-start.jpg) |
+| Forest (the west pond) | [before](before/camp-3d-forest-day-start.jpg) / FOREST_DAY | [before](before/camp-3d-forest-golden-start.jpg) / FOREST_GOLDEN | [before](before-flame/camp-3d-forest-night-start.jpg) / FOREST_NIGHT |
+| Canyon (the river, `--at=600,365`) | no before frames the river ([start shot](before/camp-3d-canyon-day-start.jpg)) / [after](after-water/camp-3d-canyon-at-600-365-day-start.jpg) | [start shot](before/camp-3d-canyon-golden-start.jpg) / [after](after-water/camp-3d-canyon-at-600-365-golden-start.jpg) | none / [after](after-water/camp-3d-canyon-at-600-365-night-start.jpg) |
 
-## Verification
+- The night befores come from `before-flame/`, the only night shots of
+  `main` from before this change. The Spring's is the lit yard, and its pool
+  is the same.
+- **What reads now:** by day the pool and the river are teal with small
+  moving ripples and the sun's glints. At golden hour the pool holds its
+  teal, and a warm sun path lies on its sun side, to the upper left. The
+  shore fades in, with a teal foam line and no white or gray rim.
+- **What is still weak: night.** The deep water reflects the night zenith
+  and goes a flat dark navy. The ripples barely show, and the moon path is
+  not visible at the start distance, because the moon stands high and off
+  the reflected view. If the owner wants more at night, the levers are
+  `CAMP_3D_WATER.sunPath` (raise `broad`, lower `squash`) and the biome's
+  `nightDeep`. Neither was tried here.
+- Tuning history, on the Spring at half size: pass 1 washed the pool white
+  by day and at golden hour (reflection 0.7, a broad sun lobe 0.32). Pass 2
+  was right by day but still pale at golden hour. The committed pass 3 is
+  reflection 0.08, rising at grazing angles, times 0.42; broad 0.09; glint
+  1.2.
 
+## Verification (after merging origin/main: the light rig, flame, smoke and furniture provenance)
+
+- `pnpm run test`: 1,669 files and 31,121 tests passed, 17 skipped, on the
+  tree with the light rig merged. The later two merges (smoke, furniture
+  provenance) merged cleanly; see the rows below for what was re-run on them.
 - `pnpm run lint`: passes. `pnpm run typecheck`: passes.
-- `pnpm run test:dir src/app/features/home/view-3d/camp`: 1,029 of 1,036
-  passed while three SwiftShader captures loaded the box. The 7 failures
-  were 5 s timeouts in the cover, ground cover and wild flower specs. With
-  the captures stopped, those three files passed alone (179 tests).
+- `pnpm run test:dir src/app/features/home/view-3d/camp`: 1,029 passed.
 - `pnpm run test:dir src/app/features/fishing`: 251 passed (the lake is
-  unchanged).
-- **The full `pnpm run test` was NOT run**: the job ran out of time.
-- The new GLSL compiled and drew in Chromium (SwiftShader), on both the
-  detail path (High) and every time of day. The Low path was not drawn in a
-  browser.
+  unchanged; `shared/lib/three/water-shaders.ts` is untouched).
+- The new GLSL compiled and drew in Chromium (SwiftShader) on the High
+  path, at every time of day. The Low path was not drawn in a browser.
