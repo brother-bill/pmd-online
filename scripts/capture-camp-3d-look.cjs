@@ -85,7 +85,7 @@ const counts = page => page.evaluate(() => {
 });
 
 /** Wait until `read` gives the same answer `times` polls running, `gapFrames` drawn frames apart. */
-async function settled(page, label, read, { times = 3, gapFrames = 4, maxPolls = 60 } = {}) {
+async function settled(page, label, read, { times = 3, gapFrames = 2, maxPolls = 60 } = {}) {
     let last;
     let same = 0;
     for (let i = 0; i < maxPolls; i++) {
@@ -153,7 +153,6 @@ async function camp(page, terrain, results) {
         tag.textContent = css;
         document.head.appendChild(tag);
     }, HIDE_CHROME);
-    await drawn(page, 4);
     for (const time of TIMES) await shoot(page, terrain, time, 'start', results);
     if (FAR) {
         // Wheel away from the middle of the canvas until the distance stops growing (the clamp).
