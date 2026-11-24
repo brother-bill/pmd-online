@@ -1408,12 +1408,16 @@ export class Camp3dScene {
         this.openingFocus.set(door.x, door.y, door.z);
         const lens = campShotLens(this.camera.aspect * (1 - this.inset));
         // A tree between the pulled-back lens and the door is a shot to pass
-        // over, and so is a lens the clear arm would pull in (`keepLensClear`).
+        // over, and so is a lens the clear arm would pull in (`keepLensClear`),
+        // and one that has the house itself in front of the leader (the
+        // Garden): its body, narrowed to stand clear of the door's sights.
         const bounds = this.lensBounds;
         const { margin } = CAMP_3D.cameraClear.arm;
+        const body: FoliageBound = { x: at.x, z: at.z - depth / 2, r: (Math.min(at.w, depth) / 2) * 0.9, y0: at.y, y1: at.y + at.h };
         return camp3dOpeningShot(feet, campOpeningPoints(feet, at, depth), (x, z) => this.world.heightAt(x, z), lens,
             campOpeningSights(feet, at),
-            (from, to) => insideAnyBound(from, bounds, margin) || bounds.some(bound => armInterval(to, from, bound, margin) !== null));
+            (from, to) => insideAnyBound(from, bounds, margin) || armInterval(to, from, body, 0) !== null
+                || bounds.some(bound => armInterval(to, from, bound, margin) !== null));
     }
 
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */
