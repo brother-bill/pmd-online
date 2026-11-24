@@ -1,10 +1,10 @@
+import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, inject } from '@angular/core';
-import { PmdWorldService } from '@singularity/contracts/angular';
-import { TURN_UNCONFIGURED_CODE, TurnCredentialsSchema, type TurnCredentials } from '@singularity/pmd-contracts';
+import { TURN_UNCONFIGURED_CODE, TurnCredentialsSchema, pmdWorld, type TurnCredentials } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { MpEventLogService, type MpTurnFetchOutcome } from './mp-event-log.service';
-import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /** One set, and the local clock it is judged by (never the server's `expiresAt`). */
@@ -46,7 +46,8 @@ interface CachedSet {
 @Injectable({ providedIn: 'root' })
 export class TurnCredentialsService {
     private readonly auth = inject(PmdAuthService);
-    private readonly api = inject(PmdWorldService);
+    /** `GET /pmd/turn-credentials`, through its route definition (`pmdRoute`). */
+    private readonly http = inject(HttpClient);
     private readonly eventLog = inject(MpEventLogService);
 
     private cached: CachedSet | null = null;
@@ -154,7 +155,8 @@ export class TurnCredentialsService {
             // An auth service that could not be asked: STUN-only too.
             return fail('error');
         }
-        const answer = await pmdCall(context => this.api.pmdGetTurnCredentials('response', false, { context }), {
+        const answer = await pmdRoute(pmdWorld.pmdGetTurnCredentials, {}, {
+            http: this.http,
             schema: TurnCredentialsSchema,
             timeoutMs: BALANCE.turnCredentialsFetchTimeoutMs,
             session: this.auth,

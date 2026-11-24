@@ -15,7 +15,7 @@ import {
 } from '../../../../testing/pmd-api-testing';
 
 /**
- * The comment transport, through the generated client (`PmdWikiService`)
+ * The comment transport, through the route definitions (`pmdWiki`)
  * and `pmdCall`, answered by `HttpTestingController`.
  *
  * The three things asserted here are the three the UI cannot check for

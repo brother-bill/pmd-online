@@ -1,13 +1,14 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { PmdFriendsService } from '@singularity/contracts/angular';
 import {
-    FRIEND_ERROR_CODES, FriendsResponseSchema, FriendRequestsResponseSchema,
+    FRIEND_ERROR_CODES, FriendsResponseSchema, FriendRequestsResponseSchema, pmdFriends,
     type Friend, type FriendRequest, type FriendErrorCode,
 } from '@singularity/pmd-contracts';
 import { FRIENDS } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestRefused, PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
 
 interface Owner { version: number; userId: number | null; signedIn: boolean }
@@ -39,7 +40,8 @@ export function worldFriendTarget(token: string): string {
 @Injectable({ providedIn: 'root' })
 export class FriendsService {
     private readonly auth = inject(PmdAuthService);
-    private readonly api = inject(PmdFriendsService);
+    /** The `/pmd/friends*` routes, through their route definitions (`pmdRouteSend`). */
+    private readonly http = inject(HttpClient);
     private readonly state = signal<FriendsState>(this.empty(this.owner()));
     private readonly visible = computed(() => {
         const state = this.state();
@@ -91,7 +93,7 @@ export class FriendsService {
         this.state.update(state => ({ ...state, outcome: null }));
         return notice;
     }
-    /** One `/pmd/friends*` operation of the generated client, with the cookie session. */
+    /** One `/pmd/friends*` route, with the cookie session. */
     private call<T>(send: PmdCallSend, schema?: PmdResponseSchema<T>): Promise<PmdRequestResult<T>> {
         return pmdCall(send, { schema, timeoutMs: FRIENDS.requestTimeoutMs, session: this.auth });
     }
@@ -128,8 +130,8 @@ export class FriendsService {
                 return;
             }
             const answers = await Promise.all([
-                this.call(context => this.api.pmdListFriends('response', false, { context }), FriendsResponseSchema),
-                this.call(context => this.api.pmdListFriendRequests('response', false, { context }), FriendRequestsResponseSchema),
+                this.call(pmdRouteSend(this.http, pmdFriends.pmdListFriends, {}), FriendsResponseSchema),
+                this.call(pmdRouteSend(this.http, pmdFriends.pmdListFriendRequests, {}), FriendRequestsResponseSchema),
             ]);
             if (!active()) return;
             const [friends, requests] = answers;
@@ -148,8 +150,7 @@ export class FriendsService {
     }
 
     send(toUserId: number): Promise<FriendsActionResult> {
-        return this.act(`player:${toUserId}`, context =>
-            this.api.pmdSendFriendRequest({ pmdSendFriendRequest: { toUserId } }, 'response', false, { context }));
+        return this.act(`player:${toUserId}`, pmdRouteSend(this.http, pmdFriends.pmdSendFriendRequest, { body: { toUserId } }));
     }
     /**
      * `send` for a world stranger (#4541, doc 50 §8), named by the card token
@@ -159,8 +160,7 @@ export class FriendsService {
      * as `player-gone`. Busy under `worldFriendTarget(token)`.
      */
     sendToWorldPeer(token: string): Promise<FriendsActionResult> {
-        return this.act(worldFriendTarget(token), context =>
-            this.api.pmdSendWorldFriendRequest({ pmdSendWorldFriendRequest: { token } }, 'response', false, { context }));
+        return this.act(worldFriendTarget(token), pmdRouteSend(this.http, pmdFriends.pmdSendWorldFriendRequest, { body: { token } }));
     }
     /** An answer (accept or decline) to request `id` is out. */
     isRequestBusy(id: number): boolean {
@@ -171,13 +171,13 @@ export class FriendsService {
         return this.busy().includes(worldFriendTarget(token));
     }
     accept(id: number): Promise<FriendsActionResult> {
-        return this.act(this.requestTarget(id), context => this.api.pmdAcceptFriendRequest({ id }, 'response', false, { context }));
+        return this.act(this.requestTarget(id), pmdRouteSend(this.http, pmdFriends.pmdAcceptFriendRequest, { params: { id: String(id) } }));
     }
     decline(id: number): Promise<FriendsActionResult> {
-        return this.act(this.requestTarget(id), context => this.api.pmdDeclineFriendRequest({ id }, 'response', false, { context }));
+        return this.act(this.requestTarget(id), pmdRouteSend(this.http, pmdFriends.pmdDeclineFriendRequest, { params: { id: String(id) } }));
     }
     remove(userId: number): Promise<FriendsActionResult> {
-        return this.act(`player:${userId}`, context => this.api.pmdRemoveFriend({ userId }, 'response', false, { context }));
+        return this.act(`player:${userId}`, pmdRouteSend(this.http, pmdFriends.pmdRemoveFriend, { params: { userId: String(userId) } }));
     }
     private requestTarget(id: number): string {
         const request = this.incoming()?.find(request => request.id === id);

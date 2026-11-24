@@ -1,9 +1,10 @@
+import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
-import { PmdPopulationService } from '@singularity/contracts/angular';
+import { pmdPopulation } from '@singularity/pmd-contracts';
 import type { InstallRequest } from '@singularity/pmd-contracts';
 import { take } from 'rxjs';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 import { uuidV4 } from '../lib/presence/uuid-v4';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
@@ -38,7 +39,8 @@ export class InstallIdService {
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
     private readonly auth = inject(PmdAuthService);
-    private readonly api = inject(PmdPopulationService);
+    /** `POST /pmd/installs`, through its route definition (`pmdRoute`). */
+    private readonly http = inject(HttpClient);
     private readonly crashReports = inject(CrashReportService);
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
@@ -132,10 +134,11 @@ export class InstallIdService {
      */
     private async post(installId: string, signedIn: boolean): Promise<boolean> {
         const body: InstallRequest = { installId };
-        const answer = await pmdCall(
-            context => this.api.pmdRegisterInstall({ pmdInstallRequest: body }, 'response', false, { context }),
-            { timeoutMs: BALANCE.presence.requestTimeoutMs, session: signedIn ? this.auth : undefined },
-        );
+        const answer = await pmdRoute(pmdPopulation.pmdRegisterInstall, { body }, {
+            http: this.http,
+            timeoutMs: BALANCE.presence.requestTimeoutMs,
+            session: signedIn ? this.auth : undefined,
+        });
         // `malformed` without a schema is a 2xx HttpClient could not read: taken all the same.
         return answer.ok || answer.refusal === 'malformed';
     }

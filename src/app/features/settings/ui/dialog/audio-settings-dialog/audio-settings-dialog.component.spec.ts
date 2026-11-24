@@ -10,8 +10,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';
-import { AuthProviderName as GeneratedProvider } from '@singularity/contracts/angular';
-import type { AuthIdentity } from '@singularity/contracts/angular';
+import type { AuthIdentity } from '@singularity/auth-contract';
 import { BrobotTransferService } from '../../../../../core/services/transfer/brobot-transfer.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { BuildVersionService } from '../../../../../core/services/build-version/build-version.service';
@@ -567,9 +566,9 @@ describe('Settings Credits', () => {
 
 
 describe('Settings private sign-in methods', () => {
-    const google: AuthIdentity = { provider: GeneratedProvider.Google, displayName: 'Private Google name',
+    const google: AuthIdentity = { provider: 'google', displayName: 'Private Google name',
         email: 'private@example.com', emailVerified: true, linkedAt: '2026-10-14' };
-    const twitch: AuthIdentity = { ...google, provider: GeneratedProvider.Twitch, displayName: 'Streamer', email: null };
+    const twitch: AuthIdentity = { ...google, provider: 'twitch', displayName: 'Streamer', email: null };
     let events: Subject<{ type: string; action: string }>;
     let dialogs: DialogService;
     let settings: AudioSettingsDialogComponent;

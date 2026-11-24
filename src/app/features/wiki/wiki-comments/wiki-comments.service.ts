@@ -1,5 +1,5 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { PmdWikiService } from '@singularity/contracts/angular';
 import {
     GameVersionSchema,
     WIKI_COMMENT_ERRORS,
@@ -8,6 +8,7 @@ import {
     WikiCommentBodySchema,
     WikiCommentPageSchema,
     WikiCommentSchema,
+    pmdWiki,
 } from '@singularity/pmd-contracts';
 import type { WikiComment, WikiCommentErrorCode, WikiCommentPage } from '@singularity/pmd-contracts';
 import { WIKI_COMMENTS } from '../../../shared/config/balance.config';
@@ -18,6 +19,7 @@ import {
 } from '../../../core/services/build-version/build-version.service';
 import { pmdCall } from '../../../shared/lib/http/pmd-call';
 import type { PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestRefused } from '../../../shared/lib/http/pmd-request';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
@@ -77,7 +79,8 @@ export type WikiCommentWrite =
 export class WikiCommentsService {
     private readonly auth = inject(PmdAuthService);
     private readonly build = inject(BuildVersionService);
-    private readonly api = inject(PmdWikiService);
+    /** The `/pmd/wiki/comments*` routes, through their route definitions (`pmdRouteSend`). */
+    private readonly http = inject(HttpClient);
 
     /** Does this player have an account to post with? */
     get signedIn(): boolean {
@@ -97,14 +100,9 @@ export class WikiCommentsService {
         cursor: string | null = null,
         patch: string | null = null,
     ): Promise<WikiCommentPage | null> {
-        return this.readPage(ctx =>
-            this.api.pmdListWikiComments(
-                { ...pageQuery(cursor), ...(patch ? { patch } : {}) },
-                'response',
-                false,
-                { context: ctx },
-            ),
-        );
+        return this.readPage(pmdRouteSend(this.http, pmdWiki.pmdListWikiComments, {
+            query: { ...pageQuery(cursor), ...(patch ? { patch } : {}) },
+        }));
     }
 
     /**
@@ -112,11 +110,10 @@ export class WikiCommentsService {
      * only its direct answers, which is what makes it read as a conversation.
      */
     listReplies(rootId: string, cursor: string | null = null): Promise<WikiCommentPage | null> {
-        return this.readPage(ctx =>
-            this.api.pmdListWikiCommentReplies({ rootId, ...pageQuery(cursor) }, 'response', false, {
-                context: ctx,
-            }),
-        );
+        return this.readPage(pmdRouteSend(this.http, pmdWiki.pmdListWikiCommentReplies, {
+            params: { rootId },
+            query: pageQuery(cursor),
+        }));
     }
 
     // ─── writes ───
@@ -126,24 +123,22 @@ export class WikiCommentsService {
         const refusal = checkBody(body);
         if (refusal) return { ok: false, reason: refusal };
         const gameVersion = this.gameVersion();
-        const pmdPostWikiComment = {
+        const comment = {
             body: body.trim(),
             ...(parentId ? { parentId } : {}),
             ...(gameVersion ? { gameVersion } : {}),
         };
-        return this.write(ctx =>
-            this.api.pmdPostWikiComment({ pmdPostWikiComment }, 'response', false, { context: ctx }),
-        );
+        return this.write(pmdRouteSend(this.http, pmdWiki.pmdPostWikiComment, { body: comment }));
     }
 
     /** Rewrite your own comment; the answer carries the new `editedAt`. */
     async editComment(id: string, body: string): Promise<WikiCommentWrite> {
         const refusal = checkBody(body);
         if (refusal) return { ok: false, reason: refusal };
-        const pmdEditWikiComment = { body: body.trim() };
-        return this.write(ctx =>
-            this.api.pmdEditWikiComment({ id, pmdEditWikiComment }, 'response', false, { context: ctx }),
-        );
+        return this.write(pmdRouteSend(this.http, pmdWiki.pmdEditWikiComment, {
+            params: { id },
+            body: { body: body.trim() },
+        }));
     }
 
     /**
@@ -152,9 +147,7 @@ export class WikiCommentsService {
      * the tombstone's `id`/`rootId` say where it was.
      */
     deleteComment(id: string): Promise<WikiCommentWrite> {
-        return this.write(ctx =>
-            this.api.pmdDeleteWikiComment({ id }, 'response', false, { context: ctx }),
-        );
+        return this.write(pmdRouteSend(this.http, pmdWiki.pmdDeleteWikiComment, { params: { id } }));
     }
 
     /**
@@ -203,9 +196,9 @@ export class WikiCommentsService {
     }
 }
 
-/** The page size every read asks for, and the cursor when there is one. */
-function pageQuery(cursor: string | null): { limit: number; cursor?: string } {
-    return { limit: WIKI_COMMENT_LIMITS.pageDefault, ...(cursor ? { cursor } : {}) };
+/** The page size every read asks for, and the cursor when there is one, in their wire form. */
+function pageQuery(cursor: string | null): { limit: string; cursor?: string } {
+    return { limit: String(WIKI_COMMENT_LIMITS.pageDefault), ...(cursor ? { cursor } : {}) };
 }
 
 /**

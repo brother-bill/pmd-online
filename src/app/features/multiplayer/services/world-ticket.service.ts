@@ -1,9 +1,10 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { PmdWorldService } from '@singularity/contracts/angular';
+import { pmdWorld } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { WorldTicketRefusal } from '../lib/world-room';
 import { WorldConfigService } from './world-config.service';
-import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 
 const TICKET_TIMEOUT_MS = 8_000;
 
@@ -33,13 +34,15 @@ export class WorldTicketError extends Error {
 export class WorldTicketService {
     private readonly auth = inject(PmdAuthService);
     private readonly config = inject(WorldConfigService);
-    private readonly api = inject(PmdWorldService);
+    /** `POST /pmd/world/ticket`, through its route definition (`pmdRoute`). */
+    private readonly http = inject(HttpClient);
 
     async ticket(): Promise<string> {
         // A test relay's ticket is the suite's stub, which needs no session
         // (`WorldConfigService.ticketsWithoutSession`).
         if (!this.auth.isSignedIn() && !this.config.ticketsWithoutSession()) throw new WorldTicketRefusal('auth');
-        const answer = await pmdCall(context => this.api.pmdMintWorldTicket('response', false, { context }), {
+        const answer = await pmdRoute(pmdWorld.pmdMintWorldTicket, {}, {
+            http: this.http,
             timeoutMs: TICKET_TIMEOUT_MS,
             session: this.auth,
         });
