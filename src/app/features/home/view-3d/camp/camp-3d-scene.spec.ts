@@ -709,7 +709,7 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         scene.dispose();
     });
 
-    it('keeps a fire\'s effects to their own budget on top once their chunk lands: three point draws at Full, none at Light', async () => {
+    it('keeps a fire\'s effects to their own budget on top once their chunk lands: three draws at Full (flame, embers, smoke), none at Light', async () => {
         const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('explorer_campfire_set', 2, 3)] };
         // Motion on: reduced motion shows the flames alone (`camp-3d-vfx.spec.ts`).
         const { scene, three } = build({ yard, graphics: graphicsForQuality('full'), reducedMotion: false });
@@ -722,7 +722,8 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
             scene.setGraphics(settings);
             const fire = { main: 0, shadow: 0, ao: 0 };
             three.getObjectByName('camp-3d-fire')!.traverseVisible(object => {
-                if (!(object instanceof THREE.Points)) return;
+                // Every draw under the fire but its glow (a sprite, the camp chunk's): the flame's mesh and the points.
+                if (!(object instanceof THREE.Points || object instanceof THREE.Mesh)) return;
                 fire.main++;
                 if (settings.shadowMapSize > 0 && object.castShadow) fire.shadow++;
                 if (settings.ambientOcclusion && !hidden.includes(object)) fire.ao++;
