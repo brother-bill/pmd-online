@@ -1,7 +1,7 @@
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 
 import type { CampBiomeHedge } from '../../config/camp-biome.config';
-import type { ShrubKind } from './camp-3d-foliage-geometry';
+import { HEDGE_BUSH_REACH } from './camp-3d-foliage-geometry';
 
 /**
  * The Garden's hedges in 3D (#4818), drawn for the 3D view first: the 2D
@@ -15,23 +15,22 @@ import type { ShrubKind } from './camp-3d-foliage-geometry';
  *   never nearer the path than the row's front bush on the line, the bigger
  *   plants set back into the meadow. The rows ARE the path's 2D walls
  *   (`garden.json`'s obstacles), so a gap would be an invisible wall.
- * - `hedgeSpecimens`: the few shrubs standing alone in the meadow behind a row.
  *
- * Pure painting-px math from the authoring, no world: the wild flowers'
- * keep-out (`campFlowerKeepOut`) reads the same plants `CampFoliage` stands.
- * The rest of the cover's clumps are `camp-3d-clumps.ts`.
+ * Pure painting-px math from the authoring, no world. Part of the crowns'
+ * lazy chunk (`CAMP_CROWNS.hedges`), beside the builds it lays out; the wild
+ * flowers' keep-out (`campFlowerKeepOut`) keeps off the row's whole depth
+ * instead (`HEDGE_DEPTH`), which every plant here stands inside. The meadows'
+ * specimen shrubs are `hedgeSpecimens` (`camp-3d-foliage.ts`) and the rest
+ * of the cover's clumps `camp-3d-clumps.ts`.
  */
-
-/**
- * A palette bush's reach at scale 1, as the hedge and its keep-out measure it
- * (`bush()`'s widest leaf card off its axis is `BUSH_REACH`, 0.6, under it).
- */
-export const HEDGE_BUSH_REACH = 0.61;
 
 /** The palette bushes a hedge mixes: `bush:0`, `bush:1` and `bush:2`. */
 const HEDGE_KINDS = 3;
 
-/** A hedge plant's scale over its row's `scale`: from `min` to `min + spread`. */
+/**
+ * A hedge plant's scale over its row's `scale`: from `min` to `min + spread`.
+ * With `HEDGE_WANDER`, its farthest reach off the line is under `HEDGE_DEPTH`.
+ */
 const HEDGE_SIZE = { min: 0.85, spread: 0.75 } as const;
 /** Its height over its width: from `min` to `min + spread`, so the top is never one line. */
 const HEDGE_HEIGHT = { min: 0.75, spread: 0.6 } as const;
@@ -50,15 +49,6 @@ export interface HedgePlant {
     readonly sy: number;
     /** Which palette bush (`bush:<v>`), 0 to 2. */
     readonly v: number;
-    readonly turn: number;
-}
-
-/** A specimen shrub in a meadow (`CampBiomeHedge.specimens`): its foot (world), kind, scale and turn. */
-export interface HedgeSpecimen {
-    readonly x: number;
-    readonly z: number;
-    readonly kind: ShrubKind;
-    readonly s: number;
     readonly turn: number;
 }
 
@@ -143,15 +133,4 @@ function hedgeRow(hedge: CampBiomeHedge, worldPerPx: number): HedgePlant[] {
 /** Every hedge row's plants (`cover.hedges`), row by row, world units. */
 export function hedgePlants(hedges: readonly CampBiomeHedge[], worldPerPx: number): HedgePlant[] {
     return hedges.flatMap(hedge => hedgeRow(hedge, worldPerPx));
-}
-
-/** Every row's specimen shrubs (`CampBiomeHedge.specimens`), world units, each turned by the golden angle. */
-export function hedgeSpecimens(hedges: readonly CampBiomeHedge[], worldPerPx: number): HedgeSpecimen[] {
-    return hedges.flatMap(hedge => hedge.specimens ?? []).map((specimen, i) => ({
-        x: specimen.x * worldPerPx,
-        z: specimen.y * worldPerPx,
-        kind: specimen.kind,
-        s: specimen.scale,
-        turn: (i * 2.399963) % (Math.PI * 2),
-    }));
 }

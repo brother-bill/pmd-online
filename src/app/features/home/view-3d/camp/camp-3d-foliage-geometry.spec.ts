@@ -2,11 +2,10 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import {
-    BUSH_PALETTES, BUSH_REACH, CONIFER_PALETTES, conifer, FERN, fern, grassTuft, leafClusterPixels,
+    BUSH_PALETTES, BUSH_REACH, CONIFER_PALETTES, HEDGE_BUSH_REACH, conifer, FERN, fern, grassTuft, leafClusterPixels,
     leafClusterTexture, OAK_PALETTES, oak, rock, SHRUB_PALETTES, SHRUB_REACH, type ShrubKind,
 } from './camp-3d-foliage-geometry';
 import { bush, bushForm, CAMP_CROWNS, CROWN_TRIANGLES, shrub, solidBush, SPRIG, sprigPixels } from './camp-3d-crowns';
-import { HEDGE_BUSH_REACH } from './camp-3d-hedge';
 
 /** The camp's procedural plants and rocks (ticket #3338). */
 

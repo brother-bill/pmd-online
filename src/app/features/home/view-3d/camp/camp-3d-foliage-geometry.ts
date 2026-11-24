@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { campClumps } from './camp-3d-clumps';
+import type { hedgePlants } from './camp-3d-hedge';
 import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
 
 /**
@@ -317,6 +318,19 @@ export function conifer(seed: number, pal: Palette, round = false): TreeGeometry
  */
 export const BUSH_REACH = 0.6;
 
+/**
+ * A palette bush's reach at scale 1, as a Garden hedge (`camp-3d-hedge.ts`)
+ * and the flowers' keep-out measure it: `BUSH_REACH` and a margin.
+ */
+export const HEDGE_BUSH_REACH = 0.61;
+
+/**
+ * How far a hedge row's plants reach off its line at most, in the row's
+ * scales (`hedgePlants`: the biggest, set farthest back, out to its own
+ * reach). The flowers keep off that whole band (`campFlowerKeepOut`).
+ */
+export const HEDGE_DEPTH = 1.53;
+
 /** The other shrubs (`cover.shrubs`): an upright privet, a low spreading mound, a shrub in flower. */
 export type ShrubKind = 'upright' | 'spreading' | 'flowering';
 
@@ -352,6 +366,8 @@ export interface CampCrowns {
     sprigTexture(size: number): THREE.DataTexture;
     /** The bushes and shrubs laid out as clumps (`campClumps`, `camp-3d-clumps.ts`), for a camp whose row has them. */
     clumps: typeof campClumps;
+    /** A Garden's hedge rows as natural hedges (`hedgePlants`, `camp-3d-hedge.ts`). */
+    hedges: typeof hedgePlants;
 }
 
 /**

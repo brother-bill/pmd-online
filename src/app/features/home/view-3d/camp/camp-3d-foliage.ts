@@ -11,7 +11,6 @@ import {
 } from './camp-3d-foliage-geometry';
 import type { FoliageBound } from './camp-3d-camera-clear';
 import type { ClumpAnchor } from './camp-3d-clumps';
-import { hedgePlants, hedgeSpecimens } from './camp-3d-hedge';
 import { CARD_FADE, foliageMaterials, type FoliageMaterials, type FoliageUniforms } from './camp-3d-materials';
 import type { CampWorld, WorldRect } from './camp-world';
 
@@ -125,6 +124,26 @@ const GOLDEN = 0.6180339887498949;
 export function keptAtShare(i: number, share: number): boolean {
     if (share >= 1) return true;
     return (((i + 1) * GOLDEN) % 1) < share;
+}
+
+/** A specimen shrub in a meadow (`CampBiomeHedge.specimens`): its foot (world), kind, scale and turn. */
+export interface HedgeSpecimen {
+    readonly x: number;
+    readonly z: number;
+    readonly kind: ShrubKind;
+    readonly s: number;
+    readonly turn: number;
+}
+
+/** Every hedge row's specimen shrubs (`CampBiomeHedge.specimens`), world units, each turned by the golden angle. */
+export function hedgeSpecimens(hedges: readonly CampBiomeHedge[], worldPerPx: number): HedgeSpecimen[] {
+    return hedges.flatMap(hedge => hedge.specimens ?? []).map((specimen, i) => ({
+        x: specimen.x * worldPerPx,
+        z: specimen.y * worldPerPx,
+        kind: specimen.kind,
+        s: specimen.scale,
+        turn: (i * 2.399963) % (Math.PI * 2),
+    }));
 }
 
 /**
@@ -490,7 +509,7 @@ export class CampFoliage {
         // reach (~1.4 of its scale across the narrow way) stays on its box.
         standIns.forEach((standIn, i) => putRock(standIn.x, standIn.z, standIn.r / STAND_IN_REACH, i % 3, 0.12, true));
 
-        const hedgesAt = hedgePlants(cover.hedges ?? [], world.field.worldPerPx);
+        const hedgesAt = scatterOf.crowns.hedges(cover.hedges ?? [], world.field.worldPerPx);
         const bushGeometries = bushPalettes.map((pal, v) => scatterOf.crowns.bush(11 + v, pal));
         const bushShapes = bushGeometries.map(geometry => shapeOf(geometry));
         // The clumps (`cover.clumps`), from a stream of the camp's own: the palette bushes, then the shrubs.

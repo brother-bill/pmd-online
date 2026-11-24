@@ -7,6 +7,7 @@ import {
     type CampCrowns, type Palette, type Rng, type ShrubKind,
 } from './camp-3d-foliage-geometry';
 import { campClumps } from './camp-3d-clumps';
+import { hedgePlants } from './camp-3d-hedge';
 import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
 
 /**
@@ -576,4 +577,4 @@ export function sprigTexture(size: number): THREE.DataTexture {
 }
 
 /** What `CampFoliage` builds its bushes and shrubs from. */
-export const CAMP_CROWNS: CampCrowns = { bush, shrub, solidBush, sprigTexture, clumps: campClumps };
+export const CAMP_CROWNS: CampCrowns = { bush, shrub, solidBush, sprigTexture, clumps: campClumps, hedges: hedgePlants };
