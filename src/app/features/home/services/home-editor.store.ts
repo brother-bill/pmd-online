@@ -55,6 +55,7 @@ import {
     validatePlacement,
     yardShape,
 } from '../../../shared/lib/home-layout/placement';
+import { snapFreePose } from '../../../shared/lib/home-layout/snap';
 import type {
     Cell,
     FootprintBox,
@@ -2439,9 +2440,25 @@ export class HomeEditorStore {
         return turnPose(def, this._rot(), this._heading());
     }
 
-    /** A pointed point on the placement quantum in Free; a cell (already whole) as it is in Snap. */
+    /**
+     * A pointed point on the placement quantum in Free, pulled flush onto a
+     * room edge, the back wall line or a neighbor's edge within
+     * `BALANCE.homeFreeSnapTiles` when the rules accept it there
+     * (`snapFreePose`, #4859); a cell (already whole) as it is in Snap.
+     *
+     * Only a POINTED position comes here (`setCursor`, `previewAt`,
+     * `placeAt`: pointer, touch and the 3D drag). `moveCursor`'s nudges stay
+     * exact 1/16 steps, so a key or pad press moves exactly what it says.
+     */
     private onQuantum(cell: Cell): Cell {
-        return this.fineSteps() ? { x: quantizeTile(cell.x), y: quantizeTile(cell.y) } : cell;
+        if (!this.fineSteps()) return cell;
+        const point = { x: quantizeTile(cell.x), y: quantizeTile(cell.y) };
+        const def = this.heldDef();
+        const room = this.room();
+        if (!def || !room) return point;
+        const { room: _room, ...rules } = this.contextFor(room);
+        const snapped = snapFreePose(room, def, { ...point, ...this.turnInHand(def) }, this._lifted()?.item.instanceId, rules);
+        return { x: snapped.x, y: snapped.y };
     }
 
     /**

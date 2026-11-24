@@ -2139,6 +2139,41 @@ describe('Free placement (doc 73 §6, H2)', () => {
         expect(store.room()!.placed[0]).toMatchObject({ x: 1.6875, y: 2.1875 });
     });
 
+    it('a pointed Free point lands flush on a neighbor or a wall within a quarter tile; nudges stay exact (#4859)', async () => {
+        const { save, store } = setup(s => {
+            stock(s, 'crate');
+            s.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [
+                { instanceId: 'crate-1', furnitureId: 'crate', x: 2, y: 2, rot: 0 },
+            ] }] };
+        });
+        await store.openEditor();
+        store.toggleFreePlacement();
+        store.select('crate');
+        // Hover a sixteenth-and-a-bit off the placed crate's right edge: it sits flush.
+        store.previewAt({ x: 3.1875, y: 2.5 });
+        expect(store.cursor()).toEqual({ x: 3, y: 2.5 });
+        // A key nudge away is one exact art px, and it is not pulled back.
+        store.moveCursor(1, 0);
+        expect(store.cursor()).toEqual({ x: 3 + BALANCE.homeFreeNudgeTiles, y: 2.5 });
+        // A tap near the corner of the left wall and the back wall line goes into the corner.
+        store.setCursor({ x: 0.125, y: 1.25 });
+        expect(store.cursor()).toEqual({ x: 0, y: 1 });
+        // Just past reach, nothing pulls.
+        store.setCursor({ x: 0.3125, y: 1.3125 });
+        expect(store.cursor()).toEqual({ x: 0.3125, y: 1.3125 });
+        // A click places where the snap put it: flush on the right wall.
+        expect(await store.placeAt({ x: 6.8125, y: 3.5 })).toBe(true);
+        expect(rows(save).find(row => row['instanceId'] !== 'crate-1')).toMatchObject({ x: 7, y: 3.5 });
+    });
+
+    it('Snap mode never edge-snaps: a pointed cell is the cell', async () => {
+        const { store } = setup(s => stock(s, 'crate'));
+        await store.openEditor();
+        store.select('crate');
+        store.setCursor({ x: 1, y: 1 });
+        expect(store.cursor()).toEqual({ x: 1, y: 1 });
+    });
+
     it('a lifted free piece keeps its pose until it is moved, and lifts from any cell it covers', async () => {
         const { save, store } = setup(s => {
             s.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [
