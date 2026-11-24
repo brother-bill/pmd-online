@@ -130,6 +130,96 @@ const KEEPERS = [
     { name: 'Ampharos', at: 'guild', seed: 17 },
 ];
 
+/**
+ * What the game changes about the contract as it reads it (2026-11-22/23,
+ * square-v5-contract.ts `SQUARE_V5_RETIRED`, square-v5-layout.ts
+ * `SQUARE_V5_STATION_NUDGES`): Sudowoodo's stall left for the player's base,
+ * and the Kecleon brothers stand a pixel right of the export's points. Each
+ * holds only while the contract still says what it said.
+ */
+const RETIRED_OBJECTS = ['stall-back', 'stall-counter'];
+const STATION_NUDGES = [
+    { key: 'shop', at: [283, 237], to: [284, 237] },
+    { key: 'tmshop', at: [299, 237], to: [300, 237] },
+];
+
+/**
+ * The station lights (square-v5-station-lights.ts, owner playtest
+ * 2026-11-22: "The kecleon shop is not lit up in any way"): lanterns cut off
+ * the square's own lamp post and hung on the art, the warm spill each lit
+ * stall or doorway throws on the ground in front of it, the four street
+ * lamps whose pools reach further than the contract gives them, and
+ * Ampharos's tail. The game's numbers, copied (`BALANCE.lightMap`).
+ */
+const LANTERN_SHEET = 'objects/lamp-w-hedge-s-208-393.png';
+const LANTERN_CUTS = {
+    bracket: { x: 12, y: 11, w: 10, h: 16, flame: [5.5, 11.5] },
+    sconce: { x: 14, y: 15, w: 8, h: 12, flame: [3.5, 7.5] },
+};
+const STATION_LIGHT = { lanternColour: 0xffc070, lanternStrength: 0.92, spillColour: 0xf8b860, spillStrength: 0.62, guildGlow: { radius: 76, colour: 0xffe6a8, strength: 0.78 } };
+const KECLEON_YARD = { id: 'yard-256-248', x: 255, y: 247, footY: 260 };
+const BOARD = { id: 'board', x: 839, y: 244, footY: 279 };
+const DOME_COUNTER = { id: 'dome-counter', x: 604, y: 471, footY: 524 };
+const DOME = { id: 'dome-body', x: 597, y: 362, footY: 472 };
+const COUNTER_DOORS = [
+    { name: 'chansey', object: { id: 'house-orange-784-256', x: 739, y: 119, footY: 256 }, centerX: 783.5 },
+    { name: 'persian', object: { id: 'house-green', x: 595, y: 143, footY: 256 }, centerX: 639.5 },
+    { name: 'party', object: { id: 'house-teal', x: 347, y: 143, footY: 256 }, centerX: 391.5 },
+];
+const doorLanterns = d => [
+    { id: `${d.name}-door-w`, object: d.object, cut: 'sconce', flip: false, x: d.centerX - 18.5, y: 237, radius: 34 },
+    { id: `${d.name}-door-e`, object: d.object, cut: 'sconce', flip: true, x: d.centerX + 11.5, y: 237, radius: 34 },
+];
+const LANTERNS = [
+    { id: 'kecleon-w', object: KECLEON_YARD, cut: 'bracket', flip: false, x: 264, y: 233, radius: 44 },
+    { id: 'kecleon-e', object: KECLEON_YARD, cut: 'bracket', flip: true, x: 310, y: 233, radius: 44 },
+    ...COUNTER_DOORS.flatMap(doorLanterns),
+    { id: 'board-e', object: BOARD, cut: 'bracket', flip: false, x: 884, y: 258, radius: 52 },
+    { id: 'xatu-w', object: DOME_COUNTER, cut: 'bracket', flip: false, x: 621, y: 496, radius: 44 },
+    { id: 'xatu-e', object: DOME_COUNTER, cut: 'bracket', flip: true, x: 666, y: 496, radius: 44 },
+    { id: 'dome-painted', object: DOME, cut: 'painted', flip: false, x: 603.5, y: 450, radius: 40 },
+];
+const SPILLS = [
+    { id: 'kecleon-front', object: KECLEON_YARD, x: 292, y: 266, radius: 46, lanterns: ['kecleon-w', 'kecleon-e'] },
+    ...COUNTER_DOORS.map(d => ({ id: `${d.name}-step`, object: d.object, x: d.centerX, y: 262, radius: 38, lanterns: [`${d.name}-door-w`, `${d.name}-door-e`] })),
+    { id: 'xatu-front', object: DOME_COUNTER, x: 648, y: 530, radius: 40, lanterns: ['xatu-w', 'xatu-e'] },
+];
+/** `SQUARE_V5_LAMP_REACH`: a contract lamp at this light reaches this far. */
+const LAMP_REACH = [
+    { id: 'n-plaza-w', light: [472.5, 208], radius: 80 },
+    { id: 'n-plaza-e', light: [534.5, 208], radius: 80 },
+    { id: 'gate-n', light: [929.5, 254], radius: 80 },
+    { id: 'gate-s', light: [929.5, 361], radius: 80 },
+];
+const lampRadius = l => LAMP_REACH.find(r => r.id === l.id && r.light[0] === l.light[0] && r.light[1] === l.light[1])?.radius ?? l.radius;
+/** A lantern's flame, map px: the cut's, mirrored with it (a painted one's is its own point). */
+function lanternFlame(l) {
+    if (l.cut === 'painted') return [l.x, l.y];
+    const cut = LANTERN_CUTS[l.cut];
+    return [l.x + (l.flip ? cut.w - cut.flame[0] : cut.flame[0]), l.y + cut.flame[1]];
+}
+
+/**
+ * The contract as the game reads it: the retired stall dropped, the nudged
+ * stations moved, the reaching lamps' radii, and the lanterns and spills
+ * whose object is still where their row expects it.
+ */
+export function squareAsTheGameReadsIt(raw) {
+    const objects = raw.objects.filter(o => !RETIRED_OBJECTS.includes(o.id));
+    const stations = { ...raw.stations };
+    delete stations.wareshop;
+    for (const { key, at, to } of STATION_NUDGES) {
+        const p = stations[key];
+        if (p && p.x === at[0] && p.y === at[1]) stations[key] = { ...p, x: to[0], y: to[1] };
+    }
+    const anchored = a => objects.some(o => o.id === a.id && o.x === a.x && o.y === a.y && o.footY === a.footY);
+    const sheet = objects.some(o => o.sheet === LANTERN_SHEET);
+    const lanterns = LANTERNS.filter(l => (sheet || l.cut === 'painted') && anchored(l.object));
+    const hung = new Set(lanterns.map(l => l.id));
+    const spills = SPILLS.filter(sp => anchored(sp.object) && sp.lanterns.some(id => hung.has(id)));
+    return { ...raw, objects, stations, lamps: raw.lamps.map(l => ({ ...l, radius: lampRadius(l) })), lanterns, spills };
+}
+
 // ---------------------------------------------------------------- small helpers
 
 export function mulberry32(seed) {
@@ -333,7 +423,7 @@ export class TownV5 {
         this.M = M;
         this.v5 = M.squareV5;
         if (!this.v5) throw new Error('square v5 is not in the manifest — run assets.mjs');
-        this.C = this.v5.contract;
+        this.C = squareAsTheGameReadsIt(this.v5.contract);
         this.restCam = REST_CAM;
         this.gradeNow = { ty: REST_CAM.ty };
         this.loop = null;
@@ -396,6 +486,30 @@ export class TownV5 {
             place(crispOf(img), world, Math.round(o.x), Math.round(o.y), zRow(o.footY)).dataset.order = String(order++);
         }
 
+        // the hung lanterns: cut off the lamp-post sheet, on the post or wall
+        // they hang from (a hair over their object, as the game sorts them)
+        if (C.lanterns.some(l => l.cut !== 'painted')) {
+            const post = await image(this.url(LANTERN_SHEET));
+            for (const l of C.lanterns) {
+                if (l.cut === 'painted') continue;
+                const cut = LANTERN_CUTS[l.cut];
+                const c = document.createElement('canvas');
+                c.width = cut.w;
+                c.height = cut.h;
+                const g = c.getContext('2d');
+                if (l.flip) {
+                    g.translate(cut.w, 0);
+                    g.scale(-1, 1);
+                }
+                g.drawImage(post, cut.x, cut.y, cut.w, cut.h, 0, 0, cut.w, cut.h);
+                // placed on half-pixels in the game (a sconce's x ends in .5): the film's ×3 keeps them
+                const view = crispOf(c);
+                Object.assign(view.style, { position: 'absolute', left: `${Math.round(l.x * K)}px`, top: `${Math.round(l.y * K)}px`, zIndex: String(zRow(l.object.footY)) });
+                world.appendChild(view);
+                view.dataset.order = String(order++);
+            }
+        }
+
         // lit windows, on the facade they are cut from (their own footY, else their building's)
         this.windows = [];
         for (const [i, wdef] of C.windows.entries()) {
@@ -437,6 +551,24 @@ export class TownV5 {
             place(c, world, Math.round(l.light[0]) - LAMP.head.radius, Math.round(l.light[1]) - LAMP.head.radius, Z_LAMP_GLOW);
             return { def: l, el: c, seed, noise: flickerVoice(seed), level: 1, radius: 1 };
         });
+        // the lanterns light as lamps do: a flame's glow each, its own flicker,
+        // and (in the intro) lit with the street lamp nearest it
+        this.lanterns = C.lanterns.map(l => {
+            const seed = hashString(`lamp:lantern:${l.id}`);
+            const flame = lanternFlame(l);
+            const c = document.createElement('canvas');
+            c.width = glow.width;
+            c.height = glow.height;
+            c.getContext('2d').drawImage(glow, 0, 0);
+            c.style.mixBlendMode = 'plus-lighter';
+            Object.assign(c.style, { position: 'absolute', left: `${Math.round((flame[0] - LAMP.head.radius) * K)}px`, top: `${Math.round((flame[1] - LAMP.head.radius) * K)}px`, zIndex: String(Z_LAMP_GLOW) });
+            world.appendChild(c);
+            let near = 0;
+            C.lamps.forEach((s, i) => {
+                if (Math.hypot(s.light[0] - flame[0], s.light[1] - flame[1]) < Math.hypot(C.lamps[near].light[0] - flame[0], C.lamps[near].light[1] - flame[1])) near = i;
+            });
+            return { def: l, flame, el: c, seed, noise: flickerVoice(seed), level: 1, radius: 1, near };
+        });
 
         // the light map: native map px, MULTIPLY over the world. Composed in
         // floats (ambient, then each light laid over it by its cover, each
@@ -472,6 +604,32 @@ export class TownV5 {
                 level: () => this.lamps[i].level,
             })),
             ...C.windows.map((w, i) => ({ x: w.light[0], y: w.light[1], print: printFor(w.radius, hexNum(w.color), LIGHT_MAP.windowStrength), level: () => this.windows[i].level })),
+            ...this.lanterns.map(l => ({
+                x: l.flame[0],
+                y: l.flame[1],
+                print: printFor(l.def.radius, STATION_LIGHT.lanternColour, STATION_LIGHT.lanternStrength),
+                radius: l.def.radius,
+                strength: STATION_LIGHT.lanternStrength,
+                scale: () => l.radius,
+                level: () => l.level,
+            })),
+            // a spill is as lit as the brightest of its lanterns
+            ...C.spills.map(sp => {
+                const mine = this.lanterns.filter(l => sp.lanterns.includes(l.def.id));
+                return { x: sp.x, y: sp.y, print: printFor(sp.radius, STATION_LIGHT.spillColour, STATION_LIGHT.spillStrength), level: () => Math.max(0, ...mine.map(l => l.level)) };
+            }),
+            // Ampharos's tail, wherever he keeps the guild's desk (lit with the lamp nearest him)
+            ...(C.stations.guild
+                ? [(() => {
+                      const g = C.stations.guild;
+                      let near = 0;
+                      C.lamps.forEach((s, i) => {
+                          if (Math.hypot(s.light[0] - g.x, s.light[1] - g.y) < Math.hypot(C.lamps[near].light[0] - g.x, C.lamps[near].light[1] - g.y)) near = i;
+                      });
+                      const { radius, colour, strength } = STATION_LIGHT.guildGlow;
+                      return { x: g.x, y: g.y, print: printFor(radius, colour, strength), level: () => Math.min(1, this.lampOn(near).level) };
+                  })()]
+                : []),
         ];
 
         // --- the cast: keepers, the sleeper, Pelipper's pass, the crowd's actors
@@ -598,6 +756,15 @@ export class TownV5 {
             l.el.style.opacity = String(Math.min(1, LAMP.head.alpha * l.level));
             l.el.style.transform = `scale(${l.radius.toFixed(4)})`;
         }
+        for (const l of this.lanterns) {
+            const on = this.lanternOn(l);
+            const n = flickerNoise(l.noise, t, FL);
+            const nr = flickerNoise(l.noise, t, FL, LAMP_FLICKER.radiusLag);
+            l.level = (1 + LAMP_FLICKER.intensity * n) * on.level;
+            l.radius = (1 + LAMP_FLICKER.radius * nr) * on.radius;
+            l.el.style.opacity = String(Math.min(1, LAMP.head.alpha * l.level));
+            l.el.style.transform = `scale(${l.radius.toFixed(4)})`;
+        }
         // ---- windows: lit, breathing faintly
         for (const [i, w] of this.windows.entries()) {
             const wave = 0.6 * Math.sin(2 * Math.PI * hz(w.slow) * t + w.phase) + 0.4 * Math.sin(2 * Math.PI * hz(w.fast) * t + w.phase * 1.7);
@@ -651,6 +818,11 @@ export class TownV5 {
 
     windowOn() {
         return 1;
+    }
+
+    /** A hung lantern lights with the street lamp nearest it. */
+    lanternOn(lantern) {
+        return this.lampOn(lantern.near);
     }
 
     /** The frame's last layers: Pelipper's pass, once a loop (the shipped title's), and the wordmark, settled. */

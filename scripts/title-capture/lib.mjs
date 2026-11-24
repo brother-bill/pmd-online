@@ -254,6 +254,48 @@ export async function setHudHidden(page, hidden, { overlays = false, hud = true 
     );
 }
 
+/**
+ * Place a shot's pieces through the open home editor: `{ id, x, y, rot }`,
+ * `rot` the quarter turns to give the piece before it is set down. Returns
+ * the pieces the editor refused (off the room, on another piece, on the
+ * door's path), so a staging run can say so instead of filming a gap.
+ */
+export async function placePieces(page, pieces, log, label = 'stage') {
+    const refused = [];
+    for (const piece of pieces) {
+        const placed = await page.evaluate(
+            async ([id, x, y, rot]) => {
+                const e = window.__pmdTestApi.homeEditor;
+                e.select(id);
+                for (let i = 0; i < rot; i++) e.rotate();
+                e.cursor(x, y);
+                return e.place();
+            },
+            [piece.id, piece.x, piece.y, piece.rot ?? 0],
+        );
+        if (!placed) {
+            refused.push(piece);
+            log?.(`   ${label}: could not place ${piece.id} at ${piece.x},${piece.y}`);
+            await page.evaluate(() => window.__pmdTestApi.homeEditor.select(null));
+        }
+        await sleep(150);
+    }
+    return refused;
+}
+
+/**
+ * Walk the player on film: `[{ key, seconds }]`, each key held for its
+ * seconds of film (`key: null` stands still), so a shot reads as someone
+ * playing rather than a still room (owner 2026-11-23).
+ */
+export async function walkOnFilm(page, film, steps) {
+    for (const step of steps) {
+        if (step.key) await page.keyboard.down(step.key);
+        await film.seconds(step.seconds);
+        if (step.key) await page.keyboard.up(step.key);
+    }
+}
+
 // ─── recording ───────────────────────────────────────────────────────────
 
 /** The page-side clock `startFilm` steps (virtual-clock.js). */

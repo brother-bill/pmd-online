@@ -7,14 +7,14 @@
         "song.loudness: integrated LUFS target, reached with one flat gain (audio.mjs).",
         "beats: the song's grid in FILM seconds, which the scenes are timed to (page/cuts.js reads them).",
         "Round 3 (2026-10-02; its review cuts v-town-r3* are gone, its code is variants/town-r3/): intro and title are mastered to the SAME loudness (-16 LUFS, the title song's own level, which the game plays unaltered). The title is a seamless loop: exactly 1859 frames (30.983 s) of the 30.99 s title song with no fade, the length the game loops that song at.",
-        "v-town-final / v-town-final-title (2026-10-03): the owner's final pass on round 3 — town (morning) → 100+ DUNGEONS → Bidoof → Rayquaza → Groudon → seven features on a carousel → the town at evening, night, the lamp-dot. The title is the round-3 loop with a collision-checked crowd, fliers and legendaries, and no baked text.",
+        "v-town-final / v-town-final-title (2026-10-03): the owner's final pass on round 3 \u2014 town (morning) \u2192 100+ DUNGEONS \u2192 Bidoof \u2192 Rayquaza \u2192 Groudon \u2192 seven features on a carousel \u2192 the town at evening, night, the lamp-dot. The title is the round-3 loop with a collision-checked crowd, fliers and legendaries, and no baked text.",
         "v-town-final renders with blur 10: the feature carousel slides ~40 px a frame, and 4 samples strobed its labels into doubles.",
-        "v-town-final(+-title) encode (2026-10-03, owner approved after review): x264 veryslow CRF 29, AAC 96k — 8.7→4.7 MB and 11.3→4.6 MB, SSIM 0.946/0.968 against the near-lossless masters, indistinguishable from CRF 20 at 1:1 crops; VP9 CRF 47 (constant quality, -b:v 0) 4.6/4.0 MB. 30 fps was rejected: the whole-pixel pans judder.",
-        "v-town-v5-title (2026-10-23): the title loop on square v5 — the same 1859-frame night, wordmark and crowd as v-town-final-title, on the square the game draws now (variants/town-v5/: v5's contract objects y-sorted, swaying plants, lit windows, the water, the sleeper, and the game's light map as the night). Same encode. The CDN's title-screen.mp4 is this cut's video stream alone (-map 0:v -c:v copy -an).",
+        "v-town-final(+-title) encode (2026-10-03, owner approved after review): x264 veryslow CRF 29, AAC 96k \u2014 8.7\u21924.7 MB and 11.3\u21924.6 MB, SSIM 0.946/0.968 against the near-lossless masters, indistinguishable from CRF 20 at 1:1 crops; VP9 CRF 47 (constant quality, -b:v 0) 4.6/4.0 MB. 30 fps was rejected: the whole-pixel pans judder.",
+        "v-town-v5-title (2026-10-23): the title loop on square v5 \u2014 the same 1859-frame night, wordmark and crowd as v-town-final-title, on the square the game draws now (variants/town-v5/: v5's contract objects y-sorted, swaying plants, lit windows, the water, the sleeper, and the game's light map as the night). Same encode. The CDN's title-screen.mp4 is this cut's video stream alone (-map 0:v -c:v copy -an).",
         "v-town-v5 (2026-10-24): the intro re-shot on square v5 (variants/town-v5/intro.js): town-final.js's edit, song and inserts over the v5 town at dusk, lit by the game's light map, turning to the title's night; its town runs on the title loop's clock (t - 19), so its last frame is loop frame 1858 and the title's frame 0 follows it. Same encode as v-town-final. The light map's falloff is a smooth radial gradient with a static dither (no bands), in both v5 cuts. 2026-10-24 .2: the intro goes through one day (clear day, golden evening, dusk, night; intro.js DAY), the lamps ease on (core.js LAMP_IGNITION) and flicker as one slow periodic noise in both cuts (core.js LAMP_FLICKER).",
         "v5 encode (2026-10-25, owner: the v5 videos looked soft next to the old ones; then a hard cap of 5.0 MB per mp4): two-pass ABR at the cap instead of CRF (bitrate). The renders were never the soft part (88-95% of edge energy on the 3 px block grid in the stills). The title loop: 55% of the CRF 29 file was its 16 keyframes (one per 2 s) on a loop where ~4% of pixels change a frame, so it is ONE keyframe per loop (keyint = the loop) with qcomp 0.2 (near-constant quality for near-static content) and chroma -4 for the reds, 1320k: 4.96 MB without its audio, SSIM 0.981 vs the master (CRF 29: 0.964; CRF 21 at 11.8 MB: 0.982). The intro: keyint = the cut (one keyframe; x264 codes the scene cuts as intra-heavy P-frames), qcomp 0.2, chroma -2, 2040k + 96k audio = 4.95 MB. Deblock, psy-rd, aq-mode 3 and a longer lookahead each moved SSIM by <0.005 and were dropped. The intro also snaps its moving camera to the output frame (town-v5/intro.js camAt): per-sub-frame rounding had ghosted every frame of the drift and the pan. README: Encoding the v5 cuts.",
-        "Rescue Team DX songs (2026-10-27, owner): v-town-v5 is mixed with the DX intro (rescue_team_dx/1-1-intro) and keeps its 19.0 s edit — DX plays the BRT intro beat for beat (onset-envelope cross-correlation: every beat, the 7.9 silence, the 8.11 downbeat, the 15.84 chord and the 17.25 release within 9 ms), and its file's last 2.1 s is the chord's reverb, -52 dB under the music at 19.0. v-town-v5-title is cut to the DX title song (rescue_team_dx/1-2-title-screen, decodes to 34.4816 s): 2069 frames (34.48333 s; TITLE_SCREEN_LOOP_FRAMES), one keyframe per loop, 1186k (1320k x 30.983 / 34.483, the same bytes). The v5 crowd's PERIOD is 2069/60 and its lines, emotes and apparitions are stretched with it (town-v5/crowd-data.js), so the loop is the old one slowed in time, not the old one plus 3.5 s of nobody.",
-        "v-town-v6 / v-town-v6-title (2026-11-21, fleet job 6605, REVIEW cuts, not live): the v5 cuts with every gameplay capture re-shot on the current build and the Job Board re-cast (variants/town-v6.js: BUILD on a 3D camp, COLOSSEUM, COOK from the real café; RAID dropped for want of a P2P capture). Same songs, lengths and encodes as v-town-v5 / v-town-v5-title. TITLE_FILM_CUT / TITLE_SCREEN_FILM_CUT stay v5 until the owner approves."
+        "Rescue Team DX songs (2026-10-27, owner): v-town-v5 is mixed with the DX intro (rescue_team_dx/1-1-intro) and keeps its 19.0 s edit \u2014 DX plays the BRT intro beat for beat (onset-envelope cross-correlation: every beat, the 7.9 silence, the 8.11 downbeat, the 15.84 chord and the 17.25 release within 9 ms), and its file's last 2.1 s is the chord's reverb, -52 dB under the music at 19.0. v-town-v5-title is cut to the DX title song (rescue_team_dx/1-2-title-screen, decodes to 34.4816 s): 2069 frames (34.48333 s; TITLE_SCREEN_LOOP_FRAMES), one keyframe per loop, 1186k (1320k x 30.983 / 34.483, the same bytes). The v5 crowd's PERIOD is 2069/60 and its lines, emotes and apparitions are stretched with it (town-v5/crowd-data.js), so the loop is the old one slowed in time, not the old one plus 3.5 s of nobody.",
+        "v-town-v6 / v-town-v6-title (2026-11-21, fleet job 6605, REVIEW cuts, not live): the v5 cuts with every gameplay capture re-shot on the current build and the Job Board re-cast (variants/town-v6.js: BUILD on a 3D camp, COLOSSEUM, COOK from the real caf\u00e9; RAID dropped for want of a P2P capture). Same songs, lengths and encodes as v-town-v5 / v-town-v5-title. TITLE_FILM_CUT / TITLE_SCREEN_FILM_CUT stay v5 until the owner approves."
     ],
     "fps": 60,
     "width": 1920,
@@ -274,6 +274,37 @@
         },
         "v-town-v8": {
             "output": "title-intro-v8",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "bitrate": "2040k",
+            "x264Params": "keyint=1140:qcomp=0.2:chroma-qp-offset=-2",
+            "maxrate": "8M",
+            "bufsize": "16M",
+            "song": {
+                "file": "rescue_team_dx/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/rescue_team_dx/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            },
+            "blur": 10,
+            "shutter": 0.5,
+            "preset": "veryslow",
+            "audioBitrate": "96k",
+            "webmBitrate": "0",
+            "webmCrf": 47
+        },
+        "v-town-v9": {
+            "output": "title-intro-v9",
             "duration": 19.0,
             "poster": 16.6,
             "ending": {
