@@ -48,6 +48,13 @@ the next job needs.
 
 The chunk went from 106,696 B to 108,594 B gzip, under the 120,000 B cap.
 
-## Checks
+## Checks (on the final tree)
 
-See the PR body for the run of each acceptance check.
+- `pnpm run test:dir src/app/features/colosseum`: 43 files, 480 tests passed,
+  including `colosseum-3d-chunk.spec.ts`'s cap.
+- `pnpm run lint`: exit 0 (no warnings in the touched files).
+- `pnpm run typecheck`: exit 0, all five projects.
+- `pnpm run test`: exit 0, 1664 files passed.
+- The fleet e2e guard ran `e2e/tests/colosseum-solo.spec.ts` and
+  `e2e/tests/colosseum-reload.spec.ts`: 2 passed (1.1 min).
+- `pnpm run lint:spelling`: clean.
