@@ -158,7 +158,17 @@ export const CAMP_GROUND_COVER_ROWS: Readonly<Record<TerrainId, CampGroundCoverR
             speck: { share: 1, heads: [0xb466a8, 0xd88ec4, 0x9a5aa6, 0xe0b0d8], size: { min: 0.014, spread: 0.012 }, lift: { min: 0.05, spread: 0.08 } },
         },
     },
-    cavestop: { on: false },
+    // A grass hollow in a ring of slate: moss-dark clover in the lawn and small ferns at the foot of the walls; no litter, no specks.
+    cavestop: {
+        on: true,
+        look: {
+            draws: { low: 1, tall: 0.6 },
+            clover: { tint: [0.6, 0.82, 0.6], jitter: 0.14 },
+            litter: { share: 0 },
+            fern: { size: { min: 0.07, spread: 0.08 }, tint: [0.62, 0.86, 0.66] },
+            speck: { share: 0 },
+        },
+    },
     snow: { on: false },
     canyon: { on: false },
     spring: { on: false },

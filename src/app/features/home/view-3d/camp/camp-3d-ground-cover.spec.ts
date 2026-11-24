@@ -171,12 +171,12 @@ describe('the ground cover and the wild flowers, one budget', () => {
 });
 
 /** The camps whose row is on. */
-const COVERED = ['forest', 'cliff'] as const satisfies readonly TerrainId[];
+const COVERED = ['forest', 'cliff', 'cavestop'] as const satisfies readonly TerrainId[];
 
 describe('the ground cover\'s rows', () => {
     it('has a row for every 3D camp, and the covered camps\' are on', () => {
         expect(Object.keys(CAMP_GROUND_COVER_ROWS).sort()).toEqual([...CAMP_3D_TERRAINS].sort());
-        expect(CAMP_3D_TERRAINS.filter(id => campGroundCoverOn(id))).toEqual([...COVERED]);
+        expect(CAMP_3D_TERRAINS.filter(id => campGroundCoverOn(id)).sort()).toEqual([...COVERED].sort());
         expect(campGroundCoverOn('beach')).toBe(false);
     });
 });
@@ -335,6 +335,7 @@ const CAMP_LOOKS: Readonly<Record<Exclude<(typeof COVERED)[number], 'forest'>, {
     readonly ultra: { readonly draws: readonly [number, number]; readonly kinds: Readonly<Record<GroundCoverKind, number>> };
 }>> = {
     cliff: { ultra: { draws: [2500, 1300], kinds: { clover: 0, litter: 2500, fern: 0, speck: 1300 } } },
+    cavestop: { ultra: { draws: [7000, 1092], kinds: { clover: 7000, litter: 0, fern: 1092, speck: 0 } } },
 };
 
 const builtCamps = new Map<TerrainId, { readonly camp: ReturnType<typeof realCamp>; readonly cover: CampGroundCover; readonly plants: readonly Plant[] }>();
@@ -414,6 +415,28 @@ describe('each camp\'s look, where it grows', () => {
     it('lays the Cliff\'s dry lichen over the open ledge (its `lawn`), not only at the wood\'s edge as the Forest\'s leaves', () => {
         expect(openShare('cliff', 'litter')).toBeGreaterThan(0.5);
         expect(openShare('forest', 'litter')).toBeLessThan(0.2);
+    });
+
+    it('darkens the Cave Stop\'s clover to moss against its own lawn, more than the Forest\'s, and keeps its ferns small', () => {
+        // A plant's lightness over the ground's under it, on average: its tint, jitter aside.
+        const overGround = (id: TerrainId, kind: GroundCoverKind) => {
+            const { cover } = coveredCamp(id);
+            const of = kind === 'clover' ? cover.low : cover.tall;
+            const ratios: number[] = [];
+            for (let i = 0; i < of.count; i++) {
+                if (of.kindOf(i) !== kind) continue;
+                const plant = colourOf(of, i).reduce((a, b) => a + b, 0);
+                const ground = [0, 1, 2].map(c => (of.ground[i * 4 + c] / 255) ** 2).reduce((a, b) => a + b, 0);
+                ratios.push(plant / Math.max(1e-6, ground));
+            }
+            return mean(ratios);
+        };
+        expect(overGround('cavestop', 'clover')).toBeLessThan(overGround('forest', 'clover') - 0.15);
+        const fernSize = (id: TerrainId) => {
+            const { cover } = coveredCamp(id);
+            return mean(Array.from({ length: cover.tall.count }, (_, i) => i).filter(i => cover.tall.kindOf(i) === 'fern').map(i => cover.tall.shape[i * 4]));
+        };
+        expect(fernSize('cavestop')).toBeLessThan(fernSize('forest') * 0.6);
     });
 });
 
