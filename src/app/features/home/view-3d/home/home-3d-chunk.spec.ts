@@ -102,9 +102,8 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         expect(measured.raw).toBeGreaterThan(200 * 1024);
         expect(HOME_3D.maxGzipBytes).toBe(167 * 1024);
         expect(measured.gzip).toBeLessThan(HOME_3D.maxGzipBytes);
-        // Only the look switches' door (`look-probe.ts`) is in here, never the switches.
+        // The look switches (doc 79) are the e2e probe's dynamic import, never in here.
         expect(measured.inputs.filter(input => /look-switches\.ts/.test(input))).toEqual([]);
-        expect(measured.inputs.some(input => input.endsWith('look-probe.ts'))).toBe(true);
     }, 60_000);
 
     it('is imported only by the editor and walk hosts, inside @defer', () => {

@@ -30,7 +30,6 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { PageOwnerService, type PageOwner } from '../../../../core/services/input/page-owner.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
-import { lookProbe } from '../../../../shared/lib/three/look-probe';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
 import type { GraphicsChoicePreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
@@ -1319,7 +1318,6 @@ export class Home3dViewComponent {
         const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
         if (!api) return () => undefined;
         const benchPark = new PhaserLoopPark();
-        const look = lookProbe(() => this.scene);
         const probe = {
             state: () => {
                 const room = this.room();
@@ -1364,12 +1362,15 @@ export class Home3dViewComponent {
                 this.scene?.relight();
             },
             /**
-             * The look switches (doc 79, `look-switches.ts`): each flips one
-             * thing on this room's renderer and scene, for a capture beside the
-             * shipped look. A dynamic import on the first call; every switch
-             * defaults to as-shipped, and `restore` puts every one back.
+             * The look switches (doc 79, `look-switches.ts`): this room's
+             * renderer, scene and the objects a switch names (`lookTarget`),
+             * and the switches' module, a dynamic import that no player
+             * fetches. `scripts/probe-3d-look.cjs` builds one `LookSwitches`
+             * over the target; every switch starts as shipped, and its
+             * `restore` puts every object back.
              */
-            look,
+            lookTarget: () => this.scene?.lookTarget() ?? null,
+            lookSwitches: () => import('../../../../shared/lib/three/look-switches'),
             /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
             bench: async (ms = 500, phaserParked = false) => {
                 if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
@@ -1382,7 +1383,6 @@ export class Home3dViewComponent {
         };
         api['home3d'] = probe;
         return () => {
-            look.dispose();
             benchPark.wake();
             if (api['home3d'] === probe) delete api['home3d'];
         };

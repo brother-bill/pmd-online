@@ -59,7 +59,6 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { qualityOfPreset, type GraphicsChoicePreset, type GraphicsQuality } from '../../../../shared/lib/graphics/graphics-settings';
 import { previewModelRegistry, storedModelPreview } from '../../../../shared/lib/three/model-preview';
-import { lookProbe } from '../../../../shared/lib/three/look-probe';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
 import type { Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dCursorState } from '../home/home-3d-cursor';
@@ -1319,7 +1318,6 @@ export class Camp3dViewComponent implements OnInit {
         const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
         if (!api) return () => undefined;
         const benchPark = new PhaserLoopPark();
-        const look = lookProbe(() => this.scene);
         const probe = {
             state: () => ({
                 frames: this.scene?.frameCount() ?? 0,
@@ -1442,12 +1440,15 @@ export class Camp3dViewComponent implements OnInit {
             /** Pin one preset (or 'auto', the software row under SwiftShader), as Settings → Video does: the flat-piece probe's sweep. */
             setPreset: (preset: GraphicsChoicePreset | 'auto') => this.graphics.setMode(preset),
             /**
-             * The look switches (doc 79, `look-switches.ts`): each flips one
-             * thing on this camp's renderer and scene, for a capture beside the
-             * shipped look. A dynamic import on the first call; every switch
-             * defaults to as-shipped, and `restore` puts every one back.
+             * The look switches (doc 79, `look-switches.ts`): this camp's
+             * renderer, scene and the objects a switch names (`lookTarget`),
+             * and the switches' module, a dynamic import that no player
+             * fetches. `scripts/probe-3d-look.cjs` builds one `LookSwitches`
+             * over the target; every switch starts as shipped, and its
+             * `restore` puts every object back.
              */
-            look,
+            lookTarget: () => this.scene?.lookTarget() ?? null,
+            lookSwitches: () => import('../../../../shared/lib/three/look-switches'),
             /** Pin the camp's light ('day', 'golden', 'night'), or null to follow the town's clock again. */
             setTimeOfDay: (time: CampTimeOfDay | null) => {
                 this.pinnedTime = time;
@@ -1456,7 +1457,6 @@ export class Camp3dViewComponent implements OnInit {
         };
         api['camp3d'] = probe;
         return () => {
-            look.dispose();
             benchPark.wake();
             if (api['camp3d'] === probe) delete api['camp3d'];
         };

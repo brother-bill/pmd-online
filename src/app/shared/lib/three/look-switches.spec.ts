@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { lookProbe } from './look-probe';
 import { HEMISPHERE_SPLIT, LOOK_SWITCHES, LookSwitches, type LookSwitchName, type LookTarget } from './look-switches';
 import { MODEL_FILE } from './pmd-model-library';
 
@@ -242,28 +241,5 @@ describe('look switches (doc 79)', () => {
         switches.restore();
         expect(r.sprite.visible).toBe(true);
         expect(r.scene.children.every(child => child.visible)).toBe(true);
-    });
-});
-
-describe('look probe door', () => {
-    it('loads the switches on first call, keeps one set per scene and restores on dispose', async () => {
-        const first = room({ fog: true });
-        let live: { lookTarget(): LookTarget } | null = { lookTarget: () => first.target };
-        const probe = lookProbe(() => live);
-        expect(await probe.set('fog', 'off')).toMatchObject({ applied: true });
-        expect(first.scene.fog).toBeNull();
-        expect((await probe.states())?.fog).toBe('off');
-
-        // A new scene: the old one is put back before the new set is made.
-        const second = room({ fog: true });
-        live = { lookTarget: () => second.target };
-        expect((await probe.states())?.fog).toBe('shipped');
-        expect(first.scene.fog).not.toBeNull();
-
-        await probe.set('fog', 'off');
-        probe.dispose();
-        expect(second.scene.fog).not.toBeNull();
-        expect(await probe.set('fog', 'off')).toBeNull();
-        live = null;
     });
 });
