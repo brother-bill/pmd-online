@@ -25,7 +25,7 @@ import { Home3dStrips } from './home-3d-strip';
 import { home3dDecalGeometry, Home3dDecalSampling, type Home3dDecalGround } from './home-3d-decal';
 import { home3dPanelGeometry, type Home3dPanelWall } from './home-3d-panel';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
-import { home3dHangModel, home3dModelKey, home3dSeat, home3dSpotBase, home3dStandFlower, home3dStandModel, home3dYardStandsModel, type Home3dModelSpot } from './home-3d-models';
+import { home3dHangModel, home3dModelBlob, home3dModelKey, home3dSeat, home3dSpotBase, home3dStandFlower, home3dStandModel, home3dYardStandsModel, type Home3dModelSpot } from './home-3d-models';
 import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt, Home3dWeaveArt } from './home-3d-art';
 import type { Home3dWeaveFace } from './home-3d-surface-weave';
 import { Home3dHouseFacade, type Home3dHouseLook } from './home-3d-house';
@@ -777,7 +777,26 @@ export class Home3dRoom {
                 this.showModel(piece.instanceId);
             }
         }
-        this.shadows.set([...this.pieces.values()].flatMap(visual => (visual.shadow ? [visual.shadow] : [])));
+        this.layShadows();
+    }
+
+    /**
+     * Every piece's contact shadow: a piece drawn as its picture keeps the
+     * picture's blob, on its contact line; a piece a model stands for lies on
+     * the model's own (`home3dModelBlob`), under the middle of its base, so a
+     * model centered on a deep footprint or set back against a wall never
+     * stands behind its shadow (owner 2026-11-23: "some plants / pot floats
+     * in the air it seems"). Run whenever a piece or a model comes or goes.
+     */
+    private layShadows(): void {
+        const stood = new Map<string, THREE.Object3D>();
+        for (const visual of this.models.values()) if (visual.holder) stood.set(visual.spot.instanceId, visual.holder);
+        this.shadows.set([...this.pieces.values()].flatMap(visual => {
+            if (!visual.shadow) return [];
+            const holder = stood.get(visual.piece.instanceId);
+            const blob = holder ? home3dModelBlob(holder) : null;
+            return [blob ? { ...blob, y: visual.shadow.y } : visual.shadow];
+        }));
     }
 
     /**
@@ -841,6 +860,7 @@ export class Home3dRoom {
             void this.askModel(key, visual, source);
         }
         this.seatSurfaceModels();
+        this.layShadows();
     }
 
     /**
@@ -918,6 +938,7 @@ export class Home3dRoom {
                 this.group.add(holder);
                 this.showModel(spot.instanceId);
                 this.seatSurfaceModels();
+                this.layShadows();
             },
             answered,
         );
@@ -983,6 +1004,33 @@ export class Home3dRoom {
         for (const visual of this.models.values()) if (visual.spot.instanceId === spot.on && visual.holder) under = visual.holder;
         const seat = home3dSeat(spot, under);
         holder.position.set(seat.x, seat.y, seat.z);
+    }
+
+    /**
+     * Every standing model's lowest point against what it rests on, world
+     * units: the floor (0), or for a surface piece the top of its host's
+     * model. A gap is a piece drawn floating (owner 2026-11-23: "some plants
+     * / pot floats in the air"). For a spec and the probe.
+     */
+    modelSupports(): { readonly instanceId: string; readonly modelId: string; readonly base: number; readonly support: number; readonly host: string | null }[] {
+        const out: { instanceId: string; modelId: string; base: number; support: number; host: string | null }[] = [];
+        for (const visual of this.models.values()) {
+            if (!visual.holder?.visible) continue;
+            visual.holder.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(visual.holder, true);
+            if (box.isEmpty()) continue;
+            const host = visual.spot.on;
+            let support = 0;
+            if (host !== undefined) {
+                for (const other of this.models.values()) {
+                    if (other.spot.instanceId !== host || !other.holder) continue;
+                    other.holder.updateMatrixWorld(true);
+                    support = new THREE.Box3().setFromObject(other.holder, true).max.y;
+                }
+            }
+            out.push({ instanceId: visual.spot.instanceId, modelId: visual.spot.modelId, base: box.min.y, support, host: host ?? null });
+        }
+        return out;
     }
 
     /** The instance ids drawn as a model now, in placement order: for a spec and the probe. */
