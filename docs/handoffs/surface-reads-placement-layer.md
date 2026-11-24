@@ -72,6 +72,10 @@ draws differently, and every golden and existing spec is unchanged.
 
 ## Verification
 
-From `apps/pmd-online/`: `pnpm run test:dir src/app/features/home` (217 files,
-7,793 passed, 15 skipped), `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`,
-`pnpm run lint:spelling`. Results are in the job's final report.
+From `apps/pmd-online/`, all green on 2026-11-24:
+
+- `pnpm run test:dir src/app/features/home`: 217 files, 7,793 passed, 15 skipped.
+- `pnpm run lint`: exit 0. Its only warnings are existing fixed-px font sizes in files this change does not touch.
+- `pnpm run typecheck`: exit 0.
+- `pnpm run test`: 1,669 files, 31,124 passed, 17 skipped, exit 0.
+- `pnpm run lint:spelling`: exit 0, run after this note was written.
