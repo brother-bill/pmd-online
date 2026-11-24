@@ -206,7 +206,7 @@ export class LookSwitches {
     private readonly undo = new Map<LookSwitchName, () => void>();
     private readonly current = new Map<LookSwitchName, string>();
     /** Per-render hooks (the hemisphere's colours, the sprites' white), run from the scene's `onBeforeRender`. */
-    private readonly hooks = new Map<LookSwitchName, () => void>();
+    private readonly hooks = new Map<LookSwitchName | 'hiddenSprites', () => void>();
     private sceneHook: THREE.Scene['onBeforeRender'] | null = null;
     private hidden: { object: THREE.Object3D; visible: boolean }[] = [];
     private outlines: THREE.Object3D[] = [];
@@ -269,11 +269,21 @@ export class LookSwitches {
         return this.hide(this.target.pieceObjects(instanceId));
     }
 
+    /**
+     * The view shows each actor again in its own draw (`mesh.visible =
+     * actor.visible`), so the sprites are hidden again every render too,
+     * after that draw, until `show`.
+     */
     hideSprites(): number {
-        return this.hide(this.target.sprites());
+        const n = this.hide(this.target.sprites());
+        if (n) this.hook('hiddenSprites', () => {
+            for (const mesh of this.target.sprites()) mesh.visible = false;
+        });
+        return n;
     }
 
     show(): void {
+        this.unhook('hiddenSprites');
         for (const { object, visible } of this.hidden.splice(0).reverse()) object.visible = visible;
     }
 
@@ -296,7 +306,7 @@ export class LookSwitches {
         undo?.();
     }
 
-    private hook(name: LookSwitchName, run: () => void): void {
+    private hook(name: LookSwitchName | 'hiddenSprites', run: () => void): void {
         const scene = this.target.scene;
         if (!this.sceneHook) {
             const original = scene.onBeforeRender;
@@ -310,7 +320,7 @@ export class LookSwitches {
         run();
     }
 
-    private unhook(name: LookSwitchName): void {
+    private unhook(name: LookSwitchName | 'hiddenSprites'): void {
         if (!this.hooks.delete(name) || this.hooks.size > 0 || !this.sceneHook) return;
         this.target.scene.onBeforeRender = this.sceneHook;
         this.sceneHook = null;

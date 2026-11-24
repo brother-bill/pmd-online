@@ -31,7 +31,9 @@
  *    masked pixel left out);
  *  - foot: the mean L of the piece's lowest 5 px rows over that of the
  *    floor's first 5 px rows below them, column by column (the step where
- *    the foot meets the floor);
+ *    the foot meets the floor; it carries the piece's own colour);
+ *  - contact: those floor rows under the foot over the ring (below 1: the
+ *    floor darkens where the piece stands, as a contact shadow or AO does);
  * and for the sprite: its mean L and S over its mask, against the piece
  * beside it (`sprite/model` = L sprite over L piece).
  * Summary numbers per capture: `spread`, the range of ln(body L / ring L)
@@ -81,7 +83,8 @@ const LOOK_PLAN = [
     ['unlit', 'lit'],
 ];
 /** Pieces: id, cell x, cell y, footprint w, h. The leader stands at `walker` (cells), beside the first. */
-const YARD = { pieces: [['barrel', 1, 4, 1, 1], ['crate', 3, 4, 1, 1], ['logs_small', 5, 4, 1, 1]], walker: [2.0, 5.0] };
+/** The yard's pieces on its fifth row, clear of the doorstep; the leader west of the barrel, past the door's prompt radius (3.5 cells). */
+const YARD = { pieces: [['barrel', 1, 5, 1, 1], ['crate', 3, 5, 1, 1], ['logs_small', 5, 5, 1, 1]], walker: [-0.2, 5.6] };
 const ROOM = { pieces: [['crate', 2, 3, 1, 1], ['plant_leafy', 5, 3, 1, 1], ['chest_open', 8, 3, 1, 1]], walker: [3.0, 4.0] };
 const CELL = 16;
 
@@ -241,7 +244,10 @@ function ringOver(png, points, any, k = 3) {
     return n ? { L: l / n, S: s / n, n } : { L: NaN, S: NaN, n: 0 };
 }
 
-/** The step at the foot: the piece's lowest 5 px rows over the floor's first 5 px below them, column by column. */
+/**
+ * The step at the foot, column by column: the piece's lowest 5 px rows
+ * (`inside`) and the floor's first 5 px below them (`outside`), as mean L.
+ */
 function footStep(png, m, any) {
     let inside = 0, ni = 0, outside = 0, no = 0;
     for (let x = 0; x < m.width; x++) {
@@ -261,7 +267,7 @@ function footStep(png, m, any) {
             no++;
         }
     }
-    return ni && no ? (inside / ni) / (outside / no) : NaN;
+    return { inside: ni ? inside / ni : NaN, outside: no ? outside / no : NaN };
 }
 
 function ringCells(x, y, w, h) {
@@ -278,11 +284,14 @@ function measure(png, masks) {
         if (!piece.mask) { pieces[piece.id] = null; continue; }
         const body = meanOver(png, piece.body.mask);
         const ring = ringOver(png, piece.ring, masks.any);
+        const foot = footStep(png, piece.mask, masks.any);
         const ratio = body.L / ring.L;
         if (Number.isFinite(ratio)) lnRatios.push(Math.log(ratio));
         pieces[piece.id] = {
             L: round(body.L, 1), S: round(body.S), ringL: round(ring.L, 1), ringS: round(ring.S),
-            ratio: round(ratio), dS: round(body.S - ring.S), foot: round(footStep(png, piece.mask, masks.any)),
+            ratio: round(ratio), dS: round(body.S - ring.S),
+            // The foot over the floor under it, and that floor over the ring: what grounds the piece, apart from its own colour.
+            foot: round(foot.inside / foot.outside), contact: round(foot.outside / ring.L),
         };
     }
     let sprite = null;
@@ -395,7 +404,7 @@ function delta(a, b) {
         if (!p || !q) continue;
         ratios.push(Math.abs(Math.log(q.ratio / p.ratio)));
         if (Number.isFinite(p.foot) && Number.isFinite(q.foot)) feet.push(Math.abs(Math.log(q.foot / p.foot)));
-        d[id] = { ratio: round(q.ratio - p.ratio), dS: round(q.dS - p.dS), foot: round(q.foot - p.foot) };
+        d[id] = { ratio: round(q.ratio - p.ratio), dS: round(q.dS - p.dS), foot: round(q.foot - p.foot), contact: round(q.contact - p.contact) };
     }
     d.meanAbsLnRatio = ratios.length ? round(ratios.reduce((s, v) => s + v, 0) / ratios.length) : null;
     d.meanAbsLnFoot = feet.length ? round(feet.reduce((s, v) => s + v, 0) / feet.length) : null;
@@ -406,7 +415,7 @@ function delta(a, b) {
 let sheetPage = null;
 /** Two captures side by side, half size, labelled, as one JPEG: the committed pair. */
 async function pair(page, leftFile, rightFile, outFile, title, flip) {
-    sheetPage ??= await page.context().newPage();
+    sheetPage ??= await page.context().browser().newPage();
     const left = fs.readFileSync(leftFile).toString('base64');
     const right = fs.readFileSync(rightFile).toString('base64');
     const jpeg = await sheetPage.evaluate(async ([l, r, title, flip]) => {
@@ -499,12 +508,13 @@ async function roomView(page, results, label) {
     page.on('console', message => {
         if (message.type() === 'error' && !/Failed to load resource|api\//.test(message.text())) console.log('console error', message.text().slice(0, 300));
     });
-    // The probe needs nothing of api-time; the outage banner it then raises is HTML over the canvas, so it is hidden.
+    // The probe needs nothing of api-time; the outage banner it then raises, and the views' HTML chips (a prompt, a name),
+    // are HTML over the canvas, so they are hidden: the captures are the canvas.
     await page.route('**/api/**', route => route.fulfill({ status: 503, body: '' }));
     await page.addInitScript(() => {
         const style = () => {
             const tag = document.createElement('style');
-            tag.textContent = 'lib-connection-health-banner, app-connection-banner { display: none !important; }';
+            tag.textContent = 'lib-connection-health-banner, app-connection-banner, app-view-3d-label, .chat-chip, .emote-chip { display: none !important; }';
             document.head.appendChild(tag);
         };
         if (document.head) style(); else document.addEventListener('DOMContentLoaded', style);

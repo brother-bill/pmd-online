@@ -248,7 +248,12 @@ describe('look switches (doc 79)', () => {
         expect(switches.hidePiece('crate#1')).toBe(1);
         expect(switches.hideSprites()).toBe(1);
         expect(r.sprite.visible).toBe(false);
+        // The view shows its actors again in its draw: the next render hides them again.
+        r.sprite.visible = true;
+        render(r);
+        expect(r.sprite.visible).toBe(false);
         switches.restore();
+        expect(r.scene.onBeforeRender).toBe(THREE.Object3D.prototype.onBeforeRender);
         expect(r.sprite.visible).toBe(true);
         expect(r.scene.children.every(child => child.visible)).toBe(true);
     });
