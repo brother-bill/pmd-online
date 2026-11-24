@@ -186,3 +186,18 @@ e2e build. Each call shot all three times at both distances, about 68
 minutes a camp, most of it the screenshots.
 These are SwiftShader pictures. Take a GPU set (`--gpu`) before judging
 leaf edges.
+
+## Verification
+
+From `apps/pmd-online/`, on this branch:
+
+- `pnpm run test:dir src/app/features/home/view-3d/camp`: 46 files, 1,056
+  tests, green (the chunk spec included, at the unchanged 175 KB budget).
+- `pnpm run typecheck` and `pnpm run lint` pass. The import-cycle check is
+  at its ceiling of 111 type-only files, unchanged.
+- `pnpm run test`, the full suite: 1,666 files, 30,494 tests passed, 17
+  skipped. A first run beside the two capture browsers timed out 20 tests
+  in 9 files (5 s each, the box out of memory headroom). Those 9 files
+  passed alone, and the full suite passed on the quiet box after.
+- `pnpm run lint:spelling` passes with this note.
+- No e2e spec was changed or run.
