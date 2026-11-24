@@ -21,6 +21,12 @@
  *   not ship. A third-party package's own dependencies (tslib, dexie under
  *   RxDB) are that package's to credit: its licence file ships with it.
  *
+ * The same table's Version column is written, not typed:
+ * `withNoticeVersions` sets each row from the installed packages (what the
+ * lockfile pins), `pnpm run generate:notice-versions` writes it, and the
+ * spec fails when a cell no longer matches (Trystero read 0.25 for a month
+ * after the app moved to 0.26: audit §5).
+ *
  * `credits.generated.ts` is the notices' own output (`notice-credits.spec.ts`
  * fails when it is stale), so the Credits screen lists exactly these rows.
  *
@@ -79,6 +85,7 @@ export function packageMatches(pattern: string, name: string): boolean {
 /** The slice of a package.json this reads. */
 export interface PackageJson {
     readonly name?: string;
+    readonly version?: string;
     readonly dependencies?: Readonly<Record<string, string>>;
     readonly optionalDependencies?: Readonly<Record<string, string>>;
     readonly peerDependencies?: Readonly<Record<string, string>>;
@@ -130,6 +137,12 @@ export interface DependencyBoundary {
     readonly declared: readonly string[];
     /** Peers of those workspace packages: the app's to provide if it ships them. */
     readonly peers: readonly string[];
+    /**
+     * The installed version(s) of each declared package, sorted, as found
+     * from the package that declares it (pnpm installs what the lockfile
+     * pins). Empty for a package that is not installed.
+     */
+    readonly versions: Readonly<Record<string, readonly string[]>>;
 }
 
 const runtimeDeps = (json: PackageJson): string[] => [
@@ -146,6 +159,7 @@ const runtimeDeps = (json: PackageJson): string[] => [
 export function dependencyBoundary(app: InstalledPackage, lookup: PackageLookup): DependencyBoundary {
     const declared = new Set<string>();
     const peers = new Set<string>();
+    const versions = new Map<string, Set<string>>();
     const seen = new Set<string>();
     const visit = (pkg: InstalledPackage, isApp: boolean): void => {
         const deps = runtimeDeps(pkg.json);
@@ -163,13 +177,22 @@ export function dependencyBoundary(app: InstalledPackage, lookup: PackageLookup)
                     }
                 } else {
                     into.add(name);
+                    if (into === declared) {
+                        const held = versions.get(name) ?? new Set<string>();
+                        if (found?.json.version) held.add(found.json.version);
+                        versions.set(name, held);
+                    }
                 }
             }
         }
     };
     visit(app, true);
     for (const name of declared) peers.delete(name);
-    return { declared: [...declared].sort(), peers: [...peers].sort() };
+    return {
+        declared: [...declared].sort(),
+        peers: [...peers].sort(),
+        versions: Object.fromEntries([...versions].sort(([a], [b]) => a.localeCompare(b)).map(([name, held]) => [name, [...held].sort()])),
+    };
 }
 
 /** The slice of esbuild's metafile (`stats.json`) this reads. */
@@ -245,4 +268,91 @@ export function describeNoticeAudit(audit: NoticeAudit, against: string): string
             name => `THIRD_PARTY_NOTICES.md names ${name}, which is not ${against} (drop the row, then pnpm run generate:credits)`,
         ),
     ];
+}
+
+/** The libraries table's column that states each row's version. */
+export const NOTICE_VERSION_COLUMN = 'Version';
+
+/**
+ * How the notices state a version: the part a caret range keeps fixed, so
+ * the column changes when the license is worth reading again (a major
+ * release), not on every patch. `21.2.25` → `21`, `0.26.0` → `0.26`,
+ * `0.0.3` → `0.0.3`. A prerelease or build tag is dropped.
+ */
+export function noticeVersion(version: string): string {
+    const [major = '', minor = '', patch = ''] = version.replace(/[-+].*$/, '').split('.');
+    if (major !== '0') return major;
+    return minor !== '0' ? `0.${minor}` : `0.0.${patch}`;
+}
+
+/**
+ * The Version cell for a row naming `names`: the stated version of every
+ * declared package the names cover (a scope glob covers several), distinct
+ * and joined with commas. Throws when a name covers nothing installed, which
+ * the spec's package audit reports first.
+ */
+export function noticeVersionCell(names: readonly string[], boundary: DependencyBoundary): string {
+    const stated = new Set<string>();
+    for (const name of boundary.declared) {
+        if (!names.some(pattern => packageMatches(pattern, name))) continue;
+        for (const version of boundary.versions[name] ?? []) stated.add(noticeVersion(version));
+    }
+    if (!stated.size) throw new Error(`no installed version for ${names.join(', ')}`);
+    return [...stated]
+        .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+        .join(', ');
+}
+
+/** One Version cell that disagrees with what is installed. */
+export interface NoticeVersionDrift {
+    readonly names: readonly string[];
+    readonly stated: string;
+    readonly installed: string;
+}
+
+/**
+ * The notices with every Version cell of the libraries table set from
+ * `boundary`, and what changed. A row that names no package (Draco and
+ * Basis ship inside three.js) keeps its cell as written.
+ */
+export function withNoticeVersions(
+    markdown: string,
+    boundary: DependencyBoundary,
+): { readonly markdown: string; readonly drift: readonly NoticeVersionDrift[] } {
+    const lines = markdown.split('\n');
+    const drift: NoticeVersionDrift[] = [];
+    let inside = false;
+    let found = false;
+    let column = -1;
+    let bodyRow = 0;
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        const title = /^#{1,6}\s+(.*)$/.exec(line);
+        if (title) {
+            inside = title[1].trim() === NOTICE_LIBRARIES_HEADING;
+            column = -1;
+            bodyRow = 0;
+            continue;
+        }
+        if (!inside || !line.startsWith('|')) continue;
+        const cells = line.replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/);
+        bodyRow++;
+        if (bodyRow === 1) {
+            column = cells.findIndex(cell => cell.trim() === NOTICE_VERSION_COLUMN);
+            if (column < 0) throw new Error(`the "${NOTICE_LIBRARIES_HEADING}" table has no ${NOTICE_VERSION_COLUMN} column`);
+            found = true;
+            continue;
+        }
+        if (bodyRow === 2) continue;
+        const names = [...(cells[0] ?? '').matchAll(/`([^`]+)`/g)].map(([, code]) => code).filter(code => PACKAGE_NAME.test(code));
+        if (!names.length) continue;
+        const stated = (cells[column] ?? '').trim();
+        const installed = noticeVersionCell(names, boundary);
+        if (stated === installed) continue;
+        drift.push({ names, stated, installed });
+        cells[column] = ` ${installed} `;
+        lines[i] = `|${cells.join('|')}|`;
+    }
+    if (!found) throw new Error(`THIRD_PARTY_NOTICES.md has no table under "## ${NOTICE_LIBRARIES_HEADING}"`);
+    return { markdown: lines.join('\n'), drift };
 }
