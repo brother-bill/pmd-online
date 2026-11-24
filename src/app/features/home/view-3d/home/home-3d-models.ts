@@ -8,7 +8,8 @@ import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garde
 import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld, headingYaw } from '../../../../shared/lib/three/grid-world';
 import { FURNITURE_3D_SURFACE_FALLBACK_Y, furniture3dFlatModelWorld, furniture3dPress } from '../../config/furniture-3d-heights.config';
-import { furniture3dFit, furniture3dSeat, furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
+import { furniture3dFitRow } from '../../config/furniture-3d-fit.config';
+import { furniture3dAnchorShift, furniture3dFit, furniture3dSeat, furniture3dSpotPlan, type Furniture3dWalls } from '../../lib/furniture-3d-fit';
 import { camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { dressFlowerModel, type PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dPiece, homeGrid, type Home3dDefLookup } from './home-3d-layout';
@@ -69,6 +70,12 @@ export interface Home3dModelSpot {
      * stands these as the camp does (`home3dYardStandsModel`).
      */
     readonly flat?: true;
+    /**
+     * Indoors, the walls its footprint lies against (`furniture3dWalls`):
+     * the model's box stands against them rather than centered
+     * (`furniture3dAnchorShift`). Absent outdoors and away from every wall.
+     */
+    readonly walls?: Furniture3dWalls;
 }
 
 /**
@@ -139,6 +146,7 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
         maxH: (flat ? furniture3dFlatModelWorld(def) : undefined) ?? piece.h,
         ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
         ...(plan.on !== undefined ? { on: plan.on } : {}),
+        ...(plan.walls ? { walls: plan.walls } : {}),
         ...(flower ? { flower } : {}),
         ...(flat ? { flat: true as const } : {}),
     };
@@ -148,10 +156,12 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
  * What a spot stands as, its position left out: the editor's ghost moved
  * keeps its model (`Home3dGhostModel.key`), and anything that changes its
  * fit asks again: its slot (a bed's stage with it), its heading (its size
- * and top follow from the slot and the heading), a host under it, a bed's tint.
+ * and top follow from the slot and the heading), a host under it, a bed's
+ * tint, the walls it stands against (they move the model in its holder).
  */
 export function home3dModelShapeKey(spot: Home3dModelSpot): string {
-    return `${spot.modelId}:${spot.heading}:${spot.on !== undefined}:${spot.flower?.look.tint}`;
+    const walls = spot.walls ? `${spot.walls.back ? 'b' : ''}${spot.walls.left ? 'l' : ''}${spot.walls.right ? 'r' : ''}` : '';
+    return `${spot.modelId}:${spot.heading}:${spot.on !== undefined}:${spot.flower?.look.tint}:${walls}`;
 }
 
 /** A flower bed's dressing (`Home3dModelSpot.flower`), or null for any other placement. */
@@ -173,29 +183,6 @@ export function home3dModelKey(spot: Home3dModelSpot): string {
     const flower = spot.flower ? `:${spot.modelId}:${spot.flower.look.stage}:${spot.flower.look.tint}` : '';
     return `${spot.instanceId}@${spot.x},${spot.z}:r${spot.rot}${off}${flower}`;
 }
-
-/**
- * Stand a loaded model on its spot: turned by the piece's heading
- * (clockwise on the plan, as the 2D room turns it; a file's front faces +Z,
- * towards the open front), scaled uniformly to fill its footprint and no
- * taller than its picture allows, its base on the floor and its middle on
- * the footprint's. Returns the holder the room adds.
- */
-/**
- * The turn that brings a model's front to face the room (+z, the camera)
- * at rot 0. The room's Tripo pieces (bed, table, chair, lamp, bookshelf,
- * 2026-11-04) were generated facing +x, so a bookshelf stood side-on and
- * the bed lay across its 2x3 footprint; a quarter turn puts the headboard
- * and the shelves' face against the back wall, as the 2D sprites have them.
- * Anything not listed faces +z already (or is round).
- */
-export const HOME_3D_MODEL_FRONT_YAW: Readonly<Partial<Record<string, number>>> = {
-    bed: -Math.PI / 2,
-    table: -Math.PI / 2,
-    chair_wood: -Math.PI / 2,
-    lamp: -Math.PI / 2,
-    bookshelf: -Math.PI / 2,
-};
 
 /**
  * A linear multiplier on a model's base colour, matching one Tripo piece's
@@ -238,15 +225,26 @@ export function home3dSeat(
     return furniture3dSeat(spot, box && !box.isEmpty() ? box : null, floorY);
 }
 
+/**
+ * Stand a loaded model on its spot, by the one fit rule room and yard share
+ * (`furniture-3d-fit.ts`): turned by the piece's heading (clockwise on the
+ * plan, as the 2D room turns it; a file's front faces +Z, towards the open
+ * front, after its row's `yaw`), scaled uniformly to fill its footprint and
+ * no taller than its picture allows, its short axis stretched a little to
+ * fill the rest (`furniture3dFit`), its base on the floor and its box's
+ * middle on the footprint's, or against the walls the footprint lies on
+ * (`furniture3dAnchorShift`). Returns the holder the room adds.
+ */
 export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): THREE.Group {
     gradeModel(model, spot.modelId);
+    const row = furniture3dFitRow(spot.modelId);
     const holder = new THREE.Group();
     holder.name = `home-3d-model:${spot.instanceId}`;
     holder.userData['instanceId'] = spot.instanceId;
     const turn = new THREE.Group();
     turn.rotation.y = headingYaw(spot.heading);
     const front = new THREE.Group();
-    front.rotation.y = HOME_3D_MODEL_FRONT_YAW[spot.modelId] ?? 0;
+    front.rotation.y = row.yaw ?? 0;
     front.add(model);
     turn.add(front);
     holder.add(turn);
@@ -255,10 +253,17 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
     const size = box.getSize(new THREE.Vector3());
     if (box.isEmpty() || size.x <= 0 || size.z <= 0) return holder;
     // Fill the footprint; a top held low (a table) pressed down first, so it keeps its footprint (`furniture3dFit`).
-    const { scale, press } = furniture3dFit(size, spot);
-    turn.scale.set(scale, scale * press, scale);
+    const fit = furniture3dFit(size, spot, row);
+    const sx = fit.scale * fit.stretchX;
+    const sy = fit.scale * fit.press;
+    const sz = fit.scale * fit.stretchZ;
+    // The turn's scale is in its own axes: a quarter-turn across the plan swaps x and z.
+    // (A heading off the quarter-turns never stretches, so its axes need no care.)
+    const across = Math.round(spot.heading / 90) % 2 === 1;
+    turn.scale.set(across ? sz : sx, sy, across ? sx : sz);
     const centre = box.getCenter(new THREE.Vector3());
-    turn.position.set(-centre.x * scale, -box.min.y * scale * press, -centre.z * scale);
+    const shift = furniture3dAnchorShift(spot, { w: size.x * sx, d: size.z * sz }, row.anchor);
+    turn.position.set(-centre.x * sx + shift.dx, -box.min.y * sy, -centre.z * sz + shift.dz);
     holder.position.set(spot.x, spot.on === undefined ? 0 : FURNITURE_3D_SURFACE_FALLBACK_Y, spot.z);
     return holder;
 }

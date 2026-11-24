@@ -176,6 +176,14 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly foliage: FoliageCounts;
     /** Grass blades (`CampBiomeGrass.blades`), both layers, drawn now: none on Light, none on a camp without grass. */
     readonly grass: number;
+    /**
+     * The ground cover with the lawn (clover, ferns, specks, litter;
+     * `CAMP_GROUND_COVER`), plants drawn now. Absent where none grows: until
+     * the lawn lands, on a camp whose row is off and on one with no grass.
+     * Its key comes from the lawn's chunk (`CampLawn.cover`), because the
+     * camp chunk is at its gzip ceiling (`camp-3d-chunk.spec.ts`).
+     */
+    readonly groundCover?: number;
     /** The flower models growing wild (`CAMP_3D.wildFlowers`), plants drawn now: none on Light, none until their files land. */
     readonly wildFlowers: number;
     /** The authored landscaping (#3519): placed, shown at this setting, standing as models. */
@@ -495,8 +503,10 @@ export class Camp3dScene {
             // The blades (owner 2026-11-23) load as their own chunk, in the camp's own
             // look; a camp without grass (the Snow) asks for none and draws none.
             const blades = biome.grass.blades;
+            // Where the camp's row is on, the blades' chunk asks for the ground cover's
+            // beside them (`campLawn`), on their ground reading.
             this.grass = new CampLazyLawn(blades
-                ? () => this.loadBladeGrass().then(chunk => new chunk.CampBladeGrass(this.world, this.uniforms, {
+                ? () => this.loadBladeGrass().then(chunk => chunk.campLawn(this.world, this.uniforms, {
                     seed: this.facts.terrainId, share: grassShare, keepOut, mesh, look: blades,
                 }))
                 : null);
@@ -748,6 +758,8 @@ export class Camp3dScene {
             actorsShown: this.actors.billboards().length,
             foliage: this.foliage.counts(),
             grass: this.grass.count,
+            // The ground cover's own count, where the lawn grows one (`CampCoveredLawn`).
+            ...this.grass.lawn?.cover,
             wildFlowers: this.wildFlowers?.count ?? 0,
             scenery: this.scenery.counts(),
             snowflakes: this.snowfall?.count ?? 0,
@@ -1270,7 +1282,7 @@ export class Camp3dScene {
         return this.wildFlowers?.ready ?? Promise.resolve();
     }
 
-    /** Settles once the lawn stands: when the blades' chunk lands (or fails), at once with none asked for. */
+    /** Settles once the lawn (and its ground cover) stands: when its chunk lands (or fails), at once with none asked for. */
     grassSettled(): Promise<void> {
         return this.grass.ready;
     }

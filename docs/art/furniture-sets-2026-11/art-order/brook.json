@@ -1,0 +1,964 @@
+{
+  "_doc": "Art order for an approved furniture set (#4820 part 4). Read with README.md beside this file. \"newPieces\" are the rows still to be made, each with its 3D model brief (null for a flat row, whose 2D sheet is its 3D art) and its 2D objects/ sheet; \"existingPieces\" join as they are or after the run-time remap or re-texture, and need no new piece. Footprints, art boxes, layers and looks are copied from the approved proposal (../README.md); hexes from src/app/shared/config/furniture-palette.config.ts. 2D art = sourcePx * 2/3 to the nearest px.",
+  "set": {
+    "id": "brook",
+    "orderAmongSets": 5,
+    "name": "Brookstone Washroom",
+    "room": "bathroom",
+    "prefix": "brook_",
+    "proposal": "../README.md",
+    "board": "../set-brook.png",
+    "materials": "River Stone `#857d77`, Enamel White `#f0eeec`, Honey Pine `#d49d66`, Meadow Green `#3f6548`, Lantern Brass `#ebb061`.",
+    "fitsTogether": "Honey Pine slats over River Stone feet, brass taps and rails, Enamel White fixtures. The tub screen is the tub's length, the linen cupboard stands at the sink cabinet's depth beside it, and the wall shelf hangs on the mirror's top line.",
+    "completeWith": "14 of 20 distinct members placed (about two thirds). Its existing rows alone number 10, so it ships with its NEW rows: the existing ones cannot complete it.",
+    "roomEffects": "`{ ambience: 'sparkles', mood: 'restful' }`: sparkles drift like soap bubbles, and the residents rest."
+  },
+  "totals": {
+    "pieces": 20,
+    "existingAsIs": 6,
+    "existingRemapped": 4,
+    "existingRetextured": 0,
+    "new": 10,
+    "newModels": 8,
+    "newModelsSmall": 5,
+    "newFlat": 2,
+    "newSheets2d": 10,
+    "tripoCreditsFirstPass": 280,
+    "completeWith": "14 of 20 distinct members placed (about two thirds). Its existing rows alone number 10, so it ships with its NEW rows: the existing ones cannot complete it."
+  },
+  "orderOfWork": [
+    {
+      "step": 1,
+      "what": "Pieces that meet another's line",
+      "pieces": [
+        "brook_tub_screen",
+        "brook_linen_cupboard",
+        "brook_wall_shelf"
+      ]
+    },
+    {
+      "step": 2,
+      "what": "Seating",
+      "pieces": [
+        "brook_bench",
+        "brook_stone_stool"
+      ]
+    },
+    {
+      "step": 3,
+      "what": "The hearth piece",
+      "pieces": [
+        "brook_water_heater"
+      ]
+    },
+    {
+      "step": 4,
+      "what": "Lights",
+      "pieces": [
+        "brook_sconce"
+      ]
+    },
+    {
+      "step": 5,
+      "what": "Table-top decor",
+      "pieces": [
+        "brook_soap_dish"
+      ]
+    },
+    {
+      "step": 6,
+      "what": "Flat, any time in the pass",
+      "pieces": [
+        "brook_frosted_window",
+        "brook_bath_mat"
+      ]
+    }
+  ],
+  "newPieces": [
+    {
+      "n": 2,
+      "id": "brook_tub_screen",
+      "label": "Tub screen",
+      "group": "Bathe",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 26
+        },
+        "cellsTall": 1.6,
+        "line": "The tub's length (2 cells); it stands flush behind `bathtub`.",
+        "note": "Stands no taller than its picture, 1.6 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "three-panel Honey Pine slatted screen the tub's length, stands flush behind it",
+      "sourceAndPrice": "Wares, medium band (850 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "brook_tub_screen",
+        "materials": [
+          {
+            "id": "honeyPine",
+            "name": "Honey Pine",
+            "hex": "#d49d66"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          },
+          {
+            "id": "riverStone",
+            "name": "River Stone",
+            "hex": "#857d77"
+          }
+        ],
+        "tripoPrompt": "A three-panel folding privacy screen of Honey Pine (#d49d66) wood: each tall panel a frame filled with vertical slats, the panels hinged with small Lantern Brass (#ebb061) hinges, standing in a gentle zigzag on small River Stone (#857d77) feet. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/brook_tub_screen.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> brook_tub_screen --textures webp",
+        "registryRow": "'brook_tub_screen': roomShipped('brook_tub_screen')"
+      },
+      "sheet2d": {
+        "key": "objects/Brook_Tub_Screen.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 39
+        },
+        "art": {
+          "w": 32,
+          "h": 26
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Bathtub_Front.None.png",
+        "paletteLock": [
+          "#d49d66",
+          "#ebb061",
+          "#857d77"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "three-panel honey pine slatted screen, the length of a bathtub"
+      }
+    },
+    {
+      "n": 3,
+      "id": "brook_water_heater",
+      "label": "Water heater",
+      "group": "Bathe",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 30
+        },
+        "cellsTall": 1.9,
+        "note": "Stands no taller than its picture, 1.9 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "the washroom's hearth: a Kettle Black firebox under a brass boiler, a flue pipe up the wall; warm pool at dusk",
+      "sourceAndPrice": "Wares, medium band (850 Poké)",
+      "draw3d": "model",
+      "glow": "The firebox door glows at dusk (the row's `emissive`), never baked.",
+      "model": {
+        "slot": "brook_water_heater",
+        "materials": [
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          },
+          {
+            "id": "kettleBlack",
+            "name": "Kettle Black",
+            "hex": "#2c2829"
+          }
+        ],
+        "tripoPrompt": "A small old-fashioned bathroom water heater: a Kettle Black (#2c2829) cast-iron firebox at the bottom with a little door, a tall rounded Lantern Brass (#ebb061) boiler tank above it with riveted bands, and a Kettle Black (#2c2829) flue pipe rising from its top. Narrow and tall. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/brook_water_heater.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> brook_water_heater --small --textures webp",
+        "registryRow": "'brook_water_heater': roomShipped('brook_water_heater')"
+      },
+      "sheet2d": {
+        "key": "objects/Brook_Water_Heater.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 45
+        },
+        "art": {
+          "w": 16,
+          "h": 30
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Stove_Iron.4.png",
+        "paletteLock": [
+          "#ebb061",
+          "#2c2829"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "water heater: black iron firebox, a brass boiler and a flue pipe up the wall"
+      }
+    },
+    {
+      "n": 4,
+      "id": "brook_stone_stool",
+      "label": "Stone stool",
+      "group": "Bathe",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 12
+        },
+        "cellsTall": 0.8,
+        "note": "Stands no taller than its picture, 0.8 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "River Stone stool beside the tub, a folded linen towel on it",
+      "sourceAndPrice": "craft: Potter's Wheel, small band (sells 65)",
+      "draw3d": "model",
+      "model": {
+        "slot": "brook_stone_stool",
+        "materials": [
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "riverStone",
+            "name": "River Stone",
+            "hex": "#857d77"
+          }
+        ],
+        "tripoPrompt": "A round low stool carved from smooth River Stone (#857d77) stone, slightly waisted, with a folded Village Linen (#f4e3d0) towel lying on its seat. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/brook_stone_stool.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> brook_stone_stool --small --textures webp",
+        "registryRow": "'brook_stone_stool': roomShipped('brook_stone_stool')"
+      },
+      "sheet2d": {
+        "key": "objects/Brook_Stone_Stool.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 18
+        },
+        "art": {
+          "w": 16,
+          "h": 12
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Crafted_Rustic_Stool.None.png",
+        "paletteLock": [
+          "#f4e3d0",
+          "#857d77"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "round river-stone stool with a folded linen towel on it"
+      }
+    },
+    {
+      "n": 7,
+      "id": "brook_linen_cupboard",
+      "label": "Linen cupboard",
+      "group": "Wash",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 30
+        },
+        "cellsTall": 1.9,
+        "line": "The sink cabinet's depth, beside `bath_sink`.",
+        "note": "Stands no taller than its picture, 1.9 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "tall Honey Pine cupboard of folded linen towels, slatted doors, brass knobs",
+      "sourceAndPrice": "Wares, medium band (850 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "brook_linen_cupboard",
+        "materials": [
+          {
+            "id": "honeyPine",
+            "name": "Honey Pine",
+            "hex": "#d49d66"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A tall narrow linen cupboard of Honey Pine (#d49d66) wood: two slatted doors on top, one door open showing stacked folded Village Linen (#f4e3d0) towels, small Lantern Brass (#ebb061) knobs. Narrow and tall. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/brook_linen_cupboard.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> brook_linen_cupboard --small --textures webp",
+        "registryRow": "'brook_linen_cupboard': roomShipped('brook_linen_cupboard')"
+      },
+      "sheet2d": {
+        "key": "objects/Brook_Linen_Cupboard.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 45
+        },
+        "art": {
+          "w": 16,
+          "h": 30
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Bath_Sink_Front.None.png",
+        "paletteLock": [
+          "#d49d66",
+          "#f4e3d0",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "tall honey pine linen cupboard with slatted doors and folded linen towels"
+      }
+    },
+    {
+      "n": 8,
+      "id": "brook_bench",
+      "label": "Bench",
+      "group": "Sit",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 14
+        },
+        "cellsTall": 0.9,
+        "note": "Stands no taller than its picture, 0.9 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "low Honey Pine slatted bench on River Stone feet, a folded linen towel at one end",
+      "sourceAndPrice": "Wares, medium band (850 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "brook_bench",
+        "materials": [
+          {
+            "id": "honeyPine",
+            "name": "Honey Pine",
+            "hex": "#d49d66"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "riverStone",
+            "name": "River Stone",
+            "hex": "#857d77"
+          }
+        ],
+        "tripoPrompt": "A low slatted bath bench: a seat of parallel Honey Pine (#d49d66) wood slats resting on two blocky River Stone (#857d77) stone feet, a folded Village Linen (#f4e3d0) towel at one end. Twice as wide as it is deep, low. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/brook_bench.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> brook_bench --textures webp",
+        "registryRow": "'brook_bench': roomShipped('brook_bench')"
+      },
+      "sheet2d": {
+        "key": "objects/Brook_Bench.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 21
+        },
+        "art": {
+          "w": 32,
+          "h": 14
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Bath_Sink_Front.None.png",
+        "paletteLock": [
+          "#d49d66",
+          "#f4e3d0",
+          "#857d77"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "low honey pine slatted bench on river-stone feet, a towel at one end"
+      }
+    },
+    {
+      "n": 11,
+      "id": "brook_wall_shelf",
+      "label": "Wall shelf",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 12
+        },
+        "cellsTall": 0.8,
+        "line": "Hangs on the mirror's top line (`wall_mirror`).",
+        "depthCells": 0.3,
+        "note": "Hangs 0.8 cells tall and 2 wide; stands out from the wall about 0.3 cells, its back flat on the wall."
+      },
+      "look": "Honey Pine shelf of soap jars and a sponge",
+      "sourceAndPrice": "craft: Crafting Table, small band (sells 65)",
+      "draw3d": "model",
+      "model": {
+        "slot": "brook_wall_shelf",
+        "materials": [
+          {
+            "id": "honeyPine",
+            "name": "Honey Pine",
+            "hex": "#d49d66"
+          },
+          {
+            "id": "meadowGreen",
+            "name": "Meadow Green",
+            "hex": "#3f6548"
+          },
+          {
+            "id": "enamelWhite",
+            "name": "Enamel White",
+            "hex": "#f0eeec"
+          }
+        ],
+        "tripoPrompt": "A long wall shelf of Honey Pine (#d49d66) wood on two brackets, holding small round Enamel White (#f0eeec) soap jars and a Meadow Green (#3f6548) sponge. Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/brook_wall_shelf.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> brook_wall_shelf --textures webp",
+        "registryRow": "'brook_wall_shelf': roomShipped('brook_wall_shelf')",
+        "flatTable": "brook_wall_shelf: ownModel('brook_wall_shelf')"
+      },
+      "sheet2d": {
+        "key": "objects/Brook_Wall_Shelf.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 18
+        },
+        "art": {
+          "w": 32,
+          "h": 12
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Wall_Plant_Shelf.None.png",
+        "paletteLock": [
+          "#d49d66",
+          "#3f6548",
+          "#f0eeec"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "honey pine wall shelf with soap jars and a sponge"
+      }
+    },
+    {
+      "n": 12,
+      "id": "brook_frosted_window",
+      "label": "Frosted window",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 18
+        },
+        "cellsTall": 1.1,
+        "note": "No model: 3D draws this 2D picture, so the art box is the whole guide."
+      },
+      "look": "round frosted window in a pine frame",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "framed",
+      "model": null,
+      "flatTable": "brook_frosted_window: FRAMED",
+      "sheet2d": {
+        "key": "objects/Brook_Frosted_Window.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 27
+        },
+        "art": {
+          "w": 16,
+          "h": 18
+        },
+        "method": "PixelLab",
+        "reference": "this piece cropped from the set board (`../set-brook.png`)",
+        "styleRef": "objects/Window_Wide.None.png",
+        "paletteLock": [
+          "#d49d66",
+          "#f0eeec"
+        ],
+        "when": "in the 3D pass: this picture IS its 3D art",
+        "description": "round frosted-glass window in a honey pine frame with a cross bar; front view, flat on the wall",
+        "materials": [
+          {
+            "id": "honeyPine",
+            "name": "Honey Pine",
+            "hex": "#d49d66"
+          },
+          {
+            "id": "enamelWhite",
+            "name": "Enamel White",
+            "hex": "#f0eeec"
+          }
+        ]
+      }
+    },
+    {
+      "n": 14,
+      "id": "brook_sconce",
+      "label": "Sconce",
+      "group": "Light",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 16
+        },
+        "cellsTall": 1.0,
+        "depthCells": 0.4,
+        "note": "Hangs 1.0 cells tall and 1 wide; stands out from the wall about 0.4 cells, its back flat on the wall."
+      },
+      "look": "brass arm with a frosted globe; steady glow at dusk",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "glow": "A steady glow at dusk (the row's `emissive`); the globe is the lit part, never baked.",
+      "model": {
+        "slot": "brook_sconce",
+        "materials": [
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A wall sconce: a small round Lantern Brass (#ebb061) back plate and a curved brass arm holding one frosted white glass globe. Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/brook_sconce.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> brook_sconce --small --textures webp",
+        "registryRow": "'brook_sconce': roomShipped('brook_sconce')",
+        "flatTable": "brook_sconce: ownModel('brook_sconce')"
+      },
+      "sheet2d": {
+        "key": "objects/Brook_Sconce.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 24
+        },
+        "art": {
+          "w": 16,
+          "h": 16
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Wall_Mirror.None.png",
+        "paletteLock": [
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "brass wall sconce with a frosted glass globe"
+      }
+    },
+    {
+      "n": 15,
+      "id": "brook_bath_mat",
+      "label": "Bath mat",
+      "group": "Floor",
+      "layer": "rug",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 2,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 16
+        },
+        "cellsTall": 1.0,
+        "note": "No model: 3D draws this 2D picture, so the art box is the whole guide."
+      },
+      "look": "Meadow Green looped mat, a linen stripe at each end",
+      "sourceAndPrice": "craft: Loom, small band (sells 65)",
+      "draw3d": "flat",
+      "model": null,
+      "flatTable": "brook_bath_mat: FLAT",
+      "sheet2d": {
+        "key": "objects/Brook_Bath_Mat.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 24
+        },
+        "art": {
+          "w": 32,
+          "h": 16
+        },
+        "method": "PixelLab",
+        "reference": "this piece cropped from the set board (`../set-brook.png`)",
+        "styleRef": "objects/Rug_Long_Flat.None.png",
+        "paletteLock": [
+          "#3f6548",
+          "#f4e3d0"
+        ],
+        "when": "in the 3D pass: this picture IS its 3D art",
+        "description": "Meadow Green looped bath mat with a linen stripe at each end, two cells by one, seen straight from above, filling its cells",
+        "materials": [
+          {
+            "id": "meadowGreen",
+            "name": "Meadow Green",
+            "hex": "#3f6548"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          }
+        ]
+      }
+    },
+    {
+      "n": 17,
+      "id": "brook_soap_dish",
+      "label": "Soap dish",
+      "group": "Decor",
+      "layer": "surface",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 8
+        },
+        "cellsTall": 0.5,
+        "note": "Stands no taller than its picture, 0.5 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "River Stone dish, a bar of soap and a scrubbing brush",
+      "sourceAndPrice": "craft: Potter's Wheel, decor band (sells 12)",
+      "draw3d": "model",
+      "model": {
+        "slot": "brook_soap_dish",
+        "materials": [
+          {
+            "id": "honeyPine",
+            "name": "Honey Pine",
+            "hex": "#d49d66"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "riverStone",
+            "name": "River Stone",
+            "hex": "#857d77"
+          }
+        ],
+        "tripoPrompt": "A shallow oval River Stone (#857d77) stone soap dish with a bar of Village Linen (#f4e3d0) soap in it and a small scrubbing brush with a Honey Pine (#d49d66) wood back beside it. A small tabletop object. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/brook_soap_dish.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> brook_soap_dish --small --textures webp",
+        "registryRow": "'brook_soap_dish': roomShipped('brook_soap_dish')"
+      },
+      "sheet2d": {
+        "key": "objects/Brook_Soap_Dish.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 12
+        },
+        "art": {
+          "w": 16,
+          "h": 8
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Bath_Rubber_Duck.None.png",
+        "paletteLock": [
+          "#d49d66",
+          "#f4e3d0",
+          "#857d77"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "river-stone soap dish with a bar of soap and a scrubbing brush"
+      }
+    }
+  ],
+  "existingPieces": [
+    {
+      "n": 1,
+      "id": "bathtub",
+      "label": "Tub",
+      "group": "Bathe",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 18
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "gray #a7a4a0 → Enamel White; feet #a88251 → Lantern Brass",
+      "auditFate": "remap"
+    },
+    {
+      "n": 5,
+      "id": "bath_sink",
+      "label": "Sink",
+      "group": "Wash",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 20
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "cabinet #492d26, #864f34 → Honey Pine; basin stays Enamel White",
+      "auditFate": "remap"
+    },
+    {
+      "n": 6,
+      "id": "bath_toilet",
+      "label": "Toilet",
+      "group": "Wash",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 22
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "gray #bfb9bc → Enamel White",
+      "auditFate": "remap"
+    },
+    {
+      "n": 9,
+      "id": "wall_mirror",
+      "label": "Mirror",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 22
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D wall row, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 10,
+      "id": "bath_towel_rack",
+      "label": "Towel rack",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 12
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D wall row, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 13,
+      "id": "wall_wreath",
+      "label": "Leafy wreath",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 18
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D wall row, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 16,
+      "id": "carpet_tidepool",
+      "label": "Tidepool mat",
+      "group": "Floor",
+      "layer": "rug",
+      "footprint": {
+        "w": 3,
+        "h": 3
+      },
+      "artPx": {
+        "w": 48,
+        "h": 48
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D carpet, no 3D model; as is. It carries its own effects (restful, moonlit), which win the fields they name",
+      "auditFate": null
+    },
+    {
+      "n": 18,
+      "id": "bath_rubber_duck",
+      "label": "Rubber duck",
+      "group": "Decor",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 16
+      },
+      "status": "existing, as is",
+      "fate": "keep",
+      "artWork": "as is: no art work",
+      "change": "as is: a toy",
+      "auditFate": "keep"
+    },
+    {
+      "n": 19,
+      "id": "woven_basket",
+      "label": "Laundry basket",
+      "group": "Decor",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 16
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "weave #d8995a, #b97a40 → Honey Pine",
+      "auditFate": "remap"
+    },
+    {
+      "n": 20,
+      "id": "plant_leafy",
+      "label": "Leafy plant",
+      "group": "Plant",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 20
+      },
+      "status": "existing, as is",
+      "fate": "keep",
+      "artWork": "as is: no art work",
+      "change": "as is: a living plant",
+      "auditFate": "keep"
+    }
+  ]
+}

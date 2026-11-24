@@ -38,7 +38,7 @@ import { headingPose, isGardenPiece, placementCoord, quantizeTile } from '../../
 import { headingToQuarterTurn, normalizeHeading } from '../../../shared/lib/grid/heading';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { FlowerState } from '../../../shared/lib/garden/garden';
-import { furnitureSetsIn } from '../lib/furniture-sets';
+import { compareBySet, furnitureSetsIn } from '../lib/furniture-sets';
 import type { FurnitureSetProgress } from '../lib/furniture-sets';
 import {
     EXTERIOR_ID,
@@ -2165,7 +2165,11 @@ export class HomeEditorStore {
                     def: FURNITURE_REGISTRY[id],
                     owned,
                 }))
-                .sort((a, b) => a.def.label.localeCompare(b.def.label)),
+                // Grouped by set, in the sets table's order, so a set's
+                // pieces sit together; then by label, and the pieces in no
+                // set last (#4820 part 5). One flat list still: the cursor
+                // walks it row by row, and each row names its set in words.
+                .sort((a, b) => compareBySet(a.furnitureId, b.furnitureId) || a.def.label.localeCompare(b.def.label)),
         );
 
         // What the fit table does not offer (#4727) is left out, so it cannot

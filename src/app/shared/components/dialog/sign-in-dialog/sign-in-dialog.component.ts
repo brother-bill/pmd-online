@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { AuthFlowResult, AuthProviderName } from '@singularity/contracts';
+import type { AuthFlowResult, AuthProviderName } from '@singularity/auth-contract';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
