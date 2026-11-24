@@ -636,6 +636,7 @@ export const FURNITURE_SET_NAMES: Readonly<Record<FurnitureSetId, string>> = {
     music: 'Music Room',
     spooky: 'Haunted Parlor',
     winter: 'Winter Lodge',
+    hearth: 'Hearthside Kitchen',
 };
 export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
     cottage: 'fireflies drift here now',
@@ -644,6 +645,7 @@ export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
     music: 'music plays here now',
     spooky: 'a hush falls over the room now',
     winter: 'snow falls by candlelight here now',
+    hearth: 'the room glows like morning, and everyone lingers now',
 };
 
 export const FURNITURE_SET_TABLE: WikiTable = {

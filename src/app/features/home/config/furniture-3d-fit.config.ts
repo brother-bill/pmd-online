@@ -92,6 +92,9 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     chair_wood: { yaw: -Math.PI / 2, heightCells: 1.1, stretch: 1, exception: SMALLER },
     lamp: { yaw: -Math.PI / 2, heightCells: 1.1, stretch: 1, exception: SMALLER },
     kitchen_fridge: { heightCells: 1.75, stretch: 1, exception: SMALLER },
+    // Hearthside Kitchen's ladder-back chair: the dining table's matching chair, so it stands
+    // at the wooden chair's height (its master's front already faces +Z).
+    hearth_chair: { heightCells: 1.1, stretch: 1, exception: SMALLER },
     bookshelf: { yaw: -Math.PI / 2, anchor: 'back' },
     // One panel: a post at each end and two rails. Its registry size puts
     // its posts one cell apart, so a row's panels share the post between
@@ -154,6 +157,8 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     chimecho_bell_stand: { exception: THIN },
 
     beach_tiki_torch: { exception: UPRIGHT },
+    // A brass oil lamp on a wall bracket, hung on the face: narrower than its cell, as the lamp is.
+    hearth_hanging_lamp: { exception: UPRIGHT },
     garden_lantern_post: { exception: UPRIGHT },
     tech_lava_lamp: { exception: UPRIGHT },
     garden_sunflower: { exception: UPRIGHT },

@@ -1660,7 +1660,7 @@ describe('HomeEditorStore — furniture sets (doc 58 §4.2.1)', () => {
     it('lists every set for the active room, with what is placed and what is missing', async () => {
         const { store } = setup(s => COTTAGE.forEach(id => stock(s, id)));
         await store.openEditor();
-        expect(store.sets().map(p => p.set.id)).toEqual(['cottage', 'cafe', 'crystal', 'music', 'spooky', 'winter']);
+        expect(store.sets().map(p => p.set.id)).toEqual(['cottage', 'cafe', 'crystal', 'music', 'spooky', 'winter', 'hearth']);
         await placeEach(store, COTTAGE.slice(0, 2));
         const cottage = store.sets()[0];
         expect(cottage.placed).toEqual(COTTAGE.slice(0, 2));
