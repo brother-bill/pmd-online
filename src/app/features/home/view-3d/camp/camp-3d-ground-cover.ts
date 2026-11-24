@@ -5,7 +5,8 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_GROUND_COVER, GROUND_COVER_MAX_LIFT, GROUND_COVER_MAX_SIZE } from '../../config/camp-ground-cover.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
-import { campGroundSample, patchFieldShader, SWAY_MAX, type CampBladeGround, type FieldShaderParts, type LambertShader } from './camp-3d-blade-grass';
+import type { CampBladeGrass, CampBladeGround, CampGroundSample } from './camp-3d-blade-grass';
+import { patchFieldShader, SWAY_MAX, type FieldShaderParts, type LambertShader } from './camp-3d-field-shader';
 import { clearOfKeepOut } from './camp-3d-foliage';
 import { grassGround, grassOffDirt, type CampLawn } from './camp-3d-grass';
 import { lawnLush } from './camp-3d-lawn-height';
@@ -268,7 +269,7 @@ export class CampGroundCoverScatter {
         const [first, second] = DRAW_KINDS[this.draw];
         const { centre } = world;
         const reach2 = CAMP_3D.grass.reach ** 2;
-        const sample = campGroundSample();
+        const sample: CampGroundSample = { edge: 0, colour: [0, 0, 0], normal: [0, 0], noise: [0, 0, 0, 0] };
         const at = { wood: 0, edge: 0, patch: 0, lush: 0, offCamp: 0 };
         const tint = new THREE.Color();
         const w = rect.x1 - rect.x0;
@@ -471,7 +472,7 @@ gcC *= gcK > 3.5 ? mix(0.7, 1.0, gcT) : 1.0;
 diffuseColor.rgb *= mix(gcC, vCoverGround, vCoverFade);
 `;
 
-/** The ground cover's program: the blades' patched Lambert (`patchFieldShader`) with its own plants (`onBeforeCompile`'s body, exported for its spec). */
+/** The ground cover's program: the blades' patched Lambert (`patchFieldShader`, `camp-3d-field-shader.ts`) with its own plants (`onBeforeCompile`'s body, exported for its spec). */
 export function patchGroundCoverShader(shader: LambertShader, uniforms: Pick<FoliageUniforms, 'uTime' | 'uWind' | 'uFocus'>): void {
     const vertex = coverVertex();
     const parts: FieldShaderParts = {
@@ -627,3 +628,47 @@ export class CampGroundCover implements CampLawn {
         this.material.dispose();
     }
 }
+
+/**
+ * The lawn with its ground cover beside it: what the blades' chunk hands
+ * the scene's lawn loader where the camp's row is on
+ * (`CAMP_GROUND_COVER_ROWS`, `camp-3d-blade-grass.ts`'s `campLawn`). The blades
+ * are `CampBladeGrass` as ever, with their own meshes, count and triangles
+ * (`camp-3d-cover.spec.ts` holds those); the cover is drawn beside them in
+ * the lawn's group, on their ground reading, and counted apart (`cover`).
+ */
+export class CampCoveredLawn implements CampLawn {
+    readonly group: THREE.Group;
+    readonly meshes: readonly THREE.Mesh[];
+
+    constructor(readonly grass: CampBladeGrass, readonly groundCover: CampGroundCover) {
+        this.group = grass.group;
+        this.meshes = [...grass.meshes, ...groundCover.meshes];
+    }
+
+    applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): void {
+        this.grass.applyGraphics(settings);
+        this.groundCover.applyGraphics(settings);
+    }
+
+    /** Blades drawn now: the lawn's alone. */
+    get count(): number {
+        return this.grass.count;
+    }
+
+    /** The blades' triangles alone; the cover's are its own (`groundCover.triangles`). */
+    get triangles(): number {
+        return this.grass.triangles;
+    }
+
+    /** The ground cover's plants drawn now, as the scene counts them (`Camp3dCounts.groundCover`). */
+    get cover(): { readonly groundCover: number } {
+        return { groundCover: this.groundCover.count };
+    }
+
+    dispose(): void {
+        this.grass.dispose();
+        this.groundCover.dispose();
+    }
+}
+

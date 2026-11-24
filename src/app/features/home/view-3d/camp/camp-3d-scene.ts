@@ -2,7 +2,6 @@ import * as THREE from 'three';
 
 import type { PlotFacts, PlotPoint, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { campGroundCoverOn } from '../../config/camp-ground-cover.config';
 import { campBiome, type CampBiomeLightColumn } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -48,7 +47,6 @@ import type * as Camp3dEditorChunk from './camp-3d-editor';
 import { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
-import type * as Camp3dGroundCoverChunk from './camp-3d-ground-cover';
 import type * as Camp3dWildFlowersChunk from './camp-3d-wild-flowers';
 import { campFlowerKeepOut, CampLazyWildFlowers } from './camp-3d-wild-flower-host';
 import { campCoverKeepOut, CampLazyLawn } from './camp-3d-grass';
@@ -175,8 +173,14 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly foliage: FoliageCounts;
     /** Grass blades (`CampBiomeGrass.blades`), both layers, drawn now: none on Light, none on a camp without grass. */
     readonly grass: number;
-    /** The ground cover with the lawn (clover, ferns, specks, litter; `CAMP_GROUND_COVER`), plants drawn now: none on Light, none where its row is off. */
-    readonly groundCover: number;
+    /**
+     * The ground cover with the lawn (clover, ferns, specks, litter;
+     * `CAMP_GROUND_COVER`), plants drawn now. Absent where none grows: until
+     * the lawn lands, on a camp whose row is off and on one with no grass.
+     * Its key comes from the lawn's chunk (`CampLawn.cover`), because the
+     * camp chunk is at its gzip ceiling (`camp-3d-chunk.spec.ts`).
+     */
+    readonly groundCover?: number;
     /** The flower models growing wild (`CAMP_3D.wildFlowers`), plants drawn now: none on Light, none until their files land. */
     readonly wildFlowers: number;
     /** The authored landscaping (#3519): placed, shown at this setting, standing as models. */
@@ -304,8 +308,6 @@ export class Camp3dScene {
     /** What `PmdModelLibrary.load` hands back for a model it has no file for: the wild flowers' "none". */
     private readonly noModel = new THREE.Object3D();
     private readonly grass: CampLazyLawn;
-    /** The ground cover beside the lawn, on its ground reading (`CampGroundCover`): its own chunk, asked for with the lawn's. */
-    private readonly groundCover: CampLazyLawn;
     /**
      * What stands on the camp. Built once with the view: a new yard restages
      * it piece by piece (`Camp3dProps.restage`, doc 77 §2.2, A3), so the
@@ -498,26 +500,15 @@ export class Camp3dScene {
             // The blades (owner 2026-11-23) load as their own chunk, in the camp's own
             // look; a camp without grass (the Snow) asks for none and draws none.
             const blades = biome.grass.blades;
-            // The ground cover grows on the lawn's own ground reading, so both holders
-            // share one lawn: the first to ask builds it, and a failed chunk is asked for again.
-            let lawn: Promise<Camp3dBladeGrassChunk.CampBladeGrass> | null = null;
-            const bladeLawn = () => (lawn ??= this.loadBladeGrass().then(
-                chunk => new chunk.CampBladeGrass(this.world, this.uniforms, { seed: this.facts.terrainId, share: grassShare, keepOut, mesh, look: blades }),
-                (error: unknown) => {
-                    lawn = null;
-                    throw error;
-                },
-            ));
-            this.grass = new CampLazyLawn(blades ? bladeLawn : null);
+            // Where the camp's row is on, the blades' chunk asks for the ground cover's
+            // beside them (`campLawn`), on their ground reading.
+            this.grass = new CampLazyLawn(blades
+                ? () => this.loadBladeGrass().then(chunk => chunk.campLawn(this.world, this.uniforms, {
+                    seed: this.facts.terrainId, share: grassShare, keepOut, mesh, look: blades,
+                }))
+                : null);
             built.push(this.grass);
             this.scene.add(this.grass.group);
-            this.groundCover = new CampLazyLawn(blades && campGroundCoverOn(this.facts.terrainId)
-                ? () => Promise.all([bladeLawn(), this.loadGroundCover()]).then(([grass, chunk]) => new chunk.CampGroundCover(grass.reading, this.uniforms, {
-                    seed: this.facts.terrainId, share: grassShare,
-                }))
-                : null, 'camp-3d-ground-cover');
-            built.push(this.groundCover);
-            this.scene.add(this.groundCover.group);
             // The flower models, in drifts, where the biome grows them: the chunk, and each
             // model at its phone tier, asked for the first time a setting shows them.
             const wild = biome.cover.wildFlowers;
@@ -779,7 +770,8 @@ export class Camp3dScene {
             actorsShown: this.actors.billboards().length,
             foliage: this.foliage.counts(),
             grass: this.grass.count,
-            groundCover: this.groundCover.count,
+            // The ground cover's own count, where the lawn grows one (`CampCoveredLawn`).
+            ...this.grass.lawn?.cover,
             wildFlowers: this.wildFlowers?.count ?? 0,
             scenery: this.scenery.counts(),
             snowflakes: this.snowfall?.count ?? 0,
@@ -1028,7 +1020,6 @@ export class Camp3dScene {
         this.models.dispose();
         this.foliage.dispose();
         this.grass.dispose();
-        this.groundCover.dispose();
         this.wildFlowers?.dispose();
         for (const water of this.waters) water.dispose();
         this.lightColumn?.dispose();
@@ -1067,7 +1058,6 @@ export class Camp3dScene {
             ...(this.clouds ? [this.clouds.mesh] : []),
             ...this.foliage.hiddenFromAo,
             ...this.grass.meshes,
-            ...this.groundCover.meshes,
             ...(this.wildFlowers?.meshes ?? []),
             ...this.props.cardMeshes(),
             ...this.scenery.hiddenFromAo(),
@@ -1151,7 +1141,6 @@ export class Camp3dScene {
         this.foliage.setKeepOut(this.scenery.keepOut());
         this.refreshLensBounds();
         this.grass.applyGraphics(settings);
-        this.groundCover.applyGraphics(settings);
         this.wildFlowers?.setKeepOut(this.scenery.keepOut());
         this.wildFlowers?.applyGraphics(settings);
         this.snowfall?.applyGraphics(settings);
@@ -1295,11 +1284,6 @@ export class Camp3dScene {
         return import('./camp-3d-blade-grass');
     }
 
-    /** The ground cover's chunk (`camp-3d-ground-cover.ts`), asked for with the lawn's where the camp's row is on. */
-    protected loadGroundCover(): Promise<typeof Camp3dGroundCoverChunk> {
-        return import('./camp-3d-ground-cover');
-    }
-
     /** The wild flowers' chunk (`camp-3d-wild-flowers.ts`), asked for the first time a setting shows them. */
     protected loadWildFlowers(): Promise<typeof Camp3dWildFlowersChunk> {
         return import('./camp-3d-wild-flowers');
@@ -1310,9 +1294,9 @@ export class Camp3dScene {
         return this.wildFlowers?.ready ?? Promise.resolve();
     }
 
-    /** Settles once the lawn and its ground cover stand: when their chunks land (or fail), at once with none asked for. */
+    /** Settles once the lawn (and its ground cover) stands: when its chunk lands (or fails), at once with none asked for. */
     grassSettled(): Promise<void> {
-        return Promise.all([this.grass.ready, this.groundCover.ready]).then(() => undefined);
+        return this.grass.ready;
     }
 
     /**

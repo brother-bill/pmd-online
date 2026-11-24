@@ -185,7 +185,8 @@ async function camp(page, terrain, results) {
     page.on('pageerror', error => log('pageerror', error.message));
     // A shader that fails to compile is three's console error, not a page error: say so beside the shot.
     page.on('console', message => {
-        if (message.type() === 'error') log('console error', message.text().slice(0, 4000));
+        // The e2e server answers every POST 405 by design (an /api call nobody stubs): not news.
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) log('console error', message.text().slice(0, 4000));
     });
     log(`booting ${BASE} (${GPU ? 'GPU' : 'SwiftShader'}), terrains ${TERRAINS.join(' ')}${FAR ? ', with far shots' : ''}`);
     await auto.bootToHub(page);
