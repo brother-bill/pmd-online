@@ -2047,7 +2047,6 @@ describe('Camp3dScene — no straight-edged quad on the ground outside the edito
                     facts: () => ({
                         ...facts(yard),
                         exits: [{ dir: 'right', trigger: { x: 300, y: 200, w: 8, h: 16 }, path: { x: 260, y: 200, w: 40, h: 16 } }],
-                        lotSigns: [{ slot: 0, x: 240, y: 250, label: 'For sale: plot 1' }],
                     }),
                     frame: plotFrame,
                 };
