@@ -22,6 +22,9 @@
  *   pnpm run measure:furniture-models -- --write # and rewrite the table
  *   pnpm run measure:furniture-models -- --dir /tmp/glbs   # local files instead
  *
+ * Env: ASSET_BASE_URL (default https://assets.tahatime.com), the tree read
+ * without `--dir` (`scripts/assets/asset-base.ts`).
+ *
  * The files are asked for with a fresh `?v=`: a bare URL can come back as
  * the CDN's copy from before the last upload. A run that measures what the
  * table already says reports "no change" and leaves the file as it is.
@@ -33,12 +36,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FURNITURE_REGISTRY } from '../src/app/shared/config/furniture-registry.ts';
 import type { FurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
 import { MODEL_REGISTRY, hasYardModel, modelFilePath, yardModelId, type ModelRow, type ModelTier } from '../src/app/shared/config/model-registry.ts';
+import { assetBase } from './assets/asset-base.ts';
 import { ceil3, fileBytes, floor3, glbBounds, reportTable, unionBoxes, type Box3, type Vec3 } from './lib/glb-bounds.ts';
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(APP_ROOT, 'src/app/features/home/config/furniture-model-bounds.generated.ts');
 const TIERS: readonly ModelTier[] = ['phone', 'desktop', 'high'];
-/** How many files are in flight at once against the CDN. */
+/** How many files are in flight at once against the asset tree. */
 const CONCURRENCY = 8;
 /** A box center further than this (file units) from the pivot, or a side longer than 1 by this, is called out in the report. */
 const PIVOT_NOTE = 0.01;
@@ -144,6 +148,8 @@ async function main(): Promise<void> {
     const write = args.includes('--write');
     const dirIndex = args.indexOf('--dir');
     const dir = dirIndex >= 0 ? args[dirIndex + 1] : null;
+    // The asset tree (`ASSET_BASE_URL`), named only by a run that reads it.
+    const base = dir ? '' : assetBase({ script: 'measure-furniture-models' });
     const bust = Date.now().toString(36);
     const registry = MODEL_REGISTRY as Readonly<Record<string, ModelRow>>;
     const { shipped, unshipped } = furnitureModelIds(registry, FURNITURE_REGISTRY);
@@ -151,7 +157,7 @@ async function main(): Promise<void> {
 
     const measured = await pool(shipped, CONCURRENCY, async id => {
         try {
-            const boxes = await Promise.all(tierFiles(registry[id]).map(async path => glbBounds(await fileBytes(dir, path, bust))));
+            const boxes = await Promise.all(tierFiles(registry[id]).map(async path => glbBounds(await fileBytes(dir, base, path, bust))));
             return { id, box: roundOut(unionBoxes(boxes)) };
         } catch (error) {
             return { id, error: error instanceof Error ? error.message : String(error) };

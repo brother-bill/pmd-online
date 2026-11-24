@@ -26,6 +26,18 @@
   union, outward rounding, the model selection, the report note, the render
   and the no-change rule. No CDN.
 
+## Merged with ASSET_BASE_URL (#1805)
+
+`main` made every asset script read its tree through
+`scripts/assets/asset-base.ts`, which conflicted with this branch's move of
+the reader. The merge keeps the shared reader. `fileBytes(dir, base, path,
+bust)` in `lib/glb-bounds.ts` takes the base as main's house script did, and
+the file holds no host. Both measure scripts call
+`assetBase({ script })` once, unless `--dir` is given, and say so in their
+headers (`Env: ASSET_BASE_URL`). After the merge, both still print
+`no change` against the default tree: 247 of 247 furniture models and every
+house model.
+
 ## Behavior (decided)
 
 - **A re-run that measures the same numbers leaves the file alone**, date

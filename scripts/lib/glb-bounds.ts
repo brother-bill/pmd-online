@@ -4,13 +4,12 @@
  * vertex is ever read. Shared by the measure scripts that turn a model's
  * extent into a generated table (`measure-house-models.ts`,
  * `measure-furniture-models.ts`), and by their specs, which build a tiny GLB
- * in memory instead of fetching the CDN.
+ * in memory instead of fetching the CDN. No host is written here: a caller
+ * passes the asset tree's base, `assetBase()` (`../assets/asset-base.ts`).
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-export const CDN = 'https://assets.tahatime.com';
 
 export type Vec3 = [number, number, number];
 type Mat4 = number[];
@@ -130,10 +129,13 @@ export const floor3 = (value: number): number => {
     return out === 0 ? 0 : out; // never a -0 in a generated table
 };
 
-/** A model file's bytes: from `dir` (by its file name) when given, else the CDN with a cache-busting `?v=`. */
-export async function fileBytes(dir: string | null, path: string, bust: string): Promise<Uint8Array> {
+/**
+ * A model file's bytes: from `dir` (by its file name) when given, else from
+ * the asset tree at `base` (`assetBase()`) with a cache-busting `?v=`.
+ */
+export async function fileBytes(dir: string | null, base: string, path: string, bust: string): Promise<Uint8Array> {
     if (dir) return new Uint8Array(readFileSync(join(dir, path.slice(path.lastIndexOf('/') + 1))));
-    const response = await fetch(`${CDN}/${path}?v=${bust}`);
+    const response = await fetch(`${base}/${path}?v=${bust}`);
     if (!response.ok) throw new Error(`${path}: ${response.status}`);
     return new Uint8Array(await response.arrayBuffer());
 }

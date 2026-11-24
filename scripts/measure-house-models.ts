@@ -17,6 +17,9 @@
  *   pnpm run measure:house-models -- --write # and rewrite the table
  *   pnpm run measure:house-models -- --dir /tmp/glbs   # local files instead
  *
+ * Env: ASSET_BASE_URL (default https://assets.tahatime.com), the tree read
+ * without `--dir` (`scripts/assets/asset-base.ts`).
+ *
  * The files are asked for with a fresh `?v=`: a bare URL can come back as
  * the CDN's copy from before the last upload. A run that measures what the
  * table already says reports "no change" and leaves the file as it is, its
@@ -29,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 
 import { MODEL_REGISTRY, modelFilePath, type ModelRow, type ModelTier } from '../src/app/shared/config/model-registry.ts';
 import { HOUSES } from '../src/app/shared/config/home/house-registry.ts';
+import { assetBase } from './assets/asset-base.ts';
 import { ceil3, fileBytes, glbBounds, reportTable } from './lib/glb-bounds.ts';
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -60,6 +64,8 @@ async function main(): Promise<void> {
     const write = args.includes('--write');
     const dirIndex = args.indexOf('--dir');
     const dir = dirIndex >= 0 ? args[dirIndex + 1] : null;
+    // The asset tree (`ASSET_BASE_URL`), named only by a run that reads it.
+    const base = dir ? '' : assetBase({ script: 'measure-house-models' });
     const bust = Date.now().toString(36);
     const registry = MODEL_REGISTRY as Readonly<Record<string, ModelRow>>;
     const rows: Record<string, { x: number; z: number }> = {};
@@ -73,7 +79,7 @@ async function main(): Promise<void> {
         let x = 0;
         let z = 0;
         for (const tier of row.tiered ? TIERS : [TIERS[1]]) {
-            const box = glbBounds(await fileBytes(dir, modelFilePath(row, tier), bust));
+            const box = glbBounds(await fileBytes(dir, base, modelFilePath(row, tier), bust));
             x = Math.max(x, -box.min[0], box.max[0]);
             z = Math.max(z, -box.min[2], box.max[2]);
             console.log(`${id}.${tier}: x ${box.min[0].toFixed(3)}..${box.max[0].toFixed(3)}, z ${box.min[2].toFixed(3)}..${box.max[2].toFixed(3)}`);

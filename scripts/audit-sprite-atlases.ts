@@ -35,8 +35,9 @@ import {
     type AtlasSize,
     type SpriteAtlasJson,
 } from '../src/app/features/dungeon/lib/dungeon-player/atlas-geometry.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const ASSET_BASE = assetBase();
 const MAX_SPRITE_ID = 1025;
 const CONCURRENCY = Number(process.env['AUDIT_CONCURRENCY'] ?? 32);
 const RETRIES = 2;
