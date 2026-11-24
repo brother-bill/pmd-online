@@ -59,8 +59,8 @@ the crossroads, and the pointer points there.
 
 ## For the operator: the one change to the live `square-v5.json`
 
-File: `feature/hub-world/square-v5/square-v5.json` on the asset CDN
-(`s3://pmd-online-images/feature/hub-world/square-v5/square-v5.json`).
+File: `feature/hub-world/square-v5/square-v5.json` on the asset CDN.
+Publishing is the operator's step, in the private asset-publishing runbook.
 
 | Key | Old value | New value |
 |---|---|---|

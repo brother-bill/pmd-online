@@ -986,9 +986,8 @@ the row existed.
   (the slice's "Prop tiers": 45k/15k/4k triangles, ×0.3 with `--small`;
   2048/1024/512 textures with its unsharp mask) and encodes the textures as
   KTX2 (or `--textures webp` at the slice's qualities), then writes
-  `manifest.json` beside them. (No `--` after the script name: pnpm passes it on, and the script reads it as the command and prints its usage.) `upload [--live]` hands the staging folder to
-  the asset pipeline's `upload.sh models`; it is a dry run without `--live`.
-  The tools live in their own prefix (the script's header), not in the
+  `manifest.json` beside them. (No `--` after the script name: pnpm passes it on, and the script reads it as the command and prints its usage.) Publishing the staged tiers is the operator's step,
+  in the private asset-publishing runbook. The tools live in their own prefix (the script's header), not in the
   workspace.
 - **The camp and the home room read it.** The room applies the row and the
   caps live, as the camp does (`Home3dScene.setGraphics` / `setLimits`): the

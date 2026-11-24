@@ -41,7 +41,7 @@ file:line or commit it was checked against on 2026-10-12.
   the same day.
 - **`ghcr.io/brother-bill/pmd-world`** (doc 50) is a public image name, not
   infrastructure detail, so it is left in place.
-- **Out of scope, left alone.** Other `r2-prod` mentions remain in doc 14,
+- **Out of scope, left alone.** Other CLI-profile mentions remain in doc 14,
   `docs/sprite-asset-authoring.md`, `docs/reference/world-map-art/README.md`
   and `scripts/title-film/README.md`. The brief scoped the scrub to
   `scripts/title-capture`, so they are a follow-up if wanted.

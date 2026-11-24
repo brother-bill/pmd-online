@@ -8,7 +8,7 @@ import { isRecord } from '../util/is-record';
  * chunk's prefetch (`ModelPrefetchService`).
  *
  * The manifest is `models/manifest.json` on the CDN, written by
- * `scripts/derive-model-tiers.ts` beside the GLBs it derives and uploaded
+ * `scripts/derive-model-tiers.ts` beside the GLBs it derives and published
  * with them:
  *
  * ```json
