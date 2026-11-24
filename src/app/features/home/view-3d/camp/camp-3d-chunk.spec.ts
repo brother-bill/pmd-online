@@ -26,7 +26,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    the wild flowers (`camp-3d-wild-flowers.ts`, asked for the first time
  *    a setting shows them: never on Low or the software row). Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
  *    to the next 5 KB (held both ways, so it stays a measure), never above
- *    175 KB.
+ *    180 KB (175 KB until #4818's crown builds; provisional, see the config).
  * 2. **No model loader.** The props ask `PmdModelLibrary` for their model
  *    slots (#3303 steps 5 and 6), so the library itself is in the chunk,
  *    but GLTFLoader and DRACOLoader are its dynamic imports, a chunk of
@@ -129,7 +129,7 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         expect(raw).toBeGreaterThan(200 * 1024);
         expect(inputs.some(input => input.endsWith('camp-3d-scene.ts'))).toBe(true);
         expect(CAMP_3D.maxGzipBytes % (5 * 1024)).toBe(0);
-        expect(CAMP_3D.maxGzipBytes).toBeLessThanOrEqual(175 * 1024);
+        expect(CAMP_3D.maxGzipBytes).toBeLessThanOrEqual(180 * 1024);
         expect(gzip).toBeLessThanOrEqual(CAMP_3D.maxGzipBytes);
         // The budget is the measure rounded up, not a ceiling left behind: record the new one.
         expect(gzip, `measured ${gzip} B: CAMP_3D.maxGzipBytes is a stale 5 KB step`).toBeGreaterThan(CAMP_3D.maxGzipBytes - 5 * 1024);
