@@ -130,3 +130,21 @@ of its tests pass.
   (see above).
 - Nothing was run against the live CDN, so the default path's output was
   not re-measured. It reads the same URL as before.
+
+## Merge with main (#1801, #1802)
+
+`origin/main` was merged into this branch (a merge, no rebase). The one
+conflict was `scripts/validate-dungeon-registry.ts`'s imports: main now
+imports `DEFAULT_BOARD_DUNGEONS` from `@singularity/pmd-contracts` rather
+than a relative path into the superproject, and this branch added the
+`assetBase` import. Both were kept. No script that main changed carries a
+new hard-coded CDN constant or a private `ASSET_BASE_URL` copy.
+
+After the merge, from `apps/pmd-online`: `pnpm run lint` (0 errors; its
+142 warnings are all in files this branch does not touch),
+`pnpm run typecheck`, `pnpm run test:dir scripts` (81 tests),
+`pnpm run lint:spelling` and `pnpm run test` (1643 of 1643 files,
+29,218 tests, 17 skipped) all pass. The zone-ambience timeout from the
+first run did not recur. `SKIP_CDN=1 ASSET_BASE_URL=http://localhost:8788`
+on the merged `validate-dungeon-registry.ts` prints the tree line and
+passes.
