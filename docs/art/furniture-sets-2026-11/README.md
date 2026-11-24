@@ -8,10 +8,11 @@ the registries as they stand on `main` (`shared/config/furniture-registry.ts`,
 `features/home/config/furniture-sets.config.ts`,
 `shared/config/room-effects.config.ts`, `libs/pmd-contracts/src/wares.ts`).
 
-**Status (2026-11-24):** the palette is **approved**. The five sets were sent
-back for more pieces and are **revised** below (part 3, second round), awaiting
-the owner again. What the owner decided is recorded in
-[Approved](#approved) at the end.
+**Status (2026-11-24):** **approved to build.** The palette, all five sets,
+their completion counts and the two daily Wares set slots are approved. The
+owner may still add pieces to the sets (see [Owner may add
+pieces](#owner-may-add-pieces)); that does not hold up the build. Every
+decision is recorded in [Approved](#approved) at the end.
 
 ## The images
 
@@ -427,11 +428,12 @@ names that entry; a set member goes to the set's material instead (rule 6).
 
 </details>
 
-## Part 3: five whole-room sets (revised 2026-11-24)
+## Part 3: five whole-room sets (approved 2026-11-24)
 
 The first round (11, 7, 12, 10 and 12 pieces) was sent back: each set needed
-much more to work with, the rooms felt empty and nothing fit together. This
-round keeps the five themes and makes each a suite that fills a whole room:
+much more to work with, the rooms felt empty and nothing fit together. The
+second round, below, kept the five themes and made each a suite that fills a
+whole room, and the owner approved all five on 2026-11-24:
 **106 pieces in all, 55 existing rows and 51 NEW.** Each set now has
 
 - **a wall run** of pieces built to stand flush, side by side and against the
@@ -447,7 +449,15 @@ round keeps the five themes and makes each a suite that fills a whole room:
   table seats);
 - **a rug**, and floor cushions where the room has a low table.
 
-The rules they keep:
+### Owner may add pieces
+
+The owner has said the sets are still not enough and will name what is
+missing. Nothing is waiting on that: the sets are approved as they stand and
+are built from the tables below. A piece the owner adds later joins its set's
+table (and its NEW list) the same way, and the set's completion count is
+recomputed at about two thirds of its new size.
+
+### The rules they keep
 
 - **One set per piece is the norm** (owner, 2026-11-24). The five are disjoint
   from each other and from the six sets in `furniture-sets.config.ts`; none
@@ -476,9 +486,9 @@ The rules they keep:
 - **Room:** bedroom. **Pieces:** 22: 4 existing as is, 8 existing after a remap or re-texture, 10 NEW.
 - **Materials:** Orchard Oak `#a56240`, Village Linen `#f4e3d0`, Lake Blue `#457bbc`, Lantern Brass `#ebb061`.
 - **How it fits together:** rounded "burrow arch" tops on every case piece, Lake Blue quilting with Village Linen piping, and one brass knob style. The bed, its two nightstands and the foot bench share the bed frame's 14 px rail height, so they read as one bed wall; the headboard shelf hangs at the headboard's top line.
-- **Complete with:** **13 of 22** distinct members placed. Its existing rows alone number 12, so it ships with its NEW rows: the existing ones cannot complete it.
+- **Complete with:** **15 of 22** distinct members placed (about two thirds). Its existing rows alone number 12, so it ships with its NEW rows: the existing ones cannot complete it.
 - **`RoomEffects`:** `{ mood: 'restful', light: 'moonlit' }`: the residents doze where they stand, under a cool moonlit tint.
-- **Collecting it with two daily set slots:** its 13 crafted members reach the count without the shelf, recipes known; its Wares pieces add choice.
+- **Collecting it with two daily set slots:** after crafting the set's 13 crafted members (recipes known), the 2 Wares pieces a player still needs are all on the shelf after a median of **5 days** (worst 19).
 
 | # | Group | Piece | Row | Status | Footprint (cells) | Art box, px (height guide) | Layer | Source and price | Look, or the change to the existing row |
 |---|---|---|---|---|---|---|---|---|---|
@@ -517,9 +527,9 @@ The rules they keep:
 - **Room:** kitchen. **Pieces:** 22: 3 existing as is, 5 existing after a remap or re-texture, 14 NEW.
 - **Materials:** Orchard Oak `#a56240`, Honey Pine `#d49d66`, Kettle Black `#2c2829`, Enamel White `#f0eeec`, River Stone `#857d77`, Lantern Brass `#ebb061`, Meadow Green `#3f6548`.
 - **How it fits together:** one counter run: every base module (counter, sink, drawers, corner, work table) is 21 px tall with a River Stone top on the same line, so any order of them reads as one counter; the wall cabinet and pot rack hang on one line above it; Meadow Green gingham behind every glass and under every sink.
-- **Complete with:** **13 of 22** distinct members placed. Its existing rows alone number 8, so it ships with its NEW rows: the existing ones cannot complete it.
+- **Complete with:** **15 of 22** distinct members placed (about two thirds). Its existing rows alone number 8, so it ships with its NEW rows: the existing ones cannot complete it.
 - **`RoomEffects`:** `{ light: 'dawn', mood: 'cosy' }`: a warm morning tint, and the residents settle and linger.
-- **Collecting it with two daily set slots:** the Wares pieces a player still needs after crafting the set's crafted pieces (5) are all on the shelf after a median of **7 days** (worst 23), recipes known.
+- **Collecting it with two daily set slots:** after crafting the set's 8 crafted members (recipes known), the 7 Wares pieces a player still needs are all on the shelf after a median of **13 days** (worst 52).
 
 | # | Group | Piece | Row | Status | Footprint (cells) | Art box, px (height guide) | Layer | Source and price | Look, or the change to the existing row |
 |---|---|---|---|---|---|---|---|---|---|
@@ -558,9 +568,9 @@ The rules they keep:
 - **Room:** study. **Pieces:** 20: 4 existing as is, 8 existing after a remap or re-texture, 8 NEW.
 - **Materials:** Hearth Walnut `#513126`, Lantern Brass `#ebb061`, Berry Red `#972627`, Village Linen `#f4e3d0`.
 - **How it fits together:** Hearth Walnut with brass corner caps on every case and table, a compass-rose inlay (rug, map table, map chest), Berry Red leather seats. The wide bookcase and its corner case share a 26 px top line and fill a whole wall end to end.
-- **Complete with:** **12 of 20** distinct members placed. Its existing rows alone number 12, so it can be completed before its NEW rows ship.
+- **Complete with:** **14 of 20** distinct members placed (about two thirds). Its existing rows alone number 12, so it ships with its NEW rows: the existing ones cannot complete it.
 - **`RoomEffects`:** `{ mood: 'solemn', light: 'candle' }`: a candlelit tint, and the residents keep still and quiet, as over a map.
-- **Collecting it with two daily set slots:** the Wares pieces a player still needs after crafting the set's crafted pieces (5) are all on the shelf after a median of **8 days** (worst 18), recipes known.
+- **Collecting it with two daily set slots:** after crafting the set's 7 crafted members (recipes known), the 7 Wares pieces a player still needs are all on the shelf after a median of **13 days** (worst 26).
 
 | # | Group | Piece | Row | Status | Footprint (cells) | Art box, px (height guide) | Layer | Source and price | Look, or the change to the existing row |
 |---|---|---|---|---|---|---|---|---|---|
@@ -597,9 +607,9 @@ The rules they keep:
 - **Room:** bathroom. **Pieces:** 20: 6 existing as is, 4 existing after a remap or re-texture, 10 NEW.
 - **Materials:** River Stone `#857d77`, Enamel White `#f0eeec`, Honey Pine `#d49d66`, Meadow Green `#3f6548`, Lantern Brass `#ebb061`.
 - **How it fits together:** Honey Pine slats over River Stone feet, brass taps and rails, Enamel White fixtures. The tub screen is the tub's length, the linen cupboard stands at the sink cabinet's depth beside it, and the wall shelf hangs on the mirror's top line.
-- **Complete with:** **12 of 20** distinct members placed. Its existing rows alone number 10, so it ships with its NEW rows: the existing ones cannot complete it.
+- **Complete with:** **14 of 20** distinct members placed (about two thirds). Its existing rows alone number 10, so it ships with its NEW rows: the existing ones cannot complete it.
 - **`RoomEffects`:** `{ ambience: 'sparkles', mood: 'restful' }`: sparkles drift like soap bubbles, and the residents rest.
-- **Collecting it with two daily set slots:** the Wares pieces a player still needs after crafting the set's crafted pieces (6) are all on the shelf after a median of **11 days** (worst 30), recipes known.
+- **Collecting it with two daily set slots:** after crafting the set's 6 crafted members (recipes known), the 8 Wares pieces a player still needs are all on the shelf after a median of **17 days** (worst 60).
 
 | # | Group | Piece | Row | Status | Footprint (cells) | Art box, px (height guide) | Layer | Source and price | Look, or the change to the existing row |
 |---|---|---|---|---|---|---|---|---|---|
@@ -636,9 +646,9 @@ The rules they keep:
 - **Room:** living room. **Pieces:** 22: 6 existing as is, 7 existing after a remap or re-texture, 9 NEW.
 - **Materials:** Hearth Walnut `#513126`, Berry Red `#972627`, River Stone `#857d77`, Lantern Brass `#ebb061`, Village Linen `#f4e3d0`.
 - **How it fits together:** Berry Red tufted upholstery with brass studs, Hearth Walnut legs and frames, a River Stone hearth whose chimney breast rises flush from the fireplace. The side tables stand at the sofa arm's height, and the piano bench at the keyboard's.
-- **Complete with:** **13 of 22** distinct members placed. Its existing rows alone number 13, so it can be completed before its NEW rows ship.
+- **Complete with:** **15 of 22** distinct members placed (about two thirds). Its existing rows alone number 13, so it ships with its NEW rows: the existing ones cannot complete it.
 - **`RoomEffects`:** `{ light: 'candle', mood: 'cosy' }`: a warm candle tint, and the residents settle and linger.
-- **Collecting it with two daily set slots:** the Wares pieces a player still needs after crafting the set's crafted pieces (4) are all on the shelf after a median of **7 days** (worst 19), recipes known.
+- **Collecting it with two daily set slots:** after crafting the set's 9 crafted members (recipes known), the 6 Wares pieces a player still needs are all on the shelf after a median of **14 days** (worst 28).
 
 | # | Group | Piece | Row | Status | Footprint (cells) | Art box, px (height guide) | Layer | Source and price | Look, or the change to the existing row |
 |---|---|---|---|---|---|---|---|---|---|
@@ -669,11 +679,11 @@ The rules they keep:
 
 > Storybook diorama of a fully furnished village parlor on a winter evening, three-quarter top-down view like a toy model, soft rounded hand-made shapes, matte finish, warm candle and fire light. Along the back wall: a gray river-stone fireplace (#857d77) with a dark walnut mantel (#513126) and a stone chimney breast rising to the ceiling, an oval brass mirror on it, black iron fire tools, a brass hoop of split logs, an upright walnut piano with a row of small brass photo frames on top and a matching red-cushioned piano bench, a walnut grandfather clock, a brass floor lamp (#ebb061) with a pleated linen shade (#f4e3d0), a pink flowerpot. On the walls: brass two-candle sconces, a large framed landscape painting hung between deep red velvet drapes on a brass rod. In front: a deep red (#972627) tufted two-seat sofa with brass studs between two matching armchairs, a round walnut side table holding a brass candlestick, a long warm red-brown rug, a low walnut table with a red quilt and a white porcelain vase with pink flowers, two red tufted floor cushions. All wood is one dark walnut. No characters, no text, no logos, no brand or franchise designs.
 
-## Set slots in the daily Wares roll (proposal)
+## Set slots in the daily Wares roll (approved)
 
 The owner's direction (2026-11-24): not a featured set a week. The roll
 changes every day and may mix pieces from different sets. The simplest
-change that does that:
+change that does that, approved by the owner the same day:
 
 - **Two set slots a day.** After today's draw (6 to 12 rows, unchanged), add
   **2** more furniture rows, drawn at random from the **set pool**: every row
@@ -683,8 +693,8 @@ change that does that:
   featured set, and any two sets can meet on one day.
 - **Drawn per row, not per set:** each pool row is equally likely, so a big
   set turns up a little more often than a small one. That is the simplest
-  rule; drawing a set first and then a row is the alternative if the owner
-  wants every set to show up equally.
+  rule. (Drawing a set first and then a row would make every set show up
+  equally; it was not chosen.)
 - **Where it goes:** `libs/pmd-contracts/src/wares.ts`
   (`WARES_CONFIG.setSlots: 2`, and the slot draw in `waresStockForDayKey`),
   plus a set flag on the generated `WARES_CATALOG` rows, since the sets table
@@ -698,35 +708,36 @@ the pool is **95** rows. Two slots make it about **5.6** a day. "Wares pieces
 still needed" counts what is left of a set's completion count after its
 crafted members, assuming the player knows those recipes:
 
-| Set | Complete with | Crafted members | Wares pieces still needed | 1 slot: median (worst) days | 2 slots | 3 slots |
+| Set | Complete with | Crafted members | Wares pieces still needed | 1 slot: median (worst) days | 2 slots (approved) | 3 slots |
 |---|---|---|---|---|---|---|
-| Snug Burrow | 13 of 22 | 13 | 0 | none needed | none needed | none needed |
-| Hearthside Kitchen | 13 of 22 | 8 | 5 | 10 (25) | 7 (23) | 6 (16) |
-| Chartroom Study | 12 of 20 | 7 | 5 | 10 (29) | 8 (18) | 6 (16) |
-| Brookstone Washroom | 12 of 20 | 6 | 6 | 14 (43) | 11 (30) | 9 (24) |
-| Emberglow Parlor | 13 of 22 | 9 | 4 | 8 (24) | 7 (19) | 6 (16) |
+| Snug Burrow | 15 of 22 | 13 | 2 | 8 (32) | 5 (19) | 4 (16) |
+| Hearthside Kitchen | 15 of 22 | 8 | 7 | 17 (58) | 13 (52) | 10 (25) |
+| Chartroom Study | 14 of 20 | 7 | 7 | 16 (45) | 13 (26) | 10 (20) |
+| Brookstone Washroom | 14 of 20 | 6 | 8 | 23 (70) | 17 (60) | 15 (40) |
+| Emberglow Parlor | 15 of 22 | 9 | 6 | 16 (37) | 14 (28) | 10 (23) |
 
-**Recommendation: two slots.** One slot leaves the washroom two weeks from
-completion at the median and six at worst. Three slots shorten that by a
-day or two and push the day's list toward set pieces.
+**Approved: two slots.** At the approved counts, two slots put the washroom,
+the slowest set, 17 days from completion at the median (60 at worst),
+against 23 (70) with one slot. A third slot would save a few more days
+and push the day's list further toward set pieces.
 
-## Decided, and still open
+## Decided
 
-Decided by the owner on 2026-11-24, and applied above: 3D before 2D; all 2D
-sprites follow the palette later; Wares set slots daily, not a featured set
-a week; completion above half; one set per piece as the norm, two when
-really needed.
+Everything in this proposal is decided (owner, 2026-11-24), and applied
+above:
 
-Still open, awaiting the owner, each with a recommendation:
+- the palette and its family rule (part 2);
+- 3D before 2D, with every 2D sprite following the palette later;
+- all five sets as listed (part 3);
+- completion at about two thirds: Burrow 15 of 22, Hearthside 15 of 22,
+  Chartroom 14 of 20, Brookstone 14 of 20, Emberglow 15 of 22;
+- two daily Wares set slots, drawn per row;
+- one set per piece as the norm, two when really needed.
 
-1. **The five revised sets** (part 3). **Recommendation:** approve all five.
-2. **The completion counts:** Burrow 13 of 22, Hearthside 13 of 22,
-   Chartroom 12 of 20, Brookstone 12 of 20, Emberglow 13 of 22 (59 to 60%,
-   against 55% in the first round). **Recommendation:** these.
-3. **The number of daily set slots, and per row or per set.**
-   **Recommendation:** two slots, drawn per row.
+The one thing left is the owner's own: pieces they may add later ([Owner may
+add pieces](#owner-may-add-pieces)).
 
-## What approval would lead to
+## What building it takes
 
 For the implementing tickets, not this one:
 
@@ -772,13 +783,19 @@ Recorded from the owner's answers of 2026-11-24.
   and at lower priority, and 2D parity does not constrain the 3D sets.
 - **Wares:** not one featured set a week, which is too long. The daily roll
   changes every day and may mix pieces from different sets. The owner asked
-  for the simplest change that makes set pieces show up often; the proposal
-  is above ([Set slots](#set-slots-in-the-daily-wares-roll-proposal)) and
-  awaits approval.
-- **Completion:** a few more pieces than the first proposal's counts, so
-  above half. The counts per revised set are above and await approval.
-- **A piece may belong to two sets when really needed;** one set stays the
-  norm.
-- **The sets: not approved** in the first round (each needed much more; the
-  rooms felt empty and nothing fit together). Revised above; **awaiting the
-  owner.**
+  for the simplest change that makes set pieces show up often. **Approved:
+  two set slots a day**, drawn at random per row across every set
+  ([Set slots](#set-slots-in-the-daily-wares-roll-approved)).
+- **Completion:** above half, and then higher than the second round's
+  proposal (13, 13, 12, 12, 13). **Approved at about two thirds:** 15 of 22
+  for the 22-piece sets (Burrow, Hearthside, Emberglow) and 14 of 20 for the
+  20-piece sets (Chartroom, Brookstone).
+- **One set per piece stays the norm;** a piece may belong to two sets when
+  really needed. None of the five sets needs that today.
+- **The sets: approved to build**, all five as revised (Snug Burrow,
+  Hearthside Kitchen, Chartroom Study, Brookstone Washroom, Emberglow
+  Parlor). The first round was not approved (each set needed much more; the
+  rooms felt empty and nothing fit together).
+- **The owner may add pieces:** they ticked "still not enough, I will say
+  what is missing" without details yet. This does not block the build
+  ([Owner may add pieces](#owner-may-add-pieces)).
