@@ -6,6 +6,7 @@ import {
     flatFurniture3d,
     flatModelAsk,
     flatModelSlot,
+    flatPanelDepth,
     flatPictureHeld,
     flatPictureSlanted,
     hiddenIn3d,
@@ -256,7 +257,7 @@ describe('flatFurniture3d, flatModelSlot, hiddenIn3d and what the views ask', ()
         for (const id of ['rug_round', 'tile_wonder', 'window', 'wall_wreath', 'bench']) expect(hiddenIn3d(def(id)), id).toBe(false);
     });
 
-    it('asks a floor or rug row\'s standing slot, its own placeholder while nothing stands, and nothing for any other row', () => {
+    it('asks a floor, rug or wall row\'s standing slot, its own placeholder while nothing stands, and nothing for any other row', () => {
         const row = (id: string) => ({ id, layer: FURNITURE_REGISTRY[id].layer });
         expect(flatModelAsk(row('weeds'))).toBe('scenery_grass_clump');
         expect(flatModelAsk(row('weeds_clover'))).toBe('scenery_grass_clump');
@@ -264,16 +265,37 @@ describe('flatFurniture3d, flatModelSlot, hiddenIn3d and what the views ask', ()
         // A placeholder: the library makes no request and stands nothing, but a staging registry stands the staged file.
         expect(flatModelAsk(row('picnic_blanket'))).toBe('picnic_blanket');
         expect(flatModelAsk(row('cushion'))).toBe('cushion');
-        for (const id of ['rug_round', 'carpet_blossom', 'wall_plant_shelf', 'window', 'bench']) expect(flatModelAsk(row(id)), id).toBeNull();
+        // A wall row's slot, which only the room stands (on the wall face).
+        for (const id of ['wall_plant_shelf', 'explorer_bag', 'festival_wind_chime']) expect(flatModelAsk(row(id)), id).toBe(id);
+        expect(flatModelAsk(row('explorer_bag'), ship(MODEL_REGISTRY, 'explorer_bag'))).toBe('explorer_bag');
+        for (const id of ['rug_round', 'carpet_blossom', 'window', 'wall_wreath', 'bench']) expect(flatModelAsk(row(id)), id).toBeNull();
+        // A row on another layer, even one the table holds as a model, is never asked.
+        expect(flatModelAsk({ id: 'explorer_bag', layer: 'object' })).toBeNull();
     });
 
-    it('holds the picture of every floor or rug model row and the hidden one, and of no flat, wall or standing row', () => {
+    it('holds the picture of every floor, rug or wall model row and the hidden one, and of no flat, panel or standing row', () => {
         const row = (id: string) => ({ id, layer: FURNITURE_REGISTRY[id].layer });
-        for (const id of ['picnic_blanket', 'weeds', 'weeds_clover', 'cushion', 'flowerbed', 'fairy_ring', 'carpet_blossom']) {
+        for (const id of [
+            'picnic_blanket', 'weeds', 'weeds_clover', 'cushion', 'flowerbed', 'fairy_ring', 'carpet_blossom',
+            'wall_plant_shelf', 'explorer_bag', 'festival_wind_chime',
+        ]) {
             expect(flatPictureHeld(row(id)), id).toBe(true);
         }
-        for (const id of ['rug_round', 'fiber_mat', 'tile_wonder', 'wall_plant_shelf', 'window', 'bench']) {
+        for (const id of ['rug_round', 'fiber_mat', 'tile_wonder', 'window', 'wall_wreath', 'banner', 'bench']) {
             expect(flatPictureHeld(row(id)), id).toBe(false);
         }
+    });
+
+    it('names a wall panel\'s depth class, and none for any other row', () => {
+        const row = (id: string) => ({ id, layer: FURNITURE_REGISTRY[id].layer });
+        expect(flatPanelDepth(row('banner'))).toBe('thin');
+        expect(flatPanelDepth(row('painting_large'))).toBe('framed');
+        expect(flatPanelDepth(row('wall_mirror'))).toBe('framed');
+        expect(flatPanelDepth(row('wall_wreath'))).toBe('relief');
+        const panels = Object.values(FURNITURE_REGISTRY).filter(def => flatPanelDepth(def) !== null);
+        expect(panels).toHaveLength(27);
+        expect(panels.every(def => def.layer === 'wall')).toBe(true);
+        for (const id of ['explorer_bag', 'rug_round', 'carpet_blossom', 'bench']) expect(flatPanelDepth(row(id)), id).toBeNull();
+        expect(flatPanelDepth({ id: 'banner', layer: 'object' })).toBeNull();
     });
 });

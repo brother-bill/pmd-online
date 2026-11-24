@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { flatPanelDepth } from '../../../shared/config/flat-furniture-3d.config';
 import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
 import { furniture3dKind } from '../../../shared/lib/home-layout/furniture-3d-kind';
@@ -13,6 +14,7 @@ import {
     furniture3dCoverage,
     furniture3dCoverageCounts,
     missingModel,
+    needsModel,
     type Furniture3dCoverageRow,
     type Furniture3dDraw,
     type Furniture3dPicture,
@@ -167,8 +169,8 @@ describe('furniture3dCoverage', () => {
     it('never asks a model of a piece that draws flat, and asks one of a standing piece with no slot', () => {
         const rug = getFurnitureDef('rug_round')!;
         expect(row(rug.id).room).toEqual({ kind: 'floor-decal', slotless: false });
-        const wall = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'wall')!;
-        expect(row(wall.id).room).toEqual({ kind: 'wall-decal', slotless: false });
+        const wall = getFurnitureDef('clock')!;
+        expect(row(wall.id).room).toEqual({ kind: 'wall-decal', slotless: false, panel: 'framed' });
         expect(row(wall.id).yard).toEqual({ kind: 'not-placed' });
         expect(missingModel(row(rug.id))).toBe(false);
         expect(missingModel(row(wall.id))).toBe(false);
@@ -178,6 +180,28 @@ describe('furniture3dCoverage', () => {
         expect(getFurnitureDef(standing.id)!.layer).toBe('object');
         expect(standing.room).toMatchObject({ slotless: true });
         expect(missingModel(standing)).toBe(true);
+    });
+
+    it('names every wall row in a room as a panel of its depth class or a model hung on the face, and none in a yard', () => {
+        const walls = COVERAGE.filter(entry => getFurnitureDef(entry.id)!.layer === 'wall');
+        expect(walls).toHaveLength(30);
+        for (const entry of walls) expect(entry.yard, entry.id).toEqual({ kind: 'not-placed' });
+        const panels = walls.filter(entry => entry.room.kind === 'wall-decal');
+        expect(panels).toHaveLength(27);
+        for (const entry of panels) {
+            expect(entry.room, entry.id).toEqual({ kind: 'wall-decal', slotless: false, panel: flatPanelDepth(getFurnitureDef(entry.id)!) });
+        }
+        expect(row('banner').room).toMatchObject({ panel: 'thin' });
+        expect(row('painting_large').room).toMatchObject({ panel: 'framed' });
+        expect(row('wall_wreath').room).toMatchObject({ panel: 'relief' });
+        // The three with something standing out of their art: their own slot, hidden until it ships.
+        for (const id of ['wall_plant_shelf', 'explorer_bag', 'festival_wind_chime']) {
+            expect(row(id).room, id).toEqual({ kind: 'model-pending', modelId: id, slot: 'room', meanwhile: 'wall-decal', pictureless: true });
+            expect(needsModel(row(id).room), id).toBe(true);
+        }
+        const shipped = { ...MODEL_REGISTRY, explorer_bag: { ...MODEL_REGISTRY.explorer_bag, status: 'shipped' as const } };
+        const [bag] = furniture3dCoverage([getFurnitureDef('explorer_bag')!], shipped);
+        expect(bag.room).toMatchObject({ kind: 'model', modelId: 'explorer_bag', pictureless: true });
     });
 
     it('counts what still lacks a model', () => {

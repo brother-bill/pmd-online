@@ -1,6 +1,6 @@
 import { FURNITURE_REGISTRY, type FurnitureDef } from '../../../shared/config/furniture-registry';
 import { cropOf } from '../../../shared/config/crops.config';
-import { flatFurniture3d, flatModelAsk, flatPictureHeld } from '../../../shared/config/flat-furniture-3d.config';
+import { flatFurniture3d, flatModelAsk, flatPanelDepth, flatPictureHeld, type FlatPanelDepth } from '../../../shared/config/flat-furniture-3d.config';
 import { flowerSpeciesOf, FLOWER_STAGE_LADDER, type FlowerStage } from '../../../shared/config/flower-genetics';
 import {
     FLOWER_MODEL_STAGES,
@@ -30,6 +30,9 @@ import { camp3dPieceModelId } from './camp-model-ids';
  *  - a floor or rug row with something standing in its art stands as the
  *    slot `flatModelAsk` names, in a room and a yard alike, and its picture
  *    never draws (`flatPictureHeld`, `pictureless`), nor a hidden row's;
+ *  - in a room, a wall row is a panel of its depth class (`flatPanelDepth`)
+ *    or, with something standing out of its art, the slot `flatModelAsk`
+ *    names, hung on the face, its picture never drawn (#4720);
  *  - a yard piece's slot is `camp3dPieceModelId`, which is
  *    `hasYardModel` / `yardModelId` for a standing piece, `roomModelId`
  *    for a surface piece on a yard table, `flatModelAsk` for a flat row, and
@@ -95,6 +98,8 @@ export type Furniture3dDraw =
         readonly slotless: boolean;
         /** A row hidden in 3D (`flatFurniture3d`'s `hidden`): the picture it is cut from is never drawn. */
         readonly pictureless?: true;
+        /** A wall panel in a room (`flatPanelDepth`): its picture stands this proud of the wall, edges and all. */
+        readonly panel?: FlatPanelDepth;
     }
     /** The row is never placed here. */
     | { readonly kind: 'not-placed' };
@@ -160,12 +165,14 @@ function flatDraw(def: FurnitureDef, picture: Furniture3dPicture, models: Furnit
     return flatFurniture3d(def.id)?.kind === 'hidden' ? { kind: picture, slotless: false, pictureless: true } : null;
 }
 
-/** In a room: `home3dModelSpots`'s test, an object-layer or surface piece with a `roomModelId`, or a flat row that stands. */
+/** In a room: `home3dModelSpots`'s test, an object-layer or surface piece with a `roomModelId`, or a flat row that stands; a wall panel is its picture with depth. */
 function roomDraw(def: FurnitureDef, models: Furniture3dModelLookup): Furniture3dDraw {
     if (!placeableIn(def, false)) return { kind: 'not-placed' };
     const picture = furniture3dKind(def);
     const flat = flatDraw(def, picture, models, 'room');
     if (flat) return flat;
+    const depth = flatPanelDepth(def);
+    if (depth) return { kind: picture, slotless: false, panel: depth };
     const standing = def.layer === 'object' || def.layer === 'surface';
     const modelId = standing ? roomModelId(def.id) : null;
     if (!modelId) return { kind: picture, slotless: standing };

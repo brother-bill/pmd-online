@@ -156,33 +156,40 @@ export function hiddenIn3d(def: Pick<FurnitureDef, 'id'>, models: FlatFurnitureM
     return entry.kind === 'model' && flatModelSlot(def, models) === null;
 }
 
+/** The layers a flat row's model or held picture is read for: a yard has no wall, so only the room reads `wall`. */
+function standsFlat(layer: FurnitureDef['layer']): boolean {
+    return layer === 'floor' || layer === 'rug' || layer === 'wall';
+}
+
 /**
- * The slot a view asks the model library for, for a floor or rug row that
- * stands as a model: `flatModelSlot` when one stands now, else the row's
- * own slot while it is a placeholder. The library makes no request for a
- * placeholder and hands nothing back, so nothing stands until the slot
- * ships (`hiddenIn3d`), but a view whose registry treats it as shipped
+ * The slot a view asks the model library for, for a floor, rug or wall row
+ * that stands as a model: `flatModelSlot` when one stands now, else the
+ * row's own slot while it is a placeholder. The library makes no request
+ * for a placeholder and hands nothing back, so nothing stands until the
+ * slot ships (`hiddenIn3d`), but a view whose registry treats it as shipped
  * (a staging server, `?assets=`, or the camp's model preview) stands the
- * staged file. Null for a row that is not a floor or rug `model` entry.
+ * staged file. Null for a row that is not a floor, rug or wall `model`
+ * entry. Only the room stands a wall row's (on the wall face,
+ * `home3dModelSpot`); the camp asks for floor and rug rows only.
  */
 export function flatModelAsk(
     def: Pick<FurnitureDef, 'id' | 'layer'>, models: FlatFurnitureModelLookup = MODEL_REGISTRY,
 ): string | null {
-    if (def.layer !== 'floor' && def.layer !== 'rug') return null;
+    if (!standsFlat(def.layer)) return null;
     const entry = flatFurniture3d(def.id);
     if (entry?.kind !== 'model') return null;
     return flatModelSlot(def, models) ?? entry.modelId;
 }
 
 /**
- * Is this floor or rug row's picture never drawn in 3D? A `model` entry
- * (it stands as its model, or as nothing while none stands, never as a
- * flat sticker of a thing that stands, not even while the model loads) and
- * a `hidden` one. False for a truly flat row, a wall row and any row the
- * table does not hold.
+ * Is this floor, rug or wall row's picture never drawn in 3D? A `model`
+ * entry (it stands as its model, or as nothing while none stands, never as
+ * a flat sticker of a thing that stands, not even while the model loads)
+ * and a `hidden` one. False for a truly flat row, a wall panel and any row
+ * the table does not hold.
  */
 export function flatPictureHeld(def: Pick<FurnitureDef, 'id' | 'layer'>): boolean {
-    if (def.layer !== 'floor' && def.layer !== 'rug') return false;
+    if (!standsFlat(def.layer)) return false;
     const kind = flatFurniture3d(def.id)?.kind;
     return kind === 'model' || kind === 'hidden';
 }
@@ -191,4 +198,15 @@ export function flatPictureHeld(def: Pick<FurnitureDef, 'id' | 'layer'>): boolea
 export function flatPictureSlanted(def: Pick<FurnitureDef, 'id'>): boolean {
     const entry = flatFurniture3d(def.id);
     return entry?.kind === 'flat' && entry.slanted === true;
+}
+
+/**
+ * A wall row's panel depth class (`thin`, `framed`, `relief`), or null for
+ * a row that is not a wall `panel` entry. The room stands the panel that far
+ * proud of the wall face (`HOME_3D.wallPanel.depth`).
+ */
+export function flatPanelDepth(def: Pick<FurnitureDef, 'id' | 'layer'>): FlatPanelDepth | null {
+    if (def.layer !== 'wall') return null;
+    const entry = flatFurniture3d(def.id);
+    return entry?.kind === 'panel' ? entry.depth : null;
 }

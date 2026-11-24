@@ -6,7 +6,8 @@ import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
 import type { PlacedItem } from '../../../../shared/lib/home-layout/placement';
 import type { Home3dImageArt } from './home-3d-art';
-import { home3dShell, type Home3dCells, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
+import { home3dPanelGeometry, type Home3dPanelWall } from './home-3d-panel';
+import { home3dPictureless, home3dShell, type Home3dCells, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
 import { home3dPieceMesh, home3dTurnKey, type Home3dTextureSource } from './home-3d-room';
 
 /** What the cursor shows: the editor's cursor, footprint and verdict, and the piece in hand. */
@@ -327,7 +328,7 @@ export class Home3dCursor {
      * model takes the ghost's place, see-through in its own copies of the
      * materials; no model (or a failed ask) stands the piece's picture, as
      * the view stands the placed piece then, or for a `pictureless` floor
-     * piece nothing: the footprint's fill alone.
+     * or wall piece nothing: the footprint's fill alone.
      */
     private async askModel(model: Home3dGhostModel, ask: number): Promise<void> {
         const stood = await model.stand().catch(() => null);
@@ -345,6 +346,8 @@ export class Home3dCursor {
     private standPicture(piece: Home3dPiece, art: Home3dImageArt | null): void {
         const mesh = home3dPieceMesh(piece, art, this.textures, () => this.ghost === mesh, {
             opacity: HOME_3D.cursor.ghostOpacity,
+            // A wall panel's ghost is the panel, with no wall shade of its own.
+            wall: GHOST_WALL,
         });
         mesh.name = 'home-3d-ghost';
         mesh.renderOrder = 999;
@@ -504,11 +507,14 @@ function hatchTexture(): THREE.DataTexture {
     return texture;
 }
 
+/** What a wall panel's ghost hangs on: the panel builder, and no occlusion. */
+const GHOST_WALL: Home3dPanelWall = { build: home3dPanelGeometry };
+
 /**
  * Does the ghost ever stand as this piece's picture? Not a `pictureless`
- * floor piece (#4720: it stands as its model or nothing, as the placed
- * piece does), whose ghost is then only the footprint's fill.
+ * floor or wall piece (#4720: it stands as its model or nothing, as the
+ * placed piece does), whose ghost is then only the footprint's fill.
  */
 function hasPicture(piece: Home3dPiece): boolean {
-    return !(piece.kind === 'floor' && piece.pictureless === true);
+    return !home3dPictureless(piece);
 }
