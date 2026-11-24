@@ -1,10 +1,10 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { PmdDailyService } from '@singularity/contracts/angular';
-import { RaidResponseSchema, gameWeekKey, raidForWeekKey } from '@singularity/pmd-contracts';
+import { RaidResponseSchema, gameWeekKey, pmdDaily, raidForWeekKey } from '@singularity/pmd-contracts';
 import type { RaidWeek } from '@singularity/pmd-contracts';
 import { DAILY } from '../../../shared/config/balance.config';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 
 /** A resolved raid week plus where the answer came from. */
 export interface ResolvedRaidWeek {
@@ -50,8 +50,8 @@ export interface ResolvedRaidWeek {
 @Injectable({ providedIn: 'root' })
 export class RaidScheduleService {
     private readonly clock = inject(ServerClock);
-    /** The generated client for `GET /pmd/raid` (`@singularity/contracts/angular`). */
-    private readonly api = inject(PmdDailyService);
+    /** `GET /pmd/raid`, through its route definition (`pmdRoute`). */
+    private readonly http = inject(HttpClient);
 
     /** Last resolution, exposed so UI can show the boss without re-fetching. */
     readonly current = signal<ResolvedRaidWeek | null>(null);
@@ -102,10 +102,7 @@ export class RaidScheduleService {
             // serialized with, so a deployment skew (frontend ahead of
             // api-time) degrades to the local fallback instead of feeding a
             // half-shaped raid into a run.
-            const answer = await pmdCall(
-                ctx => this.api.pmdGetRaid({}, 'response', false, { context: ctx }),
-                { schema: RaidResponseSchema, timeoutMs },
-            );
+            const answer = await pmdRoute(pmdDaily.pmdGetRaid, {}, { http: this.http, schema: RaidResponseSchema, timeoutMs });
             if (!answer.ok) {
                 if (answer.refusal === 'malformed') console.warn('[Raid] unexpected /pmd/raid shape — using local clock');
                 this.current.set(fallback);

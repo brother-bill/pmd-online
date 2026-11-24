@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -6,6 +7,7 @@ import {
     RescueThanksReceiptResponseSchema,
     RescueThanksReceiptSchema,
     isRescueGiftItemId,
+    pmdRescue,
 } from '@singularity/pmd-contracts';
 import type {
     RescueThanks,
@@ -14,8 +16,6 @@ import type {
     RescueThanksReceipt,
 } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
-import { PmdRescueService } from '@singularity/contracts/angular';
-import type { PmdRescueThanksGift } from '@singularity/contracts/angular';
 import { getItemDef } from '../../../shared/config/item-registry';
 import {
     checkedEntry,
@@ -46,6 +46,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { RewardSceneService } from '../../story/services/reward-scene.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
 import { RESCUE_REQUEST_TIMEOUT_MS } from './rescue.service';
 
@@ -113,7 +114,8 @@ export class RescueThanksService {
     private readonly dialogs = inject(DialogService);
     private readonly rewardScene = inject(RewardSceneService);
     private readonly trans = inject(TranslationService);
-    private readonly rescues = inject(PmdRescueService);
+    /** The thank-you routes, through their route definitions (`pmdRouteSend`). */
+    private readonly http = inject(HttpClient);
 
     // ─── the rescued player's side ───
 
@@ -221,15 +223,11 @@ export class RescueThanksService {
     }
 
     private async post(entry: SendEntry, active: () => boolean): Promise<RescueThanksSendOutcome> {
-        const request = {
-            // The generated union spells `kind` as an enum; the wire value is the same string.
-            gift: entry.gift as PmdRescueThanksGift,
-            requestId: entry.requestId,
-        };
         const answer = await this.call(
-            context => this.rescues.pmdSendRescueThanks(
-                { id: entry.jobId, pmdSendRescueThanksRequest: request }, 'response', false, { context },
-            ),
+            pmdRouteSend(this.http, pmdRescue.pmdSendRescueThanks, {
+                params: { id: String(entry.jobId) },
+                body: { gift: entry.gift, requestId: entry.requestId },
+            }),
             RescueThanksReceiptSchema,
         );
         if (!answer || !active()) return { kind: 'unavailable' };
@@ -255,7 +253,7 @@ export class RescueThanksService {
     /** The sender receipt: null when the job has none, undefined when unknown. */
     private async receipt(jobId: number): Promise<RescueThanksReceipt | null | undefined> {
         const answer = await this.call(
-            context => this.rescues.pmdGetRescueThanksReceipt({ id: jobId }, 'response', false, { context }),
+            pmdRouteSend(this.http, pmdRescue.pmdGetRescueThanksReceipt, { params: { id: String(jobId) } }),
             RescueThanksReceiptResponseSchema,
         );
         return answer?.ok ? answer.data.receipt : undefined;
@@ -361,7 +359,7 @@ export class RescueThanksService {
         if (!this.auth.isSignedIn()) return [];
         const active = this.owner();
         const answer = await this.call(
-            context => this.rescues.pmdListPendingRescueThanks('response', false, { context }),
+            pmdRouteSend(this.http, pmdRescue.pmdListPendingRescueThanks, {}),
             PendingRescueThanksResponseSchema,
         );
         const pending = answer?.ok ? answer.data.thanks : [];
@@ -484,7 +482,7 @@ export class RescueThanksService {
     }
 
     /**
-     * One authenticated call through the generated client (`pmdCall`), with
+     * One authenticated call to a thank-you route (`pmdCall`), with
      * the rescue calls' bound. Null when signed out: nothing is sent.
      */
     private async call<T>(send: PmdCallSend, schema?: PmdResponseSchema<T>): Promise<PmdRequestResult<T> | null> {
@@ -499,7 +497,7 @@ export class RescueThanksService {
      */
     private async collectCall(thanksId: number): Promise<boolean> {
         const answer = await this.call(
-            context => this.rescues.pmdCollectRescueThanks({ id: thanksId }, 'response', false, { context }),
+            pmdRouteSend(this.http, pmdRescue.pmdCollectRescueThanks, { params: { id: String(thanksId) } }),
         );
         const status = answer?.status ?? null;
         return status !== null && status >= 200 && status < 300;

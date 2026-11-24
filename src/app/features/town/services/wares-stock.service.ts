@@ -1,19 +1,19 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { HttpContext } from '@angular/common/http';
-import { PmdWaresService } from '@singularity/contracts/angular';
 import {
     WARES_ERROR_CODES,
     WARES_ERRORS,
     WaresPurchaseCheckRequestSchema,
     WaresPurchaseCheckResponseSchema,
     WaresStockResponseSchema,
+    pmdWares,
 } from '@singularity/pmd-contracts';
 import type { WaresErrorCode, WaresPurchaseCheckRequest, WaresStockResponse } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { PmdReadService } from '../../../core/services/pmd-read/pmd-read.service';
 import { MARKET } from '../../../shared/config/balance.config';
-import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import { pmdRoute, pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
@@ -72,8 +72,8 @@ export class WaresStockService {
     private readonly auth = inject(PmdAuthService);
     private readonly clock = inject(ServerClock);
     private readonly reads = inject(PmdReadService);
-    /** The generated client for the two Wares routes (`@singularity/contracts/angular`). */
-    private readonly api = inject(PmdWaresService);
+    /** The two Wares routes, through their route definitions (`pmdRoute`). */
+    private readonly http = inject(HttpClient);
 
     /** A load in flight, shared by every caller that asks while it is out. */
     private pending: Promise<WaresStock> | null = null;
@@ -108,10 +108,12 @@ export class WaresStockService {
     async check(request: WaresPurchaseCheckRequest): Promise<WaresCheckResult> {
         const body = WaresPurchaseCheckRequestSchema.safeParse(request);
         if (!body.success) return 'unreachable';
-        const answer = await pmdCall(
-            ctx => this.api.pmdCheckWaresPurchase({ pmdWaresPurchaseCheckRequest: body.data }, 'response', false, on(ctx)),
-            { schema: WaresPurchaseCheckResponseSchema, timeoutMs: MARKET.requestTimeoutMs, session: this.auth },
-        );
+        const answer = await pmdRoute(pmdWares.pmdCheckWaresPurchase, { body: body.data }, {
+            http: this.http,
+            schema: WaresPurchaseCheckResponseSchema,
+            timeoutMs: MARKET.requestTimeoutMs,
+            session: this.auth,
+        });
         if (answer.ok) return 'ok';
         const code = answer.refusal === 'malformed' ? null : refusalCode(answer.body);
         if (!code) return 'unreachable';
@@ -155,11 +157,12 @@ export class WaresStockService {
         let sent = false;
         let answered = false;
         let malformed = false;
+        const send = pmdRouteSend(this.http, pmdWares.pmdGetWaresStock, {});
         const result = await this.reads.read(
             STOCK_PATH,
             ctx => {
                 sent = true;
-                return this.api.pmdGetWaresStock('response', false, on(ctx));
+                return send(ctx);
             },
             body => {
                 const parsed = WaresStockResponseSchema.safeParse(body);
@@ -176,10 +179,6 @@ export class WaresStockService {
     private current(stock: WaresStockResponse): boolean {
         return Date.parse(stock.nextRotationAt) > this.clock.now().getTime();
     }
-}
-
-function on(context: HttpContext): { context: HttpContext } {
-    return { context };
 }
 
 /**

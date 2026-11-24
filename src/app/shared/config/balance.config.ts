@@ -4036,8 +4036,8 @@ export const BALANCE = {
     /** Directory page size for `GET /pmd/homes?cursor&limit` (doc 22 §6.2). */
     homeDirectoryPageSize: 12,
     /**
-     * Give up on a home or friend-plot request this fast (`PmdHomeService`
-     * through `pmdCall`: publish, take down, the directory, a visit, and every
+     * Give up on a home or friend-plot request this fast (the `pmdHome`
+     * routes through `pmdRoute`: publish, take down, the directory, a visit, and every
      * `/pmd/plots` and `/pmd/homes/…/plots` route). One api-time hop, like a
      * gift's or the Post's, and the bound covers a 401's renewal and retry.
      * Every caller already reads a lost answer as offline.

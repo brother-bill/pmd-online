@@ -4,7 +4,7 @@ import { PlotScene } from './plot.scene';
 import { HomeVisitStore } from '../services/home-visit.store';
 import { FriendPlotsService } from '../services/friend-plots.service';
 import { HomeService } from '../services/home.service';
-import { PmdHomeService } from '@singularity/contracts/angular';
+import { HttpClient } from '@angular/common/http';
 import { HomeResidentsService } from '../services/home-residents.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
@@ -51,7 +51,7 @@ async function hostHome(hero: string | null, tier = 1, house = 'house'): Promise
                 } : null },
             },
             // The host only builds its snapshot here: nothing is published.
-            { provide: PmdHomeService, useValue: {} },
+            { provide: HttpClient, useValue: {} },
             { provide: HomeService, useClass: HomeService, deps: [] },
         ],
     });
