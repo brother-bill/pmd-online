@@ -28,7 +28,7 @@
         "test:e2e:network": "playwright test --config=e2e/network.config.ts",
         "test:e2e:ui": "playwright test --config=e2e/playwright.config.ts --ui",
         "test:e2e:debug": "playwright test --config=e2e/playwright.config.ts --debug",
-        "test:coverage": "pnpm run check:libraries && bash ../../scripts/test-coverage-or-skip.sh ng test --configuration=coverage",
+        "test:coverage": "pnpm run check:libraries && bash scripts/test-coverage-or-skip.sh ng test --configuration=coverage",
         "generate:spawn-tables": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-spawn-tables.ts",
         "generate:fishing-pools": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-fishing-pools.ts",
         "generate:mega-stones": "node --experimental-strip-types scripts/generate-mega-stones.ts",
