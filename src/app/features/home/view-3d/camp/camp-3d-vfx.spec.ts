@@ -6,6 +6,8 @@ import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { CampFire, CampLazyFireVfx, type CampFireVfxChunk } from './camp-3d-fire-host';
 import { CampFlame, flameTongues } from './camp-3d-flame';
+import { CampSmokeColumn } from './camp-3d-smoke';
+import { campWindGust } from '../../lib/flower-sway';
 import * as Camp3dVfx from './camp-3d-vfx';
 import { FIRE_COLOURS } from './camp-3d-vfx';
 
@@ -14,7 +16,7 @@ import { FIRE_COLOURS } from './camp-3d-vfx';
  * blob under bloom). A warm fire that flickers, and a static glow under
  * reduced motion. Its light and glow are the camp chunk's
  * (`camp-3d-fire-host.ts`); its flame (`camp-3d-flame.ts`), embers and
- * smoke are the effects chunk's (`camp-3d-vfx.ts`), joining the fire when
+ * smoke (`camp-3d-smoke.ts`) are the effects chunk's (`camp-3d-vfx.ts`), joining the fire when
  * that lands.
  */
 
@@ -250,6 +252,122 @@ describe('CampFlame', () => {
         fire.step(9.1, true);
         expect(flame.material.uniforms['uTime'].value).toBe(0);
         expect(flame.visible).toBe(true);
+        fire.dispose();
+    });
+});
+
+describe('CampSmokeColumn', () => {
+    const time = () => ({ value: 0 });
+    const column = (clock = time()) => new CampSmokeColumn({ kind: 'campfire', height: 2.4, seed: 3, time: clock });
+    const uniform = <T>(smoke: CampSmokeColumn, name: string) => smoke.mesh.material.uniforms[name].value as T;
+
+    it('is one draw: one ribbon of two corners a row, rising from its source', () => {
+        const smoke = column();
+        const { segments } = CAMP_3D_VFX.smoke;
+        const geometry = smoke.mesh.geometry;
+        expect(geometry.getAttribute('position').count).toBe((segments + 1) * 2);
+        expect(geometry.index!.count).toBe(segments * 6);
+        const heights = Array.from({ length: geometry.getAttribute('corner').count }, (_, i) => geometry.getAttribute('corner').getY(i));
+        expect(Math.min(...heights)).toBe(0);
+        expect(Math.max(...heights)).toBe(1);
+        const group = new THREE.Group().add(smoke.mesh);
+        smoke.dispose();
+        expect(group.children).toHaveLength(0);
+    });
+
+    it('is narrow at the source and widens as it rises, every kind', () => {
+        for (const [kind, row] of Object.entries(CAMP_3D_VFX.smoke.kinds)) {
+            expect(row.base, kind).toBeGreaterThan(0);
+            expect(row.top, kind).toBeGreaterThan(row.base * 3);
+            // Thin: never wider than a fifth of its height.
+            expect(row.top, kind).toBeLessThanOrEqual(0.2);
+        }
+        const smoke = column();
+        expect(smoke.mesh.material.vertexShader).toContain('mix(uBase, uTop');
+        // Thinning to nothing at the top, its edge broken by noise.
+        expect(smoke.mesh.material.fragmentShader).toContain('pow(max(1.0 - h');
+        expect(smoke.mesh.material.fragmentShader).toContain('smokeFbm');
+        smoke.dispose();
+    });
+
+    it('takes the light by time of day: gray-white by day, warm at golden hour, cool and faint at night', () => {
+        const smoke = column();
+        const read = (t: 'day' | 'golden' | 'night') => {
+            smoke.setTimeOfDay(t);
+            const { r, g, b } = uniform<THREE.Color>(smoke, 'uColor');
+            return { r, g, b, alpha: uniform<number>(smoke, 'uAlpha'), foot: uniform<number>(smoke, 'uFoot') };
+        };
+        const day = read('day');
+        const golden = read('golden');
+        const night = read('night');
+        // Day: near gray, light.
+        expect(Math.max(day.r, day.g, day.b) - Math.min(day.r, day.g, day.b)).toBeLessThan(0.05);
+        expect(day.g).toBeGreaterThan(0.5);
+        // Golden: warm, red over green over blue.
+        expect(golden.r).toBeGreaterThan(golden.g);
+        expect(golden.g).toBeGreaterThan(golden.b);
+        // Night: cool and darker, and fainter than by day.
+        expect(night.b).toBeGreaterThan(night.r);
+        expect(night.g).toBeLessThan(day.g / 2);
+        expect(night.alpha).toBeLessThan(day.alpha * 0.6);
+        // The fire lights the foot only after dusk: none by day, all of it at night.
+        expect(day.foot).toBe(0);
+        expect(golden.foot).toBeGreaterThan(0);
+        expect(golden.foot).toBeLessThan(night.foot);
+        expect(night.foot).toBe(CAMP_3D_VFX.smoke.kinds.campfire.footGlow);
+        // A blend mixes the rows.
+        smoke.setTimeOfDay({ day: 0.5, golden: 0, night: 0.5 });
+        expect(uniform<number>(smoke, 'uAlpha')).toBeCloseTo((day.alpha + night.alpha) / 2, 9);
+        smoke.dispose();
+    });
+
+    it('drifts with the camp\'s gust where it stands: the foot on the gust of now, the top on the gust its smoke left in', () => {
+        const smoke = column();
+        smoke.mesh.position.set(6, 0, -3);
+        smoke.mesh.updateMatrixWorld();
+        smoke.step(4.2);
+        const gust = uniform<THREE.Vector2>(smoke, 'uGust');
+        const climb = 2.4 / CAMP_3D_VFX.smoke.kinds.campfire.rise;
+        expect(gust.x).toBeCloseTo(campWindGust(4.2, 6, -3), 12);
+        expect(gust.y).toBeCloseTo(campWindGust(4.2 - climb, 6, -3), 12);
+        // Down the lawn's wind, as the grass bends.
+        const [x, z] = CAMP_3D.blades.wind.dir;
+        const dir = uniform<THREE.Vector2>(smoke, 'uDir');
+        expect(dir.length()).toBeCloseTo(1, 9);
+        expect(dir.x / dir.y).toBeCloseTo(x / z, 9);
+        smoke.dispose();
+    });
+
+    it('climbs by its clock uniform and step\'s seconds alone, and is blended, unlit, out of the depth buffer and the shadows', () => {
+        const clock = time();
+        const smoke = column(clock);
+        const material = smoke.mesh.material;
+        expect(material.uniforms['uTime']).toBe(clock);
+        expect(material.vertexShader + material.fragmentShader).not.toMatch(/Date|performance/);
+        expect(material).toBeInstanceOf(THREE.ShaderMaterial);
+        expect(material.blending).toBe(THREE.NormalBlending);
+        expect(material.transparent).toBe(true);
+        expect(material.depthWrite).toBe(false);
+        expect(smoke.mesh.castShadow).toBe(false);
+        expect(smoke.mesh.userData['castsNoShadow']).toBe(true);
+        // Behind the fire's glow and flame: the flame stands in front of its smoke.
+        expect(smoke.mesh.renderOrder).toBeLessThan(CAMP_3D_VFX.flame.renderOrder);
+        smoke.dispose();
+    });
+
+    it('is the fire\'s smoke: the fire hands it its time of day, before and after it lands, and its step\'s seconds', () => {
+        const fire = new CampFire(new THREE.Vector3(1, 0, 2));
+        fire.setTimeOfDay('night');
+        fire.addParticles(Camp3dVfx);
+        const smoke = byName(fire, 'smoke') as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+        expect(smoke).toBeInstanceOf(THREE.Mesh);
+        expect(smoke.material.uniforms['uFoot'].value).toBe(1);
+        fire.setTimeOfDay('day');
+        expect(smoke.material.uniforms['uFoot'].value).toBe(0);
+        fire.group.updateMatrixWorld();
+        fire.step(7.5, false);
+        expect(smoke.material.uniforms['uTime'].value).toBe(7.5);
+        expect((smoke.material.uniforms['uGust'].value as THREE.Vector2).x).toBeCloseTo(campWindGust(7.5, 1, 2), 12);
         fire.dispose();
     });
 });
