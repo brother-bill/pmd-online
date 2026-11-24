@@ -49,7 +49,8 @@
  * switched right) `<view>-<preset>-<time>-<switch>.jpg` at High, plus each
  * view's shipped sheet per preset. Raw PNGs go to `PROBE_RAW` (default
  * `/tmp/pmd-3d-look-raw`), never committed. `PROBE_VIEWS=camp,house,dome,yard`,
- * `PROBE_PRESETS=high,low,auto` and `PROBE_PAIRS=high` narrow a run.
+ * `PROBE_PRESETS=high,low,auto` and `PROBE_PAIRS=high` narrow a run, and
+ * `PROBE_MERGE=1` keeps the other views already in `results.json`.
  * `node scripts/probe-3d-look.cjs --table [results.json]` prints doc 79's
  * tables from a run. Not a spec: nothing is asserted.
  */
@@ -445,8 +446,13 @@ async function pair(page, leftFile, rightFile, outFile, title, flip) {
     fs.writeFileSync(outFile, Buffer.from(jpeg, 'base64'));
 }
 
+/** With `PROBE_MERGE=1`, the views of an earlier run's `results.json` are kept beside this run's: a run cut short is finished view by view. */
+const EARLIER = process.env.PROBE_MERGE === '1' && fs.existsSync(path.join(OUT, 'results.json'))
+    ? JSON.parse(fs.readFileSync(path.join(OUT, 'results.json'), 'utf8'))
+    : {};
+
 async function saveResults(results) {
-    fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ base: BASE, date: new Date().toISOString(), viewport: VIEWPORT, plan: LOOK_PLAN, ...results }, null, 1));
+    fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ ...EARLIER, base: BASE, date: new Date().toISOString(), viewport: VIEWPORT, plan: LOOK_PLAN, ...results }, null, 1));
 }
 
 async function campClient(page, origin) {
@@ -518,7 +524,7 @@ function table(file) {
     const lines = [];
     const effect = {};
     for (const [label, view] of Object.entries(results)) {
-        if (!view?.presets) continue;
+        if (!view?.presets || label === 'plan') continue;
         lines.push(`\n#### ${label}: as shipped\n`);
         const ids = Object.keys(Object.values(Object.values(view.presets)[0]?.times ?? {})[0]?.shipped.pieces ?? {});
         lines.push(`| preset | time | spread | ${ids.map(id => `${id} L/ring · S−ring · foot · contact`).join(' | ')} | sprite L/ring · vs model |`);
