@@ -1,0 +1,958 @@
+{
+  "_doc": "Art order for an approved furniture set (#4820 part 4). Read with README.md beside this file. \"newPieces\" are the rows still to be made, each with its 3D model brief (null for a flat row, whose 2D sheet is its 3D art) and its 2D objects/ sheet; \"existingPieces\" join as they are or after the run-time remap or re-texture, and need no new piece. Footprints, art boxes, layers and looks are copied from the approved proposal (../README.md); hexes from src/app/shared/config/furniture-palette.config.ts. 2D art = sourcePx * 2/3 to the nearest px.",
+  "set": {
+    "id": "ember",
+    "orderAmongSets": 3,
+    "name": "Emberglow Parlor",
+    "room": "living room",
+    "prefix": "ember_",
+    "proposal": "../README.md",
+    "board": "../set-ember.png",
+    "materials": "Hearth Walnut `#513126`, Berry Red `#972627`, River Stone `#857d77`, Lantern Brass `#ebb061`, Village Linen `#f4e3d0`.",
+    "fitsTogether": "Berry Red tufted upholstery with brass studs, Hearth Walnut legs and frames, a River Stone hearth whose chimney breast rises flush from the fireplace. The side tables stand at the sofa arm's height, and the piano bench at the keyboard's.",
+    "completeWith": "15 of 22 distinct members placed (about two thirds). Its existing rows alone number 13, so it ships with its NEW rows: the existing ones cannot complete it.",
+    "roomEffects": "`{ light: 'candle', mood: 'cosy' }`: a warm candle tint, and the residents settle and linger."
+  },
+  "totals": {
+    "pieces": 22,
+    "existingAsIs": 6,
+    "existingRemapped": 6,
+    "existingRetextured": 1,
+    "new": 9,
+    "newModels": 8,
+    "newModelsSmall": 6,
+    "newFlat": 1,
+    "newSheets2d": 9,
+    "tripoCreditsFirstPass": 280,
+    "completeWith": "15 of 22 distinct members placed (about two thirds). Its existing rows alone number 13, so it ships with its NEW rows: the existing ones cannot complete it."
+  },
+  "orderOfWork": [
+    {
+      "step": 1,
+      "what": "The anchor",
+      "pieces": [
+        "kotatsu (re-texture, existing)"
+      ]
+    },
+    {
+      "step": 2,
+      "what": "Pieces that meet another's line",
+      "pieces": [
+        "ember_chimney_breast",
+        "ember_piano_bench",
+        "ember_side_table"
+      ]
+    },
+    {
+      "step": 3,
+      "what": "Seating",
+      "pieces": [
+        "ember_floor_cushion"
+      ]
+    },
+    {
+      "step": 4,
+      "what": "Hearth",
+      "pieces": [
+        "ember_log_hoop"
+      ]
+    },
+    {
+      "step": 5,
+      "what": "Lights",
+      "pieces": [
+        "ember_floor_lamp",
+        "ember_sconce"
+      ]
+    },
+    {
+      "step": 6,
+      "what": "Table-top decor",
+      "pieces": [
+        "ember_photo_frames"
+      ]
+    },
+    {
+      "step": 7,
+      "what": "Flat, any time in the pass",
+      "pieces": [
+        "ember_drapes"
+      ]
+    }
+  ],
+  "newPieces": [
+    {
+      "n": 2,
+      "id": "ember_chimney_breast",
+      "label": "Chimney breast",
+      "group": "Hearth",
+      "layer": "wall",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 40
+        },
+        "cellsTall": 2.5,
+        "line": "The fireplace's width (2 cells); it rises flush from the mantel of `fireplace`.",
+        "depthCells": 0.5,
+        "note": "Hangs 2.5 cells tall and 2 wide; stands out from the wall about 0.5 cells, its back flat on the wall."
+      },
+      "look": "River Stone chimney breast the fireplace's width, rising flush above its mantel to the ceiling",
+      "sourceAndPrice": "Wares, medium band (850 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "ember_chimney_breast",
+        "materials": [
+          {
+            "id": "riverStone",
+            "name": "River Stone",
+            "hex": "#857d77"
+          }
+        ],
+        "tripoPrompt": "A tall stone chimney breast for over a fireplace: a flat-fronted column of rounded River Stone (#857d77) stones laid in courses, slightly narrower at the top, nothing at its base (it stands on a fireplace's mantel). Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/ember_chimney_breast.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> ember_chimney_breast --textures webp",
+        "registryRow": "'ember_chimney_breast': roomShipped('ember_chimney_breast')",
+        "flatTable": "ember_chimney_breast: ownModel('ember_chimney_breast')"
+      },
+      "sheet2d": {
+        "key": "objects/Ember_Chimney_Breast.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 60
+        },
+        "art": {
+          "w": 32,
+          "h": 40
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Fireplace.None.png",
+        "paletteLock": [
+          "#857d77"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "river-stone chimney breast the width of the fireplace, rising to the ceiling"
+      }
+    },
+    {
+      "n": 4,
+      "id": "ember_log_hoop",
+      "label": "Log hoop",
+      "group": "Hearth",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 18
+        },
+        "cellsTall": 1.1,
+        "note": "Stands no taller than its picture, 1.1 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "brass hoop stand holding split logs",
+      "sourceAndPrice": "craft: Anvil, small band (sells 65)",
+      "draw3d": "model",
+      "model": {
+        "slot": "ember_log_hoop",
+        "materials": [
+          {
+            "id": "hearthWalnut",
+            "name": "Hearth Walnut",
+            "hex": "#513126"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A round log holder: an upright Lantern Brass (#ebb061) metal hoop on a small stand, filled with split firewood logs, the bark in Hearth Walnut (#513126) and the cut ends a lighter warm wood. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/ember_log_hoop.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> ember_log_hoop --small --textures webp",
+        "registryRow": "'ember_log_hoop': roomShipped('ember_log_hoop')"
+      },
+      "sheet2d": {
+        "key": "objects/Ember_Log_Hoop.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 27
+        },
+        "art": {
+          "w": 16,
+          "h": 18
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Extra_Fireplace_Tools.None.png",
+        "paletteLock": [
+          "#513126",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "brass hoop stand full of split logs"
+      }
+    },
+    {
+      "n": 7,
+      "id": "ember_side_table",
+      "label": "Side table",
+      "group": "Sit",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 14
+        },
+        "cellsTall": 0.9,
+        "line": "A table: its top at 0.85 cells (`FURNITURE_3D_HEIGHTS.tableTopCells`), the sofa arm's height.",
+        "note": "Stands no taller than its picture, 0.9 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "round Hearth Walnut table at the sofa arm's height, brass rim",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "ember_side_table",
+        "materials": [
+          {
+            "id": "hearthWalnut",
+            "name": "Hearth Walnut",
+            "hex": "#513126"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A small round side table in dark Hearth Walnut (#513126) wood: a round top with a thin Lantern Brass (#ebb061) rim, one turned pedestal on three curved feet. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/ember_side_table.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> ember_side_table --small --textures webp",
+        "registryRow": "'ember_side_table': roomShipped('ember_side_table')"
+      },
+      "sheet2d": {
+        "key": "objects/Ember_Side_Table.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 21
+        },
+        "art": {
+          "w": 16,
+          "h": 14
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Sofa_Cozy_Front.None.png",
+        "paletteLock": [
+          "#513126",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "round walnut side table with a brass rim"
+      }
+    },
+    {
+      "n": 9,
+      "id": "ember_floor_cushion",
+      "label": "Floor cushion",
+      "group": "Sit",
+      "layer": "rug",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 8
+        },
+        "cellsTall": 0.5,
+        "modelCapCells": 0.25,
+        "note": "A rug-layer cushion: its picture is as deep as it is tall, so its model is held to 0.25 cells (`FURNITURE_3D_HEIGHTS.flatModelCells`, like `cushion`), not to its picture."
+      },
+      "look": "square Berry Red tufted cushion with brass buttons: the low table's matching seat",
+      "sourceAndPrice": "craft: Sewing Machine, small band (sells 65)",
+      "draw3d": "model",
+      "model": {
+        "slot": "ember_floor_cushion",
+        "materials": [
+          {
+            "id": "berryRed",
+            "name": "Berry Red",
+            "hex": "#972627"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A square plump floor cushion in Berry Red (#972627) velvet, tufted with four Lantern Brass (#ebb061) buttons, a tassel at each corner. Much wider than it is tall. A low floor cushion lying flat on the floor. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/ember_floor_cushion.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> ember_floor_cushion --small --textures webp",
+        "registryRow": "'ember_floor_cushion': roomShipped('ember_floor_cushion')",
+        "flatTable": "ember_floor_cushion: ownModel('ember_floor_cushion')",
+        "heightCap": "ember_floor_cushion: 0.25"
+      },
+      "sheet2d": {
+        "key": "objects/Ember_Floor_Cushion.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 12
+        },
+        "art": {
+          "w": 16,
+          "h": 8
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Cushion_Floor.None.png",
+        "paletteLock": [
+          "#972627",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "square red tufted floor cushion with brass buttons"
+      }
+    },
+    {
+      "n": 11,
+      "id": "ember_piano_bench",
+      "label": "Piano bench",
+      "group": "Music",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 12
+        },
+        "cellsTall": 0.8,
+        "line": "The piano's keyboard width (2 cells), at the keyboard's height (`piano_upright`).",
+        "note": "Stands no taller than its picture, 0.8 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "Hearth Walnut bench with a Berry Red tufted top, the piano's keyboard width",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "ember_piano_bench",
+        "materials": [
+          {
+            "id": "hearthWalnut",
+            "name": "Hearth Walnut",
+            "hex": "#513126"
+          },
+          {
+            "id": "berryRed",
+            "name": "Berry Red",
+            "hex": "#972627"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A long piano bench: a padded tufted Berry Red (#972627) seat with small Lantern Brass (#ebb061) studs along its edge, on four short turned Hearth Walnut (#513126) wood legs. Twice as wide as it is deep, low. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/ember_piano_bench.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> ember_piano_bench --textures webp",
+        "registryRow": "'ember_piano_bench': roomShipped('ember_piano_bench')"
+      },
+      "sheet2d": {
+        "key": "objects/Ember_Piano_Bench.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 18
+        },
+        "art": {
+          "w": 32,
+          "h": 12
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Piano_Upright_Front.None.png",
+        "paletteLock": [
+          "#513126",
+          "#972627",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "walnut piano bench with a red tufted top, the width of the keyboard"
+      }
+    },
+    {
+      "n": 13,
+      "id": "ember_floor_lamp",
+      "label": "Floor lamp",
+      "group": "Light",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 30
+        },
+        "cellsTall": 1.9,
+        "note": "Stands no taller than its picture, 1.9 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "Lantern Brass stem on a Hearth Walnut foot, a pleated Village Linen shade",
+      "sourceAndPrice": "Wares, medium band (850 Poké)",
+      "draw3d": "model",
+      "glow": "Not named in the proposal; a lamp, so the row likely takes an `emissive` like `lamp`. The shade is painted plain either way.",
+      "model": {
+        "slot": "ember_floor_lamp",
+        "materials": [
+          {
+            "id": "hearthWalnut",
+            "name": "Hearth Walnut",
+            "hex": "#513126"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A tall standing floor lamp: a slender Lantern Brass (#ebb061) stem on a round dark Hearth Walnut (#513126) wood foot, a pleated drum lamp shade in Village Linen (#f4e3d0) fabric on top. Narrow and tall. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/ember_floor_lamp.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> ember_floor_lamp --small --textures webp",
+        "registryRow": "'ember_floor_lamp': roomShipped('ember_floor_lamp')"
+      },
+      "sheet2d": {
+        "key": "objects/Ember_Floor_Lamp.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 45
+        },
+        "art": {
+          "w": 16,
+          "h": 30
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Lamp_Table.None.png",
+        "paletteLock": [
+          "#513126",
+          "#f4e3d0",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "tall brass floor lamp on a walnut foot with a pleated linen shade"
+      }
+    },
+    {
+      "n": 14,
+      "id": "ember_sconce",
+      "label": "Candle sconce",
+      "group": "Light",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 16
+        },
+        "cellsTall": 1.0,
+        "depthCells": 0.4,
+        "note": "Hangs 1.0 cells tall and 1 wide; stands out from the wall about 0.4 cells, its back flat on the wall."
+      },
+      "look": "brass two-candle sconce; flickers at dusk",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "glow": "Flickers at dusk (the row's `emissive`, `flicker`); the flames are the lit part, never baked.",
+      "model": {
+        "slot": "ember_sconce",
+        "materials": [
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A two-candle wall sconce: a shaped Lantern Brass (#ebb061) back plate with two curved arms, each holding a Village Linen (#f4e3d0) wax candle with a small flame. Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/ember_sconce.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> ember_sconce --small --textures webp",
+        "registryRow": "'ember_sconce': roomShipped('ember_sconce')",
+        "flatTable": "ember_sconce: ownModel('ember_sconce')"
+      },
+      "sheet2d": {
+        "key": "objects/Ember_Sconce.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 24
+        },
+        "art": {
+          "w": 16,
+          "h": 16
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Candle_Brass.None.png",
+        "paletteLock": [
+          "#f4e3d0",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "brass two-candle wall sconce"
+      }
+    },
+    {
+      "n": 18,
+      "id": "ember_drapes",
+      "label": "Drapes",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 30
+        },
+        "cellsTall": 1.9,
+        "note": "No model: 3D draws this 2D picture, so the art box is the whole guide."
+      },
+      "look": "Berry Red velvet drapes on a brass rod with linen sheers",
+      "sourceAndPrice": "craft: Loom, small band (sells 65)",
+      "draw3d": "thin",
+      "model": null,
+      "flatTable": "ember_drapes: THIN",
+      "sheet2d": {
+        "key": "objects/Ember_Drapes.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 45
+        },
+        "art": {
+          "w": 32,
+          "h": 30
+        },
+        "method": "PixelLab",
+        "reference": "this piece cropped from the set board (`../set-ember.png`)",
+        "styleRef": "objects/Painting_Large.None.png",
+        "paletteLock": [
+          "#972627",
+          "#ebb061",
+          "#f4e3d0"
+        ],
+        "when": "in the 3D pass: this picture IS its 3D art",
+        "description": "pair of Berry Red velvet drapes on a brass rod, gathered back over sheer linen curtains; front view, flat on the wall",
+        "materials": [
+          {
+            "id": "berryRed",
+            "name": "Berry Red",
+            "hex": "#972627"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          }
+        ]
+      }
+    },
+    {
+      "n": 21,
+      "id": "ember_photo_frames",
+      "label": "Photo frames",
+      "group": "Decor",
+      "layer": "surface",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 10
+        },
+        "cellsTall": 0.6,
+        "note": "Stands no taller than its picture, 0.6 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "three small brass frames of team photos",
+      "sourceAndPrice": "craft: Crafting Table, decor band (sells 12)",
+      "draw3d": "model",
+      "model": {
+        "slot": "ember_photo_frames",
+        "materials": [
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "Three small standing picture frames in Lantern Brass (#ebb061) of different sizes grouped together, each holding a simple soft painted landscape picture. A small tabletop object. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/ember_photo_frames.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> ember_photo_frames --small --textures webp",
+        "registryRow": "'ember_photo_frames': roomShipped('ember_photo_frames')"
+      },
+      "sheet2d": {
+        "key": "objects/Ember_Photo_Frames.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 15
+        },
+        "art": {
+          "w": 16,
+          "h": 10
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Candle_Brass.None.png",
+        "paletteLock": [
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "three small brass photo frames"
+      }
+    }
+  ],
+  "existingPieces": [
+    {
+      "n": 1,
+      "id": "fireplace",
+      "label": "Fireplace",
+      "group": "Hearth",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 16
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "brick #75625e → River Stone; mantel #9d634d → Hearth Walnut",
+      "auditFate": "remap"
+    },
+    {
+      "n": 3,
+      "id": "extra_fireplace_tools",
+      "label": "Fire tools",
+      "group": "Hearth",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 24
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "iron #282828 is Kettle Black already; the gray #454342 → Kettle Black",
+      "auditFate": "remap"
+    },
+    {
+      "n": 5,
+      "id": "sofa_cozy",
+      "label": "Sofa",
+      "group": "Sit",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 16
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "cushions #d3392f, #e16454 → Berry Red (its #972627 is the source)",
+      "auditFate": "remap"
+    },
+    {
+      "n": 6,
+      "id": "extra_armchair_leather",
+      "label": "Armchair (a pair)",
+      "group": "Sit",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 18
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "floral cloth #bc4633 and its pattern → Berry Red; legs → Hearth Walnut. Its render is cloth, not leather: the label wants a look too",
+      "auditFate": "remap"
+    },
+    {
+      "n": 8,
+      "id": "kotatsu",
+      "label": "Low table",
+      "group": "Sit",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 20
+      },
+      "status": "existing, re-textured",
+      "fate": "re-texture",
+      "artWork": "re-texture of the shipped model by the operator (Tripo), same id and slot, then its tiers derived again",
+      "change": "re-texture: table → Hearth Walnut, quilt → Berry Red (one hue band today)",
+      "auditFate": "re-texture"
+    },
+    {
+      "n": 10,
+      "id": "piano_upright",
+      "label": "Piano",
+      "group": "Music",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 28
+      },
+      "status": "existing, as is",
+      "fate": "keep",
+      "artWork": "as is: no art work",
+      "change": "as is: the source of Hearth Walnut",
+      "auditFate": "keep"
+    },
+    {
+      "n": 12,
+      "id": "extra_grandfather_clock",
+      "label": "Grandfather clock",
+      "group": "Time",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 26
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "#a75837, #804636 → Hearth Walnut; face stays",
+      "auditFate": "remap"
+    },
+    {
+      "n": 15,
+      "id": "rug_long",
+      "label": "Long rug",
+      "group": "Floor",
+      "layer": "rug",
+      "footprint": {
+        "w": 3,
+        "h": 1
+      },
+      "artPx": {
+        "w": 48,
+        "h": 14
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D rug, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 16,
+      "id": "painting_large",
+      "label": "Large painting",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 22
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D wall row, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 17,
+      "id": "extra_mirror_gold",
+      "label": "Gold mirror",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 20
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D wall row, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 19,
+      "id": "candle",
+      "label": "Candle",
+      "group": "Decor",
+      "layer": "surface",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 18
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "holder #9f6632 → Lantern Brass; wax stays",
+      "auditFate": "remap"
+    },
+    {
+      "n": 20,
+      "id": "vase",
+      "label": "Vase",
+      "group": "Decor",
+      "layer": "surface",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 20
+      },
+      "status": "existing, as is",
+      "fate": "keep",
+      "artWork": "as is: no art work",
+      "change": "as is: porcelain, blue on white",
+      "auditFate": "keep"
+    },
+    {
+      "n": 22,
+      "id": "flowerpot_pink",
+      "label": "Pink flowerpot",
+      "group": "Plant",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 16
+      },
+      "status": "existing, as is",
+      "fate": "keep",
+      "artWork": "as is: no art work",
+      "change": "as is: flowers",
+      "auditFate": "keep"
+    }
+  ]
+}
