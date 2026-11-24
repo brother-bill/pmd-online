@@ -55,6 +55,7 @@
     "include": [
         "*.ts",
         "assets/*.ts",
+        "lib/*.ts",
         "../e2e/reporters/*.ts"
     ]
 }
