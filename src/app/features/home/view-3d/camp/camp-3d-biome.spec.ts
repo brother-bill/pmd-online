@@ -17,7 +17,8 @@ import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zo
 import { campSolidBoxes, reachGrid } from '../../../../../testing/station-reach';
 import { yardOrigin } from '../../scenes/base-ground';
 import { campGround, campPlotFacts } from '../../scenes/yard-camp-view';
-import { CampFoliage, FULL_FOLIAGE, hedgeBushes } from './camp-3d-foliage';
+import { CampFoliage, FULL_FOLIAGE } from './camp-3d-foliage';
+import { hedgePlants } from './camp-3d-hedge';
 import { CampBladeGrass } from './camp-3d-blade-grass';
 import { campCoverKeepOut } from './camp-3d-grass';
 import { CampLook } from './camp-3d-look';
@@ -285,7 +286,7 @@ describe('the Garden\'s own world (doc 67 §14.6)', () => {
         yardOrigin: { x: yardSquare.x, y: yardSquare.y },
     }, biome.world);
     const detail = { cover: 1, reach: 40 };
-    const hedges = hedgeBushes(biome.cover.hedges ?? [], field.worldPerPx);
+    const hedges = hedgePlants(biome.cover.hedges ?? [], field.worldPerPx);
 
     it('stands the hedges on every setting, whatever the keep-out: the hedges are the path\'s walls (solid mounds on the software row)', () => {
         expect(hedges.length).toBeGreaterThan(60);

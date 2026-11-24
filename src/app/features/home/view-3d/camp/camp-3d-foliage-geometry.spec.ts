@@ -6,7 +6,7 @@ import {
     leafClusterTexture, OAK_PALETTES, oak, rock, SHRUB_PALETTES, SHRUB_REACH, type ShrubKind,
 } from './camp-3d-foliage-geometry';
 import { bush, bushForm, CAMP_CROWNS, CROWN_TRIANGLES, shrub, solidBush, SPRIG, sprigPixels } from './camp-3d-crowns';
-import { HEDGE_BUSH_REACH } from './camp-3d-wild-flower-host';
+import { HEDGE_BUSH_REACH } from './camp-3d-hedge';
 
 /** The camp's procedural plants and rocks (ticket #3338). */
 

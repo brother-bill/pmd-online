@@ -2,6 +2,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import type { campClumps } from './camp-3d-clumps';
 import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
 
 /**
@@ -312,7 +313,7 @@ export function conifer(seed: number, pal: Palette, round = false): TreeGeometry
 
 /**
  * The palette bushes' reach from their axis at scale 1: under the flowers'
- * keep-out (`HEDGE_BUSH_REACH`, 0.61, in `camp-3d-wild-flower-host.ts`).
+ * keep-out (`HEDGE_BUSH_REACH`, 0.61, in `camp-3d-hedge.ts`).
  */
 export const BUSH_REACH = 0.6;
 
@@ -349,6 +350,8 @@ export interface CampCrowns {
     shrub(kind: ShrubKind, seed: number, pal?: Palette): THREE.BufferGeometry;
     solidBush(seed: number, pal: Palette): THREE.BufferGeometry;
     sprigTexture(size: number): THREE.DataTexture;
+    /** The bushes and shrubs laid out as clumps (`campClumps`, `camp-3d-clumps.ts`), for a camp whose row has them. */
+    clumps: typeof campClumps;
 }
 
 /**
