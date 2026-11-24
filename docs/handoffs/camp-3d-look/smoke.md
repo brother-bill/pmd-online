@@ -74,7 +74,53 @@ distance.
 
 <!-- table:smoke -->
 
-AFTER_TABLE
+| Shot | Before | After | Fires drawn |
+|---|---|---|---|
+| Forest, day (built-in campfire) | [before](before-smoke/camp-3d-forest-day-start.jpg) | [after](after-smoke/camp-3d-forest-day-start.jpg) | 1 / 1 |
+| Forest, golden hour | [before](before-smoke/camp-3d-forest-golden-start.jpg) | [after](after-smoke/camp-3d-forest-golden-start.jpg) | 1 / 1 |
+| Forest, night | [before](before-smoke/camp-3d-forest-night-start.jpg) | [after](after-smoke/camp-3d-forest-night-start.jpg) | 1 / 1 |
+| Spring, lit yard, day | [before](before-smoke/camp-3d-spring-lit-day-start.jpg) | [after](after-smoke/camp-3d-spring-lit-day-start.jpg) | 1 / 1 |
+| Spring, lit yard, golden hour | [before](before-smoke/camp-3d-spring-lit-golden-start.jpg) | [after](after-smoke/camp-3d-spring-lit-golden-start.jpg) | 1 / 1 |
+| Spring, lit yard, night | [before](before-smoke/camp-3d-spring-lit-night-start.jpg) | [after](after-smoke/camp-3d-spring-lit-night-start.jpg) | 1 / 1 |
+
+[`after-smoke/forest-crops-before-after.jpg`](after-smoke/forest-crops-before-after.jpg)
+puts the Forest's fire side by side, before on the left and after on the
+right, at day, golden hour and night (the top left 640×560 of each shot).
+Each shot's counts (grass, foliage, models, pieces, fires, film time) are in
+`before-smoke/counts.json` and `after-smoke/counts.json`.
+
+**What the Forest shows.** Before, the puffs were barely there: a faint
+gray haze a little over the flame. After, a thin column rises from the
+flame past the tent's roof, leaning down the wind and fraying as it climbs.
+By day it is gray-white over the tent. At golden hour it is warmer. At night
+it is fainter and blue-gray, with its foot warm over the fire.
+
+**The before Forest run loaded no models** (`models: 0` in its counts),
+so its tent and fire ring stand as their flat cards. That run's model
+fetches never landed under SwiftShader on a loaded box, and the after run's
+did (`models: 4`). It is not this change: the smoke draws the same either
+way. For a before with the models in, the flame ticket's
+[`after-flame/`](after-flame/) set is `main` with the same puffs, before the
+scale standard (#4878).
+
+**The Spring's lit yard does not show its fire or its smoke at the start
+camera.** As in the flame ticket, the one fire that burns there (`fires=1`)
+stands behind the house from this camera, and none of its smoke shows over
+the house's roof in these shots. The paper and iron lanterns could not be placed (no free
+cell). The Forest's built-in campfire is the in-game shot of the smoke.
+
+### Close-ups from a harness (not the camp's scene)
+
+[`after-smoke/harness-day-golden-night.jpg`](after-smoke/harness-day-golden-night.jpg)
+is the game's own `CampFire` with its effects chunk (light, glow, flame,
+embers and the new smoke) on a plain ground with cone trees and a ring of
+cylinder logs, under ACES at each time's exposure (1.0, 1.12, 1.25), with no
+bloom, rendered by SwiftShader in headless Chromium. The top row is the
+camp's start distance (8.5) at day, golden hour and night. The rows under it
+are 4 units away, three frames each (3, 6 and 9 seconds): day, golden hour,
+night. They show the column fraying, wandering and bending as the gust
+changes. The ground, the trees and the logs are stand-ins, and the
+harness's night is darker than the camp's.
 
 ## Behavior (decided)
 
