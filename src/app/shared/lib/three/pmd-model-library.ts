@@ -291,6 +291,9 @@ export class PmdModelLibrary {
         if (grade) gradeModel(scene, grade);
         scene.scale.setScalar(row.scale);
         scene.position.y += row.yOffset;
+        // A file exported facing away from +Z is turned to face it, inside the
+        // root: a caller's own heading on the root composes with it.
+        if (row.frontYaw) scene.rotation.y += row.frontYaw;
         const root = new THREE.Group();
         root.name = `model:${id}`;
         root.userData[MODEL_FILE] = url;

@@ -33,7 +33,12 @@ export interface HouseModelFootprint {
     readonly depth: number;
 }
 
-/** The measured half extents of model `id` at its row's scale, world units; null without both. */
+/**
+ * The measured half extents of model `id` at its row's scale, world units,
+ * as it STANDS: the table is the file's own (measured unturned), and a row
+ * whose file faces away from +Z is turned by its `frontYaw` as the library
+ * stands it, so a quarter turn swaps its width and depth. Null without both.
+ */
 function halfExtentsWorld(
     id: string,
     registry: Readonly<Record<string, ModelRow>>,
@@ -41,7 +46,11 @@ function halfExtentsWorld(
     const row = registry[id];
     const extents = HOUSE_MODEL_HALF_EXTENTS[id];
     if (!row || !extents) return null;
-    return { x: extents.x * row.scale, z: extents.z * row.scale };
+    // Whole quarter turns only (`model-registry.spec.ts`): an odd one swaps the axes.
+    const swapped = Math.abs(Math.round((row.frontYaw ?? 0) / (Math.PI / 2))) % 2 === 1;
+    const x = swapped ? extents.z : extents.x;
+    const z = swapped ? extents.x : extents.z;
+    return { x: x * row.scale, z: z * row.scale };
 }
 
 /**
