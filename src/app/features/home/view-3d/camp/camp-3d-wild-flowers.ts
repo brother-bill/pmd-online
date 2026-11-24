@@ -8,9 +8,9 @@ import { FLOWER_COLOUR_TINT, type FlowerColour, type FlowerSpecies } from '../..
 import { flowerModelId } from '../../../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { FLOWER_PETALS_MATERIAL } from './camp-3d-flower';
-import { clearOfKeepOut, compose, instanced, keptAtShare, show, type FoliageKeepOut } from './camp-3d-foliage';
+import { clearOfKeepOut, compose, instanced, show, type FoliageKeepOut } from './camp-3d-foliage';
 import { grassGround } from './camp-3d-grass';
-import { lawnLush, lawnNoiseAt, lawnPatch, lawnTopAt } from './camp-3d-lawn-height';
+import { lawnNoiseAt, lawnPatch, lawnTopAt } from './camp-3d-lawn-height';
 import { stylize, type FoliageUniforms } from './camp-3d-materials';
 import { campWildFlowersShown, type CampWildFlowerDraws } from './camp-3d-wild-flower-host';
 import type { CampWorld, WorldRect } from './camp-world';
@@ -19,16 +19,19 @@ import type { CampWorld, WorldRect } from './camp-world';
  * The camp's wild flowers (owner 2026-11-23: "we have so many kinds of
  * flowers with 3d models, surely we can have better foliage to go along with
  * our grass"): the flower beds' own bloom models (`flower_<species>_bloom`,
- * Tripo 2026-11-18), scattered in small drifts of one species by the camp's
- * seed and drawn instanced. `CAMP_3D.wildFlowers` holds the numbers and its
+ * Tripo 2026-11-18), a few single plants a camp scattered by the camp's
+ * seed and drawn instanced (owner 2026-11-23: the drifts of PR 1778 and
+ * PR 1782 "look very ugly and out of place, those types of flowers need to
+ * be planted or should be sparse"; the planted beds are `camp-3d-garden.ts`'s). `CAMP_3D.wildFlowers` holds the numbers and its
  * comment the rules; a biome row (`CampBiome.cover.wildFlowers`) the kinds.
  *
  * - **Scatter** (`scatterWildFlowers`): pure, seeded from the camp
  *   (`camp-3d-wild-flowers:<terrain>`), never the gameplay RNG or the
  *   forest's own stream, so the trees, bushes, ferns and rocks stand where
- *   they did. Colonies of mixed drifts in the lawn's meadows, off every
- *   keep-out, sign and walk-up point, each bloom over the lawn where it
- *   stands; water drifts in the shallows of the camp's water.
+ *   they did. Each plant alone on the open lawn, `spacing` from any other,
+ *   off every keep-out, sign, hedge and walk-up point, its bloom over the
+ *   lawn where it stands; a water kind's one or two in the shallows of the
+ *   camp's water.
  * - **Draws** (`wildFlowerParts`): each model is taken apart ONCE, when it
  *   lands, into one geometry per material of the file (the white `petals`,
  *   which a plant's tint colours, and the stem with its heads' centres),
@@ -48,8 +51,8 @@ import type { CampWorld, WorldRect } from './camp-world';
 /** One plant as scattered. */
 export interface WildFlowerPlant {
     readonly species: FlowerSpecies;
-    /** Its drift's place in the scatter: a setting keeps or drops a drift whole (`keptAtShare`). */
-    readonly drift: number;
+    /** Its place in the scatter, which is the order the triangle cap reads them in. */
+    readonly order: number;
     readonly x: number;
     readonly y: number;
     readonly z: number;
@@ -72,14 +75,26 @@ const FOOT_SINK = 0.02;
 /** A floating bloom's pad lies this far over the water, so the two never fight for a pixel. */
 const FLOAT_LIFT = 0.006;
 
-function pickKind(kinds: readonly CampBiomeWildFlower[], roll: number): CampBiomeWildFlower {
+/**
+ * The kinds of `n` singles, in order: every kind once first (in the row's
+ * order, so a camp with as many singles as kinds shows them all), then by
+ * weight (a smooth weighted round robin: each pick goes to the kind
+ * furthest behind its share). Deterministic and draws nothing.
+ */
+export function singleKinds(kinds: readonly CampBiomeWildFlower[], n: number): CampBiomeWildFlower[] {
+    const out = kinds.slice(0, n);
     const total = kinds.reduce((sum, kind) => sum + kind.weight, 0);
-    let at = roll * total;
-    for (const kind of kinds) {
-        at -= kind.weight;
-        if (at < 0) return kind;
+    const credit = kinds.map(() => 0);
+    while (out.length < n && kinds.length) {
+        let best = 0;
+        for (let k = 0; k < kinds.length; k++) {
+            credit[k] += kinds[k].weight;
+            if (credit[k] > credit[best]) best = k;
+        }
+        credit[best] -= total;
+        out.push(kinds[best]);
     }
-    return kinds[kinds.length - 1];
+    return out;
 }
 
 /** What a camp's scatter reads besides its world and its kinds. */
@@ -90,15 +105,18 @@ export interface WildFlowerScatter {
     readonly keepOut?: readonly WorldRect[];
     /** Circles no flower stands in (`campFlowerKeepOut`: the walk-up and arrival points and the signs). */
     readonly clear?: readonly FoliageKeepOut[];
-    /** Multiplies the colonies and the water drifts (a spec builds a sliver); absent, 1. */
+    /** Multiplies the singles of each group (a spec builds a sliver); absent, 1. */
     readonly detail?: number;
     /** The camp's blade lawn (`CampBiome.grass.blades`), which every bloom clears; absent, a camp with no blades. */
     readonly lawn?: CampBiomeBlades;
 }
 
 /**
- * Every wild flower a camp grows, at full density, in drifts: the meadow's
- * colonies first, then the water's drifts. Deterministic: the same camp,
+ * Every wild flower a camp grows: a few SINGLE plants
+ * (owner 2026-11-23: the drifts "look very ugly and out of place, those
+ * types of flowers need to be planted or should be sparse"). The meadow's
+ * singles first, then the shore's, then the water's, each plant standing
+ * alone, at least `spacing` from every other. Deterministic: the same camp,
  * keep-outs and detail grow the same flowers every build.
  */
 export function scatterWildFlowers(world: CampWorld, flowers: CampBiomeWildFlowers, scatter: WildFlowerScatter): WildFlowerPlant[] {
@@ -106,39 +124,37 @@ export function scatterWildFlowers(world: CampWorld, flowers: CampBiomeWildFlowe
     const { keepOut = [], clear = [], detail = 1, lawn } = scatter;
     const rng = mulberry32(hashString(`camp-3d-wild-flowers:${scatter.seed}`));
     const out: WildFlowerPlant[] = [];
-    let drift = 0;
     const clearOfCircles = (x: number, z: number) => clear.every(c => Math.hypot(x - c.x, z - c.z) >= c.r);
+    const alone = (x: number, z: number) => out.every(plant => Math.hypot(plant.x - x, plant.z - z) >= config.spacing);
 
-    /** Up to `n` plants of `kind` round (cx, cz), each where `ok` holds and `gap` from the rest; the drift's count. */
-    const grow = (
-        kind: CampBiomeWildFlower, cx: number, cz: number, n: number,
-        ok: (x: number, z: number) => boolean, footAt: (x: number, z: number) => number, floating: boolean,
-    ): number => {
+    /** One plant of `kind` at (x, z). */
+    const plant = (kind: CampBiomeWildFlower, x: number, z: number, y: number, floating: boolean): void => {
         const colour = kind.colours[Math.floor(rng() * kind.colours.length)];
-        const spots: [number, number][] = [];
-        for (let i = 0; i < n * 4 && spots.length < n; i++) {
-            const r = i === 0 ? 0 : Math.sqrt(rng()) * config.radius;
-            const a = rng() * TAU;
-            const x = cx + Math.cos(a) * r;
-            const z = cz + Math.sin(a) * r;
-            if (!ok(x, z) || spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < config.gap)) continue;
-            spots.push([x, z]);
-        }
+        const turn = rng() * TAU;
         const range = floating ? config.floatWidth : config.height;
-        for (const [x, z] of spots) {
-            const turn = rng() * TAU;
-            const rolled = range.min + rng() * range.spread;
-            // A meadow bloom clears the lawn where it stands, however tall that grows there.
-            const size = floating || !lawn ? rolled : Math.max(rolled, lawnTopAt(world.centre, x, z, lawn) + config.clearance);
-            const petals = new THREE.Color(FLOWER_COLOUR_TINT[colour])
-                .offsetHSL((rng() - 0.5) * config.jitter.hue, 0, 0)
-                .multiplyScalar(1 + (rng() - 0.5) * config.jitter.light);
-            const stem = 1 + (rng() - 0.5) * config.jitter.stem;
-            out.push({ species: kind.species, drift, x, y: footAt(x, z), z, turn, size, floating, colour, petals, stem });
-        }
-        if (spots.length) drift++;
-        return spots.length;
+        const rolled = range.min + rng() * range.spread;
+        // A meadow bloom clears the lawn where it stands, however tall that grows there.
+        const size = floating || !lawn ? rolled : Math.max(rolled, lawnTopAt(world.centre, x, z, lawn) + config.clearance);
+        const petals = new THREE.Color(FLOWER_COLOUR_TINT[colour])
+            .offsetHSL((rng() - 0.5) * config.jitter.hue, 0, 0)
+            .multiplyScalar(1 + (rng() - 0.5) * config.jitter.light);
+        const stem = 1 + (rng() - 0.5) * config.jitter.stem;
+        out.push({ species: kind.species, order: out.length, x, y, z, turn, size, floating, colour, petals, stem });
     };
+
+    /** Up to `n` singles of `kinds`, each at a spot `spot` rolls where `ok` holds, alone; `tries` rolls a single. */
+    const singles = (
+        kinds: readonly CampBiomeWildFlower[], n: number, tries: number,
+        spot: () => [number, number], ok: (x: number, z: number) => boolean, footAt: (x: number, z: number) => number, floating: boolean,
+    ): void => {
+        const order = singleKinds(kinds, n);
+        for (let i = 0, made = 0; i < n * tries && made < order.length; i++) {
+            const [x, z] = spot();
+            if (!ok(x, z) || !alone(x, z)) continue;
+            plant(order[made++], x, z, footAt(x, z), floating);
+        }
+    };
+    const count = (n: number) => (n > 0 ? Math.max(1, Math.round(n * detail)) : 0);
 
     // The open lawn: its ground, off every keep-out and walk-up point, never in the tall wisps.
     const lawnOk = (x: number, z: number): boolean =>
@@ -155,87 +171,54 @@ export function scatterWildFlowers(world: CampWorld, flowers: CampBiomeWildFlowe
             : lawnOk;
         const areaTotal = areas?.reduce((sum, r) => sum + (r.x1 - r.x0) * (r.z1 - r.z0), 0) ?? 0;
         const { camp } = world;
-        const want = Math.round(config.colonies * detail);
-        for (let i = 0, made = 0; i < want * 30 && made < want; i++) {
-            let x: number;
-            let z: number;
+        const spot = (): [number, number] => {
             if (areas) {
                 // A bed by its area.
                 let pick = rng() * areaTotal;
                 const r = areas.find(area => (pick -= (area.x1 - area.x0) * (area.z1 - area.z0)) <= 0) ?? areas[areas.length - 1];
-                x = r.x0 + rng() * (r.x1 - r.x0);
-                z = r.z0 + rng() * (r.z1 - r.z0);
-            } else {
-                // Most colonies in the camp, the rest in the lawn round it.
-                const off = rng() < config.inCamp ? 0 : config.offEdge;
-                x = camp.x0 - off + rng() * (camp.x1 - camp.x0 + 2 * off);
-                z = camp.z0 - off + rng() * (camp.z1 - camp.z0 + 2 * off);
+                return [r.x0 + rng() * (r.x1 - r.x0), r.z0 + rng() * (r.z1 - r.z0)];
             }
-            if (!meadow(x, z)) continue;
-            // Colonies keep to the lawn's meadows: `meadowFloor` of them in the open, every one in a meadow's heart.
-            if (lawn && rng() > config.meadowFloor + (1 - config.meadowFloor) * lawnLush(lawnNoiseAt(world.centre, x, z)[0])) continue;
-            const drifts = config.colonyDrifts.min + Math.floor(rng() * (config.colonyDrifts.spread + 1));
-            let grew = 0;
-            for (let d = 0; d < drifts; d++) {
-                const r = d === 0 ? 0 : config.colonyRadius * (0.45 + 0.55 * rng());
-                const a = rng() * TAU;
-                const cx = x + Math.cos(a) * r;
-                const cz = z + Math.sin(a) * r;
-                if (!meadow(cx, cz)) continue;
-                const kind = pickKind(flowers.meadow, rng());
-                const n = config.plants.min + Math.floor(rng() * (config.plants.spread + 1));
-                if (grow(kind, cx, cz, n, meadow, footAt, false) > 0) grew++;
-            }
-            if (grew) made++;
-        }
-    }
-
-    if (flowers.water.length && world.waters.length) {
-        const want = Math.max(1, Math.round((config.waterDrifts * detail) / world.waters.length));
-        for (const body of world.waters) {
-            const { rect } = body;
-            const shallows = (x: number, z: number): boolean => {
-                if (x < rect.x || x > rect.x + rect.w || z < rect.z || z > rect.z + rect.h) return false;
-                const depth = body.waterY - world.heightAt(x, z);
-                return depth >= config.depth.min && depth <= config.depth.max && clearOfKeepOut(keepOut, x, z) && clearOfCircles(x, z);
-            };
-            for (let i = 0, made = 0; i < want * 40 && made < want; i++) {
-                const x = rect.x + rng() * rect.w;
-                const z = rect.z + rng() * rect.h;
-                if (!shallows(x, z)) continue;
-                const kind = pickKind(flowers.water, rng());
-                const n = config.waterPlants.min + Math.floor(rng() * (config.waterPlants.spread + 1));
-                if (grow(kind, x, z, n, shallows, () => body.waterY + FLOAT_LIFT, true) > 0) made++;
-            }
-        }
+            // Most in the camp, the rest in the lawn round it.
+            const off = rng() < config.inCamp ? 0 : config.offEdge;
+            return [camp.x0 - off + rng() * (camp.x1 - camp.x0 + 2 * off), camp.z0 - off + rng() * (camp.z1 - camp.z0 + 2 * off)];
+        };
+        singles(flowers.meadow, count(config.singles), 200, spot, meadow, footAt, false);
     }
 
     const shore = flowers.shore ?? [];
     if (shore.length && world.waters.length) {
-        const want = Math.max(1, Math.round((config.shoreDrifts * detail) / world.waters.length));
         const reach = config.shoreWithin;
-        for (const body of world.waters) {
-            const { rect } = body;
-            const wet = (x: number, z: number): boolean =>
-                x >= rect.x && x <= rect.x + rect.w && z >= rect.z && z <= rect.z + rect.h && world.heightAt(x, z) < body.waterY;
-            // Dry lawn with this water a step or two off: eight ways, at half the reach and the whole.
-            const atWater = (x: number, z: number): boolean => {
-                for (let k = 0; k < 8; k++) {
-                    const a = (k / 8) * TAU;
-                    for (const d of [reach / 2, reach]) if (wet(x + Math.cos(a) * d, z + Math.sin(a) * d)) return true;
-                }
-                return false;
-            };
-            const bank = (x: number, z: number): boolean => lawnOk(x, z) && atWater(x, z);
-            for (let i = 0, made = 0; i < want * 60 && made < want; i++) {
-                const x = rect.x - reach + rng() * (rect.w + 2 * reach);
-                const z = rect.z - reach + rng() * (rect.h + 2 * reach);
-                if (!bank(x, z)) continue;
-                const kind = pickKind(shore, rng());
-                const n = config.plants.min + Math.floor(rng() * (config.plants.spread + 1));
-                if (grow(kind, x, z, n, bank, footAt, false) > 0) made++;
+        const wet = (x: number, z: number): boolean => world.waters.some(({ rect, waterY }) =>
+            x >= rect.x && x <= rect.x + rect.w && z >= rect.z && z <= rect.z + rect.h && world.heightAt(x, z) < waterY);
+        // Dry lawn with water a step or two off: eight ways, at half the reach and the whole.
+        const atWater = (x: number, z: number): boolean => {
+            for (let k = 0; k < 8; k++) {
+                const a = (k / 8) * TAU;
+                for (const d of [reach / 2, reach]) if (wet(x + Math.cos(a) * d, z + Math.sin(a) * d)) return true;
             }
-        }
+            return false;
+        };
+        const spot = (): [number, number] => {
+            const { rect } = world.waters[Math.floor(rng() * world.waters.length)];
+            return [rect.x - reach + rng() * (rect.w + 2 * reach), rect.z - reach + rng() * (rect.h + 2 * reach)];
+        };
+        singles(shore, count(config.shoreSingles), 400, spot, (x, z) => lawnOk(x, z) && atWater(x, z), footAt, false);
+    }
+
+    if (flowers.water.length && world.waters.length) {
+        // The shallows of any of the camp's water: never the dry bank, never the deep.
+        const bodyAt = (x: number, z: number) => world.waters.find(({ rect }) => x >= rect.x && x <= rect.x + rect.w && z >= rect.z && z <= rect.z + rect.h);
+        const shallows = (x: number, z: number): boolean => {
+            const body = bodyAt(x, z);
+            if (!body) return false;
+            const depth = body.waterY - world.heightAt(x, z);
+            return depth >= config.depth.min && depth <= config.depth.max && clearOfKeepOut(keepOut, x, z) && clearOfCircles(x, z);
+        };
+        const spot = (): [number, number] => {
+            const { rect } = world.waters[Math.floor(rng() * world.waters.length)];
+            return [rect.x + rng() * rect.w, rect.z + rng() * rect.h];
+        };
+        singles(flowers.water, count(config.waterSingles), 400, spot, shallows, (x, z) => bodyAt(x, z)!.waterY + FLOAT_LIFT, true);
     }
     return out;
 }
@@ -360,8 +343,8 @@ export class CampWildFlowers implements CampWildFlowerDraws {
     readonly group = new THREE.Group();
     readonly ready: Promise<void>;
     private readonly kinds = new Map<FlowerSpecies, WildFlowerKind>();
-    /** The plants by drift, in scatter order, each with its instance matrix. */
-    private readonly drifts: { readonly plant: WildFlowerPlant; readonly matrix: THREE.Matrix4 }[][] = [];
+    /** The plants in scatter order, each with its instance matrix. */
+    private readonly plants: readonly { readonly plant: WildFlowerPlant; readonly matrix: THREE.Matrix4 }[];
     private settings: Pick<GraphicsSettings, 'foliageDensity'> | null = null;
     private keepOut: readonly FoliageKeepOut[] = [];
     private drawn = 0;
@@ -371,9 +354,9 @@ export class CampWildFlowers implements CampWildFlowerDraws {
 
     constructor(plants: readonly WildFlowerPlant[], private readonly uniforms: FoliageUniforms, load: WildFlowerModelSource) {
         this.group.name = 'camp-3d-wild-flower-draws';
-        for (const plant of plants) {
-            (this.drifts[plant.drift] ??= []).push({ plant, matrix: compose(plant.x, plant.y, plant.z, plant.turn, plant.size) });
-        }
+        this.plants = [...plants]
+            .sort((a, b) => a.order - b.order)
+            .map(plant => ({ plant, matrix: compose(plant.x, plant.y, plant.z, plant.turn, plant.size) }));
         const species = [...new Set(plants.map(plant => plant.species))];
         this.ready = Promise.all(species.map(async kind => {
             const mine = plants.filter(plant => plant.species === kind);
@@ -435,34 +418,29 @@ export class CampWildFlowers implements CampWildFlowerDraws {
     }
 
     /**
-     * Fill every kind's draws: the drifts the setting keeps (`keptAtShare`
-     * of its density, none below `fromDensity`), each whole, its plants clear
-     * of the keep-out circles, and no drift past the setting's triangles
-     * (`triangleBudget` × its density, counted off the models that landed).
+     * Fill every kind's draws: every single, from `fromDensity` of foliage
+     * density up (none below), each clear of the keep-out circles, and no
+     * plant past `triangleBudget` (counted off the models that landed). A
+     * few singles are never thinned by density: a camp's one plant of a
+     * kind would go first, and the plants are too few to save anything.
      */
     private write(): void {
         for (const kind of this.kinds.values()) kind.count = 0;
         const settings = this.settings;
-        const density = settings && campWildFlowersShown(settings) ? settings.foliageDensity : 0;
-        const cap = CAMP_3D.wildFlowers.triangleBudget * density;
+        const cap = settings && campWildFlowersShown(settings) ? CAMP_3D.wildFlowers.triangleBudget : 0;
         let plants = 0;
         let triangles = 0;
-        this.drifts.forEach((drift, d) => {
-            if (density <= 0 || !keptAtShare(d, density)) return;
-            const standing = drift.filter(({ plant }) => this.kinds.has(plant.species) && this.clearOf(plant));
-            const cost = standing.reduce((sum, { plant }) => sum + this.kinds.get(plant.species)!.triangles, 0);
-            if (!standing.length || triangles + cost > cap) return;
-            triangles += cost;
-            plants += standing.length;
-            for (const { plant, matrix } of standing) {
-                const kind = this.kinds.get(plant.species)!;
-                for (const { mesh, petals } of kind.draws) {
-                    mesh.setMatrixAt(kind.count, matrix);
-                    mesh.setColorAt(kind.count, petals ? plant.petals : this.stemColour.setScalar(plant.stem));
-                }
-                kind.count++;
+        for (const { plant, matrix } of this.plants) {
+            const kind = this.kinds.get(plant.species);
+            if (!kind || !this.clearOf(plant) || triangles + kind.triangles > cap) continue;
+            triangles += kind.triangles;
+            plants++;
+            for (const { mesh, petals } of kind.draws) {
+                mesh.setMatrixAt(kind.count, matrix);
+                mesh.setColorAt(kind.count, petals ? plant.petals : this.stemColour.setScalar(plant.stem));
             }
-        });
+            kind.count++;
+        }
         for (const kind of this.kinds.values()) for (const { mesh } of kind.draws) show(mesh, kind.count);
         this.drawn = plants;
         this.drawnTriangles = triangles;

@@ -558,44 +558,41 @@ export const CAMP_3D = {
      * seventeen Tripo blooms already ship): every camp whose biome row
      * lists kinds (`CampBiome.cover.wildFlowers`: all but the bare Snow, the
      * Forest first, the other five on 2026-11-23) grows those MODELS, the
-     * star heads gone, in small drifts of one species, from the camp's own seed.
+     * star heads gone, as a few single plants, from the camp's own seed.
      *
-     * - **Where.** `colonies` colonies, each `colonyDrifts` drifts (min,
-     *   spread) within `colonyRadius` of its seed, mixed kinds side by side
-     *   as a meadow grows them (operator review 2026-11-23: denser,
-     *   "clustered naturally rather than evenly scattered"). A colony's seed
-     *   lies in the camp `inCamp` of the time, else up to `offEdge` units
-     *   off it, where the blade lawn is thick (`blades.falloff`), and keeps
-     *   to the lawn's meadows: kept `meadowFloor` of the time in the open,
-     *   always in a meadow's heart (`lawnLush`). A drift is `plants.min` to
-     *   `plants.min + plants.spread` plants of ONE species within `radius`
-     *   of its seed, at least `gap` apart. Every plant stands on the lawn's
-     *   ground (`grassGround`), clear of every keep-out (the yard's grid,
-     *   the paths, the ways off, Sudowoodo's stall), never where the lawn's
-     *   tall-wisp weight passes `wisps` (flowers grow in the open lawn, not
-     *   in the long grass), and `stationClear` off every walk-up and arrival
-     *   point, sign and slot sign (`campFlowerKeepOut`: a sign's half-width,
-     *   a bloom's and a margin; operator review 2026-11-23, bellflowers on
-     *   the plot-sale signs and at the arrival). A biome's water kind (the
-     *   lotus) floats in `waterDrifts` drifts of `waterPlants` on its water,
-     *   where the ground lies `depth.min` to `depth.max` under the surface:
-     *   the shallows, never the dry bank. A biome's shore kinds (the
-     *   Spring's lilies) grow in `shoreDrifts` drifts on the lawn at the
-     *   water's edge: dry ground with water within `shoreWithin` units. A
-     *   camp's own row may keep its colonies to painted beds (`areas`, the
-     *   Garden's) and set its own counts and sizes (`scatter`: a tended
-     *   bed's dense drifts, a dry camp's sparse clumps). No plant stands
-     *   in a hedge row's bush: `hedgeClear` past each bush's reach.
+     * - **Where** (owner 2026-11-23, part of #4818: the drifts of PR 1778
+     *   and PR 1782 "look very ugly and out of place, those types of
+     *   flowers need to be planted or should be sparse"). A few SINGLE
+     *   plants a camp, never a drift: `singles` on the meadow, `shoreSingles`
+     *   of a biome's shore kinds (the Spring's lilies) on the dry lawn with
+     *   water within `shoreWithin` units, and `waterSingles` of its water
+     *   kind (the lotus) afloat where the ground lies `depth.min` to
+     *   `depth.max` under the surface: the shallows, never the dry bank.
+     *   Every plant stands alone, at least `spacing` units from any other.
+     *   A meadow single lies in the camp `inCamp` of the time, else up to
+     *   `offEdge` units off it, on the lawn's ground (`grassGround`), clear
+     *   of every keep-out (the yard's grid, the paths, the ways off,
+     *   Sudowoodo's stall), never where the lawn's tall-wisp weight passes
+     *   `wisps` (flowers grow in the open lawn, not in the long grass), and
+     *   `stationClear` off every walk-up and arrival point, sign and slot
+     *   sign (`campFlowerKeepOut`: a sign's half-width, a bloom's and a
+     *   margin; operator review 2026-11-23, bellflowers on the plot-sale
+     *   signs and at the arrival). A camp's own row may keep its singles to
+     *   painted beds (`areas`, the Garden's) and set its own counts
+     *   (`scatter`). The kinds go every kind once, then by weight
+     *   (`singleKinds`), so a row with no more kinds than singles shows
+     *   every kind. No plant stands in a hedge row's bush: `hedgeClear`
+     *   past each bush's reach.
      * - **Size.** A meadow bloom's top stands `height` (min and spread) over
      *   its foot, and at least `clearance` over the tallest blade the lawn
      *   grows where it stands (`lawnTopAt`: the blades' height range,
      *   lifted by the meadow and the patch there; a seed stalk is meant to
      *   stand over it). So a bloom clears the lawn round it however tall
      *   that grows. A floating one is `floatWidth` across.
-     * - **Colour.** A drift wears one of its kind's colours
-     *   (`FLOWER_COLOUR_TINT`, on the model's white petals), each plant's
-     *   turned by up to `jitter.hue` (± half) and lit by `jitter.light`
-     *   (± half); the stem takes `jitter.stem` of lightness.
+     * - **Colour.** A plant wears one of its kind's colours
+     *   (`FLOWER_COLOUR_TINT`, on the model's white petals), turned by up
+     *   to `jitter.hue` (± half) and lit by `jitter.light` (± half); the
+     *   stem takes `jitter.stem` of lightness.
      * - **Cost.** Every model at its PHONE tier (about 1,200 to 1,400
      *   triangles a plant, measured 2026-11-23): at camp zoom a bloom is a
      *   few dozen pixels tall and the desktop tier's 4,500 read no better.
@@ -603,29 +600,28 @@ export const CAMP_3D = {
      *   kind; none cast a shadow, none in the AO pass. Shown from
      *   `fromDensity` of foliage density up (`grass.fromDensity`, which the
      *   spec holds equal): Medium, High and Ultra. Low and the software row
-     *   draw none and fetch none. A setting keeps its density's share of
-     *   the DRIFTS, whole (`keptAtShare`), and never more than
-     *   `triangleBudget` times its density, read off the files that landed.
+     *   draw none and fetch none. Every setting that shows them draws every
+     *   single (2026-11-24: thinning a few by density dropped a camp's one
+     *   plant of a kind first, and saved a few thousand triangles), never
+     *   more than `triangleBudget`, read off the files that landed. The
+     *   budget is the measured need of the heaviest camp, rounded up
+     *   (2026-11-24: the Cliff's four singles, 9,068 triangles, so 10,000;
+     *   it was 300,000 times the density for the drifts); the room it gave
+     *   back is what the ground-foliage tickets pay from.
      * - **Wind.** The lawn's (`stylize`'s `field`) at `wind` of its bend,
      *   weighted from 0 at the foot to 1 at the top; a floating bloom rides
      *   still. Reduce Motion holds them.
      */
     wildFlowers: {
-        colonies: 26,
-        colonyDrifts: { min: 2, spread: 2 },
-        colonyRadius: 2,
+        singles: 5,
+        spacing: 3,
         inCamp: 0.65,
-        meadowFloor: 0.3,
         offEdge: 6,
-        plants: { min: 2, spread: 3 },
-        radius: 0.7,
-        gap: 0.28,
         wisps: 0.5,
         stationClear: 1.4,
-        waterDrifts: 3,
-        waterPlants: { min: 2, spread: 2 },
+        waterSingles: 1,
         depth: { min: 0.06, max: 0.4 },
-        shoreDrifts: 6,
+        shoreSingles: 2,
         shoreWithin: 1.4,
         hedgeClear: 0.2,
         height: { min: 0.44, spread: 0.14 },
@@ -633,7 +629,7 @@ export const CAMP_3D = {
         floatWidth: { min: 0.32, spread: 0.12 },
         jitter: { hue: 0.03, light: 0.16, stem: 0.14 },
         fromDensity: 0.5,
-        triangleBudget: 300_000,
+        triangleBudget: 10_000,
         wind: 0.45,
         /** The most kinds a camp lists, meadow, water and shore together: `worldCalls` counts two draws each. */
         maxKinds: 5,
@@ -866,13 +862,14 @@ export const CAMP_3D = {
      * model stands (`CampWildFlowers`), held EXACTLY by the same spec on
      * models of the shipped files' shape (a stem, and heads of petals and
      * a centre): one call per MATERIAL of a file a kind (its petals, its
-     * stem), however many plants or heads, so its five kinds are ten. None
+     * stem), however many plants or heads, so its four kinds are eight. None
      * casts the sun's shadow and GTAO sees none. Light draws none (none
      * below `wildFlowers.fromDensity`, and none fetched). The heads and stems
-     * they replace were two; recorded 2026-11-23.
+     * they replace were two; recorded 2026-11-23 at ten (five kinds), and
+     * 2026-11-24 at eight, when the singles took the windflower off the row.
      */
     wildFlowerDrawBudget: {
-        full: { main: 10, shadow: 0, ao: 0 },
+        full: { main: 8, shadow: 0, ao: 0 },
         light: { main: 0, shadow: 0, ao: 0 },
     },
     /**

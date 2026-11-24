@@ -19,8 +19,9 @@ import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry.ts';
 import { DUNGEON_SPAWN_TABLES } from '../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { hasSprite } from '../src/app/shared/config/sprite-coverage.ts';
 import { DEFAULT_BOARD_DUNGEONS } from '@singularity/pmd-contracts';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const ASSET_BASE = assetBase();
 const SKIP_CDN = process.env['SKIP_CDN'] === '1';
 const MAX_SPRITE_ID = 1025;
 const POOL_MIN = 8;

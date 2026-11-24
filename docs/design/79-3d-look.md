@@ -1,0 +1,296 @@
+# 79 — Why placed objects in 3D do not read as one space: a measured diagnosis
+
+Written by automated job 6825 (2026-11-24) for the parent ticket #4819. The
+owner said on 2026-11-23 that placed objects in the 3D room and the camp
+"don't feel like they're in the same area/room". This doc **measures**. It
+changes nothing a player sees: every switch below defaults to as-shipped,
+and nothing in the game imports them.
+
+Paths are relative to `src/app/` unless they start with `scripts/` or `docs/`.
+
+## §1 The instrument
+
+**`shared/lib/three/look-switches.ts`.** Each switch flips exactly one thing
+on a live view's renderer and scene. `restore()` puts back every object,
+material, light and hook any switch touched (`look-switches.spec.ts` holds
+that, one switch at a time and all at once).
+
+| switch | states | what it flips |
+|---|---|---|
+| (a) `toneCurve` | none · aces | `renderer.toneMapping`, at the view's own exposure (every program rebuilt) |
+| (b) `modelMaterials` | lambert · dielectric | every glTF model's `MeshStandardMaterial` (marked by `MODEL_FILE`): a Lambert copy with the same map, color, emissive and normal map, or the PBR material with metalness 0 |
+| (c) `shadowMap` | off | `renderer.shadowMap.enabled` and every light's `castShadow` (what Low does) |
+| (d) `contactShadows` | off | every `ContactShadows` group hidden: pieces', actors', the camp's cover |
+| (e) `ambientOcclusion` | off | the camp post chain's GTAO pass (High and up only) |
+| (f) `ambientFill` | hemisphere | a flat `AmbientLight` replaced by a `HemisphereLight` with the same mean: sky = ambient × 1.3, ground = ambient × 0.7, intensity followed every render |
+| (g) `fog` | off | `scene.fog` |
+| (h) `spriteTint` | white | every actor billboard's `uTint` forced white after the view writes it |
+| (i) `unlit` | lit | every `MeshBasicMaterial` (contact blobs left out) swapped for a Lambert copy |
+
+A switch the view has nothing for reports `applied: false` and takes no
+capture (the room has no fog and no AO pass; Low has no shadow map; the
+camp's fill is a hemisphere already).
+
+**Where it is reached.** Only through the existing e2e probes, which exist
+only where `__pmdTestApi` does (the dev server, or `environment.debugHooks`):
+`__pmdTestApi.camp3d` and `home3d` each gained one call, `look()`. It
+dynamically imports the view's probe-only module (`camp-3d-probe.ts`,
+`home-3d-probe.ts`) and answers the target the switches act on (the
+scene's renderer, scene, the post chain's AO pass, the flat ambient, the
+actor billboards and the placed pieces, read from the scene by name) and
+the `LookSwitches` class. The scenes carry no accessor of their own, so
+none of it, and none of `look-switches.ts`, is in a player's chunk:
+`camp-3d-chunk.spec.ts` and `home-3d-chunk.spec.ts` assert that. No chunk
+cap was raised. On 2026-11-24 `main`'s camp chunk stood 13 B under its
+175 KB cap, so even the one `look()` line tipped it over. The camp
+probe's `walkerClearance` (probe-only too) moved into `camp-3d-probe.ts`
+beside it, which leaves the camp at 179,082 B of 179,200 B. The room
+stands at 172,479 B of its 169 KB (173,056 B).
+
+The room's probe also gained `setTimeOfDay('day' | 'golden' | 'night' |
+null)`, as the camp's already had: it pins the room's `outdoorLight` to the
+town keyframe each camp row stands for (`pinnedTownLight`: day 10:00,
+golden the evening keyframe 16:00, night 21:00). A test-API hook
+`setHomeHouse(id)` stands a second home style (the dome) without a deed.
+
+**`scripts/probe-3d-look.cjs`**, modeled on `probe-flat-pieces-3d.cjs`. It
+boots the BUILT e2e app under SwiftShader, gives the save a tier-2 home on
+the Forest and places three yard pieces (`barrel`, `crate`, `logs_small`,
+all shipped glTF models) and three room pieces (`crate`, `plant_leafy`,
+`chest_open`), with the leader standing beside the first of each. For each
+view, preset and time it takes one capture as shipped and one per switch.
+
+How a capture is read (all in sRGB as drawn; L is Rec. 709 luminance 0–255,
+S is HSV saturation 0–1):
+
+- **Masks, not boxes.** With the shadow map, the contact blobs and AO off,
+  one capture with everything, then one with each piece hidden and one with
+  the actors hidden: the pixels that change are that piece's, or the
+  sprite's. The gold outline rings and the HTML chips are hidden for every
+  capture (they are UI, and a ring goes with the piece it rings).
+- **Body**: mean L and S over the piece's mask, two px in from its edge.
+- **Ring**: mean L and S of the floor half a cell outside the footprint,
+  at `cellToClient` / `plotToClient` points, masked pixels left out.
+  `L/ring` is body over ring.
+- **Foot**: the piece's lowest 5 px rows over the floor's first 5 px below
+  them, column by column. It carries the piece's own color.
+- **Contact**: those floor rows under the foot over the ring. Below 1, the
+  floor darkens where the piece stands, as a contact shadow or AO does.
+- **Sprite**: the leader's mean L over its mask, against the ring (`L/ring`)
+  and against the piece beside it (`vs model`).
+- **Spread**: the range of ln(L/ring) over the three pieces and the sprite.
+  It is the summary number for "one space". Things lit by one light, on
+  one floor, sit at similar ratios to that floor unless their albedos
+  differ. A switch that lowers the spread brings them together; one that
+  raises it pulls them apart.
+
+The spread mixes albedo with lighting: a dark barrel is dark in any light.
+So the ranking below uses **how much each switch moves** the numbers, at the
+same view, preset and time, not the shipped values alone.
+
+## §2 What the code says, suspect by suspect
+
+Read before measuring (2026-11-24, `main` at 3084f010e). §3 holds each one
+to its numbers.
+
+1. **The room has no tone curve.** `ThreeStage` sets only
+   `outputColorSpace`, so the room renders with `NoToneMapping`. The camp
+   (`Camp3dScene`, ACES at the row's exposure: Forest day 1.0, golden 1.12,
+   night 1.25) and the Dev tools model viewer (`model-viewer-stage.ts`) use
+   ACES. Indoors the room lights with `HOME_3D.lighting.indoor`: ambient
+   2.4 and key 2.2. A Lambert surface facing the key takes (2.4 + 2.2) / π
+   = 1.46 times its albedo, so any albedo above about 0.68 linear clips to
+   white with no curve to roll it off.
+2. **The room's fill is a flat `AmbientLight`.** Every normal gets the same
+   2.4, so a model's top, sides and underside differ only by the key. The
+   camp's fill is a `HemisphereLight` (sky over ground), which shades a
+   model from top to bottom.
+3. **glTF PBR beside Lambert.** The models load as `MeshStandardMaterial`
+   (the library clones them untouched). No scene sets `scene.environment`
+   or an `envMap` anywhere in `src/app`, so a PBR surface gets no
+   specular from its surroundings. The room's floor, walls and picture
+   cards are `MeshLambertMaterial`, and the camp's ground and cards are
+   Lambert or patched shaders.
+4. **The window's light is not light.** `home-3d-diorama.ts`: the shaft is
+   an additive `ShaderMaterial`, and the sun patch and the door's spill are
+   additive `MeshBasicMaterial` planes. They brighten what is behind them
+   in screen space. They light no model and cast nothing, and `setDaylight`
+   fades them toward moonlight by hand.
+5. **Sprites graded twice in the room.** The code no longer does this: the
+   room's actors are drawn with `tint: WHITE` (`Home3dScene.drawActor`,
+   "the tint is theirs, never a second grade"), lit by `cardLight` over the
+   room's own lights, which `moodMix` leans toward the room's tint. The
+   mood `tint` still reaches the emote particles, the ambience flipbook and
+   the garden's sparkles. In the camp the actors take
+   `Camp3dLights.actorTint`, white except near a glow on the glow tier.
+6. **No AO in the room, none in the camp below High.** `GRAPHICS.presets`:
+   `ambientOcclusion` is true only for High and Ultra, and only the camp
+   has a post chain (`camp-3d-post.ts`, GTAO).
+7. **In the room only models cast shadows.** `home3dPieceMesh` sets
+   `castShadow = false` on every card, box and decal; the models' meshes
+   cast and receive (`Home3dRoom`, line 861). The shadow map exists only
+   from Medium up (`shadowMapSize` 1024 / 2048 / 4096).
+8. **Unlit materials miss the time-of-day grade.** In the room, the yard's
+   facade and sign are `MeshBasicMaterial` tinted by hand
+   (`setLightTint`); the window's planes are graded by `setDaylight`. In
+   the camp, the exits' wash, the impostor trees (patched, baked under the
+   light), the garden's rings and the glow decals are unlit.
+
+## §3 What was measured
+
+**Coverage, and what this run did not reach.** The operator asked on
+2026-11-24 for the job to wrap up with what it had, and to list the rest as
+follow-ups (§5). Everything below was measured under SwiftShader on the
+fleet box (4 CPUs). The committed `results.json` is assembled from three
+runs of the probe, and its `note` says which:
+
+- **camp, High**: day (every switch) and golden (shipped plus five switches:
+  none, lambert, dielectric, shadow map, contact). 640×360.
+- **camp, Low**: day, golden and night, every switch. A trial run at
+  1280×720, with the yard pieces one row nearer the house.
+- **house, Low**: day and night, every switch. 640×360.
+
+At High the camp drew a capture in about 2.8 minutes, the post chain and the
+2048 shadow map paid on every frame. So a full matrix (three views, three
+presets, every time) is a ~5-hour run on this box. Ultra was never tried; the
+flat-piece probe found on 2026-11-23 that it does not draw its frames in
+time under SwiftShader.
+
+The captures are pairs, shipped on the left and switched on the right:
+`docs/review/3d-look/diagnosis/<view>-<preset>-<time>-<switch>-<state>.jpg`.
+
+### As shipped
+
+The tables are `node scripts/probe-3d-look.cjs --table` over the committed
+`results.json`. Each piece cell is L/ring · S−ring · foot · contact.
+
+
+#### camp: as shipped
+
+| preset | time | spread | barrel L/ring · S−ring · foot · contact | crate L/ring · S−ring · foot · contact | logs_small L/ring · S−ring · foot · contact | sprite L/ring · vs model |
+|---|---|---|---|---|---|---|
+| high | day | 0.94 | 0.27 · 0.351 · 0.228 · 0.859 | 0.317 · 0.311 · 0.188 · 0.951 | 0.69 · 0.193 · 0.589 · 0.978 | 0.543 · 2.013 |
+| high | golden | 1.03 | 0.284 · 0.252 · 0.219 · 0.952 | 0.31 · 0.243 · 0.184 · 0.99 | 0.796 · 0.125 · 0.641 · 1.084 | 0.629 · 2.212 |
+| low | day | 1.019 | 0.265 · 0.379 · 0.152 · 1 | 0.309 · 0.377 · 0.134 · 1.002 | 0.733 · 0.21 · 0.898 · 0.782 | 0.426 · 1.609 |
+| low | golden | 1.103 | 0.268 · 0.254 · 0.171 · 1.001 | 0.32 · 0.238 · 0.149 · 1.005 | 0.809 · 0.119 · 1.025 · 0.879 | 0.514 · 1.914 |
+| low | night | 1.228 | 0.203 · 0.514 · 0.114 · 1.002 | 0.235 · 0.361 · 0.111 · 1.008 | 0.694 · 0.046 · 0.84 · 0.884 | 0.413 · 2.029 |
+
+#### house: as shipped
+
+| preset | time | spread | crate L/ring · S−ring · foot · contact | plant_leafy L/ring · S−ring · foot · contact | chest_open L/ring · S−ring · foot · contact | sprite L/ring · vs model |
+|---|---|---|---|---|---|---|
+| low | day | 0.126 | 0.661 · 0.1 · 0.584 · 1.047 | 0.701 · 0.174 · 0.771 · 0.902 | 0.638 · -0.265 · 0.739 · 0.816 | 0.723 · 1.094 |
+| low | night | 0.157 | 0.671 · 0.137 · 0.58 · 1.067 | 0.703 · 0.21 · 0.778 · 0.901 | 0.639 · -0.32 · 0.742 · 0.817 | 0.747 · 1.114 |
+
+#### Each switch, mean over the captures it applied to
+
+| view | switch | captures | mean Δ spread (signed) | mean \|Δ spread\| | mean \|Δ ln L/ring\| | mean \|Δ contact\| | mean \|Δ sprite vs model\| | frame changed | frame Δ L | not applied |
+|---|---|---|---|---|---|---|---|---|---|---|
+| camp | toneCurve=aces | 0 | – | – | – | – | – | – | – | high: already aces; low: already aces |
+| camp | ambientFill=hemisphere | 0 | – | – | – | – | – | – | – | high: no flat ambient light; low: no flat ambient light |
+| camp | toneCurve=none | 5 | -0.343 | 0.343 | 0.247 | 0.016 | 0.47 | 0.637 | -6.9 | – |
+| camp | modelMaterials=lambert | 5 | 0.04 | 0.04 | 0.048 | 0.002 | 0.139 | 0.001 | -0.16 | – |
+| camp | modelMaterials=dielectric | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | – |
+| camp | shadowMap=off | 2 | 0.022 | 0.022 | 0.046 | 0.042 | 0.078 | 0.359 | 10.2 | low: no shadow map at this preset |
+| camp | contactShadows=off | 5 | 0 | 0 | 0 | 0.001 | 0 | 0.001 | 0.04 | – |
+| camp | ambientOcclusion=off | 1 | 0.002 | 0.002 | 0.011 | 0.012 | 0.051 | 0.019 | 0.9 | low: no AO pass at this preset |
+| camp | fog=off | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | – |
+| camp | spriteTint=white | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | – |
+| camp | unlit=lit | 4 | 0.022 | 0.022 | 0.013 | 0.006 | 0 | 0.007 | -0.225 | – |
+| house | toneCurve=aces | 2 | 0.103 | 0.103 | 0.11 | 0.002 | 0.106 | 0.354 | 3.55 | – |
+| house | toneCurve=none | 0 | – | – | – | – | – | – | – | low: already none |
+| house | modelMaterials=lambert | 2 | 0.032 | 0.032 | 0.025 | 0 | 0.023 | 0 | -0.2 | – |
+| house | modelMaterials=dielectric | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | – |
+| house | shadowMap=off | 0 | – | – | – | – | – | – | – | low: no shadow map at this preset |
+| house | contactShadows=off | 2 | -0.034 | 0.034 | 0.014 | 0.093 | 0 | 0.006 | 0.2 | – |
+| house | ambientOcclusion=off | 0 | – | – | – | – | – | – | – | low: no AO pass at this preset |
+| house | ambientFill=hemisphere | 2 | 0.041 | 0.041 | 0.052 | 0.001 | 0.049 | 0.206 | 3.6 | – |
+| house | fog=off | 0 | – | – | – | – | – | – | – | low: no fog |
+| house | spriteTint=white | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | – |
+| house | unlit=lit | 2 | 0.001 | 0.001 | 0 | 0 | 0 | 0.002 | 0 | – |
+
+Read across both views, as shipped:
+
+- **The same crate reads twice as dark in the camp as in the room.** L/ring
+  is 0.31–0.32 in the camp and 0.66–0.67 in the room. Its saturation over
+  the floor is +0.24 to +0.38 in the camp and +0.10 to +0.14 in the room.
+- **The room's pieces sit together; the camp's do not.** The room's spread
+  is 0.13–0.16. The camp's is 0.94–1.23, and it widens toward night (Low
+  1.02 → 1.10 → 1.23).
+- **The room barely follows the hour.** Its floor ring darkens 11% from day
+  to night (142 → 126). The camp's ground darkens 33% (183 → 123, Low). The
+  room's pieces hold their L/ring to 0.01 across the hour.
+- **Below Medium, nothing grounds a camp piece.** Contact is 1.00 for the
+  barrel and the crate at Low (the floor under the foot is as bright as the
+  ring) and 0.86–0.95 at High, where the shadow map darkens it. In the room
+  the blobs show: contact 0.82 under the chest.
+- **The sprite reads twice as bright as the model beside it in the camp**
+  (sprite/model 1.6–2.2). In the room it is 1.09–1.11.
+
+## §4 Ranking: what moves the "one space" reading
+
+Each row is a switch's mean effect over the captures it applied to (the
+switch table above). Ranked by how much it moves the pieces against their
+floor (|Δ spread|, |Δ ln L/ring|), how far it reaches across the frame, and
+the grounding at the foot.
+
+| rank | cause | evidence (pair · numbers) | verdict |
+|---|---|---|---|
+| 1 | **The two views are on different tone curves, and the camp's ACES crushes its dark models.** | `camp-*-toneCurve-none`, `house-low-*-toneCurve-aces`. Camp without ACES: spread −0.34, \|Δ ln L/ring\| 0.25, sprite vs model −0.47, 64% of the frame changed. Room with ACES: spread +0.10, \|Δ ln L/ring\| 0.11, 35% of the frame. | **Confirmed, the largest lever.** ACES's toe pushes the dark-wood models darker and more saturated than the bright ground they stand on. The room has no curve, so the same model reads at twice the L/ring. |
+| 2 | **No shadow map below Medium, and it is the only thing grounding a camp piece.** | `camp-high-*-shadowMap-off`. At High: 36% of the frame changed, frame L +10, contact moved 0.04 (the barrel's 0.86 back to ~0.9–1.0), \|Δ ln L/ring\| 0.05. Low and the software row have no shadow map: contact 1.00. | **Confirmed.** The shadow map carries both the camp's grounding and much of its mood; the phone tiers lose both. |
+| 3 | **The camp's contact blobs do not show past the foot.** | `camp-*-contactShadows-off`: 0.1% of the frame, contact Δ 0.001. In the room, `house-low-*-contactShadows-off`: contact Δ 0.09, spread −0.03. | **Confirmed for the camp.** The blobs are laid (`Camp3dProps.layBlobs`) but stay under the models at the camp's camera, so they ground nothing. The room's work. |
+| 4 | **The room's flat ambient.** | `house-low-*-ambientFill-hemisphere`: 21% of the frame, frame L +3.6, \|Δ ln L/ring\| 0.05, spread +0.04. | **Confirmed, moderate.** A sky/ground split shades the models top to bottom and lifts the floor against them. |
+| 5 | **glTF PBR beside Lambert.** | `*-modelMaterials-lambert`: \|Δ ln L/ring\| 0.03–0.05, spread +0.03–0.04, sprite vs model 0.14 (camp). `*-modelMaterials-dielectric`: exactly 0 in every capture. | **Minor, and metalness is ruled out.** These three models already carry metalness 0. Missing an environment map costs them only their specular, a few percent of L. |
+| 6 | **No AO in the room, none in the camp below High.** | `camp-high-day-ambientOcclusion-off`: 1.9% of the frame, contact 0.012, \|Δ ln L/ring\| 0.01. | **Minor** at this framing (one capture; the room was not measured with a substitute). |
+| 7 | **Unlit surfaces.** | `*-unlit-lit`: camp 0.7% of the frame, room 0.2%, pieces ≤ 0.013. | **Minor.** The window's planes and the camp's washes lie off the pieces. Lighting them changes almost nothing, because the room's own light hardly moves with the hour (§3). |
+| 8 | **Sprites graded twice.** | `*-spriteTint-white`: 0 in every capture, both views. | **Ruled out.** The code already draws the actors with a white tint (§2.5). The sprite's brightness against the model comes from rank 1 (its unlit art is not crushed by the toe the way the models' dark albedo is). |
+| – | **Fog.** | `camp-*-fog-off`: 0% of the frame. | **No effect at the yard's framing.** The fog starts at the draw distance, past everything this camera shows. |
+
+**What lighting does not explain.** Even with every switch flipped, the
+camp's barrel and crate stay at a third of the logs' L/ring (0.27–0.32
+against 0.69–0.81). That is their albedo: the furniture material audit
+(#4820, `docs/art/furniture-material-audit-2026-11`) found the same woods
+painted at different values across models. No light or curve change brings
+them together.
+
+### Fix order (the sibling tickets of #4819)
+
+1. **One tone curve for both views** (rank 1). Put the room on ACES (or both
+   on one curve) at an exposure that lands its floor where it is now, and
+   re-balance the room's 2.4 + 2.2 under it. In the camp, lift the dark
+   pieces out of ACES's toe: a lower contrast or a higher exposure on the
+   rows, checked against the camp's own reviewed grade (doc 67). Re-run this
+   probe and hold the room's and the camp's crate to one L/ring.
+2. **Ground the camp's pieces on every tier** (ranks 2 and 3). Make the
+   yard's contact blobs reach past the foot at the camp's camera (size and
+   opacity per piece, as the room's already do), so Low and the software row
+   ground what the shadow map grounds on Medium and up.
+3. **A sky/ground fill in the room** (rank 4), of the same mean, so a model
+   shades top to bottom as it does in the camp.
+4. **Normalize albedo across furniture** (#4820, outside lighting): the
+   spread left after 1–3.
+5. **Later, only if 1–4 leave a gap**: an environment map for the PBR
+   models (rank 5) and AO in the room or below High (rank 6). Both were
+   measured small; the sprite tint (rank 8) needs nothing.
+
+## §5 Not measured in this run (follow-ups)
+
+Each is a run of the same script, merged into the same `results.json`
+(`PROBE_MERGE=1` keeps what is there, view by view and preset by preset):
+
+- **The software row** (Auto under SwiftShader), for the camp and the room:
+  `PROBE_PRESETS=auto`.
+- **The camp at High, golden's last four switches and the night row**:
+  `PROBE_VIEWS=camp PROBE_PRESETS=high`.
+- **The room at High**, where its 2048 shadow map and point-light lamps are
+  on: `PROBE_VIEWS=house PROBE_PRESETS=high`.
+- **The second home style** (the dome, `setHomeHouse`): `PROBE_VIEWS=dome`.
+- **The room's yard shell.** All seven camps draw in 3D
+  (`CAMP_3D_TERRAINS`), and `camp-3d-default.spec.ts` asserts that a friend
+  plot's show home is toured in the camp's view. So the room's outdoor shell
+  (`Home3dScene` with `shell.outdoors`) may be unreachable for a player.
+  `PROBE_VIEWS=yard` tours plot-0 and records which view draws it.
+- Ultra, which needs a GPU box rather than SwiftShader.
+
+A full run is about five hours here. Run it in parts, under `setsid`, so a
+2-hour job slot does not stop it.

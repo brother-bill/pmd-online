@@ -11,7 +11,7 @@ export const HEDGE_BUSH_REACH = 0.61;
 
 /**
  * The camp's wild flowers as the scene holds them (`CAMP_3D.wildFlowers`):
- * the flower MODELS a biome row lists, scattered in drifts. Their scatter,
+ * the flower MODELS a biome row lists, a few single plants. Their scatter,
  * their draws and their fit live in a chunk of their own
  * (`camp-3d-wild-flowers.ts`), asked for the first time a setting shows
  * them, so Low and the software row neither download it nor fetch a model.
@@ -30,7 +30,7 @@ export function campWildFlowersShown(settings: Pick<GraphicsSettings, 'foliageDe
  * friend-plot slot's sign and Sudowoodo's stand, and round each way off's
  * trigger that far past its corners; and `hedgeClear` past the reach of
  * each bush of the biome's hedge rows (`cover.hedges`, the Garden's), so a
- * bed's drifts run along a hedge, never into it. World units; `worldPerPx`
+ * bed's singles stand beside a hedge, never in it. World units; `worldPerPx`
  * the field's.
  */
 export function campFlowerKeepOut(

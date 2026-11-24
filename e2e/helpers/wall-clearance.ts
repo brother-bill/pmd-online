@@ -3,7 +3,7 @@
  * should not happen regardless of pokemon size, always keep them within the
  * walls/house")? The judgment over the 3D probes' raw geometry, world units:
  * `__pmdTestApi.home3d.walkerClearance()` (`Home3dScene.actorClearance`) and
- * `__pmdTestApi.camp3d.walkerClearance()` (`Camp3dScene.walkerClearance`).
+ * `__pmdTestApi.camp3d.walkerClearance()` (`campWalkerClearance`, `camp-3d-probe.ts`).
  * Kept here, not in the probes, so the 3D chunks carry none of it.
  */
 

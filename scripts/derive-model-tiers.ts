@@ -49,6 +49,7 @@ import { pathToFileURL } from 'node:url';
 import { GRAPHICS } from '../src/app/shared/config/graphics.config.ts';
 import type { ModelTier } from '../src/app/shared/config/model-registry.ts';
 import { MODEL_TIER_ORDER, parseModelManifest, type ModelManifest } from '../src/app/shared/lib/graphics/model-tiers.ts';
+import { assetBase } from './assets/asset-base.ts';
 
 export type TextureFormat = 'ktx2' | 'webp';
 
@@ -80,8 +81,13 @@ export const UNSHARP = { m1: 0.6, m2: 1.4 } as const;
 const ASSETS_HOME = process.env['PMD_ASSETS_HOME'] ?? join(homedir(), 'pokemon-assets');
 export const DEFAULT_OUT = join(ASSETS_HOME, 'staging', 'models');
 const TOOLS = process.env['PMD_MODEL_TOOLS'] ?? join(homedir(), '.cache', 'pmd-model-tools');
-/** The live manifest, the base a first local run builds on so a publish never drops a model. */
-const LIVE_MANIFEST = 'https://assets.tahatime.com/models/manifest.json';
+/**
+ * The asset tree's manifest (`ASSET_BASE_URL`, default the live CDN), the
+ * base a first local run builds on so a publish never drops a model. Read
+ * only when no staged manifest exists, so the spec, which imports this
+ * file, prints nothing.
+ */
+const treeManifestUrl = (): string => `${assetBase({ script: 'derive-model-tiers' })}/models/manifest.json`;
 
 const USAGE = 'usage: derive-model-tiers derive <master.glb> <id> [--small] [--textures ktx2|webp] [--only phone|desktop|high] [--out <dir>]';
 
@@ -264,12 +270,14 @@ async function deriveTier(tools: Tools, args: DeriveArgs, plan: TierPlan): Promi
     return bytes;
 }
 
-/** The manifest to add to: the staged one, else the live one, else none. */
+/** The manifest to add to: the staged one, else the asset tree's, else none. */
 async function baseManifest(out: string): Promise<ModelManifest | null> {
     const local = join(out, 'manifest.json');
     if (existsSync(local)) return parseModelManifest(JSON.parse(readFileSync(local, 'utf8')));
+    // Outside the try: a malformed ASSET_BASE_URL is an error, not "no manifest".
+    const url = treeManifestUrl();
     try {
-        const response = await fetch(LIVE_MANIFEST);
+        const response = await fetch(url);
         return response.ok ? parseModelManifest(await response.json()) : null;
     } catch {
         return null;

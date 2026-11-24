@@ -33,6 +33,7 @@
  * for Pikachu changes.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { get as httpGet } from 'node:http';
 import { get as httpsGet } from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,11 +57,9 @@ import { NORTH_STATIONS } from '../src/app/features/town/scenes/district/guild-g
 import { SOUTH_STATIONS } from '../src/app/features/town/scenes/district/landing-stations.ts';
 import type { DistrictStationDef } from '../src/app/core/scenes/district-kit/district-stations.ts';
 import { getPMDSpriteInfo } from '../src/app/shared/lib/pokemon-data/pmd-species-adapter.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(
-    /\/+$/,
-    '',
-);
+const ASSET_BASE = assetBase();
 const CONCURRENCY = 16;
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -111,7 +110,9 @@ function fetchSize(url: string): Promise<number> {
     const cached = sizeCache.get(url);
     if (cached) return cached;
     const pending = new Promise<number>((resolve, reject) => {
-        httpsGet(url, { headers: { 'accept-encoding': 'br, gzip' } }, res => {
+        // A local tree (`pmd-assets serve`) is plain http.
+        const get = url.startsWith('http:') ? httpGet : httpsGet;
+        get(url, { headers: { 'accept-encoding': 'br, gzip' } }, res => {
             if (res.statusCode !== 200) {
                 res.resume();
                 reject(new Error(`${url}: HTTP ${res.statusCode}`));

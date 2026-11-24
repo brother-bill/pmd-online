@@ -97,6 +97,7 @@ import { HomeEditorStore } from '../../features/home/services/home-editor.store'
 import { HomeTerrainService } from '../../features/home/services/home-terrain.service';
 import { HomeDeedsService } from '../../features/home/services/home-deeds.service';
 import { isCampId } from '../../shared/config/terrain-registry';
+import { getHouse } from '../../shared/config/home/house-registry';
 import { resolveRoomEffects } from '../../features/home/lib/room-effects';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { ALL_INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
@@ -2910,6 +2911,26 @@ export class TestApiService implements TestApiHookSink {
             setHomeTier: async (tier: number) => {
                 await this.save.updateHome({ tier });
                 return tier;
+            },
+
+            /**
+             * Write the structure the deed would have stood up
+             * (`pmdHome.house`, doc 33 §3) and re-read it, so the next plot
+             * entry stands it and its room draws its style's surfaces
+             * (`HOME_STYLES`). The tier still decides what stands
+             * (`homeStructureFor`): a dome wants tier 2, a hut tier 3, and
+             * below that the plot stands the plain house. Refuses an id
+             * that is not in `HOUSES` rather than letting the clamp turn it
+             * into the plain house in silence.
+             *
+             *   await __pmdTestApi.setHomeTier(2)
+             *   await __pmdTestApi.setHomeHouse('dome')   // → 'dome'
+             */
+            setHomeHouse: async (id: string) => {
+                if (!getHouse(id)) throw new Error(`setHomeHouse: ${id} is not a house in HOUSES`);
+                await this.save.updateHome({ house: id });
+                await this.terrains.load();
+                return this.terrains.house();
             },
 
             /**
