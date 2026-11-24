@@ -26,6 +26,9 @@
  *   pnpm run measure:flower-models -- --write # and rewrite the table
  *   pnpm run measure:flower-models -- --dir /tmp/glbs   # local files instead
  *
+ * Env: ASSET_BASE_URL (default https://assets.tahatime.com), the tree read
+ * without `--dir` (`scripts/assets/asset-base.ts`).
+ *
  * The manifest and the files are asked for with a fresh `?v=`: a bare URL
  * can come back as the CDN's copy from before the last upload.
  */
@@ -54,8 +57,8 @@ import {
 } from '../src/app/features/home/lib/flower-pose-fit.ts';
 import { FLOWER_LEAN_DEFAULT, FLOWER_LEAN_ROWS, flowerLeanRange } from '../src/app/features/home/config/flower-sway.config.ts';
 import { flowerSwayFaults, sproutSwayFaults, widestLeanRange } from '../src/app/features/home/lib/flower-sway.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const CDN = 'https://assets.tahatime.com';
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(APP_ROOT, 'src/app/features/home/config/flower-model-bounds.generated.ts');
 const HEAD_NAME = /^head(_\d+)?$/;
@@ -390,10 +393,12 @@ async function main(): Promise<void> {
     const write = args.includes('--write');
     const dirIndex = args.indexOf('--dir');
     const dir = dirIndex >= 0 ? args[dirIndex + 1] : null;
+    // The asset tree (`ASSET_BASE_URL`), named only by a run that reads it.
+    const base = dir ? '' : assetBase({ script: 'measure-flower-models' });
     const bust = Date.now().toString(36);
     const manifest = dir
         ? null
-        : ((await (await fetch(`${CDN}/models/manifest.json?v=${bust}`)).json()) as { models: Record<string, { phone?: number }> });
+        : ((await (await fetch(`${base}/models/manifest.json?v=${bust}`)).json()) as { models: Record<string, { phone?: number }> });
 
     const rows: Record<string, FlowerModelBounds> = {};
     let faulty = 0;
@@ -403,7 +408,7 @@ async function main(): Promise<void> {
             console.log(`${species}: no phone tier in the manifest`);
             continue;
         }
-        const bytes = dir ? new Uint8Array(readFileSync(join(dir, `flower_${species}_bloom.phone.glb`))) : await fetchBytes(`${CDN}/${file}?v=${bust}`);
+        const bytes = dir ? new Uint8Array(readFileSync(join(dir, `flower_${species}_bloom.phone.glb`))) : await fetchBytes(`${base}/${file}?v=${bust}`);
         const { bounds, fileFaults, tree } = measure(species, file, bytes);
         rows[species] = bounds;
         const current = flowerPoseFor(species);
@@ -433,7 +438,7 @@ async function main(): Promise<void> {
         if (poseFaults.length) faulty++;
     }
     const sproutFile = 'models/flower_sprout.phone.glb';
-    const sproutBytes = dir ? new Uint8Array(readFileSync(join(dir, 'flower_sprout.phone.glb'))) : await fetchBytes(`${CDN}/${sproutFile}?v=${bust}`);
+    const sproutBytes = dir ? new Uint8Array(readFileSync(join(dir, 'flower_sprout.phone.glb'))) : await fetchBytes(`${base}/${sproutFile}?v=${bust}`);
     const sprout = measurePlant(sproutFile, sproutBytes);
     const sproutFaults = sproutSwayFaults(sprout, FLOWER_LEAN_DEFAULT);
     console.log(`\nsprout (${sproutBytes.byteLength} bytes): x ${Math.min(...sprout.xy.map(p => p[0]))}..${Math.max(...sprout.xy.map(p => p[0]))}, ` +

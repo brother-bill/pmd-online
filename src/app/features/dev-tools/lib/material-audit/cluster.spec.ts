@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { rgbToLab, type Rgb } from './cielab';
+import { rgbToLab, type Rgb } from '../../../../shared/lib/color/cielab';
 import { clusterSamples, kmeansLab, maskedAlbedoSamples, mergeNear } from './cluster';
 
 const OPTIONS = { k: 4, iterations: 16, seed: 7, mergeDeltaE: 9, minShare: 0.02 };

@@ -34,13 +34,27 @@ camera at its start distance and stop:
 |---|---|
 | Day, start distance | `camp-3d-<terrain>-day-start.jpg` |
 | Golden hour, start distance | `camp-3d-<terrain>-golden-start.jpg` |
-| Day, farthest zoom (`--far`) | `camp-3d-<terrain>-day-far.jpg` |
-| Golden hour, farthest zoom (`--far`) | `camp-3d-<terrain>-golden-far.jpg` |
+| Night, start distance | `camp-3d-<terrain>-night-start.jpg` |
+| Each time, farthest zoom (`--far`) | `camp-3d-<terrain>-<time>-far.jpg` |
+| Each time, a lit yard (`--lit`) | `camp-3d-<terrain>-lit-<time>-start.jpg` |
+
+The lit yard (`--lit`, for the fire, smoke, lamp and chimney tickets of
+#4858) is the same camp with the house at tier 1 and seven pieces placed on
+the free yard cells nearest the leader's start: a campfire, a campfire set,
+an explorer's campfire set, a beach tiki torch, a stone lantern, a paper
+lantern and an iron lantern.
 
 The far shots are taken for the Garden and the Forest. Every picture is
 1920×1080 JPEG at quality 90, with the HUD, chat, toasts and the camp's own
-chips hidden, and with reduced motion so a frame repeats exactly. The light
-is pinned with `__pmdTestApi.camp3d.setTimeOfDay`.
+chips hidden. The light is pinned with `__pmdTestApi.camp3d.setTimeOfDay`.
+
+**Motion is on, and the clock is a film clock.** Fire, embers, smoke,
+water and wind all move, and each shot is the frame the camp draws at that
+shot's own fixed instant of page time, so a shot repeats from run to run
+(see "The frozen clock" below). The first "before" set (day and golden,
+2026-11-24 morning) was taken the old way, under reduced motion (`--still`):
+flames held still, no embers or smoke, still water and grass. Compare a
+ticket's pictures with "before" pictures taken in the same mode.
 
 ## How to take them
 
@@ -49,36 +63,79 @@ is pinned with `__pmdTestApi.camp3d.setTimeOfDay`.
 ```bash
 node ../../scripts/fleet-e2e-bundle.mjs pmd-online   # or: pnpm run e2e:build
 pnpm run e2e:serve &                                  # http://localhost:4201
-node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--far] [--gpu]
+node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night] [--far] [--still] [--gpu]
 ```
 
-- The terrains default to all seven. One boot serves every camp it is given:
-  the first is picked on the square, and each later one is picked on the
-  plot, which restages the yard on the new ground in place.
+- The terrains default to all seven. Each camp gets its own browser
+  context: a fresh save, a fresh page and a fresh page clock, so a camp's
+  pictures do not depend on which camps came before it in the call.
+- `--night` shoots the night only (the day and golden shots are skipped).
+- `--lit` stages the lit yard first, the way the title capture's `camp3d`
+  beat does (`scripts/title-capture/beats-v6.mjs`): the camp in 2D,
+  `setHomeTier(1)`, the pieces into the bag with `addToBag`, each placed
+  with `homeEditor.select`, `cursor` and `place` on the free cell nearest
+  the leader, then a reload into 3D. The script prints where each piece
+  went, and names any piece it could not place.
+- `--still` is the old mode: the page is opened with
+  `reducedMotion: 'reduce'` and the camp held with `camp3d.pace` for the
+  screenshot. No film clock.
 - **Split a run by terrain.** Under SwiftShader a frame of a lawn camp at
-  1080p takes about ten seconds, so one camp costs 2 to 5 minutes. Two or
-  three camps a call keeps each call well under ten minutes, and the
-  calls can share an `<outDir>`: `counts.json` there is merged, never
-  overwritten. Two calls running at once need separate folders.
-- `--far` adds both times at the farthest zoom (mouse-wheel steps away from
-  the middle of the canvas until the camera's distance stops growing). It
-  comes after a camp's start shots, so the zoom carries into the next camp
-  of the same call; give `--far` camps their own call.
+  1080p takes about ten seconds, so one camp costs 5 to 15 minutes. One or
+  two camps a call keeps each call short, and the calls can share an
+  `<outDir>`: `counts.json` there is merged, never overwritten. Two calls
+  running at once need separate folders.
+- `--far` adds each time at the farthest zoom (mouse-wheel steps away from
+  the middle of the canvas until the camera's distance stops growing, then
+  until the eased zoom stands).
 - **On a real GPU,** add `--gpu`: it drops the SwiftShader flags so Chromium
   uses the machine's GPU. Check the `gpu` field in `counts.json` names the
   real renderer, not SwiftShader. A GPU run is minutes for all seven.
-- The script prints each shot's counts (grass blades, wild flowers and the
-  foliage) beside its file and writes them to `<outDir>/counts.json`.
+- **On a loaded box,** set `CAMP_LOOK_WAIT_MS=1500000`. Each step waits
+  300 s by default (a camp's frames, a shot's frames, the screenshot). On
+  2026-11-24 a SwiftShader shot took about 13 minutes on the fleet box,
+  nearly all of it the screenshot, and every 300 s wait failed, on `main`'s
+  build too ([shrub-builds.md](shrub-builds.md#how-these-were-taken)).
+- The script prints each shot's counts (grass blades, wild flowers, the
+  foliage, pieces and fires) beside its file and writes them to
+  `<outDir>/counts.json`, with the shot's mode (`motion`) and film time
+  (`filmMs`).
 
 What the script waits for before a camp's shots: the camp's frames
 (`camp3d.state().frames`), the house model (`counts.houseHeld === false`),
-the lawn (`counts.grass > 0`) and the first wild flower (`counts.wildFlowers > 0`,
+with `--lit` the placed pieces (`counts.pieces`), the lawn
+(`counts.grass > 0`) and the first wild flower (`counts.wildFlowers > 0`,
 at most two minutes; neither on the Snow, which grows no grass and no
-flowers), and the counts (grass, wild flowers, foliage, models) unchanged over three
-reads. For each shot it pins the light, waits four drawn frames, then holds
-the camp still with `camp3d.pace` for the screenshot. Drawing on, a
-software frame kept the compositor busy and one screenshot took four
-minutes; held, it takes a second or two.
+flowers), and the counts (grass, wild flowers, foliage, models, pieces,
+fires) unchanged over three reads.
+
+### The frozen clock
+
+The camp animates only off the rAF time `Camp3dScene.draw` is handed: the
+fire's flicker and particles, the water, the grass's wind and the lamps all
+read it. So the page carries the title capture's page clock,
+`scripts/title-capture/virtual-clock.js`, injected before the app's first
+line. It passes straight through to the browser's own clock until it is
+frozen, so booting and loading cost what they always cost.
+
+For each shot the script pins the light and lets the camp draw four frames
+in real time. Then it calls `__tcClock.freeze(at)` with that shot's film
+time, advances four film frames of 1/30 s (`__tcClock.advance`, each one
+camp draw), takes the screenshot and thaws. The film times are fixed per
+shot, in ms of the page's `performance.now()`:
+
+| Shot | Film time |
+|---|---|
+| Day, golden, night at the start distance | 20, 25, 30 minutes |
+| Day, golden, night at the farthest zoom | 35, 40, 45 minutes |
+
+They are the same with or without `--night` and `--far`, so a shot taken
+alone freezes at the same instant as in a full run. `freeze(at)` jumps the
+clock forward, and every timer that falls due in the jump runs on the first
+film frame. If a camp is still loading at its first film time (more than
+20 minutes into its page), the script freezes just after now instead and
+says so: that shot is not repeatable. While frozen the page asks the browser
+for no frames, so the screenshot takes a second or two even under
+SwiftShader, without `camp3d.pace`.
 
 ## Before (today's main, High, SwiftShader)
 
@@ -93,6 +150,23 @@ cause is not found yet. Its wild flowers also counted 0 on two of its three
 boots. Take those on a GPU, or retry alone:
 `node scripts/capture-camp-3d-look.cjs <baseUrl> <outDir> garden --far`,
 then `forest --far`.
+
+**Not taken yet: the motion set (#4858).** The night shots and the lit
+yard's day, golden and night shots, for the Spring and the Forest at High,
+are still to take. The fleet job that added `--night`, `--lit` and the film
+clock could not run a browser, so none of those shots exist yet, and nobody
+has yet checked that two runs give byte-identical pictures. Take them with:
+
+```bash
+node scripts/capture-camp-3d-look.cjs http://localhost:4201 docs/handoffs/camp-3d-look/before spring forest --night
+node scripts/capture-camp-3d-look.cjs http://localhost:4201 docs/handoffs/camp-3d-look/before spring forest --lit
+```
+
+Then add their rows here. Before trusting the clock, run one shot twice
+into two folders and `cmp` the JPEGs. One thing could keep two runs apart:
+a Pokémon card's animation runs from the moment its role started
+(`PmdBillboard.play`), which is real time, so a leader that walked in
+before the freeze may show another frame of its Idle.
 
 <!-- table:before -->
 

@@ -2869,6 +2869,7 @@
                 "lifted": "{{item}}: levantado. Llévalo a otra casilla y pulsa Colocar, o vuelve atrás para dejarlo donde estaba.",
                 "lift-cancelled": "{{item}}: de vuelta en su sitio.",
                 "lift-loaded": "Hay algo encima de {{item}}. Muévelo primero.",
+                "newer-rules": "{{item}} se colocó con una versión más reciente del juego. Recarga para actualizar y podrás moverlo.",
                 "moved": "{{item}}: movido.",
                 "picked-up": "{{item}}: guardado.",
                 "rotated": "{{item}}: girado.",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Rgb } from './cielab';
+import type { Rgb } from '../../../../shared/lib/color/cielab';
 import { clustersOfClass, effectiveClass, materialAuditRow } from './audit-row';
 
 function repeat(rgb: Rgb, n: number): Rgb[] {

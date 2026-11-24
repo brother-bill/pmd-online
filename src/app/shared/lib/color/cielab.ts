@@ -1,6 +1,6 @@
 /**
  * sRGB to CIELAB and back (D65 white, the sRGB primaries), for the material
- * audit. Lab is where the audit measures how far apart two colors look: a
+ * audit and the furniture palette (`furniture-palette.config.ts`). Lab is where the audit measures how far apart two colors look: a
  * CIE76 distance (`deltaE`) of about 2 is the smallest a viewer notices,
  * and the audit's merge distance is several times that.
  */
@@ -80,4 +80,11 @@ export function labToLch({ L, a, b }: Lab): { readonly L: number; readonly C: nu
 /** `#rrggbb`, lower case. */
 export function rgbToHex([r, g, b]: Rgb): string {
     return `#${[r, g, b].map(channel => Math.round(channel).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** `#rrggbb` (either case) back to its channels; anything else is an error, never a guess. */
+export function hexToRgb(hex: string): Rgb {
+    const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+    if (!match) throw new Error(`not a #rrggbb color: ${hex}`);
+    return [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)];
 }

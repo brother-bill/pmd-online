@@ -34,6 +34,9 @@
             "@singularity/pmd-contracts": [
                 "libs/pmd-contracts/src/index.ts"
             ],
+            "@singularity/auth-contract": [
+                "libs/auth-contract/src/index.ts"
+            ],
             "@singularity/ngx-auth": [
                 "libs/ngx-auth/src/index.ts"
             ],
@@ -55,6 +58,7 @@
     "include": [
         "*.ts",
         "assets/*.ts",
+        "lib/*.ts",
         "../e2e/reporters/*.ts"
     ]
 }

@@ -48,6 +48,7 @@ const SOURCES = new Map([
     ['@singularity/contracts/assistant-tools', '../../../libs/contracts/src/assistant-tools.ts'],
     ['@singularity/contracts/analytics-events', '../../../libs/contracts/src/analytics-events.ts'],
     ['@singularity/pmd-contracts', '../../../libs/pmd-contracts/src/index.ts'],
+    ['@singularity/auth-contract', '../../../libs/auth-contract/src/index.ts'],
 ].map(([specifier, path]) => [specifier, new URL(path, import.meta.url).href]));
 
 /** `./x`, `../x` — the only specifiers app source uses to reach app source. */

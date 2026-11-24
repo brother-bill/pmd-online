@@ -1,6 +1,6 @@
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { EXTERIOR_ID, cellKey, footprintCells, reservedDoorCells, validatePlacement } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, cellKey, footprintCells, isNewerLayoutRules, reservedDoorCells, validatePlacement } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { headingPose } from '../../../shared/lib/home-snapshot/placement-pose';
 
@@ -17,7 +17,14 @@ export interface ReconciledRooms {
     doorway: Set<string>;
 }
 
-/** Rebuild a saved layout against today's registry (doc 58 §2.6), without terrain data. */
+/**
+ * Rebuild a saved layout against today's registry (doc 58 §2.6), without terrain data.
+ *
+ * A row laid out under newer placement rules (`isNewerLayoutRules`, #4859)
+ * is passed through untouched, in its place: never evicted, never turned,
+ * and left out of the room the other rows are judged against (its cells and
+ * its slot), because this build cannot know what those rules allow.
+ */
 export function reconcileRooms(rooms: RoomLayout[], tier: number): ReconciledRooms {
     const evicted: PlacedItem[] = [];
     const doorway = new Set<string>();
@@ -25,10 +32,17 @@ export function reconcileRooms(rooms: RoomLayout[], tier: number): ReconciledRoo
     let yardCount = 0;
     let changed = false;
     const reconciled = rooms.map(room => {
+        // What the next row is judged against: today's rows only.
         const acceptedRoom: RoomLayout = { ...room, placed: [] };
+        // What the room keeps, in save order: those plus every newer-rules row.
+        const kept: PlacedItem[] = [];
         const exterior = room.id === EXTERIOR_ID;
         let roomChanged = false;
         for (const original of room.placed) {
+            if (isNewerLayoutRules(original)) {
+                kept.push(original);
+                continue;
+            }
             const def = getFurnitureDef(original.furnitureId);
             const candidate = def ? consistentTurn(def, original) : original;
             const result = validatePlacement({
@@ -38,6 +52,7 @@ export function reconcileRooms(rooms: RoomLayout[], tier: number): ReconciledRoo
             }, candidate);
             if (result.ok) {
                 acceptedRoom.placed.push(candidate);
+                kept.push(candidate);
                 if (exterior) yardCount++;
                 else interiorCount++;
                 if (candidate !== original) roomChanged = true;
@@ -48,7 +63,7 @@ export function reconcileRooms(rooms: RoomLayout[], tier: number): ReconciledRoo
             }
         }
         if (roomChanged) changed = true;
-        return roomChanged ? acceptedRoom : room;
+        return roomChanged ? { ...room, placed: kept } : room;
     });
     return { rooms: changed ? reconciled : rooms, evicted, doorway };
 }

@@ -24,7 +24,8 @@ import { TownLightingService } from '../app/core/services/scene-lighting/town-li
 import { UiSettingsService } from '../app/core/services/ui-settings/ui-settings.service';
 import { TouchDeviceService } from '../app/core/services/touch-device/touch-device.service';
 import type { Camp3dBench, Camp3dScene, Camp3dSceneOptions } from '../app/features/home/view-3d/camp/camp-3d-scene';
-import { CAMP_3D_HEIGHTFIELD, CAMP_3D_SCENE_FACTORY, Camp3dViewComponent } from '../app/features/home/view-3d/camp/camp-3d-view.component';
+import { CAMP_3D_CROWNS, CAMP_3D_HEIGHTFIELD, CAMP_3D_SCENE_FACTORY, Camp3dViewComponent } from '../app/features/home/view-3d/camp/camp-3d-view.component';
+import { CAMP_CROWNS } from '../app/features/home/view-3d/camp/camp-3d-crowns';
 import type { CampHeightfield } from '../app/features/home/view-3d/camp/camp-heightfield';
 import type { CampTimeBlend, CampTimeOfDay } from '../app/features/home/view-3d/camp/camp-time-of-day';
 import { SheetLoaderService } from '../app/core/services/sheet-loader/sheet-loader.service';
@@ -374,6 +375,8 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: TownLightingService, useValue: { now: () => at, profile: () => ({}) } },
             { provide: CAMP_3D_SCENE_FACTORY, useValue: createScene },
             { provide: CAMP_3D_HEIGHTFIELD, useValue: loadField },
+            // The crowns' chunk, as a module already in hand: no lazy load left in flight past a test.
+            { provide: CAMP_3D_CROWNS, useValue: () => Promise.resolve(CAMP_CROWNS) },
         ],
     }).compileComponents();
     const graphics = TestBed.inject(GraphicsSettingsService);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deltaE, labToLch, labToRgb, rgbToHex, rgbToLab, type Rgb } from './cielab';
+import { deltaE, hexToRgb, labToLch, labToRgb, rgbToHex, rgbToLab, type Rgb } from './cielab';
 
 describe('cielab', () => {
     it('puts white at L 100 and black at L 0, both neutral', () => {
@@ -36,5 +36,12 @@ describe('cielab', () => {
 
     it('writes hex in lower case, two digits a channel', () => {
         expect(rgbToHex([255, 10, 0])).toBe('#ff0a00');
+    });
+
+    it('reads hex back in either case, and refuses anything that is not #rrggbb', () => {
+        expect(hexToRgb('#ff0a00')).toEqual([255, 10, 0]);
+        expect(hexToRgb('#A56240')).toEqual([165, 98, 64]);
+        expect(rgbToHex(hexToRgb('#513126'))).toBe('#513126');
+        for (const bad of ['ff0a00', '#f0a', '#ff0a0g', '#ff0a0000']) expect(() => hexToRgb(bad)).toThrow();
     });
 });

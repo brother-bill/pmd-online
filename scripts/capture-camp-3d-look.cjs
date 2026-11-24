@@ -6,28 +6,51 @@
  * `docs/handoffs/camp-3d-look/README.md`.
  *
  * Boots a BUILT app with the High video preset (`pmd:graphics`) and the camp
- * renderer in 3D (`pmd:camp-renderer-v2`), with reduced motion so the frames
- * repeat exactly. Per terrain it picks the camp (`pickTerrain`), opens the
- * plot (a new player's yard: no tier, no pieces), waits for the camp to
- * draw, the house model to stand, the lawn to grow and the wild flowers to
- * settle, hides the HUD chrome, then shoots the camera's start distance at
- * day and at golden hour (`camp3d.setTimeOfDay`). `--far` adds both times
- * again at the farthest zoom, reached by mouse-wheel steps until the
- * camera's distance stops growing.
+ * renderer in 3D (`pmd:camp-renderer-v2`). Each camp gets its own browser
+ * context, so its own fresh save and page: it picks the camp
+ * (`pickTerrain`), opens the plot (a new player's yard: no tier, no pieces),
+ * waits for the camp to draw, the house model to stand, the lawn to grow
+ * and the wild flowers to settle, hides the HUD chrome, then shoots the
+ * camera's start distance at day, golden hour and night
+ * (`camp3d.setTimeOfDay`). `--far` adds the three times again at the
+ * farthest zoom, reached by mouse-wheel steps until the camera's distance
+ * stops growing.
+ *
+ * MOTION IS ON, UNDER A FROZEN FILM CLOCK (#4858). The fire's flames, embers
+ * and smoke, the water and the wind all move, and the camp animates only
+ * off the rAF time `Camp3dScene.draw` is handed. So the page carries the
+ * title capture's clock (`scripts/title-capture/virtual-clock.js`, injected
+ * before the app's first line and passing straight through until frozen).
+ * For each shot the script pins the light, lets the camp draw on in real
+ * time, then `__tcClock.freeze(at)`s the page at that shot's own fixed film
+ * time (`filmMs`: the same instant of page time on every run, whatever the
+ * camp's boot cost), advances `SHOT_FRAMES` frames of 1/30 s, screenshots
+ * and thaws. While frozen nothing asks the browser for a frame, so the
+ * screenshot is a second or two even under SwiftShader. `--still` is the
+ * old mode instead: `reducedMotion: 'reduce'` (flames held, no embers or
+ * smoke, still water and grass) and `camp3d.pace` to hold the camp for the
+ * screenshot.
+ *
+ * `--lit` stages a yard first, the way `title-capture/beats-v6.mjs`'s
+ * `camp3d` does: the camp in 2D, `setHomeTier(LIT.tier)`, the pieces into
+ * the bag, the yard editor placing each (`homeEditor.select/cursor/place`)
+ * on the free cell nearest the leader's start, then a reload into 3D. The
+ * pieces are every fire and lamp `LIT.pieces` names, so later tickets can
+ * show flames, lamp light and the house's chimney.
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online   # or: pnpm run e2e:build
  *   pnpm run e2e:serve &                                  # http://localhost:4201
- *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--gpu] [--far]
+ *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night] [--far] [--still] [--gpu]
  *
  * Terrains default to all seven (forest cliff cavestop snow canyon spring
- * garden); one boot serves them all, and a run can be split by terrain to
- * keep each call short. `--gpu` drops the SwiftShader flags for an operator
+ * garden); a run can be split by terrain to keep each call short. `--night`
+ * shoots the night only. `--gpu` drops the SwiftShader flags for an operator
  * on a real GPU (run headed or with a GPU-backed headless Chromium).
  *
- * Writes `<outDir>/camp-3d-<terrain>-<day|golden>-<start|far>.jpg`
+ * Writes `<outDir>/camp-3d-<terrain>[-lit]-<day|golden|night>-<start|far>.jpg`
  * (1920x1080, JPEG quality 90) and prints each shot's counts (grass, wild
- * flowers, foliage) beside its file, plus `<outDir>/counts.json`, merged
- * with what an earlier run left there.
+ * flowers, foliage, pieces, fires) beside its file, plus `<outDir>/counts.json`,
+ * merged with what an earlier run left there.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -36,8 +59,10 @@ const { chromium } = require(path.resolve(APP, '../../node_modules/.pnpm/playwri
 const auto = require(path.resolve(APP, '../../libs/pmd-capture/dist/automation/index.js'));
 
 const ALL_TERRAINS = ['forest', 'cliff', 'cavestop', 'snow', 'canyon', 'spring', 'garden'];
-const TIMES = ['day', 'golden'];
+const ALL_TIMES = ['day', 'golden', 'night'];
+const DISTANCES = ['start', 'far'];
 const SWIFTSHADER = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const FLAGS = ['--gpu', '--far', '--lit', '--night', '--still'];
 
 const argv = process.argv.slice(2);
 const flags = new Set(argv.filter(a => a.startsWith('--')));
@@ -47,14 +72,49 @@ const OUT = path.resolve(positional[1] || '.');
 const TERRAINS = positional.length > 2 ? positional.slice(2) : ALL_TERRAINS;
 const GPU = flags.has('--gpu');
 const FAR = flags.has('--far');
-for (const flag of flags) if (flag !== '--gpu' && flag !== '--far') throw new Error(`unknown flag ${flag}`);
+const LIT = flags.has('--lit');
+const STILL = flags.has('--still');
+const TIMES = flags.has('--night') ? ['night'] : ALL_TIMES;
+for (const flag of flags) if (!FLAGS.includes(flag)) throw new Error(`unknown flag ${flag} (one of ${FLAGS.join(', ')})`);
 for (const t of TERRAINS) if (!ALL_TERRAINS.includes(t)) throw new Error(`unknown terrain ${t} (one of ${ALL_TERRAINS.join(', ')})`);
 
-/** The video preset a player with a GPU gets from Auto, and the camp in 3D. */
+/**
+ * The lit yard: a house tier with a chimney, and every fire and lamp piece
+ * placed in this order (the two-cell sets first, while the cells nearest the
+ * leader are still free).
+ */
+const LIT_YARD = {
+    tier: 1,
+    pieces: ['campfire_set', 'explorer_campfire_set', 'campfire', 'beach_tiki_torch', 'lantern_stone', 'lantern_paper', 'iron_lantern'],
+};
+/** The yard grid's cell, plot px (the 2D editor's tile). */
+const YARD_CELL_PX = 16;
+
+/**
+ * Each shot's film time, ms of the page's `performance.now()`: the start
+ * shots at 20, 25 and 30 minutes into the page's life, the far ones at 35, 40
+ * and 45. Indexed over EVERY shot a camp can take, so `--night` or a
+ * call without `--far` freezes a shot at the same instant a full run does.
+ * The first must come after a camp's boot and settle (a few minutes under
+ * SwiftShader); each gap must outlast one shot's own frames.
+ */
+const FILM_FIRST_MS = 20 * 60_000;
+const FILM_GAP_MS = 5 * 60_000;
+const filmMs = (time, distance) => FILM_FIRST_MS + (DISTANCES.indexOf(distance) * ALL_TIMES.length + ALL_TIMES.indexOf(time)) * FILM_GAP_MS;
+/** One film frame. */
+const FRAME_MS = 1000 / 30;
+
+/**
+ * The video preset a player with a GPU gets from Auto, and the camp in 3D
+ * (or in 2D for `--lit`'s staging load, which sets `camp-look-renderer` in
+ * the tab's sessionStorage and reloads).
+ */
 const INIT = `try {
     localStorage.setItem('pmd:graphics', JSON.stringify({ v: 1, mode: 'high' }));
-    localStorage.setItem('pmd:camp-renderer-v2', '3d');
+    localStorage.setItem('pmd:camp-renderer-v2', sessionStorage.getItem('camp-look-renderer') || '3d');
+    localStorage.setItem('pmd:home-renderer', '2d');
 } catch {}`;
+const VIRTUAL_CLOCK = fs.readFileSync(path.join(__dirname, 'title-capture', 'virtual-clock.js'), 'utf8');
 
 /** The chrome over the camp's canvas: the walk host's buttons, the view's chips and notices, the HUD, chat and banners. */
 const HIDE_CHROME = [
@@ -65,12 +125,18 @@ const HIDE_CHROME = [
     '.overlay-wrapper, .cdk-overlay-container',
 ].join(', ') + ' { visibility: hidden !important; }';
 
-const LONG = 300_000;
+/**
+ * How long one step may wait (a camp's frames, a shot's frames, the screenshot): 300 s, or
+ * `CAMP_LOOK_WAIT_MS`. On a loaded fleet box (2026-11-24, load 4-5 over a 4-CPU quota) a
+ * SwiftShader shot took 811 s, nearly all of it the screenshot waiting for the GPU process
+ * to catch up, so a run there sets 1500000.
+ */
+const LONG = Number(process.env.CAMP_LOOK_WAIT_MS) > 0 ? Number(process.env.CAMP_LOOK_WAIT_MS) : 300_000;
 /** How long a camp other than the Snow waits for its first wild flower before shooting without. */
 const FLOWER_WAIT = 120_000;
-/** Drawn frames after the light is pinned, before the shot. */
+/** Drawn frames after the light is pinned, and film frames advanced at the frozen time, before the shot. */
 const SHOT_FRAMES = 4;
-/** A pace that holds the camp still for the length of a shot (one frame per ~16 minutes). */
+/** `--still`: a pace that holds the camp still for the length of a shot (one frame per ~16 minutes). */
 const HOLD_FPS = 0.001;
 const log = (...parts) => console.log(`[${new Date().toISOString().slice(11, 19)}]`, ...parts);
 
@@ -101,77 +167,208 @@ async function settled(page, label, read, { times = 3, gapFrames = 2, maxPolls =
     return last ? JSON.parse(last) : null;
 }
 
+/**
+ * Freeze the page at `at` (or, if the camp took longer than that to get
+ * here, just after now, which no other run will repeat), draw `SHOT_FRAMES`
+ * film frames, run `body`, thaw. Returns the instant frozen at and whether
+ * it was the shot's own.
+ */
+async function atFilmTime(page, at, body) {
+    const t0 = Date.now();
+    const frozen = await page.evaluate(([want, frameMs]) => {
+        const clock = window.__tcClock;
+        const now = clock.now();
+        const fixed = want > now;
+        const t = fixed ? want : Math.ceil(now) + 1;
+        clock.freeze(t);
+        const before = window.__pmdTestApi.camp3d?.state()?.frames ?? 0;
+        // The first frame also runs every timer that fell due in the jump.
+        clock.advance(frameMs);
+        return { at: t, fixed, before, late: fixed ? 0 : Math.round(now - want) };
+    }, [at, FRAME_MS]);
+    const t1 = Date.now();
+    frozen.drew = await page.evaluate(([frameMs, count, before]) => {
+        for (let i = 1; i < count; i++) window.__tcClock.advance(frameMs);
+        return (window.__pmdTestApi.camp3d?.state()?.frames ?? 0) - before;
+    }, [FRAME_MS, SHOT_FRAMES, frozen.before]);
+    const t2 = Date.now();
+    try {
+        if (!frozen.fixed) log(`   page clock ${Math.round(frozen.late / 1000)}s past this shot's film time: frozen at ${frozen.at} instead, so this shot will not repeat byte for byte`);
+        if (frozen.drew !== SHOT_FRAMES) log(`   the camp drew ${frozen.drew} of ${SHOT_FRAMES} film frames`);
+        await body();
+    } finally {
+        await page.evaluate(() => window.__tcClock.thaw());
+    }
+    frozen.timing = `jump+frame ${((t1 - t0) / 1000).toFixed(1)}s, frames ${((t2 - t1) / 1000).toFixed(1)}s, shot ${((Date.now() - t2) / 1000).toFixed(1)}s`;
+    return frozen;
+}
+
 async function shoot(page, terrain, time, distance, results) {
     const t0 = Date.now();
     await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
     await drawn(page, SHOT_FRAMES);
-    // Hold the camp still for the shot (`camp3d.pace`): the cap lets one more frame through and
-    // then holds for ~16 minutes. Drawing on, a software rasterizer at ~10 s a frame kept the
-    // compositor busy and one screenshot took four minutes; held, it is a second or two.
-    await page.evaluate(fps => window.__pmdTestApi.camp3d.pace(fps), HOLD_FPS);
-    await drawn(page, 1);
-    const state = await counts(page);
-    const file = path.join(OUT, `camp-3d-${terrain}-${time}-${distance}.jpg`);
-    try {
-        await page.screenshot({ path: file, type: 'jpeg', quality: 90, timeout: LONG });
-    } finally {
-        await page.evaluate(() => window.__pmdTestApi.camp3d.pace(0));
+    const lightSeconds = ((Date.now() - t0) / 1000).toFixed(1);
+    const file = path.join(OUT, `camp-3d-${terrain}${LIT ? '-lit' : ''}-${time}-${distance}.jpg`);
+    const screenshot = () => page.screenshot({ path: file, type: 'jpeg', quality: 90, timeout: LONG });
+    let state;
+    let film = null;
+    if (STILL) {
+        // Hold the camp still for the shot (`camp3d.pace`): the cap lets one more frame through and
+        // then holds for ~16 minutes. Drawing on, a software rasterizer at ~10 s a frame kept the
+        // compositor busy and one screenshot took four minutes; held, it is a second or two.
+        await page.evaluate(fps => window.__pmdTestApi.camp3d.pace(fps), HOLD_FPS);
+        await drawn(page, 1);
+        state = await counts(page);
+        try {
+            await screenshot();
+        } finally {
+            await page.evaluate(() => window.__pmdTestApi.camp3d.pace(0));
+        }
+    } else {
+        film = await atFilmTime(page, filmMs(time, distance), async () => {
+            state = await counts(page);
+            await screenshot();
+        });
     }
     const c = state?.counts ?? {};
-    const row = { file: path.basename(file), terrain, time, distance, dist: state?.dist, grass: c.grass, wildFlowers: c.wildFlowers, foliage: c.foliage, gpu: state?.gpu, preset: state?.preset };
+    const row = {
+        file: path.basename(file), terrain, lit: LIT, time, distance,
+        motion: STILL ? 'still' : 'frozen', filmMs: film?.at ?? null, filmFixed: film ? film.fixed : null,
+        dist: state?.dist, grass: c.grass, wildFlowers: c.wildFlowers, foliage: c.foliage,
+        pieces: c.pieces, models: c.models, fires: c.fires, lamps: c.lamps, gpu: state?.gpu, preset: state?.preset,
+    };
     results[row.file] = row;
-    log(`wrote ${row.file}  grass=${row.grass} wildFlowers=${row.wildFlowers} foliage=${JSON.stringify(row.foliage)} dist=${Number(row.dist).toFixed(2)} (${Math.round((Date.now() - t0) / 1000)}s)`);
+    log(`wrote ${row.file}  grass=${row.grass} wildFlowers=${row.wildFlowers} pieces=${row.pieces} fires=${row.fires} foliage=${JSON.stringify(row.foliage)} dist=${Number(row.dist).toFixed(2)}${film ? ` film=${film.at}ms` : ''} (${Math.round((Date.now() - t0) / 1000)}s: light ${lightSeconds}s${film ? `, ${film.timing}` : ''})`);
 }
 
-async function camp(page, terrain, results) {
-    log(`${terrain}: opening the camp`);
-    // The first camp is picked on the square and the plot opened; every later one is picked ON the
-    // plot, which restages the yard on the new ground in place (`PlotScene.restageForTerrain`).
-    const onPlot = (await page.evaluate(() => window.__pmdTestApi.currentScene())) === 'PlotScene';
-    await page.evaluate(t => window.__pmdTestApi.pickTerrain(t), terrain);
-    if (!onPlot) {
-        await page.evaluate(() => window.__pmdTestApi.openPlot());
-        await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'PlotScene', undefined, { timeout: 90_000 });
-    }
-    await page.waitForFunction(t => {
-        const s = window.__pmdTestApi.camp3d?.state();
-        return !!s && s.terrain === t && s.frames > 3;
-    }, terrain, { timeout: LONG });
-    await page.waitForFunction(() => window.__pmdTestApi.camp3d.state().counts?.houseHeld === false, undefined, { timeout: LONG });
-    // The lawn (none on the Snow, whose ground grows no grass) and the wild flowers, whose files stream in.
-    if (terrain !== 'snow') {
-        await page.waitForFunction(() => (window.__pmdTestApi.camp3d.state().counts?.grass ?? 0) > 0, undefined, { timeout: LONG })
-            .catch(() => log(`   ${terrain}: no grass after ${LONG / 1000}s`));
-        // Their files can land after the lawn: a settle read before them counted 0 on the Garden.
-        await page.waitForFunction(() => (window.__pmdTestApi.camp3d.state().counts?.wildFlowers ?? 0) > 0, undefined, { timeout: FLOWER_WAIT })
-            .catch(() => log(`   ${terrain}: no wild flowers after ${FLOWER_WAIT / 1000}s`));
-    }
-    const ready = await settled(page, `${terrain} counts`, () => page.evaluate(() => {
-        const c = window.__pmdTestApi.camp3d.state().counts;
-        return { grass: c.grass, wildFlowers: c.wildFlowers, foliage: c.foliage, houseHeld: c.houseHeld, models: c.models };
-    }));
-    log(`   ${terrain}: settled ${JSON.stringify(ready)}`);
-    await page.evaluate(css => {
-        document.getElementById('camp-look-hide-chrome')?.remove();
-        const tag = document.createElement('style');
-        tag.id = 'camp-look-hide-chrome';
-        tag.textContent = css;
-        document.head.appendChild(tag);
-    }, HIDE_CHROME);
-    for (const time of TIMES) await shoot(page, terrain, time, 'start', results);
-    if (FAR) {
-        // Wheel away from the middle of the canvas until the distance stops growing (the clamp).
-        await page.mouse.move(960, 540);
-        let dist = (await counts(page)).dist;
-        for (let i = 0; i < 40; i++) {
-            await page.mouse.wheel(0, 240);
-            await drawn(page, 2);
-            const next = (await counts(page)).dist;
-            if (!(next > dist + 1e-3)) break;
-            dist = next;
+async function openPlot(page) {
+    await page.evaluate(() => window.__pmdTestApi.openPlot());
+    await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'PlotScene' && !!window.__pmdTestApi.playerPos(), undefined, { timeout: 90_000 });
+}
+
+/**
+ * `--lit`'s yard, in the 2D editor: the tier, the pieces in the bag, each
+ * placed on the free cell nearest the leader's start. Returns the cells.
+ */
+async function stageLitYard(page, terrain) {
+    await page.evaluate(async ({ terrain: t, tier, pieces }) => {
+        const api = window.__pmdTestApi;
+        api.pickTerrain(t);
+        await api.setHomeTier(tier);
+        for (const id of pieces) await api.addToBag(id, 1);
+    }, { terrain, ...LIT_YARD });
+    await openPlot(page);
+    // Decorate from the yard walks in and opens the editor on the Yard.
+    await page.keyboard.press('f');
+    await page.waitForFunction(() => {
+        const s = window.__pmdTestApi.homeEditor.state();
+        return s.open && s.roomId === 'yard';
+    }, undefined, { timeout: 60_000 });
+    const placed = await page.evaluate(async ({ pieces, cellPx }) => {
+        const api = window.__pmdTestApi;
+        const { spawn, yard } = api.plotBase();
+        const at = { x: (spawn.x - yard.origin.x) / cellPx, y: (spawn.y - yard.origin.y) / cellPx };
+        const cells = [];
+        for (let y = 0; y < yard.h; y++) for (let x = 0; x < yard.w; x++) cells.push({ x, y, d: Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y) });
+        cells.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
+        const out = [];
+        for (const id of pieces) {
+            let where = null;
+            for (const cell of cells) {
+                api.homeEditor.select(id);
+                api.homeEditor.cursor(cell.x, cell.y);
+                if (await api.homeEditor.place()) {
+                    where = { x: cell.x, y: cell.y };
+                    break;
+                }
+            }
+            out.push({ id, at: where });
         }
-        await drawn(page, 6);
-        for (const time of TIMES) await shoot(page, terrain, time, 'far', results);
+        return out;
+    }, { pieces: LIT_YARD.pieces, cellPx: YARD_CELL_PX });
+    for (const p of placed) if (!p.at) log(`   ${terrain}: could not place ${p.id} anywhere in the yard`);
+    log(`   ${terrain}: lit yard ${placed.filter(p => p.at).map(p => `${p.id}@${p.at.x},${p.at.y}`).join(' ')}`);
+    await page.evaluate(() => window.__pmdTestApi.homeEditor.close());
+    const want = placed.filter(p => p.at).length;
+    await page.waitForFunction(n => !window.__pmdTestApi.homeEditor.state().open && window.__pmdTestApi.plotBase().yard.placed >= n, want, { timeout: 60_000 });
+    // The editor's save lands asynchronously; give it a moment before the reload drops the page.
+    await page.waitForTimeout(2500);
+    return want;
+}
+
+async function camp(browser, terrain, results) {
+    log(`${terrain}: opening the camp${LIT ? ' (lit yard)' : ''}`);
+    const context = await browser.newContext({
+        baseURL: BASE,
+        viewport: { width: 1920, height: 1080 },
+        reducedMotion: STILL ? 'reduce' : 'no-preference',
+    });
+    try {
+        await context.addInitScript({ content: INIT });
+        if (!STILL) await context.addInitScript({ content: VIRTUAL_CLOCK });
+        const page = await context.newPage();
+        page.on('pageerror', error => log('pageerror', error.message));
+        let pieces = 0;
+        if (LIT) {
+            await context.addInitScript({ content: `try { if (!sessionStorage.getItem('camp-look-renderer')) sessionStorage.setItem('camp-look-renderer', '2d'); } catch {}` });
+            await auto.bootToHub(page);
+            pieces = await stageLitYard(page, terrain);
+            // Back in 3D on the same save: the page's clock starts again at 0 here.
+            await page.evaluate(() => sessionStorage.setItem('camp-look-renderer', '3d'));
+            await auto.openApp(page);
+            await auto.playFromMenu(page, { starter: null });
+        } else {
+            await auto.bootToHub(page);
+            await page.evaluate(t => window.__pmdTestApi.pickTerrain(t), terrain);
+        }
+        await openPlot(page);
+        await page.waitForFunction(t => {
+            const s = window.__pmdTestApi.camp3d?.state();
+            return !!s && s.terrain === t && s.frames > 3;
+        }, terrain, { timeout: LONG });
+        await page.waitForFunction(() => window.__pmdTestApi.camp3d.state().counts?.houseHeld === false, undefined, { timeout: LONG });
+        if (pieces > 0) {
+            await page.waitForFunction(n => (window.__pmdTestApi.camp3d.state().counts?.pieces ?? 0) >= n, pieces, { timeout: LONG })
+                .catch(() => log(`   ${terrain}: fewer than ${pieces} pieces drawn after ${LONG / 1000}s`));
+        }
+        // The lawn (none on the Snow, whose ground grows no grass) and the wild flowers, whose files stream in.
+        if (terrain !== 'snow') {
+            await page.waitForFunction(() => (window.__pmdTestApi.camp3d.state().counts?.grass ?? 0) > 0, undefined, { timeout: LONG })
+                .catch(() => log(`   ${terrain}: no grass after ${LONG / 1000}s`));
+            // Their files can land after the lawn: a settle read before them counted 0 on the Garden.
+            await page.waitForFunction(() => (window.__pmdTestApi.camp3d.state().counts?.wildFlowers ?? 0) > 0, undefined, { timeout: FLOWER_WAIT })
+                .catch(() => log(`   ${terrain}: no wild flowers after ${FLOWER_WAIT / 1000}s`));
+        }
+        const ready = await settled(page, `${terrain} counts`, () => page.evaluate(() => {
+            const c = window.__pmdTestApi.camp3d.state().counts;
+            return { grass: c.grass, wildFlowers: c.wildFlowers, foliage: c.foliage, houseHeld: c.houseHeld, models: c.models, pieces: c.pieces, fires: c.fires };
+        }));
+        log(`   ${terrain}: settled ${JSON.stringify(ready)} at page time ${Math.round(await page.evaluate(() => performance.now()) / 1000)}s`);
+        await page.evaluate(css => {
+            document.getElementById('camp-look-hide-chrome')?.remove();
+            const tag = document.createElement('style');
+            tag.id = 'camp-look-hide-chrome';
+            tag.textContent = css;
+            document.head.appendChild(tag);
+        }, HIDE_CHROME);
+        for (const time of TIMES) await shoot(page, terrain, time, 'start', results);
+        if (FAR) {
+            // Wheel away from the middle of the canvas until the distance stops growing (the clamp).
+            await page.mouse.move(960, 540);
+            let dist = (await counts(page)).dist;
+            for (let i = 0; i < 40; i++) {
+                await page.mouse.wheel(0, 240);
+                await drawn(page, 2);
+                const next = (await counts(page)).dist;
+                if (!(next > dist + 1e-3)) break;
+                dist = next;
+            }
+            // The zoom eases in when motion is on: wait for it to stand.
+            await settled(page, `${terrain} far zoom`, async () => Number((await counts(page)).dist.toFixed(4)));
+            for (const time of TIMES) await shoot(page, terrain, time, 'far', results);
+        }
+    } finally {
+        await context.close();
     }
 }
 
@@ -179,16 +376,11 @@ async function camp(page, terrain, results) {
     fs.mkdirSync(OUT, { recursive: true });
     const started = Date.now();
     const browser = await chromium.launch({ args: [...(GPU ? [] : SWIFTSHADER), '--disable-dev-shm-usage', '--mute-audio'] });
-    const context = await browser.newContext({ baseURL: BASE, viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' });
-    await context.addInitScript({ content: INIT });
-    const page = await context.newPage();
-    page.on('pageerror', error => log('pageerror', error.message));
-    log(`booting ${BASE} (${GPU ? 'GPU' : 'SwiftShader'}), terrains ${TERRAINS.join(' ')}${FAR ? ', with far shots' : ''}`);
-    await auto.bootToHub(page);
+    log(`${BASE} (${GPU ? 'GPU' : 'SwiftShader'}), terrains ${TERRAINS.join(' ')}, times ${TIMES.join(' ')}${LIT ? ', lit yard' : ''}${FAR ? ', with far shots' : ''}, ${STILL ? 'still (reduced motion)' : 'motion on, frozen film clock'}`);
     const countsFile = path.join(OUT, 'counts.json');
     const results = fs.existsSync(countsFile) ? JSON.parse(fs.readFileSync(countsFile, 'utf8')) : {};
     for (const terrain of TERRAINS) {
-        await camp(page, terrain, results);
+        await camp(browser, terrain, results);
         fs.writeFileSync(countsFile, JSON.stringify(results, null, 2) + '\n');
     }
     await browser.close();

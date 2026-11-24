@@ -26,8 +26,9 @@ import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 import type { PoseBody, SpritePoseBodies } from '../src/testing/sprite-pose-bodies.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const ASSET_BASE = assetBase();
 const OUT = join(import.meta.dirname, '..', 'src/testing/fixtures', 'sprite-pose-bodies.json');
 const SLEEP_POSES = ['Sleep', 'EventSleep', 'Laying'] as const;
 

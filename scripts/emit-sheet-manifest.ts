@@ -15,10 +15,14 @@
  *   node --experimental-strip-types scripts/emit-sheet-manifest.ts objects
  *   pnpm run emit:objects-manifest
  *   pnpm run emit:icon-manifest
+ *
+ * Env: ASSET_BASE_URL (default https://assets.tahatime.com): the tree whose
+ * manifest is frozen (`scripts/assets/asset-base.ts`).
  */
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { assetBase } from './assets/asset-base.ts';
 
 /** Categories with a flat `sheets: []` manifest — `beam/` is layered, not flat. */
 const CATEGORIES = ['icon', 'objects', 'bg'] as const;
@@ -41,7 +45,7 @@ if (!category || !CATEGORIES.includes(category)) {
     throw new Error(`usage: emit-sheet-manifest.ts <${CATEGORIES.join('|')}>`);
 }
 
-const MANIFEST_URL = `https://assets.tahatime.com/${category}/manifest.json`;
+const MANIFEST_URL = `${assetBase({ script: 'emit-sheet-manifest' })}/${category}/manifest.json`;
 const OUT = join(import.meta.dirname, `../src/testing/fixtures/${category}-manifest.json`);
 
 // The edge caches the manifest for hours and serves a stale copy on a hit

@@ -1,9 +1,10 @@
-import type { HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
     MINECRAFT_TRAVEL_ERRORS,
     MinecraftTravelListResponseSchema,
     MinecraftTravelResponseSchema,
+    pmdTransfer,
     pmdXpForLevel,
 } from '@singularity/pmd-contracts';
 import type {
@@ -14,11 +15,11 @@ import type {
     RegisterOrigin,
     RegisteredPokemon,
 } from '@singularity/pmd-contracts';
-import { PmdTransferService } from '@singularity/contracts/angular';
 import { TRANSFER } from '../../../shared/config/balance.config';
 import { ARRIVAL_MOVES } from './arrival-moves.token';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
@@ -125,7 +126,8 @@ export class MinecraftTransferService {
     private readonly arrivalMoves = inject(ARRIVAL_MOVES);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
-    private readonly transfers = inject(PmdTransferService);
+    /** The travel routes, through their route definitions (`pmdRouteSend`). */
+    private readonly http = inject(HttpClient);
 
     /** Idempotency keys of writes whose outcome is still unknown, by attempt. */
     private readonly attempts = new Map<string, string>();
@@ -138,7 +140,7 @@ export class MinecraftTransferService {
         if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
 
         const answer = await this.call(
-            context => this.transfers.pmdListMinecraftTravellers('response', false, { context }),
+            pmdRouteSend(this.http, pmdTransfer.pmdListMinecraftTravellers, {}),
             MinecraftTravelListResponseSchema,
         );
         if (!answer.ok) {
@@ -168,8 +170,8 @@ export class MinecraftTransferService {
         // Best effort: a push that cannot land leaves the last mirror standing.
         await this.sync.pushSnapshot();
 
-        const answer = await this.post('send', entry.id, (idempotencyKey, context) =>
-            this.transfers.pmdSendToMinecraft({ registerId: entry.id, idempotencyKey }, 'response', false, { context }),
+        const answer = await this.post('send', entry.id, headers =>
+            pmdRouteSend(this.http, pmdTransfer.pmdSendToMinecraft, { params: { registerId: entry.id } }, { headers }),
         );
         if (!answer.ok) return answer;
 
@@ -188,8 +190,8 @@ export class MinecraftTransferService {
         if (!(await this.hasRoomFor(traveller.registerId))) return { ok: false, reason: 'roster-full' };
 
         const transferId = traveller.transferId;
-        const answer = await this.post('bring', transferId, (idempotencyKey, context) =>
-            this.transfers.pmdBringFromMinecraft({ transferId, idempotencyKey }, 'response', false, { context }),
+        const answer = await this.post('bring', transferId, headers =>
+            pmdRouteSend(this.http, pmdTransfer.pmdBringFromMinecraft, { params: { transferId } }, { headers }),
         );
         if (!answer.ok) return answer;
 
@@ -206,8 +208,8 @@ export class MinecraftTransferService {
         if (!(await this.hasRoomFor(traveller.registerId))) return { ok: false, reason: 'roster-full' };
 
         const transferId = traveller.transferId;
-        const answer = await this.post('cancel', transferId, (idempotencyKey, context) =>
-            this.transfers.pmdCancelMinecraftDelivery({ transferId, idempotencyKey }, 'response', false, { context }),
+        const answer = await this.post('cancel', transferId, headers =>
+            pmdRouteSend(this.http, pmdTransfer.pmdCancelMinecraftDelivery, { params: { transferId } }, { headers }),
         );
         if (!answer.ok) return answer;
 
@@ -256,14 +258,11 @@ export class MinecraftTransferService {
         return entry;
     }
 
-    /**
-     * One travel write. `send` makes it with the attempt's `Idempotency-Key`
-     * on the context `pmdCall` hands it.
-     */
+    /** One travel write. `send` builds it with the attempt's `Idempotency-Key` header. */
     private async post(
         action: MinecraftTravelAction,
         subject: string,
-        send: (idempotencyKey: string, context: HttpContext) => ReturnType<PmdCallSend>,
+        send: (headers: { 'Idempotency-Key': string }) => PmdCallSend,
     ): Promise<{ ok: true; response: MinecraftTravelResponse } | { ok: false; reason: MinecraftRefusal }> {
         if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed-out' };
 
@@ -273,8 +272,7 @@ export class MinecraftTransferService {
             key = newIdempotencyKey();
             this.attempts.set(attempt, key);
         }
-        const idempotencyKey = key;
-        const answer = await this.call(context => send(idempotencyKey, context), MinecraftTravelResponseSchema);
+        const answer = await this.call(send({ 'Idempotency-Key': key }), MinecraftTravelResponseSchema);
         // No answer, or a 5xx: the server may have done it. Keep the key, so
         // the retry is a replay rather than a second move.
         if (!answer.ok && answer.status === null) return { ok: false, reason: 'offline' };
@@ -293,7 +291,7 @@ export class MinecraftTransferService {
     }
 
     /**
-     * One call through the generated client (`pmdCall`), bounded by
+     * One call to a travel route (`pmdCall`), bounded by
      * `TRANSFER.requestTimeoutMs` over the whole call, the session renewal
      * after a 401 included, on the player's session.
      */

@@ -98,6 +98,7 @@ import {
 import { campTimeAtTime, campTimeBlend, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import type { CampHeightfield } from './camp-heightfield';
+import type { CampCrowns } from './camp-3d-foliage-geometry';
 import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
 import { labelFootY, promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
@@ -112,6 +113,15 @@ import { DOCUMENT } from '@angular/common';
 export const CAMP_3D_SCENE_FACTORY = new InjectionToken<(canvas: HTMLCanvasElement, options: Camp3dSceneOptions) => Camp3dScene>(
     'CAMP_3D_SCENE_FACTORY',
     { providedIn: 'root', factory: () => (canvas, options) => new Camp3dScene(canvas, options) },
+);
+/**
+ * The bushes' and shrubs' builds (`camp-3d-crowns.ts`): a chunk of their own,
+ * asked for beside the heightmap, so the view's chunk stays under
+ * `CAMP_3D.maxGzipBytes`. A token so a spec hands in the module itself.
+ */
+export const CAMP_3D_CROWNS = new InjectionToken<() => Promise<CampCrowns>>(
+    'CAMP_3D_CROWNS',
+    { providedIn: 'root', factory: () => () => import('./camp-3d-crowns').then(chunk => chunk.CAMP_CROWNS) },
 );
 export const CAMP_3D_HEIGHTFIELD = new InjectionToken<(terrain: TerrainId) => Promise<CampHeightfield>>(
     'CAMP_3D_HEIGHTFIELD',
@@ -452,6 +462,7 @@ export class Camp3dViewComponent implements OnInit {
     private readonly connectionHealth = inject(ConnectionHealthService, { optional: true });
     private readonly createScene = inject(CAMP_3D_SCENE_FACTORY);
     private readonly loadField = inject(CAMP_3D_HEIGHTFIELD);
+    private readonly loadCrowns = inject(CAMP_3D_CROWNS);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     /**
      * Editing, the camera as a page owner that turns nothing (the room
@@ -844,10 +855,12 @@ export class Camp3dViewComponent implements OnInit {
         }
         let field: CampHeightfield;
         let gardenDay: string | undefined;
+        let crowns: CampCrowns;
         try {
-            [field, gardenDay] = await Promise.all([
+            [field, gardenDay, crowns] = await Promise.all([
                 this.loadField(facts.terrainId),
                 this.garden.today().catch(() => undefined),
+                this.loadCrowns(),
             ]);
         } catch (error) {
             this.crashReports.reportRejection('camp-3d/heightmap')(error);
@@ -867,6 +880,7 @@ export class Camp3dViewComponent implements OnInit {
             this.scene = this.createScene(canvas, {
                 source,
                 field,
+                crowns,
                 resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
                 sheets: key => this.sheets.get('objects', key),
                 // A watering's drops and splash: the sheets the 2D plot plays.

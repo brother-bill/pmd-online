@@ -1,9 +1,10 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { PmdHomeService } from '@singularity/contracts/angular';
-import { PlayerCardSchema } from '@singularity/pmd-contracts';
+import { PlayerCardSchema, pmdHome } from '@singularity/pmd-contracts';
 import type { PlayerCard } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 
 /** What a surface needs to draw a player: a byline and a face. */
 export interface PlayerAlias {
@@ -34,8 +35,8 @@ export interface PlayerAlias {
 export class PlayerAliasService {
     private readonly auth = inject(PmdAuthService);
     private readonly reads = inject(PmdReadService);
-    /** The generated client for `GET /pmd/players/me` (`@singularity/contracts/angular`). */
-    private readonly api = inject(PmdHomeService);
+    /** `GET /pmd/players/me`, through its route definition (`pmdRouteSend`). */
+    private readonly http = inject(HttpClient);
 
     private readonly _card = signal<PlayerCard | null>(null);
     private inFlight: Promise<PlayerAlias | null> | null = null;
@@ -68,7 +69,7 @@ export class PlayerAliasService {
         // Keyed by the path it requests, as every shared read is.
         const { data } = await this.reads.read(
             '/pmd/players/me',
-            ctx => this.api.pmdGetMyPlayerCard('response', false, { context: ctx }),
+            pmdRouteSend(this.http, pmdHome.pmdGetMyPlayerCard, {}),
             body => {
                 const parsed = PlayerCardSchema.safeParse(body);
                 return parsed.success ? parsed.data : null;
