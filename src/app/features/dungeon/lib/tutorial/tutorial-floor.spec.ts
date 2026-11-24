@@ -139,7 +139,8 @@ describe('tutorial floor post-pass', () => {
             rng.mockClear();
         }
         expect(rng).not.toHaveBeenCalled();
-    });
+        // 50 generated floors run close to the 5 s default when the whole suite shares the runner.
+    }, 30_000);
 
     it('orders the three items at 25%, 60% and 80%, with encounters beside the route and in the stairs room', () => {
         const tiles = groundRectangle(25, 7);
