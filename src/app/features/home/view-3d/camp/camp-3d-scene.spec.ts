@@ -466,7 +466,7 @@ describe('Camp3dScene — the opening shot (owner 2026-11-24: the camp opens on 
     });
 
     it('has no cut where there is no home to show', async () => {
-        const { scene } = build({ source: { facts: () => ({ ...facts(), house: undefined }), frame: plotFrame } });
+        const { scene } = build({ source: { facts: () => ({ ...facts(), house: null }), frame: plotFrame } });
         await run(scene, 3);
         expect(scene.stageCamera.inOpening).toBe(false);
         scene.dispose();
