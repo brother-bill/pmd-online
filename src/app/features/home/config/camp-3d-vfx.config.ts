@@ -17,14 +17,24 @@
  *   lights the ground at least as much as the whole night does, and its
  *   pool reads. `baseLift`: the flames' base over the ground, on the
  *   ring's logs. The light and the glow (`light`, `glow`) are the camp
- *   chunk's, there from the fire's first frame; the particles (`flames`,
- *   `embers`, `smoke`) are the effects chunk's, joining a standing fire
- *   when it lands.
+ *   chunk's, there from the fire's first frame; the flame (`flame`: its
+ *   kind and its height before `scale`), the `embers` and the `smoke` are
+ *   the effects chunk's, joining a standing fire when it lands.
+ * - **`flame`**: the flame's kinds (`CampFlame`, `camp-3d-flame.ts`, the
+ *   campfire flame ticket). A campfire is five tongues, a torch two, a
+ *   lantern one calm one; the next ticket stands the small ones on torches
+ *   and lanterns. `sideHeat`: how much of the yellow core a flanking tongue
+ *   shows (the middle one shows all of it), so a fire is hottest at its
+ *   heart. `ringDepth`: how far behind the middle tongue the outermost
+ *   flanking pair stands, a share of the height, in view space.
+ *   `renderOrder`: drawn after the fire's additive glow sprite (6), which
+ *   otherwise washed the flame's heart white at night.
  * - **`drawBudget`**: what the effects add to `CAMP_3D.drawBudget` once
  *   their chunk has landed, for each fire, held EXACTLY by
- *   `camp-3d-scene.spec.ts` ("phone tiers"): the flames, the embers and
- *   the smoke, one point draw each at Full (High). None casts the sun's
- *   shadow and GTAO sees none. Light (Low) draws none and fetches nothing.
+ *   `camp-3d-scene.spec.ts` ("phone tiers"): the flame (one mesh of
+ *   cards), the embers and the smoke (a point draw each), one draw each
+ *   at Full (High). None casts the sun's shadow (the flame is marked
+ *   `castsNoShadow`) and GTAO sees none. Light (Low) draws none and fetches nothing.
  *   The fire's glow is the camp chunk's, a sprite in every tier's budget.
  *   Recorded 2026-11-24, when the particles left the camp chunk.
  */
@@ -35,13 +45,46 @@ export const CAMP_3D_VFX = {
         baseLift: 0.08,
         timeFactor: { day: 0.6, golden: 1, night: 2.2 },
         light: { colour: 0xff8a3a, intensity: 3.2, distance: 7, decay: 1.8, lift: 0.6 },
-        flames: { count: 46, size: 0.32, rise: 0.75, speed: 1.3, spread: 0.06, radius: 0.16 },
+        flame: { kind: 'campfire', size: 1 },
         embers: { count: 30, size: 0.05, rise: 2.4, speed: 0.35, spread: 0.5, radius: 0.16 },
         smoke: { count: 16, size: 0.6, rise: 3.2, speed: 0.12, spread: 0.5, radius: 0.12, lift: 0.5 },
         glow: { scale: 1.5, opacity: 0.4, lift: 0.35 },
+    },
+    flame: {
+        sideHeat: 0.35,
+        ringDepth: 0.15,
+        renderOrder: 7,
+        kinds: {
+            campfire: { tongues: 5, width: 0.3, spread: 0.28, side: [0.5, 0.8], lick: 0.36, speed: 1.4, erosion: 1.3, flicker: 0.07 },
+            torch: { tongues: 2, width: 0.32, spread: 0.08, side: [0.6, 0.8], lick: 0.26, speed: 1.8, erosion: 0.8, flicker: 0.09 },
+            lantern: { tongues: 1, width: 0.3, spread: 0, side: [1, 1], lick: 0.1, speed: 1.0, erosion: 0.35, flicker: 0.04 },
+        } satisfies Record<string, CampFlameRow>,
     },
     drawBudget: {
         full: { main: 3, shadow: 0, ao: 0 },
         light: { main: 0, shadow: 0, ao: 0 },
     },
 } as const;
+
+/** One kind of flame's shape and motion (`CAMP_3D_VFX.flame.kinds`), every length a share of the flame's height. */
+interface CampFlameRow {
+    /** Its cards: the tallest in the middle, the rest flanking it, left and right in turn. */
+    readonly tongues: number;
+    /** A tongue's half-width over its height. */
+    readonly width: number;
+    /** How far out the outermost flanking tongue stands. */
+    readonly spread: number;
+    /** The flanking tongues' heights, outermost to innermost. */
+    readonly side: readonly [number, number];
+    /** How far the tip sways, in half-widths. */
+    readonly lick: number;
+    /** How fast the noise climbs the tongue, card heights a second. */
+    readonly speed: number;
+    /** How hard the noise eats the upper tongue: higher splits it into more licks. */
+    readonly erosion: number;
+    /** How much a tongue's height breathes. */
+    readonly flicker: number;
+}
+
+/** A flame's kind (`CampFlame`): the campfire's ring of tongues, a torch's pair, a lantern's one calm tongue. */
+export type CampFlameKind = keyof typeof CAMP_3D_VFX.flame.kinds;

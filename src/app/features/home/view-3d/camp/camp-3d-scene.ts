@@ -1557,6 +1557,8 @@ export class Camp3dScene {
 function castShadows(props: Camp3dProps): void {
     props.traverseAll(object => {
         if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
+        // A fire's flame is cards a shader turns to the lens: no shadow, and no shadow draw.
+        if (object.userData['castsNoShadow'] === true) return;
         object.castShadow = object.userData['pieceKind'] !== 'floor';
         object.receiveShadow = true;
     });
