@@ -43,7 +43,11 @@ import type { TerrainId } from '../../../shared/config/terrain-registry';
  *   - `fern`: grass ground toward the wood's edge (`band`: the wood
  *     field's rise and fall it grows in).
  *   - `speck`: grass ground in the meadows (`lawnLush`), sparse, out of
- *     the wood; its head `heads`, one of white, yellow and blue.
+ *     the wood; its head `heads`, one of white, yellow and blue. `water`
+ *     adds specks by the camp's water (`CampWorld.waters`): `share` how
+ *     likely a point at the water's edge takes one, fading out over
+ *     `within` world units off it (0 in the Forest; the Spring's white
+ *     specks at its pool).
  * - **Shape.** World units: `size` the leaf or frond (min, spread),
  *   `lift` a clover's stalk or a speck's stem; `sway` each kind's wind
  *   weight on the blades' scale (`CAMP_3D.blades.sway`, the field wind
@@ -77,7 +81,7 @@ export const CAMP_GROUND_COVER = {
         tint: [0.78, 0.98, 0.8], jitter: 0.16, sway: 0.9,
     },
     speck: {
-        share: 0.35,
+        share: 0.35, water: { share: 0, within: 1.5 },
         size: { min: 0.012, spread: 0.012 }, lift: { min: 0.09, spread: 0.12 },
         heads: [0xf4f1e6, 0xf2d24a, 0x6f8fe0], jitter: 0.12, sway: 1.2,
     },
@@ -123,7 +127,7 @@ export interface GroundCoverLook {
         readonly size: CoverRange; readonly tint: Rgb; readonly jitter: number; readonly sway: number;
     };
     readonly speck: {
-        readonly share: number;
+        readonly share: number; readonly water: { readonly share: number; readonly within: number };
         readonly size: CoverRange; readonly lift: CoverRange; readonly heads: readonly number[]; readonly jitter: number; readonly sway: number;
     };
 }
@@ -186,7 +190,16 @@ export const CAMP_GROUND_COVER_ROWS: Readonly<Record<TerrainId, CampGroundCoverR
             speck: { share: 1, heads: [0xf2d24a, 0xe8b830, 0xf4dc6a] },
         },
     },
-    spring: { on: false },
+    // A cool green strip under the falls: clover in the lawn and white specks along the pool; no litter, no ferns.
+    spring: {
+        on: true,
+        look: {
+            draws: { low: 1, tall: 0.15 },
+            litter: { share: 0 },
+            fern: { share: 0 },
+            speck: { share: 0, water: { share: 1, within: 2.5 }, heads: [0xf4f1e6, 0xf8f6f0, 0xeae6d8] },
+        },
+    },
     garden: { on: false },
 };
 

@@ -116,39 +116,30 @@ export function coverCards(leaves: number, rows: number): { readonly position: F
 }
 
 /**
- * The wood as the ground cover reads it: 1 on the tree bank
- * (`CampWorld.onBank`) and past `wood.from` off the camp's edge, where the
- * trees stand, 0 elsewhere, every `wood.step` over the lawn's rect, then
- * box-blurred over `wood.reach`. So it is 0 deep in the lawn, about a half
- * at the wood's edge and 1 inside the wood.
+ * A yes-or-no reading of the ground every `step` over the lawn's rect,
+ * box-blurred over `reach`: 0 far from where it holds, about a half at its
+ * edge, 1 well inside.
  */
-export class CampWoodField {
+class CampGroundField {
     private readonly x0: number;
     private readonly z0: number;
     private readonly nx: number;
     private readonly nz: number;
-    private readonly step: number;
     private readonly field: Float32Array;
 
-    constructor(world: Pick<CampWorld, 'onBank' | 'campDistance'>, rect: WorldRect) {
-        const { from, step, reach } = CAMP_GROUND_COVER.wood;
-        this.step = step;
+    constructor(rect: WorldRect, private readonly step: number, reach: number, holds: (x: number, z: number) => boolean) {
         this.x0 = rect.x0 - step;
         this.z0 = rect.z0 - step;
         this.nx = Math.ceil((rect.x1 - rect.x0) / step) + 3;
         this.nz = Math.ceil((rect.z1 - rect.z0) / step) + 3;
         const raw = new Float32Array(this.nx * this.nz);
         for (let j = 0; j < this.nz; j++) {
-            for (let i = 0; i < this.nx; i++) {
-                const x = this.x0 + i * step;
-                const z = this.z0 + j * step;
-                raw[j * this.nx + i] = world.onBank(x, z) || world.campDistance(x, z) > from ? 1 : 0;
-            }
+            for (let i = 0; i < this.nx; i++) raw[j * this.nx + i] = holds(this.x0 + i * step, this.z0 + j * step) ? 1 : 0;
         }
         this.field = boxBlur(raw, this.nx, this.nz, Math.max(1, Math.round(reach / step)));
     }
 
-    /** The wood at a point, bilinear, 0..1. */
+    /** The field at a point, bilinear, 0..1. */
     at(x: number, z: number): number {
         const { nx, nz, step, field } = this;
         const fx = Math.min(nx - 1.001, Math.max(0, (x - this.x0) / step));
@@ -161,6 +152,36 @@ export class CampWoodField {
         return (field[a] * (1 - u) + field[a + 1] * u) * (1 - v) + (field[a + nx] * (1 - u) + field[a + nx + 1] * u) * v;
     }
 }
+
+/**
+ * The wood as the ground cover reads it: 1 on the tree bank
+ * (`CampWorld.onBank`) and past `wood.from` off the camp's edge, where the
+ * trees stand, 0 elsewhere, every `wood.step` over the lawn's rect, then
+ * box-blurred over `wood.reach`. So it is 0 deep in the lawn, about a half
+ * at the wood's edge and 1 inside the wood.
+ */
+export class CampWoodField extends CampGroundField {
+    constructor(world: Pick<CampWorld, 'onBank' | 'campDistance'>, rect: WorldRect) {
+        const { from, step, reach } = CAMP_GROUND_COVER.wood;
+        super(rect, step, reach, (x, z) => world.onBank(x, z) || world.campDistance(x, z) > from);
+    }
+}
+
+/**
+ * The camp's water as the specks read it (a look's `speck.water`): 1 where
+ * the ground lies under any of its water's surface (`CampWorld.waters`), on
+ * the wood's grid, blurred over `within`. About a half at the water's edge,
+ * fading to 0 `within` off it.
+ */
+export class CampWaterField extends CampGroundField {
+    constructor(world: Pick<CampWorld, 'waters' | 'heightAt'>, rect: WorldRect, within: number) {
+        super(rect, CAMP_GROUND_COVER.wood.step, within, (x, z) => world.waters.some(({ rect: r, waterY }) =>
+            x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.h && world.heightAt(x, z) < waterY));
+    }
+}
+
+/** How near the water a point reads (`CampWaterField`'s about a half at the edge, 0 `within` off it): 0..1. */
+export const nearWater = (field: number) => smoothstep(0.02, 0.3, field);
 
 /** A box blur of radius `r` cells, both ways (edges clamped). */
 function boxBlur(field: Float32Array, nx: number, nz: number, r: number): Float32Array {
@@ -190,12 +211,12 @@ const linear = (hexes: readonly number[]) => hexes.map(hex => new THREE.Color(he
 /**
  * How likely a point takes each kind, by its ground: `wood` the wood
  * field, `edge` the lawn's edge, `patch` its height-patch noise, `lush` its meadow,
- * `offCamp` how far off the camp's edge it is.
+ * `offCamp` how far off the camp's edge it is, `water` how near the water (`nearWater`, 0 where the look reads none).
  * Each is the kind's `share` at most, by the camp's `look` (the Forest's by default).
  */
 export function groundCoverWeight(
     kind: GroundCoverKind,
-    at: { readonly wood: number; readonly edge: number; readonly patch: number; readonly lush: number; readonly offCamp: number },
+    at: { readonly wood: number; readonly edge: number; readonly patch: number; readonly lush: number; readonly offCamp: number; readonly water?: number },
     c: GroundCoverLook = FOREST_GROUND_COVER_LOOK,
 ): number {
     const offWood = 1 - smoothstep(0.2, 0.5, at.wood);
@@ -209,7 +230,8 @@ export function groundCoverWeight(
         case 'fern':
             return c.fern.share * smoothstep(c.fern.band.rise[0], c.fern.band.rise[1], at.wood) * (1 - smoothstep(c.fern.band.fall[0], c.fern.band.fall[1], at.wood));
         case 'speck':
-            return c.speck.share * at.lush * offWood * inLawn;
+            // In the meadows, and by the water where the look grows them there.
+            return c.speck.share * at.lush * offWood * inLawn + (at.water ? c.speck.water.share * at.water : 0);
     }
 }
 
@@ -262,6 +284,8 @@ export class CampGroundCoverScatter {
     constructor(
         private readonly reading: CampCoverGround,
         private readonly wood: () => CampWoodField,
+        /** The water's field, where the look's specks grow by it (`speck.water.share`); otherwise never read. */
+        private readonly water: () => CampWaterField | null,
         seed: string,
         readonly draw: GroundCoverDraw,
         /** The most it will ever hold: what Ultra draws. */
@@ -295,13 +319,14 @@ export class CampGroundCoverScatter {
         const { reading, rng, root, shape, colour, ground, kind, look: l, litterColours, speckHeads } = this;
         const { world, keepOut } = reading;
         const wood = this.wood();
+        const water = this.draw === 'tall' ? this.water() : null;
         const rect = reading.rect;
         const c = CAMP_GROUND_COVER;
         const [first, second] = DRAW_KINDS[this.draw];
         const { centre } = world;
         const reach2 = CAMP_3D.grass.reach ** 2;
         const sample: CampGroundSample = { edge: 0, colour: [0, 0, 0], normal: [0, 0], noise: [0, 0, 0, 0] };
-        const at = { wood: 0, edge: 0, patch: 0, lush: 0, offCamp: 0 };
+        const at = { wood: 0, edge: 0, patch: 0, lush: 0, offCamp: 0, water: 0 };
         const tint = new THREE.Color();
         const w = rect.x1 - rect.x0;
         const d = rect.z1 - rect.z0;
@@ -321,6 +346,7 @@ export class CampGroundCoverScatter {
             at.edge = sample.edge;
             at.patch = sample.noise[1];
             at.lush = lawnLush(sample.noise[0]);
+            at.water = water ? nearWater(water.at(x, z)) : 0;
             const rKind = rng();
             const a = groundCoverWeight(first, at, l);
             const which = rKind < a ? first : rKind < a + groundCoverWeight(second, at, l) ? second : null;
@@ -609,6 +635,7 @@ export class CampGroundCover implements CampLawn {
     private readonly draws: readonly CoverDraw[];
     private readonly material: THREE.MeshLambertMaterial;
     private woodField: CampWoodField | null = null;
+    private waterField: CampWaterField | null = null;
 
     constructor(readonly reading: CampCoverGround, uniforms: FoliageUniforms, options: CampGroundCoverOptions) {
         const share = options.share ?? 1;
@@ -618,8 +645,12 @@ export class CampGroundCover implements CampLawn {
         const max = (count: number, of: number) => (share > 0 && of > 0 ? Math.max(1, Math.round(count * share * Math.min(1, of))) : 0);
         // The wood is read at the first plant either draw scatters: Low and the software row never do.
         const wood = () => (this.woodField ??= new CampWoodField(reading.world, reading.rect));
-        this.low = new CampGroundCoverScatter(reading, wood, options.seed, 'low', max(CAMP_GROUND_COVER.low.count, look.draws.low), look);
-        this.tall = new CampGroundCoverScatter(reading, wood, options.seed, 'tall', max(CAMP_GROUND_COVER.tall.count, look.draws.tall), look);
+        // The water only where the look grows specks by it, and the camp has some.
+        const water = () => (look.speck.water.share > 0 && reading.world.waters.length > 0
+            ? (this.waterField ??= new CampWaterField(reading.world, reading.rect, look.speck.water.within))
+            : null);
+        this.low = new CampGroundCoverScatter(reading, wood, water, options.seed, 'low', max(CAMP_GROUND_COVER.low.count, look.draws.low), look);
+        this.tall = new CampGroundCoverScatter(reading, wood, water, options.seed, 'tall', max(CAMP_GROUND_COVER.tall.count, look.draws.tall), look);
         this.material = groundCoverMaterial(uniforms);
         this.draws = [new CoverDraw(this.low, this.material), new CoverDraw(this.tall, this.material)];
         this.meshes = this.draws.map(draw => draw.mesh);

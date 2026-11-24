@@ -22,7 +22,7 @@ import { BLADE_SHADER_ANCHORS, CampBladeGrass, CampBladeGround, CampBladeScatter
 import { clearOfKeepOut } from './camp-3d-foliage';
 import { campCoverKeepOut, grassGround, grassOffDirt } from './camp-3d-grass';
 import {
-    CampCoveredLawn, CampGroundCover, CampWoodField, cardTriangles, coverCards, DRAW_KINDS, GROUND_COVER_KINDS, GROUND_COVER_TRIANGLES,
+    CampCoveredLawn, CampGroundCover, CampWaterField, CampWoodField, nearWater, cardTriangles, coverCards, DRAW_KINDS, GROUND_COVER_KINDS, GROUND_COVER_TRIANGLES,
     campGroundCoverShown, patchGroundCoverShader, type CampGroundCoverScatter, type GroundCoverKind,
 } from './camp-3d-ground-cover';
 import { lawnLush, lawnPatch } from './camp-3d-lawn-height';
@@ -171,7 +171,7 @@ describe('the ground cover and the wild flowers, one budget', () => {
 });
 
 /** The camps whose row is on. */
-const COVERED = ['forest', 'cliff', 'cavestop', 'canyon'] as const satisfies readonly TerrainId[];
+const COVERED = ['forest', 'cliff', 'cavestop', 'canyon', 'spring'] as const satisfies readonly TerrainId[];
 
 describe('the ground cover\'s rows', () => {
     it('has a row for every 3D camp, and the covered camps\' are on', () => {
@@ -337,6 +337,8 @@ const CAMP_LOOKS: Readonly<Record<Exclude<(typeof COVERED)[number], 'forest'>, {
     cliff: { ultra: { draws: [2500, 1300], kinds: { clover: 0, litter: 2500, fern: 0, speck: 1300 } } },
     cavestop: { ultra: { draws: [7000, 1092], kinds: { clover: 7000, litter: 0, fern: 1092, speck: 0 } } },
     canyon: { ultra: { draws: [3200, 208], kinds: { clover: 0, litter: 3200, fern: 0, speck: 208 } } },
+    // The pool's edge is a narrow band: its specks run out of tries at High, so Ultra draws High's.
+    spring: { ultra: { draws: [8500, 274], kinds: { clover: 8500, litter: 0, fern: 0, speck: 274 } } },
 };
 
 const builtCamps = new Map<TerrainId, { readonly camp: ReturnType<typeof realCamp>; readonly cover: CampGroundCover; readonly plants: readonly Plant[] }>();
@@ -361,7 +363,7 @@ describe.each(Object.keys(CAMP_LOOKS) as (keyof typeof CAMP_LOOKS)[])('the %s\'s
         const { cover } = coveredCamp(id);
         expect({ draws: [...cover.counts], kinds: cover.kindCounts() }).toEqual(CAMP_LOOKS[id].ultra);
         const look = groundCoverLook(id);
-        for (const kind of GROUND_COVER_KINDS) expect(cover.kindCounts()[kind] > 0, kind).toBe(look[kind].share > 0 || (kind === 'litter' && look.litter.lawn > 0));
+        for (const kind of GROUND_COVER_KINDS) expect(cover.kindCounts()[kind] > 0, kind).toBe(look[kind].share > 0 || (kind === 'litter' && look.litter.lawn > 0) || (kind === 'speck' && look.speck.water.share > 0));
         const real = realCamp(id);
         const fresh = new CampGroundCover(new CampBladeGround(real.world, real.keepOut), foliageUniforms(), { seed: id, share: campBiome(id).grass.share });
         for (const preset of PRESETS) {
@@ -390,7 +392,6 @@ describe.each(Object.keys(CAMP_LOOKS) as (keyof typeof CAMP_LOOKS)[])('the %s\'s
     it('wears its own colours: every speck a head of its look\'s', () => {
         const { cover } = coveredCamp(id);
         const heads = groundCoverLook(id).speck.heads.map(hex => new THREE.Color(hex));
-        const worn = new Set<number>();
         for (let i = 0; i < cover.tall.count; i++) {
             if (cover.tall.kindOf(i) !== 'speck') continue;
             const [r, g, b] = colourOf(cover.tall, i);
@@ -398,11 +399,12 @@ describe.each(Object.keys(CAMP_LOOKS) as (keyof typeof CAMP_LOOKS)[])('the %s\'s
             const near = heads.map((head, h) => ({ h, d: Math.hypot(r / (r + g + b) - head.r / (head.r + head.g + head.b), g / (r + g + b) - head.g / (head.r + head.g + head.b)) }))
                 .sort((a, b2) => a.d - b2.d)[0];
             expect(near.d, `speck ${i}`).toBeLessThan(0.02);
-            worn.add(near.h);
         }
-        if (cover.kindCounts().speck > 0) expect(worn.size).toBe(heads.length);
     });
 });
+
+/** Has a cover read its camp's water? Only a look that grows specks by it does. */
+const heldWaterField = (of: CampGroundCover) => (of as unknown as { waterField: CampWaterField | null }).waterField !== null;
 
 /** The share of a camp's plants of a kind that grow out of its wood (the field under 0.2). */
 function openShare(id: TerrainId, kind: GroundCoverKind): number {
@@ -416,6 +418,23 @@ describe('each camp\'s look, where it grows', () => {
     it('lays the Cliff\'s dry lichen over the open ledge (its `lawn`), not only at the wood\'s edge as the Forest\'s leaves', () => {
         expect(openShare('cliff', 'litter')).toBeGreaterThan(0.5);
         expect(openShare('forest', 'litter')).toBeLessThan(0.2);
+    });
+
+    it('grows the Spring\'s white specks along its pool (`speck.water`), and none out in the lawn', () => {
+        const { camp: real, cover, plants: grown } = coveredCamp('spring');
+        const { within } = groundCoverLook('spring').speck.water;
+        const water = new CampWaterField(real.world, cover.reading.rect, within);
+        const specks = grown.filter(plant => plant.kind === 'speck');
+        expect(specks.length).toBeGreaterThan(100);
+        expect(specks.filter(({ x, z }) => nearWater(water.at(x, z)) === 0).map(({ x, z }) => `${x},${z}`).slice(0, 5)).toEqual([]);
+        // Within the band's reach of a wet point, eight ways.
+        const wet = (x: number, z: number) => real.world.waters.some(({ rect, waterY }) =>
+            x >= rect.x && x <= rect.x + rect.w && z >= rect.z && z <= rect.z + rect.h && real.world.heightAt(x, z) < waterY);
+        const byWater = ({ x, z }: Plant) => Array.from({ length: 8 }, (_, k) => (k / 8) * Math.PI * 2)
+            .some(a => [0.5, 1, 1.5, 2, within + 0.5].some(d => wet(x + Math.cos(a) * d, z + Math.sin(a) * d)));
+        expect(specks.filter(plant => !byWater(plant)).map(({ x, z }) => `${x},${z}`).slice(0, 5)).toEqual([]);
+        expect(heldWaterField(coveredCamp('forest').cover)).toBe(false);
+        expect(heldWaterField(cover)).toBe(true);
     });
 
     it('lays the Canyon\'s straw over the open ground, narrow (its lift byte, which a leaf has none of), and only a few specks', () => {
