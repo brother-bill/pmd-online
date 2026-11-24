@@ -1400,11 +1400,11 @@ export class Camp3dViewComponent implements OnInit {
             },
             /**
              * Every drawn Pokémon against the house, world units
-             * (`Camp3dScene.walkerClearance`): the house's box, each body's
+             * (`campWalkerClearance`, a dynamic import): the house's box, each body's
              * feet, reach and depth, and `clear` when no part of it is inside
              * the house (owner 2026-11-21). Null with no scene.
              */
-            walkerClearance: () => this.scene?.walkerClearance() ?? null,
+            walkerClearance: async () => (await import('./camp-3d-probe')).campWalkerClearance(this.scene),
             /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
             bench: async (ms = 500, phaserParked = false) => {
                 if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
@@ -1439,6 +1439,8 @@ export class Camp3dViewComponent implements OnInit {
             setQuality: (mode: GraphicsQuality | 'auto') => this.graphics.setMode(mode === 'auto' ? 'auto' : mode === 'light' ? 'low' : 'high'),
             /** Pin one preset (or 'auto', the software row under SwiftShader), as Settings → Video does: the flat-piece probe's sweep. */
             setPreset: (preset: GraphicsChoicePreset | 'auto') => this.graphics.setMode(preset),
+            /** doc 79's look switches over this camp (`camp-3d-probe.ts`, a dynamic import no player fetches); null with no scene. */
+            look: async () => (await import('./camp-3d-probe')).campLook(this.scene),
             /** Pin the camp's light ('day', 'golden', 'night'), or null to follow the town's clock again. */
             setTimeOfDay: (time: CampTimeOfDay | null) => {
                 this.pinnedTime = time;

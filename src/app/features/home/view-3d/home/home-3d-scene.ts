@@ -694,6 +694,11 @@ export class Home3dScene {
         };
     }
 
+    /** Read the light again on the next draw rather than at the next `outdoorSampleMs`: a probe pinned the hour. */
+    relight(): void {
+        this.lightSampledAt = Number.NEGATIVE_INFINITY;
+    }
+
     /** The outline's meshes standing now (`ObjectOutline.meshes`), and what they ring: for a spec and the probe. */
     outlined(): { readonly objects: readonly THREE.Object3D[]; readonly meshes: readonly THREE.Mesh[] } {
         return { objects: this.outline.outlined, meshes: this.outline.meshes() };
