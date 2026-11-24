@@ -6,9 +6,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
 import { campBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { CAMP_GROUND_COVER, CAMP_GROUND_COVER_ROWS, campGroundCoverOn, GROUND_COVER_MAX_LIFT, GROUND_COVER_MAX_SIZE } from '../../config/camp-ground-cover.config';
+import {
+    CAMP_GROUND_COVER, CAMP_GROUND_COVER_ROWS, campGroundCoverOn, FOREST_GROUND_COVER_LOOK, GROUND_COVER_MAX_LIFT, GROUND_COVER_MAX_SIZE, groundCoverLook,
+} from '../../config/camp-ground-cover.config';
 import { CAMP_3D_TERRAINS } from '../../../../shared/config/camp-3d-pilot.config';
-import { terrainFor } from '../../../../shared/config/terrain-registry';
+import { terrainFor, type TerrainId } from '../../../../shared/config/terrain-registry';
 import { GRAPHICS_PRESET_ORDER, graphicsPreset, type GraphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { EXTERIOR_ID, exteriorSize } from '../../../../shared/lib/home-layout/placement';
 import { setGameplayRng } from '../../../../shared/lib/util/rng';
@@ -52,8 +54,8 @@ const FOREST: Readonly<Record<Preset, { readonly draws: readonly [number, number
     ultra: { draws: [10000, 2600], kinds: { clover: 6445, litter: 3555, fern: 2072, speck: 528 } },
 };
 
-function forestCamp() {
-    const id = 'forest';
+/** A real camp: its heightmap, its map's ways off and Sudowoodo's stall, a new player's yard. */
+function realCamp(id: TerrainId) {
     const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, `public/maps/heightmaps/${id}.png`)));
     const ground = campGround(terrainFor(id), readDistrictMap(terrainMapJson(id)))!;
     const size = exteriorSize(0);
@@ -63,7 +65,7 @@ function forestCamp() {
     return { world, keepOut, ground };
 }
 
-const camp = forestCamp();
+const camp = realCamp('forest');
 const build = (seed = 'forest', reading = new CampBladeGround(camp.world, camp.keepOut)) => new CampGroundCover(reading, foliageUniforms(), { seed });
 /** The Ultra cover's ground reading: the lawn's, which the blades' scatters below share. */
 const coverReading = new CampBladeGround(camp.world, camp.keepOut);
@@ -95,13 +97,19 @@ describe('the ground cover\'s cards', () => {
         expect([GROUND_COVER_TRIANGLES.low, GROUND_COVER_TRIANGLES.tall]).toEqual([12, 30]);
     });
 
-    it('fits every kind\'s range in its bytes', () => {
-        for (const kind of GROUND_COVER_KINDS) {
-            const { size } = CAMP_GROUND_COVER[kind];
-            expect(size.min + size.spread, kind).toBeLessThanOrEqual(GROUND_COVER_MAX_SIZE);
-            const look = CAMP_GROUND_COVER[kind];
-            if ('lift' in look) expect(look.lift.min + look.lift.spread, kind).toBeLessThanOrEqual(GROUND_COVER_MAX_LIFT);
+    it('fits every kind\'s range in its bytes, in every camp\'s look', () => {
+        for (const id of CAMP_3D_TERRAINS) {
+            const look = groundCoverLook(id);
+            for (const kind of GROUND_COVER_KINDS) {
+                const { size } = look[kind];
+                expect(size.min + size.spread, `${id} ${kind}`).toBeLessThanOrEqual(GROUND_COVER_MAX_SIZE);
+                const of = look[kind];
+                if ('lift' in of) expect(of.lift.min + of.lift.spread, `${id} ${kind}`).toBeLessThanOrEqual(GROUND_COVER_MAX_LIFT);
+            }
+            // A camp grows each draw's share of its count, never more.
+            expect([look.draws.low, look.draws.tall].every(share => share >= 0 && share <= 1), id).toBe(true);
         }
+        expect(groundCoverLook('forest')).toBe(FOREST_GROUND_COVER_LOOK);
     });
 
     it('keeps its triangles within its own budget at Ultra, and the density\'s share of it at every preset', () => {
@@ -137,6 +145,15 @@ describe('the ground cover and the wild flowers, one budget', () => {
                     + Math.floor(CAMP_GROUND_COVER.tall.count * settings.foliageDensity) * GROUND_COVER_TRIANGLES.tall
                 : 0;
             expect(cover + flowerTrianglesAt(settings.foliageDensity), preset).toBeLessThanOrEqual(FLOWERS_OLD_TRIANGLE_CAP * settings.foliageDensity);
+            // Every camp's look draws its share of those counts, never more.
+            for (const id of CAMP_3D_TERRAINS) {
+                const { draws } = groundCoverLook(id);
+                const camps = campGroundCoverOn(id) && campGroundCoverShown(settings)
+                    ? Math.floor(Math.round(CAMP_GROUND_COVER.low.count * draws.low) * settings.foliageDensity) * GROUND_COVER_TRIANGLES.low
+                        + Math.floor(Math.round(CAMP_GROUND_COVER.tall.count * draws.tall) * settings.foliageDensity) * GROUND_COVER_TRIANGLES.tall
+                    : 0;
+                expect(camps + flowerTrianglesAt(settings.foliageDensity), `${id} ${preset}`).toBeLessThanOrEqual(FLOWERS_OLD_TRIANGLE_CAP * settings.foliageDensity);
+            }
         }
         // Its own cap and the flowers' at Ultra fit under the old one too.
         expect(CAMP_GROUND_COVER.triangleBudget + CAMP_3D.wildFlowers.triangleBudget).toBeLessThanOrEqual(FLOWERS_OLD_TRIANGLE_CAP);
@@ -153,10 +170,13 @@ describe('the ground cover and the wild flowers, one budget', () => {
     });
 });
 
+/** The camps whose row is on. */
+const COVERED = ['forest', 'cliff'] as const satisfies readonly TerrainId[];
+
 describe('the ground cover\'s rows', () => {
-    it('has a row for every 3D camp, and only the Forest\'s is on', () => {
+    it('has a row for every 3D camp, and the covered camps\' are on', () => {
         expect(Object.keys(CAMP_GROUND_COVER_ROWS).sort()).toEqual([...CAMP_3D_TERRAINS].sort());
-        expect(CAMP_3D_TERRAINS.filter(id => campGroundCoverOn(id))).toEqual(['forest']);
+        expect(CAMP_3D_TERRAINS.filter(id => campGroundCoverOn(id))).toEqual([...COVERED]);
         expect(campGroundCoverOn('beach')).toBe(false);
     });
 });
@@ -302,6 +322,98 @@ describe('the Forest\'s ground cover, full size', () => {
         expect(fresh.low.root).toEqual(cover.low.root);
         expect(fresh.tall.kind).toEqual(cover.tall.kind);
         fresh.dispose();
+    });
+});
+
+/**
+ * Each other camp's own look (#4818), on its real ground and at its lawn's
+ * share (`CampBiome.grass.share`, which the scene passes). Measured on this
+ * spec's build (2026-11-24): plants per draw (low, tall) and per kind at
+ * Ultra, and the speck heads it may wear.
+ */
+const CAMP_LOOKS: Readonly<Record<Exclude<(typeof COVERED)[number], 'forest'>, {
+    readonly ultra: { readonly draws: readonly [number, number]; readonly kinds: Readonly<Record<GroundCoverKind, number>> };
+}>> = {
+    cliff: { ultra: { draws: [2500, 1300], kinds: { clover: 0, litter: 2500, fern: 0, speck: 1300 } } },
+};
+
+const builtCamps = new Map<TerrainId, { readonly camp: ReturnType<typeof realCamp>; readonly cover: CampGroundCover; readonly plants: readonly Plant[] }>();
+/** A camp's cover at Ultra, built once. */
+function coveredCamp(id: TerrainId) {
+    let built = builtCamps.get(id);
+    if (!built) {
+        const real = realCamp(id);
+        const cover = new CampGroundCover(new CampBladeGround(real.world, real.keepOut), foliageUniforms(), { seed: id, share: campBiome(id).grass.share });
+        cover.applyGraphics(graphicsPreset('ultra'));
+        built = { camp: real, cover, plants: [...plantsOf(cover.low), ...plantsOf(cover.tall)] };
+        builtCamps.set(id, built);
+    }
+    return built;
+}
+
+/** A plant's colour as linear r, g, b (the bytes hold its square root). */
+const colourOf = (of: CampGroundCoverScatter, i: number) => [0, 1, 2].map(c => (of.colour[i * 4 + c] / 255) ** 2);
+
+describe.each(Object.keys(CAMP_LOOKS) as (keyof typeof CAMP_LOOKS)[])('the %s\'s ground cover', id => {
+    it('draws the table\'s plants at Ultra, only the kinds its look grows, within the budget at every preset with the wild flowers', () => {
+        const { cover } = coveredCamp(id);
+        expect({ draws: [...cover.counts], kinds: cover.kindCounts() }).toEqual(CAMP_LOOKS[id].ultra);
+        const look = groundCoverLook(id);
+        for (const kind of GROUND_COVER_KINDS) expect(cover.kindCounts()[kind] > 0, kind).toBe(look[kind].share > 0 || (kind === 'litter' && look.litter.lawn > 0));
+        const real = realCamp(id);
+        const fresh = new CampGroundCover(new CampBladeGround(real.world, real.keepOut), foliageUniforms(), { seed: id, share: campBiome(id).grass.share });
+        for (const preset of PRESETS) {
+            const settings = graphicsPreset(preset);
+            fresh.applyGraphics(settings);
+            expect(fresh.triangles, preset).toBeLessThanOrEqual(CAMP_GROUND_COVER.triangleBudget * settings.foliageDensity);
+            expect(fresh.triangles + flowerTrianglesAt(settings.foliageDensity), preset).toBeLessThanOrEqual(FLOWERS_OLD_TRIANGLE_CAP * settings.foliageDensity);
+        }
+        fresh.dispose();
+    });
+
+    it('grows clear of every keep-out, within the lawn\'s reach, each kind on its own ground', () => {
+        const { camp: real, cover, plants: grown } = coveredCamp(id);
+        const { world, keepOut } = real;
+        const reach2 = CAMP_3D.grass.reach ** 2;
+        const off: string[] = [];
+        for (const { kind, x, y, z } of grown) {
+            if (!clearOfKeepOut(keepOut, x, z)) off.push(`${kind} at ${x},${z} in a keep-out`);
+            if ((x - world.centre.x) ** 2 + (z - world.centre.z) ** 2 > reach2) off.push(`${kind} at ${x},${z} out of reach`);
+            if (Math.abs(y + CAMP_GROUND_COVER.sink - cover.reading.heightAt(x, z)) > 1e-4) off.push(`${kind} at ${x},${z} off the ground`);
+            if (kind !== 'litter' ? !grassGround(world, x, z) : !grassOffDirt(world, x, z) || world.pondField(x, z) <= 1.12 || world.fallAt(x, z) !== 0) off.push(`${kind} at ${x},${z} off its ground`);
+        }
+        expect(off.slice(0, 5)).toEqual([]);
+    });
+
+    it('wears its own colours: every speck a head of its look\'s', () => {
+        const { cover } = coveredCamp(id);
+        const heads = groundCoverLook(id).speck.heads.map(hex => new THREE.Color(hex));
+        const worn = new Set<number>();
+        for (let i = 0; i < cover.tall.count; i++) {
+            if (cover.tall.kindOf(i) !== 'speck') continue;
+            const [r, g, b] = colourOf(cover.tall, i);
+            // The nearest head by hue, lightness jitter aside: the colour over its own sum.
+            const near = heads.map((head, h) => ({ h, d: Math.hypot(r / (r + g + b) - head.r / (head.r + head.g + head.b), g / (r + g + b) - head.g / (head.r + head.g + head.b)) }))
+                .sort((a, b2) => a.d - b2.d)[0];
+            expect(near.d, `speck ${i}`).toBeLessThan(0.02);
+            worn.add(near.h);
+        }
+        if (cover.kindCounts().speck > 0) expect(worn.size).toBe(heads.length);
+    });
+});
+
+/** The share of a camp's plants of a kind that grow out of its wood (the field under 0.2). */
+function openShare(id: TerrainId, kind: GroundCoverKind): number {
+    const { cover, plants: grown } = coveredCamp(id);
+    const wood = new CampWoodField(cover.reading.world, cover.reading.rect);
+    const of = grown.filter(plant => plant.kind === kind);
+    return of.filter(({ x, z }) => wood.at(x, z) < 0.2).length / Math.max(1, of.length);
+}
+
+describe('each camp\'s look, where it grows', () => {
+    it('lays the Cliff\'s dry lichen over the open ledge (its `lawn`), not only at the wood\'s edge as the Forest\'s leaves', () => {
+        expect(openShare('cliff', 'litter')).toBeGreaterThan(0.5);
+        expect(openShare('forest', 'litter')).toBeLessThan(0.2);
     });
 });
 

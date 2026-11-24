@@ -35,7 +35,9 @@ import type { TerrainId } from '../../../shared/config/terrain-registry';
  *     walked lawn hardly reaches (its noise runs about -0.2 to 0.4).
  *   - `litter`: on the tree bank and the wood's floor, and on grass ground
  *     at its edge (`edge`: the wood field's range it thins over), no
- *     further than `offCamp` off the camp's edge.
+ *     further than `offCamp` off the camp's edge. `lawn` is how likely a
+ *     point in the open lawn takes it all the same (0 in the Forest: the
+ *     Cliff's lichen and the Canyon's straw lie on the open ground).
  *   - `fern`: grass ground toward the wood's edge (`band`: the wood
  *     field's rise and fall it grows in).
  *   - `speck`: grass ground in the meadows (`lawnLush`), sparse, out of
@@ -63,7 +65,7 @@ export const CAMP_GROUND_COVER = {
         tint: [0.86, 1.06, 0.92], jitter: 0.18, sway: 0.25,
     },
     litter: {
-        share: 0.05, edge: { from: 0.3, to: 0.62 }, offCamp: 2.5,
+        share: 0.05, edge: { from: 0.3, to: 0.62 }, offCamp: 2.5, lawn: 0,
         size: { min: 0.05, spread: 0.05 },
         colours: [0x8a5a2b, 0xa8742e, 0x6e4a2a, 0xb8893e, 0x7d3f22], ground: 0.25, jitter: 0.2, sway: 0.08,
     },
@@ -94,15 +96,68 @@ export const groundCoverDrawBudget = {
     light: { main: 0, shadow: 0, ao: 0 },
 } as const;
 
-/** A camp's ground cover: on or not. Its numbers are `CAMP_GROUND_COVER`'s for now; a camp's own go here. */
+/** A range: `min + rng × spread`. */
+interface CoverRange { readonly min: number; readonly spread: number }
+type Rgb = readonly [number, number, number];
+
+/**
+ * What a camp's ground cover looks like: how much of each draw it grows
+ * and each kind's levers, `CAMP_GROUND_COVER`'s by default (the Forest's).
+ * `draws` is the share of each draw's `count` the camp grows, 1 at most, so
+ * no camp passes the cover's triangle budget.
+ */
+export interface GroundCoverLook {
+    readonly draws: { readonly low: number; readonly tall: number };
+    readonly clover: {
+        readonly share: number; readonly floor: number; readonly patch: { readonly from: number; readonly to: number };
+        readonly size: CoverRange; readonly lift: CoverRange; readonly tint: Rgb; readonly jitter: number; readonly sway: number;
+    };
+    readonly litter: {
+        readonly share: number; readonly edge: { readonly from: number; readonly to: number }; readonly offCamp: number; readonly lawn: number;
+        readonly size: CoverRange; readonly colours: readonly number[]; readonly ground: number; readonly jitter: number; readonly sway: number;
+    };
+    readonly fern: {
+        readonly share: number; readonly band: { readonly rise: readonly [number, number]; readonly fall: readonly [number, number] };
+        readonly size: CoverRange; readonly tint: Rgb; readonly jitter: number; readonly sway: number;
+    };
+    readonly speck: {
+        readonly share: number;
+        readonly size: CoverRange; readonly lift: CoverRange; readonly heads: readonly number[]; readonly jitter: number; readonly sway: number;
+    };
+}
+
+/** A camp's own levers over the Forest's: each kind's named levers replace its own, the rest stay. */
+export interface GroundCoverLookRow {
+    readonly draws?: Partial<GroundCoverLook['draws']>;
+    readonly clover?: Partial<GroundCoverLook['clover']>;
+    readonly litter?: Partial<GroundCoverLook['litter']>;
+    readonly fern?: Partial<GroundCoverLook['fern']>;
+    readonly speck?: Partial<GroundCoverLook['speck']>;
+}
+
+/** A camp's ground cover: on or not, and its look over the Forest's (`look`, absent the Forest's own). */
 export interface CampGroundCoverRow {
     readonly on: boolean;
+    readonly look?: GroundCoverLookRow;
 }
 
 /** Each camp's row: only the Forest's is on until the owner approves the look. */
 export const CAMP_GROUND_COVER_ROWS: Readonly<Record<TerrainId, CampGroundCoverRow>> = {
     forest: { on: true },
-    cliff: { on: false },
+    // A ledge in the wind: heather specks over the open lawn and dry lichen lying on it; no clover, no ferns.
+    cliff: {
+        on: true,
+        look: {
+            draws: { low: 0.5, tall: 1 },
+            clover: { share: 0 },
+            litter: {
+                share: 0.05, lawn: 0.3, size: { min: 0.035, spread: 0.035 },
+                colours: [0xa3a37a, 0xbcb48e, 0x8c9270, 0xc8c29c, 0x9a8a62], ground: 0.35, jitter: 0.24,
+            },
+            fern: { share: 0 },
+            speck: { share: 1, heads: [0xb466a8, 0xd88ec4, 0x9a5aa6, 0xe0b0d8], size: { min: 0.014, spread: 0.012 }, lift: { min: 0.05, spread: 0.08 } },
+        },
+    },
     cavestop: { on: false },
     snow: { on: false },
     canyon: { on: false },
@@ -110,7 +165,32 @@ export const CAMP_GROUND_COVER_ROWS: Readonly<Record<TerrainId, CampGroundCoverR
     garden: { on: false },
 };
 
+const rowOf = (id: string) => (CAMP_GROUND_COVER_ROWS as Readonly<Record<string, CampGroundCoverRow | undefined>>)[id];
+
 /** Does this camp grow the ground cover? */
 export function campGroundCoverOn(id: string): boolean {
-    return (CAMP_GROUND_COVER_ROWS as Readonly<Record<string, CampGroundCoverRow | undefined>>)[id]?.on ?? false;
+    return rowOf(id)?.on ?? false;
+}
+
+/** The Forest's look: `CAMP_GROUND_COVER`'s kinds, both draws whole. */
+export const FOREST_GROUND_COVER_LOOK: GroundCoverLook = {
+    draws: { low: 1, tall: 1 },
+    clover: CAMP_GROUND_COVER.clover,
+    litter: CAMP_GROUND_COVER.litter,
+    fern: CAMP_GROUND_COVER.fern,
+    speck: CAMP_GROUND_COVER.speck,
+};
+
+/** A camp's look: its row's levers over the Forest's, one kind at a time. */
+export function groundCoverLook(id: string): GroundCoverLook {
+    const look = rowOf(id)?.look;
+    const base = FOREST_GROUND_COVER_LOOK;
+    if (!look) return base;
+    return {
+        draws: { ...base.draws, ...look.draws },
+        clover: { ...base.clover, ...look.clover },
+        litter: { ...base.litter, ...look.litter },
+        fern: { ...base.fern, ...look.fern },
+        speck: { ...base.speck, ...look.speck },
+    };
 }
