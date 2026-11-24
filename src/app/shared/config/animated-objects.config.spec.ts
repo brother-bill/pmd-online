@@ -11,6 +11,7 @@ import { HOUSES } from './home/house-registry';
 import { artSize } from '../lib/home-draw/furniture-draw';
 import { isUnpaddedRedraw } from '../../../testing/front-redraw';
 import { CRAFTING_V2_IDS, CRAFTING_V2_PIECES } from '../../../testing/crafting-v2-art';
+import { ROOM_SET_FAMILIES } from './furniture-family';
 import { FLOWER_STAGE_STRIP_SHEETS, FLOWER_SPECIES, FLOWER_SPECIES_DEFS } from './flower-genetics';
 import { FLOWER_STRIP_FRAMES } from './flower-species.config';
 
@@ -137,8 +138,9 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
         // then House_Dome.None and House_Tree.None (2026-11-18),
         // then crafting v2's 33 pieces (2026-11-18),
         // then the flower art order's 34 stage strips (2026-11-18),
-        // then the flower crafts' bouquets, wreaths and clover weeds (2026-11-18).
-        expect(MANIFEST.count).toBe(513);
+        // then the flower crafts' bouquets, wreaths and clover weeds (2026-11-18),
+        // then the Hearthside Kitchen set's fourteen sheets (2026-11-24).
+        expect(MANIFEST.count).toBe(527);
         for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);
@@ -346,6 +348,16 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
      */
     const FLOWER_CRAFT_32 = new Set(['bouquet_vase', 'bouquet_wrapped', 'wreath_flower', 'wreath_ribbon', 'weeds_clover']);
 
+    /**
+     * The approved whole-room sets' NEW rows (docs/art/furniture-sets-2026-11,
+     * `art-order/<set>.json`): authored on the 24px grid and drawn at 2/3 to
+     * the nearest px, so a 24×32 base module draws at 16×21. Every row with a
+     * set's prefix is one.
+     */
+    const ROOM_SET_24 = new Set(
+        Object.keys(FURNITURE_REGISTRY).filter(id => ROOM_SET_FAMILIES.some(family => id.startsWith(`${family}_`))),
+    );
+
     /** doc 31 §3's ceiling for a sheet: 1×1 to 4×3, art may overhang upward. */
     const MAX_W = 4;
     const MAX_H = 3;
@@ -360,7 +372,7 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         // at runtime complains about it.
         const derived = all.filter(
             def => !def.placeholder && !def.animated && !HAND_SIZED.has(def.id) && !AUTHORED_24.has(def.id) &&
-                !CRAFTING_V2_IDS.has(def.id) && !FLOWER_CRAFT_32.has(def.id),
+                !CRAFTING_V2_IDS.has(def.id) && !FLOWER_CRAFT_32.has(def.id) && !ROOM_SET_24.has(def.id),
         );
         // 35 since floor_tiles' 32×32 still landed (2026-11-18) on its 2×2,
         // 51 with crafting v2's sixteen starter tents (120² frames, 4×3), and
@@ -379,6 +391,18 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
                 w: cells(sheet!.frame_width, MAX_W),
                 h: cells(sheet!.frame_height, MAX_H),
             });
+        }
+    });
+
+    it('draws the whole-room sets\' new rows at 2/3 of their frames, to the nearest px', () => {
+        expect(ROOM_SET_24.size).toBeGreaterThan(0);
+        for (const id of ROOM_SET_24) {
+            const def = FURNITURE_REGISTRY[id];
+            const sheet = SHEETS.get(def.baseTexture);
+            expect(sheet, id).toMatchObject({ rows: 1 });
+            expect(realFramesPerRow(sheet!), id).toBe(1);
+            const frame = realFrameSize(sheet!);
+            expect(artSize(def, 0), id).toEqual({ w: Math.round((frame.w * 2) / 3), h: Math.round((frame.h * 2) / 3) });
         }
     });
 

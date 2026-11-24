@@ -851,6 +851,8 @@ export const BOX_CUT_REJECTED: Readonly<Record<string, string>> = {
     treasure_chest_deluxe: 'no cut found: drawn corner-on, with no straight line across the lid',
     kecleon_wares_crate: 'no cut found: drawn corner-on, the top and the side meeting in a shade step',
     apple_display: 'no cut found: the apples heap over the rim, so no line runs across',
+    // Hearthside Kitchen (2026-11-24), judged on its box-cut panel.
+    hearth_cupboard: 'no cut found: a tall dresser-cupboard drawn front-on, with no top face and no line across it',
 };
 
 // ─── the report ───

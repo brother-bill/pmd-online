@@ -114,6 +114,15 @@ export function furnitureFitRoom(def: FurnitureDef): RoomLayout {
     return { ...ROOM, placed: [furnitureFitPlacement(def)] };
 }
 
+/**
+ * A wall row's model's scale as `home3dHangModel` hangs it: uniform, to the
+ * footprint's width, the picture's height and the wall's depth cap, whichever
+ * binds.
+ */
+function hangScale(size: { readonly x: number; readonly y: number; readonly z: number }, spot: { readonly w: number; readonly d: number; readonly maxH: number }): number {
+    return Math.min(spot.w / size.x, size.y > 0 ? spot.maxH / size.y : Infinity, size.z > 0 ? spot.d / size.z : Infinity);
+}
+
 /** One row's audit, or null when it has no shipped, measured model. */
 export function furnitureFitAuditRow(def: FurnitureDef, registry: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY): FurnitureFitAuditRow | null {
     const modelId = furnitureFitModelId(def);
@@ -123,9 +132,14 @@ export function furnitureFitAuditRow(def: FurnitureDef, registry: Readonly<Recor
     const room = furnitureFitRoom(def);
     const piece = home3dPiece(room, item);
     if (!piece) return null;
-    const plan = furniture3dSpotPlan(room, item, def, false);
+    // A wall row's model hangs on the face (`home3dHangModel`): its width the footprint's, its
+    // depth the wall's cap (`HOME_3D.wallPanel.modelDepth`), scaled whole, never stretched or pressed.
+    const hung = piece.kind === 'wall';
+    const plan = hung
+        ? { w: def.footprint.w * HOME_3D.cellWorld, d: HOME_3D.wallPanel.modelDepth, topH: undefined }
+        : furniture3dSpotPlan(room, item, def, false);
     const flat = flatModelAsk(def) !== null;
-    const pictureH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? piece.h;
+    const pictureH = (flat && !hung ? furniture3dFlatModelWorld(def) : undefined) ?? piece.h;
     const row: Furniture3dFitRow = furniture3dFitRow(modelId);
 
     const raw = [0, 1, 2].map(i => bounds.max[i] - bounds.min[i]);
@@ -136,7 +150,11 @@ export function furnitureFitAuditRow(def: FurnitureDef, registry: Readonly<Recor
     const spot = { w: plan.w, d: plan.d, maxH: pictureH, ...(plan.topH !== undefined ? { topH: plan.topH } : {}) };
     // A model at its own size (the fence) stands at its registry row's, in the room as in the yard.
     const own = furniture3dOwnSize(modelId, registry);
-    const fit = own ? { scale: registry[modelId].scale, press: 1, stretchX: 1, stretchZ: 1 } : furniture3dFit(fileSize, spot, row);
+    const fit = own
+        ? { scale: registry[modelId].scale, press: 1, stretchX: 1, stretchZ: 1 }
+        : hung
+          ? { scale: hangScale(fileSize, spot), press: 1, stretchX: 1, stretchZ: 1 }
+          : furniture3dFit(fileSize, spot, row);
     const stood = {
         w: fileSize.x * fit.scale * fit.stretchX,
         d: fileSize.z * fit.scale * fit.stretchZ,
@@ -151,7 +169,7 @@ export function furnitureFitAuditRow(def: FurnitureDef, registry: Readonly<Recor
     const { shrink } = furniture3dPress(fileSize.y * afterPicture, plan.topH);
     const rowScale = row.scale ?? 1;
     const beforeHeight = afterPicture * shrink * rowScale;
-    const held = own ? { picture: 1, tableShrink: 1, rowScale: 1, rowHeight: 1, total: fit.scale / footprintScale } : {
+    const held = own || hung ? { picture: 1, tableShrink: 1, rowScale: 1, rowHeight: 1, total: fit.scale / footprintScale } : {
         picture: afterPicture / footprintScale,
         tableShrink: shrink,
         rowScale,
@@ -168,7 +186,8 @@ export function furnitureFitAuditRow(def: FurnitureDef, registry: Readonly<Recor
     const misses: FurnitureFitAuditMiss[] = [];
     if (def.layer !== 'surface') {
         if (long < FURNITURE_3D_FIT_AUDIT.minLongFill) misses.push('long-fill');
-        const backed = row.anchor === 'back' && longAxis === 'x';
+        // A hung piece's depth is the wall's cap, not a footprint to fill: only its width is held.
+        const backed = (row.anchor === 'back' || hung) && longAxis === 'x';
         if (short < FURNITURE_3D_FIT_AUDIT.minShortFill && !backed) misses.push('short-fill');
     }
     const eps = 1e-9;

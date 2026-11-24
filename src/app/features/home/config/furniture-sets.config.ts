@@ -24,9 +24,15 @@ import type { RoomEffects } from '../../../shared/config/room-effects.config';
  * today, so every set can be finished without a recipe or a prize the player
  * may not have. The table's order is the tie-break when two completed sets
  * name the same field, so a new set goes at the END.
+ *
+ * After them come the whole-room sets approved on 2026-11-24
+ * (`docs/art/furniture-sets-2026-11/README.md`, part 3), in the order they
+ * ship: each a full suite of about twenty pieces, existing rows and its own
+ * prefixed NEW rows, complete at about two thirds of its members. Some are
+ * crafted, so finishing one may need a recipe.
  */
 
-export type FurnitureSetId = 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter';
+export type FurnitureSetId = 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth';
 
 export interface FurnitureSetDef {
     id: FurnitureSetId;
@@ -129,6 +135,39 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
         ],
         minPieces: 4,
         effects: { ambience: 'snow', light: 'candle' },
+    },
+    {
+        // Hearthside Kitchen (art-order/hearth.json): 22 pieces, 8 existing and 14 NEW, in the
+        // approved board's order. Its existing rows alone cannot complete it.
+        id: 'hearth',
+        nameKey: 'story.home.sets.hearth',
+        effectKey: 'story.home.set-effects.hearth',
+        members: [
+            'stove',
+            'hearth_chimney_hood',
+            'logs_small',
+            'kitchen_counter',
+            'hearth_sink',
+            'hearth_counter_drawers',
+            'hearth_counter_corner',
+            'hearth_work_table',
+            'rustic_stool',
+            'hearth_cupboard',
+            'hearth_wall_cabinet',
+            'hearth_spice_shelf',
+            'hearth_pot_rack',
+            'dining_table',
+            'hearth_chair',
+            'hearth_hanging_lamp',
+            'hearth_rag_rug',
+            'clock',
+            'hearth_cutting_board',
+            'hearth_crock_set',
+            'teaset',
+            'flowerpot_white',
+        ],
+        minPieces: 15,
+        effects: { light: 'dawn', mood: 'cosy' },
     },
 ];
 

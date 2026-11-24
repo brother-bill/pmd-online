@@ -1955,6 +1955,39 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Furniture for the Hearthside Kitchen set (2026-11-24): a chimney hood, a sink, counter modules, a work table, cupboards, shelves, a pot rack, a chair, a lamp, a rag rug, a cutting board and a crock set"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects and drawn over a render of each piece's own Tripo3D model; some pieces finished by hand"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "14"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Hearth_* on the CDN, listed in docs/art/furniture-sets-2026-11/art-order/hearth.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Spinda's Café furniture, kitchen stations and stove"
                                 }
                             ],
@@ -2264,6 +2297,39 @@ export const CREDITS: CreditsData = {
                                     "value": [
                                         {
                                             "text": "models/flower_*.glb, listed in src/app/shared/config/model-registry.ts"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The Hearthside Kitchen set's furniture (2026-11-24): every new piece but the rag rug"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "13"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/hearth_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/hearth.json"
                                         }
                                     ]
                                 }
