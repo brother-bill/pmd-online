@@ -8,8 +8,9 @@ import { acesFilmic, distanceAttenuation, luminance } from '../../../../shared/l
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { StageSetCamera } from '../../../../shared/lib/three/stage-set-camera';
 import { CampLook, fogRange, sunDirection } from './camp-3d-look';
-import { CAMP_TIMES, campTimeAtMinute } from './camp-time-of-day';
+import { CAMP_TIMES, campTimeAtMinute, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 import { foliageUniforms } from './camp-3d-materials';
+import RECORDED from '../../../../../testing/fixtures/camp-3d-look-recorded.json';
 
 /** The camp's light, sky and air (ticket #3338): the slice's values per time of day. */
 
@@ -331,5 +332,103 @@ describe('CampLook — the night\'s floor (2026-11-20)', () => {
                 .toBeGreaterThanOrEqual(luminance(night));
             look.dispose();
         }
+    });
+});
+
+/**
+ * No pixel changed when the light rig moved to `shared/lib/three/stage-look.ts`
+ * (parent #4819, doc 79 §6). `camp-3d-look-recorded.json` holds every value
+ * `CampLook` set, recorded on 2026-11-24 from the code BEFORE the move (`main`
+ * at 6f97e2d34): every camp, each row wholly, a three-way mid-blend and the
+ * town clock's dusk, with the fog at two draw distances and the sun followed
+ * onto a pivot. The rig must reproduce them exactly, not to a tolerance: a
+ * value that moved by one ulp means the arithmetic changed, and a light
+ * re-graded on purpose re-records the fixture (`lookSnapshot`, below) in the
+ * same PR that says why.
+ */
+describe('CampLook — the values recorded before the stage rig moved out', () => {
+    const LOOK_SNAPSHOT_STATES: readonly { readonly name: string; readonly time: CampTimeOfDay | CampTimeBlend }[] = [
+        { name: 'day', time: 'day' },
+        { name: 'golden', time: 'golden' },
+        { name: 'night', time: 'night' },
+        { name: 'mid', time: { day: 0.2, golden: 0.5, night: 0.3 } },
+        { name: 'dusk', time: CAMP_3D.timeCurve.dusk },
+    ];
+
+    const rgb = (c: THREE.Color) => [c.r, c.g, c.b];
+    const xyz = (v: THREE.Vector3) => [v.x, v.y, v.z];
+
+    /** One look at one blend, every number it set. */
+    function snapshotOf(look: CampLook, uniforms: ReturnType<typeof foliageUniforms>): Record<string, unknown> {
+        const sky = look.sky.material.uniforms;
+        const camera = new THREE.PerspectiveCamera();
+        camera.position.set(3, 9, 20);
+        look.follow({ x: 4, y: 0.5, z: 6 }, camera);
+        const fog: number[] = [];
+        for (const draw of [45, 130]) {
+            look.setDrawDistance(draw);
+            fog.push(look.fog.near, look.fog.far);
+        }
+        return {
+            time: look.time,
+            nightShare: look.nightShare,
+            sun: rgb(look.sun.color),
+            sunIntensity: look.sun.intensity,
+            sunDir: xyz(look.sunDir),
+            sunPosition: xyz(look.sun.position),
+            hemiSky: rgb(look.hemi.color),
+            hemiGround: rgb(look.hemi.groundColor),
+            hemiIntensity: look.hemi.intensity,
+            fogColour: rgb(look.fog.color),
+            fogRange: fog,
+            horizon: rgb(look.horizon),
+            zenith: rgb(look.zenith),
+            exposure: look.exposure,
+            actorTint: rgb(look.actorTint),
+            rimColour: rgb(look.rimColour),
+            rimStrength: look.rimStrength,
+            uRim: rgb(uniforms.uRim.value),
+            shadow: [look.sun.shadow.radius, look.sun.shadow.intensity, look.sun.shadow.bias, look.sun.shadow.normalBias],
+            skyZenith: rgb(sky['uZenith'].value),
+            skyHorizon: rgb(sky['uHorizon'].value),
+            skyGround: rgb(sky['uGround'].value),
+            skySunDir: xyz(sky['uSunDir'].value),
+            skyGlow: rgb(sky['uGlow'].value),
+            meanLight: rgb(look.meanLight()),
+        };
+    }
+
+    /** Every camp's look at every recorded blend. */
+    function lookSnapshot(): Record<string, Record<string, Record<string, unknown>>> {
+        const out: Record<string, Record<string, Record<string, unknown>>> = {};
+        for (const [id, biome] of Object.entries(CAMP_BIOMES)) {
+            const uniforms = foliageUniforms();
+            const look = new CampLook(new THREE.Scene(), uniforms, biome!.look);
+            const camera = look.sun.shadow.camera;
+            const rows: Record<string, Record<string, unknown>> = {
+                built: { box: [camera.left, camera.right, camera.top, camera.bottom, camera.near, camera.far], castShadow: look.sun.castShadow },
+            };
+            for (const state of LOOK_SNAPSHOT_STATES) {
+                look.setTime(state.time);
+                rows[state.name] = snapshotOf(look, uniforms);
+            }
+            look.dispose();
+            out[id] = rows;
+        }
+        return out;
+    }
+
+    it('sets every light value it set before, for every camp and blend, bit for bit', () => {
+        const now = lookSnapshot();
+        expect(Object.keys(now).sort()).toEqual(Object.keys(RECORDED).sort());
+        expect(JSON.parse(JSON.stringify(now))).toEqual(RECORDED);
+    });
+
+    it('records a real mid-blend and a real dusk, not a row twice', () => {
+        const forest = RECORDED.forest;
+        expect(forest.mid.time).toBe('golden');
+        expect(forest.mid.nightShare).toBe(0.3);
+        expect(forest.dusk.sunIntensity).not.toBe(forest.golden.sunIntensity);
+        expect(forest.dusk.sunIntensity).not.toBe(forest.night.sunIntensity);
     });
 });

@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MODEL_REGISTRY } from '../../../../shared/config/model-registry';
 import type { ModelManifest } from '../../../../shared/lib/graphics/model-tiers';
 import type { ModelParser } from '../../../../shared/lib/three/pmd-model-library';
+import { CAMP_3D } from '../../../home/config/camp-3d.config';
+import { sunDirection } from '../../../home/view-3d/camp/camp-3d-look';
 import { MATERIAL_AUDIT } from '../../config/material-audit.config';
 import type { ModelViewerStageDeps } from './model-viewer';
 import { ModelViewerThreeStage, measureModel } from './model-viewer-stage';
@@ -238,6 +240,34 @@ describe('ModelViewerThreeStage', () => {
         const night = renderer.toneMappingExposure;
         stage.setTime('day');
         expect(renderer.toneMappingExposure).not.toBe(night);
+        stage.dispose();
+    });
+
+    it('builds its light from the shared stage rig: the same light it set by hand before (#4819)', () => {
+        const { stage, renderer } = build();
+        const drawn: THREE.Scene[] = [];
+        renderer.render.mockImplementation((scene: THREE.Scene) => drawn.push(scene));
+        for (const time of ['day', 'golden', 'night'] as const) {
+            stage.setTime(time);
+            vi.mocked(requestAnimationFrame).mock.calls.at(-1)![0](performance.now() + 16);
+            const lights = drawn.at(-1)!.children;
+            const hemi = lights.find((child): child is THREE.HemisphereLight => child instanceof THREE.HemisphereLight)!;
+            const sun = lights.find((child): child is THREE.DirectionalLight => child instanceof THREE.DirectionalLight)!;
+            // What `setTime` wrote before the rig: each row's hex, its sun 20 units out, ACES at its exposure.
+            const row = CAMP_3D.look.times[time];
+            expect(hemi.color.equals(new THREE.Color().setHex(row.hemiSky)), time).toBe(true);
+            expect(hemi.groundColor.equals(new THREE.Color().setHex(row.hemiGround)), time).toBe(true);
+            expect(hemi.intensity).toBe(row.hemiIntensity);
+            expect(sun.color.equals(new THREE.Color().setHex(row.sun)), time).toBe(true);
+            expect(sun.intensity).toBe(row.sunIntensity);
+            const before = sunDirection(row.elevationDeg, row.azimuthDeg).multiplyScalar(20);
+            expect(sun.position.distanceTo(before), time).toBeLessThan(1e-12);
+            expect(sun.target.position.toArray()).toEqual([0, 0, 0]);
+            expect(renderer.toneMapping).toBe(THREE.ACESFilmicToneMapping);
+            expect(renderer.toneMappingExposure).toBe(row.exposure);
+            // One fill and one key: the rig's, never a second set beside them.
+            expect(lights.filter(child => child instanceof THREE.HemisphereLight || child instanceof THREE.DirectionalLight)).toHaveLength(2);
+        }
         stage.dispose();
     });
 });

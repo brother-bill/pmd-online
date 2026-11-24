@@ -6,13 +6,14 @@ import { modelFileCandidates, type ModelManifest } from '../../../../shared/lib/
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { MODEL_FILE, PmdModelLibrary, type ModelParser } from '../../../../shared/lib/three/pmd-model-library';
+import { StageLightRig } from '../../../../shared/lib/three/stage-look';
 import { StageSetCamera } from '../../../../shared/lib/three/stage-set-camera';
 import type { ThreeQuality } from '../../../../shared/lib/three/three-quality.service';
 import { ThreeStage } from '../../../../shared/lib/three/three-stage';
 import { CAMP_3D } from '../../../home/config/camp-3d.config';
 import { Camp3dLights, type Camp3dLampSource } from '../../../home/view-3d/camp/camp-3d-lights';
-import { sunDirection } from '../../../home/view-3d/camp/camp-3d-look';
-import { campTimeBlend } from '../../../home/view-3d/camp/camp-time-of-day';
+import { campStageRows } from '../../../home/view-3d/camp/camp-3d-look';
+import { CAMP_TIMES, campTimeBlend } from '../../../home/view-3d/camp/camp-time-of-day';
 import { home3dLampSources } from '../../../home/view-3d/home/home-3d-lamps';
 import { home3dPiece } from '../../../home/view-3d/home/home-3d-layout';
 import { home3dModelSpots, home3dStandModel, type Home3dModelSpot } from '../../../home/view-3d/home/home-3d-models';
@@ -48,9 +49,11 @@ import {
  *   eighths of a turn, all the way round (a model is not a painted set, so
  *   its back is worth seeing), eased as the camera's stops are and snapped
  *   under Reduce Motion;
- * - the light is the camp look's three rows (`CAMP_3D.look.times`), and a
- *   furniture row that gives light lights the stage as the camp's do
- *   (`Camp3dLights` over `home3dLampSources`);
+ * - the light is the camp look's three rows (`CAMP_3D.look.times`) through
+ *   the shared stage rig (`StageLightRig`, `shared/lib/three/stage-look.ts`),
+ *   the camp's own fill, key and ACES exposure, and a furniture row that
+ *   gives light lights the stage as the camp's do (`Camp3dLights` over
+ *   `home3dLampSources`);
  * - "as placed" stands a second copy fitted as the room fits it
  *   (`home3dModelSpots` / `home3dStandModel` on a one-piece room).
  *
@@ -60,6 +63,10 @@ import {
  * albedo pass whose pixels it samples (the tier files' textures are KTX2,
  * so a color is read off a render, never off texture bytes).
  */
+
+/** The turntable's center, which the key always lights, and how far off the key stands. */
+const STAGE_CENTER = { x: 0, y: 0, z: 0 } as const;
+const KEY_DISTANCE = 20;
 
 /** One angle of the neutral stage: three square RGBA frames, rows top down. */
 export interface NeutralShot {
@@ -154,8 +161,10 @@ export class ModelViewerThreeStage implements ModelViewerStage {
     private readonly registry: Readonly<Record<string, ModelRow>>;
     private readonly manifest: Promise<ModelManifest | null>;
 
-    private readonly hemi = new THREE.HemisphereLight();
-    private readonly sun = new THREE.DirectionalLight();
+    /** The camp's light rig over its three rows; no fog and no shadow map on a turntable. */
+    private readonly rig: StageLightRig<ModelViewerTime>;
+    private readonly hemi: THREE.HemisphereLight;
+    private readonly sun: THREE.DirectionalLight;
     private readonly lamps = new Camp3dLights();
     private readonly ground = new THREE.Group();
     private readonly pivot = new THREE.Vector3();
@@ -197,8 +206,10 @@ export class ModelViewerThreeStage implements ModelViewerStage {
             ...(seams.fetch ? { fetch: seams.fetch } : {}),
             ...(seams.createParser ? { createParser: seams.createParser } : {}),
         });
-        this.stage.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.stage.scene.add(this.hemi, this.sun, this.sun.target, this.lamps.group, this.ground);
+        this.rig = new StageLightRig(this.stage.scene, campStageRows(CAMP_3D.look.times), { order: CAMP_TIMES, initial: 'day' });
+        this.hemi = this.rig.fill;
+        this.sun = this.rig.key;
+        this.stage.scene.add(this.lamps.group, this.ground);
         // Every tier's light pool, as the camp draws it on High.
         this.lamps.applyGraphics({ modelTier: 'high', foliageDensity: 1 });
         this.setTime('day');
@@ -265,15 +276,10 @@ export class ModelViewerThreeStage implements ModelViewerStage {
     }
 
     setTime(time: ModelViewerTime): void {
-        const look = CAMP_3D.look.times[time];
-        this.hemi.color.setHex(look.hemiSky);
-        this.hemi.groundColor.setHex(look.hemiGround);
-        this.hemi.intensity = look.hemiIntensity;
-        this.sun.color.setHex(look.sun);
-        this.sun.intensity = look.sunIntensity;
-        sunDirection(look.elevationDeg, look.azimuthDeg, this.sun.position).multiplyScalar(20);
-        this.stage.scene.background = new THREE.Color(look.horizon);
-        this.stage.renderer.toneMappingExposure = look.exposure;
+        this.rig.setBlend(time);
+        this.rig.follow(STAGE_CENTER, KEY_DISTANCE);
+        this.rig.applyTo(this.stage.renderer);
+        this.stage.scene.background = new THREE.Color(CAMP_3D.look.times[time].horizon);
         this.lamps.setTime(campTimeBlend(time));
     }
 
@@ -406,6 +412,7 @@ export class ModelViewerThreeStage implements ModelViewerStage {
         this.clearPlacements();
         this.library.dispose();
         this.lamps.dispose();
+        this.rig.dispose();
         this.clearGround();
         this.stage.dispose();
     }
