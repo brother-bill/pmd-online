@@ -47,6 +47,8 @@ import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placem
 import { MAIN_ROOM_ID, backRoomDoorCells } from '../../../../shared/lib/home-layout/placement';
 import { isOutdoorRoom } from '../../../../shared/lib/home-draw/yard-ground';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
+import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
+import type { CampTimeOfDay } from '../camp/camp-time-of-day';
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
@@ -538,6 +540,8 @@ export class Home3dViewComponent {
     private readonly lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
     private scene: Home3dScene | null = null;
     private destroyed = false;
+    /** A probe's pinned light (`home3d.setTimeOfDay`), for captures at one hour; null follows the town. */
+    private pinnedLight: LightingFrame | null = null;
     private left = false;
     /** The canvas's width over its height. */
     private aspect = 1;
@@ -687,7 +691,7 @@ export class Home3dViewComponent {
                     art: this.artFor(room),
                     // The town's light, on the town's clock — what the 2D
                     // plot and the yard pane are lit by.
-                    outdoorLight: () => lightingAtTime(this.townLighting.now(), this.townLighting.profile({})),
+                    outdoorLight: () => this.pinnedLight ?? lightingAtTime(this.townLighting.now(), this.townLighting.profile({})),
                     // The structure's own light, where the room names none (as in 2D).
                     style: this.style.id,
                     // Settings → Video, read once the context can say which
@@ -1344,6 +1348,19 @@ export class Home3dViewComponent {
             },
             /** Pin one preset (or 'auto', the software row under SwiftShader), as Settings → Video does: the flat-piece probe's sweep. */
             setPreset: (preset: GraphicsChoicePreset | 'auto') => this.graphics.setMode(preset),
+            /**
+             * Pin the room's `outdoorLight` to one of the camp's rows ('day',
+             * 'golden', 'night': the town's day, evening and night keyframes,
+             * `pinnedTownLight`, in the look probe's own module),
+             * or null to follow the town's clock again, as
+             * `camp3d.setTimeOfDay` pins the camp's.
+             */
+            setTimeOfDay: async (time: CampTimeOfDay | null) => {
+                this.pinnedLight = time && (await import('./home-3d-probe')).pinnedTownLight(time);
+                this.scene?.relight();
+            },
+            /** doc 79's look switches over this room (`home-3d-probe.ts`, a dynamic import no player fetches); null with no scene. */
+            look: async () => (await import('./home-3d-probe')).roomLook(this.scene),
             /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
             bench: async (ms = 500, phaserParked = false) => {
                 if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
