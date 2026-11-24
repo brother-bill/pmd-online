@@ -2,16 +2,17 @@ import { HttpClient, HttpResponse, provideHttpClient, withInterceptors } from '@
 import type { HttpContext } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { PmdSaveService } from '@singularity/contracts/angular';
+import { pmdSave } from '@singularity/pmd-contracts';
 import { AUTH_CONFIG, authInterceptor, SessionStore, SKIP_SESSION_REFRESH } from '@singularity/ngx-auth';
 import { EMPTY, firstValueFrom, map, of } from 'rxjs';
 import { z } from 'zod';
 import { answerPmdApi, answerPmdApiUnreadable, failPmdApiOffline } from '../../../../testing/pmd-api-testing';
 import type { PmdApiSession } from './pmd-api';
 import { pmdCall } from './pmd-call';
+import { pmdRouteSend } from './pmd-route';
 
 /**
- * `pmdCall` gives `pmdRequest`'s results through the generated client: each
+ * `pmdCall` gives `pmdRequest`'s results through HttpClient: each
  * case of `pmd-request.spec.ts` is here, answered by HttpTestingController,
  * with the same outcome. The HttpClient is the app's, `authInterceptor`
  * included, so "no refresh" is the interceptor's own refresh not sent.
@@ -19,7 +20,6 @@ import { pmdCall } from './pmd-call';
 describe('pmdCall', () => {
     let http: HttpTestingController;
     let client: HttpClient;
-    let saves: PmdSaveService;
     /** What the interceptor would send if a request let it answer a 401. */
     let interceptorRefreshes: number;
 
@@ -47,7 +47,6 @@ describe('pmdCall', () => {
         });
         http = TestBed.inject(HttpTestingController);
         client = TestBed.inject(HttpClient);
-        saves = TestBed.inject(PmdSaveService);
     });
     afterEach(() => {
         vi.useRealTimers();
@@ -55,10 +54,10 @@ describe('pmdCall', () => {
     });
 
     const Shape = z.object({ n: z.number() });
-    /** A GET through the generated client, as a migrated service sends one. */
-    const getSave = (ctx: HttpContext) => saves.pmdGetSave({ slot: '1' }, 'response', false, { context: ctx });
+    /** A GET to a route definition, as a migrated service sends one (`pmdRoute`). */
+    const getSave = (ctx: HttpContext) => pmdRouteSend(client, pmdSave.pmdGetSave, { query: { slot: '1' } })(ctx);
     const SAVE_URL = '/api/pmd/save?slot=1';
-    /** Any route, through HttpClient as the generated client calls it. */
+    /** Any route, through HttpClient with credentials. */
     const getX = (ctx: HttpContext) => client.get('/api/x', { observe: 'response', context: ctx, withCredentials: true });
     /** A session the way `PmdAuthService` renews one: `/auth/refresh`, false on any failure. */
     const refreshingSession = (): PmdApiSession & { renewSession: ReturnType<typeof vi.fn> } => ({
@@ -66,7 +65,7 @@ describe('pmdCall', () => {
     });
     const flushAsync = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
-    it('GETs through the generated client with the session cookies, no body and no Content-Type, marked to skip the refresh', async () => {
+    it('GETs a route definition with the session cookies, no body and no Content-Type, marked to skip the refresh', async () => {
         const result = pmdCall(getSave, { timeoutMs: 1000 });
         const request = answerPmdApi(http, 'GET', SAVE_URL, { body: { n: 1 } });
         expect(await result).toEqual({ ok: true, status: 200, data: { n: 1 } });
@@ -86,7 +85,7 @@ describe('pmdCall', () => {
         expect(request.request.body).toEqual({ a: 1 });
         expect(request.request.detectContentTypeHeader()).toBe('application/json');
         expect(request.request.headers.get('Idempotency-Key')).toBe('k');
-        const unlocks = pmdCall(ctx => saves.pmdRecordUnlocks({ pmdRecordUnlocksRequest: { events: [] } }, 'response', false, { context: ctx }), {
+        const unlocks = pmdCall(pmdRouteSend(client, pmdSave.pmdRecordUnlocks, { body: { events: [] } }), {
             timeoutMs: 1000,
         });
         expect(answerPmdApi(http, 'POST', '/api/pmd/unlocks', { body: { n: 2 } }).request.body).toEqual({ events: [] });

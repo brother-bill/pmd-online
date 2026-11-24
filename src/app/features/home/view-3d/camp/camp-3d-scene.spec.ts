@@ -32,6 +32,7 @@ import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
 import { WATERING } from '../../lib/watering';
 import type { WalkEffectFrame } from '../../services/walk-frame';
 import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import { CAMP_CROWNS } from './camp-3d-crowns';
 
 /** A post chain with no GPU: what the scene asked of it. */
 function fakePost() {
@@ -228,6 +229,7 @@ function build(over: Partial<Camp3dSceneOptions> & { yard?: RoomLayout | null; f
     const options: Camp3dSceneOptions = {
         source,
         field: campTestField(),
+        crowns: CAMP_CROWNS,
         resolveAssetUrl: path => path,
         sheets,
         defs,
@@ -337,7 +339,7 @@ describe('Camp3dScene — build and dispose', () => {
         const canvas = document.createElement('canvas');
         const onContextLost = vi.fn();
         const scene = new HeadlessCamp3dScene(canvas, {
-            source: { facts: () => facts(), frame: plotFrame }, field: campTestField(), resolveAssetUrl: path => path,
+            source: { facts: () => facts(), frame: plotFrame }, field: campTestField(), crowns: CAMP_CROWNS, resolveAssetUrl: path => path,
             sheets, defs, onContextLost, onFrameError: vi.fn(), ...SLIVER,
         });
         const event = new Event('webglcontextlost', { cancelable: true });
@@ -1929,7 +1931,7 @@ describe('Camp3dScene — no straight-edged quad on the ground outside the edito
                     frame: plotFrame,
                 };
                 const scene = new HeadlessCamp3dScene(document.createElement('canvas'), {
-                    source, field, resolveAssetUrl: path => path, sheets, defs, gardenDay: DAY,
+                    source, field, crowns: CAMP_CROWNS, resolveAssetUrl: path => path, sheets, defs, gardenDay: DAY,
                     onContextLost: vi.fn(), onFrameError: vi.fn(), reducedMotion: true, ...SLIVER,
                     graphics: graphicsPreset(preset), timeOfDay: time,
                 });

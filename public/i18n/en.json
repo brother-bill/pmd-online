@@ -5108,6 +5108,7 @@
                 "lifted": "{{item}} lifted. Move it and Place it, or go back to leave it where it was.",
                 "lift-cancelled": "{{item}} left where it was.",
                 "lift-loaded": "Something is sitting on {{item}}. Move that first.",
+                "newer-rules": "{{item}} was placed by a newer version of the game. Reload to update, then you can move it.",
                 "moved": "{{item}} moved.",
                 "picked-up": "{{item}} put away.",
                 "rotated": "{{item}} turned.",

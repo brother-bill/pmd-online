@@ -17,6 +17,7 @@ import {
     provideConnectionHealth,
 } from '@singularity/ngx-ui';
 import { authInterceptor } from '@singularity/ngx-auth';
+import { provideApi } from '@singularity/contracts/angular';
 import { environment } from '../environments/environment';
 import { provideTranslation } from '@singularity/ngx-utils';
 import { providePmdSoundFx } from './shell/pmd-sound-fx.provider';
@@ -86,6 +87,10 @@ export const appConfig: ApplicationConfig = {
         ])),
         // The account session: ngx-auth's cookies, same-origin (doc 09 §3).
         providePmdAuth(),
+        // The generated client (`Pmd*Service`) on the same base with
+        // credentials, for the feature services not yet on route definitions
+        // (`pmdRoute`). core/ and shared/ no longer use it.
+        provideApi({ basePath: apiBase(), withCredentials: true }),
         // The API-down banner's monitor. A build with no server has no API to
         // watch: the config names a base nothing requests, and the monitor
         // never starts (no fetch wrapper, no probe on an `online` event).

@@ -3,8 +3,7 @@ import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Subject, firstValueFrom } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { finalize, map, timeout } from 'rxjs/operators';
-import type { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
-import type { AuthFlowResult, AuthIdentity, AuthProviderName, PendingLink } from '@singularity/contracts';
+import type { AuthFlowResult, AuthIdentity, AuthProviderName, PendingLink } from '@singularity/auth-contract';
 import { SKIP_SESSION_REFRESH } from '@singularity/ngx-auth';
 import type { AuthService, SessionStore, CurrentUser, GoogleSignInAuthResult, LogoutState, SessionEndpoints, SessionStatus } from '@singularity/ngx-auth';
 import { environment } from '../../../../environments/environment';
@@ -12,6 +11,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { PmdApiSession } from '../../../shared/lib/http/pmd-api';
 import { apiConfigured } from '../../../shared/lib/http/online-features';
 import { clearGoogleRedirect, markGoogleRedirect } from './browser-auth-callback';
+import type { PmdAuthApi } from './pmd-auth-api';
 
 /**
  * pmd-online's account session (design doc 09 §3), the cookie session every
@@ -148,11 +148,11 @@ function refusalCode(error: unknown): unknown {
     return body && typeof body === 'object' ? body.code : undefined;
 }
 
-/** What `start()` runs on: ngx-auth's store and flows, and the generated client. */
+/** What `start()` runs on: ngx-auth's store and flows, and the session's own auth routes. */
 export interface PmdAuthSession {
     store: SessionStore<CurrentUser>;
     flows: AuthService;
-    api: GeneratedAuthService;
+    api: PmdAuthApi;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -371,7 +371,7 @@ export class PmdAuthService implements PmdApiSession {
 
     /**
      * The endpoints `SessionStore` drives, as `providePmdAuth()` installs
-     * them: api-time's, through the generated client, with two changes.
+     * them: api-time's, through their route definitions (`PmdAuthApi`), with two changes.
      *
      * - Each restore tells this service when it has settled (`finalize` runs
      *   after the store has published the answer, or `unreachable`).
@@ -384,13 +384,13 @@ export class PmdAuthService implements PmdApiSession {
      * a failed one is the store's `logoutState` `failed`, with the session
      * still standing, never a local sign-out over live cookies.
      */
-    sessionEndpoints(api: GeneratedAuthService): SessionEndpoints<CurrentUser> {
+    sessionEndpoints(api: PmdAuthApi): SessionEndpoints<CurrentUser> {
         return {
             currentUser: () => {
-                const options = this._hint() ? undefined : { context: new HttpContext().set(SKIP_SESSION_REFRESH, true) };
-                return api.getCurrentUser('body', false, options).pipe(finalize(() => this.settleIfAnswered()));
+                const context = this._hint() ? undefined : new HttpContext().set(SKIP_SESSION_REFRESH, true);
+                return api.getCurrentUser(context).pipe(finalize(() => this.settleIfAnswered()));
             },
-            refresh: () => api.refreshToken({}, 'body', false, { context: new HttpContext().set(SKIP_SESSION_REFRESH, true) }),
+            refresh: () => api.refreshToken(new HttpContext().set(SKIP_SESSION_REFRESH, true)),
             logout: () => api.logout(),
         };
     }

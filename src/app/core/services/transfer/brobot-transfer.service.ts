@@ -1,8 +1,10 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import {
     TRANSFER_ERRORS,
     TransferResponseSchema,
     TravellingListResponseSchema,
+    pmdTransfer,
     pmdXpForLevel,
 } from '@singularity/pmd-contracts';
 import type {
@@ -10,7 +12,6 @@ import type {
     TransferResponse,
     TravellingPokemon,
 } from '@singularity/pmd-contracts';
-import { PmdTransferService } from '@singularity/contracts/angular';
 import { TRANSFER } from '../../../shared/config/balance.config';
 import { ARRIVAL_MOVES } from './arrival-moves.token';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
@@ -20,6 +21,7 @@ import { SyncService } from '../sync/sync.service';
 import type { PmdRosterEntry } from '../database/database.service';
 import { TransferNoticeService } from './transfer-notice.service';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import {
     pmdRequest,
     type PmdRequestResult,
@@ -128,7 +130,8 @@ export class BrobotTransferService {
     private readonly sync = inject(SyncService);
     private readonly notices = inject(TransferNoticeService);
     private readonly navigate = inject(PAGE_NAVIGATOR);
-    private readonly transfers = inject(PmdTransferService);
+    /** The transfer routes, through their route definitions (`pmdRouteSend`). */
+    private readonly http = inject(HttpClient);
 
     /** Idempotency keys of writes whose outcome is still unknown, by attempt. */
     private readonly attempts = new Map<string, string>();
@@ -140,7 +143,7 @@ export class BrobotTransferService {
         if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
 
         const answer = await this.call(
-            context => this.transfers.pmdListBrobotTravellers('response', false, { context }),
+            pmdRouteSend(this.http, pmdTransfer.pmdListBrobotTravellers, {}),
             TravellingListResponseSchema,
         );
         if (!answer.ok) {
@@ -223,7 +226,7 @@ export class BrobotTransferService {
     /**
      * Start linking a Twitch account (brobot migration plan §3). The game
      * asks api-time for the authorize URL as JSON, with the session cookies
-     * (`pmdRequest`: the generated client has no operation for this route),
+     * (`pmdRequest`: pmd-contracts defines no route for it),
      * so a refused session is a 401 here rather than a page of api-time's,
      * and navigates itself — in
      * this window, not a popup, and api-time's callback brings the player
@@ -280,11 +283,9 @@ export class BrobotTransferService {
             key = newIdempotencyKey();
             this.attempts.set(attempt, key);
         }
-        const request = { brobotId, idempotencyKey: key };
+        const route = direction === 'bring' ? pmdTransfer.pmdBringFromBrobot : pmdTransfer.pmdSendBackToBrobot;
         const answer = await this.call(
-            context => direction === 'bring'
-                ? this.transfers.pmdBringFromBrobot(request, 'response', false, { context })
-                : this.transfers.pmdSendBackToBrobot(request, 'response', false, { context }),
+            pmdRouteSend(this.http, route, { params: { brobotId } }, { headers: { 'Idempotency-Key': key } }),
             TransferResponseSchema,
         );
         // No answer, or a 5xx: the server may have done it. Keep the key, so
@@ -305,7 +306,7 @@ export class BrobotTransferService {
     }
 
     /**
-     * One call through the generated client (`pmdCall`), bounded by
+     * One call to a transfer route (`pmdCall`), bounded by
      * `TRANSFER.requestTimeoutMs` over the whole call, the session renewal
      * after a 401 included, on the player's session.
      */

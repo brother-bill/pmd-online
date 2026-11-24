@@ -46,6 +46,7 @@ import type { Camp3dEditor, Camp3dEditorDrawn, Camp3dPlotRect } from './camp-3d-
 import type * as Camp3dEditorChunk from './camp-3d-editor';
 import { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
+import type { CampCrowns } from './camp-3d-foliage-geometry';
 import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
 import type * as Camp3dWildFlowersChunk from './camp-3d-wild-flowers';
 import { campFlowerKeepOut, CampLazyWildFlowers } from './camp-3d-wild-flower-host';
@@ -75,6 +76,8 @@ export interface Camp3dSceneOptions {
     readonly source: PlotSceneSource;
     /** The camp's ground, decoded from its heightmap (`decodeCampHeightfield`). */
     readonly field: CampHeightfield;
+    /** The bushes' and shrubs' builds (`CAMP_CROWNS`, their own chunk, loaded beside the heightmap). */
+    readonly crowns: CampCrowns;
     readonly resolveAssetUrl: (relative: string) => string;
     /** The objects manifest, for animated pieces and the authored house. */
     readonly sheets: Home3dSheetLookup;
@@ -482,7 +485,7 @@ export class Camp3dScene {
             const keepOut = campCoverKeepOut(this.facts, this.world);
             this.foliage = new CampFoliage(
                 this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome, sceneryStandIns(sceneryPlacements, this.field.worldPerPx),
-                { seed: this.facts.terrainId, keepOut },
+                { seed: this.facts.terrainId, keepOut, crowns: options.crowns },
             );
             built.push(this.foliage);
             this.scene.add(this.foliage.group, this.foliage.contactsGroup);

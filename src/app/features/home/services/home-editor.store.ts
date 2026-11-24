@@ -44,6 +44,7 @@ import {
     EXTERIOR_ID,
     footprintBox,
     footprintCells,
+    isNewerLayoutRules,
     itemAt,
     refusalKey,
     roomSlotCap,
@@ -1191,6 +1192,7 @@ export class HomeEditorStore {
             return false;
         }
         const def = getFurnitureDef(target.furnitureId);
+        if (this.refuseNewerRules(target)) return false;
         if (isFlowerRow(target.furnitureId) && !this._hasShovel()) {
             this.refuse('story.home.garden.refused.no-shovel');
             return false;
@@ -1262,6 +1264,7 @@ export class HomeEditorStore {
             this.refuse('story.home.editor.nothing-here');
             return false;
         }
+        if (this.refuseNewerRules(target)) return false;
         if (def.rotations === 1) {
             this.refuse('story.home.editor.no-rotation', def.nameKey);
             return false;
@@ -1519,6 +1522,7 @@ export class HomeEditorStore {
                 this.refuse('story.home.editor.nothing-here');
                 return false;
             }
+            if (this.refuseNewerRules(target)) return false;
             const def = getFurnitureDef(target.furnitureId);
             // Drop the placement in MEMORY first, then hand the rooms-without-it
             // to the journalled transfer, which credits the player's things and
@@ -1912,6 +1916,7 @@ export class HomeEditorStore {
                 this.refuse('story.home.editor.nothing-here');
                 return false;
             }
+            if (this.refuseNewerRules(target)) return false;
             const def = getFurnitureDef(target.furnitureId);
             if (!lifted && this.carriesLoad(room, target)) {
                 this.refuse('story.home.editor.lift-loaded', def?.nameKey);
@@ -2322,6 +2327,15 @@ export class HomeEditorStore {
             // A save from a build that knew a piece this build does not must
             // not crash the editor; drop the row and keep the room.
             if (!def || typeof item.x !== 'number' || typeof item.y !== 'number') continue;
+            // A row laid out under newer placement rules (#4859) is kept
+            // exactly as stored: its layer, its height, every field this
+            // build has never heard of. Normalizing it here is what would
+            // undo a looser rule the next time this device saves. The editor
+            // refuses to lift, turn or put one away (`refuseNewerRules`).
+            if (isNewerLayoutRules(item) && typeof item.instanceId === 'string' && item.instanceId.length > 0) {
+                placed.push(structuredClone(entry) as PlacedItem);
+                continue;
+            }
             // Per-instance state through the SAME clamp a peer's layout gets
             // (doc 31 §2.1, D4). Our own save is not more trustworthy than a
             // stranger's in the one way that matters here: it may have been
@@ -2343,6 +2357,9 @@ export class HomeEditorStore {
                 y: placementCoord(def, item.y),
                 rot: turned ? turned.rot : (item.rot ?? 0) as 0 | 1 | 2 | 3,
                 ...(turned ? { heading: turned.heading } : {}),
+                // The height a later build stood the piece at (doc 73 §2.3),
+                // kept so a save from here does not drop it to the floor.
+                ...(typeof item.z === 'number' && Number.isFinite(item.z) ? { z: item.z } : {}),
                 layer: def.layer,
                 ...(state ? { state } : {}),
             });
@@ -2449,6 +2466,18 @@ export class HomeEditorStore {
         if (!room) return;
         this._lifted.set({ roomId: room.id, item: room.placed.find(p => p.instanceId === id)! });
         this.mutateRoom(room.id, r => ({ ...r, placed: r.placed.filter(p => p.instanceId !== id) }));
+    }
+
+    /**
+     * A row laid out under newer placement rules (#4859) stays where it is:
+     * lifting, turning or putting it away would judge it by this build's
+     * rules and write it back in this build's shape. Refused, in words, with
+     * the one thing the player can do about it: update the game.
+     */
+    private refuseNewerRules(target: PlacedItem): boolean {
+        if (!isNewerLayoutRules(target)) return false;
+        this.refuse('story.home.editor.newer-rules', getFurnitureDef(target.furnitureId)?.nameKey);
+        return true;
     }
 
     /** Does anything sit ON this piece (a vase on a table)? */

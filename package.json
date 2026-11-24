@@ -56,6 +56,7 @@
         "test:asset-attribution": "node --experimental-strip-types --test scripts/assets/*.spec.ts",
         "test:lint-rules": "node --test eslint-rules/*.test.mjs",
         "measure:flower-models": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-flower-models.ts",
+        "measure:furniture-models": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-furniture-models.ts",
         "measure:house-models": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-house-models.ts",
         "measure:model-materials": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-model-materials.ts",
         "measure:sprite-load": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-sprite-load.ts",

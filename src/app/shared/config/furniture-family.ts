@@ -8,12 +8,24 @@
  * that are a set in all but name (the yard staples, the crafted pieces, the
  * Treasure Town landmarks) are named here one id at a time.
  *
- * The audit's contact sheets are grouped by it, and the palette and set
- * tickets after it read it, which is why it lives in `shared/config` and
+ * The audit's contact sheets are grouped by it, and the palette
+ * (`furniture-palette.config.ts`, one material rule per family) and the set
+ * tickets read it, which is why it lives in `shared/config` and
  * not under dev tools. Pure data, free of three.js, and it imports nothing:
  * `furniture-family.spec.ts` holds every `FURNITURE_REGISTRY` row to
  * exactly one family, so a new row fails it until it is given one.
  */
+
+/**
+ * The approved whole-room sets' families (#4820 part 3): Snug Burrow, Hearthside Kitchen,
+ * Chartroom Study, Brookstone Washroom and Emberglow Parlor. Each is its set's id and its
+ * rows' prefix (`burrow_` …). They are families before they have a row, so the set
+ * tickets add rows and never edit this file or the palette; the spec lets these five,
+ * and only these, stand empty until then.
+ */
+export const ROOM_SET_FAMILIES = ['burrow', 'hearth', 'chart', 'brook', 'ember'] as const;
+
+export type RoomSetFamily = (typeof ROOM_SET_FAMILIES)[number];
 
 /** The families, in the order the audit's sheets show them: the staples first, then each themed set. */
 export const FURNITURE_FAMILIES = [
@@ -43,6 +55,10 @@ export const FURNITURE_FAMILIES = [
     'toys',
     'trophy',
     'winter',
+    // The five whole-room sets approved on 2026-11-24 (docs/art/furniture-sets-2026-11), in
+    // that proposal's order. Their NEW rows carry the prefix; the existing rows a set takes
+    // in keep their ids and their family (they are saved in players' rooms).
+    ...ROOM_SET_FAMILIES,
 ] as const;
 
 export type FurnitureFamily = (typeof FURNITURE_FAMILIES)[number];
@@ -134,6 +150,11 @@ const FAMILY_RULES: Readonly<Record<FurnitureFamily, FamilyRule>> = {
     toys: THEMED('toys'),
     trophy: THEMED('trophy'),
     winter: THEMED('winter'),
+    burrow: THEMED('burrow'),
+    hearth: THEMED('hearth'),
+    chart: THEMED('chart'),
+    brook: THEMED('brook'),
+    ember: THEMED('ember'),
 };
 
 /** Every family whose rule claims `id`, in family order: exactly one for a registry row (the spec's rule). */
