@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { GRAPHICS } from '../src/app/shared/config/graphics.config.ts';
 import {
-    DEFAULT_OUT, SIMPLIFY_ERRORS, UNSHARP, mergeManifest, parseArgs, tierFileName, tierPlan, uploadCommand, withinTarget,
+    DEFAULT_OUT, SIMPLIFY_ERRORS, UNSHARP, mergeManifest, parseArgs, tierFileName, tierPlan, withinTarget,
 } from './derive-model-tiers.ts';
 import { modelFilePath } from '../src/app/shared/config/model-registry.ts';
 import { parseModelManifest } from '../src/app/shared/lib/graphics/model-tiers.ts';
@@ -43,7 +43,7 @@ test('the manifest keeps every other model, adds this one\'s sizes, and reads ba
     assert.deepEqual(mergeManifest(null, 'barrel', { phone: 5 }), { version: 1, models: { barrel: { phone: 5 } } });
 });
 
-test('the command line: derive and upload, KTX2 by default, anything else refused', () => {
+test('the command line: derive, KTX2 by default, anything else refused', () => {
     assert.deepEqual(parseArgs(['derive', 'house.glb', 'house_house']), {
         command: 'derive', master: join(process.cwd(), 'house.glb'), id: 'house_house', small: false, textures: 'ktx2', only: null, out: DEFAULT_OUT,
     });
@@ -51,18 +51,12 @@ test('the command line: derive and upload, KTX2 by default, anything else refuse
     assert.deepEqual(small, {
         command: 'derive', master: join(process.cwd(), 'torch.glb'), id: 'beach_tiki_torch', small: true, textures: 'webp', only: 'phone', out: '/tmp/m',
     });
-    assert.deepEqual(parseArgs(['upload']), { command: 'upload', live: false, out: DEFAULT_OUT });
-    assert.equal((parseArgs(['upload', '--live']) as { live: boolean }).live, true);
     assert.throws(() => parseArgs([]), /usage/);
     assert.throws(() => parseArgs(['derive', 'a.glb']), /usage/);
     assert.throws(() => parseArgs(['derive', 'a.glb', 'House']), /lower case/);
     assert.throws(() => parseArgs(['derive', 'a.glb', 'a', '--textures', 'png']), /ktx2 or webp/);
     assert.throws(() => parseArgs(['derive', 'a.glb', 'a', '--only', 'ultra']), /--only/);
     assert.throws(() => parseArgs(['derive', 'a.glb', 'a', '--force']), /unknown option/);
-    assert.throws(() => parseArgs(['upload', 'extra']), /usage/);
-});
-
-test('upload is the pipeline\'s upload.sh of the models folder: a dry run unless --live', () => {
-    assert.deepEqual(uploadCommand(false, '/assets'), { command: '/assets/pipeline/bin/upload.sh', args: ['models'] });
-    assert.deepEqual(uploadCommand(true, '/assets'), { command: '/assets/pipeline/bin/upload.sh', args: ['--live', 'models'] });
+    assert.throws(() => parseArgs(['upload']), /usage/);
+    assert.throws(() => parseArgs(['derive', 'a.glb', 'a', '--live']), /unknown option/);
 });
