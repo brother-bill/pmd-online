@@ -27,6 +27,7 @@ import {
     type Camp3dModelSource,
 } from './camp-3d-props';
 import { CAMP_3D_LOT_SIGN_MODEL, WARES_STALL_MODEL, camp3dPieceModelId } from '../../lib/camp-model-ids';
+import { FURNITURE_3D_FIT } from '../../lib/furniture-3d-fit';
 import { MODEL_REGISTRY } from '../../../../shared/config/model-registry';
 import { PmdModelLibrary, type ModelParser } from '../../../../shared/lib/three/pmd-model-library';
 import { PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
@@ -784,6 +785,9 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
             rot: 1,
             heading: 90,
             cells: { w: 1, h: 2 },
+            // Fitted to that footprint as the room fits it (owner 2026-11-24: one fit rule, room and yard).
+            spot: expect.objectContaining({ modelId: 'bench', w: HOME_3D.cellWorld, d: 2 * HOME_3D.cellWorld, heading: 90 }),
+            fitted: true,
         });
     });
 
@@ -801,11 +805,14 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
             rot: 0,
             heading: 30,
             cells: { w: 2, h: 1 },
+            spot: expect.objectContaining({ modelId: 'bench', heading: 30 }),
+            fitted: true,
         });
         const props = new Camp3dProps(facts({ yard }), field, textures(), { sheets, gardenDay: DAY, defs, models: modelSource({ bench: () => fakeModel(3) }) });
         await settle();
         const model = props.modelObjects().find(object => object.userData['instanceId'] === free.instanceId)!;
-        expect(model.rotation.y).toBeCloseTo(-Math.PI / 6, 12);
+        // A fitted model turns inside its holder, as the room's does (`home3dStandModel`).
+        expect(model.children[0].rotation.y).toBeCloseTo(-Math.PI / 6, 12);
         props.dispose();
     });
 
@@ -835,7 +842,7 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
         expect(model.userData['instanceId']).toBe(bench.instanceId);
         expect(model.position.x).toBeCloseTo((FLAT_YARD_ORIGIN.x + (bench.x + 0.5) * CELL_PX) * field.worldPerPx, 12);
         expect(model.position.y).toBeCloseTo(flatHeight, 12);
-        expect(model.rotation.y).toBeCloseTo(-Math.PI / 2, 12);
+        expect(model.children[0].rotation.y).toBeCloseTo(-Math.PI / 2, 12);
         // A flower's model carries the stage it was asked for.
         expect(props.modelObjects().find(object => object.userData['model'] === 'flower_sprout')!.userData['flower']).toBe('sprout');
         // The model is the piece from now on: no look ever brings the picture
@@ -885,7 +892,10 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
             if (mesh.isMesh) spies.push(vi.spyOn(mesh.geometry, 'dispose'), vi.spyOn(mesh.material as THREE.Material, 'dispose'));
         });
         props.dispose();
-        expect(model.parent).toBeNull();
+        // Out of the props: a fitted model goes with the holder it stood in.
+        let root: THREE.Object3D = model;
+        while (root.parent) root = root.parent;
+        expect(root).not.toBe(props.group);
         for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     });
 
@@ -1364,7 +1374,8 @@ describe('Camp3dProps — the yard editor\'s looks (doc 77 §2.2, A2)', () => {
         const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
         await settle();
         const model = props.modelObjects().find(object => object.userData['model'] === 'bench')!;
-        const mesh = model.children[0].children[0] as THREE.Mesh;
+        let mesh!: THREE.Mesh;
+        model.traverse(child => { if (!mesh && (child as THREE.Mesh).isMesh) mesh = child as THREE.Mesh; });
         const { geometry } = mesh;
         const shared = mesh.material as THREE.MeshStandardMaterial;
         const asked = models.asked.length;
@@ -1471,7 +1482,7 @@ describe('Camp3dProps — a restage per piece (doc 77 §2.2, A3)', () => {
         expect(models.asked.slice(asked)).toEqual(['bench']);
         expect(benchAt(props)).not.toBe(bench0);
         expect(bench0.parent).toBeNull();
-        expect(benchAt(props)!.rotation.y).toBeCloseTo(-Math.PI, 12);
+        expect(benchAt(props)!.children[0].rotation.y).toBeCloseTo(-Math.PI, 12);
         expect(props.editorYard().layout).toBe(turned);
         props.dispose();
     });
@@ -1620,9 +1631,9 @@ describe('Camp3dProps — the room\'s heights and seats in the yard (owner playt
         expect(table.spot?.topH).toBeCloseTo(0.85 * HOME_3D.cellWorld);
         const seat = pieces.find(entry => entry.piece.instanceId === candle.instanceId)!.model!;
         expect(seat.spot?.on).toBe(drift.instanceId);
-        // A yard row sized by its registry row is not fitted, but its top is held all the same.
+        // A yard row sized by its registry row is fitted all the same (owner 2026-11-24), its top held.
         const own = pieces.find(entry => entry.piece.instanceId === stump.instanceId)!.model!;
-        expect(own.fitted).toBeUndefined();
+        expect(own.fitted).toBe(true);
         expect(own.spot?.topH).toBeCloseTo(0.85 * HOME_3D.cellWorld);
     });
 
@@ -1641,8 +1652,8 @@ describe('Camp3dProps — the room\'s heights and seats in the yard (owner playt
         expect(props.pieceMeshes().filter(mesh => ids.includes(mesh.userData['instanceId'] as string) && mesh.parent)).toEqual([]);
         const table = at(props, drift.instanceId);
         const top = topOf(table);
-        // Fitted to its 2×2 footprint as the room fits it: 0.92 of a unit across, so 0.276 high.
-        expect(top).toBeCloseTo(flatHeight + 0.3 * 0.92, 6);
+        // Fitted to its 2×2 footprint as the room fits it: 0.99 of a unit across, so 0.297 high.
+        expect(top).toBeCloseTo(flatHeight + 0.3 * FURNITURE_3D_FIT.footprintFill, 6);
         expect(topOf(at(props, stump.instanceId))).toBeCloseTo(flatHeight + 0.85 * HOME_3D.cellWorld, 6);
         // The candle's feet on that top, over the table's own box.
         const lit = at(props, candle.instanceId);

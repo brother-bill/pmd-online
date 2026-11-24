@@ -22,7 +22,10 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    needs neither. The blade lawn (`camp-3d-blade-grass.ts`, a camp
  *    whose biome grows blades asks for it at build) is a chunk of its own
  *    too: every camp with grass grows blades since 2026-11-23, and the
- *    tufts stay behind in this chunk for a biome row without them. So are
+ *    tufts stay behind in this chunk for a biome row without them. So is
+ *    its ground cover (`camp-3d-ground-cover.ts`, #4818: clover, ferns,
+ *    specks and litter on the lawn's own ground reading), asked for with
+ *    the lawn where the camp's row is on. So are
  *    the wild flowers (`camp-3d-wild-flowers.ts`, asked for the first time
  *    a setting shows them: never on Low or the software row). Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
  *    to the next 5 KB (held both ways, so it stays a measure), never above
@@ -141,6 +144,8 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         expect(editor).toEqual([]);
         // So is the Forest's blade lawn (`Camp3dScene.loadBladeGrass`, its builder and shader), asked for at build.
         expect(inputs.filter(input => /camp-3d-blade-grass\.ts/.test(input))).toEqual([]);
+        // …and its ground cover (`Camp3dScene.loadGroundCover`: clover, ferns, specks and litter), asked for with the lawn.
+        expect(inputs.filter(input => /camp-3d-ground-cover\.ts/.test(input))).toEqual([]);
         // And the wild flowers' scatter and draws (`Camp3dScene.loadWildFlowers`), asked for when a setting first shows them:
         // only their small host (`camp-3d-wild-flower-host.ts`) is in here.
         expect(inputs.filter(input => /camp-3d-wild-flowers\.ts/.test(input))).toEqual([]);

@@ -84,6 +84,8 @@ import {
 import { unlockedWildRows } from '../../../../../shared/lib/garden/garden';
 import { isWateringCan } from '../../../../../shared/lib/garden/garden-tend';
 import { PlantingGuideService } from '../../../../home/services/planting-guide.service';
+import { compareBySet, furnitureSetOf } from '../../../../home/lib/furniture-sets';
+import { FURNITURE_SETS } from '../../../../home/config/furniture-sets.config';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { ShopRefreshService } from '../../../services/shop-refresh.service';
@@ -1262,6 +1264,32 @@ export class KecleonShopDialogComponent {
             buyPrice: Math.max(1, Math.round(e.buyPrice * (1 - this.hagglerDiscount()))),
         })),
     );
+    /**
+     * The day's cells as the Wares shelves them: grouped by furniture set,
+     * in the sets table's order, then by name, with the pieces in no set
+     * after (#4820 part 5). A tab filters this list, so every furniture
+     * shelf comes out in that order. Only the day's roll is sorted: the
+     * rows built from the save (swatches, the garden, the workshop) keep
+     * their own order after it. The other counters keep the stock's.
+     */
+    private readonly shelvedStock = computed(() => {
+        const stock = this.pricedStock();
+        if (this.kind !== 'wares') return stock;
+        const lang = this.document.documentElement.lang || undefined;
+        return [...stock].sort(
+            (a, b) =>
+                compareBySet(a.itemKey, b.itemKey) ||
+                this.rowName(a.itemKey).localeCompare(this.rowName(b.itemKey), lang),
+        );
+    });
+
+    /**
+     * The set members this player owns, one copy or more: in the bag, in
+     * the storeroom or placed at home (a placed piece is still theirs).
+     * Read with the bag in `refresh`, so a purchase moves the count.
+     */
+    private readonly ownedSetPieces = signal<ReadonlySet<string>>(new Set());
+
     /** Bag rows with the Haggler sell bonus applied (what sell() pays). */
     protected readonly pricedBag = computed(() =>
         this.bag().map(r => ({
@@ -1312,7 +1340,7 @@ export class KecleonShopDialogComponent {
      * one place to look a cell's id up.
      */
     protected readonly buyable = computed<ShopStockEntry[]>(() => [
-        ...this.pricedStock(),
+        ...this.shelvedStock(),
         ...this.swatches(),
         ...this.garden(),
         ...this.workshop(),
@@ -1771,6 +1799,8 @@ export class KecleonShopDialogComponent {
         if (row.stickyQty > 0) parts.push(`${this.stickyMark()} ×${row.stickyQty}`);
         const season = this.seasonOf(row);
         if (season) parts.push(season);
+        const set = this.setOf(row);
+        if (set) parts.push(set);
         const reason = this.reasonFor(row);
         if (reason) parts.push(reason);
         return parts.join(' · ');
@@ -1786,6 +1816,24 @@ export class KecleonShopDialogComponent {
         const season = this.serverStock()?.season;
         if (!season) return '';
         return this.t('story.shop.wares.seasonal_row', { season: this.t(waresSeasonNameKey(season.id)) });
+    }
+
+    /**
+     * The furniture set a Buy-side row belongs to and how much of it the
+     * player owns ("Woodland Cottage set, 3 of 6 owned"), or '' for a piece
+     * in no set (#4820 part 5). In words, in the label and the Buy panel,
+     * never a tint. The Sell side does not say it, as with the season.
+     */
+    private setOf(row: ShopRow): string {
+        if (this.tab() === 'sell') return '';
+        const set = furnitureSetOf(row.key);
+        if (!set) return '';
+        const owned = this.ownedSetPieces();
+        return this.t('story.shop.wares.set_progress', {
+            set: this.t(set.nameKey),
+            owned: set.members.filter(id => owned.has(id)).length,
+            total: set.members.length,
+        });
     }
 
     /** The whole cell in words — what a screen reader hears on focus. */
@@ -2379,6 +2427,13 @@ export class KecleonShopDialogComponent {
             stations: new Set(WORKSHOP_STATIONS.filter(id => owned(id) || isFurniturePlaced(home.rooms, id))),
             tools: new Set(WORKSHOP_TOOLS.filter(owned)),
         });
+        this.ownedSetPieces.set(
+            new Set(
+                FURNITURE_SETS.flatMap(set => set.members).filter(
+                    id => owned(id) || isFurniturePlaced(home.rooms, id),
+                ),
+            ),
+        );
     }
 }
 
