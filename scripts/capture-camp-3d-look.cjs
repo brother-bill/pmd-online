@@ -66,6 +66,8 @@ const HIDE_CHROME = [
 ].join(', ') + ' { visibility: hidden !important; }';
 
 const LONG = 300_000;
+/** How long a camp other than the Snow waits for its first wild flower before shooting without. */
+const FLOWER_WAIT = 120_000;
 /** Drawn frames after the light is pinned, before the shot. */
 const SHOT_FRAMES = 4;
 /** A pace that holds the camp still for the length of a shot (one frame per ~16 minutes). */
@@ -140,6 +142,9 @@ async function camp(page, terrain, results) {
     if (terrain !== 'snow') {
         await page.waitForFunction(() => (window.__pmdTestApi.camp3d.state().counts?.grass ?? 0) > 0, undefined, { timeout: LONG })
             .catch(() => log(`   ${terrain}: no grass after ${LONG / 1000}s`));
+        // Their files can land after the lawn: a settle read before them counted 0 on the Garden.
+        await page.waitForFunction(() => (window.__pmdTestApi.camp3d.state().counts?.wildFlowers ?? 0) > 0, undefined, { timeout: FLOWER_WAIT })
+            .catch(() => log(`   ${terrain}: no wild flowers after ${FLOWER_WAIT / 1000}s`));
     }
     const ready = await settled(page, `${terrain} counts`, () => page.evaluate(() => {
         const c = window.__pmdTestApi.camp3d.state().counts;

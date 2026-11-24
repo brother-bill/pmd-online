@@ -93,6 +93,6 @@ flowers are plants drawn.
 | Cliff | [day](before/camp-3d-cliff-day-start.jpg) | [golden](before/camp-3d-cliff-golden-start.jpg) | — | 122,400 | 92 | 299, 1184, 8, 12, 24, 29 |
 | Cave Stop | [day](before/camp-3d-cavestop-day-start.jpg) | [golden](before/camp-3d-cavestop-golden-start.jpg) | — | 171,360 | 24 | 278, 1579, 430, 115, 55, 404 |
 | Snow | [day](before/camp-3d-snow-day-start.jpg) | [golden](before/camp-3d-snow-golden-start.jpg) | — | 0 | 0 | 354, 1842, 0, 47, 40, 155 |
-| Canyon | not taken | | | | | |
+| Canyon | [day](before/camp-3d-canyon-day-start.jpg) | [golden](before/camp-3d-canyon-golden-start.jpg) | — | 85,952 | 41 | 434, 2288, 8, 47, 41, 68 |
 | Spring | not taken | | | | | |
 | Garden | not taken | | | | | |
