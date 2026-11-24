@@ -6,7 +6,8 @@
  * (default `dist/home-surfaces-woven`, one `<tileset>-both.png` a tileset)
  * and the grades in `src/app/shared/config/swatch-fit.config.ts`, and cuts
  * each kept surface out of its room: the back wall's face for a wall, the
- * middle of the floor for a floor. Every room shot shares one camera (the
+ * back half of the floor for a floor (clear of the player, who stands at
+ * its middle, and of the door). Every room shot shares one camera (the
  * stage camera's default framing on the empty tier-2 room, 900x421 clip),
  * so the two cuts are fixed rectangles. A kept surface whose shot is
  * missing fails the run.
@@ -32,7 +33,7 @@ for (let i = 2; i < process.argv.length; i++) {
 /** The cuts, in the 900x421 room shot's pixels. */
 const CUTS = {
     wall: { x: 165, y: 86, w: 555, h: 80 },
-    floor: { x: 180, y: 178, w: 530, h: 200 },
+    floor: { x: 178, y: 172, w: 534, h: 96 },
 };
 const COLUMNS = { wall: 2, floor: 3 };
 const PER_SHEET = { wall: 24, floor: 24 };
