@@ -1,0 +1,868 @@
+{
+  "_doc": "Art order for an approved furniture set (#4820 part 4). Read with README.md beside this file. \"newPieces\" are the rows still to be made, each with its 3D model brief (null for a flat row, whose 2D sheet is its 3D art) and its 2D objects/ sheet; \"existingPieces\" join as they are or after the run-time remap or re-texture, and need no new piece. Footprints, art boxes, layers and looks are copied from the approved proposal (../README.md); hexes from src/app/shared/config/furniture-palette.config.ts. 2D art = sourcePx * 2/3 to the nearest px.",
+  "set": {
+    "id": "chart",
+    "orderAmongSets": 4,
+    "name": "Chartroom Study",
+    "room": "study",
+    "prefix": "chart_",
+    "proposal": "../README.md",
+    "board": "../set-chart.png",
+    "materials": "Hearth Walnut `#513126`, Lantern Brass `#ebb061`, Berry Red `#972627`, Village Linen `#f4e3d0`.",
+    "fitsTogether": "Hearth Walnut with brass corner caps on every case and table, a compass-rose inlay (rug, map table, map chest), Berry Red leather seats. The wide bookcase and its corner case share a 26 px top line and fill a whole wall end to end.",
+    "completeWith": "14 of 20 distinct members placed (about two thirds). Its existing rows alone number 12, so it ships with its NEW rows: the existing ones cannot complete it.",
+    "roomEffects": "`{ mood: 'solemn', light: 'candle' }`: a candlelit tint, and the residents keep still and quiet, as over a map."
+  },
+  "totals": {
+    "pieces": 20,
+    "existingAsIs": 4,
+    "existingRemapped": 8,
+    "existingRetextured": 0,
+    "new": 8,
+    "newModels": 7,
+    "newModelsSmall": 5,
+    "newFlat": 1,
+    "newSheets2d": 8,
+    "tripoCreditsFirstPass": 245,
+    "completeWith": "14 of 20 distinct members placed (about two thirds). Its existing rows alone number 12, so it ships with its NEW rows: the existing ones cannot complete it."
+  },
+  "orderOfWork": [
+    {
+      "step": 1,
+      "what": "Pieces that meet another's line, and the table",
+      "pieces": [
+        "chart_bookcase_corner",
+        "chart_map_table",
+        "chart_map_chest"
+      ]
+    },
+    {
+      "step": 2,
+      "what": "Seating",
+      "pieces": [
+        "chart_captain_chair"
+      ]
+    },
+    {
+      "step": 3,
+      "what": "Lights",
+      "pieces": [
+        "chart_ship_lantern"
+      ]
+    },
+    {
+      "step": 4,
+      "what": "Table-top decor",
+      "pieces": [
+        "chart_spyglass",
+        "chart_inkstand"
+      ]
+    },
+    {
+      "step": 5,
+      "what": "Flat, any time in the pass",
+      "pieces": [
+        "chart_compass_rug"
+      ]
+    }
+  ],
+  "newPieces": [
+    {
+      "n": 2,
+      "id": "chart_captain_chair",
+      "label": "Captain's chair (desk and table)",
+      "group": "Work",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 20
+        },
+        "cellsTall": 1.2,
+        "note": "Stands no taller than its picture, 1.2 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "Hearth Walnut captain's chair, round back, Berry Red seat pad, a row of brass studs: matches the desk and the map table",
+      "sourceAndPrice": "Wares, medium band (850 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "chart_captain_chair",
+        "materials": [
+          {
+            "id": "hearthWalnut",
+            "name": "Hearth Walnut",
+            "hex": "#513126"
+          },
+          {
+            "id": "berryRed",
+            "name": "Berry Red",
+            "hex": "#972627"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A captain's chair: a low rounded curved back rail on turned spindles that sweeps into the arms, in dark Hearth Walnut (#513126) wood, a Berry Red (#972627) leather seat pad, a row of small Lantern Brass (#ebb061) studs along the back rail. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/chart_captain_chair.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> chart_captain_chair --small --textures webp",
+        "registryRow": "'chart_captain_chair': roomShipped('chart_captain_chair')"
+      },
+      "sheet2d": {
+        "key": "objects/Chart_Captain_Chair.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 30
+        },
+        "art": {
+          "w": 16,
+          "h": 20
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Extra_Desk_Writing.None.png",
+        "paletteLock": [
+          "#513126",
+          "#972627",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "walnut captain's chair with a round back, a red seat pad and brass studs"
+      }
+    },
+    {
+      "n": 3,
+      "id": "chart_map_table",
+      "label": "Map table",
+      "group": "Work",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 22
+        },
+        "cellsTall": 1.4,
+        "line": "A table: its top at 0.85 cells (`FURNITURE_3D_HEIGHTS.tableTopCells`).",
+        "note": "Stands no taller than its picture, 1.4 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "Hearth Walnut trestle table with a compass-rose inlay, a Village Linen map spread on it, a brass weight on each corner",
+      "sourceAndPrice": "Wares, large band (2,400 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "chart_map_table",
+        "materials": [
+          {
+            "id": "hearthWalnut",
+            "name": "Hearth Walnut",
+            "hex": "#513126"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A square trestle map table in dark Hearth Walnut (#513126) wood with Lantern Brass (#ebb061) corner caps, a compass rose inlaid in the top, a Village Linen (#f4e3d0) parchment map spread across it, a small Lantern Brass (#ebb061) weight on each corner of the map. Square, low. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/chart_map_table.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> chart_map_table --textures webp",
+        "registryRow": "'chart_map_table': roomShipped('chart_map_table')"
+      },
+      "sheet2d": {
+        "key": "objects/Chart_Map_Table.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 33
+        },
+        "art": {
+          "w": 32,
+          "h": 22
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Extra_Desk_Writing.None.png",
+        "paletteLock": [
+          "#513126",
+          "#f4e3d0",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "square walnut trestle map table with a compass-rose inlay, a linen map and brass corner weights"
+      }
+    },
+    {
+      "n": 4,
+      "id": "chart_map_chest",
+      "label": "Map chest",
+      "group": "Work",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 18
+        },
+        "cellsTall": 1.1,
+        "note": "Stands no taller than its picture, 1.1 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "low Hearth Walnut flat-file chest of five wide drawers with brass label plates; sits flush under a wall chart",
+      "sourceAndPrice": "Wares, medium band (850 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "chart_map_chest",
+        "materials": [
+          {
+            "id": "hearthWalnut",
+            "name": "Hearth Walnut",
+            "hex": "#513126"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A low wide flat-file map chest of five wide shallow drawers in dark Hearth Walnut (#513126) wood, each drawer with a Lantern Brass (#ebb061) label plate and pull, Lantern Brass (#ebb061) corner caps. Twice as wide as it is deep, low, a little over knee height. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/chart_map_chest.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> chart_map_chest --textures webp",
+        "registryRow": "'chart_map_chest': roomShipped('chart_map_chest')"
+      },
+      "sheet2d": {
+        "key": "objects/Chart_Map_Chest.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 27
+        },
+        "art": {
+          "w": 32,
+          "h": 18
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Bookcase_Wide.None.png",
+        "paletteLock": [
+          "#513126",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "low walnut map chest of five wide drawers with brass label plates"
+      }
+    },
+    {
+      "n": 6,
+      "id": "chart_bookcase_corner",
+      "label": "Corner bookcase",
+      "group": "Books",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 26
+        },
+        "cellsTall": 1.6,
+        "line": "The wide bookcase's top line: 26 px of the art box, as `bookcase_wide`.",
+        "note": "Stands no taller than its picture, 1.6 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "quarter-round Hearth Walnut case at the wide bookcase's height, so the two close a wall corner",
+      "sourceAndPrice": "Wares, medium band (850 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "chart_bookcase_corner",
+        "materials": [
+          {
+            "id": "hearthWalnut",
+            "name": "Hearth Walnut",
+            "hex": "#513126"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A quarter-round corner bookcase: two straight sides meeting at a right angle at the back and a curved open front, three curved shelves full of books, in dark Hearth Walnut (#513126) wood with Lantern Brass (#ebb061) corner caps on its top. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/chart_bookcase_corner.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> chart_bookcase_corner --small --textures webp",
+        "registryRow": "'chart_bookcase_corner': roomShipped('chart_bookcase_corner')"
+      },
+      "sheet2d": {
+        "key": "objects/Chart_Bookcase_Corner.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 39
+        },
+        "art": {
+          "w": 16,
+          "h": 26
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Bookcase_Wide.None.png",
+        "paletteLock": [
+          "#513126",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "quarter-round walnut corner bookcase full of books, as tall as the wide bookcase"
+      }
+    },
+    {
+      "n": 13,
+      "id": "chart_ship_lantern",
+      "label": "Ship's lantern",
+      "group": "Light",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 18
+        },
+        "cellsTall": 1.1,
+        "depthCells": 0.45,
+        "note": "Hangs 1.1 cells tall and 1 wide; stands out from the wall about 0.45 cells, its back flat on the wall."
+      },
+      "look": "brass ship's lantern on a Hearth Walnut bracket; warm pool at dusk",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "glow": "A warm pool at dusk (the row's `emissive`); the glass is the lit part, never baked.",
+      "model": {
+        "slot": "chart_ship_lantern",
+        "materials": [
+          {
+            "id": "hearthWalnut",
+            "name": "Hearth Walnut",
+            "hex": "#513126"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A ship's lantern hanging from a short wall bracket: a Lantern Brass (#ebb061) lantern with a domed top, a ring handle and glass panes, the bracket a curved Hearth Walnut (#513126) wood arm on a small back plate. Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/chart_ship_lantern.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> chart_ship_lantern --small --textures webp",
+        "registryRow": "'chart_ship_lantern': roomShipped('chart_ship_lantern')",
+        "flatTable": "chart_ship_lantern: ownModel('chart_ship_lantern')"
+      },
+      "sheet2d": {
+        "key": "objects/Chart_Ship_Lantern.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 27
+        },
+        "art": {
+          "w": 16,
+          "h": 18
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Explorer_Compass.None.png",
+        "paletteLock": [
+          "#513126",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "brass ship's lantern on a walnut wall bracket"
+      }
+    },
+    {
+      "n": 14,
+      "id": "chart_compass_rug",
+      "label": "Compass rug",
+      "group": "Floor",
+      "layer": "rug",
+      "footprint": {
+        "w": 3,
+        "h": 2
+      },
+      "rotations": 2,
+      "heightGuide": {
+        "artPx": {
+          "w": 48,
+          "h": 32
+        },
+        "cellsTall": 2.0,
+        "note": "No model: 3D draws this 2D picture, so the art box is the whole guide."
+      },
+      "look": "Berry Red rug with a Village Linen compass rose and a brass-thread border",
+      "sourceAndPrice": "craft: Loom, small band (sells 65)",
+      "draw3d": "flat",
+      "model": null,
+      "flatTable": "chart_compass_rug: FLAT",
+      "sheet2d": {
+        "key": "objects/Chart_Compass_Rug.None.png",
+        "sourcePx": {
+          "w": 72,
+          "h": 48
+        },
+        "art": {
+          "w": 48,
+          "h": 32
+        },
+        "method": "PixelLab",
+        "reference": "this piece cropped from the set board (`../set-chart.png`)",
+        "styleRef": "objects/Rug_Round.None.png",
+        "paletteLock": [
+          "#972627",
+          "#f4e3d0",
+          "#ebb061"
+        ],
+        "when": "in the 3D pass: this picture IS its 3D art",
+        "description": "Berry Red rug with a linen compass rose in the middle and a brass-thread border, three cells by two, seen straight from above, filling its cells",
+        "materials": [
+          {
+            "id": "berryRed",
+            "name": "Berry Red",
+            "hex": "#972627"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ]
+      }
+    },
+    {
+      "n": 18,
+      "id": "chart_spyglass",
+      "label": "Spyglass",
+      "group": "Decor",
+      "layer": "surface",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 10
+        },
+        "cellsTall": 0.6,
+        "note": "Stands no taller than its picture, 0.6 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "brass spyglass on a Hearth Walnut cradle",
+      "sourceAndPrice": "craft: Anvil, small band (sells 65)",
+      "draw3d": "model",
+      "model": {
+        "slot": "chart_spyglass",
+        "materials": [
+          {
+            "id": "hearthWalnut",
+            "name": "Hearth Walnut",
+            "hex": "#513126"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A closed brass spyglass telescope lying on a small two-arm cradle stand; the spyglass in Lantern Brass (#ebb061), the cradle in dark Hearth Walnut (#513126) wood. A small tabletop object. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/chart_spyglass.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> chart_spyglass --small --textures webp",
+        "registryRow": "'chart_spyglass': roomShipped('chart_spyglass')"
+      },
+      "sheet2d": {
+        "key": "objects/Chart_Spyglass.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 15
+        },
+        "art": {
+          "w": 16,
+          "h": 10
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Explorer_Compass.None.png",
+        "paletteLock": [
+          "#513126",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "brass spyglass on a walnut cradle"
+      }
+    },
+    {
+      "n": 19,
+      "id": "chart_inkstand",
+      "label": "Inkstand",
+      "group": "Decor",
+      "layer": "surface",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 10
+        },
+        "cellsTall": 0.6,
+        "note": "Stands no taller than its picture, 0.6 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "walnut tray, a brass inkwell and a quill, a folded linen letter",
+      "sourceAndPrice": "craft: Crafting Table, decor band (sells 12)",
+      "draw3d": "model",
+      "model": {
+        "slot": "chart_inkstand",
+        "materials": [
+          {
+            "id": "hearthWalnut",
+            "name": "Hearth Walnut",
+            "hex": "#513126"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A writing inkstand: a small dark Hearth Walnut (#513126) wood tray holding a round Lantern Brass (#ebb061) inkwell with a Village Linen (#f4e3d0) feather quill in it, and a folded Village Linen (#f4e3d0) letter beside it. A small tabletop object. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/chart_inkstand.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> chart_inkstand --small --textures webp",
+        "registryRow": "'chart_inkstand': roomShipped('chart_inkstand')"
+      },
+      "sheet2d": {
+        "key": "objects/Chart_Inkstand.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 15
+        },
+        "art": {
+          "w": 16,
+          "h": 10
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Explorer_Compass.None.png",
+        "paletteLock": [
+          "#513126",
+          "#f4e3d0",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "walnut inkstand with a brass inkwell, a quill and a folded letter"
+      }
+    }
+  ],
+  "existingPieces": [
+    {
+      "n": 1,
+      "id": "extra_desk_writing",
+      "label": "Desk",
+      "group": "Work",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 18
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "top #2e2c28 → Hearth Walnut; body #7a562e → Hearth Walnut",
+      "auditFate": "remap"
+    },
+    {
+      "n": 5,
+      "id": "bookcase_wide",
+      "label": "Wide bookcase",
+      "group": "Books",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 26
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "#804e3a → Hearth Walnut (its #4e352b already is)",
+      "auditFate": "remap"
+    },
+    {
+      "n": 7,
+      "id": "explorer_scrolls",
+      "label": "Scroll basket",
+      "group": "Books",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 20
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "basket #98643d → Honey Pine; paper → Village Linen",
+      "auditFate": "remap"
+    },
+    {
+      "n": 8,
+      "id": "explorer_globe",
+      "label": "Globe",
+      "group": "Instruments",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 22
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "stand #5f3b22, #95592e → Hearth Walnut; the globe stays",
+      "auditFate": "remap"
+    },
+    {
+      "n": 9,
+      "id": "explorer_compass",
+      "label": "Compass",
+      "group": "Instruments",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 24
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "case #e4c799 → Lantern Brass; wood #986938 → Hearth Walnut",
+      "auditFate": "remap"
+    },
+    {
+      "n": 10,
+      "id": "extra_grandfather_clock_2",
+      "label": "Grandfather clock",
+      "group": "Instruments",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 20
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "#a6643f, #874c31 → Hearth Walnut",
+      "auditFate": "remap"
+    },
+    {
+      "n": 11,
+      "id": "extra_fireplace_small",
+      "label": "Small fireplace",
+      "group": "Hearth",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 18
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "mantel #985f3f, #5e4239 → Hearth Walnut; stones #a58c7f, #705a52 → River Stone",
+      "auditFate": "remap"
+    },
+    {
+      "n": 12,
+      "id": "glass_lamp",
+      "label": "Desk lamp",
+      "group": "Light",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 20
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "foot #613728 → Hearth Walnut; glass stays",
+      "auditFate": "remap"
+    },
+    {
+      "n": 15,
+      "id": "explorer_map",
+      "label": "Treasure map",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 16
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D wall row, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 16,
+      "id": "explorer_poster",
+      "label": "Wanted poster",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 20
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D wall row, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 17,
+      "id": "wall_star_chart",
+      "label": "Star chart",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 18
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D wall row, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 20,
+      "id": "extra_succulent",
+      "label": "Succulent",
+      "group": "Plant",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 20
+      },
+      "status": "existing, as is",
+      "fate": "keep",
+      "artWork": "as is: no art work",
+      "change": "as is: a living plant",
+      "auditFate": "keep"
+    }
+  ]
+}

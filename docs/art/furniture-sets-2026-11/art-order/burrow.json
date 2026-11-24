@@ -1,0 +1,1067 @@
+{
+  "_doc": "Art order for an approved furniture set (#4820 part 4). Read with README.md beside this file. \"newPieces\" are the rows still to be made, each with its 3D model brief (null for a flat row, whose 2D sheet is its 3D art) and its 2D objects/ sheet; \"existingPieces\" join as they are or after the run-time remap or re-texture, and need no new piece. Footprints, art boxes, layers and looks are copied from the approved proposal (../README.md); hexes from src/app/shared/config/furniture-palette.config.ts. 2D art = sourcePx * 2/3 to the nearest px.",
+  "set": {
+    "id": "burrow",
+    "orderAmongSets": 1,
+    "name": "Snug Burrow",
+    "room": "bedroom",
+    "prefix": "burrow_",
+    "proposal": "../README.md",
+    "board": "../set-burrow.png",
+    "materials": "Orchard Oak `#a56240`, Village Linen `#f4e3d0`, Lake Blue `#457bbc`, Lantern Brass `#ebb061`.",
+    "fitsTogether": "rounded \"burrow arch\" tops on every case piece, Lake Blue quilting with Village Linen piping, and one brass knob style. The bed, its two nightstands and the foot bench share the bed frame's 14 px rail height, so they read as one bed wall; the headboard shelf hangs at the headboard's top line.",
+    "completeWith": "15 of 22 distinct members placed (about two thirds). Its existing rows alone number 12, so it ships with its NEW rows: the existing ones cannot complete it.",
+    "roomEffects": "`{ mood: 'restful', light: 'moonlit' }`: the residents doze where they stand, under a cool moonlit tint."
+  },
+  "totals": {
+    "pieces": 22,
+    "existingAsIs": 4,
+    "existingRemapped": 7,
+    "existingRetextured": 1,
+    "new": 10,
+    "newModels": 9,
+    "newModelsSmall": 6,
+    "newFlat": 1,
+    "newSheets2d": 10,
+    "tripoCreditsFirstPass": 315,
+    "completeWith": "15 of 22 distinct members placed (about two thirds). Its existing rows alone number 12, so it ships with its NEW rows: the existing ones cannot complete it."
+  },
+  "orderOfWork": [
+    {
+      "step": 1,
+      "what": "The anchor",
+      "pieces": [
+        "wardrobe_closet (re-texture, existing)"
+      ]
+    },
+    {
+      "step": 2,
+      "what": "The bed wall: pieces that meet the bed's rail and width",
+      "pieces": [
+        "burrow_nightstand",
+        "burrow_bed_bench",
+        "burrow_headboard_shelf"
+      ]
+    },
+    {
+      "step": 3,
+      "what": "Seating",
+      "pieces": [
+        "burrow_chair",
+        "burrow_floor_cushion"
+      ]
+    },
+    {
+      "step": 4,
+      "what": "Wall pieces",
+      "pieces": [
+        "burrow_peg_rail"
+      ]
+    },
+    {
+      "step": 5,
+      "what": "Lights",
+      "pieces": [
+        "burrow_wall_sconce"
+      ]
+    },
+    {
+      "step": 6,
+      "what": "Table-top decor",
+      "pieces": [
+        "burrow_bedside_clock",
+        "burrow_book_stack"
+      ]
+    },
+    {
+      "step": 7,
+      "what": "Flat, any time in the pass",
+      "pieces": [
+        "burrow_curtains"
+      ]
+    }
+  ],
+  "newPieces": [
+    {
+      "n": 2,
+      "id": "burrow_nightstand",
+      "label": "Nightstand (a pair)",
+      "group": "Sleep",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 18
+        },
+        "cellsTall": 1.1,
+        "line": "Its top is the bed rail: the 14 px line of the art box (about 0.9 cells), level with `burrow_bed_bench` and the frame of `bed_double`.",
+        "note": "Stands no taller than its picture, 1.1 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "Orchard Oak arch-topped box at the bed rail's height, one drawer, a brass knob, a linen runner. Placed either side of the bed, flush against it",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "burrow_nightstand",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A small bedside nightstand: a box cabinet with a rounded arch-shaped top edge, one drawer with a round knob, a short open shelf under it, on four short stubby feet. Body in Orchard Oak (#a56240) wood with a soft grain; knob in Lantern Brass (#ebb061); a folded Village Linen (#f4e3d0) cloth runner lying across the top. Low and compact, a little wider than it is tall. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/burrow_nightstand.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> burrow_nightstand --small --textures webp",
+        "registryRow": "'burrow_nightstand': roomShipped('burrow_nightstand')"
+      },
+      "sheet2d": {
+        "key": "objects/Burrow_Nightstand.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 27
+        },
+        "art": {
+          "w": 16,
+          "h": 18
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Dresser_Front.None.png",
+        "paletteLock": [
+          "#a56240",
+          "#f4e3d0",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "small arch-topped oak nightstand with one drawer, a brass knob and a linen runner on top"
+      }
+    },
+    {
+      "n": 3,
+      "id": "burrow_bed_bench",
+      "label": "Foot bench",
+      "group": "Sleep",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 14
+        },
+        "cellsTall": 0.9,
+        "line": "Exactly the bed's width (2 cells); its seat on the bed rail line, 14 px of the art box (about 0.9 cells).",
+        "note": "Stands no taller than its picture, 0.9 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "quilted Lake Blue seat on an Orchard Oak frame, exactly the bed's width, sits flush at its foot",
+      "sourceAndPrice": "craft: Sewing Machine, medium band (sells 210)",
+      "draw3d": "model",
+      "model": {
+        "slot": "burrow_bed_bench",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lakeBlue",
+            "name": "Lake Blue",
+            "hex": "#457bbc"
+          }
+        ],
+        "tripoPrompt": "A long low upholstered bench for the foot of a double bed: a quilted padded seat in Lake Blue (#457bbc) fabric with Village Linen (#f4e3d0) piping along its edges, on a simple Orchard Oak (#a56240) wood frame with four short turned legs and arched aprons. Twice as wide as it is deep, low, about knee height. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/burrow_bed_bench.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> burrow_bed_bench --textures webp",
+        "registryRow": "'burrow_bed_bench': roomShipped('burrow_bed_bench')"
+      },
+      "sheet2d": {
+        "key": "objects/Burrow_Bed_Bench.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 21
+        },
+        "art": {
+          "w": 32,
+          "h": 14
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Bed_Double_Front.None.png",
+        "paletteLock": [
+          "#a56240",
+          "#f4e3d0",
+          "#457bbc"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "low bed-end bench, quilted blue seat with linen piping on an oak frame"
+      }
+    },
+    {
+      "n": 4,
+      "id": "burrow_headboard_shelf",
+      "label": "Headboard shelf",
+      "group": "Sleep",
+      "layer": "wall",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 12
+        },
+        "cellsTall": 0.8,
+        "line": "The bed's width (2 cells); it hangs at the headboard's top line.",
+        "depthCells": 0.35,
+        "note": "Hangs 0.8 cells tall and 2 wide; stands out from the wall about 0.35 cells, its back flat on the wall."
+      },
+      "look": "arched Orchard Oak wall shelf the bed's width, hung over the headboard; holds a few books and a jar",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "burrow_headboard_shelf",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "berryRed",
+            "name": "Berry Red",
+            "hex": "#972627"
+          },
+          {
+            "id": "lakeBlue",
+            "name": "Lake Blue",
+            "hex": "#457bbc"
+          },
+          {
+            "id": "terracotta",
+            "name": "Terracotta",
+            "hex": "#ba6137"
+          }
+        ],
+        "tripoPrompt": "A long wall shelf with a rounded arch-shaped back board and two curved brackets underneath, in Orchard Oak (#a56240) wood; on the shelf a few upright books with spines in Lake Blue (#457bbc), Berry Red (#972627) and Village Linen (#f4e3d0), and one small round Terracotta (#ba6137) clay jar. Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/burrow_headboard_shelf.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> burrow_headboard_shelf --textures webp",
+        "registryRow": "'burrow_headboard_shelf': roomShipped('burrow_headboard_shelf')",
+        "flatTable": "burrow_headboard_shelf: ownModel('burrow_headboard_shelf')"
+      },
+      "sheet2d": {
+        "key": "objects/Burrow_Headboard_Shelf.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 18
+        },
+        "art": {
+          "w": 32,
+          "h": 12
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Wall_Plant_Shelf.None.png",
+        "paletteLock": [
+          "#a56240",
+          "#f4e3d0",
+          "#972627",
+          "#457bbc",
+          "#ba6137"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "arched oak wall shelf the width of a bed, a few books and a small clay jar on it"
+      }
+    },
+    {
+      "n": 8,
+      "id": "burrow_peg_rail",
+      "label": "Peg rail",
+      "group": "Storage",
+      "layer": "wall",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 12
+        },
+        "cellsTall": 0.8,
+        "depthCells": 0.3,
+        "note": "Hangs 0.8 cells tall and 2 wide; stands out from the wall about 0.3 cells, its back flat on the wall."
+      },
+      "look": "Orchard Oak rail with four brass pegs, a scarf and a satchel hung on it; goes flush beside the wardrobe",
+      "sourceAndPrice": "craft: Crafting Table, small band (sells 65)",
+      "draw3d": "model",
+      "model": {
+        "slot": "burrow_peg_rail",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lakeBlue",
+            "name": "Lake Blue",
+            "hex": "#457bbc"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A wall-mounted peg rail: one long Orchard Oak (#a56240) wood board with rounded ends and four round Lantern Brass (#ebb061) pegs; a knitted Lake Blue (#457bbc) scarf hangs from one peg and a small Village Linen (#f4e3d0) canvas satchel with a strap hangs from another. Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/burrow_peg_rail.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> burrow_peg_rail --textures webp",
+        "registryRow": "'burrow_peg_rail': roomShipped('burrow_peg_rail')",
+        "flatTable": "burrow_peg_rail: ownModel('burrow_peg_rail')"
+      },
+      "sheet2d": {
+        "key": "objects/Burrow_Peg_Rail.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 18
+        },
+        "art": {
+          "w": 32,
+          "h": 12
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Explorer_Bag.None.png",
+        "paletteLock": [
+          "#a56240",
+          "#f4e3d0",
+          "#457bbc",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "oak peg rail with four brass pegs, a blue scarf and a linen satchel hung on it"
+      }
+    },
+    {
+      "n": 11,
+      "id": "burrow_chair",
+      "label": "Table chair (a pair)",
+      "group": "Sit",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 22
+        },
+        "cellsTall": 1.4,
+        "note": "Stands no taller than its picture, 1.4 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "arch-backed Orchard Oak chair with a Lake Blue quilted seat pad: the table's matching chair",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "burrow_chair",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lakeBlue",
+            "name": "Lake Blue",
+            "hex": "#457bbc"
+          }
+        ],
+        "tripoPrompt": "A dining chair with a rounded arch-shaped back with one open arch cut-out, four straight legs, in Orchard Oak (#a56240) wood; a quilted Lake Blue (#457bbc) seat pad tied on with small Village Linen (#f4e3d0) ties. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/burrow_chair.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> burrow_chair --small --textures webp",
+        "registryRow": "'burrow_chair': roomShipped('burrow_chair')"
+      },
+      "sheet2d": {
+        "key": "objects/Burrow_Chair.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 33
+        },
+        "art": {
+          "w": 16,
+          "h": 22
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Chair_Soft.None.png",
+        "paletteLock": [
+          "#a56240",
+          "#f4e3d0",
+          "#457bbc"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "arch-backed oak chair with a quilted blue seat pad"
+      }
+    },
+    {
+      "n": 12,
+      "id": "burrow_floor_cushion",
+      "label": "Floor cushion",
+      "group": "Sit",
+      "layer": "rug",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 8
+        },
+        "cellsTall": 0.5,
+        "modelCapCells": 0.25,
+        "note": "A rug-layer cushion: its picture is as deep as it is tall, so its model is held to 0.25 cells (`FURNITURE_3D_HEIGHTS.flatModelCells`, like `cushion`), not to its picture."
+      },
+      "look": "round Lake Blue quilted cushion with linen piping, for the rug",
+      "sourceAndPrice": "craft: Sewing Machine, small band (sells 65)",
+      "draw3d": "model",
+      "model": {
+        "slot": "burrow_floor_cushion",
+        "materials": [
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lakeBlue",
+            "name": "Lake Blue",
+            "hex": "#457bbc"
+          }
+        ],
+        "tripoPrompt": "A round plump floor cushion, quilted in Lake Blue (#457bbc) fabric in a diamond stitch, with Village Linen (#f4e3d0) piping around its edge and one covered button in the middle. Much wider than it is tall. A low floor cushion lying flat on the floor. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/burrow_floor_cushion.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> burrow_floor_cushion --small --textures webp",
+        "registryRow": "'burrow_floor_cushion': roomShipped('burrow_floor_cushion')",
+        "flatTable": "burrow_floor_cushion: ownModel('burrow_floor_cushion')",
+        "heightCap": "burrow_floor_cushion: 0.25"
+      },
+      "sheet2d": {
+        "key": "objects/Burrow_Floor_Cushion.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 12
+        },
+        "art": {
+          "w": 16,
+          "h": 8
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Cushion_Floor.None.png",
+        "paletteLock": [
+          "#f4e3d0",
+          "#457bbc"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "round quilted blue floor cushion with linen piping"
+      }
+    },
+    {
+      "n": 14,
+      "id": "burrow_wall_sconce",
+      "label": "Wall sconce",
+      "group": "Light",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 16
+        },
+        "cellsTall": 1.0,
+        "depthCells": 0.4,
+        "note": "Hangs 1.0 cells tall and 1 wide; stands out from the wall about 0.4 cells, its back flat on the wall."
+      },
+      "look": "brass arm with a small Village Linen shade; warm pool at dusk (an emissive row)",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "glow": "A warm pool at dusk (the row's `emissive`); the shade is the lit part, painted plain, never with the glow baked in.",
+      "model": {
+        "slot": "burrow_wall_sconce",
+        "materials": [
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A wall sconce lamp: a small round Lantern Brass (#ebb061) wall plate with one curved arm holding a small drum lamp shade in Village Linen (#f4e3d0) fabric. Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/burrow_wall_sconce.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> burrow_wall_sconce --small --textures webp",
+        "registryRow": "'burrow_wall_sconce': roomShipped('burrow_wall_sconce')",
+        "flatTable": "burrow_wall_sconce: ownModel('burrow_wall_sconce')"
+      },
+      "sheet2d": {
+        "key": "objects/Burrow_Wall_Sconce.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 24
+        },
+        "art": {
+          "w": 16,
+          "h": 16
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Lamp_Table.None.png",
+        "paletteLock": [
+          "#f4e3d0",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "brass wall sconce with a small linen drum shade"
+      }
+    },
+    {
+      "n": 17,
+      "id": "burrow_curtains",
+      "label": "Curtains",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 26
+        },
+        "cellsTall": 1.6,
+        "note": "No model: 3D draws this 2D picture, so the art box is the whole guide."
+      },
+      "look": "Village Linen curtains with Lake Blue tiebacks on a brass rod, drawn to frame the window's 2-cell width exactly",
+      "sourceAndPrice": "craft: Loom, small band (sells 65)",
+      "draw3d": "thin",
+      "model": null,
+      "flatTable": "burrow_curtains: THIN",
+      "sheet2d": {
+        "key": "objects/Burrow_Curtains.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 39
+        },
+        "art": {
+          "w": 32,
+          "h": 26
+        },
+        "method": "PixelLab",
+        "reference": "this piece cropped from the set board (`../set-burrow.png`)",
+        "styleRef": "objects/Window_Wide.None.png",
+        "paletteLock": [
+          "#f4e3d0",
+          "#457bbc",
+          "#ebb061"
+        ],
+        "when": "in the 3D pass: this picture IS its 3D art",
+        "description": "pair of linen curtains drawn open on a brass rod, tied back with blue tiebacks, framing a two-cell window gap; front view, flat on the wall",
+        "materials": [
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lakeBlue",
+            "name": "Lake Blue",
+            "hex": "#457bbc"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ]
+      }
+    },
+    {
+      "n": 19,
+      "id": "burrow_bedside_clock",
+      "label": "Bedside clock",
+      "group": "Decor",
+      "layer": "surface",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 10
+        },
+        "cellsTall": 0.6,
+        "note": "Stands no taller than its picture, 0.6 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "round brass alarm clock with two bells, for a nightstand",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "burrow_bedside_clock",
+        "materials": [
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A round twin-bell alarm clock standing on two little feet, its case and both bells in Lantern Brass (#ebb061), a Village Linen (#f4e3d0) clock face with simple dark hands. A small tabletop object. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/burrow_bedside_clock.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> burrow_bedside_clock --small --textures webp",
+        "registryRow": "'burrow_bedside_clock': roomShipped('burrow_bedside_clock')"
+      },
+      "sheet2d": {
+        "key": "objects/Burrow_Bedside_Clock.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 15
+        },
+        "art": {
+          "w": 16,
+          "h": 10
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Tea_Set.None.png",
+        "paletteLock": [
+          "#f4e3d0",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "round brass twin-bell alarm clock"
+      }
+    },
+    {
+      "n": 20,
+      "id": "burrow_book_stack",
+      "label": "Book stack",
+      "group": "Decor",
+      "layer": "surface",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 10
+        },
+        "cellsTall": 0.6,
+        "note": "Stands no taller than its picture, 0.6 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "three books in Lake Blue, Berry Red and linen, a brass bookmark",
+      "sourceAndPrice": "craft: Crafting Table, decor band (sells 12)",
+      "draw3d": "model",
+      "model": {
+        "slot": "burrow_book_stack",
+        "materials": [
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "berryRed",
+            "name": "Berry Red",
+            "hex": "#972627"
+          },
+          {
+            "id": "lakeBlue",
+            "name": "Lake Blue",
+            "hex": "#457bbc"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A neat stack of three closed books lying flat, the covers in Lake Blue (#457bbc), Berry Red (#972627) and Village Linen (#f4e3d0) cloth, a thin Lantern Brass (#ebb061) bookmark ribbon end sticking out of the top one. A small tabletop object. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/burrow_book_stack.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> burrow_book_stack --small --textures webp",
+        "registryRow": "'burrow_book_stack': roomShipped('burrow_book_stack')"
+      },
+      "sheet2d": {
+        "key": "objects/Burrow_Book_Stack.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 15
+        },
+        "art": {
+          "w": 16,
+          "h": 10
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Tea_Set.None.png",
+        "paletteLock": [
+          "#f4e3d0",
+          "#972627",
+          "#457bbc",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "stack of three books in blue, red and linen with a brass bookmark"
+      }
+    }
+  ],
+  "existingPieces": [
+    {
+      "n": 1,
+      "id": "bed_double",
+      "label": "Bed",
+      "group": "Sleep",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "artPx": {
+        "w": 32,
+        "h": 45
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "frame #794031 → Orchard Oak; the blanket is already Lake Blue (its source)",
+      "auditFate": "remap"
+    },
+    {
+      "n": 5,
+      "id": "wardrobe_closet",
+      "label": "Wardrobe",
+      "group": "Storage",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 40
+      },
+      "status": "existing, re-textured",
+      "fate": "re-texture",
+      "artWork": "re-texture of the shipped model by the operator (Tripo), same id and slot, then its tiers derived again",
+      "change": "re-texture: pink-cast grain (#d6967f) baked into the panels → Orchard Oak",
+      "auditFate": "re-texture"
+    },
+    {
+      "n": 6,
+      "id": "dresser",
+      "label": "Dresser",
+      "group": "Storage",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 25
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "body #9b5637 and #793e27 → Orchard Oak; handles → Lantern Brass",
+      "auditFate": "remap"
+    },
+    {
+      "n": 7,
+      "id": "bookshelf",
+      "label": "Bookshelf",
+      "group": "Storage",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 17,
+        "h": 33
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "#a05124 (80%) → Orchard Oak; the book spines stay",
+      "auditFate": "remap"
+    },
+    {
+      "n": 9,
+      "id": "chair_soft",
+      "label": "Armchair",
+      "group": "Sit",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 18
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "upholstery #876797 (purple) → Lake Blue; legs #714430 → Orchard Oak",
+      "auditFate": "remap"
+    },
+    {
+      "n": 10,
+      "id": "table",
+      "label": "Table",
+      "group": "Sit",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "artPx": {
+        "w": 32,
+        "h": 32
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "one cluster, #b1460f (100%) → Orchard Oak",
+      "auditFate": "remap"
+    },
+    {
+      "n": 13,
+      "id": "lamp",
+      "label": "Bedside lamp",
+      "group": "Light",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 20
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "base #b75012 → Orchard Oak; shade #fedf93 → Village Linen",
+      "auditFate": "remap"
+    },
+    {
+      "n": 15,
+      "id": "rug_round",
+      "label": "Round rug",
+      "group": "Floor",
+      "layer": "rug",
+      "footprint": {
+        "w": 2,
+        "h": 2
+      },
+      "artPx": {
+        "w": 32,
+        "h": 24
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D rug, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 16,
+      "id": "window",
+      "label": "Window",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 24
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D wall row, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 18,
+      "id": "painting_small",
+      "label": "Small painting",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 16
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D wall row, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 21,
+      "id": "bouquet_vase",
+      "label": "Flower vase",
+      "group": "Decor",
+      "layer": "surface",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 16
+      },
+      "status": "existing, as is",
+      "fate": "keep",
+      "artWork": "as is: no art work",
+      "change": "as is: flowers",
+      "auditFate": "keep"
+    },
+    {
+      "n": 22,
+      "id": "plant_tall",
+      "label": "Tall plant",
+      "group": "Plant",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 2
+      },
+      "artPx": {
+        "w": 16,
+        "h": 22
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "pot #774529 → Terracotta; leaves stay",
+      "auditFate": "remap"
+    }
+  ]
+}

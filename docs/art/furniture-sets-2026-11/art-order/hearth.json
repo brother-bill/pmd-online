@@ -1,0 +1,1233 @@
+{
+  "_doc": "Art order for an approved furniture set (#4820 part 4). Read with README.md beside this file. \"newPieces\" are the rows still to be made, each with its 3D model brief (null for a flat row, whose 2D sheet is its 3D art) and its 2D objects/ sheet; \"existingPieces\" join as they are or after the run-time remap or re-texture, and need no new piece. Footprints, art boxes, layers and looks are copied from the approved proposal (../README.md); hexes from src/app/shared/config/furniture-palette.config.ts. 2D art = sourcePx * 2/3 to the nearest px.",
+  "set": {
+    "id": "hearth",
+    "orderAmongSets": 2,
+    "name": "Hearthside Kitchen",
+    "room": "kitchen",
+    "prefix": "hearth_",
+    "proposal": "../README.md",
+    "board": "../set-hearth.png",
+    "materials": "Orchard Oak `#a56240`, Honey Pine `#d49d66`, Kettle Black `#2c2829`, Enamel White `#f0eeec`, River Stone `#857d77`, Lantern Brass `#ebb061`, Meadow Green `#3f6548`.",
+    "fitsTogether": "one counter run: every base module (counter, sink, drawers, corner, work table) is 21 px tall with a River Stone top on the same line, so any order of them reads as one counter; the wall cabinet and pot rack hang on one line above it; Meadow Green gingham behind every glass and under every sink.",
+    "completeWith": "15 of 22 distinct members placed (about two thirds). Its existing rows alone number 8, so it ships with its NEW rows: the existing ones cannot complete it.",
+    "roomEffects": "`{ light: 'dawn', mood: 'cosy' }`: a warm morning tint, and the residents settle and linger."
+  },
+  "totals": {
+    "pieces": 22,
+    "existingAsIs": 3,
+    "existingRemapped": 5,
+    "existingRetextured": 0,
+    "new": 14,
+    "newModels": 13,
+    "newModelsSmall": 8,
+    "newFlat": 1,
+    "newSheets2d": 14,
+    "tripoCreditsFirstPass": 455,
+    "completeWith": "15 of 22 distinct members placed (about two thirds). Its existing rows alone number 8, so it ships with its NEW rows: the existing ones cannot complete it."
+  },
+  "orderOfWork": [
+    {
+      "step": 1,
+      "what": "The counter run, the simplest module first, then the hood over the stove",
+      "pieces": [
+        "hearth_counter_drawers",
+        "hearth_sink",
+        "hearth_counter_corner",
+        "hearth_work_table",
+        "hearth_chimney_hood"
+      ]
+    },
+    {
+      "step": 2,
+      "what": "Seating",
+      "pieces": [
+        "hearth_chair"
+      ]
+    },
+    {
+      "step": 3,
+      "what": "Storage and wall pieces",
+      "pieces": [
+        "hearth_cupboard",
+        "hearth_wall_cabinet",
+        "hearth_pot_rack",
+        "hearth_spice_shelf"
+      ]
+    },
+    {
+      "step": 4,
+      "what": "Lights",
+      "pieces": [
+        "hearth_hanging_lamp"
+      ]
+    },
+    {
+      "step": 5,
+      "what": "Table-top decor",
+      "pieces": [
+        "hearth_cutting_board",
+        "hearth_crock_set"
+      ]
+    },
+    {
+      "step": 6,
+      "what": "Flat, any time in the pass",
+      "pieces": [
+        "hearth_rag_rug"
+      ]
+    }
+  ],
+  "newPieces": [
+    {
+      "n": 2,
+      "id": "hearth_chimney_hood",
+      "label": "Chimney hood",
+      "group": "Hearth",
+      "layer": "wall",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 34
+        },
+        "cellsTall": 2.1,
+        "line": "The stove's width (2 cells); it hangs flush over `stove`.",
+        "depthCells": 0.6,
+        "note": "Hangs 2.1 cells tall and 2 wide; stands out from the wall about 0.6 cells, its back flat on the wall."
+      },
+      "look": "River Stone hood and flue the stove's width, with an Orchard Oak mantel shelf; hangs flush over the stove",
+      "sourceAndPrice": "Wares, medium band (850 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "hearth_chimney_hood",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "riverStone",
+            "name": "River Stone",
+            "hex": "#857d77"
+          }
+        ],
+        "tripoPrompt": "A kitchen chimney hood for over a stove: a wide sloping stone hood narrowing up into a square flue, built of rounded River Stone (#857d77) stones, with a straight Orchard Oak (#a56240) wood mantel shelf across its lower front edge. Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_chimney_hood.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_chimney_hood --textures webp",
+        "registryRow": "'hearth_chimney_hood': roomShipped('hearth_chimney_hood')",
+        "flatTable": "hearth_chimney_hood: ownModel('hearth_chimney_hood')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Chimney_Hood.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 51
+        },
+        "art": {
+          "w": 32,
+          "h": 34
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Stove_Iron.4.png",
+        "paletteLock": [
+          "#a56240",
+          "#857d77"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "river-stone chimney hood and flue with an oak mantel shelf, the width of a stove"
+      }
+    },
+    {
+      "n": 5,
+      "id": "hearth_sink",
+      "label": "Sink",
+      "group": "Counter run",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 24
+        },
+        "cellsTall": 1.5,
+        "line": "The counter line: its top at 1.0 cell, as `kitchen_counter` (`FURNITURE_3D_HEIGHTS.topCells`); the pump rises above it.",
+        "note": "Stands no taller than its picture, 1.5 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "Orchard Oak base at the counter line, River Stone basin, Lantern Brass hand pump, Meadow Green curtain under it",
+      "sourceAndPrice": "Wares, medium band (850 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "hearth_sink",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "meadowGreen",
+            "name": "Meadow Green",
+            "hex": "#3f6548"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          },
+          {
+            "id": "riverStone",
+            "name": "River Stone",
+            "hex": "#857d77"
+          }
+        ],
+        "tripoPrompt": "A kitchen sink cabinet: a base cabinet in Orchard Oak (#a56240) wood with a flat River Stone (#857d77) stone countertop and a deep stone basin set into it, a Lantern Brass (#ebb061) hand pump with a curved spout and lever beside the basin, and a gathered Meadow Green (#3f6548) gingham curtain hanging in front of the cabinet's open lower half. Twice as wide as it is deep. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_sink.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_sink --textures webp",
+        "registryRow": "'hearth_sink': roomShipped('hearth_sink')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Sink.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 36
+        },
+        "art": {
+          "w": 32,
+          "h": 24
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Kitchen_Counter_Front.None.png",
+        "paletteLock": [
+          "#a56240",
+          "#3f6548",
+          "#ebb061",
+          "#857d77"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "oak sink cabinet with a stone basin, a brass hand pump and a green gingham curtain under it"
+      }
+    },
+    {
+      "n": 6,
+      "id": "hearth_counter_drawers",
+      "label": "Drawer module",
+      "group": "Counter run",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 21
+        },
+        "cellsTall": 1.3,
+        "line": "The counter line: its top at 1.0 cell, as `kitchen_counter`.",
+        "note": "Stands no taller than its picture, 1.3 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "one-cell Orchard Oak base of three drawers with brass pulls and a River Stone top: fills any gap in the run",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "hearth_counter_drawers",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          },
+          {
+            "id": "riverStone",
+            "name": "River Stone",
+            "hex": "#857d77"
+          }
+        ],
+        "tripoPrompt": "A narrow kitchen base cabinet of three stacked drawers, each with a small Lantern Brass (#ebb061) pull, in Orchard Oak (#a56240) wood, with a flat River Stone (#857d77) stone countertop. As deep as it is wide. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_counter_drawers.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_counter_drawers --small --textures webp",
+        "registryRow": "'hearth_counter_drawers': roomShipped('hearth_counter_drawers')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Counter_Drawers.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 32
+        },
+        "art": {
+          "w": 16,
+          "h": 21
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Kitchen_Counter_Front.None.png",
+        "paletteLock": [
+          "#a56240",
+          "#ebb061",
+          "#857d77"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "one-cell oak drawer cabinet, three drawers with brass pulls, stone top"
+      }
+    },
+    {
+      "n": 7,
+      "id": "hearth_counter_corner",
+      "label": "Corner module",
+      "group": "Counter run",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 21
+        },
+        "cellsTall": 1.3,
+        "line": "The counter line: its top at 1.0 cell, as `kitchen_counter`; its two open sides are where the run meets it.",
+        "note": "Stands no taller than its picture, 1.3 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "one-cell base that turns the run at a wall corner, open shelf of Enamel White bowls",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "hearth_counter_corner",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "riverStone",
+            "name": "River Stone",
+            "hex": "#857d77"
+          },
+          {
+            "id": "enamelWhite",
+            "name": "Enamel White",
+            "hex": "#f0eeec"
+          }
+        ],
+        "tripoPrompt": "A kitchen corner base cabinet that turns a counter run around a corner: a square Orchard Oak (#a56240) wood cabinet with a flat River Stone (#857d77) stone countertop and an open shelf on its front holding a stack of Enamel White (#f0eeec) enamel bowls. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_counter_corner.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_counter_corner --small --textures webp",
+        "registryRow": "'hearth_counter_corner': roomShipped('hearth_counter_corner')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Counter_Corner.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 32
+        },
+        "art": {
+          "w": 16,
+          "h": 21
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Kitchen_Counter_Front.None.png",
+        "paletteLock": [
+          "#a56240",
+          "#857d77",
+          "#f0eeec"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "one-cell oak corner cabinet with a stone top and an open shelf of white enamel bowls"
+      }
+    },
+    {
+      "n": 8,
+      "id": "hearth_work_table",
+      "label": "Work table",
+      "group": "Counter run",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 21
+        },
+        "cellsTall": 1.3,
+        "line": "The counter line: its top at 1.0 cell, as `kitchen_counter` (it needs its own `topCells` row: its id says \"table\", which holds it to 0.85 otherwise).",
+        "note": "Stands no taller than its picture, 1.3 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "Honey Pine butcher-block island at the counter line, a shelf of crocks under it",
+      "sourceAndPrice": "craft: Crafting Table, medium band (sells 210)",
+      "draw3d": "model",
+      "model": {
+        "slot": "hearth_work_table",
+        "materials": [
+          {
+            "id": "honeyPine",
+            "name": "Honey Pine",
+            "hex": "#d49d66"
+          },
+          {
+            "id": "riverStone",
+            "name": "River Stone",
+            "hex": "#857d77"
+          }
+        ],
+        "tripoPrompt": "A kitchen work island: a thick butcher-block top of Honey Pine (#d49d66) end-grain wood on four sturdy square legs, a low shelf underneath holding three round River Stone (#857d77) stone crocks. Twice as wide as it is deep, counter height. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_work_table.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_work_table --textures webp",
+        "registryRow": "'hearth_work_table': roomShipped('hearth_work_table')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Work_Table.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 32
+        },
+        "art": {
+          "w": 32,
+          "h": 21
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Dining_Table_V2.None.png",
+        "paletteLock": [
+          "#d49d66",
+          "#857d77"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "pine butcher-block work table with a shelf of stone crocks under it"
+      }
+    },
+    {
+      "n": 10,
+      "id": "hearth_cupboard",
+      "label": "Cupboard",
+      "group": "Storage",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 34
+        },
+        "cellsTall": 2.1,
+        "note": "Stands no taller than its picture, 2.1 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "tall Orchard Oak dresser-cupboard: glazed top doors showing Enamel White plates, Meadow Green cloth behind the lower doors, brass latches",
+      "sourceAndPrice": "Wares, medium band (850 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "hearth_cupboard",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "meadowGreen",
+            "name": "Meadow Green",
+            "hex": "#3f6548"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          },
+          {
+            "id": "enamelWhite",
+            "name": "Enamel White",
+            "hex": "#f0eeec"
+          }
+        ],
+        "tripoPrompt": "A tall kitchen dresser cupboard: the upper half has two glazed glass doors showing a row of Enamel White (#f0eeec) plates standing on a shelf, the lower half two solid doors with a Meadow Green (#3f6548) gingham cloth showing at the gap, small Lantern Brass (#ebb061) latches, all in Orchard Oak (#a56240) wood, a small crown on top. Narrow and tall. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_cupboard.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_cupboard --small --textures webp",
+        "registryRow": "'hearth_cupboard': roomShipped('hearth_cupboard')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Cupboard.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 51
+        },
+        "art": {
+          "w": 16,
+          "h": 34
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Kitchen_Counter_Front.None.png",
+        "paletteLock": [
+          "#a56240",
+          "#3f6548",
+          "#ebb061",
+          "#f0eeec"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "tall oak dresser-cupboard, glazed top doors showing white plates, brass latches"
+      }
+    },
+    {
+      "n": 11,
+      "id": "hearth_wall_cabinet",
+      "label": "Wall cabinet",
+      "group": "Storage",
+      "layer": "wall",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 16
+        },
+        "cellsTall": 1.0,
+        "line": "Hangs on the counter run's upper line, with `hearth_pot_rack`.",
+        "depthCells": 0.45,
+        "note": "Hangs 1.0 cells tall and 2 wide; stands out from the wall about 0.45 cells, its back flat on the wall."
+      },
+      "look": "Orchard Oak upper cabinet with two glazed doors, hung on the run's upper line",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "hearth_wall_cabinet",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A kitchen wall cabinet: a wide Orchard Oak (#a56240) wood upper cabinet with two glazed glass doors, small Lantern Brass (#ebb061) knobs, cups and jars visible inside. Twice as wide as it is tall. Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_wall_cabinet.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_wall_cabinet --textures webp",
+        "registryRow": "'hearth_wall_cabinet': roomShipped('hearth_wall_cabinet')",
+        "flatTable": "hearth_wall_cabinet: ownModel('hearth_wall_cabinet')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Wall_Cabinet.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 24
+        },
+        "art": {
+          "w": 32,
+          "h": 16
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Wall_Plant_Shelf.None.png",
+        "paletteLock": [
+          "#a56240",
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "oak wall cabinet with two glazed doors and brass knobs"
+      }
+    },
+    {
+      "n": 12,
+      "id": "hearth_spice_shelf",
+      "label": "Spice shelf",
+      "group": "Storage",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 14
+        },
+        "cellsTall": 0.9,
+        "depthCells": 0.3,
+        "note": "Hangs 0.9 cells tall and 1 wide; stands out from the wall about 0.3 cells, its back flat on the wall."
+      },
+      "look": "Honey Pine shelf of six stoppered jars",
+      "sourceAndPrice": "craft: Crafting Table, small band (sells 65)",
+      "draw3d": "model",
+      "model": {
+        "slot": "hearth_spice_shelf",
+        "materials": [
+          {
+            "id": "honeyPine",
+            "name": "Honey Pine",
+            "hex": "#d49d66"
+          },
+          {
+            "id": "enamelWhite",
+            "name": "Enamel White",
+            "hex": "#f0eeec"
+          }
+        ],
+        "tripoPrompt": "A small wall spice shelf of Honey Pine (#d49d66) wood with a low rail, holding six small Enamel White (#f0eeec) jars with Honey Pine (#d49d66) stoppers. Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_spice_shelf.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_spice_shelf --small --textures webp",
+        "registryRow": "'hearth_spice_shelf': roomShipped('hearth_spice_shelf')",
+        "flatTable": "hearth_spice_shelf: ownModel('hearth_spice_shelf')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Spice_Shelf.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 21
+        },
+        "art": {
+          "w": 16,
+          "h": 14
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Wall_Plant_Shelf.None.png",
+        "paletteLock": [
+          "#d49d66",
+          "#f0eeec"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "small pine shelf of six stoppered spice jars"
+      }
+    },
+    {
+      "n": 13,
+      "id": "hearth_pot_rack",
+      "label": "Pot rack",
+      "group": "Storage",
+      "layer": "wall",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 32,
+          "h": 14
+        },
+        "cellsTall": 0.9,
+        "line": "Hangs on the counter run's upper line, with `hearth_wall_cabinet`.",
+        "depthCells": 0.3,
+        "note": "Hangs 0.9 cells tall and 2 wide; stands out from the wall about 0.3 cells, its back flat on the wall."
+      },
+      "look": "Kettle Black rail with brass pans and a ladle",
+      "sourceAndPrice": "craft: Anvil, small band (sells 65)",
+      "draw3d": "model",
+      "model": {
+        "slot": "hearth_pot_rack",
+        "materials": [
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          },
+          {
+            "id": "kettleBlack",
+            "name": "Kettle Black",
+            "hex": "#2c2829"
+          }
+        ],
+        "tripoPrompt": "A wall pot rack: a long Kettle Black (#2c2829) cast-iron rail on two brackets with S-hooks, three hanging Lantern Brass (#ebb061) pans of different sizes and a Lantern Brass (#ebb061) ladle. Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_pot_rack.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_pot_rack --textures webp",
+        "registryRow": "'hearth_pot_rack': roomShipped('hearth_pot_rack')",
+        "flatTable": "hearth_pot_rack: ownModel('hearth_pot_rack')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Pot_Rack.None.png",
+        "sourcePx": {
+          "w": 48,
+          "h": 21
+        },
+        "art": {
+          "w": 32,
+          "h": 14
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Wall_Plant_Shelf.None.png",
+        "paletteLock": [
+          "#ebb061",
+          "#2c2829"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "black iron rail with three hanging brass pans and a ladle"
+      }
+    },
+    {
+      "n": 15,
+      "id": "hearth_chair",
+      "label": "Kitchen chair (a pair or more)",
+      "group": "Eat",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 4,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 22
+        },
+        "cellsTall": 1.4,
+        "note": "Stands no taller than its picture, 1.4 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "Orchard Oak ladder-back chair with a Meadow Green gingham pad: the dining table's matching chair",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "model": {
+        "slot": "hearth_chair",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          },
+          {
+            "id": "meadowGreen",
+            "name": "Meadow Green",
+            "hex": "#3f6548"
+          }
+        ],
+        "tripoPrompt": "A country ladder-back kitchen chair in Orchard Oak (#a56240) wood, three curved horizontal back slats, turned legs, with a Meadow Green (#3f6548) and Village Linen (#f4e3d0) gingham check seat pad. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_chair.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_chair --small --textures webp",
+        "registryRow": "'hearth_chair': roomShipped('hearth_chair')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Chair.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 33
+        },
+        "art": {
+          "w": 16,
+          "h": 22
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Crafted_Rustic_Stool.None.png",
+        "paletteLock": [
+          "#a56240",
+          "#f4e3d0",
+          "#3f6548"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "oak ladder-back chair with a green gingham seat pad"
+      }
+    },
+    {
+      "n": 16,
+      "id": "hearth_hanging_lamp",
+      "label": "Hanging lamp",
+      "group": "Light",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 18
+        },
+        "cellsTall": 1.1,
+        "depthCells": 0.45,
+        "note": "Hangs 1.1 cells tall and 1 wide; stands out from the wall about 0.45 cells, its back flat on the wall."
+      },
+      "look": "brass oil lamp on a wall bracket, a glass chimney; warm pool at dusk",
+      "sourceAndPrice": "Wares, small band (260 Poké)",
+      "draw3d": "model",
+      "glow": "A warm pool at dusk (the row's `emissive`); the glass chimney is the lit part, never baked.",
+      "model": {
+        "slot": "hearth_hanging_lamp",
+        "materials": [
+          {
+            "id": "lanternBrass",
+            "name": "Lantern Brass",
+            "hex": "#ebb061"
+          }
+        ],
+        "tripoPrompt": "A wall oil lamp: a curved Lantern Brass (#ebb061) wall bracket holding a small brass oil lamp with a clear glass chimney. Made to hang on a wall: a perfectly flat back with nothing behind it, shallow depth. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_hanging_lamp.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_hanging_lamp --small --textures webp",
+        "registryRow": "'hearth_hanging_lamp': roomShipped('hearth_hanging_lamp')",
+        "flatTable": "hearth_hanging_lamp: ownModel('hearth_hanging_lamp')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Hanging_Lamp.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 27
+        },
+        "art": {
+          "w": 16,
+          "h": 18
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Candle_Brass.None.png",
+        "paletteLock": [
+          "#ebb061"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "brass oil lamp with a glass chimney on a wall bracket"
+      }
+    },
+    {
+      "n": 17,
+      "id": "hearth_rag_rug",
+      "label": "Rag rug",
+      "group": "Floor",
+      "layer": "rug",
+      "footprint": {
+        "w": 3,
+        "h": 1
+      },
+      "rotations": 2,
+      "heightGuide": {
+        "artPx": {
+          "w": 48,
+          "h": 14
+        },
+        "cellsTall": 0.9,
+        "note": "No model: 3D draws this 2D picture, so the art box is the whole guide."
+      },
+      "look": "braided Meadow Green and linen oval runner for the work aisle",
+      "sourceAndPrice": "craft: Loom, small band (sells 65)",
+      "draw3d": "flat",
+      "model": null,
+      "flatTable": "hearth_rag_rug: FLAT",
+      "sheet2d": {
+        "key": "objects/Hearth_Rag_Rug.None.png",
+        "sourcePx": {
+          "w": 72,
+          "h": 21
+        },
+        "art": {
+          "w": 48,
+          "h": 14
+        },
+        "method": "PixelLab",
+        "reference": "this piece cropped from the set board (`../set-hearth.png`)",
+        "styleRef": "objects/Rug_Long_Flat.None.png",
+        "paletteLock": [
+          "#3f6548",
+          "#f4e3d0"
+        ],
+        "when": "in the 3D pass: this picture IS its 3D art",
+        "description": "braided oval rag runner in Meadow Green and linen stripes, three cells long, seen straight from above, filling its cells",
+        "materials": [
+          {
+            "id": "meadowGreen",
+            "name": "Meadow Green",
+            "hex": "#3f6548"
+          },
+          {
+            "id": "villageLinen",
+            "name": "Village Linen",
+            "hex": "#f4e3d0"
+          }
+        ]
+      }
+    },
+    {
+      "n": 19,
+      "id": "hearth_cutting_board",
+      "label": "Cutting board",
+      "group": "Decor",
+      "layer": "surface",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 8
+        },
+        "cellsTall": 0.5,
+        "note": "Stands no taller than its picture, 0.5 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "Honey Pine end-grain board with a loaf and a knife",
+      "sourceAndPrice": "craft: Crafting Table, small band (sells 65)",
+      "draw3d": "model",
+      "model": {
+        "slot": "hearth_cutting_board",
+        "materials": [
+          {
+            "id": "honeyPine",
+            "name": "Honey Pine",
+            "hex": "#d49d66"
+          },
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "kettleBlack",
+            "name": "Kettle Black",
+            "hex": "#2c2829"
+          }
+        ],
+        "tripoPrompt": "A thick end-grain cutting board of Honey Pine (#d49d66) wood with a round handle, a crusty bread loaf and a small knife with a Kettle Black (#2c2829) blade and an Orchard Oak (#a56240) handle on it. A small tabletop object. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_cutting_board.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_cutting_board --small --textures webp",
+        "registryRow": "'hearth_cutting_board': roomShipped('hearth_cutting_board')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Cutting_Board.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 12
+        },
+        "art": {
+          "w": 16,
+          "h": 8
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Tea_Set.None.png",
+        "paletteLock": [
+          "#d49d66",
+          "#a56240",
+          "#2c2829"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "pine cutting board with a loaf and a knife"
+      }
+    },
+    {
+      "n": 20,
+      "id": "hearth_crock_set",
+      "label": "Crock set",
+      "group": "Decor",
+      "layer": "surface",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "rotations": 1,
+      "heightGuide": {
+        "artPx": {
+          "w": 16,
+          "h": 12
+        },
+        "cellsTall": 0.8,
+        "note": "Stands no taller than its picture, 0.8 cells (the room's fit allows 1.15x that, `FURNITURE_3D_FIT.heightAllowance`); its picture includes the top it shows, so the object itself is a little lower."
+      },
+      "look": "three River Stone crocks with Orchard Oak lids",
+      "sourceAndPrice": "craft: Potter's Wheel, decor band (sells 12)",
+      "draw3d": "model",
+      "model": {
+        "slot": "hearth_crock_set",
+        "materials": [
+          {
+            "id": "orchardOak",
+            "name": "Orchard Oak",
+            "hex": "#a56240"
+          },
+          {
+            "id": "riverStone",
+            "name": "River Stone",
+            "hex": "#857d77"
+          }
+        ],
+        "tripoPrompt": "Three round stoneware storage crocks of different heights side by side, in River Stone (#857d77), each with a flat Orchard Oak (#a56240) wood lid with a knob. A small tabletop object. Stylized storybook furniture for a cozy village home of friendly creatures, soft rounded hand-made shapes, matte finish, smooth hand-painted texture (not pixel art), one single object made as one piece, its front facing the viewer, isolated on a plain white background, even soft light with no cast shadows and no baked highlights, no text, no logos, no characters, no brand or franchise designs.",
+        "tripo": {
+          "redraw": "image_to_image, seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor (optionally this piece cropped from the set board as the input)",
+          "model": "image_to_3d v3.1, face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off",
+          "creditsFirstPass": 35
+        },
+        "creditRow": "models/hearth_crock_set.glb",
+        "derive": "pnpm run models:tiers derive <master.glb> hearth_crock_set --small --textures webp",
+        "registryRow": "'hearth_crock_set': roomShipped('hearth_crock_set')"
+      },
+      "sheet2d": {
+        "key": "objects/Hearth_Crock_Set.None.png",
+        "sourcePx": {
+          "w": 24,
+          "h": 18
+        },
+        "art": {
+          "w": 16,
+          "h": 12
+        },
+        "method": "PixelLab",
+        "reference": "a front three-quarter render of the approved model, at the 2D room's angle",
+        "styleRef": "objects/Tea_Set.None.png",
+        "paletteLock": [
+          "#a56240",
+          "#857d77"
+        ],
+        "when": "after its model is approved, so the two agree",
+        "description": "three stone crocks with oak lids"
+      }
+    }
+  ],
+  "existingPieces": [
+    {
+      "n": 1,
+      "id": "stove",
+      "label": "Stove",
+      "group": "Hearth",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 32
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "already Kettle Black (its source); the gray trim #4b464b → Kettle Black",
+      "auditFate": "remap"
+    },
+    {
+      "n": 3,
+      "id": "logs_small",
+      "label": "Log pile",
+      "group": "Hearth",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 16
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "bark #7c3d2c and #b2623c → Orchard Oak; cut ends stay",
+      "auditFate": "remap"
+    },
+    {
+      "n": 4,
+      "id": "kitchen_counter",
+      "label": "Counter",
+      "group": "Counter run",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 21
+      },
+      "status": "existing, as is",
+      "fate": "keep",
+      "artWork": "as is: no art work",
+      "change": "as is: #93543b is ΔE 8 from Orchard Oak; it already carries a pot and a board on top",
+      "auditFate": "keep"
+    },
+    {
+      "n": 9,
+      "id": "rustic_stool",
+      "label": "Counter stool",
+      "group": "Counter run",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 18
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "#a05b38, #7d442e → Orchard Oak",
+      "auditFate": "remap"
+    },
+    {
+      "n": 14,
+      "id": "dining_table",
+      "label": "Dining table",
+      "group": "Eat",
+      "layer": "object",
+      "footprint": {
+        "w": 2,
+        "h": 1
+      },
+      "artPx": {
+        "w": 32,
+        "h": 19
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "#884328, #69321f → Orchard Oak; the cloth #fde9ca → Village Linen",
+      "auditFate": "remap"
+    },
+    {
+      "n": 18,
+      "id": "clock",
+      "label": "Wall clock",
+      "group": "Wall",
+      "layer": "wall",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 16
+      },
+      "status": "existing, as is",
+      "fate": "keep (2D row)",
+      "artWork": "as is: a 2D row (no model); 3D draws its picture. Any recolor is the later 2D palette pass, on the same key",
+      "change": "2D wall row, no 3D model; as is",
+      "auditFate": null
+    },
+    {
+      "n": 21,
+      "id": "teaset",
+      "label": "Tea set",
+      "group": "Decor",
+      "layer": "surface",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 16
+      },
+      "status": "existing, remapped",
+      "fate": "remap",
+      "artWork": "run-time remap: no new art, the loader moves the named clusters to the palette",
+      "change": "tray #673722, #904f2c → Orchard Oak; the glazed pot #b29684 → Village Linen",
+      "auditFate": "remap"
+    },
+    {
+      "n": 22,
+      "id": "flowerpot_white",
+      "label": "Windowsill pot",
+      "group": "Plant",
+      "layer": "object",
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "artPx": {
+        "w": 16,
+        "h": 16
+      },
+      "status": "existing, as is",
+      "fate": "keep",
+      "artWork": "as is: no art work",
+      "change": "as is: flowers",
+      "auditFate": "keep"
+    }
+  ]
+}
