@@ -752,6 +752,14 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     piece('hearth_pot_rack', 'anvil', [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'copper_ore', qty: 2 }], ['tongs', 'hammer']),
     piece('hearth_rag_rug', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 1 }], ['scissors']),
     piece('hearth_crock_set', 'potter', [{ itemId: 'clay', qty: 3 }], []),
+
+    // ─── Brookstone Washroom (2026-11-24) ───
+    // The set's four NEW crafted pieces (docs/art/furniture-sets-2026-11,
+    // art-order/brook.json), each on the station the approved set names.
+    piece('brook_stone_stool', 'potter', [{ itemId: 'stone', qty: 6 }, { itemId: 'cloth', qty: 1 }], []),
+    piece('brook_wall_shelf', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'glass', qty: 2 }], ['saw']),
+    piece('brook_bath_mat', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 1 }], ['scissors']),
+    piece('brook_soap_dish', 'potter', [{ itemId: 'clay', qty: 2 }, { itemId: 'plant_fiber', qty: 1 }], []),
 ];
 
 /**

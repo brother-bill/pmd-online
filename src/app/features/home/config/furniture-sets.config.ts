@@ -32,7 +32,7 @@ import type { RoomEffects } from '../../../shared/config/room-effects.config';
  * crafted, so finishing one may need a recipe.
  */
 
-export type FurnitureSetId = 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth';
+export type FurnitureSetId = 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth' | 'brook';
 
 export interface FurnitureSetDef {
     id: FurnitureSetId;
@@ -168,6 +168,37 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
         ],
         minPieces: 15,
         effects: { light: 'dawn', mood: 'cosy' },
+    },
+    {
+        // Brookstone Washroom (art-order/brook.json): 20 pieces, 10 existing and 10 NEW, in the
+        // approved board's order. Its existing rows alone cannot complete it.
+        id: 'brook',
+        nameKey: 'story.home.sets.brook',
+        effectKey: 'story.home.set-effects.brook',
+        members: [
+            'bathtub',
+            'brook_tub_screen',
+            'brook_water_heater',
+            'brook_stone_stool',
+            'bath_sink',
+            'bath_toilet',
+            'brook_linen_cupboard',
+            'brook_bench',
+            'wall_mirror',
+            'bath_towel_rack',
+            'brook_wall_shelf',
+            'brook_frosted_window',
+            'wall_wreath',
+            'brook_sconce',
+            'brook_bath_mat',
+            'carpet_tidepool',
+            'brook_soap_dish',
+            'bath_rubber_duck',
+            'woven_basket',
+            'plant_leafy',
+        ],
+        minPieces: 14,
+        effects: { ambience: 'sparkles', mood: 'restful' },
     },
 ];
 

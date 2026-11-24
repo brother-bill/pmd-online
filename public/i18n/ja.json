@@ -2836,7 +2836,17 @@
                 "hearth_hanging_lamp": "ハンギング ランプ",
                 "hearth_rag_rug": "あみこみ ラグ",
                 "hearth_cutting_board": "まないた",
-                "hearth_crock_set": "つぼ セット"
+                "hearth_crock_set": "つぼ セット",
+                "brook_tub_screen": "バスの ついたて",
+                "brook_water_heater": "湯わかし器",
+                "brook_stone_stool": "石の スツール",
+                "brook_linen_cupboard": "リネンの 戸だな",
+                "brook_bench": "お風呂の ベンチ",
+                "brook_wall_shelf": "かべの たな",
+                "brook_frosted_window": "くもりガラスの 窓",
+                "brook_sconce": "まるい ウォールランプ",
+                "brook_bath_mat": "バスマット",
+                "brook_soap_dish": "せっけん皿"
             },
             "sets": {
                 "cottage": "森のコテージ",
@@ -2845,7 +2855,8 @@
                 "music": "音楽室",
                 "spooky": "おばけ屋敷",
                 "winter": "冬のロッジ",
-                "hearth": "かまどの キッチン"
+                "hearth": "かまどの キッチン",
+                "brook": "せせらぎの 洗面所"
             },
             "set-effects": {
                 "cottage": "ホタルが舞うようになった",
@@ -2854,7 +2865,8 @@
                 "music": "音楽が流れるようになった",
                 "spooky": "部屋が静まりかえった",
                 "winter": "ろうそくの灯りに雪が舞うようになった",
-                "hearth": "朝の光がさして、みんなが くつろぐようになった"
+                "hearth": "朝の光がさして、みんなが くつろぐようになった",
+                "brook": "シャボン玉が ただよい、みんなが ひと休みするようになった"
             },
             "editor": {
                 "title": "模様替え",
@@ -3039,7 +3051,8 @@
                     "music": "音楽の家具が全部そろったね。バンドを組んでみる？",
                     "spooky": "不気味な家具がそろったね。ちょっとだけ怖いかな。",
                     "winter": "冬の家具がきれいにそろったね。見ているだけで暖かくなるよ。",
-                    "hearth": "キッチンが そろったね。もう いいにおいが してきた。"
+                    "hearth": "キッチンが そろったね。もう いいにおいが してきた。",
+                    "brook": "洗面所が そろったね。あの お風呂に ずっと つかっていたいな。"
                 },
                 "room-mood": {
                     "cosy": "居心地のいい部屋だね。もう少しここにいようかな。",

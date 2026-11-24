@@ -2836,7 +2836,17 @@
                 "hearth_hanging_lamp": "Lámpara colgante",
                 "hearth_rag_rug": "Alfombra de trapo",
                 "hearth_cutting_board": "Tabla de cortar",
-                "hearth_crock_set": "Juego de tarros"
+                "hearth_crock_set": "Juego de tarros",
+                "brook_tub_screen": "Biombo de bañera",
+                "brook_water_heater": "Calentador de agua",
+                "brook_stone_stool": "Taburete de piedra",
+                "brook_linen_cupboard": "Armario de toallas",
+                "brook_bench": "Banco de baño",
+                "brook_wall_shelf": "Repisa de pared",
+                "brook_frosted_window": "Ventana esmerilada",
+                "brook_sconce": "Aplique de globo",
+                "brook_bath_mat": "Alfombrilla de baño",
+                "brook_soap_dish": "Jabonera"
             },
             "sets": {
                 "cottage": "Cabaña del bosque",
@@ -2845,7 +2855,8 @@
                 "music": "Sala de música",
                 "spooky": "Salón encantado",
                 "winter": "Refugio invernal",
-                "hearth": "Cocina del hogar"
+                "hearth": "Cocina del hogar",
+                "brook": "Baño de piedra del arroyo"
             },
             "set-effects": {
                 "cottage": "ahora revolotean luciérnagas",
@@ -2854,7 +2865,8 @@
                 "music": "ahora suena música aquí",
                 "spooky": "ahora un silencio cae sobre la sala",
                 "winter": "ahora nieva a la luz de las velas",
-                "hearth": "ahora la sala brilla como al alba y todos se quedan"
+                "hearth": "ahora la sala brilla como al alba y todos se quedan",
+                "brook": "ahora flotan pompas de jabón y todos descansan"
             },
             "editor": {
                 "title": "Editor de la casa",
@@ -3039,7 +3051,8 @@
                     "music": "Están todas las piezas musicales. ¿Formamos una banda?",
                     "spooky": "La colección siniestra está completa. Los muebles solo me dan un poquito de miedo.",
                     "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor.",
-                    "hearth": "La cocina ya está completa. Ya huele a algo rico."
+                    "hearth": "La cocina ya está completa. Ya huele a algo rico.",
+                    "brook": "El baño ya está completo. Podría pasarme la tarde entera en esa bañera."
                 },
                 "room-mood": {
                     "cosy": "Esta habitación es acogedora. Creo que me quedaré un rato más.",

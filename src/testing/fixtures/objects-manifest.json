@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 527,
+    "count": 564,
     "frame_ms": null,
     "sheets": [
         {
@@ -10031,6 +10031,206 @@
             ]
         },
         {
+            "key": "Burrow_Nightstand.None",
+            "name": "Burrow_Nightstand",
+            "suffix": "None",
+            "image": "Burrow_Nightstand.None.png",
+            "json": "Burrow_Nightstand.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Bed_Bench.None",
+            "name": "Burrow_Bed_Bench",
+            "suffix": "None",
+            "image": "Burrow_Bed_Bench.None.png",
+            "json": "Burrow_Bed_Bench.None.json",
+            "width": 48,
+            "height": 21,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 21,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Headboard_Shelf.None",
+            "name": "Burrow_Headboard_Shelf",
+            "suffix": "None",
+            "image": "Burrow_Headboard_Shelf.None.png",
+            "json": "Burrow_Headboard_Shelf.None.json",
+            "width": 48,
+            "height": 18,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 18,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Peg_Rail.None",
+            "name": "Burrow_Peg_Rail",
+            "suffix": "None",
+            "image": "Burrow_Peg_Rail.None.png",
+            "json": "Burrow_Peg_Rail.None.json",
+            "width": 48,
+            "height": 18,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 18,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Chair.None",
+            "name": "Burrow_Chair",
+            "suffix": "None",
+            "image": "Burrow_Chair.None.png",
+            "json": "Burrow_Chair.None.json",
+            "width": 24,
+            "height": 33,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 33,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Floor_Cushion.None",
+            "name": "Burrow_Floor_Cushion",
+            "suffix": "None",
+            "image": "Burrow_Floor_Cushion.None.png",
+            "json": "Burrow_Floor_Cushion.None.json",
+            "width": 24,
+            "height": 12,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 12,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Wall_Sconce.None",
+            "name": "Burrow_Wall_Sconce",
+            "suffix": "None",
+            "image": "Burrow_Wall_Sconce.None.png",
+            "json": "Burrow_Wall_Sconce.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Curtains.None",
+            "name": "Burrow_Curtains",
+            "suffix": "None",
+            "image": "Burrow_Curtains.None.png",
+            "json": "Burrow_Curtains.None.json",
+            "width": 48,
+            "height": 39,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 39,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Bedside_Clock.None",
+            "name": "Burrow_Bedside_Clock",
+            "suffix": "None",
+            "image": "Burrow_Bedside_Clock.None.png",
+            "json": "Burrow_Bedside_Clock.None.json",
+            "width": 24,
+            "height": 15,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 15,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Book_Stack.None",
+            "name": "Burrow_Book_Stack",
+            "suffix": "None",
+            "image": "Burrow_Book_Stack.None.png",
+            "json": "Burrow_Book_Stack.None.json",
+            "width": 24,
+            "height": 15,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 15,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
             "key": "Hearth_Chimney_Hood.None",
             "name": "Hearth_Chimney_Hood",
             "suffix": "None",
@@ -10302,6 +10502,546 @@
             "frames_per_row": 1,
             "frame_width": 24,
             "frame_height": 18,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Captain_Chair.None",
+            "name": "Chart_Captain_Chair",
+            "suffix": "None",
+            "image": "Chart_Captain_Chair.None.png",
+            "json": "Chart_Captain_Chair.None.json",
+            "width": 24,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Map_Table.None",
+            "name": "Chart_Map_Table",
+            "suffix": "None",
+            "image": "Chart_Map_Table.None.png",
+            "json": "Chart_Map_Table.None.json",
+            "width": 48,
+            "height": 33,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 33,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Map_Chest.None",
+            "name": "Chart_Map_Chest",
+            "suffix": "None",
+            "image": "Chart_Map_Chest.None.png",
+            "json": "Chart_Map_Chest.None.json",
+            "width": 48,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Bookcase_Corner.None",
+            "name": "Chart_Bookcase_Corner",
+            "suffix": "None",
+            "image": "Chart_Bookcase_Corner.None.png",
+            "json": "Chart_Bookcase_Corner.None.json",
+            "width": 24,
+            "height": 39,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 39,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Ship_Lantern.None",
+            "name": "Chart_Ship_Lantern",
+            "suffix": "None",
+            "image": "Chart_Ship_Lantern.None.png",
+            "json": "Chart_Ship_Lantern.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Compass_Rug.None",
+            "name": "Chart_Compass_Rug",
+            "suffix": "None",
+            "image": "Chart_Compass_Rug.None.png",
+            "json": "Chart_Compass_Rug.None.json",
+            "width": 72,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 72,
+            "frame_height": 48,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Spyglass.None",
+            "name": "Chart_Spyglass",
+            "suffix": "None",
+            "image": "Chart_Spyglass.None.png",
+            "json": "Chart_Spyglass.None.json",
+            "width": 24,
+            "height": 15,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 15,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Inkstand.None",
+            "name": "Chart_Inkstand",
+            "suffix": "None",
+            "image": "Chart_Inkstand.None.png",
+            "json": "Chart_Inkstand.None.json",
+            "width": 24,
+            "height": 15,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 15,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Brook_Tub_Screen.None",
+            "name": "Brook_Tub_Screen",
+            "suffix": "None",
+            "image": "Brook_Tub_Screen.None.png",
+            "json": "Brook_Tub_Screen.None.json",
+            "width": 48,
+            "height": 39,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 39,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Brook_Water_Heater.None",
+            "name": "Brook_Water_Heater",
+            "suffix": "None",
+            "image": "Brook_Water_Heater.None.png",
+            "json": "Brook_Water_Heater.None.json",
+            "width": 24,
+            "height": 45,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 45,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Brook_Stone_Stool.None",
+            "name": "Brook_Stone_Stool",
+            "suffix": "None",
+            "image": "Brook_Stone_Stool.None.png",
+            "json": "Brook_Stone_Stool.None.json",
+            "width": 24,
+            "height": 18,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 18,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Brook_Linen_Cupboard.None",
+            "name": "Brook_Linen_Cupboard",
+            "suffix": "None",
+            "image": "Brook_Linen_Cupboard.None.png",
+            "json": "Brook_Linen_Cupboard.None.json",
+            "width": 24,
+            "height": 45,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 45,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Brook_Bench.None",
+            "name": "Brook_Bench",
+            "suffix": "None",
+            "image": "Brook_Bench.None.png",
+            "json": "Brook_Bench.None.json",
+            "width": 48,
+            "height": 21,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 21,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Brook_Wall_Shelf.None",
+            "name": "Brook_Wall_Shelf",
+            "suffix": "None",
+            "image": "Brook_Wall_Shelf.None.png",
+            "json": "Brook_Wall_Shelf.None.json",
+            "width": 48,
+            "height": 18,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 18,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Brook_Frosted_Window.None",
+            "name": "Brook_Frosted_Window",
+            "suffix": "None",
+            "image": "Brook_Frosted_Window.None.png",
+            "json": "Brook_Frosted_Window.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Brook_Sconce.None",
+            "name": "Brook_Sconce",
+            "suffix": "None",
+            "image": "Brook_Sconce.None.png",
+            "json": "Brook_Sconce.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Brook_Bath_Mat.None",
+            "name": "Brook_Bath_Mat",
+            "suffix": "None",
+            "image": "Brook_Bath_Mat.None.png",
+            "json": "Brook_Bath_Mat.None.json",
+            "width": 48,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Brook_Soap_Dish.None",
+            "name": "Brook_Soap_Dish",
+            "suffix": "None",
+            "image": "Brook_Soap_Dish.None.png",
+            "json": "Brook_Soap_Dish.None.json",
+            "width": 24,
+            "height": 12,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 12,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Ember_Chimney_Breast.None",
+            "name": "Ember_Chimney_Breast",
+            "suffix": "None",
+            "image": "Ember_Chimney_Breast.None.png",
+            "json": "Ember_Chimney_Breast.None.json",
+            "width": 48,
+            "height": 60,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 60,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Ember_Log_Hoop.None",
+            "name": "Ember_Log_Hoop",
+            "suffix": "None",
+            "image": "Ember_Log_Hoop.None.png",
+            "json": "Ember_Log_Hoop.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Ember_Side_Table.None",
+            "name": "Ember_Side_Table",
+            "suffix": "None",
+            "image": "Ember_Side_Table.None.png",
+            "json": "Ember_Side_Table.None.json",
+            "width": 24,
+            "height": 21,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 21,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Ember_Floor_Cushion.None",
+            "name": "Ember_Floor_Cushion",
+            "suffix": "None",
+            "image": "Ember_Floor_Cushion.None.png",
+            "json": "Ember_Floor_Cushion.None.json",
+            "width": 24,
+            "height": 12,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 12,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Ember_Piano_Bench.None",
+            "name": "Ember_Piano_Bench",
+            "suffix": "None",
+            "image": "Ember_Piano_Bench.None.png",
+            "json": "Ember_Piano_Bench.None.json",
+            "width": 48,
+            "height": 18,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 18,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Ember_Floor_Lamp.None",
+            "name": "Ember_Floor_Lamp",
+            "suffix": "None",
+            "image": "Ember_Floor_Lamp.None.png",
+            "json": "Ember_Floor_Lamp.None.json",
+            "width": 24,
+            "height": 45,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 45,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Ember_Sconce.None",
+            "name": "Ember_Sconce",
+            "suffix": "None",
+            "image": "Ember_Sconce.None.png",
+            "json": "Ember_Sconce.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Ember_Drapes.None",
+            "name": "Ember_Drapes",
+            "suffix": "None",
+            "image": "Ember_Drapes.None.png",
+            "json": "Ember_Drapes.None.json",
+            "width": 48,
+            "height": 45,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 45,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Ember_Photo_Frames.None",
+            "name": "Ember_Photo_Frames",
+            "suffix": "None",
+            "image": "Ember_Photo_Frames.None.png",
+            "json": "Ember_Photo_Frames.None.json",
+            "width": 24,
+            "height": 15,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 15,
             "row_directions": [
                 "down"
             ],

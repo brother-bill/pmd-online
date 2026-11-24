@@ -133,9 +133,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // tents, the juice press and the signal tile. The flower art order
         // (2026-11-18) added the twelve new breeds' 36 beds, and the flower
         // crafts their two bouquets, two wreaths and the clover weeds. The
-        // Hearthside Kitchen set (2026-11-24) added its fourteen NEW rows.
+        // Hearthside Kitchen set (2026-11-24) added its fourteen NEW rows,
+        // and the Brookstone Washroom set its ten.
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(365);
+        expect(real.length).toBe(375);
         expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual([]);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',
