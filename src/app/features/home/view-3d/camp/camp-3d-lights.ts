@@ -5,7 +5,7 @@ import { furnitureLightStrength } from '../../lib/furniture-light-3d';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampSource, type Home3dLampState } from '../home/home-3d-lamps';
 import type { Home3dDefLookup, Home3dPiece } from '../home/home-3d-layout';
-import { campFireAlive } from './camp-3d-fire';
+import { campFireAlive } from './camp-3d-fire-host';
 import { mixByTime, type CampTimeBlend } from './camp-time-of-day';
 
 /**

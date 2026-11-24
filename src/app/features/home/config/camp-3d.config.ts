@@ -170,30 +170,6 @@ export const CAMP_3D = {
         detailFromDensity: 0.5,
     },
     /**
-     * The campfire's fire (`CampFire`, owner 2026-11-04): the slice's,
-     * value for value, scaled by `scale` from its 1.35-unit ring to the
-     * camp's 0.8 one. `fromDensity`: lit (point light, flames, embers,
-     * smoke) from this much ground cover up: Medium (0.6) and higher; Low
-     * (0.35) shows the glow alone. Ground cover is the video setting that
-     * already says "this device can afford the extra draws", so a Custom
-     * slider set below it puts the fire out with the grass. `timeFactor`: the light by time of day;
-     * the night's was raised from 1.5 when the night's floor lifted the
-     * moonlight (2026-11-20), so at the ring the fire still lights the
-     * ground at least as much as the whole night does, and its pool reads.
-     * `baseLift`: the flames' base over the ground, on the ring's logs.
-     */
-    fire: {
-        scale: 0.6,
-        fromDensity: 0.5,
-        baseLift: 0.08,
-        timeFactor: { day: 0.6, golden: 1, night: 2.2 },
-        light: { colour: 0xff8a3a, intensity: 3.2, distance: 7, decay: 1.8, lift: 0.6 },
-        flames: { count: 46, size: 0.32, rise: 0.75, speed: 1.3, spread: 0.06, radius: 0.16 },
-        embers: { count: 30, size: 0.05, rise: 2.4, speed: 0.35, spread: 0.5, radius: 0.16 },
-        smoke: { count: 16, size: 0.6, rise: 3.2, speed: 0.12, spread: 0.5, radius: 0.12, lift: 0.5 },
-        glow: { scale: 1.5, opacity: 0.4, lift: 0.35 },
-    },
-    /**
      * The look (ticket #3338): the camp vertical slice's lighting, sky, fog
      * and tone, value for value (`docs/art/camp-3d-tripo-pilot/README.md`
      * on the pilot branch, "Vertical slice: technique + settings").
@@ -961,7 +937,14 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 176,889 B (2026-11-23: the tuft lawn's code gone, unreachable
+     * Measured 177,818 B (2026-11-24: the fires' flames, embers and smoke
+     * and their shaders left for the effects chunk, `camp-3d-vfx.ts`, asked
+     * for when a setting first lights a standing fire; the fire's light,
+     * glow and flicker stay here in `camp-3d-fire-host.ts`. −751 B under
+     * `main`'s 178,569 B that day, which the decorating fit rule and the
+     * shader ground cover had grown from 176,889 B; still the 175 KB step,
+     * so #4858's water, fire, smoke and chimney work grows in that chunk,
+     * not this one); 176,889 B (2026-11-23: the tuft lawn's code gone, unreachable
      * once every camp with grass grew blades, with the blades' exact ground
      * test's `CampWorld.dirtClearance` in: −880 B under `main`'s 177,769 B
      * after the procedural flower heads went, #1782); 176,300 B (2026-11-23: the lazy lawn and the scene's choice

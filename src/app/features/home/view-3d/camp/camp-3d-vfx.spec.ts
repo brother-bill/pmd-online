@@ -1,15 +1,27 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
-import { CampFire, FIRE_COLOURS } from './camp-3d-fire';
+import { CampFire, CampLazyFireVfx, type CampFireVfxChunk } from './camp-3d-fire-host';
+import * as Camp3dVfx from './camp-3d-vfx';
+import { FIRE_COLOURS } from './camp-3d-vfx';
 
 /**
  * The campfire's look (owner 2026-11-04: at Medium it read as a white-hot
  * blob under bloom). A warm fire that flickers, and a static glow under
- * reduced motion.
+ * reduced motion. Its light and glow are the camp chunk's
+ * (`camp-3d-fire-host.ts`); its flames, embers and smoke are the effects
+ * chunk's (`camp-3d-vfx.ts`), joining the fire when that lands.
  */
+
+/** A fire with its particles, as the effects chunk dresses it once it lands. */
+function litFire(): CampFire {
+    const fire = new CampFire(new THREE.Vector3());
+    fire.addParticles(Camp3dVfx);
+    return fire;
+}
 
 const byName = (fire: CampFire, name: string) => fire.group.getObjectByName(`camp-3d-fire-${name}`) as THREE.Points;
 
@@ -24,7 +36,7 @@ function hueSat([r, g, b]: readonly number[]): { hue: number; sat: number } {
 
 describe('CampFire', () => {
     it('blends its flames rather than adding them, so their overlap converges on the flame colour instead of summing to white', () => {
-        const fire = new CampFire(new THREE.Vector3());
+        const fire = litFire();
         const flames = byName(fire, 'flames').material as THREE.ShaderMaterial;
         expect(flames.blending).toBe(THREE.NormalBlending);
         expect(flames.transparent).toBe(true);
@@ -49,8 +61,8 @@ describe('CampFire', () => {
     });
 
     it('burns by the time of day\'s blend: half way into the night, half way between the two factors', () => {
-        const fire = new CampFire(new THREE.Vector3());
-        const { timeFactor, light } = CAMP_3D.fire;
+        const fire = litFire();
+        const { timeFactor, light } = CAMP_3D_VFX.fire;
         fire.setTimeOfDay({ day: 0, golden: 0.5, night: 0.5 });
         fire.step(0, true);
         // Reduced motion holds the flicker at 0.9.
@@ -62,7 +74,7 @@ describe('CampFire', () => {
     });
 
     it('flickers its light while motion is allowed', () => {
-        const fire = new CampFire(new THREE.Vector3());
+        const fire = litFire();
         const seen = new Set<number>();
         for (let i = 0; i < 6; i++) {
             fire.step(i * 0.137, false);
@@ -74,7 +86,7 @@ describe('CampFire', () => {
     });
 
     it('under reduced motion is a static glow: a steady light, still flames, and no embers or smoke hanging in the air', () => {
-        const fire = new CampFire(new THREE.Vector3());
+        const fire = litFire();
         fire.applyGraphics(graphicsPreset('medium'));
         fire.step(1.3, true);
         const steady = fire.light.intensity;
@@ -93,5 +105,81 @@ describe('CampFire', () => {
         fire.step(3.2, true);
         expect(fire.drawCalls).toBe(1);
         fire.dispose();
+    });
+
+    it('stands its light and glow before the particles come, and they take its state when they join', () => {
+        const fire = new CampFire(new THREE.Vector3());
+        fire.applyGraphics(graphicsPreset('medium'));
+        fire.step(1, true);
+        // The light is in the light count from the first frame: the particles bring none.
+        expect(fire.light.visible).toBe(true);
+        expect(fire.hasParticles).toBe(false);
+        expect(fire.drawCalls).toBe(1);
+        expect(fire.group.getObjectByName('camp-3d-fire-glow')).toBeDefined();
+        fire.addParticles(Camp3dVfx);
+        // Reduced motion already held: the flames join still, the embers and smoke stay out.
+        expect(byName(fire, 'flames').visible).toBe(true);
+        expect(byName(fire, 'embers').visible).toBe(false);
+        expect(fire.drawCalls).toBe(2);
+        let lights = 0;
+        fire.group.traverse(object => {
+            if (object instanceof THREE.Light) lights++;
+        });
+        expect(lights).toBe(1);
+        // Dressed once: a second landing adds nothing.
+        fire.addParticles(Camp3dVfx);
+        expect(fire.group.children.filter(child => child instanceof THREE.Points)).toHaveLength(3);
+        fire.dispose();
+    });
+
+    it('frees particles that land on a fire already put out', () => {
+        const fire = new CampFire(new THREE.Vector3());
+        fire.dispose();
+        const made = vi.fn(Camp3dVfx.campFireParticles);
+        fire.addParticles({ campFireParticles: made });
+        expect(made).not.toHaveBeenCalled();
+        expect(fire.hasParticles).toBe(false);
+    });
+});
+
+describe('CampLazyFireVfx', () => {
+    it('asks for no chunk on Low or the software row, and once from the first setting that lights a fire', async () => {
+        const load = vi.fn(async (): Promise<CampFireVfxChunk> => Camp3dVfx);
+        const landed = vi.fn();
+        const vfx = new CampLazyFireVfx(load, landed);
+        vfx.want(graphicsPreset('low'));
+        vfx.want(graphicsPreset('software'));
+        await vfx.ready;
+        expect(load).not.toHaveBeenCalled();
+        expect(vfx.chunk).toBeNull();
+        vfx.want(graphicsPreset('medium'));
+        vfx.want(graphicsPreset('high'));
+        await vfx.ready;
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(landed).toHaveBeenCalledWith(Camp3dVfx);
+        expect(vfx.chunk).toBe(Camp3dVfx);
+        vfx.dispose();
+    });
+
+    it('asks again after a chunk that failed to arrive, and dresses nothing once disposed', async () => {
+        const load = vi.fn<() => Promise<CampFireVfxChunk>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(Camp3dVfx);
+        const landed = vi.fn();
+        const vfx = new CampLazyFireVfx(load, landed);
+        vfx.want(graphicsPreset('high'));
+        await vfx.ready;
+        expect(vfx.chunk).toBeNull();
+        vfx.want(graphicsPreset('high'));
+        const ready = vfx.ready;
+        vfx.dispose();
+        await ready;
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(landed).not.toHaveBeenCalled();
+    });
+
+    it('with no loader, burns without particles and never asks', async () => {
+        const vfx = new CampLazyFireVfx(null, vi.fn());
+        vfx.want(graphicsPreset('ultra'));
+        await vfx.ready;
+        expect(vfx.chunk).toBeNull();
     });
 });

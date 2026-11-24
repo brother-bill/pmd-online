@@ -8,7 +8,7 @@ import type { ModelTier } from '../../../shared/config/model-registry';
  *
  * - **`pointLights`**: the pool's point lights a tier hands out, by the
  *   setting's model tier, on the settings where the campfire lights
- *   (`campFireAlive`: `CAMP_3D.fire.fromDensity` of cover and up). The
+ *   (`campFireAlive`: `CAMP_3D_VFX.fire.fromDensity` of cover and up). The
  *   pool is built at the largest of them (`CAMP_LIGHT_POOL_MAX`) with the
  *   scene and never changes: the tier's share are in the scene's light
  *   count, the rest hidden, so the count moves only when the setting does
@@ -29,7 +29,7 @@ import type { ModelTier } from '../../../shared/config/model-registry';
  *   `max` is the largest yard's slot cap and a dressing campfire, with room.
  *   Each pool is a soft disc (`home3dSoftPatchTexture`), sized by its own
  *   piece's light, never the yard's, and `glowAlpha` at the flicker's high
- *   stays under the campfire's own glow (`CAMP_3D.fire.glow.opacity`):
+ *   stays under the campfire's own glow (`CAMP_3D_VFX.fire.glow.opacity`):
  *   0.55 put three lanterns' pools far over anything else in the night
  *   (operator screenshots 2026-11-19, the Forest at 01:30 on the software
  *   preset), so a lamp never outshines the fire.

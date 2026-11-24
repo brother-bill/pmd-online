@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { PlotFacts } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
@@ -1104,7 +1105,7 @@ describe('the camp\'s campfire in 3D (owner 2026-11-04)', () => {
         const centre = campTestField().toWorld(FLAT_YARD_ORIGIN.x + (fire.x + 0.5) * CELL_PX, FLAT_YARD_ORIGIN.y + (fire.y + 0.5) * CELL_PX);
         expect(at.x).toBeCloseTo(centre.x, 6);
         expect(at.z).toBeCloseTo(centre.z, 6);
-        expect(at.y).toBeCloseTo(centre.y + CAMP_3D.fire.baseLift, 6);
+        expect(at.y).toBeCloseTo(centre.y + CAMP_3D_VFX.fire.baseLift, 6);
         props.dispose();
     });
 
@@ -1116,16 +1117,44 @@ describe('the camp\'s campfire in 3D (owner 2026-11-04)', () => {
         props.dispose();
     });
 
-    it('lights the fire from Medium up and shows the glow alone on Low', () => {
-        const props = new Camp3dProps(facts({ dressing: [fire] }), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
+    it('lights the fire from Medium up and shows the glow alone on Low', async () => {
+        const vfx = vi.fn(() => import('./camp-3d-vfx'));
+        const props = new Camp3dProps(facts({ dressing: [fire] }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, vfx });
         const light = () => props.group.getObjectByName('camp-3d-fire')!.children.find(child => child instanceof THREE.PointLight)!;
         expect(props.applyFireGraphics(graphicsPreset('low'))).toBe(true);
+        await props.fireVfxSettled();
+        // Low asks for no effects chunk.
+        expect(vfx).not.toHaveBeenCalled();
         expect(light().visible).toBe(false);
         expect(props.fireDrawCalls()).toBe(1);
         expect(props.applyFireGraphics(graphicsPreset('medium'))).toBe(true);
         expect(light().visible).toBe(true);
+        // The light at once; the flames, embers and smoke when their chunk lands.
+        expect(props.fireDrawCalls()).toBe(1);
+        await props.fireVfxSettled();
+        expect(vfx).toHaveBeenCalledTimes(1);
         expect(props.fireDrawCalls()).toBe(4);
         expect(props.applyFireGraphics(graphicsPreset('ultra'))).toBe(false);
+        props.dispose();
+    });
+
+    it('asks for no effects chunk where no fire stands, and dresses a fire a restage builds after it landed at once', async () => {
+        const vfx = vi.fn(() => import('./camp-3d-vfx'));
+        const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, gardenDay: DAY, defs, vfx });
+        props.applyFireGraphics(graphicsPreset('high'));
+        await props.fireVfxSettled();
+        expect(vfx).not.toHaveBeenCalled();
+        // A campfire placed: the chunk asked for then, and the fire dressed when it lands.
+        const lit: RoomLayout = { ...YARD, placed: [...YARD.placed, item('explorer_campfire_set', 4, 4)] };
+        await props.restage(facts({ yard: lit }), DAY);
+        await props.fireVfxSettled();
+        expect(vfx).toHaveBeenCalledTimes(1);
+        expect(props.fireDrawCalls()).toBe(4);
+        // Taken away and placed again: the chunk is here, so the new fire burns whole at once.
+        await props.restage(facts(), DAY);
+        await props.restage(facts({ yard: lit }), DAY);
+        expect(props.fireDrawCalls()).toBe(4);
+        expect(vfx).toHaveBeenCalledTimes(1);
         props.dispose();
     });
 });

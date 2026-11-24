@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { CAMP_BIOMES } from '../../config/camp-biome.config';
 import { GRAPHICS } from '../../../../shared/config/graphics.config';
 import { acesFilmic, distanceAttenuation, luminance } from '../../../../shared/lib/three/card-lighting';
@@ -314,7 +315,7 @@ describe('CampLook — the night\'s floor (2026-11-20)', () => {
     });
 
     it('keeps the campfire\'s pool warm and distinct: at its ring it lights the ground at least as much as the whole night', () => {
-        const { fire } = CAMP_3D;
+        const { fire } = CAMP_3D_VFX;
         const k = fire.scale;
         const ring = 1.35 * k;
         const light = new THREE.Color(fire.light.colour).multiplyScalar(fire.light.intensity * fire.timeFactor.night);

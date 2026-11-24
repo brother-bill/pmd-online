@@ -5,6 +5,7 @@ import type { Home3dYardHouse } from '../../services/home-3d-overlay.service';
 import type { WalkPickupFrame } from '../../services/walk-frame';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { dressingHasFire } from '../../config/camp-dressing.config';
+import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { flatModelAsk } from '../../../../shared/config/flat-furniture-3d.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
@@ -49,7 +50,7 @@ import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../hom
 import { Home3dStrips } from '../home/home-3d-strip';
 import { Home3dDecalSampling, type Home3dDecalGround } from '../home/home-3d-decal';
 import { campDecalRelief } from './camp-3d-decal-relief';
-import { CampFire } from './camp-3d-fire';
+import { CampFire, CampLazyFireVfx, type CampFireVfxChunk } from './camp-3d-fire-host';
 import { burnsAsCampFire, camp3dLampSources, type Camp3dLampSource } from './camp-3d-lights';
 import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
 import { CampFlowerSway } from './camp-3d-flower-sway';
@@ -367,6 +368,12 @@ export interface Camp3dPropsOptions {
      * whether a campfire came or went with it (a point light in the scene).
      */
     readonly restood?: (change: { readonly fires: boolean }) => void;
+    /**
+     * The effects chunk (`camp-3d-vfx.ts`: a fire's flames, embers and
+     * smoke), asked for the first time a setting lights a standing fire;
+     * absent, the fires burn with their light and glow alone.
+     */
+    readonly vfx?: () => Promise<CampFireVfxChunk>;
 }
 
 /** What the props drew, for a spec and the probe. */
@@ -520,10 +527,12 @@ export class Camp3dProps {
     private readonly models = new Set<THREE.Object3D>();
     /** How each standing model was asked for: what `reloadModels` asks again. */
     private readonly slots = new Map<THREE.Object3D, ModelSlotRequest>();
-    /** The camp's campfires standing (`CAMP_DRESSING`'s `fire`, and a placed row that burns): a light, flames and embers on each. */
+    /** The camp's campfires standing (`CAMP_DRESSING`'s `fire`, and a placed row that burns): a light and a glow on each, and its particles once their chunk lands. */
     private readonly fires: CampFire[] = [];
     /** The last seed a campfire took: each fire flickers out of step with the others. */
     private fireSeed = 0;
+    /** The fires' particles, their own chunk: asked for once a setting lights a standing fire (`fireVfxSettled`). */
+    private readonly fireVfx: CampLazyFireVfx;
     /** The fires' live preset, hour and viewport, for a fire a restage builds (`buildStand`). */
     private fireSettings: Pick<GraphicsSettings, 'foliageDensity'> | null = null;
     private fireTime: CampTimeOfDay | CampTimeBlend | null = null;
@@ -627,6 +636,10 @@ export class Camp3dProps {
         private readonly options: Camp3dPropsOptions,
     ) {
         this.group.name = 'camp-3d-props';
+        // Every fire standing or waiting when the effects land takes its particles then.
+        this.fireVfx = new CampLazyFireVfx(options.vfx ?? null, chunk => {
+            if (!this.disposed) for (const fire of this.allFires()) fire.addParticles(chunk);
+        });
         this.decalGround = { relief: campDecalRelief(field) };
         const alive = () => !this.disposed;
 
@@ -812,10 +825,14 @@ export class Camp3dProps {
         let fire: CampFire | null = null;
         if (burning) {
             const at = model ? new THREE.Vector3(model.x, model.y, model.z) : new THREE.Vector3(piece.x, ground, piece.z);
-            fire = new CampFire(at.setY(at.y + CAMP_3D.fire.baseLift), ++this.fireSeed);
+            fire = new CampFire(at.setY(at.y + CAMP_3D_VFX.fire.baseLift), ++this.fireSeed);
             if (this.fireSettings) fire.applyGraphics(this.fireSettings);
             if (this.fireTime) fire.setTimeOfDay(this.fireTime);
             if (this.fireViewport) fire.setViewport(...this.fireViewport);
+            // Its light and glow stand at once; its particles once the effects chunk is here.
+            const vfx = this.fireVfx.chunk;
+            if (vfx) fire.addParticles(vfx);
+            else if (this.fireSettings) this.fireVfx.want(this.fireSettings);
         }
         // Lit, as the sign, the pickups and the shipped models are: drawn
         // at its picture's own brightness a placed piece stayed at noon
@@ -1356,7 +1373,17 @@ export class Camp3dProps {
         let changed = false;
         for (const fire of this.fires) changed = fire.applyGraphics(settings) || changed;
         for (const { fire } of this.pending.values()) fire?.applyGraphics(settings);
+        if (this.allFires().length) this.fireVfx.want(settings);
         return changed;
+    }
+
+    /**
+     * Settles once the fires' effects chunk has landed and dressed every
+     * fire, or failed; at once while none was asked for (Low, the software
+     * row, a camp with no fire, or no loader).
+     */
+    fireVfxSettled(): Promise<void> {
+        return this.fireVfx.ready;
     }
 
     setFireTime(time: CampTimeOfDay | CampTimeBlend): void {
@@ -1594,6 +1621,7 @@ export class Camp3dProps {
         this.modelRest.clear();
         for (const fire of this.allFires()) fire.dispose();
         this.fires.length = 0;
+        this.fireVfx.dispose();
         this.stands.clear();
         this.pending.clear();
         // A faded model's material copies are the props' own too.

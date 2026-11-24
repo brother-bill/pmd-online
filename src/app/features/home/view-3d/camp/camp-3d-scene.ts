@@ -49,6 +49,7 @@ import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } fro
 import type { CampCrowns } from './camp-3d-foliage-geometry';
 import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
 import type * as Camp3dWildFlowersChunk from './camp-3d-wild-flowers';
+import type * as Camp3dVfxChunk from './camp-3d-vfx';
 import { campFlowerKeepOut, CampLazyWildFlowers } from './camp-3d-wild-flower-host';
 import { campCoverKeepOut, CampLazyLawn } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
@@ -1154,6 +1155,7 @@ export class Camp3dScene {
             models: this.models,
             rim: this.cardRim,
             restood: ({ fires }) => this.restood(fires),
+            vfx: () => this.loadVfx(),
         });
         castShadows(props);
         this.scene.add(props.group);
@@ -1275,6 +1277,21 @@ export class Camp3dScene {
     /** The wild flowers' chunk (`camp-3d-wild-flowers.ts`), asked for the first time a setting shows them. */
     protected loadWildFlowers(): Promise<typeof Camp3dWildFlowersChunk> {
         return import('./camp-3d-wild-flowers');
+    }
+
+    /**
+     * The effects chunk (`camp-3d-vfx.ts`: the fires' flames, embers and
+     * smoke), asked for the first time a setting lights a standing fire:
+     * never on Low or the software row. The fires' lights and glow are this
+     * chunk's, so the light count never moves when it lands.
+     */
+    protected loadVfx(): Promise<typeof Camp3dVfxChunk> {
+        return import('./camp-3d-vfx');
+    }
+
+    /** Settles once the fires' particles stand: their chunk landed or failed; at once with none asked for. */
+    vfxSettled(): Promise<void> {
+        return this.props.fireVfxSettled();
     }
 
     /** Settles once the wild flowers stand: their chunk and every model landed or failed; at once with none asked for. */

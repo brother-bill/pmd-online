@@ -27,7 +27,11 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    specks and litter on the lawn's own ground reading), asked for with
  *    the lawn where the camp's row is on. So are
  *    the wild flowers (`camp-3d-wild-flowers.ts`, asked for the first time
- *    a setting shows them: never on Low or the software row). Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
+ *    a setting shows them: never on Low or the software row), and the
+ *    fires' particles (`camp-3d-vfx.ts`, the flames, embers and smoke,
+ *    asked for the first time a setting lights a standing fire; the
+ *    fire's light and glow stay here in `camp-3d-fire-host.ts`, so the
+ *    scene's light count never waits on a chunk). Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
  *    to the next 5 KB (held both ways, so it stays a measure), never above
  *    175 KB.
  * 2. **No model loader.** The props ask `PmdModelLibrary` for their model
@@ -103,7 +107,10 @@ esbuild.build({
 }).then(result => {
     const bytes = result.outputFiles[0].contents;
     const inputs = Object.keys(result.metafile.inputs);
-    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length, inputs }));
+    // The fire particles' shader words: in the effects chunk's source only (camp-3d-vfx.ts).
+    const text = Buffer.from(bytes).toString('utf-8');
+    const shaders = ['uSpread', 'uRise', 'vLife'].filter(word => text.includes(word));
+    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length, inputs, shaders }));
 }, error => { process.stderr.write(String(error)); process.exit(1); });
 `;
 
@@ -116,17 +123,17 @@ function sources(dir: string): string[] {
 }
 
 describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
-    const measured = (): { raw: number; gzip: number; inputs: string[] } =>
+    const measured = (): { raw: number; gzip: number; inputs: string[]; shaders: string[] } =>
         JSON.parse(
             execFileSync(process.execPath, ['-e', BUNDLE_SCRIPT], {
                 env: { ...process.env, APP_ROOT, FEATURE_DIR, HOME_DIR, THREE_LIB_DIR, ENTRY },
                 encoding: 'utf-8',
                 timeout: 60_000,
             }),
-        ) as { raw: number; gzip: number; inputs: string[] };
+        ) as { raw: number; gzip: number; inputs: string[]; shaders: string[] };
 
     it('keeps three.js and the camp view within its measured budget, and carries no model loader', () => {
-        const { raw, gzip, inputs } = measured();
+        const { raw, gzip, inputs, shaders } = measured();
         // Sanity: three and the scene really are in there, so a broken
         // plugin cannot pass by measuring an empty file.
         expect(raw).toBeGreaterThan(200 * 1024);
@@ -150,6 +157,14 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         // only their small host (`camp-3d-wild-flower-host.ts`) is in here.
         expect(inputs.filter(input => /camp-3d-wild-flowers\.ts/.test(input))).toEqual([]);
         expect(inputs.some(input => input.endsWith('camp-3d-wild-flower-host.ts'))).toBe(true);
+        // And the fires' particles (`Camp3dScene.loadVfx`: flames, embers and smoke, and their shaders), asked for when a
+        // setting first lights a standing fire: only the fire's light, glow and flicker (`camp-3d-fire-host.ts`) are in here.
+        expect(inputs.filter(input => /camp-3d-vfx\.ts/.test(input))).toEqual([]);
+        expect(shaders).toEqual([]);
+        // …words that are the particles' own: a renamed uniform cannot pass this by missing.
+        const vfx = readFileSync(join(FEATURE_DIR, 'camp-3d-vfx.ts'), 'utf-8');
+        for (const word of ['uSpread', 'uRise', 'vLife']) expect(vfx, word).toContain(word);
+        expect(inputs.some(input => input.endsWith('camp-3d-fire-host.ts'))).toBe(true);
         // The probe's own half (`camp-3d-probe.ts`: doc 79's look switches, the walker clearance) is its dynamic import, a chunk no player fetches.
         expect(inputs.filter(input => /look-switches\.ts|camp-3d-probe\.ts/.test(input))).toEqual([]);
     }, 60_000);
