@@ -26,6 +26,7 @@ import { campSceneryPlacements, sceneryStandIns } from './camp-3d-scenery';
 import { CampPond } from './camp-3d-water';
 import { campYardSquare, decodeCampHeightfield } from './camp-heightfield';
 import { campWorld } from './camp-world';
+import { CAMP_CROWNS } from './camp-3d-crowns';
 
 /**
  * Each camp's biome (doc 67 §14): the Forest's row is the pilot's values,
@@ -128,7 +129,7 @@ describe.each(CAMP_3D_TERRAINS)('the %s biome on its real ground', terrain => {
         yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },
         yardOrigin: { x: yardSquare.x, y: yardSquare.y },
     }, biome.world);
-    const foliage = new CampFoliage(world, foliageUniforms(), { cover: 1, reach: 40 }, biome);
+    const foliage = new CampFoliage(world, foliageUniforms(), { cover: 1, reach: 40 }, biome, undefined, { crowns: CAMP_CROWNS });
     foliage.applyGraphics({ ...graphicsPreset('ultra'), impostorFrom: 1000, drawDistance: 1000 });
     const meshes = foliage.group.children.filter((child): child is THREE.InstancedMesh => child instanceof THREE.InstancedMesh);
     const named = (prefix: string) => meshes.filter(mesh => mesh.name.startsWith(`camp-3d-${prefix}`));
@@ -234,7 +235,7 @@ describe('the Snow\'s own world (doc 67 §14.5)', () => {
     const detail = { cover: 1, reach: 40 };
 
     it('grows no grass, flowers or ferns on the snow, and falls snow, as no other pilot camp does', () => {
-        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome);
+        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome, undefined, { crowns: CAMP_CROWNS });
         foliage.applyGraphics(graphicsPreset('ultra'));
         expect(foliage.counts().ferns).toBe(0);
         foliage.dispose();
@@ -245,8 +246,8 @@ describe('the Snow\'s own world (doc 67 §14.5)', () => {
 
     it('stands a rock on each painted snow lump on every setting, and gives the ground to a standing model', () => {
         expect(standIns).toHaveLength(7);
-        const plain = new CampFoliage(world, foliageUniforms(), detail, biome);
-        const lumps = new CampFoliage(world, foliageUniforms(), detail, biome, standIns);
+        const plain = new CampFoliage(world, foliageUniforms(), detail, biome, undefined, { crowns: CAMP_CROWNS });
+        const lumps = new CampFoliage(world, foliageUniforms(), detail, biome, standIns, { crowns: CAMP_CROWNS });
         for (const row of ['software', 'low', 'high'] as const) {
             plain.applyGraphics(graphicsPreset(row));
             lumps.applyGraphics(graphicsPreset(row));
@@ -288,8 +289,8 @@ describe('the Garden\'s own world (doc 67 §14.6)', () => {
 
     it('stands the hedges on every setting, whatever the keep-out: the hedges are the path\'s walls (solid mounds on the software row)', () => {
         expect(hedges.length).toBeGreaterThan(60);
-        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome);
-        const bare = new CampFoliage(world, foliageUniforms(), detail, { ...biome, cover: { ...biome.cover, hedges: [] } });
+        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome, undefined, { crowns: CAMP_CROWNS });
+        const bare = new CampFoliage(world, foliageUniforms(), detail, { ...biome, cover: { ...biome.cover, hedges: [] } }, undefined, { crowns: CAMP_CROWNS });
         for (const row of ['software', 'low', 'high', 'ultra'] as const) {
             foliage.applyGraphics(graphicsPreset(row));
             bare.applyGraphics(graphicsPreset(row));
@@ -310,7 +311,7 @@ describe('the Garden\'s own world (doc 67 §14.6)', () => {
         // The beds themselves, and that every single keeps to them, are `camp-3d-wild-flowers.spec.ts`'s;
         // the wild flowers' beds are the retired patches' (`flowerAreas`, whose draws are still spent).
         expect(biome.cover.wildFlowers?.areas).toEqual(biome.cover.flowerAreas);
-        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome);
+        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome, undefined, { crowns: CAMP_CROWNS });
         foliage.applyGraphics(graphicsPreset('ultra'));
         expect(foliage.group.getObjectByName('camp-3d-flower-heads')).toBeUndefined();
         foliage.dispose();
@@ -342,8 +343,8 @@ describe('the Cliff\'s own world (doc 67 §14.7)', () => {
         expect(standIns.every(inBox)).toBe(true);
         // A 104 px rail is six or seven rocks, not one in its middle.
         expect(standIns.length).toBeGreaterThanOrEqual(5 + 2 * 3);
-        const plain = new CampFoliage(world, foliageUniforms(), detail, biome);
-        const lined = new CampFoliage(world, foliageUniforms(), detail, biome, standIns);
+        const plain = new CampFoliage(world, foliageUniforms(), detail, biome, undefined, { crowns: CAMP_CROWNS });
+        const lined = new CampFoliage(world, foliageUniforms(), detail, biome, standIns, { crowns: CAMP_CROWNS });
         for (const row of ['software', 'low', 'high'] as const) {
             plain.applyGraphics(graphicsPreset(row));
             lined.applyGraphics(graphicsPreset(row));
@@ -354,7 +355,7 @@ describe('the Cliff\'s own world (doc 67 §14.7)', () => {
     });
 
     it('grows nothing down the drop\'s face or under its clouds', () => {
-        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome);
+        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome, undefined, { crowns: CAMP_CROWNS });
         foliage.applyGraphics({ ...graphicsPreset('ultra'), impostorFrom: 1000, drawDistance: 1000 });
         const m = new THREE.Matrix4();
         const at = new THREE.Vector3();
@@ -416,7 +417,7 @@ describe('the cover after the procedural flower heads went (2026-11-23)', () => 
         const facts = campPlotFacts(ground, { origin: yardOrigin(ground.door, 0, size), size, room: { id: EXTERIOR_ID, ...size, placed: [] }, dressing: [] }, null);
         const biome = campBiome(id);
         const world = campWorld(field, facts, biome.world);
-        const foliage = new CampFoliage(world, foliageUniforms(), FULL_FOLIAGE, biome, [], { seed: id, keepOut: campCoverKeepOut(facts, world) });
+        const foliage = new CampFoliage(world, foliageUniforms(), FULL_FOLIAGE, biome, [], { seed: id, keepOut: campCoverKeepOut(facts, world), crowns: CAMP_CROWNS });
         foliage.applyGraphics(graphicsPreset('ultra'));
         let hash = 0x811c9dc5;
         let instances = 0;

@@ -9,8 +9,10 @@ numbers behind them. **Not for auto-land:** the owner looks first.
 
 ## What changed
 
-All of it is in `camp-3d-foliage-geometry.ts`. Placement, palettes, counts,
-mesh names and draws are untouched.
+The builds live in `camp-3d-crowns.ts`, a new module that is a lazy chunk
+of its own (see "The camp chunk" below). `camp-3d-foliage-geometry.ts`
+keeps the palettes, the reach limits and the `CampCrowns` type. Placement,
+palettes, counts, mesh names and draws are untouched.
 
 - **A crown, not a lump** (`crown`, `CROWN`). Each build is a few lobes of
   leaves. Every lobe has a small, dark, 20-triangle core: the shadowed
@@ -91,7 +93,11 @@ Every build is at or under its old count, so the cover's triangle caps
 - The spec's "at most today's triangles" is per build, with each build's
   budget in `CROWN_TRIANGLES`. A build spends its budget exactly, and the
   lobes' cards take what the cores and wood leave.
-- `round` is gone, not kept beside `sprig`: nothing else read it.
+- `round` is gone, not kept beside `sprig`: nothing else read it. The
+  trees' `leafClusterTexture(size)` takes no shape now, and both cutouts go
+  through `cutoutTexture`.
+- A failed crowns chunk takes the same way out as a failed heightmap: the
+  view reports it and falls back to 2D.
 - The contact shadow under a palette bush still follows that bush's reach,
   so the narrower tuft gets a narrower shadow. Only the shrubs' footprint
   is pinned (`SHRUB_REACH`), because their scatter reads it.
@@ -99,20 +105,25 @@ Every build is at or under its old count, so the cover's triangle caps
   palette's light (its blossom) goes on a share of the upper outer cards
   and every sprig tip. A camp's own shrub palettes still color it.
 
-## Open: the camp chunk's 175 KB ceiling
+## The camp chunk stays under 175 KB
 
 `camp-3d-chunk.spec.ts` holds the camp view's lazy chunk to
 `CAMP_3D.maxGzipBytes`, never above 175 KB. `main` measured 179,187 B, 13 B
-under that ceiling. The crown builds and the sprig cutout add 3,237 B gzip
-(182,424 B). This branch raises the ceiling to 180 KB **provisionally**, in
-the config and the spec, with the measure recorded. That is a config edit
-the brief ruled out, so it is the owner's call:
+under that ceiling, and the crown builds plus the sprig cutout add about
+3.2 KB gzip (182,312 B with everything in the chunk). So the crowns are a
+chunk of their own, the same way the blade lawn and the wild flowers are,
+and the ceiling is unchanged:
 
-1. Keep 180 KB. It is the one-line change already here.
-2. Move the crown builds into a lazy chunk of their own, as the blade lawn
-   and the flowers are. The chunk goes back under 175 KB, but the bushes
-   would appear a moment after the camp, like the grass, and the bush and
-   shrub specs would wait for the chunk.
+- `CAMP_CROWNS` (`camp-3d-crowns.ts`) is `bush`, `shrub`, `solidBush` and
+  `sprigTexture`. The view asks for it through the `CAMP_3D_CROWNS` token,
+  in the same `Promise.all` as the heightmap and the garden's day, and
+  hands it to the scene (`Camp3dSceneOptions.crowns`), which hands it to
+  `CampFoliage` (`CampFoliageScatter.crowns`). The camp is built once all
+  three are in, so nothing pops in afterward and every build stays
+  synchronous.
+- Specs import `CAMP_CROWNS` directly. The view harness and
+  `view-3d-fallback.spec.ts` provide `CAMP_3D_CROWNS` as a resolved module,
+  so no spec leaves a lazy load in flight.
 
 ## Pictures (High, SwiftShader)
 
@@ -156,3 +167,27 @@ build behaved the same on the same box, so this is the box and not the new
 builds: their frames ran at about 12 s against `main`'s 20 s. The variable
 now sets that wait (default 300 s, unchanged). These are SwiftShader
 pictures, so take a GPU set (`--gpu`) before judging the leaf edges.
+
+## Unfinished
+
+The run hit its wall clock, so these were not done:
+
+- **`pnpm run test`, the full suite, has not run on this branch.** It was
+  started once before the merge and the session ended before it finished.
+  What did run after the merge and the chunk split:
+  `pnpm run test:dir` on `src/app/features/home/view-3d` (with the chunk
+  spec, unraised), `view-3d-fallback.spec.ts`, `home-editor.store.spec.ts`
+  and `piece-toolbar`: 85 files and 1,804 tests green. `pnpm run
+  typecheck`, `pnpm run lint` and `pnpm run lint:spelling` pass.
+- **The pictures predate the chunk split.** They were taken from the build
+  with the crowns still inside the camp chunk. The split moved the builders
+  without changing them, and the build specs (triangles, reach, shapes) are
+  the same, but no capture has run on this exact build.
+- **Pictures owed:**
+  - wild flowers on the Forest, Cliff, Cave Stop and Canyon (their shots
+    have none: the flowers had not loaded within the script's 120 s wait);
+  - a GPU set (`--gpu`) of all seven camps, to judge the leaf edges, since
+    these are SwiftShader;
+  - the far shots (`--far`) for the Forest and the Garden, which the README
+    lists and this ticket did not take.
+- No e2e spec was run. None was changed.

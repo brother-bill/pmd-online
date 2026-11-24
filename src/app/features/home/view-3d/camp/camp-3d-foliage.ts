@@ -6,8 +6,8 @@ import { campBiome, type CampBiome, type CampBiomeHedge } from '../../config/cam
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { ContactShadows } from '../../../../shared/lib/three/contact-shadows';
 import {
-    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, leafClusterTexture, solidBush,
-    OAK_PALETTES, oak, palette, rock, shrub, SHRUB_PALETTES, SHRUB_REACH, type Palette, type ShrubKind, type TreeGeometry,
+    BUSH_PALETTES, CONIFER_PALETTES, conifer, fern, leafClusterTexture, type CampCrowns,
+    OAK_PALETTES, oak, palette, rock, SHRUB_PALETTES, SHRUB_REACH, type Palette, type ShrubKind, type TreeGeometry,
 } from './camp-3d-foliage-geometry';
 import type { FoliageBound } from './camp-3d-camera-clear';
 import { CARD_FADE, foliageMaterials, type FoliageMaterials, type FoliageUniforms } from './camp-3d-materials';
@@ -105,6 +105,8 @@ export interface FoliageCounts {
 export interface CampFoliageScatter {
     readonly seed?: string;
     readonly keepOut?: readonly WorldRect[];
+    /** The bushes' and shrubs' builds and cutout: `CAMP_CROWNS`, a lazy chunk the view loads beside the heightmap. */
+    readonly crowns: CampCrowns;
 }
 
 const Y_UP = new THREE.Vector3(0, 1, 0);
@@ -341,7 +343,7 @@ export class CampFoliage {
     /** Cut-out and billboard draws the AO pass must not see: a card would read as a solid quad. */
     readonly hiddenFromAo: THREE.Object3D[] = [];
     private readonly leafTexture: THREE.DataTexture;
-    /** The bushes' and shrubs' sprigs (`leafClusterTexture(…, 'sprig')`). */
+    /** The bushes' and shrubs' sprigs (`CampCrowns.sprigTexture`). */
     private readonly bushTexture: THREE.DataTexture;
     private readonly materials: FoliageMaterials;
     /** The cover's tints (`coverTint`): a stream of their own, so the scatter's stands as it did. */
@@ -404,11 +406,11 @@ export class CampFoliage {
         detail: FoliageDetail = FULL_FOLIAGE,
         private readonly biome: CampBiome = campBiome('forest'),
         standIns: readonly FoliageStandIn[] = [],
-        scatterOf: CampFoliageScatter = {},
+        scatterOf: CampFoliageScatter,
     ) {
         this.group.name = 'camp-3d-foliage';
         this.leafTexture = leafClusterTexture(CAMP_3D.forest.leafTexels);
-        this.bushTexture = leafClusterTexture(CAMP_3D.forest.leafTexels, 'sprig');
+        this.bushTexture = scatterOf.crowns.sprigTexture(CAMP_3D.forest.leafTexels);
         this.materials = foliageMaterials(uniforms, this.leafTexture, this.bushTexture);
         this.tintRng = mulberry32(hashString(`camp-3d-cover-tint:${scatterOf.seed ?? 'forest'}`));
         this.impostorScene.add(this.impostorHemi, this.impostorSun, this.impostorSun.target);
@@ -463,7 +465,7 @@ export class CampFoliage {
         const bushesAt = scatter(scaled(cover.bushes), (x, z) => groundOk(x, z) && wild(x, z) && !inView(x, z));
         const hedgesAt = hedgeBushes(cover.hedges ?? [], world.field.worldPerPx);
         (palettesOf(biome.forest.palettes?.bushes) ?? BUSH_PALETTES).forEach((pal, v) => {
-            const geometry = bush(11 + v, pal);
+            const geometry = scatterOf.crowns.bush(11 + v, pal);
             this.bushes.push(this.add(`bush:${v}`, instanced(geometry, this.materials.bush, bushesAt.length + hedgesAt.length, true, false), true));
             this.bushMax.push(0);
             this.bushShapes.push(shapeOf(geometry));
@@ -483,7 +485,7 @@ export class CampFoliage {
         });
         if (hedgesAt.length > 0) {
             const pal = (palettesOf(biome.forest.palettes?.bushes) ?? BUSH_PALETTES)[0];
-            this.hedgeSolid = this.add('hedge-solid', instanced(solidBush(7, pal), this.materials.rock, hedgesAt.length, false, true), false);
+            this.hedgeSolid = this.add('hedge-solid', instanced(scatterOf.crowns.solidBush(7, pal), this.materials.rock, hedgesAt.length, false, true), false);
             this.hedgeMatrices.flat().forEach((matrix, i) => this.hedgeSolid!.setMatrixAt(i, matrix));
         }
         for (const [x, z] of bushesAt) {
@@ -822,7 +824,7 @@ export class CampFoliage {
         const kinds = Object.keys(SHRUB_PALETTES) as ShrubKind[];
         const own = this.biome.forest.palettes?.shrubs;
         const firsts = kinds.map((kind, k) => {
-            const geometry = shrub(kind, 31 + k, own ? palette(own[kind]) : SHRUB_PALETTES[kind]);
+            const geometry = scatterOf.crowns.shrub(kind, 31 + k, own ? palette(own[kind]) : SHRUB_PALETTES[kind]);
             // Its footprint is the kind's pinned reach (the build is held inside it), so the scatter never moves with a build.
             return { geometry, shape: { ...shapeOf(geometry), r: SHRUB_REACH[kind] } };
         });

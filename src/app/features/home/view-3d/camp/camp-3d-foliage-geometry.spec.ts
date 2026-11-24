@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import {
-    BUSH_PALETTES, BUSH_REACH, bush, bushForm, CONIFER_PALETTES, conifer, CROWN_TRIANGLES, FERN, fern, grassTuft, leafClusterPixels,
-    leafClusterTexture, OAK_PALETTES, oak, rock, shrub, SHRUB_PALETTES, SHRUB_REACH, solidBush, SPRIG, type ShrubKind,
+    BUSH_PALETTES, BUSH_REACH, CONIFER_PALETTES, conifer, FERN, fern, grassTuft, leafClusterPixels,
+    leafClusterTexture, OAK_PALETTES, oak, rock, SHRUB_PALETTES, SHRUB_REACH, type ShrubKind,
 } from './camp-3d-foliage-geometry';
+import { bush, bushForm, CAMP_CROWNS, CROWN_TRIANGLES, shrub, solidBush, SPRIG, sprigPixels } from './camp-3d-crowns';
 import { HEDGE_BUSH_REACH } from './camp-3d-wild-flower-host';
 
 /** The camp's procedural plants and rocks (ticket #3338). */
@@ -235,7 +236,7 @@ describe('the soft cover (owner 2026-11-23: no hard jagged silhouettes)', () => 
 
     it('cuts the bushes\' cards from sprigs: all or nothing, an opaque hub where the cores sample, open air between the twigs', () => {
         const size = 128;
-        const sprig = leafClusterPixels(size, 5, 'sprig');
+        const sprig = sprigPixels(size, 5);
         const mid = size / 2;
         let inner = 0;
         let innerAll = 0;
@@ -268,7 +269,7 @@ describe('the soft cover (owner 2026-11-23: no hard jagged silhouettes)', () => 
         greys.sort((a, b) => a - b);
         expect(greys[Math.floor(greys.length * 0.05)]).toBeLessThan(greys[Math.floor(greys.length * 0.95)] * 0.8);
         expect(SPRIG.twigs).toBeGreaterThan(3);
-        expect(leafClusterTexture(size, 'sprig').image.data).toEqual(sprig);
+        expect(CAMP_CROWNS.sprigTexture(size).image.data).toEqual(sprig);
     });
 });
 

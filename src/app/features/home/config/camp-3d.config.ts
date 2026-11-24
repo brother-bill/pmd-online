@@ -961,12 +961,7 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 182,424 B (2026-11-24, #4818: the bushes' and shrubs' crown
-     * builds and the sprig cutout, +3,237 B over `main`'s 179,187 B, which
-     * sat 13 B under the 175 KB ceiling). PROVISIONAL: the ceiling is
-     * raised to 180 KB for it until the owner chooses between keeping
-     * that and moving the crown builds into a lazy chunk of their own.
-     * Before: 176,889 B (2026-11-23: the tuft lawn's code gone, unreachable
+     * Measured 176,889 B (2026-11-23: the tuft lawn's code gone, unreachable
      * once every camp with grass grew blades, with the blades' exact ground
      * test's `CampWorld.dirtClearance` in: −880 B under `main`'s 177,769 B
      * after the procedural flower heads went, #1782); 176,300 B (2026-11-23: the lazy lawn and the scene's choice
@@ -1028,8 +1023,8 @@ export const CAMP_3D = {
      * module and the bench's memory; 128,664 B before, with B3D-12's
      * cutscenes, and 126,136 B before the model library), rounded up to
      * the next 5 KB;
-     * never above 180 KB (175 KB until #4818's crowns, provisional above). The spec holds it to that rounding both ways,
+     * never above 175 KB. The spec holds it to that rounding both ways,
      * so a chunk that shrinks a whole step re-records it too.
      */
-    maxGzipBytes: 180 * 1024,
+    maxGzipBytes: 175 * 1024,
 } as const;

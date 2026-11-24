@@ -22,6 +22,7 @@ import { campCoverKeepOut, CampLazyLawn, grassGround } from './camp-3d-grass';
 import { foliageUniforms } from './camp-3d-materials';
 import { decodeCampHeightfield } from './camp-heightfield';
 import { campWorld } from './camp-world';
+import { CAMP_CROWNS } from './camp-3d-crowns';
 
 /**
  * Every 3D camp's grass and shrubs on its own ground, at full size: its
@@ -144,7 +145,7 @@ function buildCamp(id: TerrainId) {
     const grass = biome.grass.blades
         ? new CampBladeGrass(world, foliageUniforms(), { seed: id, share: biome.grass.share, keepOut, look: biome.grass.blades })
         : new CampLazyLawn(null);
-    const foliage = new CampFoliage(world, foliageUniforms(), { cover: 1, reach: 40 }, biome, [], { seed: id, keepOut });
+    const foliage = new CampFoliage(world, foliageUniforms(), { cover: 1, reach: 40 }, biome, [], { seed: id, keepOut, crowns: CAMP_CROWNS });
     const shrubs = foliage.group.children.filter((c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh && c.name.startsWith('camp-3d-shrub:'));
     const at = (preset: Preset) => {
         const settings = graphicsPreset(preset);
