@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
 import { MODEL_REGISTRY } from '../../../shared/config/model-registry';
-import { EXTERIOR_ID, footprintSize, type PlacedItem } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, footprintSize, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { FURNITURE_3D_FIT_ROWS, furniture3dFitRow } from '../config/furniture-3d-fit.config';
 import { FURNITURE_3D_FIT, furniture3dAnchorShift, furniture3dFit, furniture3dSpotPlan, furniture3dWalls } from './furniture-3d-fit';
 
@@ -16,7 +16,7 @@ import { FURNITURE_3D_FIT, furniture3dAnchorShift, furniture3dFit, furniture3dSp
  */
 
 const fill = FURNITURE_3D_FIT.footprintFill;
-const room = { id: 'main', w: 6, h: 5 };
+const room: RoomLayout = { id: 'main', w: 6, h: 5, placed: [] };
 
 describe('FURNITURE_3D_FIT', () => {
     it('fills the footprint to a hair, so neighbors read as flush without their faces meeting', () => {
@@ -142,7 +142,7 @@ describe('furniture3dSpotPlan: walls', () => {
         expect(furniture3dSpotPlan(room, piece(0, 1), def, false).walls).toEqual({ back: true, left: true });
         expect(furniture3dSpotPlan(room, piece(room.w - fp.w, 2), def, false).walls).toEqual({ right: true });
         expect(furniture3dSpotPlan(room, piece(2, 2), def, false).walls).toBeUndefined();
-        expect(furniture3dSpotPlan({ id: EXTERIOR_ID, w: 6, h: 6, placed: [] } as never, piece(0, 1), def, false).walls).toBeUndefined();
+        expect(furniture3dSpotPlan({ id: EXTERIOR_ID, w: 6, h: 6, placed: [] }, piece(0, 1), def, false).walls).toBeUndefined();
     });
 
     it('does not change where the spot is or how big', () => {
