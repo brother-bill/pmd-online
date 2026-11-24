@@ -1,8 +1,9 @@
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
+import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
 import { isOutdoorRoom } from '../../../shared/lib/home-draw/yard-ground';
 import { footprintSize, surfaceHostAt, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
-import type { Furniture3dAnchor, Furniture3dFitRow } from '../config/furniture-3d-fit.config';
+import { furniture3dFitRow, type Furniture3dAnchor, type Furniture3dFitRow } from '../config/furniture-3d-fit.config';
 import { FURNITURE_3D_SURFACE_FALLBACK_Y, furniture3dPress, furniture3dTopWorld } from '../config/furniture-3d-heights.config';
 
 /**
@@ -160,6 +161,21 @@ export function furniture3dFit(
     const cap = quarter ? Math.max(1, row.stretch ?? FURNITURE_3D_FIT.maxStretch) : 1;
     const stretch = (footprint: number, side: number): number => (side > 0 ? Math.min(cap, Math.max(1, (footprint * fill) / (side * scale))) : 1);
     return { scale, press, stretchX: stretch(spot.w, size.x), stretchZ: stretch(spot.d, size.z) };
+}
+
+/** The fit of a model that stands at its own size: nothing scaled, pressed or stretched. */
+export const FURNITURE_3D_OWN_SIZE_FIT: Furniture3dFitResult = { scale: 1, press: 1, stretchX: 1, stretchZ: 1 };
+
+/**
+ * Does this model stand at its own size, in the room and the yard alike
+ * (its fit row's `ownSize`, on a registry row that carries a size: the
+ * fence, whose posts are tuned to share)? Its registry row's `scale` stands
+ * it, centered on its footprint, and the fit leaves it as it is
+ * (`FURNITURE_3D_OWN_SIZE_FIT`). The room fitted the fence to its cell
+ * until #4859's scale standard, so a fence there stood 0.62 of a yard one.
+ */
+export function furniture3dOwnSize(modelId: string, registry: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY): boolean {
+    return furniture3dFitRow(modelId).ownSize === true && registry[modelId] !== undefined && registry[modelId].fitted !== true;
 }
 
 /**

@@ -10,7 +10,7 @@ import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../share
 import { gridToWorld, headingYaw } from '../../../../shared/lib/three/grid-world';
 import { FURNITURE_3D_SURFACE_FALLBACK_Y, furniture3dFlatModelWorld, furniture3dPress } from '../../config/furniture-3d-heights.config';
 import { furniture3dFitRow } from '../../config/furniture-3d-fit.config';
-import { furniture3dAnchorShift, furniture3dFit, furniture3dSeat, furniture3dSpotPlan, type Furniture3dWalls } from '../../lib/furniture-3d-fit';
+import { FURNITURE_3D_OWN_SIZE_FIT, furniture3dAnchorShift, furniture3dFit, furniture3dOwnSize, furniture3dSeat, furniture3dSpotPlan, type Furniture3dWalls } from '../../lib/furniture-3d-fit';
 import { camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { dressFlowerModel, type PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dPiece, home3dShell, homeGrid, type Home3dDefLookup } from './home-3d-layout';
@@ -285,7 +285,8 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
     const size = box.getSize(new THREE.Vector3());
     if (box.isEmpty() || size.x <= 0 || size.z <= 0) return holder;
     // Fill the footprint; a top held low (a table) pressed down first, so it keeps its footprint (`furniture3dFit`).
-    const fit = furniture3dFit(size, spot, row);
+    // …or, a model that stands at its own size (the fence), as the yard stands it (`furniture3dOwnSize`).
+    const fit = furniture3dOwnSize(spot.modelId) ? FURNITURE_3D_OWN_SIZE_FIT : furniture3dFit(size, spot, row);
     const sx = fit.scale * fit.stretchX;
     const sy = fit.scale * fit.press;
     const sz = fit.scale * fit.stretchZ;
