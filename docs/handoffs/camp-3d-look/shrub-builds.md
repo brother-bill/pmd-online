@@ -118,6 +118,33 @@ the brief ruled out, so it is the owner's call:
 
 <!-- table:after -->
 
+Side by side, before on the left and after on the right, cropped from the
+day shots:
+
+- [Forest, the shrubs by the pines](shrub-builds/compare-forest-day.png): the
+  smooth green ball and the pink-capped lumps are a leafy tuft on its stems
+  and a flowering shrub.
+- [Snow, the flowering shrub](shrub-builds/compare-snow-day.png): the
+  three red balls are a dark shrub with red clusters, in the Snow's own palette.
+
+| Camp | Before | After (day) | After (golden hour) | Grass | Wild flowers | Foliage (near trees, far trees, ferns, bushes, shrubs, rocks) |
+|---|---|---|---|---|---|---|
+| Forest | [day](before/camp-3d-forest-day-start.jpg), [golden](before/camp-3d-forest-golden-start.jpg) | [day](shrub-builds/camp-3d-forest-day-start.jpg) | [golden](shrub-builds/camp-3d-forest-golden-start.jpg) | 244,800 | 0 | 557, 2266, 349, 199, 99, 124 |
+| Cliff | [day](before/camp-3d-cliff-day-start.jpg), [golden](before/camp-3d-cliff-golden-start.jpg) | [day](shrub-builds/camp-3d-cliff-day-start.jpg) | [golden](shrub-builds/camp-3d-cliff-golden-start.jpg) | 122,400 | 0 | 299, 1184, 8, 12, 24, 29 |
+| Cave Stop | [day](before/camp-3d-cavestop-day-start.jpg), [golden](before/camp-3d-cavestop-golden-start.jpg) | [day](shrub-builds/camp-3d-cavestop-day-start.jpg) | [golden](shrub-builds/camp-3d-cavestop-golden-start.jpg) | 171,360 | 0 | 278, 1579, 430, 115, 55, 404 |
+| Snow | [day](before/camp-3d-snow-day-start.jpg), [golden](before/camp-3d-snow-golden-start.jpg) | [day](shrub-builds/camp-3d-snow-day-start.jpg) | [golden](shrub-builds/camp-3d-snow-golden-start.jpg) | 0 | 0 | 354, 1842, 0, 47, 40, 155 |
+| Canyon | [day](before/camp-3d-canyon-day-start.jpg), [golden](before/camp-3d-canyon-golden-start.jpg) | [day](shrub-builds/camp-3d-canyon-day-start.jpg) | [golden](shrub-builds/camp-3d-canyon-golden-start.jpg) | 85,952 | 0 | 434, 2288, 8, 47, 41, 68 |
+| Spring | [day](before/camp-3d-spring-day-start.jpg), [golden](before/camp-3d-spring-golden-start.jpg) | [day](shrub-builds/camp-3d-spring-day-start.jpg) | [golden](shrub-builds/camp-3d-spring-golden-start.jpg) | 208,080 | 137 | 568, 2304, 351, 121, 75, 89 |
+| Garden | not taken (see the [README](README.md#before-todays-main-high-swiftshader)) | [day](shrub-builds/camp-3d-garden-day-start.jpg) | [golden](shrub-builds/camp-3d-garden-golden-start.jpg) | 244,800 | 184 | 559, 2305, 33, 176, 84, 70 |
+
+Every foliage count matches the before set's. The Garden has no before
+shots, and its hedge rows are the palette bushes, so its after pictures
+show the most of the new builds. The wild flowers are another ticket's
+work. On the Forest, Cliff, Cave Stop and Canyon, their chunk and models
+had not streamed in within the script's 120 s flower wait on this box, so
+those shots have none where the before set has them. The Snow grows none.
+The shrubs and bushes are the same either way.
+
 ## How these were taken
 
 `scripts/capture-camp-3d-look.cjs`, as in the [README](README.md#how-to-take-them),
