@@ -63,6 +63,18 @@ describe('furniture3dFit: per-axis fill', () => {
         expect(smaller.scale).toBeCloseTo(fill * 0.5, 9);
     });
 
+    it('shrinks a model whole to its row\'s heightCells, never pressing it, and stretches what that leaves short', () => {
+        const cells = 1;
+        const capped = furniture3dFit({ x: 1, y: 2, z: 1 }, { w: 1, d: 1, maxH: 10 }, { heightCells: cells });
+        expect(capped.press).toBe(1);
+        expect(2 * capped.scale).toBeCloseTo(cells * HOME_3D.cellWorld, 9);
+        expect(capped.stretchX).toBeCloseTo(FURNITURE_3D_FIT.maxStretch, 9);
+        // Off with the stretch, it keeps its proportions; a model under its cap is left alone.
+        const kept = furniture3dFit({ x: 1, y: 2, z: 1 }, { w: 1, d: 1, maxH: 10 }, { heightCells: cells, stretch: 1 });
+        expect([kept.stretchX, kept.stretchZ]).toEqual([1, 1]);
+        expect(furniture3dFit({ x: 1, y: 0.2, z: 1 }, { w: 1, d: 1, maxH: 10 }, { heightCells: cells }).scale).toBeCloseTo(fill, 9);
+    });
+
     it('never stretches on a heading off the quarter-turns, whose footprint axes are not the model\'s', () => {
         const turned = furniture3dFit({ x: 1, y: 1, z: 1 }, { w: 1, d: 1.05, maxH: 10, heading: 45 });
         expect([turned.stretchX, turned.stretchZ]).toEqual([1, 1]);
