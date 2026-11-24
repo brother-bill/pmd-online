@@ -44,7 +44,8 @@
  *
  * `--at=x,y` stands the walker on that plot px first (`placeWalker`) and
  * waits for the camera to follow, for a subject the start shot does not
- * frame (the Canyon's river: `--at=600,365`). Its files carry `-at-x-y`.
+ * frame (the Canyon's river: `--at=600,365`; the Forest's west pond, off
+ * the camp's west edge: `--at=pond`). Its files carry `-at-x-y` (`-at-pond`).
  *
  * Terrains default to all seven (forest cliff cavestop snow canyon spring
  * garden); a run can be split by terrain to keep each call short. `--night`
@@ -80,9 +81,16 @@ const FAR = flags.has('--far');
 const LIT = flags.has('--lit');
 const STILL = flags.has('--still');
 const TIMES = flags.has('--night') ? ['night'] : ALL_TIMES;
-/** `--at=x,y`: the walker stood on that plot px before the shots (`placeWalker`), e.g. by the Canyon's river. */
-const AT = AT_FLAG ? AT_FLAG.slice('--at='.length).split(',').map(Number) : null;
-if (AT && (AT.length !== 2 || !AT.every(Number.isFinite))) throw new Error(`--at wants x,y in plot px, got ${AT_FLAG}`);
+/**
+ * `--at=x,y`: the walker stood on that plot px before the shots
+ * (`placeWalker`), e.g. by the Canyon's river. `--at=pond`: by the west pond,
+ * which lies off the camp's west edge (`CAMP_3D.world.pond`): on that edge,
+ * a little south of the pond's middle, worked out from the painting's size.
+ */
+const AT_ARG = AT_FLAG ? AT_FLAG.slice('--at='.length) : null;
+const AT = AT_ARG === 'pond' ? 'pond' : AT_ARG ? AT_ARG.split(',').map(Number) : null;
+if (Array.isArray(AT) && (AT.length !== 2 || !AT.every(Number.isFinite))) throw new Error(`--at wants x,y in plot px or pond, got ${AT_FLAG}`);
+const AT_NAME = AT === 'pond' ? 'pond' : AT ? AT.join('-') : '';
 for (const flag of flags) if (!FLAGS.includes(flag)) throw new Error(`unknown flag ${flag} (one of ${FLAGS.join(', ')})`);
 for (const t of TERRAINS) if (!ALL_TERRAINS.includes(t)) throw new Error(`unknown terrain ${t} (one of ${ALL_TERRAINS.join(', ')})`);
 
@@ -216,7 +224,7 @@ async function shoot(page, terrain, time, distance, results) {
     await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
     await drawn(page, SHOT_FRAMES);
     const lightSeconds = ((Date.now() - t0) / 1000).toFixed(1);
-    const file = path.join(OUT, `camp-3d-${terrain}${LIT ? '-lit' : ''}${AT ? `-at-${AT[0]}-${AT[1]}` : ''}-${time}-${distance}.jpg`);
+    const file = path.join(OUT, `camp-3d-${terrain}${LIT ? '-lit' : ''}${AT ? `-at-${AT_NAME}` : ''}-${time}-${distance}.jpg`);
     const screenshot = () => page.screenshot({ path: file, type: 'jpeg', quality: 90, timeout: LONG });
     let state;
     let film = null;
@@ -375,10 +383,15 @@ async function camp(browser, terrain, results) {
             document.head.appendChild(tag);
         }, HIDE_CHROME);
         if (AT) {
-            const placed = await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), AT);
-            if (!placed) log(`   ${terrain}: no walker body to stand at ${AT.join(',')}; shooting from the start`);
+            const placed = await page.evaluate(at => {
+                const api = window.__pmdTestApi;
+                // The pond's middle is 2 world units (64 px at 1/32) north of the camp's; stand 40 px south of it.
+                const [x, y] = at === 'pond' ? [24, api.camp3d.state().facts.painting.h / 2 - 24] : at;
+                return api.placeWalker(x, y);
+            }, AT);
+            if (!placed) log(`   ${terrain}: no walker body to stand at ${AT_NAME}; shooting from the start`);
             // The camera eases after the walker: wait until it stands.
-            await settled(page, `${terrain} camera at ${AT.join(',')}`, () => page.evaluate(() => {
+            await settled(page, `${terrain} camera at ${AT_NAME}`, () => page.evaluate(() => {
                 const c = window.__pmdTestApi.camp3d.state().camera;
                 return c ? [c.x.toFixed(2), c.z.toFixed(2)] : null;
             }), { maxPolls: 120 });
