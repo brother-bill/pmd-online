@@ -1817,3 +1817,28 @@ describe('Camp3dProps — a yard grown round its pieces (#4606)', () => {
         expect(was[1][1] - was[0][1]).toBeGreaterThan(0);
     });
 });
+
+describe('Camp3dProps: a yard model\'s contact shadow (owner 2026-11-23: "some plants / pot floats in the air it seems")', () => {
+    it('lays a fitted model\'s blob under the middle of its base, not on its picture\'s contact line in front of it', async () => {
+        const tall = item('plant_tall', 2, 1);
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [tall] };
+        const models: Camp3dModelSource = {
+            load: () => Promise.resolve(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial())),
+        };
+        const field = campTestField();
+        const props = new Camp3dProps(facts({ yard, house: null, sign: null }), field, textures(), { sheets, gardenDay: DAY, defs, models });
+        await settle();
+        await props.settled();
+        const model = props.group.getObjectByName('camp-3d-model:plant_tall')!;
+        expect(model).toBeDefined();
+        const middle = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
+        const picture = camp3dYardPieces(yard, FLAT_YARD_ORIGIN, field)[0].piece;
+        const blobs = props.blobs();
+        expect(blobs).toHaveLength(1);
+        expect(blobs[0].x).toBeCloseTo(middle.x, 6);
+        expect(blobs[0].z).toBeCloseTo(middle.z, 6);
+        // The picture's blob is at the front of its two-cell footprint: most of a cell off the model.
+        expect(picture.kind === 'card' && Math.abs(picture.shadow!.z - middle.z)).toBeGreaterThan(0.6 * HOME_3D.cellWorld);
+        props.dispose();
+    });
+});
