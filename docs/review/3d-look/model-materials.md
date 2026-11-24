@@ -128,11 +128,14 @@ possible (r ≥ 0.15), and 66 read none.
   argue for blurring either side.
 - **Between models the spread is about 25× on the same tier**, and the
   reason is that one fixed texture edge goes on every size of model:
-  - sparse, 0.11× to 0.35× the median (101 rows in the table below, the
-    sparse half first): the big pieces. `scenery_spring_ledge` and
-    `scenery_cave_mouth` (6 units), `scenery_mesa_wall`, `scenery_ice_arch`,
-    `lake_jetty`, `scenery_conifer_c`, every structure (`house_*`, 2.4 to 3
-    units: 130 to 260 px a unit on desktop) and the yard `tent`;
+  - sparse, 0.11× to 0.5× the median (88 of the 101 rows in the table
+    below, sparsest first). The big pieces sit at 0.11× to 0.35×:
+    `scenery_spring_ledge` and `scenery_cave_mouth` (6 units),
+    `scenery_mesa_wall`, `scenery_ice_arch`, `lake_jetty`,
+    `scenery_conifer_c`, every structure (`house_*`, 2.4 to 3 units: 130 to
+    250 px a unit on desktop) and the yard `tent`. Pieces a unit or so
+    across (`well`, `logs_large`, `bed_canopy`, `stump_table`) sit just
+    under 0.5×;
   - dense, 2× to 2.7× the median: the small surface pieces at a third of
     a cell (`extra_teapot`, `tech_console`, `candle`, `teaset`,
     `cafe_cup_stack`, `crystal_geode`, `tech_radio`, `crystal_lamp`), the
