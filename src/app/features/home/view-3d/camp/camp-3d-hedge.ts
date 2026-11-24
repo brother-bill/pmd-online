@@ -1,7 +1,7 @@
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 
 import type { CampBiomeHedge } from '../../config/camp-biome.config';
-import { HEDGE_BUSH_REACH } from './camp-3d-foliage-geometry';
+import { HEDGE_BUSH_REACH, type HedgePlant } from './camp-3d-foliage-geometry';
 
 /**
  * The Garden's hedges in 3D (#4818), drawn for the 3D view first: the 2D
@@ -40,17 +40,6 @@ const HEDGE_WANDER = 0.3;
 const HEDGE_CORE = 0.8;
 /** The step to the next plant, as a share of the two plants' cores on the line: from `min` to `min + spread`. */
 const HEDGE_STEP = { min: 0.5, spread: 0.4 } as const;
-
-/** One plant of a hedge: its foot (world), scale and height scale, palette bush and turn. */
-export interface HedgePlant {
-    readonly x: number;
-    readonly z: number;
-    readonly s: number;
-    readonly sy: number;
-    /** Which palette bush (`bush:<v>`), 0 to 2. */
-    readonly v: number;
-    readonly turn: number;
-}
 
 type Point = readonly [number, number];
 
