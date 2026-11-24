@@ -46,8 +46,7 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { MAIN_ROOM_ID, backRoomDoorCells } from '../../../../shared/lib/home-layout/placement';
 import { isOutdoorRoom } from '../../../../shared/lib/home-draw/yard-ground';
-import { BALANCE } from '../../../../shared/config/balance.config';
-import { lightingAtMinute, lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
+import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
 import type { CampTimeOfDay } from '../camp/camp-time-of-day';
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
@@ -541,8 +540,8 @@ export class Home3dViewComponent {
     private readonly lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
     private scene: Home3dScene | null = null;
     private destroyed = false;
-    /** A probe's pinned hour (`home3d.setTimeOfDay`), for captures at one light; null follows the town. */
-    private pinnedTime: CampTimeOfDay | null = null;
+    /** A probe's pinned light (`home3d.setTimeOfDay`), for captures at one hour; null follows the town. */
+    private pinnedLight: LightingFrame | null = null;
     private left = false;
     /** The canvas's width over its height. */
     private aspect = 1;
@@ -692,9 +691,7 @@ export class Home3dViewComponent {
                     art: this.artFor(room),
                     // The town's light, on the town's clock — what the 2D
                     // plot and the yard pane are lit by.
-                    outdoorLight: () => this.pinnedTime
-                        ? home3dPinnedLight(this.pinnedTime)
-                        : lightingAtTime(this.townLighting.now(), this.townLighting.profile({})),
+                    outdoorLight: () => this.pinnedLight ?? lightingAtTime(this.townLighting.now(), this.townLighting.profile({})),
                     // The structure's own light, where the room names none (as in 2D).
                     style: this.style.id,
                     // Settings → Video, read once the context can say which
@@ -1354,11 +1351,12 @@ export class Home3dViewComponent {
             /**
              * Pin the room's `outdoorLight` to one of the camp's rows ('day',
              * 'golden', 'night': the town's day, evening and night keyframes,
-             * `home3dPinnedLight`), or null to follow the town's clock again,
-             * as `camp3d.setTimeOfDay` pins the camp's.
+             * `pinnedTownLight`, which comes with the look switches' module),
+             * or null to follow the town's clock again, as
+             * `camp3d.setTimeOfDay` pins the camp's.
              */
-            setTimeOfDay: (time: CampTimeOfDay | null) => {
-                this.pinnedTime = time;
+            setTimeOfDay: async (time: CampTimeOfDay | null) => {
+                this.pinnedLight = time && (await import('../../../../shared/lib/three/look-switches')).pinnedTownLight(time);
                 this.scene?.relight();
             },
             /**
@@ -1387,20 +1385,6 @@ export class Home3dViewComponent {
             if (api['home3d'] === probe) delete api['home3d'];
         };
     }
-}
-
-/**
- * The town keyframe each of the camp's rows stands for, when a probe pins
- * the room's light (`home3d.setTimeOfDay`): the camp's own `timeCurve`
- * reads the town's `day` keyframe as its day row, `evening` as golden and
- * `night` as night, so a pinned room and a pinned camp are lit at one hour.
- */
-const PINNED_PHASE = { day: 'day', golden: 'evening', night: 'night' } as const satisfies Record<CampTimeOfDay, string>;
-
-/** The town's light at a pinned row's keyframe (`lightingAtMinute` at its minute): what the room reads as `outdoorLight`. */
-export function home3dPinnedLight(time: CampTimeOfDay): LightingFrame {
-    const frame = BALANCE.lighting.keyframes.find(keyframe => keyframe.phase === PINNED_PHASE[time]);
-    return lightingAtMinute(frame?.minute ?? 600, { reducedMotion: true });
 }
 
 /** Fit a yard's actual vertical facade as well as its ground: walk mode's

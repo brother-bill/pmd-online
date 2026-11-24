@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { HEMISPHERE_SPLIT, LOOK_SWITCHES, LookSwitches, type LookSwitchName, type LookTarget } from './look-switches';
+import { CAMP_3D } from '../../../features/home/config/camp-3d.config';
+import { BALANCE } from '../../config/balance.config';
+import { lightingAtMinute } from '../lighting/lighting-clock';
+import { HEMISPHERE_SPLIT, LOOK_SWITCHES, LookSwitches, pinnedTownLight, type LookSwitchName, type LookTarget } from './look-switches';
 import { MODEL_FILE } from './pmd-model-library';
 
 /** A renderer with what the switches touch: its tone curve and exposure, and its shadow map's switch. */
@@ -241,5 +244,20 @@ describe('look switches (doc 79)', () => {
         switches.restore();
         expect(r.sprite.visible).toBe(true);
         expect(r.scene.children.every(child => child.visible)).toBe(true);
+    });
+});
+
+describe('pinned town light (home3d.setTimeOfDay)', () => {
+    it('lights the room at the town keyframe each camp row stands for', () => {
+        const at = (phase: string) => lightingAtMinute(BALANCE.lighting.keyframes.find(frame => frame.phase === phase)!.minute, { reducedMotion: true });
+        expect(pinnedTownLight('day')).toEqual(at('day'));
+        expect(pinnedTownLight('golden')).toEqual(at('evening'));
+        expect(pinnedTownLight('night')).toEqual(at('night'));
+        expect(pinnedTownLight('day').nightStrength).toBe(0);
+        expect(pinnedTownLight('night').nightStrength).toBe(1);
+        // The camp reads those same keyframes as wholly its rows.
+        expect(CAMP_3D.timeCurve.day).toEqual({ day: 1, golden: 0, night: 0 });
+        expect(CAMP_3D.timeCurve.evening).toEqual({ day: 0, golden: 1, night: 0 });
+        expect(CAMP_3D.timeCurve.night).toEqual({ day: 0, golden: 0, night: 1 });
     });
 });

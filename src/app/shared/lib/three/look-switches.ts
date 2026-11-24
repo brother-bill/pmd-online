@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+import { BALANCE } from '../../config/balance.config';
+import { lightingAtMinute } from '../lighting/lighting-clock';
+import type { LightingFrame } from '../lighting/lighting.types';
 import { MODEL_FILE } from './pmd-model-library';
 
 /**
@@ -16,6 +19,23 @@ import { MODEL_FILE } from './pmd-model-library';
  * `shipped`, which is the view as a player sees it, and `restore()` puts back
  * every object, material, light and hook a switch touched.
  */
+
+/**
+ * The town keyframe each of the camp's rows stands for, when the probe pins
+ * the room's light (`home3d.setTimeOfDay`): the camp's own `timeCurve`
+ * reads the town's `day` keyframe as its day row, `evening` as golden and
+ * `night` as night, so a pinned room and a pinned camp are lit at one hour.
+ */
+const PINNED_PHASE = { day: 'day', golden: 'evening', night: 'night' } as const;
+
+/** The camp's three rows of light (`CampTimeOfDay`), by name: what a probe pins. */
+export type PinnedTime = keyof typeof PINNED_PHASE;
+
+/** The town's light at a pinned row's keyframe (`lightingAtMinute` at its minute): what the pinned room reads as `outdoorLight`. */
+export function pinnedTownLight(time: PinnedTime): LightingFrame {
+    const frame = BALANCE.lighting.keyframes.find(keyframe => keyframe.phase === PINNED_PHASE[time]);
+    return lightingAtMinute(frame?.minute ?? 600, { reducedMotion: true });
+}
 
 /** What a view hands the switches: its renderer, its scene, its post chain, and the few objects a switch names. */
 export interface LookTarget {
