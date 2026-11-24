@@ -420,10 +420,10 @@ export class Camp3dScene {
     private followHeld = false;
     /**
      * The opening shot (`openingShot`): decided on the first drawn frame
-     * with a leader, and the leader's feet then, whose first step hands the
-     * camera back to the follow.
+     * with a leader, and the leader then, whose first step hands the camera
+     * back to the follow.
      */
-    private opening: { decided: boolean; feet: StageSetPoint | null } = { decided: false, feet: null };
+    private opening: { decided: boolean; leader: Camp3dActor | null } = { decided: false, leader: null };
     /** The share of the canvas's width, on the right, the camera frames clear of (`setFrameInset`). */
     private inset = 0;
     /** The flat yard square on the plot (`campYardSquare`), whose scenery the editor may see through. */
@@ -1365,20 +1365,32 @@ export class Camp3dScene {
             const shot = this.openingShot(leader);
             if (shot) {
                 this.stageCamera.openOn(shot);
-                this.opening.feet = { ...leader.anchor };
+                this.opening.leader = leader;
             }
             return;
         }
-        const feet = this.opening.feet;
-        if (!feet) return;
+        const standing = this.opening.leader;
+        if (!standing) return;
         if (!this.stageCamera.inOpening) {
-            this.opening.feet = null;
+            this.opening.leader = null;
             return;
         }
-        if (Math.hypot(leader.anchor.x - feet.x, leader.anchor.z - feet.z) > CAMP_3D.opening.firstStep) {
+        if (Math.hypot(leader.anchor.x - standing.anchor.x, leader.anchor.z - standing.anchor.z) > CAMP_3D.opening.firstStep) {
             this.stageCamera.endOpening();
-            this.opening.feet = null;
+            this.opening.leader = null;
         }
+    }
+
+    /**
+     * The plants and rocks the lens keeps clear of changed under a standing
+     * opening shot (a scenery model landed, a setting thinned the forest):
+     * work it out again, so the clear arm never pulls its lens in.
+     */
+    private reframeOpening(): void {
+        const leader = this.opening.leader;
+        if (!leader || !this.stageCamera.inOpening) return;
+        const shot = this.openingShot(leader);
+        if (shot) this.stageCamera.openOn(shot);
     }
 
     /** The opening shot for this camp and canvas, or null (`stepOpening`). */
@@ -1576,6 +1588,7 @@ export class Camp3dScene {
     private refreshLensBounds(): void {
         const scenery = this.scenery.bounds();
         this.lensBounds = scenery.length ? [...this.foliage.solidBounds, ...scenery] : this.foliage.solidBounds;
+        this.reframeOpening();
     }
 
     private keepLensClear(dt: number): void {
