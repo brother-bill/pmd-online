@@ -1,5 +1,6 @@
 import type { Provider } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import type { UserPublic } from '@singularity/auth-contract';
 import { AUTH_CONFIG, provideSessionEndpoints } from '@singularity/ngx-auth';
 import { of, throwError } from 'rxjs';
 import type { Observable } from 'rxjs';
@@ -12,7 +13,7 @@ import { pmdSessionEndpoints } from '../app/core/services/auth/pmd-auth.provider
  * synchronous, so a restore settles inside the call that starts it.
  */
 export interface FakeAuthServer {
-    user: { id: number; email: string; name?: string } | null;
+    user: (Pick<UserPublic, 'id' | 'email'> & Partial<Pick<UserPublic, 'name'>>) | null;
     refreshStatus: number;
     /** Replaces the synchronous `current-user` answer (a held one, say). */
     currentUser?: () => Observable<unknown>;
@@ -32,9 +33,11 @@ function refused(status: number): Observable<never> {
  * which ends the session as it would in the app.
  */
 export function provideFakeAuthSession(server: FakeAuthServer): Provider[] {
-    const api: Record<keyof PmdAuthApi, unknown> = {
+    // Each member stands in for `PmdAuthApi`'s method of that name: a lazy
+    // call answering the body its auth-contract route declares.
+    const api: { [K in keyof PmdAuthApi]: () => Observable<unknown> } = {
         getCurrentUser: () => server.currentUser?.()
-            ?? (server.user ? of({ created_at: '', name: '', ...server.user }) : refused(401)),
+            ?? (server.user ? of<UserPublic>({ created_at: '', name: '', ...server.user }) : refused(401)),
         refreshToken: () => (server.refreshStatus === 200 ? of({}) : refused(server.refreshStatus)),
         logout: () => server.logout?.() ?? of(null),
     };

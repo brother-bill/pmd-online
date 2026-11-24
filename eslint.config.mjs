@@ -11,6 +11,7 @@ import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
 import noRawInteractive from './eslint-rules/no-raw-interactive.mjs';
 import { allowance } from './eslint-rules/lib-allowlist.mjs';
 import releaseNodeChildrenParser from './eslint-rules/release-node-children-parser.mjs';
+import { libraryBoundaryPatterns } from '../../eslint-plugin/lib/library-boundary.mjs';
 
 /** One plugin object: ESLint refuses a second definition of `pmd`. */
 const pmd = {
@@ -194,6 +195,30 @@ overridden.push({
     files: ['src/app/core/**/*.ts', 'src/app/shared/**/*.ts', 'src/app/features/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     rules: { 'pmd/no-injector-get': 'error' },
+});
+
+// pmd-online calls api-time through route definitions from
+// `@singularity/pmd-contracts` (`pmdRoute`), `@singularity/auth-contract` and
+// ngx-utils' `callRoute`, never the generated `@singularity/contracts` client
+// (epic 74). The app has no dependency on contracts and no path to it, so a
+// build needs no generated SDK. This holds that: types included, every
+// subpath, specs and scripts too. Flat config replaces a rule's options rather
+// than merging them, so the shared library-boundary patterns are restated.
+const CONTRACTS_MESSAGE =
+    'pmd-online does not use `@singularity/contracts` (epic 74). Call api-time through a route definition in ' +
+    '`@singularity/pmd-contracts` (`pmdRoute` / `pmdRouteSend`) or `@singularity/auth-contract`; a missing route ' +
+    'or schema goes into that library.';
+overridden.push({
+    files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    rules: {
+        'no-restricted-imports': ['error', {
+            paths: [{ name: '@singularity/contracts', message: CONTRACTS_MESSAGE }],
+            patterns: [
+                ...libraryBoundaryPatterns,
+                { group: ['@singularity/contracts/*'], message: CONTRACTS_MESSAGE },
+            ],
+        }],
+    },
 });
 
 export default overridden;

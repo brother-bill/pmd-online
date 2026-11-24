@@ -177,7 +177,7 @@ describe('PmdReadService', () => {
     });
 
     /**
-     * The call form, through the generated client: the same entry, dedupe,
+     * The call form, through a route definition: the same entry, dedupe,
      * backoff and prefix invalidation, keyed on the path it requests. Its
      * HttpClient is the default test providers' (`test-providers.ts`).
      */

@@ -3,6 +3,7 @@ import type { HttpEvent, HttpRequest } from '@angular/common/http';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { inject } from '@angular/core';
 import type { Provider } from '@angular/core';
+import { pmdSave } from '@singularity/pmd-contracts';
 import { Observable } from 'rxjs';
 import type { PmdApiMethod, PmdApiReply } from './pmd-api-testing';
 
@@ -23,8 +24,14 @@ export interface SaveApiRequest {
 /** A spec's api-time for the save routes: an answer per request, or `'offline'`. */
 export type SaveApiServer = (request: SaveApiRequest) => PmdApiReply | Promise<PmdApiReply>;
 
-/** The routes {@link provideFakePmdSave} answers, as sent under the specs' `/api` base. */
-const SAVE_ROUTES = new Set(['/api/pmd/save', '/api/pmd/unlocks']);
+/**
+ * The routes {@link provideFakePmdSave} answers, as sent under the specs'
+ * `/api` base: the paths of pmd-contracts' `pmdSave` route definitions, the
+ * same ones the services send.
+ */
+const SAVE_ROUTES: ReadonlySet<string> = new Set(
+    [pmdSave.pmdGetSave, pmdSave.pmdPutSave, pmdSave.pmdRecordUnlocks].map(route => `/api${route.path}`),
+);
 
 /**
  * api-time's `/pmd/save` and `/pmd/unlocks` for a spec that runs the REAL

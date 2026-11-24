@@ -11,7 +11,7 @@ import { PlayerProfileService } from './player-profile.service';
 
 /**
  * A world peer's card (#4541): the relay's token through a stand-in
- * `PartySessionService`, then the REAL generated client against Angular's
+ * `PartySessionService`, then the REAL route definitions against Angular's
  * testing backend, so what is sent is the contract's route and body.
  */
 const URL = '/api/pmd/players/world-card';

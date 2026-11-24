@@ -20,13 +20,46 @@ function options(path) {
     return ts.parseJsonConfigFileContent(parsed.config, ts.sys, dirname(file)).options;
 }
 
+/**
+ * pmd-online calls api-time through pmd-contracts' and auth-contract's route
+ * definitions, never `@singularity/contracts` or its generated client (epic
+ * 74), so no project may resolve it: no alias by that name and none pointing
+ * into `libs/contracts`. An alias left behind would let an import of it type
+ * check again, and `.../generated/...` is what made a build need the SDK.
+ */
+function assertNoContractsAlias(opts, label) {
+    const contracts = join(ROOT, 'libs/contracts');
+    for (const [name, targets] of Object.entries(opts.paths ?? {})) {
+        assert.doesNotMatch(name, /^@singularity\/contracts(?:\/|$)/, `${label}: ${name}`);
+        for (const target of targets) {
+            const absolute = resolve(opts.baseUrl ?? APP, target);
+            assert.ok(absolute !== contracts && !absolute.startsWith(`${contracts}/`), `${label}: ${name} -> ${target}`);
+        }
+    }
+}
+
+for (const config of ['tsconfig.json', 'tsconfig.app.json', 'tsconfig.spec.json', 'tsconfig.editor.json', 'e2e/tsconfig.json', 'scripts/tsconfig.json']) {
+    test(`${config} has no @singularity/contracts alias`, () => {
+        assertNoContractsAlias(options(config), config);
+    });
+}
+
+test('the package does not depend on @singularity/contracts, and the script resolver maps none of it', () => {
+    const manifest = read('package.json');
+    for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
+        for (const name of Object.keys(manifest[field] ?? {})) {
+            assert.doesNotMatch(name, /^@singularity\/contracts(?:\/|$)/, `${field}: ${name}`);
+        }
+    }
+    const resolver = readFileSync(resolve(APP, 'scripts/ts-extension-resolver.mjs'), 'utf8');
+    assert.doesNotMatch(resolver, /['"]@singularity\/contracts(?:\/[^'"]*)?['"]/);
+    assert.doesNotMatch(resolver, /libs\/contracts\//);
+});
+
 for (const config of ['tsconfig.app.json', 'tsconfig.spec.json', 'tsconfig.editor.json', 'e2e/tsconfig.json']) {
-    test(`${config} preserves source contracts and Angular library aliases`, () => {
+    test(`${config} preserves source contract and Angular library aliases`, () => {
         const opts = options(config);
         for (const [name, target] of [
-            ['@singularity/contracts', 'libs/contracts/src/index.ts'],
-            ['@singularity/contracts/angular', 'libs/contracts/generated/angular/index.ts'],
-            ['@singularity/contracts/analytics-events', 'libs/contracts/src/analytics-events.ts'],
             ['@singularity/pmd-contracts', 'libs/pmd-contracts/src/index.ts'],
             ['@singularity/auth-contract', 'libs/auth-contract/src/index.ts'],
             ['@singularity/ngx-ui', 'libs/ngx-ui/src/index.ts'],
@@ -55,7 +88,6 @@ test('standalone scripts preserve their compiler settings and exact Node source 
     const opts = options('scripts/tsconfig.json');
     assert.equal(resolve(opts.baseUrl, opts.paths['@singularity/pmd-contracts'][0]), join(ROOT, 'libs/pmd-contracts/src/index.ts'));
     assert.equal(resolve(opts.baseUrl, opts.paths['@singularity/auth-contract'][0]), join(ROOT, 'libs/auth-contract/src/index.ts'));
-    assert.equal(resolve(opts.baseUrl, opts.paths['@singularity/contracts/angular'][0]), join(ROOT, 'libs/contracts/generated/angular/index.ts'));
     assert.equal(opts.paths['@singularity/pmd-capture/automation'], undefined);
 });
 

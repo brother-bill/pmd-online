@@ -8,6 +8,9 @@
  *   that predate it are counted in eslint-suppressions.json, which only
  *   shrinks.
  * - no-misused-promises: on in pure logic (src/app/shared/lib) only.
+ * - no-restricted-imports: `@singularity/contracts` and every subpath of it,
+ *   everywhere, since the app dropped the generated client (epic 74), with
+ *   the shared library-boundary patterns kept beside it.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,6 +18,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
+import tseslint from 'typescript-eslint';
+import { libraryBoundaryPatterns } from '../../../eslint-plugin/lib/library-boundary.mjs';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 const eslint = new ESLint({ cwd: APP });
@@ -45,6 +50,45 @@ describe('eslint.config.mjs', () => {
             'error',
         );
     });
+
+    for (const file of [
+        'src/app/app.config.ts',
+        'src/app/features/lint-probe.ts',
+        'src/app/features/lint-probe.component.spec.ts',
+        'src/testing/lint-probe.ts',
+        'e2e/tests/lint-probe.spec.ts',
+    ]) {
+        it(`refuses @singularity/contracts in ${file}, types and subpaths included`, async () => {
+            const path = join(APP, file);
+            const config = await eslint.calculateConfigForFile(path);
+            const entry = config.rules['no-restricted-imports'];
+            assert.equal(entry[0], 2);
+            assert.deepEqual(entry[1].patterns.slice(0, libraryBoundaryPatterns.length), libraryBoundaryPatterns);
+            const probe = new ESLint({
+                cwd: APP,
+                overrideConfigFile: true,
+                overrideConfig: {
+                    files: ['**/*.ts'],
+                    languageOptions: { parser: tseslint.parser, sourceType: 'module' },
+                    rules: { 'no-restricted-imports': entry },
+                },
+            });
+            for (const code of [
+                "import { x } from '@singularity/contracts';",
+                "import type { X } from '@singularity/contracts';",
+                "import { provideApi } from '@singularity/contracts/angular';",
+                "export { y } from '@singularity/contracts/analytics-events';",
+            ]) {
+                const [result] = await probe.lintText(code, { filePath: join(APP, 'probe.ts') });
+                assert.deepEqual(result.messages.map(m => m.ruleId), ['no-restricted-imports'], code);
+            }
+            const [allowed] = await probe.lintText(
+                "import { pmdSave } from '@singularity/pmd-contracts'; import { getCurrentUser } from '@singularity/auth-contract';",
+                { filePath: join(APP, 'probe.ts') },
+            );
+            assert.deepEqual(allowed.messages, []);
+        });
+    }
 
     it('suppresses existing floating promises only through the counted file', () => {
         const suppressions = JSON.parse(readFileSync(join(APP, 'eslint-suppressions.json'), 'utf8'));

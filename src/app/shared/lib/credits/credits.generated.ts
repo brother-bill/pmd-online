@@ -819,7 +819,7 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "The build also compiles in this project's own workspace libraries: @singularity/ngx-ui, @singularity/ngx-utils, @singularity/ngx-auth, @singularity/contracts and @singularity/pmd-contracts, with @singularity/pmd-capture used by the browser tests only. They are developed in the same monorepo as the game and are not published on npm. Where they will be published, and under which license, is to be stated at publication. No license for them is stated here until then."
+                            "text": "The build also compiles in this project's own workspace libraries: @singularity/ngx-ui, @singularity/ngx-utils, @singularity/ngx-auth, @singularity/pmd-contracts, @singularity/auth-contract and @singularity/http-contract, with @singularity/pmd-capture used by the browser tests only. They are developed in the same monorepo as the game and are not published on npm. Where they will be published, and under which license, is to be stated at publication. No license for them is stated here until then."
                         }
                     ]
                 },

@@ -2,15 +2,15 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 /**
- * A new api-time call is the generated `Pmd*Service` through `pmdCall`
- * (`pmd-call.ts`). Every hand-built request (`pmdApiFetch` writing its own
- * timeout, body read and status ladder, or `pmdRequest` naming a path and
- * method the generated client already knows) is a copy the contract never
+ * A new api-time call is a route definition from `@singularity/pmd-contracts`
+ * through `pmdRoute` (`pmd-route.ts`). Every hand-built request (`pmdApiFetch`
+ * writing its own timeout, body read and status ladder, or `pmdRequest`
+ * naming a path and method a route already declares) is a copy the contract never
  * checks, and a fix to the shared path never reaches.
  *
  * The files below still make them, counted per form. The counts are
  * CEILINGS: a file may make fewer calls than listed, never more, and a file
- * not listed may make none. So a file moved onto `pmdCall` passes without an
+ * not listed may make none. So a file moved onto `pmdRoute` passes without an
  * edit here (take its row off, or lower it, in the same change all the same,
  * so the list says what is left), and a new hand-built request fails. A
  * caller with a real reason to hold the request itself (the clock times its
@@ -26,7 +26,7 @@ const CEILINGS: Readonly<Record<string, Ceiling>> = {
     'core/services/clock/server-clock.service.ts': { pmdApiFetch: 1 },
     'core/services/pmd-read/pmd-read.service.ts': { pmdRequest: 1 },
     // Stays: the Twitch link start (`/auth/twitch/link`, asked as JSON) has
-    // no operation in the generated client.
+    // no route definition in pmd-contracts or auth-contract.
     'core/services/transfer/brobot-transfer.service.ts': { pmdRequest: 1 },
     'features/dev-tools/services/debug-tools.service.ts': { pmdApiFetch: 1 },
     // Stays: the heartbeat's POST carries `keepalive`, which HttpClient's XHR
@@ -40,7 +40,7 @@ const FORMS: Readonly<Record<keyof Ceiling, RegExp>> = {
     pmdRequest: new RegExp(`\\bpmd${'Request'}\\(`, 'g'),
 };
 
-describe('api-time requests go through the generated client', () => {
+describe('api-time requests go through route definitions', () => {
     const APP = join(import.meta.dirname, '../../..');
     const HTTP = join(APP, 'shared/lib/http');
 

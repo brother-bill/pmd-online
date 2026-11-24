@@ -8,7 +8,7 @@ import type { Provider } from '@angular/core';
 import { Observable } from 'rxjs';
 
 /**
- * Answers for a generated-client call (`pmdCall`) in a spec, over the
+ * Answers for a route-definition call (`pmdRoute`, `pmdCall`) in a spec, over the
  * `HttpTestingController` that `test-providers.ts` gives every TestBed.
  *
  * Each helper finds the ONE request with that method and URL (the URL as

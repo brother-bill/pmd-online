@@ -31,7 +31,7 @@ import type { PmdRequestResult } from './pmd-request';
  * api-time sends, the schema what this caller reads.
  *
  * Every request goes with credentials (the session cookies), as the
- * generated client's did. In a build with no server the call answers `offline` without
+ * generated client's did before it. In a build with no server the call answers `offline` without
  * building a request, as `pmdCall` does.
  */
 

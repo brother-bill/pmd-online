@@ -181,7 +181,7 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
     }
 
     /**
-     * api-time, through the real HttpClient and generated client: every
+     * api-time, through the real HttpClient and route definitions: every
      * request is recorded, then answered from `routes`.
      */
     function serve(request: HttpRequest<unknown>): PmdApiReply | Promise<PmdApiReply> {
