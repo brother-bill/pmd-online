@@ -13,6 +13,44 @@ can import app source directly. The `package.json` scripts already pass both.
 [`tsconfig.json`](tsconfig.json) is the project `pnpm run typecheck` checks
 this folder with.
 
+## Pointing scripts at a local asset folder
+
+Every script that reads the asset tree (sprites, manifests, atlases,
+paintings, models) reads it from ONE variable, `ASSET_BASE_URL`, through
+[`assets/asset-base.ts`](assets/asset-base.ts). Unset or empty, it is our
+CDN, `https://assets.tahatime.com`. A community builder with their own
+asset folder can serve it and point the game-side generators and audits
+there instead:
+
+```bash
+pmd-assets serve ~/my-assets                 # http://localhost:8788
+ASSET_BASE_URL=http://localhost:8788 pnpm run audit:items
+ASSET_BASE_URL=http://localhost:8788 pnpm run emit:sprite-frames
+```
+
+- The folder needs the CDN's layout (`sprites/<id>/manifest.json`,
+  `item/<name>.png`, `objects/manifest.json` and so on). A file it lacks
+  is a 404, which an audit reports as missing, just as it would for the CDN.
+- Each run prints the tree it read on stderr before anything else, for
+  example `[audit-item-assets] asset tree: http://localhost:8788 (from
+  ASSET_BASE_URL)`, so a report is never mistaken for one about the CDN.
+- Trailing slashes are trimmed, and anything but an http or https URL is
+  refused before a request goes out.
+- `SKIP_CDN=1` still skips the HEAD checks entirely, whatever the tree.
+- A script given `--dir`, `--from` or `--paintings` reads those local
+  files instead of the tree.
+- `generate-asset-attribution.ts` and `verify-spritecollab-bytes.ts`
+  describe OUR CDN: they read the same variable, but what they write into
+  `public/asset-attribution/` is the record of what the game's own CDN
+  serves. Against another tree their output describes that tree: read it,
+  never commit it. Their headers say so.
+- A generator pointed at another tree rewrites its committed file from that
+  tree, so review the diff before you commit one.
+- The browser probes and captures (`capture-*`) and the title film read
+  the CDN through the game in a browser, not through this variable. Point
+  the game itself at the folder with `?assets=http://localhost:8788` (with
+  `?dev` outside the dev server; [`docs/asset-cdn.md`](../docs/asset-cdn.md)).
+
 ## Generators
 
 They write committed files: `*.generated.ts` tables, fixtures that specs
@@ -63,7 +101,8 @@ They change nothing and exit non-zero on a problem. `pnpm run
 validate:content` runs the content set together (the dungeon registry, item
 textures, story keys, the translation-state manifest, the market-item and
 evolution-edge `--check`s, and the boot's CDN files).
-Several of them HEAD-check the live CDN, so they need the network.
+Several of them HEAD-check the live CDN (or the tree `ASSET_BASE_URL` names,
+above), so they need the network or a served folder.
 
 | File | `pnpm run` | Checks |
 |---|---|---|

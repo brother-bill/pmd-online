@@ -24,7 +24,8 @@
  * 8px cell is open only if EVERY pixel in it is, so a hazard's edge is never
  * shaved. Stations, Exits and every other layer are kept as they are.
  *
- * Run (needs the paintings: the CDN, or `--paintings <dir>` of `<slug>.png`):
+ * Run (needs the paintings: the asset tree, `ASSET_BASE_URL` (default the
+ * CDN), or `--paintings <dir>` of `<slug>.png`):
  *   pnpm run repaint:zone-collision -- volcanic-pit
  *   pnpm run repaint:zone-collision                    # every recipe
  * then `pnpm run emit:map-obstacles zone-<slug>` for a home zone's fixture,
@@ -37,9 +38,9 @@ import { decodePng, type RgbaImage } from '../src/app/shared/lib/wardrobe/wardro
 import type { MapRect, TiledMapJson } from '../src/app/core/scenes/district-kit/district-map.ts';
 import { authorMap } from './author-zone-collision.ts';
 import { collisionClasses, zoneGround } from './render-zone-collision.ts';
+import { assetBase } from './assets/asset-base.ts';
 
 const ROOT = join(import.meta.dirname, '..');
-const CDN = 'https://assets.tahatime.com/';
 
 interface Region {
     readonly seed: { readonly x: number; readonly y: number };
@@ -324,11 +325,12 @@ export function repaint(recipe: CollisionRecipe, painting: RgbaImage, json: Tile
     return authorMap(width, height, image, keep, cut);
 }
 
-async function readPainting(slug: string, image: string, dir?: string): Promise<RgbaImage> {
+/** A painting from `dir` when one is given, else from the asset tree at `base`. */
+async function readPainting(slug: string, image: string, dir: string | undefined, base: string): Promise<RgbaImage> {
     let bytes: Uint8Array;
     if (dir) bytes = readFileSync(join(dir, `${slug}.png`));
     else {
-        const response = await fetch(CDN + image);
+        const response = await fetch(`${base}/${image.replace(/^\/+/, '')}`);
         if (!response.ok) throw new Error(`${image}: HTTP ${response.status}`);
         bytes = new Uint8Array(await response.arrayBuffer());
     }
@@ -344,13 +346,15 @@ export async function run(args: string[]): Promise<void> {
         if (args[i] === '--paintings') paintings = resolve(args[++i]);
         else slugs.push(args[i]);
     }
+    // Only a run that reads the paintings off a tree names one.
+    const base = paintings ? '' : assetBase({ script: 'repaint-zone-collision' });
     for (const slug of slugs.length ? slugs : Object.keys(RECIPES)) {
         const recipe = RECIPES[slug];
         if (!recipe) throw new Error(`no recipe for ${slug}`);
         const file = join(ROOT, 'public/maps', `zone-${slug}.json`);
         const json = JSON.parse(readFileSync(file, 'utf8')) as TiledMapJson;
         const image = (json.layers.find(l => l.type === 'imagelayer') as { image: string }).image;
-        const painting = await readPainting(slug, image, paintings);
+        const painting = await readPainting(slug, image, paintings, base);
         const out = repaint(recipe, painting, json);
         writeFileSync(file, JSON.stringify(out, null, 2) + '\n');
         const objects = out.layers.find(l => l.name === 'obstacles')?.objects?.length ?? 0;

@@ -28,10 +28,9 @@
  * Env: ASSET_BASE_URL (default https://assets.tahatime.com), SKIP_CDN=1.
  */
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(
-    /\/+$/,
-    '',
-);
+import { assetBase } from './assets/asset-base.ts';
+
+const ASSET_BASE = assetBase();
 
 if (process.env['SKIP_CDN'] === '1') {
     console.log('SKIP_CDN=1 — skipping the rank badge audit');

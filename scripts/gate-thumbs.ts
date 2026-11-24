@@ -32,8 +32,9 @@ import {
     type ThumbImage,
 } from '../src/app/features/dungeon/lib/gate/gate-thumb.ts';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const ASSET_BASE = assetBase();
 
 interface Args {
     from: string | null;

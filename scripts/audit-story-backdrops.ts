@@ -30,6 +30,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assetBase } from './assets/asset-base.ts';
 
 interface AllowlistRow {
     key: string;
@@ -39,7 +40,7 @@ interface AllowlistRow {
 
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ALLOWLIST = join(APP_ROOT, 'docs/reference/story-backdrops/upload-allowlist.json');
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const ASSET_BASE = assetBase();
 const CHECK_SHA = process.argv.includes('--sha');
 
 if (process.env['SKIP_CDN'] === '1') {
