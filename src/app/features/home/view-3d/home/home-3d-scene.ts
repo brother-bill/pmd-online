@@ -28,7 +28,6 @@ import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placeme
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
 import { ObjectOutline } from '../../../../shared/lib/three/object-outline';
-import type { LookTarget } from '../../../../shared/lib/three/look-switches';
 import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
@@ -692,22 +691,6 @@ export class Home3dScene {
             ghostKind: this.cursor.ghostKind,
             highlighted: this.room.highlightedPiece(),
             seeThrough: this.room.seenThrough(),
-        };
-    }
-
-    /**
-     * The look probe's handle (`__pmdTestApi.home3d.look`, doc 79): the
-     * stage's renderer and scene, the flat ambient, the actors and the
-     * placed pieces. The room has no post chain. Nothing in the game reads it.
-     */
-    lookTarget(): LookTarget {
-        return {
-            renderer: this.stage.renderer,
-            scene: this.stage.scene,
-            post: () => null,
-            ambient: this.ambient,
-            sprites: () => this.actors.billboards().map(entry => entry.billboard.mesh),
-            pieceObjects: instanceId => this.disposed ? [] : this.room.pieceObjects(instanceId),
         };
     }
 

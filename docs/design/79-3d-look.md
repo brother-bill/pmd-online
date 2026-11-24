@@ -33,14 +33,19 @@ camp's fill is a hemisphere already).
 
 **Where it is reached.** Only through the existing e2e probes, which exist
 only where `__pmdTestApi` does (the dev server, or `environment.debugHooks`):
-`__pmdTestApi.camp3d` and `home3d` each gained `lookTarget()` (the scene's
-narrow accessor: its renderer, scene, post chain's AO pass, flat ambient,
-actor billboards and placed pieces) and `lookSwitches()`, a dynamic import
-of the module. The module is therefore a chunk of its own that no player
-fetches. `camp-3d-chunk.spec.ts` and `home-3d-chunk.spec.ts` assert it is in
-neither view's chunk. No chunk cap was raised: the home chunk had 199 B of
-headroom before this work, and the probe's pinned light rides the lazy
-module so the room's chunk stays under its 167 KB cap (170,973 B of 171,008 B).
+`__pmdTestApi.camp3d` and `home3d` each gained one call, `look()`. It
+dynamically imports the view's probe-only module (`camp-3d-probe.ts`,
+`home-3d-probe.ts`) and answers the target the switches act on (the
+scene's renderer, scene, the post chain's AO pass, the flat ambient, the
+actor billboards and the placed pieces, read from the scene by name) and
+the `LookSwitches` class. The scenes carry no accessor of their own, so
+none of it, and none of `look-switches.ts`, is in a player's chunk:
+`camp-3d-chunk.spec.ts` and `home-3d-chunk.spec.ts` assert that. No chunk
+cap was raised. On 2026-11-24 `main`'s camp chunk stood 13 B under its
+175 KB cap, so even the one `look()` line tipped it over. The camp
+probe's `walkerClearance` (probe-only too) moved into `camp-3d-probe.ts`
+beside it, which leaves the camp at 179,082 B of 179,200 B. The room
+stands at 172,479 B of its 169 KB (173,056 B).
 
 The room's probe also gained `setTimeOfDay('day' | 'golden' | 'night' |
 null)`, as the camp's already had: it pins the room's `outdoorLight` to the

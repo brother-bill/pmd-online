@@ -16,9 +16,9 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
  *    this folder and what it takes from the camp's (the flower dressing
  *    and the garden's marks, which the room's beds share with the camp's).
  *    Budget: `HOME_3D.maxGzipBytes`, 169 KB gzip. The look switches
- *    (`look-switches.ts`, doc 79) are the e2e probe's dynamic import, a
- *    chunk of their own that no player fetches, so they are left out and
- *    held out.
+ *    (`look-switches.ts`, doc 79) and the probe's half that reaches them
+ *    (`home-3d-probe.ts`) are the e2e probe's dynamic import, a chunk of
+ *    their own that no player fetches, so they are left out and held out.
  * 2. **Its two doors.** Only the editor and walk hosts import the view,
  *    each inside @defer so three.js stays out of the main chunk. The
  *    camp's 3D view (`features/home/view-3d/camp`, ticket #3303) is three.js too and
@@ -64,8 +64,8 @@ esbuild.build({
     plugins: [{ name: 'main-chunk-is-external', setup(build) {
         build.onResolve({ filter: /.*/ }, args => {
             if (args.kind === 'entry-point') return undefined;
-            // The look switches (doc 79) are the e2e probe's dynamic import: a chunk of their own, as the app build splits them.
-            if (args.kind === 'dynamic-import' && /look-switches$/.test(args.path)) return { path: args.path, external: true };
+            // The probe's own half (doc 79's look switches, home-3d-probe.ts) is its dynamic import: a chunk of its own, as the app build splits it.
+            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$/.test(args.path)) return { path: args.path, external: true };
             if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
             if (!args.path.startsWith('.')) return { path: args.path, external: true };
             const resolved = join(args.resolveDir, args.path);
@@ -102,8 +102,8 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         expect(measured.raw).toBeGreaterThan(200 * 1024);
         expect(HOME_3D.maxGzipBytes).toBe(169 * 1024);
         expect(measured.gzip).toBeLessThan(HOME_3D.maxGzipBytes);
-        // The look switches (doc 79) are the e2e probe's dynamic import, never in here.
-        expect(measured.inputs.filter(input => /look-switches\.ts/.test(input))).toEqual([]);
+        // The probe's own half (`home-3d-probe.ts`, doc 79's look switches) is its dynamic import, never in here.
+        expect(measured.inputs.filter(input => /look-switches\.ts|home-3d-probe\.ts/.test(input))).toEqual([]);
     }, 60_000);
 
     it('is imported only by the editor and walk hosts, inside @defer', () => {

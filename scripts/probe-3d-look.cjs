@@ -128,17 +128,15 @@ async function drawn(page, view, count) {
     await page.waitForFunction(([v, n, c]) => (window.__pmdTestApi[v]?.state()?.frames ?? 0) > n + c, [view, from, count], { timeout: 300_000 });
 }
 
-/** A call on this view's `LookSwitches`, made once per scene from the probe's `lookSwitches()` module. */
+/** A call on this view's `LookSwitches`, made once per scene from the probe's `look()` (its probe-only module, a dynamic import). */
 async function look(page, view, op, ...args) {
     return page.evaluate(async ([v, op, args]) => {
-        const probe = window.__pmdTestApi[v];
-        const target = probe?.lookTarget();
-        if (!target) return { error: 'no scene' };
+        const handle = await window.__pmdTestApi[v]?.look();
+        if (!handle) return { error: 'no scene' };
         const held = (window.__pmdLook ??= {});
-        if (!held[v] || held[v].scene !== target.scene) {
+        if (!held[v] || held[v].scene !== handle.target.scene) {
             held[v]?.switches.restore();
-            const { LookSwitches } = await probe.lookSwitches();
-            held[v] = { scene: target.scene, switches: new LookSwitches(target) };
+            held[v] = { scene: handle.target.scene, switches: new handle.LookSwitches(handle.target) };
         }
         const out = held[v].switches[op](...args);
         return out === undefined ? null : out;

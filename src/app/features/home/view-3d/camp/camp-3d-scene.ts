@@ -20,7 +20,6 @@ import {
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
 import { ObjectOutline } from '../../../../shared/lib/three/object-outline';
-import type { LookTarget } from '../../../../shared/lib/three/look-switches';
 import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
@@ -156,7 +155,7 @@ export interface Camp3dBench extends ThreeQualityBench {
 }
 
 /**
- * The camp's actors and its house (`Camp3dScene.walkerClearance`), world
+ * The camp's actors and its house (`campWalkerClearance`, the probe's), world
  * units: the house's standing box (null with none) and each drawn body. A
  * body is clear of the house unless its 2D feet (half a body, 8 px, either
  * side) stand inside the box, or it stands in front within the box's width
@@ -739,21 +738,6 @@ export class Camp3dScene {
     }
 
     /** What the camp draws now: its props, the actors loaded and asked for, and the world's cover. */
-    /**
-     * Every drawn Pokémon and the house's standing box, world units, for the
-     * probe (`__pmdTestApi.camp3d.walkerClearance`, owner 2026-11-21): each
-     * one's feet and its body's reach (`PmdBillboard.reach`).
-     */
-    walkerClearance(): Camp3dWalkerClearance {
-        const object = this.props.houseObject();
-        const box = object ? new THREE.Box3().setFromObject(object) : null;
-        const actors: Home3dActorReach[] = [];
-        this.actors.each((actor, billboard) => {
-            if (billboard.mesh.visible) actors.push({ id: actor.id, x: actor.anchor.x, z: actor.anchor.z, ...billboard.reach(this.camera) });
-        });
-        return { house: box && !box.isEmpty() ? { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z } : null, actors };
-    }
-
     counts(): Camp3dCounts {
         return {
             ...this.props.counts(),
@@ -918,29 +902,6 @@ export class Camp3dScene {
         if (!objects.length) return null;
         this.camera.updateMatrixWorld();
         return visibleScreenBox(objects, point => canvasPointOf(point, this.camera, width, height));
-    }
-
-    /**
-     * The look probe's handle (`__pmdTestApi.camp3d.look`, doc 79): the
-     * renderer, the scene, the post chain's AO pass while it draws, the
-     * actors and the yard's pieces. Nothing in the game reads it.
-     */
-    lookTarget(): LookTarget {
-        return {
-            renderer: this.renderer,
-            scene: this.scene,
-            post: () => {
-                const post = this.post;
-                if (!post || !this.postActive) return null;
-                return {
-                    ambientOcclusion: this.graphics.ambientOcclusion,
-                    setAmbientOcclusion: (on: boolean) => post.setEffects({ ambientOcclusion: on, bloom: this.graphics.bloom }),
-                };
-            },
-            ambient: null,
-            sprites: () => this.actors.billboards().map(entry => entry.billboard.mesh),
-            pieceObjects: instanceId => this.props.pieceObjects(instanceId),
-        };
     }
 
     /** The outline's meshes standing now (`ObjectOutline.meshes`), and what they ring: for a spec and the probe. */

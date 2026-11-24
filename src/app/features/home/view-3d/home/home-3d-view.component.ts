@@ -1351,24 +1351,16 @@ export class Home3dViewComponent {
             /**
              * Pin the room's `outdoorLight` to one of the camp's rows ('day',
              * 'golden', 'night': the town's day, evening and night keyframes,
-             * `pinnedTownLight`, which comes with the look switches' module),
+             * `pinnedTownLight`, in the look probe's own module),
              * or null to follow the town's clock again, as
              * `camp3d.setTimeOfDay` pins the camp's.
              */
             setTimeOfDay: async (time: CampTimeOfDay | null) => {
-                this.pinnedLight = time && (await import('../../../../shared/lib/three/look-switches')).pinnedTownLight(time);
+                this.pinnedLight = time && (await import('./home-3d-probe')).pinnedTownLight(time);
                 this.scene?.relight();
             },
-            /**
-             * The look switches (doc 79, `look-switches.ts`): this room's
-             * renderer, scene and the objects a switch names (`lookTarget`),
-             * and the switches' module, a dynamic import that no player
-             * fetches. `scripts/probe-3d-look.cjs` builds one `LookSwitches`
-             * over the target; every switch starts as shipped, and its
-             * `restore` puts every object back.
-             */
-            lookTarget: () => this.scene?.lookTarget() ?? null,
-            lookSwitches: () => import('../../../../shared/lib/three/look-switches'),
+            /** doc 79's look switches over this room (`home-3d-probe.ts`, a dynamic import no player fetches); null with no scene. */
+            look: async () => (await import('./home-3d-probe')).roomLook(this.scene),
             /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
             bench: async (ms = 500, phaserParked = false) => {
                 if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
