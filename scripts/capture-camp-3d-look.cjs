@@ -40,11 +40,11 @@
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online   # or: pnpm run e2e:build
  *   pnpm run e2e:serve &                                  # http://localhost:4201
- *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night] [--far] [--still] [--gpu]
+ *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night | --no-night] [--far] [--still] [--gpu]
  *
  * Terrains default to all seven (forest cliff cavestop snow canyon spring
  * garden); a run can be split by terrain to keep each call short. `--night`
- * shoots the night only. `--gpu` drops the SwiftShader flags for an operator
+ * shoots the night only, `--no-night` the day and golden hour only. `--gpu` drops the SwiftShader flags for an operator
  * on a real GPU (run headed or with a GPU-backed headless Chromium).
  *
  * Writes `<outDir>/camp-3d-<terrain>[-lit]-<day|golden|night>-<start|far>.jpg`
@@ -62,7 +62,7 @@ const ALL_TERRAINS = ['forest', 'cliff', 'cavestop', 'snow', 'canyon', 'spring',
 const ALL_TIMES = ['day', 'golden', 'night'];
 const DISTANCES = ['start', 'far'];
 const SWIFTSHADER = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const FLAGS = ['--gpu', '--far', '--lit', '--night', '--still'];
+const FLAGS = ['--gpu', '--far', '--lit', '--night', '--no-night', '--still'];
 
 const argv = process.argv.slice(2);
 const flags = new Set(argv.filter(a => a.startsWith('--')));
@@ -74,7 +74,8 @@ const GPU = flags.has('--gpu');
 const FAR = flags.has('--far');
 const LIT = flags.has('--lit');
 const STILL = flags.has('--still');
-const TIMES = flags.has('--night') ? ['night'] : ALL_TIMES;
+if (flags.has('--night') && flags.has('--no-night')) throw new Error('--night and --no-night are opposites: pick one');
+const TIMES = flags.has('--night') ? ['night'] : flags.has('--no-night') ? ['day', 'golden'] : ALL_TIMES;
 for (const flag of flags) if (!FLAGS.includes(flag)) throw new Error(`unknown flag ${flag} (one of ${FLAGS.join(', ')})`);
 for (const t of TERRAINS) if (!ALL_TERRAINS.includes(t)) throw new Error(`unknown terrain ${t} (one of ${ALL_TERRAINS.join(', ')})`);
 
