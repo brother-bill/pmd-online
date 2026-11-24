@@ -48,3 +48,19 @@ export function lawnTopAt(centre: { readonly x: number; readonly z: number }, x:
     const [meadow, patch] = lawnNoiseAt(centre, x, z);
     return (height.min + height.spread) * (1 + meadowHeight * lawnLush(meadow)) * lawnPatch(patch).height * lawnLookHeight(look);
 }
+
+/**
+ * One point of the blades' ground reading (`CampBladeGround.sample`), as the
+ * ground cover reads it too (`camp-3d-ground-cover.ts`): here, where both
+ * chunks take it, so neither imports the other's module for a type.
+ */
+export interface CampGroundSample {
+    /** 1 well inside the lawn, falling to 0 across its edge (a path, the pond, the bank, a keep-out). */
+    edge: number;
+    /** The ground's colour, linear rgb. */
+    readonly colour: number[];
+    /** The ground normal's x and z. */
+    readonly normal: number[];
+    /** The meadow, height-patch, colour-patch and dry-patch noises (`fbm`, about -0.75..0.75). */
+    readonly noise: number[];
+}

@@ -234,11 +234,11 @@ async function shoot(page, terrain, time, distance, results) {
     const row = {
         file: path.basename(file), terrain, lit: LIT, time, distance,
         motion: STILL ? 'still' : 'frozen', filmMs: film?.at ?? null, filmFixed: film ? film.fixed : null,
-        dist: state?.dist, grass: c.grass, wildFlowers: c.wildFlowers, foliage: c.foliage,
+        dist: state?.dist, grass: c.grass, groundCover: c.groundCover, wildFlowers: c.wildFlowers, foliage: c.foliage,
         pieces: c.pieces, models: c.models, fires: c.fires, lamps: c.lamps, gpu: state?.gpu, preset: state?.preset,
     };
     results[row.file] = row;
-    log(`wrote ${row.file}  grass=${row.grass} wildFlowers=${row.wildFlowers} pieces=${row.pieces} fires=${row.fires} foliage=${JSON.stringify(row.foliage)} dist=${Number(row.dist).toFixed(2)}${film ? ` film=${film.at}ms` : ''} (${Math.round((Date.now() - t0) / 1000)}s: light ${lightSeconds}s${film ? `, ${film.timing}` : ''})`);
+    log(`wrote ${row.file}  grass=${row.grass} groundCover=${row.groundCover} wildFlowers=${row.wildFlowers} pieces=${row.pieces} fires=${row.fires} foliage=${JSON.stringify(row.foliage)} dist=${Number(row.dist).toFixed(2)}${film ? ` film=${film.at}ms` : ''} (${Math.round((Date.now() - t0) / 1000)}s: light ${lightSeconds}s${film ? `, ${film.timing}` : ''})`);
 }
 
 async function openPlot(page) {
@@ -308,6 +308,11 @@ async function camp(browser, terrain, results) {
         if (!STILL) await context.addInitScript({ content: VIRTUAL_CLOCK });
         const page = await context.newPage();
         page.on('pageerror', error => log('pageerror', error.message));
+        // A shader that fails to compile is three's console error, not a page error: say so beside the shot.
+        page.on('console', message => {
+            // The e2e server answers every POST 405 by design (an /api call nobody stubs): not news.
+            if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) log('console error', message.text().slice(0, 4000));
+        });
         let pieces = 0;
         if (LIT) {
             await context.addInitScript({ content: `try { if (!sessionStorage.getItem('camp-look-renderer')) sessionStorage.setItem('camp-look-renderer', '2d'); } catch {}` });
