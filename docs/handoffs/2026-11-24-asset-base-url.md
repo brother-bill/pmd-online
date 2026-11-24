@@ -111,8 +111,18 @@ any request:
 From `apps/pmd-online`, in this worktree (`generate:contracts` and the
 contracts / pmd-capture builds were run first, because it was fresh):
 `pnpm run lint`, `pnpm run typecheck`, `pnpm run test:dir scripts` (74
-tests, the 5 new ones included), `pnpm run lint:spelling` after this note
-was written, and `pnpm run test`.
+tests, the 5 new ones included) and `pnpm run lint:spelling` after this
+note was written all pass.
+
+`pnpm run test`: 1642 of 1643 files and 29,217 of 29,218 tests passed. The
+one failure was a 5 s timeout (5.5 s) in
+`src/app/features/town/scenes/zone/zone-ambience-budget.spec.ts`
+("rub-a-dub-river mounts every authored region with nothing dropped"). The
+run was on one worker, capped by memory (8 GiB cgroup), and took 710 s. That spec
+imports nothing under `scripts/`, and this change touches nothing outside
+`scripts/` and `docs/`. Re-run alone (`pnpm run test:dir
+src/app/features/town/scenes/zone/zone-ambience-budget.spec.ts`), all 66
+of its tests pass.
 
 ## Not done
 
