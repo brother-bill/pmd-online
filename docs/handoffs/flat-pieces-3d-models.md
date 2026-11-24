@@ -90,8 +90,8 @@ From `apps/pmd-online/`, on this branch:
 - `pnpm run lint:spelling`: clean after this note.
 - `pnpm run test` (the full suite): started, but not finished when the job
   ended (one worker, memory-limited). Its result is not known.
-- `pnpm exec eslint . --no-cache`: not run (out of time). This change edits
-  exported types in `src/app/features/home` and `src/app/shared/config`, but
-  not `src/app/shared/**` libraries' public shapes beyond new optional
-  fields, nor `eslint-rules/` or the lockfile.
+- `pnpm exec eslint . --no-cache`: NOT run (out of time). It is needed:
+  this change adds to exported types under `src/app/shared/config`
+  (`FlatFurniture3d`), and the cached lint can miss a typed rule's verdict
+  on an importer.
 - No e2e spec was added or changed.
