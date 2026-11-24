@@ -8,7 +8,6 @@ import { MODEL_REGISTRY, roomModelId, type ModelRow } from '../../../../shared/c
 import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld, headingYaw } from '../../../../shared/lib/three/grid-world';
-import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { FURNITURE_3D_SURFACE_FALLBACK_Y, furniture3dFlatModelWorld, furniture3dPress } from '../../config/furniture-3d-heights.config';
 import { furniture3dFitRow } from '../../config/furniture-3d-fit.config';
 import { furniture3dAnchorShift, furniture3dFit, furniture3dSeat, furniture3dSpotPlan, type Furniture3dWalls } from '../../lib/furniture-3d-fit';
