@@ -125,7 +125,13 @@ const HIDE_CHROME = [
     '.overlay-wrapper, .cdk-overlay-container',
 ].join(', ') + ' { visibility: hidden !important; }';
 
-const LONG = 300_000;
+/**
+ * How long one step may wait (a camp's frames, a shot's frames, the screenshot): 300 s, or
+ * `CAMP_LOOK_WAIT_MS`. On a loaded fleet box (2026-11-24, load 4-5 over a 4-CPU quota) a
+ * SwiftShader shot took 811 s, nearly all of it the screenshot waiting for the GPU process
+ * to catch up, so a run there sets 1500000.
+ */
+const LONG = Number(process.env.CAMP_LOOK_WAIT_MS) > 0 ? Number(process.env.CAMP_LOOK_WAIT_MS) : 300_000;
 /** How long a camp other than the Snow waits for its first wild flower before shooting without. */
 const FLOWER_WAIT = 120_000;
 /** Drawn frames after the light is pinned, and film frames advanced at the frozen time, before the shot. */

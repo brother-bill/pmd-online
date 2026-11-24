@@ -13,6 +13,7 @@ import { CampFoliage, FULL_FOLIAGE } from './camp-3d-foliage';
 import { foliageUniforms } from './camp-3d-materials';
 import { decodeCampHeightfield } from './camp-heightfield';
 import { campWorld } from './camp-world';
+import { CAMP_CROWNS } from './camp-3d-crowns';
 
 /**
  * The camp camera never stands inside a plant (owner playtest 2026-11-04:
@@ -38,7 +39,7 @@ function forestSpawn(): { x: number; y: number } {
 const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/forest.png')));
 // The yard as the tier-0 Forest camp lays it (`plotBase().yard` in the game).
 const world = campWorld(field, { yard: { id: EXTERIOR_ID, w: 5, h: 5, placed: [] }, yardOrigin: { x: 188, y: 164 } });
-const foliage = new CampFoliage(world, foliageUniforms(), FULL_FOLIAGE);
+const foliage = new CampFoliage(world, foliageUniforms(), FULL_FOLIAGE, undefined, undefined, { crowns: CAMP_CROWNS });
 
 const spawn = forestSpawn();
 const feet = field.toWorld(spawn.x, spawn.y);

@@ -90,6 +90,11 @@ node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...
 - **On a real GPU,** add `--gpu`: it drops the SwiftShader flags so Chromium
   uses the machine's GPU. Check the `gpu` field in `counts.json` names the
   real renderer, not SwiftShader. A GPU run is minutes for all seven.
+- **On a loaded box,** set `CAMP_LOOK_WAIT_MS=1500000`. Each step waits
+  300 s by default (a camp's frames, a shot's frames, the screenshot). On
+  2026-11-24 a SwiftShader shot took about 13 minutes on the fleet box,
+  nearly all of it the screenshot, and every 300 s wait failed, on `main`'s
+  build too ([shrub-builds.md](shrub-builds.md#how-these-were-taken)).
 - The script prints each shot's counts (grass blades, wild flowers, the
   foliage, pieces and fires) beside its file and writes them to
   `<outDir>/counts.json`, with the shot's mode (`motion`) and film time

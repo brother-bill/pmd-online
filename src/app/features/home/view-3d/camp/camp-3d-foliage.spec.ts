@@ -8,6 +8,7 @@ import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-
 import { CampFoliage, keptAtShare, type ImpostorRenderer } from './camp-3d-foliage';
 import { foliageUniforms } from './camp-3d-materials';
 import { campWorld } from './camp-world';
+import { CAMP_CROWNS } from './camp-3d-crowns';
 
 /**
  * The camp's forest and ground cover (ticket #3338): placed once, shown by
@@ -47,7 +48,7 @@ function fakeRenderer(): ImpostorRenderer & { render: ReturnType<typeof vi.fn>; 
 }
 
 describe('CampFoliage', () => {
-    const foliage = new CampFoliage(world, foliageUniforms(), DETAIL);
+    const foliage = new CampFoliage(world, foliageUniforms(), DETAIL, undefined, undefined, { crowns: CAMP_CROWNS });
     foliage.applyGraphics(graphicsPreset('ultra'));
     const all = meshes(foliage);
     const named = (prefix: string) => all.filter(mesh => mesh.name.startsWith(`camp-3d-${prefix}`));
@@ -92,7 +93,7 @@ describe('CampFoliage', () => {
         }
         expect(warm).toBeGreaterThan(0);
         expect(cool).toBeGreaterThan(0);
-        // The bushes' and shrubs' cards are the round leaves', in the lawn's wind; the trees keep their own.
+        // The bushes' and shrubs' cards are the sprigs', in the lawn's wind; the trees keep their own.
         const bushMaterial = named('bush')[0].material as THREE.MeshLambertMaterial;
         expect(named('shrub').every(mesh => mesh.material === bushMaterial)).toBe(true);
         expect(bushMaterial).not.toBe(named('tree-leaves')[0].material);
@@ -295,7 +296,7 @@ describe('CampFoliage', () => {
     });
 
     it('grows the same camp every time', () => {
-        const again = new CampFoliage(world, foliageUniforms(), DETAIL);
+        const again = new CampFoliage(world, foliageUniforms(), DETAIL, undefined, undefined, { crowns: CAMP_CROWNS });
         again.applyGraphics(graphicsPreset('ultra'));
         expect(again.counts()).toEqual(foliage.counts());
         const a = meshes(again);

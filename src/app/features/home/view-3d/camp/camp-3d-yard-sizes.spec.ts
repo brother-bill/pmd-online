@@ -24,6 +24,7 @@ import { foliageUniforms } from './camp-3d-materials';
 import { CampScenery, campSceneryPlacements } from './camp-3d-scenery';
 import { campYardSquare, decodeCampHeightfield } from './camp-heightfield';
 import { campWorld } from './camp-world';
+import { CAMP_CROWNS } from './camp-3d-crowns';
 
 /**
  * Every yard size on every camp (#4606, the 3D yard ticket): the camp's
@@ -119,7 +120,7 @@ describe.each(CAMP_3D_TERRAINS.flatMap(camp => SIZES.map(size => [camp, size] as
     });
 
     it('grows no tree, bush, rock, fern or flower on the yard, with the scenery\'s keep-outs in and out (a map-box piece\'s aside)', async () => {
-        const foliage = new CampFoliage(world, foliageUniforms(), DETAIL);
+        const foliage = new CampFoliage(world, foliageUniforms(), DETAIL, undefined, undefined, { crowns: CAMP_CROWNS });
         foliage.applyGraphics(graphicsPreset('ultra'));
         const meshes = () => foliage.group.children.filter((child): child is THREE.InstancedMesh => child instanceof THREE.InstancedMesh);
         const onYard = () => meshes().flatMap(mesh => instances(mesh).filter(at => inYard(at.x, at.z)).map(() => mesh.name));
