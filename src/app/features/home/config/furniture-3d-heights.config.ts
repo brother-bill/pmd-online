@@ -29,6 +29,11 @@ export const FURNITURE_3D_HEIGHTS = {
      */
     topCells: {
         kitchen_counter: 1,
+        // Hearthside Kitchen's counter run: every base module meets the counter's line
+        // (docs/art/furniture-sets-2026-11/art-order/README.md, "A table at the counter line").
+        hearth_work_table: 1,
+        hearth_counter_drawers: 1,
+        hearth_counter_corner: 1,
         desk_study: 1,
         extra_desk_writing: 1,
         storage_box: 1.4,

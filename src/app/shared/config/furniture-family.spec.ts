@@ -11,6 +11,15 @@ import { FURNITURE_REGISTRY } from './furniture-registry';
 
 const IDS = Object.keys(FURNITURE_REGISTRY);
 
+/** The NEW rows each approved set has shipped so far, as its art order lists them. */
+const ROOM_SET_NEW_ROWS: Partial<Record<FurnitureFamily, readonly string[]>> = {
+    hearth: [
+        'hearth_chimney_hood', 'hearth_sink', 'hearth_counter_drawers', 'hearth_counter_corner', 'hearth_work_table',
+        'hearth_cupboard', 'hearth_wall_cabinet', 'hearth_spice_shelf', 'hearth_pot_rack', 'hearth_chair',
+        'hearth_hanging_lamp', 'hearth_rag_rug', 'hearth_cutting_board', 'hearth_crock_set',
+    ],
+};
+
 describe('furnitureFamily', () => {
     it('gives every furniture row exactly one family', () => {
         const problems = IDS.flatMap(id => {
@@ -37,9 +46,16 @@ describe('furnitureFamily', () => {
         expect(furnitureFamilyClaims(id)).toEqual([family]);
     });
 
-    it('has no row today that a set prefix would take from its family', () => {
+    it('gives a set prefix only to that set\'s own NEW rows, never an older row', () => {
+        // The approved sets' NEW rows (docs/art/furniture-sets-2026-11/art-order/<set>.json)
+        // carry the prefix; no row from before them does, so a prefix takes nothing from
+        // another family. A row listed here is one of its set's art order's NEW pieces.
+        const newPieces = new Set(ROOM_SET_FAMILIES.flatMap(family => ROOM_SET_NEW_ROWS[family] ?? []));
         const prefixes = ROOM_SET_FAMILIES.map(family => `${family}_`);
-        expect(IDS.filter(id => prefixes.some(prefix => id.startsWith(prefix)))).toEqual([]);
+        expect(IDS.filter(id => prefixes.some(prefix => id.startsWith(prefix)) && !newPieces.has(id))).toEqual([]);
+        for (const family of ROOM_SET_FAMILIES) {
+            for (const id of ROOM_SET_NEW_ROWS[family] ?? []) expect(furnitureFamily(id), id).toBe(family);
+        }
     });
 
     it('lists each family once', () => {
