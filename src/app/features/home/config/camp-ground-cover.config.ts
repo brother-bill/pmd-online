@@ -37,7 +37,9 @@ import type { TerrainId } from '../../../shared/config/terrain-registry';
  *     at its edge (`edge`: the wood field's range it thins over), no
  *     further than `offCamp` off the camp's edge. `lawn` is how likely a
  *     point in the open lawn takes it all the same (0 in the Forest: the
- *     Cliff's lichen and the Canyon's straw lie on the open ground).
+ *     Cliff's lichen and the Canyon's straw lie on the open ground), and
+ *     `narrow` how much narrower than a leaf each piece lies (0 a leaf, the
+ *     Forest's; toward 1 a straw, the Canyon's).
  *   - `fern`: grass ground toward the wood's edge (`band`: the wood
  *     field's rise and fall it grows in).
  *   - `speck`: grass ground in the meadows (`lawnLush`), sparse, out of
@@ -65,7 +67,7 @@ export const CAMP_GROUND_COVER = {
         tint: [0.86, 1.06, 0.92], jitter: 0.18, sway: 0.25,
     },
     litter: {
-        share: 0.05, edge: { from: 0.3, to: 0.62 }, offCamp: 2.5, lawn: 0,
+        share: 0.05, edge: { from: 0.3, to: 0.62 }, offCamp: 2.5, lawn: 0, narrow: 0,
         size: { min: 0.05, spread: 0.05 },
         colours: [0x8a5a2b, 0xa8742e, 0x6e4a2a, 0xb8893e, 0x7d3f22], ground: 0.25, jitter: 0.2, sway: 0.08,
     },
@@ -113,7 +115,7 @@ export interface GroundCoverLook {
         readonly size: CoverRange; readonly lift: CoverRange; readonly tint: Rgb; readonly jitter: number; readonly sway: number;
     };
     readonly litter: {
-        readonly share: number; readonly edge: { readonly from: number; readonly to: number }; readonly offCamp: number; readonly lawn: number;
+        readonly share: number; readonly edge: { readonly from: number; readonly to: number }; readonly offCamp: number; readonly lawn: number; readonly narrow: number;
         readonly size: CoverRange; readonly colours: readonly number[]; readonly ground: number; readonly jitter: number; readonly sway: number;
     };
     readonly fern: {
@@ -170,7 +172,20 @@ export const CAMP_GROUND_COVER_ROWS: Readonly<Record<TerrainId, CampGroundCoverR
         },
     },
     snow: { on: false },
-    canyon: { on: false },
+    // Dry bunchgrass under a hot sky: straw lying over the open ground and a few yellow specks; no clover, no ferns.
+    canyon: {
+        on: true,
+        look: {
+            draws: { low: 0.8, tall: 0.2 },
+            clover: { share: 0 },
+            litter: {
+                share: 0.05, lawn: 0.4, narrow: 0.62, size: { min: 0.06, spread: 0.07 },
+                colours: [0xd8c27a, 0xc9a85a, 0xe2d08e, 0xb89a50, 0xcdb06a], ground: 0.2, jitter: 0.2,
+            },
+            fern: { share: 0 },
+            speck: { share: 1, heads: [0xf2d24a, 0xe8b830, 0xf4dc6a] },
+        },
+    },
     spring: { on: false },
     garden: { on: false },
 };

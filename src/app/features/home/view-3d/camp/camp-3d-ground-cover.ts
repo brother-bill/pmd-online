@@ -343,7 +343,8 @@ export class CampGroundCoverScatter {
             const size = look.size.min + look.size.spread * rSize;
             const lift = 'lift' in look ? look.lift.min + look.lift.spread * rLift : 0;
             shape[k] = byte(size / GROUND_COVER_MAX_SIZE);
-            shape[k + 1] = byte(lift / GROUND_COVER_MAX_LIFT);
+            // A fallen leaf has no stalk: its byte is how narrow it lies instead (0 a leaf, toward 1 a straw).
+            shape[k + 1] = which === 'litter' ? byte(l.litter.narrow) : byte(lift / GROUND_COVER_MAX_LIFT);
             shape[k + 2] = byte(rPitch);
             shape[k + 3] = byte(rCurl);
             const [gr, gg, gb] = sample.colour;
@@ -385,7 +386,8 @@ const WIND_HEIGHT = 0.3;
 // Each card is laid out from its plant's root by kind. A clover's three
 // heart leaves fan out flat atop a short stalk, tipped up a little and
 // drooping at their tips; fallen leaves lie apart round the root, each a
-// little higher than the last, curling up at the tip and the edges; a
+// little higher than the last, curling up at the tip and the edges, and
+// narrower by its narrow byte (the lift byte, which a leaf has no use for); a
 // fern's fronds rise from the root and arch over (a rise and an arch,
 // integrated along the frond); a speck is a thin stem turned to the camera
 // and four petals at its top. Cards past the plant's count shrink to
@@ -446,7 +448,7 @@ float gcArch = gcFern * (1.1 + aShape.w);
 float gcH = gcLen * (gcT * cos(gcRise) + 0.5 * gcArch * gcT * gcT * sin(gcRise));
 float gcV = gcLen * (gcT * sin(gcRise) - 0.5 * gcArch * gcT * gcT * cos(gcRise));
 gcV += gcLen * aShape.w * (gcLitter * (0.35 * gcT * gcT * gcT + 0.2 * gcX * gcX) - gcClover * 0.25 * gcT * gcT);
-float gcW = gcLen * mix(mix(0.5, 0.32, gcLitter), 0.2, gcFern);
+float gcW = gcLen * mix(mix(0.5, 0.32 * (1.0 - aShape.y), gcLitter), 0.2, gcFern);
 vec3 gcAt = gcBase + gcDir * gcH + vec3(0.0, gcV, 0.0) + gcSide * (gcX * gcW);
 float gcStem = gcSpeck * (1.0 - step(0.5, gcLeaf));
 vec3 gcEyeSide = normalize(vec3(-gcEye.z, 0.0, gcEye.x) + vec3(1e-4, 0.0, 0.0));

@@ -171,7 +171,7 @@ describe('the ground cover and the wild flowers, one budget', () => {
 });
 
 /** The camps whose row is on. */
-const COVERED = ['forest', 'cliff', 'cavestop'] as const satisfies readonly TerrainId[];
+const COVERED = ['forest', 'cliff', 'cavestop', 'canyon'] as const satisfies readonly TerrainId[];
 
 describe('the ground cover\'s rows', () => {
     it('has a row for every 3D camp, and the covered camps\' are on', () => {
@@ -336,6 +336,7 @@ const CAMP_LOOKS: Readonly<Record<Exclude<(typeof COVERED)[number], 'forest'>, {
 }>> = {
     cliff: { ultra: { draws: [2500, 1300], kinds: { clover: 0, litter: 2500, fern: 0, speck: 1300 } } },
     cavestop: { ultra: { draws: [7000, 1092], kinds: { clover: 7000, litter: 0, fern: 1092, speck: 0 } } },
+    canyon: { ultra: { draws: [3200, 208], kinds: { clover: 0, litter: 3200, fern: 0, speck: 208 } } },
 };
 
 const builtCamps = new Map<TerrainId, { readonly camp: ReturnType<typeof realCamp>; readonly cover: CampGroundCover; readonly plants: readonly Plant[] }>();
@@ -415,6 +416,19 @@ describe('each camp\'s look, where it grows', () => {
     it('lays the Cliff\'s dry lichen over the open ledge (its `lawn`), not only at the wood\'s edge as the Forest\'s leaves', () => {
         expect(openShare('cliff', 'litter')).toBeGreaterThan(0.5);
         expect(openShare('forest', 'litter')).toBeLessThan(0.2);
+    });
+
+    it('lays the Canyon\'s straw over the open ground, narrow (its lift byte, which a leaf has none of), and only a few specks', () => {
+        expect(openShare('canyon', 'litter')).toBeGreaterThan(0.5);
+        const narrowOf = (id: TerrainId) => {
+            const { cover } = coveredCamp(id);
+            return new Set(Array.from({ length: cover.low.count }, (_, i) => i).filter(i => cover.low.kindOf(i) === 'litter').map(i => cover.low.shape[i * 4 + 1]));
+        };
+        expect([...narrowOf('canyon')]).toEqual([Math.round(groundCoverLook('canyon').litter.narrow * 255)]);
+        // The Forest's leaves keep the leaf's width.
+        expect([...narrowOf('forest')]).toEqual([0]);
+        const kinds = coveredCamp('canyon').cover.kindCounts();
+        expect(kinds.speck).toBeLessThan(kinds.litter / 10);
     });
 
     it('darkens the Cave Stop\'s clover to moss against its own lawn, more than the Forest\'s, and keeps its ferns small', () => {
@@ -524,6 +538,8 @@ describe('the ground cover\'s shader', () => {
         expect(shader.fragmentShader).toContain('diffuseColor.rgb *= mix(gcC, vCoverGround, vCoverFade);');
         // Each kind's outline cut in the fragment.
         expect(shader.fragmentShader).toContain('if (gcKeep < 0.5) discard;');
+        // A fallen leaf narrows by its lift byte (the Canyon's straw); a byte of 0 is the leaf's own width.
+        expect(shader.vertexShader).toContain('float gcW = gcLen * mix(mix(0.5, 0.32 * (1.0 - aShape.y), gcLitter), 0.2, gcFern);');
     });
 
     it('bends in the blades\' field wind and holds still under Reduce Motion: every push is times the scene\'s `uWind`', () => {
