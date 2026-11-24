@@ -19,7 +19,7 @@ import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
 import { EXTERIOR_ID, type RoomLayout } from '../../../shared/lib/home-layout/placement';
-import { FURNITURE_MODEL_BOUNDS, FURNITURE_MODEL_BOUNDS_MEASURED } from '../config/furniture-model-bounds.generated';
+import { FURNITURE_MODEL_BOUNDS_MEASURED } from '../config/furniture-model-bounds.generated';
 import { FURNITURE_3D_FIT_ROWS, furniture3dFitRow } from '../config/furniture-3d-fit.config';
 import { FURNITURE_3D_HEIGHTS, furniture3dHeightBand } from '../config/furniture-3d-heights.config';
 import { camp3dStandYardModel, camp3dYardPieces } from '../view-3d/camp/camp-3d-props';

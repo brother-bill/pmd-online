@@ -15,10 +15,27 @@ a target height and a band for each class of model.
   - They are written by `scripts/capture-model-scale-sheet.cjs` from
     `pnpm run audit:model-scale -- --sheet <file>`. A model that two pieces
     stand at one size shares a cell.
-- **The before and after stills**, `before-after/`:
-  - The Cliff camp with a fenced yard, and a furnished room, both at the
-    High preset (`capture-camp-3d-look.cjs` with `CAMP_LOOK_PIECES`, and
+- **The before and after stills**, `before-after/`, both at the High
+  preset under SwiftShader, `main` (f863d538f) against this branch:
+  - The Cliff camp, day, from the camera's start
+    ([before](before-after/camp-cliff-fenced-before.jpg),
+    [after](before-after/camp-cliff-fenced-after.jpg)).
+    - The rail fence along the top of the frame is the fix: two panels
+      nearly twice Charmander's height before, a run of seven low panels
+      after, as long as before.
+    - The yard was staged with five Fence Posts and a Tent
+      (`CAMP_LOOK_TIER=4 CAMP_LOOK_PIECES=fence,fence,fence,fence,fence,tent
+      capture-camp-3d-look.cjs … cliff --lit`, `CAMP_LOOK_TIMES=day`). They
+      stand by the house, outside the start camera's frame, so this shot
+      does not show them. The red-marked posts on the left are the camp's
+      lot signposts (0.93 L, in band), the same in both.
+  - A furnished tier-2 room in the editor's 3D view
+    ([before](before-after/room-furnished-before.png),
+    [after](before-after/room-furnished-after.png),
     `capture-model-scale-room.cjs`).
+    - The two Fence Posts on the back wall, right, are the one change: from
+      0.22 L (fitted to the cell) to 0.37 L, their size in the yard.
+    - Every other piece was already in its band and is unchanged.
 - **The table** below. It is generated, and the spec holds it current.
 
 ## How to read it
