@@ -302,14 +302,19 @@ describe('Camp3dProps.setRocks — a rung yard piece rocks about its feet', () =
         const props = new Camp3dProps(facts, campTestField(), NO_ART, { sheets: () => undefined, defs, models });
         await props.settled();
         const model = props.modelObjects().find(object => object.userData['instanceId'] === 'turned')!;
+        // A fitted model turns by its heading inside its holder (`home3dStandModel`), and the rock turns the holder
+        // about its feet: what the model shows is the rock after the heading.
+        const shown = (): THREE.Quaternion => model.children[0].getWorldQuaternion(new THREE.Quaternion());
         const rest = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), headingYaw(90));
-        expect(model.quaternion.angleTo(rest)).toBeLessThan(1e-6);
+        expect(shown().angleTo(rest)).toBeLessThan(1e-6);
         props.setRocks(new Map([['turned', 0.2]]), 0);
         const expected = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.2).multiply(rest);
-        expect(model.quaternion.angleTo(expected)).toBeLessThan(1e-6);
+        model.updateMatrixWorld(true);
+        expect(shown().angleTo(expected)).toBeLessThan(1e-6);
         expect(props.rockingPieces()).toEqual(['turned']);
         props.setRocks(new Map(), 0);
-        expect(model.quaternion.angleTo(rest)).toBeLessThan(1e-6);
+        model.updateMatrixWorld(true);
+        expect(shown().angleTo(rest)).toBeLessThan(1e-6);
         props.dispose();
     });
 
