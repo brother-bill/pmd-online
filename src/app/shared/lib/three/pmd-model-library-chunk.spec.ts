@@ -131,6 +131,8 @@ describe('PmdModelLibrary loader chunk', () => {
         expect(lazyInputs.some(input => input.endsWith('loaders/GLTFLoader.js'))).toBe(true);
         expect(lazyInputs.some(input => input.endsWith('loaders/DRACOLoader.js'))).toBe(true);
         expect(lazyInputs.some(input => input.endsWith('loaders/KTX2Loader.js'))).toBe(true);
+        // The color grades (#4820 part 2) are fetched with the first model file, never with the view.
+        expect(entry[0].inputs.some(input => input.endsWith('material-grade.ts'))).toBe(false);
         const gzip = lazy.reduce((sum, output) => sum + output.gzip, 0);
         expect(gzip).toBeGreaterThan(8 * 1024);
         expect(gzip).toBeLessThan(MAX_LOADER_GZIP_BYTES);

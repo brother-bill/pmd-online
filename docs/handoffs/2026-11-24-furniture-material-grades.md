@@ -20,7 +20,12 @@ the palette in the shader as they load. No model file changes.
 - `PmdModelLibrary` grades a row's materials when its file is parsed, so
   the room, the yard (the camp) and the model viewer all show the grade.
   Rows with no grade (the lake, the scenery, every keep row) are left
-  untouched. `smoothModel` still runs first.
+  untouched. `smoothModel` still runs first. The grade module and its
+  table are a dynamic `import()`, fetched with the first model file. Bundled
+  statically, they put the home and camp 3D chunks about 1.6 KB gzip over
+  their budgets. `home-3d-chunk.spec.ts` now splits that import off as the
+  app build does, and `pmd-model-library-chunk.spec.ts` holds it out of the
+  library's chunk.
 - The material audit can shoot with grades on or off
   (`__pmdTestApi.materialAudit.open({ grades })`,
   `PMD_MATERIAL_AUDIT_GRADES=off`). Its albedo stand-in carries the grade,
