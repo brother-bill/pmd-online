@@ -1,4 +1,3 @@
-import { HttpHeaders } from '@angular/common/http';
 import type { HttpClient } from '@angular/common/http';
 import { callRoute } from '@singularity/ngx-utils';
 import type { CallableRoute, CallRouteInput } from '@singularity/ngx-utils';
@@ -24,7 +23,7 @@ import type { PmdRequestResult } from './pmd-request';
  * });
  * ```
  *
- * `input` is the route's wire form (`CallRouteInput`), so TypeScript holds a
+ * `input` is the route's wire form (`PmdRouteInput`), so TypeScript holds a
  * caller to the route's params, query and body. A route that declares
  * request headers (`Idempotency-Key`) takes them as `headers`, typed from
  * the route the same way. The response is still checked by `schema` when
@@ -38,6 +37,13 @@ import type { PmdRequestResult } from './pmd-request';
 
 /** The request headers route `R` declares, in their wire form; nothing for a route with none. */
 export type PmdRouteHeaders<R> = R extends { readonly headers: infer H extends z.ZodType } ? z.input<H> : never;
+
+/**
+ * Route `R`'s params, query and body in their wire form: `CallRouteInput`
+ * without its `headers`, which a caller gives beside the base (as
+ * {@link PmdRouteRequest}'s `headers`) and `callRoute` sends.
+ */
+export type PmdRouteInput<R extends CallableRoute> = Omit<CallRouteInput<R>, 'headers'>;
 
 /** Where and how {@link pmdRouteSend} sends: the base, and the route's declared headers. */
 export type PmdRouteRequest<R> = {
@@ -54,7 +60,7 @@ export type PmdRouteOptions<R, T> = PmdCallOptions<T> & PmdRouteRequest<R> & {
 
 export function pmdRoute<R extends CallableRoute, T = unknown>(
     route: R,
-    input: CallRouteInput<R>,
+    input: PmdRouteInput<R>,
     options: PmdRouteOptions<R, T>,
 ): Promise<PmdRequestResult<T>> {
     const { http, baseUrl, headers, ...call } = options;
@@ -70,7 +76,7 @@ export function pmdRoute<R extends CallableRoute, T = unknown>(
 export function pmdRouteSend<R extends CallableRoute>(
     http: HttpClient,
     route: R,
-    input: CallRouteInput<R>,
+    input: PmdRouteInput<R>,
     ...[request]: [PmdRouteHeaders<R>] extends [never] ? [request?: PmdRouteRequest<R>] : [request: PmdRouteRequest<R>]
 ): PmdCallSend {
     return routeSend(http, route, input, request?.baseUrl, request?.headers);
@@ -79,28 +85,25 @@ export function pmdRouteSend<R extends CallableRoute>(
 function routeSend<R extends CallableRoute>(
     http: HttpClient,
     route: R,
-    input: CallRouteInput<R>,
+    input: PmdRouteInput<R>,
     baseUrl: string = apiBase(),
     headers?: unknown,
 ): PmdCallSend {
-    const client = apiTimeClient(http, (headers ?? {}) as Readonly<Record<string, string>>);
-    return context => callRoute(client, route, input, { context, baseUrl });
+    const client = apiTimeClient(http);
+    // The route's own headers ride in callRoute's input; `PmdRouteRequest` already held the caller to them.
+    const request = (headers === undefined ? input : { ...input, headers }) as CallRouteInput<R>;
+    return context => callRoute(client, route, request, { context, baseUrl });
 }
 
 /**
  * `http` as api-time is called: with credentials (the session cookies, as
  * the generated client sent them and as `pmdApiFetch` sends them, whether or
- * not `authInterceptor` is in the chain), and with `headers` on the request.
- * ngx-utils' `callRoute` reads a route's params, query and body but not its
- * declared request headers or the credentials mode, and sends through
- * `HttpClient.request` alone, so both are added there. Narrow this to the
- * credentials once `callRoute` takes headers.
+ * not `authInterceptor` is in the chain). ngx-utils' `callRoute` sends a
+ * route's params, query, declared headers and body but not the credentials
+ * mode, and sends through `HttpClient.request` alone, so it is added there.
  */
-function apiTimeClient(http: HttpClient, headers: Readonly<Record<string, string>>): HttpClient {
-    const request = (method: string, url: string, options: { headers?: HttpHeaders } = {}) => {
-        let merged = options.headers ?? new HttpHeaders();
-        for (const [name, value] of Object.entries(headers)) merged = merged.set(name, value);
-        return http.request(method, url, { ...options, headers: merged, withCredentials: true } as Parameters<HttpClient['request']>[2]);
-    };
+function apiTimeClient(http: HttpClient): HttpClient {
+    const request = (method: string, url: string, options: object = {}) =>
+        http.request(method, url, { ...options, withCredentials: true } as Parameters<HttpClient['request']>[2]);
     return Object.assign(Object.create(http) as HttpClient, { request });
 }
