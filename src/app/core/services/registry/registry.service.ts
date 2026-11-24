@@ -1,6 +1,5 @@
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, isDevMode, signal } from '@angular/core';
-import type { HttpContext } from '@angular/common/http';
-import { PmdRegisterService } from '@singularity/contracts/angular';
+import { HttpClient } from '@angular/common/http';
 import {
     ACQUISITION_CATALOG_VERSION,
     ACQUISITION_ERRORS,
@@ -20,6 +19,7 @@ import {
     type AttestationPayload,
     MintResponseSchema,
     ReleaseResponseSchema,
+    pmdRegister,
     type PrizeSource,
 } from '@singularity/pmd-contracts';
 import { BALANCE, REGISTRY } from '../../../shared/config/balance.config';
@@ -66,6 +66,7 @@ import {
 import { SavePushedEvents } from '../sync/save-pushed';
 import { DeviceKeyStore, type DeviceKey } from './device-key.store';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { environment } from '../../../../environments/environment';
 
 interface AttestationOwner {
@@ -413,13 +414,8 @@ export class RegistryService {
 
     // ─── transport ───
 
-    /** The generated client for every register route (`@singularity/contracts/angular`). */
-    private readonly api = inject(PmdRegisterService);
-
-    /** The generated client's options for one call on `context`. */
-    private static on(context: HttpContext): { context: HttpContext } {
-        return { context };
-    }
+    /** Every register route, through its route definition (`pmdRouteSend`). */
+    private readonly http = inject(HttpClient);
 
     /**
      * Signed-in, best-effort WRITE. Unlike a read this reports what the server
@@ -591,16 +587,10 @@ export class RegistryService {
         // queue's key stays local, naming the entry to dequeue.
         const send: PmdCallSend =
             origin === 'quiz'
-                ? ctx => this.api.pmdMintStarter(
-                    { pmdMintStarterRequest: { nature: nature!, species, ...slotField } },
-                    'response', false, RegistryService.on(ctx))
+                ? pmdRouteSend(this.http, pmdRegister.pmdMintStarter, { body: { nature: nature!, species, ...slotField } })
                 : origin === 'partner'
-                ? ctx => this.api.pmdMintPartner(
-                    { pmdMintPartnerRequest: { species, ...slotField } },
-                    'response', false, RegistryService.on(ctx))
-                : ctx => this.api.pmdClaimRaid(
-                    { pmdClaimRaidRequest: { weekKey: weekKey! } },
-                    'response', false, RegistryService.on(ctx));
+                ? pmdRouteSend(this.http, pmdRegister.pmdMintPartner, { body: { species, ...slotField } })
+                : pmdRouteSend(this.http, pmdRegister.pmdClaimRaid, { body: { weekKey: weekKey! } });
         const res = await this.write<unknown>(path, send);
         if (res.data === null) {
             const verdict = this.verdictFor(res);
@@ -728,22 +718,19 @@ export class RegistryService {
         }
         const partyRunId =
             ask.partyRunId && ask.partyRunId.length <= 64 ? { partyRunId: ask.partyRunId } : {};
-        const res = await this.acquisitionWrite(`${ACQUISITION_PATH}/runs`, ctx =>
-            this.api.pmdOpenAcquisitionRun(
-                {
-                    idempotencyKey: ask.requestKey,
-                    pmdOpenAcquisitionRunRequest: {
-                        protocolVersion: ACQUISITION_PROTOCOL_VERSION,
-                        catalogVersion: ACQUISITION_CATALOG_VERSION,
-                        dungeonId: ask.dungeonId,
-                        ...partyRunId,
-                    },
+        const res = await this.acquisitionWrite(`${ACQUISITION_PATH}/runs`, pmdRouteSend(
+            this.http,
+            pmdRegister.pmdOpenAcquisitionRun,
+            {
+                body: {
+                    protocolVersion: ACQUISITION_PROTOCOL_VERSION,
+                    catalogVersion: ACQUISITION_CATALOG_VERSION,
+                    dungeonId: ask.dungeonId,
+                    ...partyRunId,
                 },
-                'response',
-                false,
-                RegistryService.on(ctx),
-            ),
-        );
+            },
+            { headers: { 'Idempotency-Key': ask.requestKey } },
+        ));
         if ('miss' in res) return res.miss;
         const parsed = AcquisitionRunGrantSchema.safeParse(res.data);
         if (
@@ -779,23 +766,20 @@ export class RegistryService {
         });
         if (!eligibility.eligible) return { ok: false, reason: 'ineligible', code: eligibility.code };
         const path = `${ACQUISITION_PATH}/runs/${encodeURIComponent(ask.run.runKey)}/slots`;
-        const answer = this.acquisitionWrite(path, ctx =>
-            this.api.pmdReserveAcquisitionSlot(
-                {
-                    runKey: ask.run.runKey,
-                    idempotencyKey: ask.requestKey,
-                    pmdReserveAcquisitionSlotRequest: {
-                        protocolVersion: ACQUISITION_PROTOCOL_VERSION,
-                        catalogVersion: ACQUISITION_CATALOG_VERSION,
-                        floor: ask.floor,
-                        species: ask.species,
-                    },
+        const answer = this.acquisitionWrite(path, pmdRouteSend(
+            this.http,
+            pmdRegister.pmdReserveAcquisitionSlot,
+            {
+                params: { runKey: ask.run.runKey },
+                body: {
+                    protocolVersion: ACQUISITION_PROTOCOL_VERSION,
+                    catalogVersion: ACQUISITION_CATALOG_VERSION,
+                    floor: ask.floor,
+                    species: ask.species,
                 },
-                'response',
-                false,
-                RegistryService.on(ctx),
-            ),
-        ).then((res): AcquisitionAnswer<AcquisitionSlotGrant> => {
+            },
+            { headers: { 'Idempotency-Key': ask.requestKey } },
+        )).then((res): AcquisitionAnswer<AcquisitionSlotGrant> => {
             if ('miss' in res) return res.miss;
             const parsed = AcquisitionSlotGrantSchema.safeParse(res.data);
             const asked = {
@@ -921,18 +905,13 @@ export class RegistryService {
         // the two keys are its own. The queue's key stays local.
         const res = await this.write<unknown>(
             path,
-            ctx => this.api.pmdRedeemAcquisition(
-                {
-                    pmdRedeemAcquisitionRequest: {
-                        protocolVersion: ACQUISITION_PROTOCOL_VERSION,
-                        slotKey: grant.slotKey,
-                        acquisitionKey: grant.acquisitionKey,
-                    },
+            pmdRouteSend(this.http, pmdRegister.pmdRedeemAcquisition, {
+                body: {
+                    protocolVersion: ACQUISITION_PROTOCOL_VERSION,
+                    slotKey: grant.slotKey,
+                    acquisitionKey: grant.acquisitionKey,
                 },
-                'response',
-                false,
-                RegistryService.on(ctx),
-            ),
+            }),
             { readRefusal: true },
         );
         if (res.data === null) {
@@ -1044,8 +1023,7 @@ export class RegistryService {
         // safe, and it takes no Idempotency-Key: the queue's stays local.
         for (const id of queued.body.ids) {
             const path = `/pmd/registry/${encodeURIComponent(id)}/release`;
-            const res = await this.write<unknown>(path, ctx =>
-                this.api.pmdReleasePokemon({ id }, 'response', false, RegistryService.on(ctx)));
+            const res = await this.write<unknown>(path, pmdRouteSend(this.http, pmdRegister.pmdReleasePokemon, { params: { id } }));
             if (res.data === null) {
                 // A row this account cannot release is not a reason to hold the
                 // REST of the batch hostage — nor to keep asking about it.
@@ -1413,12 +1391,7 @@ export class RegistryService {
     private async postAttestation(key: DeviceKey, owned: () => boolean): Promise<unknown> {
         if (!this.auth.isSignedIn() || !owned()) return null;
         const answer = await pmdCall(
-            ctx => this.api.pmdCreateHolderAttestation(
-                { pmdAttestationRequest: { holderKey: key.publicKey } },
-                'response',
-                false,
-                RegistryService.on(ctx),
-            ),
+            pmdRouteSend(this.http, pmdRegister.pmdCreateHolderAttestation, { body: { holderKey: key.publicKey } }),
             { timeoutMs: REGISTRY.requestTimeoutMs, session: this.auth },
         );
         if (!owned()) return null;

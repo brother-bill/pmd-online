@@ -1,11 +1,12 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { PmdGiftsService } from '@singularity/contracts/angular';
 import {
     AcceptGiftResponseSchema,
     DeclineGiftResponseSchema,
     GiftReplyBodySchema,
     GiftsResponseSchema,
     ReplyToGiftResponseSchema,
+    pmdGifts,
     pmdXpForLevel,
     type GiftPokemonSpec,
     type PlayerGift,
@@ -13,6 +14,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { GIFTS } from '../../../shared/config/balance.config';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { ARRIVAL_MOVES, type ArrivalMoves } from '../transfer/arrival-moves.token';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
@@ -112,8 +114,8 @@ export class GiftService {
     private readonly sync = inject(SyncService);
     private readonly notices = inject(TransferNoticeService);
     private readonly crashReports = inject(CrashReportService);
-    /** The gift routes, through the generated client (`pmdCall`). */
-    private readonly api = inject(PmdGiftsService);
+    /** The gift routes, through their route definitions (`pmdRouteSend`). */
+    private readonly http = inject(HttpClient);
 
     private readonly _gifts = signal<readonly PlayerGift[]>([]);
     /** The mailbox as last read: `pending` and `declined` gifts, oldest first. */
@@ -165,7 +167,7 @@ export class GiftService {
     async refresh(): Promise<MailboxState> {
         if (!this.auth.isSignedIn()) return this.settle('signed-out', []);
         this._state.set('loading');
-        const answer = await this.request(context => this.api.pmdListGifts('response', false, { context }));
+        const answer = await this.request(pmdRouteSend(this.http, pmdGifts.pmdListGifts, {}));
         if (!answer) return this.settle('offline', this._gifts());
         if (answer.status === 401) return this.settle('signed-out', []);
         if (answer.status < 200 || answer.status >= 300) return this.settle('unavailable', this._gifts());
@@ -459,11 +461,10 @@ export class GiftService {
         const id = giftId;
         const send: PmdCallSend =
             action === 'accept'
-                ? context => this.api.pmdAcceptGift({ id }, 'response', false, { context })
+                ? pmdRouteSend(this.http, pmdGifts.pmdAcceptGift, { params: { id } })
                 : action === 'decline'
-                  ? context => this.api.pmdDeclineGift({ id }, 'response', false, { context })
-                  : context =>
-                        this.api.pmdReplyToGift({ id, pmdReplyToGiftRequest: { text: opts.text ?? '' } }, 'response', false, { context });
+                  ? pmdRouteSend(this.http, pmdGifts.pmdDeclineGift, { params: { id } })
+                  : pmdRouteSend(this.http, pmdGifts.pmdReplyToGift, { params: { id }, body: { text: opts.text ?? '' } });
         const answer = await this.request(send);
         if (!answer) return { ok: false, reason: 'offline' };
         if (answer.status >= 500) return { ok: false, reason: 'unavailable' };
