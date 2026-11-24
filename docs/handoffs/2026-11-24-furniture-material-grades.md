@@ -82,6 +82,18 @@ the palette in the shader as they load. No model file changes.
 - 120 of 130 graded models are fixed; the other ten are in
   `after/not-fixed.md`.
 
+- From `apps/pmd-online`:
+  - `pnpm run lint`: exit 0.
+  - `pnpm run lint:spelling`: clean.
+  - `pnpm run test:dir` on `src/app/shared/lib/three`,
+    `src/app/shared/config`, `src/app/features/home` and
+    `src/app/features/dev-tools`: 331 files, 9,037 tests passed.
+  - `pnpm run test` once: 1,660 files, 29,632 tests passed.
+  - `pnpm run typecheck`: exit 0, but only with the superproject's libs at
+    `54072a304^` (next section). Against the libs as they stand, `tsc` on
+    the app and spec projects reports only the six errors that were
+    already there, none in these files.
+
 ## Not mine, and in the way
 
 `apps/pmd-online` at this commit does not typecheck or build against the

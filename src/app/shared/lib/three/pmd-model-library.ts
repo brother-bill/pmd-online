@@ -4,6 +4,7 @@ import { BALANCE } from '../../config/balance.config';
 import type { FurnitureMaterialGrade } from '../../config/furniture-material-grades.config';
 import { MODEL_REGISTRY, type ModelRow, type ModelTier } from '../../config/model-registry';
 import { modelFileCandidates, type ModelFileCandidate, type ModelManifest } from '../graphics/model-tiers';
+import type * as MaterialGradeModule from './material-grade';
 
 /**
  * Turns a fetched `.glb` into a scene graph. The real one is
@@ -156,7 +157,7 @@ export const MODEL_FILE = 'pmdModelFile';
 export class PmdModelLibrary {
     private readonly registry: Readonly<Record<string, ModelRow>>;
     private readonly grades?: Readonly<Record<string, FurnitureMaterialGrade>>;
-    private grading?: Promise<typeof import('./material-grade')>;
+    private grading?: Promise<typeof MaterialGradeModule>;
     private readonly misses: Set<string>;
     /** `id@tier` → the file it resolved to. */
     private readonly templates = new Map<string, Promise<THREE.Object3D | null>>();
