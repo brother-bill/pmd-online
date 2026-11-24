@@ -22,7 +22,28 @@ read as one surface.
 | Day, farthest zoom | not taken before | [after](ground-cover-forest/camp-3d-forest-day-far.jpg) |
 | Golden hour, farthest zoom | not taken before | [after](ground-cover-forest/camp-3d-forest-golden-far.jpg) |
 
-COUNTS_PLACEHOLDER
+**Not taken: no "after" picture exists yet.** The one capture run
+(`node scripts/capture-camp-3d-look.cjs http://localhost:4201
+docs/handoffs/camp-3d-look/ground-cover-forest forest --far`, 2026-11-24,
+SwiftShader, the branch's e2e build) booted, opened the Forest and settled
+in 7.5 minutes (blades 244,800, foliage as before, no wild flower after
+120 s). Its first screenshot (day, start) then timed out at 300 s, and the
+run ended with no file. No console or shader error was logged.
+
+That is the failure the review's index records for the Garden on `main`
+(its screenshot timed out at 300 s on both tries, cause not found), but the
+Forest's start shots on `main` took seconds, so the cover may be what tips
+the Forest over under SwiftShader: two more draws, 198,000 more triangles at
+Ultra (168,300 at High) and a fragment `discard` on every card. A fleet job
+may not retry it (the runner allows no second browser run). To take them:
+
+- On a GPU: `node scripts/capture-camp-3d-look.cjs <baseUrl> docs/handoffs/camp-3d-look/ground-cover-forest forest --far --gpu`.
+- Or on SwiftShader at Medium, which draws 70% of High's cover: set
+  `pmd:graphics` to `{ "v": 1, "mode": "medium" }` in the script's `INIT`
+  for the run.
+
+If the GPU shots also stall, that is a cost bug in the cover to fix before it
+lands: drop `tall.count` and `low.count`, or the `discard`.
 
 ## What it is
 
@@ -198,6 +219,7 @@ From `apps/pmd-online/`, on the branch merged with `origin/main` (0cc0fac5d):
   merge), with the ground cover its own chunk: 12,991 B raw, 5,169 B gzip,
   none of the blades' program in it.
 - No e2e: left to CI.
-- The camp drew in SwiftShader with the cover's chunk landed and logged no
-  shader error before that run was stopped (no shot was written). That is
-  weak evidence that the program compiles; the pictures are the real check.
+- The capture run (above) wrote no picture: its first screenshot timed out.
+  Two SwiftShader runs drew the camp with the cover's chunk landed and logged
+  no shader error, which is weak evidence that its program compiles. The
+  pictures are the real check, and they are still owed.
