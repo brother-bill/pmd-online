@@ -15,17 +15,28 @@
  * directions, so a dex bump that adds or drops an edge fails the unit suite
  * until this is re-run.
  *
+ * WHERE IT WRITES. `src/evolution-edges.generated.ts` inside
+ * `@singularity/pmd-contracts`, found by package resolution (`packageDir`),
+ * so the generator works wherever the lib is mounted. It stays in
+ * pmd-contracts because api-time reads the table from there. Once the
+ * shared libs live in their own repositories (epic 74), every evolution
+ * change (a dex bump, a Spring rule) that moves this table is a pmd-shared
+ * PR with the regenerated file, plus a submodule pointer bump in each
+ * consumer (pmd-online and api-time) before either deploys it.
+ *
  * Run:   pnpm run generate:evolution-edges
  * Check: pnpm run validate:evolution-edges   (exits 1 on drift)
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { pmdGenerations } from '../src/app/shared/lib/pokemon-data/pmd-generations.ts';
 import { evolutionTargets } from '../src/app/features/dungeon/lib/progression/evolution.ts';
+import { packageDir } from './package-dir.ts';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const TARGET = join(__dirname, '../../../libs/pmd-contracts/src/evolution-edges.generated.ts');
+const TARGET = join(
+    packageDir('@singularity/pmd-contracts', import.meta.url, { source: true }),
+    'src/evolution-edges.generated.ts',
+);
 
 /**
  * A floor, as in the market generator: several hundred species evolve, and a

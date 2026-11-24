@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 
+import { flatModelAsk } from '../../../../shared/config/flat-furniture-3d.config';
 import { flowerSpeciesOf, type FlowerSpecies } from '../../../../shared/config/flower-genetics';
 import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
 import { MODEL_REGISTRY, roomModelId, type ModelRow } from '../../../../shared/config/model-registry';
 import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld, headingYaw } from '../../../../shared/lib/three/grid-world';
-import { FURNITURE_3D_SURFACE_FALLBACK_Y, furniture3dPress } from '../../config/furniture-3d-heights.config';
+import { FURNITURE_3D_SURFACE_FALLBACK_Y, furniture3dFlatModelWorld, furniture3dPress } from '../../config/furniture-3d-heights.config';
 import { furniture3dFit, furniture3dSeat, furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
 import { camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { dressFlowerModel, type PetalsMaterialSource } from '../camp/camp-3d-flower';
@@ -60,6 +61,23 @@ export interface Home3dModelSpot {
      * Absent on every other piece.
      */
     readonly flower?: Home3dFlowerSpot;
+    /**
+     * A floor or rug row that stands as a model (#4720, `flatModelAsk`: a
+     * picnic blanket, a cushion, the weeds' grass clump): fitted to its
+     * footprint, `maxH` its row's cap (`furniture3dFlatModelWorld`), its
+     * picture never drawn (`Home3dFloorDecal.pictureless`). The room's yard
+     * stands these as the camp does (`home3dYardStandsModel`).
+     */
+    readonly flat?: true;
+}
+
+/**
+ * Does the room's yard (`Home3dRoom.syncModels`, the scene's ghost) stand
+ * this spot as a model? A flower bed and a flat row's model do, as in the
+ * camp; every other yard piece stays its picture there.
+ */
+export function home3dYardStandsModel(spot: Pick<Home3dModelSpot, 'flower' | 'flat'>): boolean {
+    return spot.flower !== undefined || spot.flat === true;
 }
 
 /** What a flower bed's model is dressed by (`Home3dModelSpot.flower`). */
@@ -71,10 +89,12 @@ export interface Home3dFlowerSpot {
 
 /**
  * Every standing piece of `room` that has a model slot, in placement order.
- * Floor, rug and wall pieces never do, but for a flower bed: it
+ * Wall pieces never do, nor a truly flat floor or rug piece. A flower bed
  * lies on the floor layer and stands as its stage's model, as in the camp
  * (`gardenDay` is the garden's day the bed is drawn on, as the 2D room's
- * `flowerLook`; it only decides the damp mark, never the model).
+ * `flowerLook`; it only decides the damp mark, never the model), and a
+ * floor or rug row with something standing in its art stands as its model
+ * (`flatModelAsk`) as an object row does.
  */
 export function home3dModelSpots(room: RoomLayout, defs: Home3dDefLookup = getFurnitureDef, gardenDay?: string): Home3dModelSpot[] {
     return room.placed.flatMap(item => home3dModelSpot(room, item, defs, gardenDay) ?? []);
@@ -91,7 +111,11 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
     if (!def) return null;
     const flower = home3dFlowerSpot(item, gardenDay, defs);
     const surface = def.layer === 'surface';
-    const modelId = flower ? camp3dPieceModelId(item, flower.look, defs) : def.layer === 'object' || surface ? roomModelId(def.id) : null;
+    // A flat row that stands (a basket on its blanket, a cushion): its model, as an object row's.
+    const flat = !flower ? flatModelAsk(def) : null;
+    const modelId = flower
+        ? camp3dPieceModelId(item, flower.look, defs)
+        : flat ?? (def.layer === 'object' || surface ? roomModelId(def.id) : null);
     if (!modelId) return null;
     const piece = home3dPiece(room, item, defs);
     if (!piece) return null;
@@ -111,10 +135,12 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
         // The picture's height on every kind. A box's own `height` is only its front strip
         // (the picture less its top face), which stood a low, deep piece (a pool table, a
         // chest) at a fraction of its footprint.
-        maxH: piece.h,
+        // A flat row's picture is as deep as it is tall: its row's cap stands it instead.
+        maxH: (flat ? furniture3dFlatModelWorld(def) : undefined) ?? piece.h,
         ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
         ...(plan.on !== undefined ? { on: plan.on } : {}),
         ...(flower ? { flower } : {}),
+        ...(flat ? { flat: true as const } : {}),
     };
 }
 

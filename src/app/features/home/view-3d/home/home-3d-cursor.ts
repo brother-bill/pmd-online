@@ -219,7 +219,7 @@ export class Home3dCursor {
             this.ghostKey = key;
             const ask = ++this.modelAsk;
             if (model) void this.askModel(model, ask);
-            else if (ghost) this.standPicture(ghost.piece, ghost.art);
+            else if (ghost && hasPicture(ghost.piece)) this.standPicture(ghost.piece, ghost.art);
         }
         this.ghostPiece = ghost?.piece ?? null;
         this.placeGhost();
@@ -326,7 +326,8 @@ export class Home3dCursor {
      * One ask for the ghost's model. Only the latest ask's answer stands. A
      * model takes the ghost's place, see-through in its own copies of the
      * materials; no model (or a failed ask) stands the piece's picture, as
-     * the view stands the placed piece then.
+     * the view stands the placed piece then, or for a `pictureless` floor
+     * piece nothing: the footprint's fill alone.
      */
     private async askModel(model: Home3dGhostModel, ask: number): Promise<void> {
         const stood = await model.stand().catch(() => null);
@@ -336,7 +337,7 @@ export class Home3dCursor {
         if (stood) {
             this.ghostCopies = dressGhostModel(stood);
             this.group.add((this.ghost = stood));
-        } else if (ghost) this.standPicture(ghost.piece, ghost.art);
+        } else if (ghost && hasPicture(ghost.piece)) this.standPicture(ghost.piece, ghost.art);
         this.placeGhost();
     }
 
@@ -501,4 +502,13 @@ function hatchTexture(): THREE.DataTexture {
     texture.magFilter = THREE.LinearFilter;
     texture.needsUpdate = true;
     return texture;
+}
+
+/**
+ * Does the ghost ever stand as this piece's picture? Not a `pictureless`
+ * floor piece (#4720: it stands as its model or nothing, as the placed
+ * piece does), whose ghost is then only the footprint's fill.
+ */
+function hasPicture(piece: Home3dPiece): boolean {
+    return !(piece.kind === 'floor' && piece.pictureless === true);
 }

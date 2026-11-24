@@ -51,12 +51,20 @@
  * never restated, so a recipe or accessory added there changes this table
  * with no edit here.
  *
+ * WHERE IT WRITES. `src/market-items.generated.ts` inside
+ * `@singularity/pmd-contracts`, found by package resolution (`packageDir`),
+ * so the generator works wherever the lib is mounted. It stays in
+ * pmd-contracts because api-time reads the table from there. Once the
+ * shared libs live in their own repositories (epic 74), every item, price,
+ * accessory or recipe change that moves this table is a pmd-shared PR with
+ * the regenerated file, plus a submodule pointer bump in each consumer
+ * (pmd-online and api-time) before either deploys it.
+ *
  * Run:   pnpm run generate:market-items
  * Check: pnpm run validate:market-items   (drift guard; exits 1 on mismatch)
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../src/app/shared/config/item-registry.ts';
 import type { ItemDef } from '../src/app/shared/config/item-registry.ts';
 import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
@@ -70,11 +78,11 @@ import {
     wardrobePrice,
     wardrobeWareId,
 } from '../src/app/shared/config/shops/shop.config.ts';
+import { packageDir } from './package-dir.ts';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
 const TARGET = join(
-    __dirname,
-    '../../../libs/pmd-contracts/src/market-items.generated.ts',
+    packageDir('@singularity/pmd-contracts', import.meta.url, { source: true }),
+    'src/market-items.generated.ts',
 );
 
 /**

@@ -1143,20 +1143,21 @@ export class HomeEditorStore {
 
     /**
      * The 3D view's rule for the hand (#4720): a piece 3D draws nothing for
-     * (`hiddenIn3d`) cannot be carried there, so it is put back as
-     * `cancelHeld` puts it (a palette piece into the Bag, a lifted one onto
-     * its cell) and the line says why. Nothing while a save is in flight:
-     * the docked editor asks again once it lands. Returns whether a piece
-     * went back.
+     * (`hiddenIn3d`) cannot be taken from the palette there, so one in hand
+     * goes back into the Bag, as `cancelHeld` puts it, and the line says
+     * why. A LIFTED one stays in hand: it is already placed, its cells are
+     * still its own and the 3D cell pick lifts it, so it can be moved or
+     * stored there (the cursor shows its footprint's fill only). Nothing
+     * while a save is in flight: the docked editor asks again once it
+     * lands. Returns whether a piece went back.
      */
     putBackHiddenIn3d(): boolean {
         const held = this._held();
-        if (this._saving() || !held || !hiddenIn3d({ id: held })) return false;
-        const lifted = this.putLiftedBack();
+        if (this._saving() || !held || this._lifted() || !hiddenIn3d({ id: held })) return false;
         this._held.set(null);
         this._pieceMenu.set(null);
         this.setTurn(0);
-        if (!lifted) this._bag.set({ row: held });
+        this._bag.set({ row: held });
         this.announce('story.home.editor.2d-only');
         return true;
     }

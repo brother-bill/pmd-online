@@ -32,7 +32,7 @@ const path = require('node:path');
 const APP = path.resolve(__dirname, '..');
 const { chromium } = require(path.resolve(APP, '../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
 const { PNG } = require(path.resolve(APP, '../../node_modules/.pnpm/pngjs@7.0.0/node_modules/pngjs'));
-const auto = require(path.resolve(APP, '../../libs/pmd-capture/dist/automation/index.js'));
+const auto = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const OUT = process.argv[3] || '.';

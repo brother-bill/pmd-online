@@ -41,6 +41,25 @@ export const FURNITURE_3D_HEIGHTS = {
      * registry has no barstool today; one goes here when it comes.
      */
     tall: ['spinda_juice_bar'] as readonly string[],
+    /**
+     * The models of the flat rows that stand (`flatFurniture3d`'s floor and
+     * rug `model` entries: a basket on the blanket, a cushion, a weed
+     * patch): each one's height cap in cells, by furniture id, read off
+     * the art order's height guides (`docs/art/flat-pieces-3d/README.md`).
+     * A flat row's picture is as deep as it is tall, so its height says
+     * nothing about the model's: this is what the fit holds it to instead.
+     * `furniture-3d-heights.spec.ts` holds every such row to a cap here.
+     */
+    flatModelCells: {
+        picnic_blanket: 0.5,
+        flowerbed: 0.67,
+        fairy_ring: 0.25,
+        cushion: 0.25,
+        pokeball_cushion: 0.25,
+        yarn_cushion: 0.25,
+        weeds: 0.5,
+        weeds_clover: 0.5,
+    } as Readonly<Partial<Record<string, number>>>,
     /** Ids that name a table and are not one: a lamp on a side table is a lamp. */
     notTables: ['extra_side_table_lamp'] as readonly string[],
     /**
@@ -88,6 +107,17 @@ export function furniture3dTopCells(def: HeightRow): number | null {
 export function furniture3dTopWorld(def: HeightRow): number | undefined {
     const cells = furniture3dTopCells(def);
     return cells === null ? undefined : cells * HOME_3D.cellWorld;
+}
+
+/**
+ * A flat row's model's height cap (`FURNITURE_3D_HEIGHTS.flatModelCells`),
+ * world units, or undefined for a row with none.
+ */
+export function furniture3dFlatModelWorld(def: Pick<FurnitureDef, 'id'>): number | undefined {
+    const cells = Object.prototype.hasOwnProperty.call(FURNITURE_3D_HEIGHTS.flatModelCells, def.id)
+        ? FURNITURE_3D_HEIGHTS.flatModelCells[def.id]
+        : undefined;
+    return cells === undefined ? undefined : cells * HOME_3D.cellWorld;
 }
 
 /** Where a surface piece's model stands over the floor with no host model to stand on: a table's top, world units. */

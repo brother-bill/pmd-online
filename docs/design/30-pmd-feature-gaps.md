@@ -722,7 +722,7 @@ pipeline/bin/ingest.sh icon objects beam bg   # staging/ now has PNG + JSON + ma
 pipeline/bin/serve-staging.sh                 # http://localhost:8788, CORS *
 # game: append ?assets=http://localhost:8788 (ticket A1 adds this override)
 pipeline/bin/diff-cdn.sh icon objects beam bg # MISSING = the JSON/manifests, beam/*
-pipeline/bin/upload.sh icon objects beam bg   # dry-run; --live to publish
+# publish: the operator's step, in the private asset-publishing runbook
 ```
 
 The live upload for this round is ~1.2 MB: 225 atlas JSON files, four

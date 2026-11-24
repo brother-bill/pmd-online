@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import type { PairOption } from './helpers/party-pair';
 import base from './playwright.config';
-import { refuseE2eInFleetAgentJob } from '../../../config/fleet-e2e-guard.mjs';
+import { refuseE2eInFleetAgentJob } from '../config/fleet-e2e-guard.mjs';
 
 // Fleet agent jobs leave e2e to CI; see the guard's header.
 refuseE2eInFleetAgentJob();
