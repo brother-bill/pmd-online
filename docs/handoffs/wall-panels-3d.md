@@ -78,7 +78,7 @@ From `apps/pmd-online/`:
 - `pnpm run lint`: exit 0, 0 errors (142 warnings, as on `main`).
   `pnpm exec eslint . --no-cache` (6 GiB heap): 0 errors, 142 warnings.
 - `pnpm run typecheck`: exit 0.
-- `pnpm run test` (the full suite, once): see the line below.
+- `pnpm run test` (the full suite, once): exit 0, 1,664 files, 30,215 passed, 17 skipped.
 - `pnpm run lint:spelling`: clean after this note.
 - e2e, `tests/home-3d.spec.ts` on this branch's bundle
   (`node ../../scripts/fleet-e2e-bundle.mjs pmd-online`): run twice, 15
