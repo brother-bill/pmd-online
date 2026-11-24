@@ -335,16 +335,16 @@ export function conifer(seed: number, pal: Palette, round = false): TreeGeometry
 export const CROWN = {
     swayBase: 0.05, swayTop: 0.25, spherize: 0.75,
     /** Each lobe's core: its radius as a share of the lobe's, how lumpy, and how dark. */
-    core: 0.58, lumps: 0.22, coreShade: 0.42,
+    core: 0.45, lumps: 0.22, coreShade: 0.6,
     /** The inner layer: its share of a lobe's cards, how far out (min, spread) and how large (of the lobe's radius), its shade. */
-    inner: { share: 0.34, out: [0.22, 0.3], size: [0.78, 0.32], shade: 0.52 },
-    outer: { out: [0.74, 0.3], size: [0.44, 0.28], shade: 1 },
+    inner: { share: 0.3, out: [0.2, 0.3], size: [0.95, 0.3], shade: 0.68 },
+    outer: { out: [0.6, 0.3], size: [0.78, 0.32], shade: 1 },
     /** The share of the outer cards stood edge-on across the rim, half out past it. */
     ragged: 0.24,
     /** Inside to outside: the shade at the crown's heart and at its outermost reach. */
-    radial: [0.6, 1.16],
+    radial: [0.7, 1.12],
     /** The foot: under `height` the shade falls to `dark` at the ground. */
-    foot: { height: 0.3, dark: 0.45 },
+    foot: { height: 0.3, dark: 0.5 },
     /** A twig's and a stem's tube: its sides and its segments (2 triangles a side a segment). */
     tube: { sides: 3, segs: 2 },
 } as const;
@@ -447,8 +447,10 @@ function crown(build: CrownBuild, rng: Rng, pal: Palette): THREE.BufferGeometry 
         const t = Math.min(1, Math.max(0, (p.y - minY) / (maxY - minY)));
         if (blossom) c.copy(pal[2]);
         else c.copy(pal[0]).lerp(pal[1], smoothstep(0, 0.55, t)).lerp(top, smoothstep(0.5, 1, t));
-        c.multiplyScalar((0.8 + 0.3 * (up * 0.5 + 0.5)) * layer);
-        c.multiplyScalar(lerp(CROWN.radial[0], CROWN.radial[1], smoothstep(0.2, 0.95, p.distanceTo(heart) / reach)));
+        c.multiplyScalar((blossom ? 0.95 + 0.1 * (up * 0.5 + 0.5) : 0.8 + 0.3 * (up * 0.5 + 0.5)) * layer);
+        const radial = lerp(CROWN.radial[0], CROWN.radial[1], smoothstep(0.2, 0.95, p.distanceTo(heart) / reach));
+        // A blossom keeps most of its light in the shade: petals, not leaves gone maroon.
+        c.multiplyScalar(blossom ? Math.max(0.9, radial) : radial);
         c.multiplyScalar(lerp(CROWN.foot.dark, 1, smoothstep(0, CROWN.foot.height, p.y)));
         return t;
     };
@@ -581,7 +583,7 @@ const BUSH_FORMS: readonly BushForm[] = ['mound', 'tuft', 'sprawl'];
  * shrubs 408, 588 and 510), so the cover's triangle caps hold.
  */
 export const CROWN_TRIANGLES = {
-    mound: 300, tuft: 400, sprawl: 400, upright: 400, spreading: 580, flowering: 500,
+    mound: 270, tuft: 340, sprawl: 360, upright: 330, spreading: 500, flowering: 420,
 } as const;
 
 /**
@@ -605,7 +607,7 @@ function bushBuild(form: BushForm, r: Rng): CrownBuild {
         ];
         const twigs: Twig[] = [0, 1].map(i => {
             const a = lean + (i ? 1.9 : -1.4) + (r() - 0.5) * 0.5;
-            return { from: v3(0, 0.3, 0), to: polar(a, 0.46, 0.72 + r() * 0.1), r: 0.014, cards: 3, size: 0.13 };
+            return { from: v3(0, 0.34, 0), to: polar(a, 0.4, 0.7 + r() * 0.08), r: 0.012, cards: 3, size: 0.2 };
         });
         return { lobes, twigs, triangles, reach: BUSH_REACH };
     }
@@ -620,7 +622,7 @@ function bushBuild(form: BushForm, r: Rng): CrownBuild {
             lobes.push(lobe);
             twigs.push({ from: polar(a, 0.03, -0.02), to: c.clone().add(v3(0, -lobe.r * 0.2, 0)), r: 0.024, cards: 0, size: 0 });
         }
-        for (const a of [lean + 0.6, lean - 2.2]) twigs.push({ from: v3(0, 0.55, 0), to: polar(a + (r() - 0.5) * 0.4, 0.34, 0.8 + r() * 0.06), r: 0.012, cards: 3, size: 0.12 });
+        for (const a of [lean + 0.6, lean - 2.2]) twigs.push({ from: v3(0, 0.55, 0), to: polar(a + (r() - 0.5) * 0.4, 0.3, 0.84 + r() * 0.06), r: 0.011, cards: 3, size: 0.18 });
         return { lobes, twigs, triangles, reach: BUSH_REACH };
     }
     // sprawl: the horseshoe opens toward `lean`.
@@ -634,7 +636,7 @@ function bushBuild(form: BushForm, r: Rng): CrownBuild {
     ];
     for (let i = 0; i < 3; i++) {
         const a = lean + (i - 1) * 0.7 + (r() - 0.5) * 0.3;
-        twigs.push({ from: polar(a, 0.08, 0.18), to: polar(a, 0.46 + r() * 0.08, 0.5 + r() * 0.24), r: 0.013, cards: 3, size: 0.13 });
+        twigs.push({ from: polar(a, 0.1, 0.24), to: polar(a, 0.44 + r() * 0.06, 0.52 + r() * 0.2), r: 0.011, cards: 3, size: 0.19 });
     }
     return { lobes, twigs, triangles, reach: BUSH_REACH };
 }
@@ -694,9 +696,9 @@ function shrubBuild(kind: ShrubKind, r: Rng): CrownBuild {
         }));
         const twigs: Twig[] = [
             { from: v3(0, -0.02, 0), to: polar(lean, 0.04, 1.02), r: 0.034, cards: 0, size: 0 },
-            { from: v3(0, 1.0, 0), to: polar(lean + 1, 0.16, 1.3), r: 0.012, cards: 3, size: 0.11 },
-            { from: v3(0, 0.95, 0), to: polar(lean - 2, 0.12, 1.26), r: 0.012, cards: 3, size: 0.11 },
-            { from: v3(0, 0.62, 0), to: polar(lean + 3.1, 0.38, 0.86), r: 0.012, cards: 3, size: 0.11 },
+            { from: v3(0, 1.0, 0), to: polar(lean + 1, 0.12, 1.3), r: 0.011, cards: 3, size: 0.17 },
+            { from: v3(0, 0.95, 0), to: polar(lean - 2, 0.1, 1.26), r: 0.011, cards: 3, size: 0.17 },
+            { from: v3(0, 0.62, 0), to: polar(lean + 3.1, 0.34, 0.84), r: 0.011, cards: 3, size: 0.17 },
         ];
         return { lobes, twigs, triangles, reach };
     }
@@ -715,7 +717,7 @@ function shrubBuild(kind: ShrubKind, r: Rng): CrownBuild {
         });
         for (let i = 0; i < 3; i++) {
             const a = lean + ((gap + (i - 1) * 1.6) / 7) * Math.PI * 2 + (r() - 0.5) * 0.3;
-            twigs.push({ from: polar(a, 0.2, 0.12), to: polar(a, 0.66 + r() * 0.08, 0.1 + r() * 0.08), r: 0.012, cards: 3, size: 0.12 });
+            twigs.push({ from: polar(a, 0.3, 0.14), to: polar(a, 0.62 + r() * 0.08, 0.12 + r() * 0.08), r: 0.011, cards: 3, size: 0.2 });
         }
         return { lobes, twigs, triangles, reach };
     }
@@ -726,7 +728,7 @@ function shrubBuild(kind: ShrubKind, r: Rng): CrownBuild {
     const twigs: Twig[] = [{ from: v3(0, -0.02, 0), to: polar(lean + 0.4, 0.06, 0.3), r: 0.026, cards: 0, size: 0 }];
     for (let i = 0; i < 5; i++) {
         const a = lean + i * 1.26 + (r() - 0.5) * 0.4;
-        twigs.push({ from: polar(a, 0.08, 0.42), to: polar(a, 0.4 + r() * 0.12, 0.72 + r() * 0.16), r: 0.012, cards: 3, size: 0.13, blossom: true });
+        twigs.push({ from: polar(a, 0.12, 0.46), to: polar(a, 0.38 + r() * 0.1, 0.72 + r() * 0.14), r: 0.011, cards: 3, size: 0.2, blossom: true });
     }
     return { lobes, twigs, triangles, reach, blossom: 0.3 };
 }
@@ -1046,7 +1048,7 @@ export function leafClusterPixels(size: number, seed = 5, shape: LeafShape = 'po
 }
 
 /** The sprig's twigs, and the leaves along each (before the tip's own). */
-export const SPRIG = { twigs: 6, leaves: 4 } as const;
+export const SPRIG = { twigs: 5, leaves: 3 } as const;
 
 /** The `sprig` cutout (see `LeafShape`): alpha 255 on a leaf, a twig or the hub, 0 between them; greys only. */
 function sprigPixels(size: number, seed: number): Uint8Array {
@@ -1069,32 +1071,32 @@ function sprigPixels(size: number, seed: number): Uint8Array {
     interface Leaf { readonly cx: number; readonly cy: number; readonly s: number; readonly turn: number; readonly grey: number; readonly f: number }
     const leaves: Leaf[] = [];
     // A few leaves round the hub, the sprig's shaded inside.
-    for (let i = 0; i < 5; i++) {
-        const a = r() * Math.PI * 2;
-        const d = (8 + r() * 18) * k;
-        leaves.push({ cx: mid + Math.cos(a) * d, cy: mid + Math.sin(a) * d, s: (17 + r() * 5) * k, turn: a, grey: 158 + r() * 16, f: 0 });
+    for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2 + r() * 0.5;
+        const d = (14 + r() * 14) * k;
+        leaves.push({ cx: mid + Math.cos(a) * d, cy: mid + Math.sin(a) * d, s: (30 + r() * 6) * k, turn: a, grey: 196 + r() * 16, f: 0 });
     }
     for (let t = 0; t < SPRIG.twigs; t++) {
         const a = ((t + (r() - 0.5) * 0.6) / SPRIG.twigs) * Math.PI * 2;
-        const length = (86 + r() * 30) * k;
+        const length = (70 + r() * 24) * k;
         const ca = Math.cos(a);
         const sa = Math.sin(a);
         // The twig: a thin dark stroke from the hub out.
-        for (let d = 0; d <= length; d += 0.8 * k) disc(mid + ca * d, mid + sa * d, Math.max(0.9, 1.5 * k * (1 - (d / length) * 0.5)), 150);
+        for (let d = 0; d <= length; d += 0.8 * k) disc(mid + ca * d, mid + sa * d, Math.max(1, 2.6 * k * (1 - (d / length) * 0.5)), 170);
         for (let j = 0; j <= SPRIG.leaves; j++) {
             const tip = j === SPRIG.leaves;
             const f = tip ? 1 : (j + 0.7) / (SPRIG.leaves + 0.4);
             const side = tip ? 0 : j % 2 ? 1 : -1;
             const turn = a + side * (0.55 + r() * 0.35);
-            const s = (tip ? 15 : 22 - 7 * f + r() * 5) * k;
+            const s = (tip ? 26 : 38 - 10 * f + r() * 6) * k;
             const bx = mid + ca * length * f;
             const by = mid + sa * length * f;
             // Each leaf grows off the twig, its base on it and its blade out along `turn`.
             const out = s * (tip ? 0.7 : 0.85);
-            leaves.push({ cx: bx + Math.cos(turn) * out, cy: by + Math.sin(turn) * out, s, turn, grey: 172 + 58 * f + r() * 20, f });
+            leaves.push({ cx: bx + Math.cos(turn) * out, cy: by + Math.sin(turn) * out, s, turn, grey: 206 + 40 * f + r() * 12, f });
         }
     }
-    disc(mid, mid, 13 * k, 176);
+    disc(mid, mid, 20 * k, 200);
     // Inside out: the outer, lighter leaves lie over the inner ones.
     leaves.sort((p, q) => p.f - q.f);
     for (const leaf of leaves) {
@@ -1112,10 +1114,10 @@ function sprigPixels(size: number, seed: number): Uint8Array {
                 const half = 0.46 * s * Math.sqrt(1 - along * along) * (1 - 0.22 * Math.max(0, along));
                 if (half <= 0 || Math.abs(across) > half) continue;
                 const edge = Math.abs(across) / half;
-                const rib = Math.abs(across) < 0.7 * k && along < 0.8;
+                const rib = Math.abs(across) < 1.1 * k && along < 0.8;
                 // Dark at its base, light toward its tip and rim.
-                const lit = 0.8 + 0.12 * (along * 0.5 + 0.5) + 0.14 * edge * edge;
-                paint(x, y, leaf.grey * (rib ? 0.78 : lit));
+                const lit = 0.86 + 0.08 * (along * 0.5 + 0.5) + 0.1 * edge * edge;
+                paint(x, y, leaf.grey * (rib ? 0.82 : lit));
             }
         }
     }

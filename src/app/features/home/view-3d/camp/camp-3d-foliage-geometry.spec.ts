@@ -384,7 +384,7 @@ describe('the bushes\' and shrubs\' crowns (#4818: "the bushes are just weird bl
         }
     });
 
-    it('flowers the flowering shrub in dots over its green, not as a cap', () => {
+    it('flowers the flowering shrub in clusters over its green, not as a cap', () => {
         const geometry = shrubs[2][1];
         const colour = geometry.getAttribute('color');
         const position = geometry.getAttribute('position');
@@ -392,11 +392,13 @@ describe('the bushes\' and shrubs\' crowns (#4818: "the bushes are just weird bl
         let blossom = 0;
         let greenTop = 0;
         for (let i = 0; i < colour.count; i++) {
-            if (position.getY(i) < box.max.y - (box.max.y - box.min.y) * 0.3) continue;
-            if (colour.getX(i) > colour.getY(i)) blossom++;
-            else greenTop++;
+            const pink = colour.getX(i) > colour.getY(i);
+            if (pink) blossom++;
+            else if (position.getY(i) > box.max.y - (box.max.y - box.min.y) * 0.3) greenTop++;
         }
-        expect(blossom).toBeGreaterThan(0);
-        expect(greenTop).toBeGreaterThan(blossom * 0.5);
+        // A shrub in flower, mostly leaves: the blossom a minority, and green showing through it at the top.
+        expect(blossom).toBeGreaterThan(colour.count * 0.05);
+        expect(blossom).toBeLessThan(colour.count * 0.35);
+        expect(greenTop).toBeGreaterThan(0);
     });
 });
