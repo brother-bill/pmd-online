@@ -155,7 +155,7 @@ export interface Camp3dBench extends ThreeQualityBench {
 }
 
 /**
- * The camp's actors and its house (`Camp3dScene.walkerClearance`), world
+ * The camp's actors and its house (`campWalkerClearance`, the probe's), world
  * units: the house's standing box (null with none) and each drawn body. A
  * body is clear of the house unless its 2D feet (half a body, 8 px, either
  * side) stand inside the box, or it stands in front within the box's width
@@ -499,7 +499,7 @@ export class Camp3dScene {
                 : null);
             built.push(this.grass);
             this.scene.add(this.grass.group);
-            // The flower models, in drifts, where the biome grows them: the chunk, and each
+            // The flower models, a few singles, where the biome grows them: the chunk, and each
             // model at its phone tier, asked for the first time a setting shows them.
             const wild = biome.cover.wildFlowers;
             this.wildFlowers = wild
@@ -738,21 +738,6 @@ export class Camp3dScene {
     }
 
     /** What the camp draws now: its props, the actors loaded and asked for, and the world's cover. */
-    /**
-     * Every drawn Pokémon and the house's standing box, world units, for the
-     * probe (`__pmdTestApi.camp3d.walkerClearance`, owner 2026-11-21): each
-     * one's feet and its body's reach (`PmdBillboard.reach`).
-     */
-    walkerClearance(): Camp3dWalkerClearance {
-        const object = this.props.houseObject();
-        const box = object ? new THREE.Box3().setFromObject(object) : null;
-        const actors: Home3dActorReach[] = [];
-        this.actors.each((actor, billboard) => {
-            if (billboard.mesh.visible) actors.push({ id: actor.id, x: actor.anchor.x, z: actor.anchor.z, ...billboard.reach(this.camera) });
-        });
-        return { house: box && !box.isEmpty() ? { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z } : null, actors };
-    }
-
     counts(): Camp3dCounts {
         return {
             ...this.props.counts(),
