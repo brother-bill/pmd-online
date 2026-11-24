@@ -190,11 +190,19 @@ export const HOME_3D = {
      * of its frame's width for a sheet with none, never under `minWidth`;
      * its depth is `depthShare` of that (the 2D game's oval, lying on the
      * ground). `lift`: over the ground the view supplies, as the pieces'.
+     *
+     * `modelShare`: the blob under a furniture model (`home3dModelBlob`),
+     * this share of the model's own width and depth as it stands, on the
+     * middle of its base. The 2D picture's blob takes the same share of its
+     * footprint's width (`shadowBox`), on the picture's contact line; a
+     * model keeps its own, so it never stands a cell behind its shadow
+     * (owner 2026-11-23: "some plants / pot floats in the air it seems").
      */
     contactShadow: {
         core: 0.3,
         textureSize: 32,
         underShadowMap: 0.5,
+        modelShare: 0.75,
         actor: { alpha: 0.32, fallbackShare: 0.45, minWidth: 0.18, depthShare: 0.6 },
     },
     /**

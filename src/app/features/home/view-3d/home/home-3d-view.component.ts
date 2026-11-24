@@ -1341,6 +1341,12 @@ export class Home3dViewComponent {
              * (owner 2026-11-21). Null outdoors or with no scene.
              */
             walkerClearance: () => this.scene?.actorClearance() ?? null,
+            /**
+             * Every standing model's lowest point against what it rests on,
+             * world units (`Home3dRoom.modelSupports`): the floor, or its
+             * host's top. A gap is a floating piece (owner 2026-11-23).
+             */
+            modelSupports: () => this.scene?.modelSupports() ?? [],
             /** Where cell (x, y)'s centre is on screen, client px — so a spec clicks the room as a player does. */
             cellToClient: (x: number, y: number) => {
                 const rect = this.canvasRect();
