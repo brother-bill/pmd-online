@@ -4,18 +4,21 @@ import type {
     MinecraftAccountLinkPendingConfirmation,
     MinecraftAccountLinkStartResponse,
     MinecraftAccountLinkState,
-} from '@singularity/contracts';
+} from '@singularity/pmd-contracts';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
  * Readers for api-time's `/minecraft/account-link` answers, against the
- * contract's types (`libs/contracts/openapi/schemas/minecraft-account-link.yaml`).
+ * contract's types (`MinecraftAccountLink*` in `@singularity/pmd-contracts`,
+ * `http/minecraft-account-link/schemas.ts`).
  *
- * Hand-written rather than the contract's zod `schemas`: the app imports
- * `@singularity/contracts` for types only, and pulling the runtime barrel in
- * for five shapes would ship every other app's schemas with it. The patterns
- * are the yaml's, so anything these accept the server could have sent; a
- * malformed answer reads as null, which the store shows as "can't check".
+ * Hand-written rather than those zod schemas: the schemas are strict (an
+ * unknown field refuses the whole answer, as api-time refuses one in a
+ * request), while these readers keep the fields the contract names and drop
+ * the rest, so a field api-time adds later does not turn every read into
+ * "can't check". The patterns are the schemas', so anything these accept the
+ * server could have sent; a malformed answer reads as null, which the store
+ * shows as "can't check".
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
