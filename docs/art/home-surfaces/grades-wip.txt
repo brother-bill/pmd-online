@@ -68,3 +68,25 @@ ThunderwaveCave | wall fine | cream cracked plaster between rust rock bands | fl
 HiddenHighland | wall unsuited | a leaf hedge over a golden root band | floor unsuited | a teal lawn with flowers and weeds
 TreeshroudForest2 | wall unsuited | a row of treetops with purple flowers | floor fine | brown earth with flowering sprouts
 MurkyCave | wall unsuited | brown roots climb a dark face over a carved band | floor fine | olive mossy cobbles with root cracks
+DarkHill1 | wall fine | grey-violet stone between dark thorn bands | floor fine | dark teal cobbles with faint red flecks
+BuriedRelic2 | wall best | cream sandstone blocks, a vault's masonry | floor best | tan cobbles with inset grate plates, a laid floor
+MurkyForest | wall unsuited | a row of dark treetops | floor fine | plum leaf-litter ground, even and dark
+ChasmCave1 | wall unsuited | a black void with a fringe of stalactites: open dark, no face | floor fine | mauve rough stone
+ChasmCave2 | wall unsuited | a black void with blue icicles along the rim | floor fine | slate-blue rough stone
+RockMaze | wall fine | pale cobble bands over a dark rock face; two middle variants, the bands read as courses | floor fine | sandy brown rippled earth
+DarkHill2 | wall fine | a teal mottled face between dark blue thorn bands | floor fine | olive-grey stone with blue puddle marks
+NorthernRange2 | wall fine | cream cratered stone with violet trim bands | floor fine | grey-green cratered stone
+MtSteel1 | wall fine | a dark olive face between pale jagged rock bands | floor best | amber cobbles, a warm even floor
+DeepBoulderQuarry | wall fine | a maroon face between rose rock bands, a quarry wall | floor fine | maroon cratered stone
+HowlingForest1 | wall unsuited | a leaf hedge with pink blooms | floor fine | brown earth with twigs and sprouts
+HowlingForest2 | wall unsuited | olive roots and vines over a dark face | floor fine | grey-brown cobbles with moss
+BarrenValley | wall best | grey fieldstone laid in courses, a rubble-stone wall | floor fine | grey flagstone with cracks, cold but sound
+MtTravail | wall fine | cream face between violet and rust crystal-spike bands | floor fine | brown gravel with green tufts
+MtHorn | wall fine | tan stucco between plum rock bands | floor fine | grey gravel with fern sprigs
+MysteryJungle2 | wall unsuited | glowing green ripples on a dark face, like swamp water standing up | floor unsuited | a dark lawn with blue mushrooms
+SealedRuin | wall best | olive fieldstone laid in courses, a rubble-stone wall | floor fine | ochre cobbles with dark cracks
+SouthernCavern2 | wall fine | ruby crystal blocks in two bands; amber shards are small accents | floor fine | pale pink stone with violet crystal chips
+SnowPath | wall fine | a white snow face between straw-fringe bands, a plastered look | floor fine | pale blue swirled ice, reads as a marbled floor; no water edge shows
+DuskForest1 | wall unsuited | a row of dark fern fronds | floor fine | dark loam with sprouts and stumps
+AppleWoods | wall unsuited | an apple hedge with red fruit | floor fine | amber leaf-litter ground with pink blooms
+TinyMeadow | wall best | stacked log ends, a log-cabin wall; leaf sprigs are small accents | floor unsuited | an open lawn with red flowers

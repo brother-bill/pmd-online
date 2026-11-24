@@ -1,6 +1,6 @@
 {
  "base": "http://127.0.0.1:4374",
- "date": "2026-11-24T04:10:01.136Z",
+ "date": "2026-11-24T04:12:09.221Z",
  "results": [
   {
    "tileset": "TinyWoods",
@@ -1632,6 +1632,139 @@
     },
     "floor": {
      "tileset": "MysteryJungle2",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "SealedRuin",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": false,
+   "shot": "SealedRuin-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "SealedRuin",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "SealedRuin",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "SouthernCavern2",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": false,
+   "shot": "SouthernCavern2-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "SouthernCavern2",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "SouthernCavern2",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "SnowPath",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": false,
+   "shot": "SnowPath-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "SnowPath",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "SnowPath",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "DuskForest1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": false,
+   "shot": "DuskForest1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "DuskForest1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "DuskForest1",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "AppleWoods",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": false,
+   "shot": "AppleWoods-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "AppleWoods",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "AppleWoods",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "TinyMeadow",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": false,
+   "shot": "TinyMeadow-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "TinyMeadow",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "TinyMeadow",
+     "variant": "0"
+    }
+   }
+  },
+  {
+   "tileset": "DeepDuskForest1",
+   "section": "both",
+   "wall": "applied",
+   "floor": "applied",
+   "atlasFetched": false,
+   "shot": "DeepDuskForest1-both.png",
+   "state": {
+    "quality": "light",
+    "wallpaper": {
+     "tileset": "DeepDuskForest1",
+     "variant": "0"
+    },
+    "floor": {
+     "tileset": "DeepDuskForest1",
      "variant": "0"
     }
    }
