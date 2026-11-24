@@ -17,10 +17,10 @@ read as one surface.
 
 | Shot | Before (main, #1810) | After |
 |---|---|---|
-| Day, start distance | [before](before/camp-3d-forest-day-start.jpg) | [after](ground-cover-forest/camp-3d-forest-day-start.jpg) |
-| Golden hour, start distance | [before](before/camp-3d-forest-golden-start.jpg) | [after](ground-cover-forest/camp-3d-forest-golden-start.jpg) |
-| Day, farthest zoom | not taken before | [after](ground-cover-forest/camp-3d-forest-day-far.jpg) |
-| Golden hour, farthest zoom | not taken before | [after](ground-cover-forest/camp-3d-forest-golden-far.jpg) |
+| Day, start distance | [before](before/camp-3d-forest-day-start.jpg) | not taken (`ground-cover-forest/camp-3d-forest-day-start.jpg`) |
+| Golden hour, start distance | [before](before/camp-3d-forest-golden-start.jpg) | not taken (`ground-cover-forest/camp-3d-forest-golden-start.jpg`) |
+| Day, farthest zoom | not taken before | not taken (`ground-cover-forest/camp-3d-forest-day-far.jpg`) |
+| Golden hour, farthest zoom | not taken before | not taken (`ground-cover-forest/camp-3d-forest-golden-far.jpg`) |
 
 **Not taken: no "after" picture exists yet.** The one capture run
 (`node scripts/capture-camp-3d-look.cjs http://localhost:4201
