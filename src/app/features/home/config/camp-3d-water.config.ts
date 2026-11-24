@@ -49,7 +49,7 @@ export const CAMP_3D_WATER = {
         'river-bridge': [0, 0.5],
         'river-east': [0.5, 0],
     } as Readonly<Record<string, readonly [number, number]>>,
-    sunPath: { squash: 0.45, power: 24, broad: 0.14, sharpPower: 420, sharp: 0.9 },
-    reflect: { base: 0.1, strength: 0.6 },
+    sunPath: { squash: 0.45, power: 24, broad: 0.09, sharpPower: 420, sharp: 1.2 },
+    reflect: { base: 0.08, strength: 0.42 },
     shore: { softEdge: 0.1, wetDepth: 0.045, wet: 0.3, foamWidth: 0.025 },
 } as const;
