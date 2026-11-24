@@ -70,4 +70,17 @@ Capture before grading anything `unsuited`: the editor refuses to apply it.
 
 ## Verification
 
-See the PR body / final message for the run results.
+From `apps/pmd-online/`, on the final grades:
+
+- `pnpm run test:dir src/app/shared/config src/app/features/home/services
+  src/app/features/town/ui/dialog/kecleon-shop-dialog`: 82 files, 2540
+  tests passed (2 skipped).
+- `pnpm run typecheck`: passed (all five projects).
+- `pnpm run lint`: passed. No exported type, lockfile or rule changed, so
+  the cached run stands.
+- `pnpm run test` (full suite): 1653 of 1653 files, 29,336 tests passed
+  (17 skipped), exit 0.
+- `pnpm run lint:spelling`: passed after `curation.md` and this note.
+- The capture: all 104 rooms, every wall and floor apply `applied`, no room
+  timed out (`woven/capture.json`). No e2e spec was added or changed, so no
+  Playwright spec ran.
