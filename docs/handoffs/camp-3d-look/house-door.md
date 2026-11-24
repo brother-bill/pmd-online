@@ -140,6 +140,14 @@ below and not decided here.
 SwiftShader, not a GPU, as every fleet picture in this review is
 (`README.md`). One camp took 8-11 minutes on the loaded fleet box.
 
+Two first takes were retaken: Forest's "after" and the Cavestop dome. On a box
+running two SwiftShader captures, each camp's model files timed out
+(`models` 3 and 1 in `counts.json`, against 10). The house stood as its 2D
+card in one and as nothing in the other, and every sign stood as a card. The
+script waits for `houseHeld === false`, which a fallback also satisfies, so
+it shot them anyway. Each retake, on a quieter box, stood all ten models.
+Check the `models` count beside a shot before trusting it.
+
 ## Behavior (decided)
 
 - **Turned the model, not the camera.** The camera already looks from +Z on
