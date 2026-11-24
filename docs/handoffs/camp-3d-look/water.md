@@ -3,9 +3,11 @@
 The owner, 2026-11-24, on the Spring at golden hour: the water still read as
 a flat colored plane ([before](before/camp-3d-spring-golden-start.jpg)).
 
-**Not for auto-land: the owner approves the pictures.** Every camp with
-water has High pictures of day, golden hour and night taken with the final
-shader values (the "Pictures" table). Night is the weak one (see below).
+**Not for auto-land: the owner approves the pictures.** The Spring's pool and the
+Canyon's river have High pictures of day, golden hour and night, taken with
+the final shader values (the "Pictures" table). Night is the weak one. The
+Forest's west pond has no picture, because no shot the probe can take
+frames it (see below).
 
 ## What changed (one water draw, `camp-3d-water.ts`)
 
@@ -50,7 +52,8 @@ shader values (the "Pictures" table). Night is the weak one (see below).
 - `capture-camp-3d-look.cjs --at=x,y` (new) stands the walker on a plot px
   before the shots, because the Canyon's start shot does not frame its
   river. The river shots are `--at=600,365`, just south of the bend, with
-  the bridge in frame.
+  the bridge in frame. `--at=pond` is the Forest's west edge (it did not
+  frame the pond; see "Pictures").
 
 ## Pictures (High, SwiftShader, `after-water/`, the final values)
 
@@ -60,12 +63,22 @@ was taken with the same shader values, `CAMP_3D_WATER` as committed.
 | Camp | Day, before / after | Golden hour, before / after | Night, before / after |
 |---|---|---|---|
 | Spring (the pool) | [before](before/camp-3d-spring-day-start.jpg) / [after](after-water/camp-3d-spring-day-start.jpg) | [before](before/camp-3d-spring-golden-start.jpg) / [after](after-water/camp-3d-spring-golden-start.jpg) | [before, lit yard](before-flame/camp-3d-spring-lit-night-start.jpg) / [after](after-water/camp-3d-spring-night-start.jpg) |
-| Forest (the west pond) | [before](before/camp-3d-forest-day-start.jpg) / FOREST_DAY | [before](before/camp-3d-forest-golden-start.jpg) / FOREST_GOLDEN | [before](before-flame/camp-3d-forest-night-start.jpg) / FOREST_NIGHT |
+| Forest (the west pond) | not framed by any shot (below) | not framed | not framed |
 | Canyon (the river, `--at=600,365`) | no before frames the river ([start shot](before/camp-3d-canyon-day-start.jpg)) / [after](after-water/camp-3d-canyon-at-600-365-day-start.jpg) | [start shot](before/camp-3d-canyon-golden-start.jpg) / [after](after-water/camp-3d-canyon-at-600-365-golden-start.jpg) | none / [after](after-water/camp-3d-canyon-at-600-365-night-start.jpg) |
 
 - The night befores come from `before-flame/`, the only night shots of
   `main` from before this change. The Spring's is the lit yard, and its pool
   is the same.
+- **The Forest's west pond is not in any picture.** It lies off the camp's
+  west edge, behind the treeline, and neither the start shot nor the befores
+  show it. `--at=pond` stands the walker on that edge, but there the
+  camera's clear arm pulls in to a close-up of the leader against the trees,
+  and the pond stays out of frame (tried 2026-11-24; the two shots were
+  dropped). The pond runs the same shader and values as the Spring's pool,
+  and the unit specs build it (`camp-3d-water.spec.ts`, the scene's
+  graphics test). A picture of it needs a camera pose the probe does not
+  offer, such as a director's `cinematic()` through the test API, or a GPU
+  session flown by hand.
 - **What reads now:** by day the pool and the river are teal with small
   moving ripples and the sun's glints. At golden hour the pool holds its
   teal, and a warm sun path lies on its sun side, to the upper left. The
