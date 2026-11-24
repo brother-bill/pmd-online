@@ -15,8 +15,10 @@ test's timeout is now `SCAN_TIMEOUT_MS` (30s).
 - Files are decoded as latin1, not utf8. Every pattern is ASCII, and the
   bytes of a UTF-8 multi-byte character are all 0x80 or above, so the matches
   and line numbers are the same as with utf8 and the UTF-8 decoder is skipped.
-  A planted `日本語 ✨ aws s3://bucket` on line 2 of a doc was reported as
-  `docs/zz-probe.md:2: s3://`.
+  A planted S3 URL on line 2 of a scratch doc, after Japanese text and an
+  emoji on the same line, was reported at line 2. (This note does not
+  quote the line, because the guard reads this note too: run 5 below failed
+  on an earlier draft that did.)
 - The patterns, the folders and binary extensions skipped, and the
   "more than 1000 files" floor are unchanged.
 - There is no second list of literals to prefilter with. `includes` checks
@@ -40,9 +42,9 @@ on a 16-CPU box with load average around 8 from other jobs:
 | 2 | new | 1565ms | passed |
 | 3 | new | 1555ms (typecheck running beside it) | passed |
 | 4 | new | 1617ms | passed |
-| 5 | new | RUN5 | RUN5S |
+| 5 | new | 1567ms | 1 failure: this note's draft quoted a planted S3 URL |
 
 
 ## Checks
 
-`pnpm run lint`, `pnpm run typecheck` and the five full runs above passed.
+`pnpm run lint` and `pnpm run typecheck` passed. Runs 1-4 passed in full; run 5 failed only on this note (since fixed), and the spec passes on its own after the fix.
