@@ -168,6 +168,11 @@ spawn and route as they are.
     the trees ranks first, then one that holds, then the least distance:
     a clear lens that cannot hold the home is no shot of it (the Canyon's
     second take was that).
+  - **The house in the way:** the house's own body counts as solid on
+    those lines too. It is narrowed to 90% of its footprint so the door's
+    and the front's sights stand outside it. On the Garden the leader
+    stands just behind the house and only peeked over its roof; a side
+    step brings it out.
   - **When it does nothing:** no shot where the start framing round the
     leader already holds the home, with no home, while the yard editor or
     a story's director has the camera.
