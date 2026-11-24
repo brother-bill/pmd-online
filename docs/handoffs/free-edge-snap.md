@@ -66,5 +66,5 @@ edge within a quarter tile, as long as the rules accept it there.
 From `apps/pmd-online`: `pnpm run test:dir src/app/shared/lib/home-layout`
 (157 passed), `pnpm run test:dir src/app/features/home` (6418 passed,
 15 skipped), `pnpm run lint` (exit 0, only warnings that were already
-there), `pnpm run typecheck` (exit 0), and `pnpm run test` once (result in
-the job summary). No e2e spec was added or touched.
+there), `pnpm run typecheck` (exit 0), and `pnpm run test` once (exit 0: 1657 files,
+29477 passed, 17 skipped). No e2e spec was added or touched.
