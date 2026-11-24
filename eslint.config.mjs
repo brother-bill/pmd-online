@@ -10,6 +10,7 @@ import interactionStyles, { plainTextParser } from './eslint-rules/no-component-
 import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
 import noRawInteractive from './eslint-rules/no-raw-interactive.mjs';
 import { allowance } from './eslint-rules/lib-allowlist.mjs';
+import releaseNodeChildrenParser from './eslint-rules/release-node-children-parser.mjs';
 
 /** One plugin object: ESLint refuses a second definition of `pmd`. */
 const pmd = {
@@ -56,6 +57,15 @@ config.push({
         'e2e/playwright-report/**',
         'e2e/test-results/**',
     ],
+});
+
+// The typed parser, letting go of each file's TypeScript node children once
+// its tokens are built: ~0.8 GB of the spec program's live heap otherwise
+// (eslint-rules/release-node-children-parser.mjs; scripts/lint-eslint.mjs
+// is the rest of the memory budget).
+config.push({
+    files: ['**/*.ts'],
+    languageOptions: { parser: releaseNodeChildrenParser },
 });
 
 // Phaser is imported, never read off the UMD global (doc 47, P4-0).

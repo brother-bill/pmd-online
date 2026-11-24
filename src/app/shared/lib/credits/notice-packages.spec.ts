@@ -1,18 +1,22 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CREDITS } from './credits.generated';
 import { CREDIT_SOURCE_FILES, plainText } from './notice-credits';
 import {
     NOTICE_LIBRARIES_HEADING,
+    NOTICE_VERSION_COLUMN,
     auditNoticePackages,
     auditShippedNotices,
     dependencyBoundary,
     describeNoticeAudit,
     nodeLookup,
     noticePackages,
+    noticeVersion,
+    noticeVersionCell,
     packageMatches,
     shippedPackages,
+    withNoticeVersions,
     type InstalledPackage,
     type PackageLookup,
 } from './notice-packages';
@@ -24,7 +28,9 @@ const app: InstalledPackage = {
     json: JSON.parse(readFileSync('package.json', 'utf8')),
     workspace: true,
 };
-const named = noticePackages(readFileSync(CREDIT_SOURCE_FILES.notices, 'utf8'));
+const appScripts = (app.json as { scripts?: Record<string, string> }).scripts ?? {};
+const noticesText = readFileSync(CREDIT_SOURCE_FILES.notices, 'utf8');
+const named = noticePackages(noticesText);
 
 describe('THIRD_PARTY_NOTICES.md against what the app depends on', () => {
     it('names every package the app and its workspace packages declare, and nothing else', () => {
@@ -36,6 +42,17 @@ describe('THIRD_PARTY_NOTICES.md against what the app depends on', () => {
         expect(declared, 'zod reaches the app through @singularity/pmd-contracts').toContain('zod');
         const audit = auditNoticePackages(named, declared, declared);
         expect(describeNoticeAudit(audit, 'a dependency of pmd-online or its workspace packages')).toEqual([]);
+    });
+
+    it('states the version of each library that is installed (the lockfile pins it)', () => {
+        // Audit §5: Trystero was listed at 0.25 a month after the app moved
+        // to ^0.26. The column is written by generate:notice-versions now.
+        const { drift } = withNoticeVersions(noticesText, dependencyBoundary(app, lookup));
+        expect(
+            drift.map(({ names, stated, installed }) => `${names.join(', ')}: ${stated} → ${installed}`),
+            'run pnpm run generate:notice-versions, re-read those licenses, then pnpm run generate:credits',
+        ).toEqual([]);
+        expect(appScripts['generate:notice-versions']).toContain('scripts/generate-notice-versions.ts');
     });
 
     it('lists no PostHog: pmd-online ships no product analytics (owner, 2026-11-20)', () => {
@@ -67,8 +84,100 @@ describe('THIRD_PARTY_NOTICES.md against what the app depends on', () => {
     });
 
     it('is run by the production build against the shipped bundle', () => {
-        const { scripts } = app.json as { scripts?: Record<string, string> };
-        expect(scripts?.['build']).toContain('scripts/check-notice-packages.ts');
+        expect(appScripts['build']).toContain('scripts/check-notice-packages.ts');
+    });
+});
+
+const IN_REPOSITORY_HEADING = 'Third-party material in this repository';
+
+/** The second column of the notices' in-repository table: every path it backticks. */
+function inRepositoryPaths(markdown: string): string[] {
+    const rows: string[] = [];
+    let inside = false;
+    for (const raw of markdown.split('\n')) {
+        const line = raw.trim();
+        const title = /^#{1,6}\s+(.*)$/.exec(line);
+        if (title) inside = title[1].trim() === IN_REPOSITORY_HEADING;
+        else if (inside && line.startsWith('|')) rows.push(line);
+    }
+    return rows.slice(2).flatMap(row => [...(row.split('|')[2] ?? '').matchAll(/`([^`]+)`/g)].map(([, path]) => path));
+}
+
+describe('THIRD_PARTY_NOTICES.md against what this repository holds', () => {
+    // Audit §5: the notices said the third-party art was "not in this
+    // repository" while hundreds of its PNGs were. The section that lists
+    // what IS here has to change when a file goes, so a path it names that
+    // no longer exists fails.
+    const paths = inRepositoryPaths(noticesText);
+
+    it('lists the third-party files committed here, the tab icon and the Twitch mark among them', () => {
+        expect(paths).toContain('public/twitch-glitch-white.svg');
+        expect(paths).toContain('public/favicon.ico');
+        expect(paths.length).toBeGreaterThan(8);
+    });
+
+    it.each(paths)('%s exists (drop or reword its row when it is removed)', path => {
+        if (!path.includes('*')) {
+            expect(existsSync(path)).toBe(true);
+            return;
+        }
+        const pattern = new RegExp(`^${path.split('/').pop()!.replace(/[.]/g, '\\.').replace(/\*/g, '[^/]*')}$`);
+        expect(readdirSync(dirname(path)).some(file => pattern.test(file))).toBe(true);
+    });
+});
+
+describe('noticeVersion', () => {
+    it('keeps the part a caret range fixes', () => {
+        expect(noticeVersion('21.2.25')).toBe('21');
+        expect(noticeVersion('4.2.1')).toBe('4');
+        expect(noticeVersion('0.26.0')).toBe('0.26');
+        expect(noticeVersion('0.185.1')).toBe('0.185');
+        expect(noticeVersion('0.0.3')).toBe('0.0.3');
+        expect(noticeVersion('5.0.0-rc.1')).toBe('5');
+    });
+});
+
+describe('withNoticeVersions', () => {
+    const boundary = {
+        declared: ['@scope/a', '@scope/b', 'lone'],
+        peers: [],
+        versions: { '@scope/a': ['21.2.25'], '@scope/b': ['21.2.14', '22.0.0'], lone: ['0.26.0'] },
+    };
+    const notices = (rows: string[]): string =>
+        [
+            `## ${NOTICE_LIBRARIES_HEADING}`,
+            '',
+            `| Package | ${NOTICE_VERSION_COLUMN} | License |`,
+            '|---|---|---|',
+            ...rows,
+            '',
+            '## Data',
+            '',
+            '| Source | Version | Terms |',
+            '|---|---|---|',
+            '| `lone` | 9 | y |',
+        ].join('\n');
+
+    it('rewrites a stale cell, keeps a current one and leaves rows without a package alone', () => {
+        const { markdown, drift } = withNoticeVersions(
+            notices(['| Lone (`lone`) | 0.25 | MIT |', '| A (`@scope/a`) | 21 | MIT |', '| Draco, in `examples/jsm/` | the copy in three.js | Apache-2.0 |']),
+            boundary,
+        );
+        expect(drift).toEqual([{ names: ['lone'], stated: '0.25', installed: '0.26' }]);
+        expect(markdown).toBe(
+            notices(['| Lone (`lone`) | 0.26 | MIT |', '| A (`@scope/a`) | 21 | MIT |', '| Draco, in `examples/jsm/` | the copy in three.js | Apache-2.0 |']),
+        );
+    });
+
+    it('states every major a scope glob covers', () => {
+        expect(noticeVersionCell(['@scope/*'], boundary)).toBe('21, 22');
+    });
+
+    it('refuses a table without the column, and a name with nothing installed', () => {
+        expect(() => withNoticeVersions(`## ${NOTICE_LIBRARIES_HEADING}\n\n| Package | License |\n|---|---|\n`, boundary)).toThrow(
+            NOTICE_VERSION_COLUMN,
+        );
+        expect(() => noticeVersionCell(['absent'], boundary)).toThrow('absent');
     });
 });
 
@@ -126,9 +235,9 @@ function fakeInstall(): { app: InstalledPackage; lookup: PackageLookup } {
             json: { peerDependencies: { '@w/contracts': '*', analytics: '^1', rxjs: '^7' } },
         },
         '@w/contracts': { dir: '/libs/contracts', workspace: true, json: { dependencies: { zod: '^4' } } },
-        rxdb: { dir: '/nm/rxdb', workspace: false, json: { dependencies: { dexie: '^4' } } },
-        rxjs: { dir: '/nm/rxjs', workspace: false, json: {} },
-        zod: { dir: '/nm/zod', workspace: false, json: {} },
+        rxdb: { dir: '/nm/rxdb', workspace: false, json: { version: '16.21.1', dependencies: { dexie: '^4' } } },
+        rxjs: { dir: '/nm/rxjs', workspace: false, json: { version: '7.8.2' } },
+        zod: { dir: '/nm/zod', workspace: false, json: { version: '4.6.7' } },
         analytics: { dir: '/nm/analytics', workspace: false, json: {} },
         dexie: { dir: '/nm/dexie', workspace: false, json: {} },
     };
@@ -149,6 +258,7 @@ describe('dependencyBoundary', () => {
             // dexie is RxDB's own dependency; rxjs is a peer the app declares itself.
             declared: ['rxdb', 'rxjs', 'zod'],
             peers: ['analytics'],
+            versions: { rxdb: ['16.21.1'], rxjs: ['7.8.2'], zod: ['4.6.7'] },
         });
     });
 });

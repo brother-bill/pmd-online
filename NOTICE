@@ -11,20 +11,37 @@ FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 Why GPL-3.0 and not MIT
 -----------------------
-The dungeon floor generator in src/app/shared/lib/dungeon-mystery/ is a
+The dungeon floor generator in src/app/shared/lib/floor-generator/ is a
 modified copy of dungeon-mystery by EpicYoshiMaster
 (https://github.com/EpicYoshiMaster/dungeon-mystery), which is licensed under
 the GNU GPL v3. The game is built on that code and ships in one bundle with
 it, so the program as a whole has to be distributed under GPL-3.0. The rest
-of the code is this project's own and is released under the same licence.
+of the code is this project's own and is released under the same license.
 
-What the licence does NOT cover
+That includes src/app/features/fishing/lib/reel-sim.ts, the fishing reel,
+which was ported from FriendSlop, another project by this game's own
+developer. It is not a port of anyone else's code.
+
+The game is also built with this project's own workspace libraries
+(@singularity/ngx-ui, ngx-utils, ngx-auth, contracts and pmd-contracts),
+which are developed in the same monorepo and are not published on npm.
+Where they will be published, and under which license, is to be stated at
+publication. THIRD_PARTY_NOTICES.md lists the npm libraries the game uses.
+
+What the license does NOT cover
 -------------------------------
 The GPL grant covers this project's own code and text only. It does not
 cover the Pokémon sprites, portraits, tiles, music, sound effects, the game
 font, or any other third-party art, audio or text the game uses. Each of
 those keeps its own owner and terms, some of them non-commercial, and
-THIRD_PARTY_NOTICES.md lists every one with its author, licence and source.
+THIRD_PARTY_NOTICES.md lists every one with its author, license and source.
+
+Most of that material is loaded from the game's CDN and is not in this
+repository. Some of it is: reference images and screenshots under docs/,
+the tab icon and the Twitch logo under public/, the two fonts, and game
+text in two generated data files under src/. THIRD_PARTY_NOTICES.md lists
+those under "Third-party material in this repository", and they are not
+covered by the GPL grant either.
 
 Pokémon and all Pokémon characters, names, designs, sounds and music are the
 property of Nintendo, Creatures Inc., GAME FREAK inc. and The Pokémon
