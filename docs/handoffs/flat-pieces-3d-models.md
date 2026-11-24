@@ -90,8 +90,6 @@ From `apps/pmd-online/`, on this branch:
 - `pnpm run lint:spelling`: clean after this note.
 - `pnpm run test` (the full suite, once): 1,643 files, 29,218 passed, 17
   skipped, exit 0.
-- `pnpm exec eslint . --no-cache`: NOT run (out of time). It is needed:
-  this change adds to exported types under `src/app/shared/config`
-  (`FlatFurniture3d`), and the cached lint can miss a typed rule's verdict
-  on an importer.
+- `pnpm exec eslint . --no-cache`: 0 errors, 142 warnings (the count earlier
+  handoffs recorded on `main`).
 - No e2e spec was added or changed.
