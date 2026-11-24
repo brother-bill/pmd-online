@@ -56,28 +56,31 @@ unchanged.
 - **Wall `model` rows** (`wall_plant_shelf`, `explorer_bag`,
   `festival_wind_chime`) are not touched. Wall pieces are the wall ticket's.
 
-## Stills: NOT committed
+## Stills
 
-`scripts/stills-flat-models-3d.mjs` makes them (header has the usage) from
-the e2e build under SwiftShader, on the forest camp at tier 2 by day:
+`docs/review/flat-pieces-3d/`, from `scripts/stills-flat-models-3d.mjs` (header
+has the usage) on the e2e build under SwiftShader, forest camp at tier 2, by
+day, at Medium (`PROBE_PRESET=medium`; High timed out on this box):
 
 - `models-camp-pending.png`: the blanket's slot is a placeholder, so nothing
-  stands for it. The two weeds are grass clumps, and the fiber mat lies square
-  on its cell.
+  stands for it (it lies left of the leader). The two weeds are grass
+  clumps, behind the leader and by the fire. The fiber mat lies square on
+  its cell beside the campfire.
 - `models-camp-shipped.png`: the same yard after a reload with
   `pmd:model-preview = picnic_blanket`, its file answered by a test model the
-  script builds (a checkered cloth, a basket and a plate).
-- `models-room.png`: `rug_round` stretched round on its 2×2, with the
-  `cushion` (a placeholder) drawn as nothing.
+  script builds (a checkered cloth, a basket and a plate). It is fitted to
+  the 2×2 footprint under the 0.5-cell cap. The file was asked for twice,
+  once as a HEAD check and once as the load.
 
-The first run wrote `models-camp-pending.png`, and it showed exactly that:
-two clumps, no blanket, and the mat square beside the campfire. It then
-timed out on the reload, the second still. A second run timed out taking
-the first screenshot, while lint was using the box's CPU. Its cleanup also
-deleted the first still, and the job's time ran out before a third run.
-Nothing went into `docs/review/flat-pieces-3d/`. Run the script on a quiet
-box (`PROBE_PRESET=medium` is quicker under SwiftShader) and commit the
-three files.
+Both carry the e2e build's "Connection to the game servers is slow" banner:
+the build's `/api` answers 405 by design (`e2e-serve.mjs`). The banner sits
+over the house, not the pieces.
+
+**The room still (`models-room.png`) was not made.** In three runs the step
+into the house (`openPlotHouse`, then waiting for `HomeRoomScene`) ran past
+its 90 s wait under SwiftShader, so that half of the script is unproven. The
+room's behavior (the cushion held as nothing, the rug stretched) is covered
+by `flat-pieces-3d.spec.ts`.
 
 ## Verification
 
