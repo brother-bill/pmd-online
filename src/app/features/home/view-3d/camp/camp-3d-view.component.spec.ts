@@ -7,7 +7,7 @@ import { GRAPHICS } from '../../../../shared/config/graphics.config';
 import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { STAGE_SET_CAMERA } from '../../../../shared/config/stage-set-camera.config';
 import { campTestField } from '../../../../../testing/camp-3d-field';
-import { CAMP_FACTS, campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } from '../../../../../testing/camp-3d-view-harness';
+import { campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } from '../../../../../testing/camp-3d-view-harness';
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
 import { campTimeAtMinute, type CampTimeBlend } from './camp-time-of-day';
