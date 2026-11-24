@@ -6,9 +6,9 @@
  * Boots a BUILT e2e app (debugHooks open `__pmdTestApi`, and with it the
  * view's `colosseum3d` probe, `colosseum-3d-probe.ts`), opens the arena in
  * 3D at a quality (`pmd:3d-quality`), plays one exhibition row
- * (`colosseumExhibition`: no Poké, no receipt) and pauses it a set time
- * after its fighters come on, on the Phaser scene's clock, so every capture,
- * and every build, is the same frame. The HUD and the overlay (bars,
+ * (`colosseumExhibition`: no Poké, no receipt) and pauses it at its bell
+ * (both lines on the sand, no turn played yet), so every capture, and every
+ * build, is the same frame. The HUD and the overlay (bars,
  * numbers) are hidden for every capture: they are UI, not the look.
  *
  * Masks first: with the move VFX hidden throughout, one capture with
@@ -56,8 +56,6 @@ const SETTLE = Number(process.env.PROBE_SETTLE || 3);
 const QUALITIES = (process.env.PROBE_QUALITIES || 'full,light').split(',');
 const BOUT = Number(process.env.PROBE_BOUT || 2);
 const SEED = Number(process.env.PROBE_SEED || 20261121);
-/** Game ms (the Phaser scene's clock) after the first fighters are drawn that the bout is paused at. */
-const INTO_MS = Number(process.env.PROBE_INTO_MS || 900);
 const PLAN = [
     ['albedo', 'flat'],
     ['toneCurve', 'aces'],
@@ -321,26 +319,31 @@ async function openArena(browser, base, quality) {
     await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'ColosseumScene', undefined, { timeout: 120_000 });
     await page.getByTestId('colosseum-3d-canvas').waitFor({ state: 'visible', timeout: 120_000 });
     await page.waitForFunction(() => (window.__pmdTestApi.colosseum3d?.state()?.frames ?? 0) > 5, undefined, { timeout: 240_000 });
-    // The exhibition resolves when its bout ends. It is paused (P, as a player pauses) a set
-    // time into it on the Phaser scene's own clock, polled each frame in the page, so every
-    // build is captured at the same moment of the same bout.
+    // The exhibition resolves when its bout ends. It is paused at its bell: the walk-on done,
+    // both lines on the sand, the first turn not yet played. The presenter's `play` is wrapped
+    // once to pause the scene (its own `setPaused`, what P calls) as it starts, so the first turn
+    // waits at its edge whatever the box's frame rate or the CDN's load times: every run, and
+    // every build, captures the same frame. (A pause a set time into the bout did not: on the
+    // scene's clock or the wall's, the walk-on starts a varying time after the sprites load.)
     await look(page, 'states');
-    const into = await page.evaluate(([b, s, ms]) => new Promise(resolve => {
-        const view = window.__pmdColosseumLook.view;
-        const phaser = view.deps.source.scene;
-        const fighters = () => [...view.cards.values()].filter(card => card.mesh.name === 'fighter' && card.mesh.visible).length;
-        let t0 = -1;
-        void window.__pmdTestApi.colosseumExhibition(b, s).catch(() => undefined);
-        const tick = () => {
-            if (t0 < 0 && fighters() >= 2) t0 = phaser.time.now;
-            if (t0 < 0 || phaser.time.now - t0 < ms) return requestAnimationFrame(tick);
-            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true }));
-            resolve(Math.round(phaser.time.now - t0));
+    await page.evaluate(([b, s]) => {
+        const phaser = window.__pmdColosseumLook.view.deps.source.scene;
+        const proto = Object.getPrototypeOf(phaser.presenter);
+        const play = proto.play;
+        proto.play = function (...args) {
+            proto.play = play;
+            phaser.setPaused(true);
+            return play.apply(this, args);
         };
-        requestAnimationFrame(tick);
-    }), [BOUT, SEED, INTO_MS]);
-    console.log(' paused', into, 'ms after the fighters came on');
+        void window.__pmdTestApi.colosseumExhibition(b, s).catch(() => undefined);
+    }, [BOUT, SEED]);
     await page.getByTestId('colosseum-paused').waitFor({ state: 'visible', timeout: 60_000 });
+    // Every 2D fighter has its 3D card before anything is captured (the sheets may still be loading).
+    await page.waitForFunction(() => {
+        const view = window.__pmdColosseumLook.view;
+        const shown = view.deps.source.scene.children.list.filter(o => o.type === 'Sprite' && o.visible && o.alpha > 0.01 && o.name?.startsWith('colosseum-')).length;
+        return [...view.cards.values()].filter(card => card.mesh.name === 'fighter' && card.mesh.visible).length >= shown;
+    }, undefined, { timeout: 240_000 });
     await page.addStyleTag({ content: '.overlay-wrapper, app-chat-widget, app-connection-banner, lib-connection-health-banner, app-colosseum-3d-view canvas.overlay, app-touch-deck { visibility: hidden !important; }' });
     // The camera settles on the paused frame (its ease is 0.45 s; a SwiftShader frame is up to 0.1 s of it).
     await drawn(page, 24);
