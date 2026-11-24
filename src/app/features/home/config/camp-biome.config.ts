@@ -187,9 +187,9 @@ export interface CampBiomeShrubPalettes {
 
 /**
  * A wild flower a camp grows (`CAMP_3D.wildFlowers`): a species whose bloom
- * model ships (`flowerModelId(species, 'bloom')`), the colours its drifts
+ * model ships (`flowerModelId(species, 'bloom')`), the colours its plants
  * wear (each one of the species' own, `FLOWER_SPECIES_ROWS`), and its share
- * of the drifts by weight.
+ * of the singles by weight, once every kind has one (`singleKinds`).
  */
 export interface CampBiomeWildFlower {
     readonly species: FlowerSpecies;
@@ -197,28 +197,28 @@ export interface CampBiomeWildFlower {
     readonly weight: number;
 }
 
-/** The scatter's numbers a camp may set for itself (`CAMP_3D.wildFlowers`'s, by name): its colonies' count, sizes and spread. */
+/** The scatter's numbers a camp may set for itself (`CAMP_3D.wildFlowers`'s, by name): how many singles, and how far apart. */
 export type CampBiomeWildFlowerScatter = Partial<Pick<Widen<typeof CAMP_3D.wildFlowers>,
-    'colonies' | 'colonyDrifts' | 'colonyRadius' | 'inCamp' | 'meadowFloor' | 'plants' | 'radius' | 'gap' | 'waterDrifts' | 'waterPlants' | 'shoreDrifts'>>;
+    'singles' | 'spacing' | 'inCamp' | 'waterSingles' | 'shoreSingles'>>;
 
 /**
  * A camp's wild flowers: the kinds of its meadows, the kinds that float on
  * its water (the lotus, only there) and the kinds that stand on the dry
- * lawn at the water's edge (`shore`, the Spring's lilies). Two to five
- * kinds a camp, chosen to fit it.
+ * lawn at the water's edge (`shore`, the Spring's lilies). Two to four
+ * kinds a camp, no more than its singles can show, chosen to fit it.
  */
 export interface CampBiomeWildFlowers {
     readonly meadow: readonly CampBiomeWildFlower[];
     readonly water: readonly CampBiomeWildFlower[];
-    /** Kinds grown in `CAMP_3D.wildFlowers.shoreDrifts` drifts on the lawn within `shoreWithin` of the water; absent, none. */
+    /** Kinds grown as `CAMP_3D.wildFlowers.shoreSingles` singles on the lawn within `shoreWithin` of the water; absent, none. */
     readonly shore?: readonly CampBiomeWildFlower[];
     /**
-     * Painting-px rectangles the meadow's colonies keep to, seeded by area
+     * Painting-px rectangles the meadow's singles keep to, seeded by area
      * (the Garden's beds behind its hedges, never its path); absent, the
      * lawn in and round the camp.
      */
     readonly areas?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
-    /** The camp's own scatter numbers over `CAMP_3D.wildFlowers`'s (a tended bed's denser drifts, a dry camp's sparse clumps); absent, those. */
+    /** The camp's own scatter numbers over `CAMP_3D.wildFlowers`'s (its count of singles); absent, those. */
     readonly scatter?: CampBiomeWildFlowerScatter;
 }
 
@@ -347,13 +347,12 @@ const FOREST: CampBiome = {
     forest: CAMP_3D.forest,
     cover: {
         ...CAMP_3D.cover, shrubs: 120, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0,
-        // A woodland meadow's (owner 2026-11-23): daisies and poppies in the open, windflowers and
-        // bellflowers at the wood's edge, and lotus in the pond's shallows.
+        // A woodland meadow's (owner 2026-11-23), as six singles (owner, the same day: "sparse"):
+        // daisies, a poppy and a bellflower on the open lawn, and one lotus in the pond's shallows.
         wildFlowers: {
             meadow: [
                 { species: 'daisy', colours: ['white', 'yellow'], weight: 3 },
                 { species: 'poppy', colours: ['red', 'orange'], weight: 2 },
-                { species: 'windflower', colours: ['white', 'purple', 'blue'], weight: 2 },
                 { species: 'bellflower', colours: ['blue', 'purple'], weight: 2 },
             ],
             water: [{ species: 'lotus', colours: ['pink', 'white'], weight: 1 }],
@@ -428,15 +427,14 @@ const CAVESTOP: CampBiome = {
         moss: true,
         bankFootprint: 2.2,
         viewClear: 9,
-        // A shaded hollow's (owner 2026-11-23): a few bellflowers and orchids in the shade, sparse,
-        // small drifts and few of them.
+        // A shaded hollow's (owner 2026-11-23): three singles in the shade, bellflowers and an orchid.
         wildFlowers: {
             meadow: [
                 { species: 'bellflower', colours: ['blue', 'purple', 'white'], weight: 3 },
                 { species: 'orchid', colours: ['white', 'purple'], weight: 2 },
             ],
             water: [],
-            scatter: { colonies: 10, colonyDrifts: { min: 1, spread: 1 }, plants: { min: 2, spread: 1 } },
+            scatter: { singles: 3 },
         },
     },
     // A shaded hollow, in blades (2026-11-23): a little shorter, deep green in the shade, broad mossy leaves, few seed heads.
@@ -530,16 +528,13 @@ const SPRING: CampBiome = {
         moss: true,
         bankFootprint: 2.2,
         viewClear: 0,
-        // A spring's (owner 2026-11-23): lotus afloat in the pool's shallows, lilies on its shore,
-        // hyacinths and orchids on the banks, all in the painting's cool white, blue and lilac.
+        // A spring's (owner 2026-11-23), as four singles and a lotus: two lilies on the pool's shore,
+        // two hyacinths on the banks and one lotus afloat, in the painting's cool white, blue and lilac.
         wildFlowers: {
-            meadow: [
-                { species: 'hyacinth', colours: ['blue', 'white', 'purple'], weight: 2 },
-                { species: 'orchid', colours: ['white', 'purple', 'pink'], weight: 2 },
-            ],
+            meadow: [{ species: 'hyacinth', colours: ['blue', 'white', 'purple'], weight: 1 }],
             water: [{ species: 'lotus', colours: ['pink', 'white'], weight: 1 }],
             shore: [{ species: 'lily', colours: ['white', 'yellow'], weight: 1 }],
-            scatter: { colonies: 18, waterDrifts: 5, shoreDrifts: 9 },
+            scatter: { singles: 2, shoreSingles: 2, waterSingles: 1 },
         },
     },
     // Lush and damp, in blades (2026-11-23): taller, blue-green to minty, thick everywhere, wet broad leaves, hardly a dry tip.
@@ -759,22 +754,18 @@ const GARDEN: CampBiome = {
         viewClear: 6,
         // The meadows either side and the lawn round the stump; never the path.
         flowerAreas: GARDEN_BEDS,
-        // A tended garden's beds (owner 2026-11-23): the most flowered camp, every colony in its
-        // beds behind the hedges and round the stump, in drifts bigger and closer than a wild meadow's.
+        // A tended garden's beds (owner 2026-11-23), as six singles in its beds behind the hedges and
+        // round the stump (owner, the same day: "planted or sparse"): tulips, pansies, a rose, a hyacinth.
         wildFlowers: {
             meadow: [
                 { species: 'tulip', colours: ['red', 'yellow', 'white'], weight: 3 },
-                { species: 'rose', colours: ['pink', 'red', 'white'], weight: 2 },
                 { species: 'pansy', colours: ['yellow', 'blue', 'white'], weight: 3 },
-                { species: 'cosmos', colours: ['pink', 'white'], weight: 1 },
+                { species: 'rose', colours: ['pink', 'red', 'white'], weight: 2 },
                 { species: 'hyacinth', colours: ['blue', 'pink', 'purple'], weight: 2 },
             ],
             water: [],
             areas: GARDEN_BEDS,
-            scatter: {
-                colonies: 26, colonyDrifts: { min: 2, spread: 2 }, colonyRadius: 1.4, inCamp: 1, meadowFloor: 1,
-                plants: { min: 3, spread: 3 }, radius: 0.6, gap: 0.24,
-            },
+            scatter: { singles: 6, inCamp: 1 },
         },
         // The hedges on the path's walls (the map's own boxes), stepping in
         // as the path narrows, and the plateau's front either side of its steps.
@@ -892,16 +883,14 @@ const CLIFF: CampBiome = {
         moss: false,
         bankFootprint: 2.2,
         viewClear: 6,
-        // A ledge in the wind (owner 2026-11-23): lavender, windflowers and cosmos in small
-        // windswept drifts across the ledge, fewer than a meadow's.
+        // A ledge in the wind (owner 2026-11-23): four singles across the ledge, windflowers and lavender.
         wildFlowers: {
             meadow: [
-                { species: 'lavender', colours: ['purple', 'blue'], weight: 2 },
                 { species: 'windflower', colours: ['white', 'blue', 'purple'], weight: 3 },
-                { species: 'cosmos', colours: ['pink', 'white'], weight: 2 },
+                { species: 'lavender', colours: ['purple', 'blue'], weight: 2 },
             ],
             water: [],
-            scatter: { colonies: 16, plants: { min: 2, spread: 2 } },
+            scatter: { singles: 4 },
         },
     },
     // A ledge in the wind, in blades (2026-11-23): bright yellow-green, more of it going to seed and dry at the tips.
@@ -1016,16 +1005,14 @@ const CANYON: CampBiome = {
         moss: false,
         bankFootprint: 1.2,
         viewClear: 6,
-        // A dry canyon floor's (owner 2026-11-23): sunflowers, poppies and mums, sparse, each in a
-        // tight dry clump, never in the river.
+        // A dry canyon floor's (owner 2026-11-23): four singles, sunflowers and poppies, never in the river.
         wildFlowers: {
             meadow: [
                 { species: 'sunflower', colours: ['yellow', 'orange'], weight: 3 },
                 { species: 'poppy', colours: ['red', 'orange'], weight: 2 },
-                { species: 'mum', colours: ['yellow', 'white', 'red'], weight: 2 },
             ],
             water: [],
-            scatter: { colonies: 10, colonyDrifts: { min: 1, spread: 1 }, plants: { min: 3, spread: 2 }, radius: 0.45, gap: 0.22 },
+            scatter: { singles: 4 },
         },
     },
     // Dry bunchgrass, in blades (2026-11-23): clumped (a low floor), leaning to straw and olive, many dry tips and seed heads, a thin under-layer.
