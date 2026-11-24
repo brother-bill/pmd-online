@@ -94,6 +94,7 @@ import { HomeService } from '../../features/home/services/home.service';
 import { HomeVisitStore } from '../../features/home/services/home-visit.store';
 import { GardenService } from '../../features/home/services/garden.service';
 import { HomeEditorStore } from '../../features/home/services/home-editor.store';
+import type { HouseId } from '../../shared/config/home/house-registry';
 import { HomeTerrainService } from '../../features/home/services/home-terrain.service';
 import { HomeDeedsService } from '../../features/home/services/home-deeds.service';
 import { isCampId } from '../../shared/config/terrain-registry';
@@ -2910,6 +2911,18 @@ export class TestApiService implements TestApiHookSink {
             setHomeTier: async (tier: number) => {
                 await this.save.updateHome({ tier });
                 return tier;
+            },
+
+            /**
+             * Stand another structure from the next plot or room build (`house`
+             * in `pmdHome`, which a deed writes): `dome` from tier 2, `hut` from
+             * tier 3 (`houseForTier`), so a probe can read a second home style
+             * (doc 79's look probe) without buying it. Resolves the id stored.
+             */
+            setHomeHouse: async (house: HouseId) => {
+                await this.save.updateHome({ house });
+                await this.terrains.load();
+                return this.terrains.house();
             },
 
             /**
