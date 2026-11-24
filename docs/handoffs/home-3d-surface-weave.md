@@ -83,9 +83,15 @@ soft light. #1797's stale line in `home-3d-surface-frames.ts` ("still draws
 `_0` until T2") now names the weave. The before/after pairs were taken
 before the merge, in empty rooms, where #1796 changes nothing.
 
+A second merge brought in #1801 (the app's own copies of test-workers and
+the e2e guard) and #1802 (scripts find pmd-capture by package resolution).
+It merged with no conflict. `scripts/capture-home-3d-surfaces.cjs` carries
+both #1802's `require('@singularity/pmd-capture/automation')` and this
+branch's bounded `finished()` wait.
+
 ## Verification
 
-On the merged tree:
+On the tree after both merges:
 
 - `pnpm run test:dir src/app/features/home/view-3d src/app/shared/lib/three`:
   104 files, 1814 tests, all passed (both chunk budgets included).
@@ -93,7 +99,11 @@ On the merged tree:
 - `pnpm run lint`: passed (0 errors), run with the eslint cache deleted first,
   because this branch changes exported types under `src/app/shared/**`.
   `pnpm run lint:spelling` was run again after this note.
-- `pnpm run test` (the full unit suite, once at the end): TEST_RESULT.
+- `pnpm run test` (the full unit suite): 1646 of 1646 files passed after
+  the first merge. After the second, one run had one failure outside this
+  branch: `tutorial-floor.spec.ts`'s 50-seed test hit vitest's 5 s timeout
+  on the single memory-capped worker. Alone it passes in 884 ms (twice).
+  TEST_RESULT
 - **E2E: NOT RUN, left to CI.** `e2e/tests/home-3d.spec.ts` was started
   once, before the merge, and the fleet runner killed it and barred any
   Playwright run in this job. The capture script, which is Playwright too,
