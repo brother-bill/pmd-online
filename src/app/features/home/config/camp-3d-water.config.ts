@@ -67,8 +67,8 @@ export const CAMP_FALLS_KIND = 'spring_ledge';
  * painted falls are the largest bit of water in the golden-hour shot, and
  * they never moved). A thin animated sheet over each fall the ledge model
  * has painted on its face, and a soft mist and foam at the foot where it
- * meets the pool: two draws for every fall, none casting a shadow, none
- * seen by GTAO. Drawn where the water's detail is (`detail.fromDensity`,
+ * meets the pool: two draws in all, however many falls, none casting a
+ * shadow, none seen by GTAO. Drawn where the water's detail is (`detail.fromDensity`,
  * Medium and up); Low and the software row draw none and fetch nothing.
  * The colours are the pool's (the biome's `CampBiomeWater`, the water
  * ticket's), never new ones.

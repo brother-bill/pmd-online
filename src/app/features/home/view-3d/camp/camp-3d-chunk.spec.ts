@@ -34,8 +34,8 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    scene's light count never waits on a chunk). So are the Spring's moving
  *    falls (`camp-3d-falls.ts`: their sheets, mist and foam), asked for only
  *    where a ledge with painted falls stands and a setting draws them; the
- *    camp chunk carries their loader, never their geometry or shaders. Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
- *    to the next 5 KB (held both ways, so it stays a measure), never above
+ *    camp chunk carries their loader, never their geometry or shaders.
+ *    Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up to the next 5 KB (held both ways, so it stays a measure), never above
  *    175 KB.
  * 2. **No model loader.** The props ask `PmdModelLibrary` for their model
  *    slots (#3303 steps 5 and 6), so the library itself is in the chunk,

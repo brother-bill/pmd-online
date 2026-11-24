@@ -15,7 +15,7 @@ import type { CampWaterBody, CampWorld } from './camp-world';
  * stands and only the first time a setting draws the falls
  * (`CAMP_3D_WATER.detail.fromDensity`: Medium and up).
  *
- * TWO draws for every fall of every ledge:
+ * TWO draws in all, however many falls and ledges:
  *
  * - **The sheet** (`camp-3d-falls:sheet`): a thin ribbon over each painted
  *   fall, from the lip curling over the ledge's edge, straight down its face,
