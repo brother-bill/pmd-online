@@ -44,8 +44,9 @@ import {
 } from '../src/app/features/home/view-3d/home/home-3d-surface-frames.ts';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 import { blank, blit, crop, encodePng, type Rgba } from './assets/png.ts';
+import { assetBase, DEFAULT_ASSET_BASE } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const ASSET_BASE = assetBase();
 const DEFAULT_CUT = ['TinyWoods', 'MtBlaze', 'FrostyForest', 'BuriedRelic1', 'SurroundedSea'];
 /** Each cut tile is drawn this many times its size, nearest pixel. */
 const CUT_SCALE = 4;
@@ -337,7 +338,8 @@ async function main(): Promise<void> {
     await Promise.all(Array.from({ length: 8 }, worker));
     // Registry order, so a re-run diffs cleanly.
     records.sort((a, b) => tilesets.indexOf(a.tileset) - tilesets.indexOf(b.tileset));
-    const source = args.from ? `atlases under \`${args.from}\`` : `the live CDN (\`${ASSET_BASE}\`)`;
+    const tree = ASSET_BASE === DEFAULT_ASSET_BASE ? 'the live CDN' : 'the asset tree';
+    const source = args.from ? `atlases under \`${args.from}\`` : `${tree} (\`${ASSET_BASE}\`)`;
     mkdirSync(join(args.out, 'before'), { recursive: true });
     writeFileSync(
         join(args.out, 'survey.json'),

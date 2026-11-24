@@ -2,6 +2,14 @@
  * Read-only attribution capture. No bucket credentials or upload side effects.
  * Run from the app: pnpm run generate:asset-attribution
  * See docs/asset-attribution.md for the deliberately unresolved provenance gaps.
+ *
+ * This describes OUR CDN. It reads the tree through `ASSET_BASE_URL` like
+ * every asset script (`scripts/assets/asset-base.ts`, default
+ * https://assets.tahatime.com), but what it writes into
+ * `public/asset-attribution/` is the record of what the game's own CDN
+ * serves, and it names that tree in the output's `cdn` field. Pointed at
+ * another tree (a `pmd-assets serve` folder, say), it describes that tree
+ * instead: useful to read, never to commit.
  */
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -9,8 +17,9 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { id3Credits, id3Size } from './assets/id3.ts';
 import { repoRelativeStamp } from './assets/repo-relative.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const CDN = 'https://assets.tahatime.com';
+const CDN = assetBase();
 const OUT = 'public/asset-attribution';
 const CACHE = join(tmpdir(), 'pmd-attribution-upstream');
 const DOCUMENTED_COMMIT = '89cf6e711e4dc6f2e7c1b78c206dbd762b0c92d7';

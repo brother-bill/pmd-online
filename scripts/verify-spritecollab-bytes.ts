@@ -16,14 +16,24 @@
  * after every request has succeeded; a network failure leaves the last
  * reviewed result in place. Set SPRITECOLLAB_CLONE to reuse a clone (default:
  * the system temp directory).
+ *
+ * This describes OUR CDN. It reads the tree through `ASSET_BASE_URL` like
+ * every asset script (`scripts/assets/asset-base.ts`, default
+ * https://assets.tahatime.com), but the file it writes is the record of
+ * what the game's own CDN serves (its `cdn` field names the tree), and the
+ * ETag shortcut above is R2's: another server's ETag that is 32 hex digits
+ * but not the file's MD5 reads as a mismatch. Pointed at another tree (a
+ * `pmd-assets serve` folder, say), the result describes that tree: useful
+ * to read, never to commit.
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { assetBase } from './assets/asset-base.ts';
 
-const CDN = 'https://assets.tahatime.com';
+const CDN = assetBase();
 const OUT = 'public/asset-attribution';
 const CLONE = process.env['SPRITECOLLAB_CLONE'] ?? join(tmpdir(), 'pmd-attribution-spritecollab');
 

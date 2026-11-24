@@ -17,6 +17,9 @@
  *   pnpm run measure:house-models -- --write # and rewrite the table
  *   pnpm run measure:house-models -- --dir /tmp/glbs   # local files instead
  *
+ * Env: ASSET_BASE_URL (default https://assets.tahatime.com), the tree read
+ * without `--dir` (`scripts/assets/asset-base.ts`).
+ *
  * The files are asked for with a fresh `?v=`: a bare URL can come back as
  * the CDN's copy from before the last upload.
  */
@@ -27,8 +30,8 @@ import { fileURLToPath } from 'node:url';
 
 import { MODEL_REGISTRY, modelFilePath, type ModelRow, type ModelTier } from '../src/app/shared/config/model-registry.ts';
 import { HOUSES } from '../src/app/shared/config/home/house-registry.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const CDN = 'https://assets.tahatime.com';
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(APP_ROOT, 'src/app/features/home/config/house-model-bounds.generated.ts');
 const TIERS: readonly ModelTier[] = ['phone', 'desktop', 'high'];
@@ -121,9 +124,10 @@ function bounds(gltf: Gltf): { min: Vec3; max: Vec3 } {
 /** Rounded UP, so the stored extent still holds every vertex. */
 const ceil3 = (value: number): number => Math.ceil(value * 1000 - 1e-6) / 1000;
 
-async function fileBytes(dir: string | null, path: string, bust: string): Promise<Uint8Array> {
+/** A model from `dir` when one is given, else from the asset tree at `base`. */
+async function fileBytes(dir: string | null, base: string, path: string, bust: string): Promise<Uint8Array> {
     if (dir) return new Uint8Array(readFileSync(join(dir, path.slice(path.lastIndexOf('/') + 1))));
-    const response = await fetch(`${CDN}/${path}?v=${bust}`);
+    const response = await fetch(`${base}/${path}?v=${bust}`);
     if (!response.ok) throw new Error(`${path}: ${response.status}`);
     return new Uint8Array(await response.arrayBuffer());
 }
@@ -153,6 +157,8 @@ async function main(): Promise<void> {
     const write = args.includes('--write');
     const dirIndex = args.indexOf('--dir');
     const dir = dirIndex >= 0 ? args[dirIndex + 1] : null;
+    // The asset tree (`ASSET_BASE_URL`), named only by a run that reads it.
+    const base = dir ? '' : assetBase({ script: 'measure-house-models' });
     const bust = Date.now().toString(36);
     const registry = MODEL_REGISTRY as Readonly<Record<string, ModelRow>>;
     const rows: Record<string, { x: number; z: number }> = {};
@@ -166,7 +172,7 @@ async function main(): Promise<void> {
         let x = 0;
         let z = 0;
         for (const tier of row.tiered ? TIERS : [TIERS[1]]) {
-            const box = bounds(readGltf(await fileBytes(dir, modelFilePath(row, tier), bust)));
+            const box = bounds(readGltf(await fileBytes(dir, base, modelFilePath(row, tier), bust)));
             x = Math.max(x, -box.min[0], box.max[0]);
             z = Math.max(z, -box.min[2], box.max[2]);
             console.log(`${id}.${tier}: x ${box.min[0].toFixed(3)}..${box.max[0].toFixed(3)}, z ${box.min[2].toFixed(3)}..${box.max[2].toFixed(3)}`);
