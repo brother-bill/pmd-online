@@ -11,8 +11,8 @@ import { WIKI_VOTE_REFUSAL_KEYS, WikiVotesService } from './wiki-votes.service';
 import type { WikiVoteRefusal } from './wiki-votes.service';
 
 /**
- * The vote transport, through the generated client (`PmdWikiService`,
- * `PmdPatchNotesService`) and `pmdCall`, answered by `HttpTestingController`:
+ * The vote transport, through the route definitions (`pmdWiki`,
+ * `pmdPatchNotes`) and `pmdCall`, answered by `HttpTestingController`:
  * the routes and verbs the contract names for both targets, the tally as the
  * only answer, and every refusal named rather than collapsed.
  */

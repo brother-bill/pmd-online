@@ -1,10 +1,10 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { PmdPatchNotesService } from '@singularity/contracts/angular';
-import { PATCH_NOTE_LIMITS, PatchNotePageSchema } from '@singularity/pmd-contracts';
+import { PATCH_NOTE_LIMITS, PatchNotePageSchema, pmdPatchNotes } from '@singularity/pmd-contracts';
 import type { PatchNote, PatchNotePage, WikiVoteTally } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { WIKI_COMMENTS } from '../../../shared/config/balance.config';
-import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 
 /**
  * The patch notes transport (`GET /pmd/patch-notes`, api-time #90).
@@ -12,7 +12,7 @@ import { pmdCall } from '../../../shared/lib/http/pmd-call';
  * The notes are a public mirror of the game's GitHub Releases (the contract's
  * file header says why the mirror exists), so a read needs no session, and
  * a 401 renews nothing (`pmdCall` with no `session`). It still goes with the
- * session cookies (the generated client sends them on every call), and one
+ * session cookies (`pmdRoute` sends them on every call), and one
  * thing on a note IS per viewer: its vote tally's `mine`. The wiki
  * comments' read rule holds unchanged: a read never throws, and `null` is the
  * one "no answer".
@@ -29,7 +29,8 @@ import { pmdCall } from '../../../shared/lib/http/pmd-call';
 @Injectable({ providedIn: 'root' })
 export class PatchNotesService {
     private readonly auth = inject(PmdAuthService);
-    private readonly api = inject(PmdPatchNotesService);
+    /** `GET /pmd/patch-notes`, through its route definition (`pmdRoute`). */
+    private readonly http = inject(HttpClient);
 
     private releaseList: Promise<PatchNote[] | null> | null = null;
     /** The first page, once one has been answered, and whose view of it it is. */
@@ -167,9 +168,10 @@ export class PatchNotesService {
     }
 
     private async readPage(cursor: string | null, limit: number): Promise<PatchNotePage | null> {
-        const result = await pmdCall(
-            ctx => this.api.pmdListPatchNotes({ limit, ...(cursor ? { cursor } : {}) }, 'response', false, { context: ctx }),
-            { schema: PatchNotePageSchema, timeoutMs: WIKI_COMMENTS.requestTimeoutMs },
+        const result = await pmdRoute(
+            pmdPatchNotes.pmdListPatchNotes,
+            { query: { limit: String(limit), ...(cursor ? { cursor } : {}) } },
+            { http: this.http, schema: PatchNotePageSchema, timeoutMs: WIKI_COMMENTS.requestTimeoutMs },
         );
         return result.ok ? result.data : null;
     }

@@ -12,7 +12,7 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { UiSettingsService, type ReadLogAloud } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
 import { BuildVersionService } from '../../../../../core/services/build-version/build-version.service';
-import type { AuthProviderName } from '@singularity/contracts';
+import type { AuthProviderName } from '@singularity/auth-contract';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { openIssueReport } from '../../../../../core/dialogs/issue-report.dialog';
