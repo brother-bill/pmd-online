@@ -39,10 +39,10 @@ import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
 import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
-import { camp3dOpeningShot, campOpeningPoints, campShotLens } from '../../lib/camp-opening-shot';
+import { camp3dOpeningShot, campOpeningPoints, campOpeningSights, campShotLens } from '../../lib/camp-opening-shot';
 import { camp3dHouseModelId } from '../../lib/camp-model-ids';
 import type { Home3dActorReach } from '../home/home-3d-actors';
-import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
+import { armInterval, clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
 import type { Camp3dEditor, Camp3dEditorDrawn, Camp3dPlotRect } from './camp-3d-editor';
 import type * as Camp3dEditorChunk from './camp-3d-editor';
@@ -1391,7 +1391,10 @@ export class Camp3dScene {
         const depth = setback !== undefined ? setback * 2 * scale : at.w;
         const feet = { x: leader.anchor.x, y: leader.feetY, z: leader.anchor.z };
         const lens = campShotLens(this.camera.aspect * (1 - this.inset));
-        return camp3dOpeningShot(feet, campOpeningPoints(feet, at, depth), (x, z) => this.world.heightAt(x, z), lens);
+        // A tree between the pulled-back lens and the door is a shot to pass over.
+        const bounds = this.lensBounds;
+        return camp3dOpeningShot(feet, campOpeningPoints(feet, at, depth), (x, z) => this.world.heightAt(x, z), lens,
+            campOpeningSights(feet, at), (from, to) => bounds.some(bound => armInterval(to, from, bound, 0) !== null));
     }
 
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */

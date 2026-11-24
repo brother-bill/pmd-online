@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
 import { placeOrbitCamera } from '../../../shared/lib/three/orbit-placement';
 import { CAMP_3D } from '../config/camp-3d.config';
-import { camp3dOpeningShot, campHoldDistance, campOpeningPoints, campShotLens, type CampShotPoint } from './camp-opening-shot';
+import { camp3dOpeningShot, campHoldDistance, campOpeningPoints, campOpeningSights, campShotLens, type CampShotPoint } from './camp-opening-shot';
 
 const ASPECT = 16 / 9;
 const lens = campShotLens(ASPECT);
@@ -83,6 +83,23 @@ describe('camp3dOpeningShot — the camp opens on the leader and the home\'s fro
         expect(wide.holds).toBe(false);
         // Centred across them all the same.
         expect(wide.x).toBeCloseTo((far.x + (house.x - house.w / 2)) / 2, 9);
+    });
+
+    it('passes over a pivot whose lens has a tree between it and the door, for one that sees it (the Canyon)', () => {
+        const leader = { x: 9, y: 0, z: 4 };
+        const points = campOpeningPoints(leader, house, DEPTH);
+        const sights = campOpeningSights(leader, house);
+        const open = camp3dOpeningShot(leader, points, flat, lens)!;
+        // A line of trees just in front of where the open shot's lens stands: a lens behind it sees nothing past it.
+        const lensZ = (shot: { z: number; dist: number }) => shot.z + shot.dist * Math.sin(lens.pitch);
+        const treeLine = lensZ(open) - 0.5;
+        const blocked = (from: CampShotPoint) => from.z > treeLine;
+        const clear = camp3dOpeningShot(leader, points, flat, lens, sights, blocked)!;
+        expect(lensZ(clear)).toBeLessThanOrEqual(treeLine + 1e-9);
+        expect(clear.dist).toBeGreaterThanOrEqual(open.dist);
+        // Every tree in the way: the least distance stands, as with no test at all.
+        const walled = camp3dOpeningShot(leader, points, flat, lens, sights, () => true)!;
+        expect(walled).toEqual(open);
     });
 
     it('holds the whole home: its front, its top and its back\'s top, and the leader\'s head', () => {

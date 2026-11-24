@@ -113,19 +113,53 @@ export function campOpeningPoints(
 }
 
 /**
+ * What the shot must SEE, not only hold in its frame: the door (a step in
+ * front of the door line, at a stride's height), the middle of the home's
+ * front and the leader's head. A shot whose lens has a tree between it and
+ * one of these is passed over for one that has not (`camp3dOpeningShot`'s
+ * `blocked`): pulled back, the lens can stand behind the camp's edge trees
+ * (the Canyon, 2026-11-24).
+ */
+export function campOpeningSights(
+    leader: CampShotPoint,
+    house: { readonly x: number; readonly y: number; readonly z: number; readonly h: number },
+): CampShotPoint[] {
+    return [
+        { x: house.x, y: house.y + 0.5, z: house.z + 0.1 },
+        { x: house.x, y: house.y + house.h / 2, z: house.z },
+        { x: leader.x, y: leader.y + CAMP_3D.opening.leaderHeight, z: leader.z },
+    ];
+}
+
+/** Where the lens stands for a pivot on the ground at `pivot` and `dist` back, at the start stop. */
+function lensAt(pivot: CampShotPoint, dist: number, lens: CampShotLens): CampShotPoint {
+    return {
+        x: pivot.x,
+        y: pivot.y + lens.pivotRise + dist * Math.cos(lens.pitch),
+        z: pivot.z + dist * Math.sin(lens.pitch),
+    };
+}
+
+/**
  * The opening shot, or null when none is wanted: the start framing round
  * the leader (its pivot on the leader's feet, at `startDistance`) already
  * holds every point. Otherwise the pivot is centred across the points and
  * searched along the view's depth for the least distance that holds them,
  * which is the shot's distance, never nearer than `startDistance` and
  * never past `maxDistance` (where even that cannot hold them all, the shot
- * still stands there, centred on them, and `holds` says false).
+ * still stands there, centered on them, and `holds` says false).
+ *
+ * With `sights` and `blocked` (is anything solid on the line from the lens
+ * to a point?), a pivot whose lens sees every sight is preferred over a
+ * nearer one that does not; with none clear, the least distance stands.
  */
 export function camp3dOpeningShot(
     leader: CampShotPoint,
     points: readonly CampShotPoint[],
     heightAt: (x: number, z: number) => number,
     lens: CampShotLens,
+    sights: readonly CampShotPoint[] = [],
+    blocked: (from: CampShotPoint, to: CampShotPoint) => boolean = () => false,
 ): CampOpeningShot | null {
     if (points.length === 0) return null;
     if (campHoldDistance(points, leader, lens) <= lens.startDistance) return null;
@@ -135,11 +169,14 @@ export function camp3dOpeningShot(
     const { pivotSamples, pivotSlack } = CAMP_3D.opening;
     const from = Math.min(...zs) - pivotSlack;
     const to = Math.max(...zs) + pivotSlack;
-    let best = { z: (from + to) / 2, need: Number.POSITIVE_INFINITY };
+    let best = { z: (from + to) / 2, need: Number.POSITIVE_INFINITY, clear: false };
     for (let i = 0; i < pivotSamples; i++) {
         const z = from + ((to - from) * i) / Math.max(1, pivotSamples - 1);
-        const need = campHoldDistance(points, { x, y: heightAt(x, z), z }, lens);
-        if (need < best.need) best = { z, need };
+        const pivot = { x, y: heightAt(x, z), z };
+        const need = campHoldDistance(points, pivot, lens);
+        const at = lensAt(pivot, Math.min(lens.maxDistance, Math.max(lens.startDistance, need)), lens);
+        const clear = sights.every(sight => !blocked(at, sight));
+        if ((clear && !best.clear) || (clear === best.clear && need < best.need)) best = { z, need, clear };
     }
     const dist = Math.min(lens.maxDistance, Math.max(lens.startDistance, best.need));
     return { x, z: best.z, dist, holds: best.need <= lens.maxDistance };

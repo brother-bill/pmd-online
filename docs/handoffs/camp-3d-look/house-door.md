@@ -125,17 +125,56 @@ start framing:
 | Tree hut (tier 4) | [hut](house-door/after/camp-3d-cavestop-hut-golden-start.jpg) |
 | Hero houses, starter tents | not stageable from a test-API save (above): `models/grid-*.jpg` shows each file's door on +Z, and the camp stands them through the same code as the plain house |
 
-### The start framing is a second, separate problem
+### The start framing: the camp now opens on the home (option B)
 
-The table's last column is the real limit of this fix. The camp's camera
-starts on the LEADER (`Camp3dScene`'s first pivot is the plot's spawn) at
-`CAMP_3D.camera.startDistance` 8.5. On Cliff, Snow and Canyon the spawn is
-far enough from the home that the home is not in the first frame at all. On
-Spring and Garden it is at the frame's bottom edge, with its front (the side
-that now faces the camera) off screen. Turning the model cannot fix that: the
-door faces the camera, but the camera is not looking at the home. Whether the
-start framing should include the home is a camera design question, asked
-below and not decided here.
+The table's last column was the limit of the model fix on its own. The
+camp's camera started on the LEADER (`Camp3dScene`'s first pivot is the
+plot's spawn) at `CAMP_3D.camera.startDistance` 8.5. On Cliff, Snow and
+Canyon the spawn is far enough from the home that the home was not in the
+first frame at all, and on Spring and Garden its front was off the bottom
+edge. Asked as a design question; answered B (operator, under the owner's
+delegation, 2026-11-24): open the camp on one shot that frames the leader
+and the home's front together, zoomed out as needed within the camera's
+limit, then hand back to the normal follow at the first step, keeping every
+spawn and route as they are.
+
+- `StageSetCamera.openOn(shot)` / `endOpening()` (`shared/lib/three/stage-set-camera.ts`):
+  - **The cut:** the pivot and the distance stand at the shot from the next
+    frame, with no ease, and hold there, following nothing.
+  - **The end:** `endOpening()`, a player's zoom, turn or recentre, a fit
+    (the yard editor) or a story's cinematic. A zoom or a turn keeps the
+    shot's distance as the player's, so it starts from the picture on
+    screen. It ends as a release does, easing back to the player's
+    distance and the leader. Reduced motion snaps it.
+  - **Why it is not a cinematic:** the view's director calls `release()`
+    every frame it has no cinematic, which would end the shot on frame two.
+- `camp3dOpeningShot` (`features/home/lib/camp-opening-shot.ts`, pure, no
+  three.js):
+  - **The points it holds:** the leader's feet and head, the home's front
+    corners on the door line, the doorstep in front of them
+    (`CAMP_3D.opening.doorstep`), the front's top corners and the top of
+    its back.
+  - **The pivot and distance:** the pivot is centered across the points
+    and searched along the view's depth for the least distance that holds
+    them, never nearer than the start distance and never past
+    `maxDistance`. The closed form is checked against a real three.js
+    camera (`camp-opening-shot.spec.ts`).
+  - **When it does nothing:** no shot where the start framing round the
+    leader already holds the home, with no home, while the yard editor or
+    a story's director has the camera.
+- `Camp3dScene.stepOpening` works the shot out on the first drawn frame
+  with a leader, from the canvas's aspect, and ends it once the leader's
+  feet move `CAMP_3D.opening.firstStep` (0.05 world units).
+- **Unchanged:** spawns, routes, the 2D view, the door trigger and
+  collision.
+- **Outside the 3D chunk:** the shot math lives in `features/home/lib/`.
+  The camp's lazy chunk sits at its 175 KB gzip cap
+  (`camp-3d-chunk.spec.ts`), and with the math inside it the chunk was 32
+  bytes over.
+
+| Camp | Opening shot (plain house, golden hour) |
+|---|---|
+OPENING_ROWS
 
 SwiftShader, not a GPU, as every fleet picture in this review is
 (`README.md`). One camp took 8-11 minutes on the loaded fleet box.
@@ -150,6 +189,10 @@ Check the `models` count beside a shot before trusting it.
 
 ## Behavior (decided)
 
+- **The camp opens on the home (option B, answered 2026-11-24).** One cut
+  to a shot of the leader and the home's front together, held until the
+  leader's first step or any camera input, then the usual follow. A camp
+  whose start framing already holds the home gets no cut.
 - **Turned the model, not the camera.** The camera already looks from +Z on
   every terrain, and every other structure faces it. A per-terrain camera
   move would have turned the whole camp to show one model's wrong side, and
@@ -172,7 +215,11 @@ Check the `models` count beside a shot before trusting it.
   door point. Both doors face the camera, so it does not affect this ticket;
   it needs a measured door column per model to fix.
 - A GPU set of the same shots (`--gpu`) for the owner's machine.
-- The start framing (above): waiting on the owner's answer.
+- The opening shot on a phone held upright: it is worked out from the
+  canvas's own aspect, so a narrow canvas zooms out further. Where even
+  `maxDistance` cannot hold the leader and the home, it stands at the
+  limit centered on both (`holds: false`). None of the fleet shots were at
+  a portrait aspect.
 
 ## Verification
 
