@@ -809,6 +809,22 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
                     expect(ui.store.room()!.placed[0]).toMatchObject({ furnitureId: 'table', ...FROM });
                 });
 
+                it('a drag released a hair off a placed piece lands flush against it, edges aligned (#4859)', async () => {
+                    const ui = await setup();
+                    await ui.furnish({ x: 2, y: 2 });
+                    ui.store.select('table');
+                    ui.store.toggleFreePlacement();
+                    ui.canvas.dispatchEvent(pointer('pointerdown', { type, buttons, ...atPoint({ x: 5, y: 3 }) }));
+                    // An art px and a bit right of the first table, a sixteenth below its top.
+                    const off = { x: 4.1875, y: 2.0625 };
+                    ui.canvas.dispatchEvent(pointer('pointermove', { type, buttons, ...atPoint(off) }));
+                    // The preview already stands flush: right against the table, tops aligned.
+                    expect(ui.store.cursor()).toEqual({ x: 4, y: 2 });
+                    ui.canvas.dispatchEvent(pointer('pointerup', { type, ...atPoint(off) }));
+                    await expect.poll(() => ui.store.room()!.placed.length).toBe(2);
+                    expect(ui.store.room()!.placed[1]).toMatchObject({ furnitureId: 'table', x: 4, y: 2 });
+                });
+
                 it('a release outside the room is refused out loud, and places nothing', async () => {
                     const ui = await setup();
                     ui.take();

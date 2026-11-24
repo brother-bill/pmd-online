@@ -3781,6 +3781,15 @@ export const BALANCE = {
     homeFreeNudgeTiles: 1 / 16,
     homeFreeTurnDegrees: 15,
     /**
+     * How close, in tiles, a pointed Free placement's box edge has to come
+     * to a room edge, the back wall line or a neighbor's edge before it is
+     * pulled flush onto it (`snapFreePose`, #4859). A quarter tile is four
+     * art px: near enough that a drag sticks where it was obviously meant
+     * to, small enough that a piece can still stand a deliberate gap off.
+     * Keyboard and pad nudges never snap.
+     */
+    homeFreeSnapTiles: 0.25,
+    /**
      * Home storage limit per tier, in STACKS (doc 57): campsite, cabin,
      * house, extension, yard. Furniture, materials and tools count here, a
      * stack of up to 99 as one and a non-stackable piece as one; everything
