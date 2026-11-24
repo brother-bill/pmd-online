@@ -145,12 +145,12 @@ describe('MinecraftLinkStore', () => {
 
     it('reads the state with the cookie session on the same-origin api', async () => {
         const store = await open();
-        // The generated client's Accept is the one header: no Authorization, nothing else.
+        // No header at all: no Authorization, and a GET has no Content-Type.
         expect(calls).toEqual([
             expect.objectContaining({
                 url: '/api/minecraft/account-link',
                 method: 'GET',
-                headers: { Accept: 'application/json' },
+                headers: {},
                 withCredentials: true,
             }),
         ]);
@@ -301,6 +301,20 @@ describe('MinecraftLinkStore', () => {
         answers.push(answer(200, unlinked));
         await store.unlink();
         expect(calls[1]).toEqual(expect.objectContaining({ url: '/api/minecraft/account-link', method: 'DELETE' }));
+        expect(store.phase()).toBe('unlinked');
+        expect(store.notice()).toBe('unlinked');
+    });
+
+    it('renews the session once after a 401 and sends the write again', async () => {
+        const store = await open(answer(200, linked));
+        const renew = vi.fn(async () => true);
+        // The stand-in object the store holds: from here on a renewal succeeds.
+        Object.assign(TestBed.inject(PmdAuthService), { renewSession: renew });
+        answers.push(answer(401, null), answer(200, unlinked));
+        await store.unlink();
+        expect(renew).toHaveBeenCalledTimes(1);
+        const unlink = expect.objectContaining({ url: '/api/minecraft/account-link', method: 'DELETE', withCredentials: true });
+        expect(calls.slice(1)).toEqual([unlink, unlink]);
         expect(store.phase()).toBe('unlinked');
         expect(store.notice()).toBe('unlinked');
     });

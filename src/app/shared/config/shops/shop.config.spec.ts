@@ -21,7 +21,7 @@ import {
     workshopShelf,
 } from './shop.config';
 import type { ShopStockEntry } from './shop.config';
-import { WARES_CONFIG, waresStockForDayKey } from '@singularity/pmd-contracts';
+import { WARES_CATALOG, WARES_CONFIG, waresPurchaseVerdict, waresStockForDayKey } from '@singularity/pmd-contracts';
 import { CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds } from '../craft-recipes.config';
 import { CRAFTING_TABLE_ID, furniturePrice, getFurnitureDef } from '../furniture-registry';
 import { ACCESSORIES, waresAccessories } from '../accessories.config';
@@ -94,6 +94,32 @@ describe("Sudowoodo Wares — api-time's day stock, shelved (#4598)", () => {
             for (const entry of wardrobe) expect(waresCategory(entry.itemKey)).toBe('wardrobe');
             for (const entry of scrolls) expect(waresCategory(entry.itemKey)).toBe('workshop');
         }
+    });
+
+    it("agrees with api-time's purchase check for a year of days, the set slots included", () => {
+        // The dialog checks a shelved row as { dayKey, itemKey, qty: 1, the
+        // row's list price } (`KecleonShopDialogComponent.serverAllows`); api-time judges it
+        // with waresPurchaseVerdict over its own roll of the same day key.
+        const SET_ROWS = new Set(WARES_CATALOG.filter(row => row.set === true).map(row => row.id));
+        const disagree: string[] = [];
+        let setRows = 0;
+        for (let d = 0; d < 365; d++) {
+            const day = dayKeyAfter('2027-01-01', d);
+            const rows = serverRows(day);
+            const { furniture, wardrobe, scrolls } = waresStockShelves(rows, nothingOwned);
+            const shelved = [...furniture, ...wardrobe, ...scrolls];
+            for (const entry of shelved) {
+                const verdict = waresPurchaseVerdict(day, { dayKey: day, itemKey: entry.itemKey, qty: 1, buyPrice: entry.buyPrice });
+                if (!verdict.ok) disagree.push(`${day} ${entry.itemKey}: ${verdict.code}`);
+            }
+            // Every set row the server stocks is one this build can shelve.
+            for (const row of rows.filter(candidate => SET_ROWS.has(candidate.itemKey))) {
+                setRows++;
+                if (!furniture.some(entry => entry.itemKey === row.itemKey)) disagree.push(`${day} ${row.itemKey}: not shelved`);
+            }
+        }
+        expect(disagree).toEqual([]);
+        expect(setRows).toBeGreaterThanOrEqual(365 * WARES_CONFIG.setSlots);
     });
 
     it('names a furniture row and prices its sell-back from the registry', () => {

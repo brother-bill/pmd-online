@@ -700,6 +700,14 @@ change that does that, approved by the owner the same day:
   plus a set flag on the generated `WARES_CATALOG` rows, since the sets table
   lives in the app today. The server and the client run the same roll, so the
   purchase check needs nothing new. Then an api-time deploy.
+- **Built** (2026-11-24): `WARES_CONFIG.setSlots: 2` and the slot draw in
+  `waresStockForDayKey`, continuing the day's stream after the everyday draw
+  so those rows do not move. The pool is the `set: true` rows of
+  `WARES_CATALOG`, which `scripts/generate-market-items.ts` flags from
+  `FURNITURE_SETS`; a seasonal set piece stays out of it (and out of every
+  everyday roll), so the spooky and winter pieces still come only in their
+  windows. A set added to `FURNITURE_SETS` reaches the slots after
+  `pnpm run generate:market-items` and an api-time deploy.
 
 What it buys, from the same simulation as the inventory above (today's roll
 over every game day of 2027 and 2028). Today about **3.6** set rows a day

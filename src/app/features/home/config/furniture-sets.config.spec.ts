@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { WARES_CATALOG } from '@singularity/pmd-contracts';
 import { CRAFT_RECIPES } from '../../../shared/config/craft-recipes.config';
 import { FURNITURE_SETS, getFurnitureSet } from './furniture-sets.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
@@ -74,6 +75,18 @@ describe('FURNITURE_SETS (doc 58 §4.2.1)', () => {
         for (const set of FURNITURE_SETS) {
             for (const id of set.members) expect(getFurnitureDef(id)!.yardOnly, `${set.id}: ${id}`).toBeUndefined();
         }
+    });
+
+    it('is what flags the Wares set slots\' pool: WARES_CATALOG marks exactly the members it sells', () => {
+        // api-time's two daily set slots draw from the flagged rows, and it has
+        // no sets table, so the generated flag must be this table's membership.
+        // A set added here needs `pnpm run generate:market-items` and an
+        // api-time deploy before the server stocks its pieces.
+        const members = new Set(FURNITURE_SETS.flatMap(set => set.members));
+        const flagged = WARES_CATALOG.filter(row => row.set === true).map(row => row.id);
+        const sold = WARES_CATALOG.filter(row => row.kind === 'furniture' && members.has(row.id)).map(row => row.id);
+        expect(flagged).toEqual(sold);
+        expect(flagged.length).toBeGreaterThan(0);
     });
 
     it('gives every set an effect from the closed vocabulary', () => {
