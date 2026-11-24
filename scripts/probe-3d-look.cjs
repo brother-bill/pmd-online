@@ -446,13 +446,19 @@ async function pair(page, leftFile, rightFile, outFile, title, flip) {
     fs.writeFileSync(outFile, Buffer.from(jpeg, 'base64'));
 }
 
-/** With `PROBE_MERGE=1`, the views of an earlier run's `results.json` are kept beside this run's: a run cut short is finished view by view. */
+/** With `PROBE_MERGE=1`, an earlier run's `results.json` is kept under this run's, view by view and preset by preset: a run cut short is finished in parts. */
 const EARLIER = process.env.PROBE_MERGE === '1' && fs.existsSync(path.join(OUT, 'results.json'))
     ? JSON.parse(fs.readFileSync(path.join(OUT, 'results.json'), 'utf8'))
     : {};
 
 async function saveResults(results) {
-    fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ ...EARLIER, base: BASE, date: new Date().toISOString(), viewport: VIEWPORT, plan: LOOK_PLAN, ...results }, null, 1));
+    const merged = { ...EARLIER };
+    for (const [label, view] of Object.entries(results)) {
+        const before = EARLIER[label];
+        // A view read again keeps the presets this run did not read.
+        merged[label] = before?.presets && view?.presets ? { ...before, ...view, presets: { ...before.presets, ...view.presets } } : view;
+    }
+    fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ ...merged, base: BASE, date: new Date().toISOString(), viewport: VIEWPORT, plan: LOOK_PLAN }, null, 1));
 }
 
 async function campClient(page, origin) {
@@ -524,7 +530,7 @@ function table(file) {
     const lines = [];
     const effect = {};
     for (const [label, view] of Object.entries(results)) {
-        if (!view?.presets || label === 'plan') continue;
+        if (!view?.presets) continue;
         lines.push(`\n#### ${label}: as shipped\n`);
         const ids = Object.keys(Object.values(Object.values(view.presets)[0]?.times ?? {})[0]?.shipped.pieces ?? {});
         lines.push(`| preset | time | spread | ${ids.map(id => `${id} L/ring · S−ring · foot · contact`).join(' | ')} | sprite L/ring · vs model |`);
