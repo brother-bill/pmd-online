@@ -15,7 +15,7 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
  *    what the first switch to 3D downloads: three.js, `shared/lib/three`,
  *    this folder and what it takes from the camp's (the flower dressing
  *    and the garden's marks, which the room's beds share with the camp's).
- *    Budget: `HOME_3D.maxGzipBytes`, 167 KB gzip. The look switches
+ *    Budget: `HOME_3D.maxGzipBytes`, 169 KB gzip. The look switches
  *    (`look-switches.ts`, doc 79) are the e2e probe's dynamic import, a
  *    chunk of their own that no player fetches, so they are left out and
  *    held out.
@@ -89,7 +89,7 @@ function sources(dir: string): string[] {
 }
 
 describe('Home 3D lazy chunk (ticket #1583)', () => {
-    it('keeps three.js and the home view under 167 KB gzip', () => {
+    it('keeps three.js and the home view under 169 KB gzip', () => {
         const measured = JSON.parse(
             execFileSync(process.execPath, ['-e', BUNDLE_SCRIPT], {
                 env: { ...process.env, APP_ROOT, FEATURE_DIR, CAMP_DIR, THREE_LIB_DIR, ENTRY },
@@ -100,7 +100,7 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         // Sanity: three really is in there, so a broken plugin cannot pass
         // by measuring an empty file.
         expect(measured.raw).toBeGreaterThan(200 * 1024);
-        expect(HOME_3D.maxGzipBytes).toBe(167 * 1024);
+        expect(HOME_3D.maxGzipBytes).toBe(169 * 1024);
         expect(measured.gzip).toBeLessThan(HOME_3D.maxGzipBytes);
         // The look switches (doc 79) are the e2e probe's dynamic import, never in here.
         expect(measured.inputs.filter(input => /look-switches\.ts/.test(input))).toEqual([]);

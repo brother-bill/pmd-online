@@ -94,10 +94,10 @@ import { HomeService } from '../../features/home/services/home.service';
 import { HomeVisitStore } from '../../features/home/services/home-visit.store';
 import { GardenService } from '../../features/home/services/garden.service';
 import { HomeEditorStore } from '../../features/home/services/home-editor.store';
-import type { HouseId } from '../../shared/config/home/house-registry';
 import { HomeTerrainService } from '../../features/home/services/home-terrain.service';
 import { HomeDeedsService } from '../../features/home/services/home-deeds.service';
 import { isCampId } from '../../shared/config/terrain-registry';
+import { getHouse } from '../../shared/config/home/house-registry';
 import { resolveRoomEffects } from '../../features/home/lib/room-effects';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { ALL_INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
@@ -2914,13 +2914,21 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
-             * Stand another structure from the next plot or room build (`house`
-             * in `pmdHome`, which a deed writes): `dome` from tier 2, `hut` from
-             * tier 3 (`houseForTier`), so a probe can read a second home style
-             * (doc 79's look probe) without buying it. Resolves the id stored.
+             * Write the structure the deed would have stood up
+             * (`pmdHome.house`, doc 33 §3) and re-read it, so the next plot
+             * entry stands it and its room draws its style's surfaces
+             * (`HOME_STYLES`). The tier still decides what stands
+             * (`homeStructureFor`): a dome wants tier 2, a hut tier 3, and
+             * below that the plot stands the plain house. Refuses an id
+             * that is not in `HOUSES` rather than letting the clamp turn it
+             * into the plain house in silence.
+             *
+             *   await __pmdTestApi.setHomeTier(2)
+             *   await __pmdTestApi.setHomeHouse('dome')   // → 'dome'
              */
-            setHomeHouse: async (house: HouseId) => {
-                await this.save.updateHome({ house });
+            setHomeHouse: async (id: string) => {
+                if (!getHouse(id)) throw new Error(`setHomeHouse: ${id} is not a house in HOUSES`);
+                await this.save.updateHome({ house: id });
                 await this.terrains.load();
                 return this.terrains.house();
             },
