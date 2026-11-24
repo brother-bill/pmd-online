@@ -12,7 +12,7 @@ import { home3dPieces, home3dShell } from './home-3d-layout';
 import { Home3dRoom, type Home3dTextureSource } from './home-3d-room';
 import { Home3dScene } from './home-3d-scene';
 import {
-    home3dCellLight,
+    home3dFloorLight,
     home3dCornerShade,
     home3dFloorOcclusion,
     home3dOcclusionAt,
@@ -22,7 +22,7 @@ import {
 /**
  * The room's floor and walls with depth (home room 3D surfaces): crisp,
  * mipmapped, anisotropic sampling of the style's own pictures; soft corner
- * occlusion where the floor meets a wall; a light that varies by cell; trim
+ * occlusion where the floor meets a wall; a soft light across the floor; trim
  * along the walls; and the window's light on its frame and the lip.
  */
 
@@ -120,33 +120,58 @@ describe('home3dCornerShade and the floor\'s occlusion', () => {
         expect(front).toBeGreaterThan(back);
         expect(right).toBeLessThan(middle);
         expect(front).toBeLessThan(middle);
-        // In the open the only change is the cell's own light.
-        expect(middle).toBeGreaterThanOrEqual(1 - surfaces.cellVariation - 1 / 255);
+        // In the open the only change is the floor's soft light.
+        expect(middle).toBeGreaterThanOrEqual(1 - surfaces.light.variation - 1 / 255);
     });
 
-    it('varies the light by cell, stepping only on the editor\'s grid, the same on every build', () => {
-        const light = home3dCellLight(SHELL.floor.cells);
-        expect(light).toEqual(home3dCellLight(SHELL.floor.cells));
-        expect(light).toHaveLength(SHELL.floor.cells.w * SHELL.floor.cells.h);
-        for (const share of light) {
-            expect(share).toBeGreaterThanOrEqual(1 - surfaces.cellVariation);
-            expect(share).toBeLessThanOrEqual(1);
-        }
-        expect(new Set(light).size).toBeGreaterThan(light.length / 2);
-
-        // Inside one cell of the open floor every texel is that cell's light.
-        const map = home3dFloorOcclusion(SHELL);
-        const per = surfaces.occlusion.texelsPerCell;
-        const column = 5;
-        const row = 3;
-        const values = new Set<number>();
-        for (let j = 0; j < per; j++) {
-            for (let i = 0; i < per; i++) {
-                const texelRow = map.height - 1 - (row * per + j);
-                values.add(map.data[texelRow * map.width + column * per + i]);
+    it('varies the light softly across the floor, crossing cell edges and never stepping on them, the same on every build', () => {
+        const light = home3dFloorLight(SHELL.floor.cells);
+        const again = home3dFloorLight(SHELL.floor.cells);
+        const { variation, periodCells } = surfaces.light;
+        // The lattice is never the editor's grid.
+        expect(Number.isInteger(periodCells)).toBe(false);
+        const samples: number[] = [];
+        for (let y = 0; y <= SHELL.floor.cells.h; y += 0.25) {
+            for (let x = 0; x <= SHELL.floor.cells.w; x += 0.25) {
+                const share = light(x, y);
+                expect(share).toBe(again(x, y));
+                expect(share).toBeGreaterThanOrEqual(1 - variation);
+                expect(share).toBeLessThanOrEqual(1);
+                samples.push(share);
             }
         }
-        expect([...values]).toEqual([Math.round(255 * light[row * SHELL.floor.cells.w + column])]);
+        // It does vary: over most of its range, not a flat floor.
+        expect(Math.max(...samples) - Math.min(...samples)).toBeGreaterThan(variation / 3);
+        // Continuous: a hair either side of every cell edge reads the same, so no edge steps.
+        const hair = 1e-4;
+        for (let edge = 1; edge < SHELL.floor.cells.w; edge++) {
+            for (let y = 0.5; y < SHELL.floor.cells.h; y++) {
+                expect(Math.abs(light(edge - hair, y) - light(edge + hair, y))).toBeLessThan(1e-3);
+            }
+        }
+        for (let edge = 1; edge < SHELL.floor.cells.h; edge++) {
+            for (let x = 0.5; x < SHELL.floor.cells.w; x++) {
+                expect(Math.abs(light(x, edge - hair) - light(x, edge + hair))).toBeLessThan(1e-3);
+            }
+        }
+
+        // In the map: inside one cell of the open floor the light changes, and
+        // across a cell edge it changes no more than between two texels in a cell.
+        const map = home3dFloorOcclusion(SHELL);
+        const per = surfaces.occlusion.texelsPerCell;
+        const texel = (i: number, fromBack: number) => map.data[(map.height - 1 - fromBack) * map.width + i];
+        const rowInOpen = 3 * per + per / 2;
+        let inside = 0;
+        let across = 0;
+        for (let i = 2 * per; i < 10 * per - 1; i++) {
+            const step = Math.abs(texel(i + 1, rowInOpen) - texel(i, rowInOpen));
+            if ((i + 1) % per === 0) across = Math.max(across, step);
+            else inside = Math.max(inside, step);
+        }
+        expect(across).toBeLessThanOrEqual(Math.max(1, inside));
+        const cell = new Set<number>();
+        for (let j = 0; j < per; j++) for (let i = 0; i < per; i++) cell.add(texel(5 * per + i, 3 * per + j));
+        expect(cell.size).toBeGreaterThan(1);
     });
 
     it('shades each standing wall up from the floor, down from the beam and out of their inside corner', () => {
@@ -217,6 +242,82 @@ describe('Home3dRoom — its floor and walls', () => {
             expect(floor.map!.version).toBe(again);
         } finally {
             room.dispose();
+        }
+    });
+
+    it('weaves a dungeon swatch onto each face as ONE picture, mapped once with square texels, and falls back to the tile repeated', async () => {
+        const base = 'tilesets/TinyWoods/dungeon-atlas';
+        const surface = (section: 'floor' | 'wall', repeatY: number) => ({
+            art: { kind: 'atlas' as const, base, frame: `tileset_0_${section}_7` },
+            repeatY,
+            weave: { base, section, variant: '0' },
+        });
+        const run = async (failWeave: boolean) => {
+            const loads: Home3dArt[] = [];
+            const source: Home3dTextureSource = {
+                load: art => {
+                    loads.push(art);
+                    if (art.kind === 'weave' && failWeave) return Promise.reject(new Error('no middle'));
+                    const [w, h] = art.kind === 'weave' ? [art.cols * 24, art.rows * 24] : [24, 24];
+                    const texture = new THREE.DataTexture(new Uint8Array(w * h * 4).fill(200), w, h);
+                    texture.flipY = true;
+                    return Promise.resolve(texture);
+                },
+            };
+            const room = new Home3dRoom(SHELL, home3dPieces(ROOM), {
+                floor: surface('floor', 1), wall: surface('wall', 2), trim: 0x6b5a48, furniture: () => null,
+            }, source);
+            room.setSurfaceAnisotropy(surfaces.anisotropy.light);
+            await settle();
+            await settle();
+            return { room, loads, ...faces(room) };
+        };
+
+        const woven = await run(false);
+        try {
+            const { cells } = SHELL.floor;
+            expect(woven.loads.filter(art => art.kind === 'weave')).toEqual([
+                { kind: 'weave', base, section: 'floor', variant: '0', face: 'floor', cols: cells.w, rows: cells.h },
+                { kind: 'weave', base, section: 'wall', variant: '0', face: 'back', cols: cells.w, rows: 2 },
+                { kind: 'weave', base, section: 'wall', variant: '0', face: 'left', cols: cells.h, rows: 2 },
+            ]);
+            // Nothing repeated, nothing asked for one tile at a time.
+            expect(woven.loads.some(art => art.kind === 'atlas')).toBe(false);
+            for (const material of [woven.floor, woven.back, woven.left]) {
+                const map = material.map!;
+                expect(map.wrapS).toBe(THREE.ClampToEdgeWrapping);
+                expect(map.wrapT).toBe(THREE.ClampToEdgeWrapping);
+                expect(map.minFilter).toBe(THREE.LinearMipmapLinearFilter);
+                expect(map.anisotropy).toBe(surfaces.anisotropy.light);
+                expect(isCrispSurface(material)).toBe(true);
+            }
+            expect(woven.floor.map!.repeat.toArray()).toEqual([1, 1]);
+            expect(woven.back.map!.repeat.toArray()).toEqual([1, 1]);
+            // The left face runs on inside the back wall: its picture spans the room's depth, a cell a tile.
+            const depth = SHELL.floor.d + HOME_3D.wallThickness;
+            expect(woven.left.map!.repeat.x).toBeCloseTo(depth / SHELL.floor.d, 12);
+            expect(woven.left.map!.repeat.y).toBe(1);
+            // Square texels: world per texel the same across and up each face.
+            const floorImage = woven.floor.map!.image as { width: number; height: number };
+            expect(SHELL.floor.w / floorImage.width).toBeCloseTo(SHELL.floor.d / floorImage.height, 12);
+            const backImage = woven.back.map!.image as { width: number; height: number };
+            expect(SHELL.floor.w / backImage.width).toBeCloseTo(SHELL.faceHeight / backImage.height, 12);
+            const leftImage = woven.left.map!.image as { width: number; height: number };
+            expect(SHELL.floor.d / leftImage.width).toBeCloseTo(SHELL.faceHeight / leftImage.height, 12);
+            expect(woven.room.surfaceSampling().surfaces).toBe(3);
+        } finally {
+            woven.room.dispose();
+        }
+
+        const fallback = await run(true);
+        try {
+            expect(fallback.loads.filter(art => art.kind === 'atlas')).toHaveLength(3);
+            expect(fallback.floor.map!.wrapS).toBe(THREE.RepeatWrapping);
+            expect(fallback.floor.map!.repeat.toArray()).toEqual([SHELL.floor.cells.w, SHELL.floor.cells.h]);
+            expect(fallback.back.map!.repeat.toArray()).toEqual([SHELL.floor.cells.w, 2]);
+            expect(fallback.left.map!.repeat.toArray()).toEqual([SHELL.floor.cells.h, 2]);
+        } finally {
+            fallback.room.dispose();
         }
     });
 

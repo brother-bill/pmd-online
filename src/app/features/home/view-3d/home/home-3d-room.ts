@@ -25,7 +25,8 @@ import { Home3dStrips } from './home-3d-strip';
 import { home3dDecalGeometry, Home3dDecalSampling, type Home3dDecalGround } from './home-3d-decal';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
 import { home3dModelKey, home3dSeat, home3dStandFlower, home3dStandModel, home3dYardStandsModel, type Home3dModelSpot } from './home-3d-models';
-import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
+import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt, Home3dWeaveArt } from './home-3d-art';
+import type { Home3dWeaveFace } from './home-3d-surface-weave';
 import { Home3dHouseFacade, type Home3dHouseLook } from './home-3d-house';
 import { home3dFloorOcclusion, home3dOcclusionTexture, home3dWallOcclusion } from './home-3d-surfaces';
 import {
@@ -423,17 +424,22 @@ export function home3dTurnKey(piece: Home3dPiece): string {
  * renderer: the scene owns the renderer and the loop, this owns what they
  * draw, so a spec can build a room in jsdom and read it back.
  *
- * - The floor is ONE plane, its picture repeated once per cell.
+ * - The floor is ONE plane. A dungeon swatch is WOVEN onto it, one
+ *   picture of the tileset's varied frames mapped once across the plane
+ *   (`home-3d-surface-weave.ts`, #4727); any other picture is repeated
+ *   once per cell.
  * - A room's floor and wall faces are sampled CRISP (`crispSurfaceSampling`:
  *   square texels close up, mipmapped and anisotropic at the stage camera's
  *   grazing angle, `setSurfaceAnisotropy` per tier) and carry an occlusion
  *   map (`home-3d-surfaces.ts`): soft shade where the floor meets a wall,
- *   and a light that varies from cell to cell. No draw of their own.
+ *   and a soft light that rises and falls across the floor, crossing cell
+ *   edges. No draw of their own.
  * - …except in the YARD (owner playtest 2026-10-07), which is outdoors: no
  *   floor and no walls, but generic grass under the camp painting's cut,
  *   the margin round the grid dimmed, and the structure's facade standing
  *   on its door — `home3dYardShell`, the 2D yard pane's layout.
- * - The back wall is a box extruded behind its face, the picture repeated
+ * - The back wall is a box extruded behind its face, woven like the floor
+ *   (the wall's edge frames along its foot and top) or its picture repeated
  *   once per column; the side walls are low trim-coloured boxes, and the
  *   front is open.
  * - Standing pieces are CARDS: a plane anchored at its bottom-centre that
@@ -467,7 +473,7 @@ export class Home3dRoom {
     private readonly shadows = new ContactShadows('home-3d-shadows', HOME_3D.shadowAlpha);
     /** Every drawn piece, by `pieceKey`, in placement order. */
     private readonly pieces = new Map<string, PieceVisual>();
-    /** Repeating copies of shared textures: the registry owns the originals, this owns these. */
+    /** The surfaces' own copies of shared textures, repeated or woven: the registry owns the originals, this owns these. */
     private readonly repeats: THREE.Texture[] = [];
     /** The surfaces' occlusion maps (`home-3d-surfaces.ts`), made here and freed here. */
     private readonly occlusion: THREE.Texture[] = [];
@@ -1459,7 +1465,7 @@ export class Home3dRoom {
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.set(floor.x, 0, floor.z);
         this.group.add(mesh);
-        this.paint(material, surface.art, floor.cells.w, floor.cells.h);
+        this.paintSurface(material, surface, 'floor', floor.cells.w, floor.cells.h);
         // A rug on it reads the same map where it lies (the plane's u from the left, v from the front).
         const left = floor.x - floor.w / 2;
         const front = floor.z + floor.d / 2;
@@ -1486,7 +1492,7 @@ export class Home3dRoom {
         back.receiveShadow = true;
         back.position.set(floor.x, faceHeight / 2, wallZ - thickness / 2);
         this.group.add(back);
-        this.paint(face, surface.art, floor.cells.w, surface.repeatY);
+        this.paintSurface(face, surface, 'back', floor.cells.w, surface.repeatY);
 
         // The left wall stands full height, papered like the back, its face
         // (+x) towards the room; the right stays low and the front open: the
@@ -1504,7 +1510,9 @@ export class Home3dRoom {
         const wallX = floor.x - floor.w / 2;
         leftWall.position.set(wallX - thickness / 2, faceHeight / 2, floor.z - thickness / 2);
         this.group.add(leftWall);
-        this.paint(leftFace, surface.art, floor.cells.h, surface.repeatY);
+        // The face runs on inside the back wall's thickness, out of sight: the
+        // woven picture spans the room's depth alone, so its texels stay square.
+        this.paintSurface(leftFace, surface, 'left', floor.cells.h, surface.repeatY, depth / floor.d);
 
         const side = HOME_3D.sideWallThickness;
         const height = HOME_3D.sideWallHeight;
@@ -1527,6 +1535,43 @@ export class Home3dRoom {
     }
 
     /**
+     * Paper a floor or wall face: woven from its atlas when the surface
+     * names a weave (`Home3dWeaveArt`, `cols` x `rows` tiles mapped ONCE
+     * across the face, no repeat), else its one picture repeated, which is
+     * also the fallback when the weave fails. `uSpan` is how much of the
+     * face's u the woven picture's width covers past its end (the left
+     * face's stretch inside the back wall), clamped there.
+     */
+    private paintSurface(
+        material: THREE.MeshLambertMaterial,
+        surface: Home3dSurfaceArt,
+        face: Home3dWeaveFace,
+        cols: number,
+        rows: number,
+        uSpan = 1,
+    ): void {
+        const weave = surface.weave;
+        if (!weave) {
+            this.paint(material, surface.art, cols, rows);
+            return;
+        }
+        const art: Home3dWeaveArt = { kind: 'weave', ...weave, face, cols, rows };
+        void this.textures.load(art).then(
+            texture => {
+                if (this.disposed) return;
+                const once = texture.clone();
+                once.wrapS = THREE.ClampToEdgeWrapping;
+                once.wrapT = THREE.ClampToEdgeWrapping;
+                once.repeat.set(uSpan, 1);
+                this.mapSurface(material, once);
+            },
+            () => {
+                if (!this.disposed) this.paint(material, surface.art, cols, rows);
+            },
+        );
+    }
+
+    /**
      * Map a surface picture, repeated, onto a material once it arrives; flat
      * colour until then. The copy is linear, mipmapped and anisotropic
      * (`crispSurfaceTexture`), the material's crisp sampler keeping its
@@ -1541,14 +1586,19 @@ export class Home3dRoom {
                 repeat.wrapS = THREE.RepeatWrapping;
                 repeat.wrapT = THREE.RepeatWrapping;
                 repeat.repeat.set(repeatX, repeatY);
-                crispSurfaceTexture(repeat, this.surfaceAnisotropy);
-                this.repeats.push(repeat);
-                material.map = repeat;
-                material.color.set(0xffffff);
-                material.needsUpdate = true;
+                this.mapSurface(material, repeat);
             },
             () => undefined,
         );
+    }
+
+    /** Hand a surface its own copy of a picture, sampled crisp (`crispSurfaceTexture`); this room frees it. */
+    private mapSurface(material: THREE.MeshLambertMaterial, texture: THREE.Texture): void {
+        crispSurfaceTexture(texture, this.surfaceAnisotropy);
+        this.repeats.push(texture);
+        material.map = texture;
+        material.color.set(0xffffff);
+        material.needsUpdate = true;
     }
 
     private addPiece(piece: Home3dPiece, art: Home3dImageArt | null): PieceVisual {

@@ -399,15 +399,22 @@ describe('home 3D art', () => {
         expect(wall.repeatY).toBe(1);
     });
 
-    it("falls back to the swatch's still atlas tile, and a wallpaper fill stacks twice up the face", () => {
+    it("weaves a dungeon swatch from its atlas, its one-tile fallback the solid middle (7), a fill stacking twice up the face", () => {
         expect(home3dSurfaceArt(HOME_STYLES.house.wall, 'wall', false, empty)).toEqual({
-            art: { kind: 'atlas', base: 'tilesets/DarknightRelic/dungeon-atlas', frame: 'tileset_0_wall_0' },
+            art: { kind: 'atlas', base: 'tilesets/DarknightRelic/dungeon-atlas', frame: 'tileset_0_wall_7' },
             repeatY: 2,
+            weave: { base: 'tilesets/DarknightRelic/dungeon-atlas', section: 'wall', variant: '0' },
         });
         expect(home3dSurfaceArt({ tileset: 'TinyWoods', variant: '1' }, 'floor', false, empty)).toEqual({
-            art: { kind: 'atlas', base: 'tilesets/TinyWoods/dungeon-atlas', frame: 'tileset_1_floor_0' },
+            art: { kind: 'atlas', base: 'tilesets/TinyWoods/dungeon-atlas', frame: 'tileset_1_floor_7' },
             repeatY: 1,
+            weave: { base: 'tilesets/TinyWoods/dungeon-atlas', section: 'floor', variant: '1' },
         });
+    });
+
+    it('keeps the sheet path for a listed sheet: no weave', () => {
+        expect(home3dSurfaceArt(HOME_STYLES.house.floor, 'floor', false, listed).weave).toBeUndefined();
+        expect(home3dSurfaceArt({ tileset: '', variant: '' }, 'floor', false, empty)).toEqual({ art: null, repeatY: 1 });
     });
 
     it("draws a piece from the 2D room's own file, and an animated one from its strip's first frame", () => {

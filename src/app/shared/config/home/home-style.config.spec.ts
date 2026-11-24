@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { lightingAtMinute } from '../../lib/lighting/lighting-clock';
 import { BALANCE } from '../balance.config';
-import { ambientAtHour, homeStyleAmbient } from './home-style.config';
+import { ambientAtHour, HOME_STYLE_LIST, HOME_STYLES, homeStyleAmbient } from './home-style.config';
 import { LIGHT_TINT } from '../room-effects.config';
+import { SWATCH_FIT } from '../swatch-fit.config';
 
 const blue = (colour: number) => colour & 0xff;
 const red = (colour: number) => (colour >> 16) & 0xff;
@@ -28,5 +29,29 @@ describe('the interior ambient leans toward the hour outside (owner 2026-10-13)'
                 expect(ambientAtHour(style.ambient, lightingAtMinute(hour * 60)).alpha).toBeLessThanOrEqual(cap);
             }
         }
+    });
+});
+
+describe('the styles\' still fallbacks (#4727)', () => {
+    // A dome or a hut draws its still tile for real: neither has a sheet on
+    // the CDN. So each tile has to be one the swatch grading would offer as
+    // that surface, never one it calls unsuited (a cliff, open water).
+    it('names a graded dungeon atlas, offered for that surface, at its authored variant', () => {
+        for (const style of HOME_STYLE_LIST) {
+            for (const section of ['wall', 'floor'] as const) {
+                const ref = style[section];
+                expect(ref.variant, `${style.id} ${section}`).toBe('0');
+                const fit = ref.tileset ? SWATCH_FIT[ref.tileset] : undefined;
+                expect(fit, `${style.id} ${section}: ${ref.tileset}`).toBeDefined();
+                expect(fit?.[section], `${style.id} ${section}: ${ref.tileset}`).not.toBe('unsuited');
+            }
+        }
+    });
+
+    it('stands the dome and the hut on the floors the 3D room was judged with', () => {
+        // docs/art/home-surfaces/styles/: the vault's grated floor and the
+        // meadow's flowered cobbles failed; a re-pick needs a new capture.
+        expect([HOME_STYLES.dome.wall.tileset, HOME_STYLES.dome.floor.tileset]).toEqual(['BuriedRelic2', 'MtSteel2']);
+        expect([HOME_STYLES.hut.wall.tileset, HOME_STYLES.hut.floor.tileset]).toEqual(['PitfallValley1', 'MtSteel1']);
     });
 });

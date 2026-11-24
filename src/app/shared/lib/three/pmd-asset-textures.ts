@@ -34,6 +34,44 @@ export class PmdAssetTextures {
         });
     }
 
+    /** Every frame name an atlas lists, in its own order: what a caller picks tiles from. */
+    async atlasFrameNames(base: string): Promise<readonly string[]> {
+        if (this.disposed) throw new Error('PmdAssetTextures: disposed');
+        return Object.keys((await this.loadAtlas(base)).frames);
+    }
+
+    /**
+     * A grid of one atlas's frames drawn into ONE texture, `cols` across and
+     * `rows` down, row 0 at the top (`tiles` row-major): a 3D room's face
+     * woven from a tileset (#4727). Every tile must be the same size, and the
+     * picture is that size times the grid, so each atlas pixel stays one
+     * texel and every seam between tiles falls on a whole texel. The same
+     * grid of the same atlas is one texture.
+     */
+    atlasTiles(base: string, grid: { readonly cols: number; readonly rows: number; readonly tiles: readonly string[] }): Promise<THREE.Texture> {
+        const { cols, rows, tiles } = grid;
+        return this.texture(`tiles:${base}:${cols}x${rows}:${tiles.join(',')}`, async () => {
+            const [atlas, image] = await Promise.all([this.loadAtlas(base), this.loadImage(`${base}.png`)]);
+            const frames = tiles.map(name => atlas.frames[name]?.frame);
+            const first = frames[0];
+            // A missing frame, a list that does not fill the grid, or tiles of two sizes.
+            if (!first || !(cols > 0) || frames.length !== cols * rows || frames.some(f => f?.w !== first.w || f.h !== first.h)) {
+                throw new Error(`atlas ${base} cannot tile ${cols}x${rows}`);
+            }
+            const { w, h } = first;
+            const canvas = document.createElement('canvas');
+            canvas.width = cols * w;
+            canvas.height = rows * h;
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('2D canvas is unavailable');
+            context.imageSmoothingEnabled = false;
+            frames.forEach((frame, i) => {
+                context.drawImage(image, frame!.x, frame!.y, w, h, (i % cols) * w, Math.floor(i / cols) * h, w, h);
+            });
+            return this.textureFromImage(canvas);
+        });
+    }
+
     /**
      * One rectangle of a plain image — the first frame of an `objects/`
      * strip, say, whose PNG is every frame side by side.

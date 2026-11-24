@@ -25,8 +25,10 @@ import type { SheetSwatchRef, SwatchRef } from '../swatch-registry';
  * the still tile until the sheet appears in the live manifest, and starts
  * drawing the sheet the day it is uploaded, with no deploy. The tent and
  * house sheets are on the CDN (2026-10-06). The dome's and the hut's still
- * tiles ARE their look (2026-11-18, when their structures' art landed):
- * Buried Relic's stone in a stone dome, cut logs and a warm floor in a tree.
+ * tiles ARE their look (2026-11-18, when their structures' art landed): a
+ * stone dome, cut logs and a warm floor in a tree. The 3D room weaves them
+ * like any atlas swatch (#4727), and their floors were picked again in that
+ * room (see `HOME_STYLES` below).
  * Their sheet keys stay, so a sheet uploaded one day still takes over, and
  * doc 31 §7's art ledger (`homeStyleSheetRows` in `placeholder-art.ts`)
  * still lists the four keys as absent, because it has no way yet to tell an
@@ -54,17 +56,30 @@ export interface HomeStyleDef {
 /**
  * The fallback tiles, one dungeon atlas `{tileset, variant}` per surface.
  *
- * Variant '0' is every atlas's authored default, and `interior-set.ts` draws
- * its `_0` tile — so these were chosen by looking at that tile:
+ * Variant '0' is every atlas's authored default. The tent and the house
+ * draw their own sheets, so their tiles are only a stand-in, and were picked
+ * by looking at the one tile the 2D room drew then:
  *
  *  - tent: Quicksand Cave's wall (soft tan folds, the nearest thing to
  *    canvas) over Pitfall Valley's floor (a woven straw mat);
  *  - house: Darknight Relic's wall (golden wooden planks) over Temporal
- *    Tower's floor (reddish-brown boards);
- *  - dome: Buried Relic's pale sandstone, wall and floor — the dome is the
- *    north map's stone structure;
- *  - hut: Pitfall Valley's wall (cut log ends) over Northwind Field's warm
- *    tan floor.
+ *    Tower's floor (reddish-brown boards).
+ *
+ * The dome and the hut have no sheet, so their tiles are what a player
+ * sees. They were judged in the 3D room, where each face is woven from the
+ * atlas's frames (`home-3d-surface-weave.ts`), standing in the structure
+ * itself under its own ambient and trim, against #4727's art bar: the
+ * surface reads as that structure's material, and no cell grid shows
+ * through it (`scripts/capture-home-3d-surfaces.cjs --styles`, the shots in
+ * `docs/art/home-surfaces/styles/`, 2026-11-24):
+ *
+ *  - dome: Buried Relic Vault's pale sandstone brick for the wall, over Mt.
+ *    Steel Depths' gray fieldstone cobbles. The vault's own floor scatters
+ *    square grates, one to a cell, which drew the grid back on the floor
+ *    and read as a dungeon;
+ *  - hut: Pitfall Valley's wall (cut log ends) over Mt. Steel's honey
+ *    packed earth. Northwind Field's floor was gray cobbles with flowers
+ *    growing out of them: a meadow path, not the floor of a tree.
  */
 export const HOME_STYLES: Readonly<Record<HomeStyleId, HomeStyleDef>> = {
     tent: {
@@ -102,7 +117,7 @@ export const HOME_STYLES: Readonly<Record<HomeStyleId, HomeStyleDef>> = {
         floor: {
             sheet: 'Floor_Home_Dome.None',
             fps: DEFAULT_SWATCH_FPS,
-            tileset: 'BuriedRelic2',
+            tileset: 'MtSteel2',
             variant: '0',
         },
         wall: {
@@ -117,7 +132,7 @@ export const HOME_STYLES: Readonly<Record<HomeStyleId, HomeStyleDef>> = {
         floor: {
             sheet: 'Floor_Home_Hut.None',
             fps: DEFAULT_SWATCH_FPS,
-            tileset: 'NorthwindField',
+            tileset: 'MtSteel1',
             variant: '0',
         },
         wall: {
