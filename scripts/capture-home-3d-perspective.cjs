@@ -22,7 +22,7 @@
  *
  * The e2e configuration because the production build has no
  * `__pmdTestApi`. Boots through `@singularity/pmd-capture`'s automation
- * (run `pnpm run build` in libs/pmd-capture once). Not a spec: the waits
+ * (run `pnpm exec turbo run build --filter=@singularity/pmd-capture` once). Not a spec: the waits
  * are commands to let a texture land, nothing is asserted.
  */
 const fs = require('node:fs');
@@ -30,7 +30,7 @@ const path = require('node:path');
 const { chromium } = require(
     path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
 );
-const auto = require(path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation/index.js'));
+const auto = require('@singularity/pmd-capture/automation');
 const BASE = process.argv[2];
 const OUT = process.argv[3];
 const STAGED = process.env.PMD_FURNITURE_STAGE;

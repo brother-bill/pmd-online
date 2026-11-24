@@ -6,7 +6,7 @@ to the CDN, and keep the game's registries in sync.
 
 - Pipeline home: `~/pokemon-assets/pipeline/` (see its `README.md` for script details)
 - CDN topology/CORS/debugging: [asset-cdn.md](./asset-cdn.md)
-- Bucket: R2 `pmd-online-images` → `https://assets.tahatime.com`
+- Served from an R2 bucket at `https://assets.tahatime.com`
 
 ## What each category needs (post-processing map)
 
@@ -32,7 +32,7 @@ lose track of which repo versions the CDN assets came from.
 Keep [attribution sidecars](asset-attribution.md) with each upload: capture the
 exact source credit records, review the manual audio/UI entries, and copy the
 reviewed `public/asset-attribution/` directory to `staging/meta/attribution/`
-before the `meta` upload below. The current CDN stamp and this runbook name
+before publishing (step 4 below). The current CDN stamp and this runbook name
 different SpriteCollab commits; the inventory preserves both candidates until
 the upload records and served art have been reconciled. A provenance timestamp
 alone does not settle that conflict.
@@ -56,16 +56,12 @@ pipeline/bin/ingest.sh tilesets particle item icon bg   # after a PMDODump/RawAs
 # 3. Diff staging vs CDN
 #    Small categories (item/icon/bg/particle/tilesets) — no creds needed:
 pipeline/bin/diff-cdn.sh item icon bg
-#    HUGE categories (sprites ~400k files, portraits ~50k) — use the bucket
-#    listing diff (needs R2 creds); HEAD-per-file would take hours AND
-#    rate-limits the CDN, which makes other audits report false 404s:
-export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=...
-pipeline/bin/diff-r2.sh sprites portraits
+#    HUGE categories (sprites ~400k files, portraits ~50k) need the bucket
+#    listing diff, not HEAD-per-file (that would take hours AND rate-limit
+#    the CDN, which makes other audits report false 404s). It reads the
+#    bucket, so it is the operator's, with step 4.
 
-# 4. Upload (dry-run first, then live). Never deletes remote files.
-pipeline/bin/upload.sh sprites portraits        # review the dry-run
-pipeline/bin/upload.sh --live sprites portraits
-pipeline/bin/upload.sh --live meta              # provenance stamp
+# 4. Publish. Publishing is the operator's step, in the private asset-publishing runbook.
 
 # 5. If the diff showed STALE (replaced) files: purge the Cloudflare cache
 #    (dashboard → tahatime.com zone → Caching → Purge). New files need no purge.
