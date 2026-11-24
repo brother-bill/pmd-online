@@ -84,4 +84,10 @@ generated client (`@singularity/contracts/angular`) or the
 - `pnpm run test:dir src/app/core`: 148 files, 2142 passed.
 - `ng test --include='src/app/core/**/*.spec.ts'` with a 6 GiB heap:
   148 files, 2142 passed.
-- `pnpm run test` (full suite): see the job's final message.
+- `pnpm run test` (full suite): 1655 of 1656 files passed, and 29366
+  tests passed, 1 failed and 17 were skipped. The one failure is
+  `features/dungeon/lib/tutorial/tutorial-floor.spec.ts`, "reproduces a
+  complete, reachable plan for 50 seeds". It hit the 5s test timeout under
+  full-suite load (3 workers on 4 CPUs). It is CPU-bound dungeon generation
+  with no HTTP. Run alone it passes (`test:dir`, 12/12), and this change
+  does not touch it.
