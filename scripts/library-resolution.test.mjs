@@ -28,6 +28,7 @@ for (const config of ['tsconfig.app.json', 'tsconfig.spec.json', 'tsconfig.edito
             ['@singularity/contracts/angular', 'libs/contracts/generated/angular/index.ts'],
             ['@singularity/contracts/analytics-events', 'libs/contracts/src/analytics-events.ts'],
             ['@singularity/pmd-contracts', 'libs/pmd-contracts/src/index.ts'],
+            ['@singularity/auth-contract', 'libs/auth-contract/src/index.ts'],
             ['@singularity/ngx-ui', 'libs/ngx-ui/src/index.ts'],
         ]) {
             assert.equal(resolve(opts.baseUrl, opts.paths[name][0]), join(ROOT, target));
@@ -53,6 +54,7 @@ test('standalone scripts preserve their compiler settings and exact Node source 
     assert.equal(config.experimentalDecorators, true);
     const opts = options('scripts/tsconfig.json');
     assert.equal(resolve(opts.baseUrl, opts.paths['@singularity/pmd-contracts'][0]), join(ROOT, 'libs/pmd-contracts/src/index.ts'));
+    assert.equal(resolve(opts.baseUrl, opts.paths['@singularity/auth-contract'][0]), join(ROOT, 'libs/auth-contract/src/index.ts'));
     assert.equal(resolve(opts.baseUrl, opts.paths['@singularity/contracts/angular'][0]), join(ROOT, 'libs/contracts/generated/angular/index.ts'));
     assert.equal(opts.paths['@singularity/pmd-capture/automation'], undefined);
 });
