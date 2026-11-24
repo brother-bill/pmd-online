@@ -59,7 +59,7 @@ const APP = path.resolve(__dirname, '..');
 const ROOT = path.resolve(APP, '../..');
 const { chromium } = require(path.resolve(ROOT, 'node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
 const { PNG } = require(path.resolve(ROOT, 'node_modules/.pnpm/pngjs@7.0.0/node_modules/pngjs'));
-const auto = require(path.resolve(ROOT, 'libs/pmd-capture/dist/automation/index.js'));
+const auto = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const OUT = process.argv[3] || '/tmp/pond';

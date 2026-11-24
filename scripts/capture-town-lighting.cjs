@@ -15,13 +15,13 @@
  * close-ups of the Stadium. No assertions: run it before and after a lighting
  * change and look. Playwright is a root workspace dep, required by absolute
  * path per the `verify` skill; the boot is `@singularity/pmd-capture`'s (run
- * `pnpm run build` in `libs/pmd-capture` once in a fresh checkout).
+ * `pnpm exec turbo run build --filter=@singularity/pmd-capture` once in a fresh checkout).
  */
 const path = require('node:path');
 const { chromium } = require(
     path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
 );
-const { bootToHub, enterNorth } = require(path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation'));
+const { bootToHub, enterNorth } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4374';
 const PREFIX = process.argv[3] || 'town-lighting';

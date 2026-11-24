@@ -11,7 +11,8 @@ import { PACKS_DIR, STATE_FILE, run } from './i18n-state.ts';
 /**
  * Drives every mode of `i18n-state.ts` on a temporary app root. The RULES
  * (what is stale, how the manifest serializes) are the contracts module's
- * and are proved in `libs/pmd-contracts/test/translation-state.spec.ts`;
+ * and are proved in `@singularity/pmd-contracts`' own
+ * `test/translation-state.spec.ts`;
  * this file proves the script reads and writes the right files, exits the
  * way the gate relies on, and says what moved.
  */
