@@ -484,9 +484,12 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
     const def = defs(item.furnitureId);
     if (!def) return null;
     const grid = homeGrid(room);
-    const boxTop = def.layer === 'object' ? boxTopOf(def) : null;
+    // A piece on a host's top is a surface piece by its placement (`item.layer`), whatever its
+    // row's layer: it stands as a card on that top, never as a box or a turnaround of its own.
+    const surface = item.layer === 'surface';
+    const boxTop = !surface && def.layer === 'object' ? boxTopOf(def) : null;
     if (boxTop !== null) return home3dBox(grid, def, item, boxTop);
-    if (furniture3dKind(def) === 'turnaround' && def.turnaround) {
+    if (!surface && furniture3dKind(def) === 'turnaround' && def.turnaround) {
         // A picture shows the nearest quarter-turn, centred on the true footprint.
         const stand = quarterTurnAnchor(def, item);
         const { sheet, art, feet = 0 } = def.turnaround;
@@ -557,7 +560,7 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
     }
 
     const feet = ground(grid, box.x, contactPx);
-    if (def.layer === 'surface') {
+    if (surface) {
         const host = surfaceHostAt(room, { x: item.x, y: item.y });
         const hostDef = host ? defs(host.furnitureId) : undefined;
         const hostBoxTop = hostDef ? boxTopOf(hostDef) : null;

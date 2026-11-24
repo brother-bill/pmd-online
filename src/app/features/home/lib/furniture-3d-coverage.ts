@@ -241,8 +241,13 @@ function gardenDraw(def: FurnitureDef, picture: Furniture3dPicture, models: Furn
     return { kind: 'garden', bed, stages, shipped, total: stages.length, meanwhile: picture };
 }
 
-/** In a room: `home3dModelSpots`'s test, a flower bed's stage, an object-layer or surface piece with a `roomModelId`, or a flat row that stands; a wall panel is its picture with depth. */
-function roomDraw(def: FurnitureDef, models: Furniture3dModelLookup): Furniture3dDraw {
+/**
+ * In a room: `home3dModelSpots`'s test, a flower bed's stage, an object-layer
+ * row or a piece placed on a host's top (`item.layer`, the placement's, not
+ * the row's) with a `roomModelId`, or a flat row that stands; a wall panel is
+ * its picture with depth. `item` is the row's placement (`sampleItem`).
+ */
+export function furniture3dRoomDraw(def: FurnitureDef, item: PlacedItem, models: Furniture3dModelLookup = MODEL_REGISTRY): Furniture3dDraw {
     if (!placeableIn(def, false)) return { kind: 'not-placed' };
     const picture = furniture3dKind(def);
     const garden = gardenDraw(def, picture, models, false);
@@ -251,23 +256,23 @@ function roomDraw(def: FurnitureDef, models: Furniture3dModelLookup): Furniture3
     if (flat) return flat;
     const depth = flatPanelDepth(def);
     if (depth) return { kind: picture, slotless: false, panel: depth };
-    const standing = def.layer === 'object' || def.layer === 'surface';
+    const standing = def.layer === 'object' || item.layer === 'surface';
     const modelId = standing ? roomModelId(def.id) : null;
     if (!modelId) return { kind: picture, slotless: standing };
     return slotDraw(modelId, picture, models, ROOM_MODEL_FURNITURE.includes(def.id) ? 'room' : 'yard');
 }
 
-/** In the yard: `camp3dPieceModelId`, for a bed once a stage. */
-function yardDraw(def: FurnitureDef, models: Furniture3dModelLookup): Furniture3dDraw {
+/** In the yard: `camp3dPieceModelId` of the row's placement `item` (`sampleItem`), for a bed once a stage. */
+export function furniture3dYardDraw(def: FurnitureDef, item: PlacedItem, models: Furniture3dModelLookup = MODEL_REGISTRY): Furniture3dDraw {
     if (!placeableIn(def, true)) return { kind: 'not-placed' };
     const picture = furniture3dKind(def);
     const garden = gardenDraw(def, picture, models, true);
     if (garden) return garden;
     const flat = flatDraw(def, picture, models);
     if (flat) return flat;
-    const modelId = camp3dPieceModelId(sampleItem(def), null);
+    const modelId = camp3dPieceModelId(item, null);
     // A surface piece on a yard table stands as a model as in a room: with no slot, a slot is what it lacks.
-    return modelId ? slotDraw(modelId, picture, models) : { kind: picture, slotless: def.layer === 'surface' };
+    return modelId ? slotDraw(modelId, picture, models) : { kind: picture, slotless: item.layer === 'surface' };
 }
 
 function slotOf(modelId: string, models: Furniture3dModelLookup): Furniture3dSlot {
@@ -313,8 +318,9 @@ export function furniture3dCoverage(
     models: Furniture3dModelLookup = MODEL_REGISTRY,
 ): Furniture3dCoverageRow[] {
     return rows.map(def => {
-        const room = roomDraw(def, models);
-        const yard = yardDraw(def, models);
+        const item = sampleItem(def);
+        const room = furniture3dRoomDraw(def, item, models);
+        const yard = furniture3dYardDraw(def, item, models);
         return {
             id: def.id,
             label: def.label,

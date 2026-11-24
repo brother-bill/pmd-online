@@ -4,7 +4,9 @@ import { EXTERIOR_ID, type PlacedItem } from '../../../shared/lib/home-layout/pl
 import { plantedFlower } from '../../../shared/lib/garden/garden';
 import { HERO_HOUSE_CODES } from '../../../shared/config/home/house-registry';
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
-import { CAMP_3D_LOT_SIGN_MODEL, camp3dHouseModelIds, camp3dPrefetchModelIds } from './camp-model-ids';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { decorOnHost } from '../../../../testing/decor-on-host';
+import { CAMP_3D_LOT_SIGN_MODEL, camp3dHouseModelIds, camp3dPieceModelId, camp3dPrefetchModelIds } from './camp-model-ids';
 
 /**
  * The camp's model slots worth fetching before its 3D view opens (#3531):
@@ -84,5 +86,24 @@ describe('camp3dHouseModelIds', () => {
         // A chain with nothing shipped names its first slot, which costs nothing to prefetch.
         const nothing = { ...heroHeld, house_house: { ...MODEL_REGISTRY.house_house, status: 'placeholder' as const } };
         expect(camp3dPrefetchModelIds({ house, yard: null }, undefined, nothing)).toEqual(['house_h1s10']);
+    });
+});
+
+/**
+ * A yard piece's slot asks the placement whether it stands on a table
+ * (`item.layer`), never its row (#4859): an object-layer row on a yard
+ * table's top asks its own room slot, as a surface row does.
+ */
+describe('camp3dPieceModelId: a piece on a host', () => {
+    it("reads the placement's layer, not the row's", () => {
+        // An indoor-only object row has no yard slot of its own, so the two answers differ.
+        const { decor, floor } = decorOnHost({ yard: true, decor: 'lamp' });
+        expect(getFurnitureDef('lamp')!.layer).toBe('object');
+        expect(camp3dPieceModelId(decor, null)).toBe('lamp');
+        expect(camp3dPieceModelId(floor, null)).toBeNull();
+        // An outdoor one asks the same slot either way.
+        const outdoor = decorOnHost({ yard: true });
+        expect(camp3dPieceModelId(outdoor.decor, null)).toBe(outdoor.decor.furnitureId);
+        expect(camp3dPieceModelId(outdoor.floor, null)).toBe(outdoor.decor.furnitureId);
     });
 });

@@ -13,6 +13,7 @@ import { flowerLook, plantedFlower, type FlowerState } from '../../../../shared/
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
 import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
+import { decorOnHost } from '../../../../../testing/decor-on-host';
 import type { Home3dArt, Home3dSheetLookup } from '../home/home-3d-art';
 import { home3dPieces, HOME_3D_WORLD_PER_PX, type Home3dDefLookup } from '../home/home-3d-layout';
 import type { Home3dTextureSource } from '../home/home-3d-room';
@@ -1419,6 +1420,22 @@ describe('Camp3dProps — the room\'s heights and seats in the yard (owner playt
         const own = pieces.find(entry => entry.piece.instanceId === stump.instanceId)!.model!;
         expect(own.fitted).toBe(true);
         expect(own.spot?.topH).toBeCloseTo(0.85 * HOME_3D.cellWorld);
+    });
+
+    it("asks the placement, not the row (#4859): an object-layer row on a yard table's top takes the candle's slot", () => {
+        const { room: yard, host, decor, floor } = decorOnHost({ yard: true });
+        expect(getFurnitureDef(decor.furnitureId)!.layer).toBe('object');
+        const pieces = camp3dYardPieces(yard, FLAT_YARD_ORIGIN, campTestField());
+        const on = pieces.find(entry => entry.piece.instanceId === decor.instanceId)!;
+        const side = HOME_3D.cellWorld * (FURNITURE_3D_FIT.surfaceFill / FURNITURE_3D_FIT.footprintFill);
+        expect(on.model?.id).toBe(decor.furnitureId);
+        expect(on.model?.spot).toMatchObject({ on: host.instanceId, w: side, d: side });
+        expect(on.model?.spot?.topH).toBeUndefined();
+        expect(on.piece).toMatchObject({ kind: 'card', surface: true, shadow: null });
+        // The same row on the ground stands on no host, filling its cell.
+        const own = pieces.find(entry => entry.piece.instanceId === floor.instanceId)!;
+        expect(own.model?.spot?.on).toBeUndefined();
+        expect(own.piece).toMatchObject({ surface: false });
     });
 
     it('stands every table a crate high and the candle on the driftwood table\'s real top, as models, never cards', async () => {

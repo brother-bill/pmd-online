@@ -6,6 +6,7 @@ import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-regi
 import { furniture3dKind } from '../../../shared/lib/home-layout/furniture-3d-kind';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../testing/camp-3d-field';
+import { decorOnHost } from '../../../../testing/decor-on-host';
 import { camp3dYardPieces } from '../view-3d/camp/camp-3d-props';
 import { home3dPieces, type Home3dPiece } from '../view-3d/home/home-3d-layout';
 import { home3dModelSpots } from '../view-3d/home/home-3d-models';
@@ -13,6 +14,8 @@ import {
     awaitingFile,
     furniture3dCoverage,
     furniture3dCoverageCounts,
+    furniture3dRoomDraw,
+    furniture3dYardDraw,
     hiddenIn3dRow,
     missingModel,
     needsModel,
@@ -157,6 +160,26 @@ describe('furniture3dCoverage', () => {
         expect(row('crop_bed_reviver').yard).toMatchObject({ kind: 'garden', bed: 'crop', shipped: 4, total: 4 });
         expect(missingModel(row('crop_bed_reviver'))).toBe(false);
         expect(awaitingFile(row('crop_bed_reviver'))).toBe(false);
+    });
+
+    it("asks the placement, not the row (#4859): an object-layer row on a host's top draws as the views stand it there", () => {
+        const { room, decor } = decorOnHost();
+        const def = getFurnitureDef(decor.furnitureId)!;
+        expect(def.layer).toBe('object');
+        const inRoom = furniture3dRoomDraw(def, decor);
+        expect(inRoom).toMatchObject({ kind: 'model', modelId: decor.furnitureId });
+        const spot = home3dModelSpots(room).find(entry => entry.instanceId === decor.instanceId)!;
+        expect(spot.on).toBeDefined();
+        expect(spot.modelId).toBe((inRoom as { modelId: string }).modelId);
+        const { room: yard, decor: onYardTable } = decorOnHost({ yard: true });
+        const inYard = furniture3dYardDraw(def, onYardTable);
+        expect(inYard).toMatchObject({ kind: 'model', modelId: decor.furnitureId });
+        const piece = camp3dYardPieces(yard, FLAT_YARD_ORIGIN, campTestField()).find(entry => entry.piece.instanceId === onYardTable.instanceId)!;
+        expect(piece.model?.spot?.on).toBeDefined();
+        expect(piece.model?.id).toBe((inYard as { modelId: string }).modelId);
+        // The coverage list itself is the row at its own layer, unchanged.
+        expect(row(def.id).room).toEqual(furniture3dRoomDraw(def, { ...decor, layer: def.layer }));
+        expect(row(def.id).yard).toEqual(furniture3dYardDraw(def, { ...decor, layer: def.layer }));
     });
 
     it('marks a row that lights up at night', () => {

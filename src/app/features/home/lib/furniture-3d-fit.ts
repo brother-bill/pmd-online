@@ -109,7 +109,8 @@ export function furniture3dWalls(room: Pick<RoomLayout, 'id' | 'w'>, item: Pick<
  * a floor piece also carries the walls its footprint lies against.
  */
 export function furniture3dSpotPlan(room: RoomLayout, item: PlacedItem, def: FurnitureDef, flower: boolean): Furniture3dSpotPlan {
-    if (def.layer === 'surface') {
+    // The placement says whether it stands on a host's top (`item.layer`), not its row.
+    if (item.layer === 'surface') {
         const host = surfaceHostAt(room, { x: item.x, y: item.y });
         const side = HOME_3D.cellWorld * (FURNITURE_3D_FIT.surfaceFill / FURNITURE_3D_FIT.footprintFill);
         return { col: item.x + 0.5, row: item.y + 0.5, w: side, d: side, ...(host ? { on: host.instanceId } : {}) };
