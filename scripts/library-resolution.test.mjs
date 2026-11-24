@@ -80,7 +80,7 @@ for (const config of ['tsconfig.app.json', 'tsconfig.spec.json', 'tsconfig.edito
 test('standalone scripts preserve their compiler settings and exact Node source exports', () => {
     const config = read('scripts/tsconfig.json').compilerOptions;
     assert.equal(config.target, 'es2023');
-    assert.deepEqual(config.lib, ['es2023', 'dom']);
+    assert.deepEqual(config.lib, ['es2023', 'dom', 'dom.iterable']);
     assert.equal(config.module, 'esnext');
     assert.equal(config.strict, true);
     assert.equal(config.noEmit, true);
