@@ -108,4 +108,4 @@ side wall, the ghost's shape key).
   47 passed.
 - `pnpm run test:dir scripts/measure-model-materials.spec.ts`: 12 passed.
 - `pnpm run lint` and `pnpm run typecheck`: clean.
-- `pnpm run test` (full suite): see the final message.
+- `pnpm run test` (full suite): 1656 files, 29385 passed, 17 skipped.
