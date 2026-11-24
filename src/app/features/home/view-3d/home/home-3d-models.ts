@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { flatModelAsk } from '../../../../shared/config/flat-furniture-3d.config';
 import { flowerSpeciesOf, type FlowerSpecies } from '../../../../shared/config/flower-genetics';
 import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { MODEL_REGISTRY, roomModelId, type ModelRow } from '../../../../shared/config/model-registry';
 import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
@@ -246,6 +247,9 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
     const front = new THREE.Group();
     front.rotation.y = row.yaw ?? 0;
     front.add(model);
+    // The model's own box before the piece's heading turns it: what its contact shadow is sized by.
+    front.updateMatrixWorld(true);
+    const own = new THREE.Box3().setFromObject(front).getSize(new THREE.Vector3());
     turn.add(front);
     holder.add(turn);
     holder.updateMatrixWorld(true);
@@ -265,7 +269,56 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
     const shift = furniture3dAnchorShift(spot, { w: size.x * sx, d: size.z * sz }, row.anchor);
     turn.position.set(-centre.x * sx + shift.dx, -box.min.y * sy, -centre.z * sz + shift.dz);
     holder.position.set(spot.x, spot.on === undefined ? 0 : FURNITURE_3D_SURFACE_FALLBACK_Y, spot.z);
+    // Its base, off the holder's origin, and its footprint in its own axes (the turn's scale is in them).
+    const footprint: Home3dModelFootprint = {
+        dx: shift.dx, dz: shift.dz, w: own.x * turn.scale.x, d: own.z * turn.scale.z, heading: spot.heading,
+    };
+    holder.userData[MODEL_FOOTPRINT] = footprint;
     return holder;
+}
+
+/** Where `home3dStandModel` records a stood model's base on its holder (`Home3dModelFootprint`). */
+const MODEL_FOOTPRINT = 'home3dModelFootprint';
+
+/**
+ * A stood model's base, as `home3dStandModel` left it: its box's middle off
+ * the holder's origin (world x and z), its width and depth in its own axes
+ * after the fit, and the heading that turns them.
+ */
+interface Home3dModelFootprint {
+    readonly dx: number;
+    readonly dz: number;
+    readonly w: number;
+    readonly d: number;
+    readonly heading: number;
+}
+
+/**
+ * The contact shadow under a stood model (`home3dStandModel`'s holder, where
+ * it stands now), world x and z: on the middle of the model's base, the
+ * share of its width and depth the 2D picture's blob takes of its footprint
+ * (`HOME_3D.contactShadow.modelShare`), turned with it. Null for a holder
+ * `home3dStandModel` did not stand (a flower bed's, an empty file's).
+ *
+ * The picture's blob lies on the picture's contact line, at the FRONT of its
+ * footprint, where the 2D sprite's feet are; a model stands on the middle of
+ * its footprint, or against the wall behind it. Kept under a model, the
+ * picture's blob lay a cell in front of a potted plant two cells deep, and
+ * the plant read as floating over it (owner 2026-11-23: "some plants / pot
+ * floats in the air it seems"). A model's blob is therefore its own.
+ */
+export function home3dModelBlob(holder: THREE.Object3D): { x: number; z: number; w: number; d: number; yaw?: number } | null {
+    const footprint = holder.userData[MODEL_FOOTPRINT] as Home3dModelFootprint | undefined;
+    if (!footprint) return null;
+    const share = HOME_3D.contactShadow.modelShare;
+    const x = holder.position.x + footprint.dx;
+    const z = holder.position.z + footprint.dz;
+    const w = footprint.w * share;
+    const d = footprint.d * share;
+    // As a picture's blob turns (`turnedShadow`): square to the grid on a quarter-turn, its sides swapped on an odd one.
+    if (footprint.heading % 90 !== 0) return { x, z, w, d, yaw: headingYaw(footprint.heading) };
+    const across = Math.round(footprint.heading / 90) % 2 === 1;
+    return { x, z, w: across ? d : w, d: across ? w : d };
 }
 
 /**

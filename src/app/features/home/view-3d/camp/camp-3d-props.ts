@@ -34,7 +34,7 @@ import {
 } from '../home/home-3d-art';
 import { Home3dHouseFacade, type Home3dHouseLook } from '../home/home-3d-house';
 import { home3dOpaqueAt } from '../home/home-3d-pick';
-import { home3dHoldToTop, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
+import { home3dHoldToTop, home3dModelBlob, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
 import { furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
 import { furniture3dFitRow } from '../../config/furniture-3d-fit.config';
 import { furniture3dFlatModelWorld } from '../../config/furniture-3d-heights.config';
@@ -1006,12 +1006,29 @@ export class Camp3dProps {
         this.cards.push(mesh);
     }
 
+    /**
+     * A yard piece's blob: its picture's, on the picture's contact line, or
+     * once a fitted model stands for it the model's own (`home3dModelBlob`),
+     * under the middle of its base on the ground there, as the room lays it
+     * (owner 2026-11-23: "some plants / pot floats in the air it seems").
+     */
+    private standBlob(stand: Camp3dYardStand): ContactBlob | null {
+        const picture = stand.blob;
+        const own = picture && stand.model?.parent ? home3dModelBlob(stand.model) : null;
+        if (!picture || !own) return picture;
+        const y = this.field.heightAt(own.x / this.field.worldPerPx, own.z / this.field.worldPerPx) + CAMP_3D.view.shadowLift;
+        return { ...own, y };
+    }
+
     /** Every blob laid again: the fixed ones and each pickup's, on its feet. */
     private layBlobs(): void {
         if (this.disposed) return;
         const shadows = this.shadows;
         shadows.begin();
-        for (const { blob } of this.stands.values()) if (blob) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d, blob.yaw);
+        for (const stand of this.stands.values()) {
+            const blob = this.standBlob(stand);
+            if (blob) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d, blob.yaw);
+        }
         for (const blob of this.fixedBlobs) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d, blob.yaw);
         for (const { post, blob } of this.lotSigns.values()) {
             if (post.parent) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d);
@@ -1711,7 +1728,8 @@ export class Camp3dProps {
                 // What stands: the model, or the holder its place stood it in (a `fitted` row's).
                 const model = place(loaded) ?? loaded;
                 if (model !== loaded) {
-                    model.userData = { ...userData };
+                    // The holder keeps what its stand recorded on it (its base, `home3dModelBlob`).
+                    model.userData = { ...model.userData, ...userData };
                     model.name = loaded.name;
                 }
                 into.add(model);
@@ -1721,7 +1739,11 @@ export class Camp3dProps {
                 // The model is the piece now; its picture goes, and no look ever brings it back.
                 this.takeDown(placeholder);
                 this.standingCache = null;
-                if (yardPiece) this.seatSurfaceModels();
+                if (yardPiece) {
+                    this.seatSurfaceModels();
+                    // Its blob moves under the model (`layBlobs`).
+                    this.layBlobs();
+                }
                 const instanceId: unknown = model.userData['instanceId'];
                 // A piece faded as its model comes fades its model.
                 if (yardPiece && typeof instanceId === 'string' && this.fadedPieces.has(instanceId)) this.showPiece(instanceId);

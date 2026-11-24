@@ -7,6 +7,7 @@ import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
 import type { PlacedItem } from '../../../../shared/lib/home-layout/placement';
 import type { Home3dImageArt } from './home-3d-art';
 import { home3dShell, type Home3dCells, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
+import { home3dModelBlob } from './home-3d-models';
 import { home3dPieceMesh, home3dTurnKey, type Home3dTextureSource } from './home-3d-room';
 
 /** What the cursor shows: the editor's cursor, footprint and verdict, and the piece in hand. */
@@ -223,13 +224,6 @@ export class Home3dCursor {
         }
         this.ghostPiece = ghost?.piece ?? null;
         this.placeGhost();
-        const contact = this.ghostPiece && 'shadow' in this.ghostPiece ? this.ghostPiece.shadow : null;
-        this.shadow.visible = contact !== null;
-        if (contact) {
-            this.shadow.position.set(contact.x, HOME_3D.floorLift.shadow, contact.z);
-            this.shadow.scale.set(contact.w, 1, contact.d);
-            this.shadow.rotation.y = contact.yaw ?? 0;
-        }
         this.fill.visible = state !== null && this.ghostPiece !== null;
         this.fill.material = state?.valid === false ? this.blockedMaterial : this.fitsMaterial;
         if (state) this.layFill(state.rect);
@@ -352,11 +346,24 @@ export class Home3dCursor {
         this.group.add(mesh);
     }
 
-    /** The ghost where the piece in hand would stand now: a model by its view's rule, a picture on the piece's point. */
+    /**
+     * The ghost where the piece in hand would stand now: a model by its
+     * view's rule, a picture on the piece's point. Its contact shadow goes
+     * with it: under a model, the model's own (`home3dModelBlob`), as the
+     * room lays the placed piece's; under a picture, the picture's.
+     */
     private placeGhost(): void {
         const { ghost, ghostPiece: piece } = this;
         if (ghost && this.ghostCopies) this.liveModel?.place(ghost);
         else if (ghost && piece) ghost.position.set(piece.x, piece.y, piece.z);
+        const picture = piece && 'shadow' in piece ? piece.shadow : null;
+        const contact = picture && ghost && this.ghostCopies ? home3dModelBlob(ghost) ?? picture : picture;
+        this.shadow.visible = contact !== null;
+        if (contact) {
+            this.shadow.position.set(contact.x, HOME_3D.floorLift.shadow, contact.z);
+            this.shadow.scale.set(contact.w, 1, contact.d);
+            this.shadow.rotation.y = contact.yaw ?? 0;
+        }
     }
 
     /** Take the ghost down: a model's copies freed (its geometry is the library's), a picture freed whole. */
