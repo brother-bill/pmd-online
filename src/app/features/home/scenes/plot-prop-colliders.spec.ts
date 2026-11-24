@@ -9,11 +9,11 @@ import {
     hasPlotPropColliders,
 } from '../../../shared/config/camp-3d-pilot.config';
 import { campDressingItems } from '../config/camp-dressing.config';
-import { FRIEND_PLOT_SIGNS, friendPlotKey } from '../config/friend-plots';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOUSES, getHouse } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { terrainFor } from '../../../shared/config/terrain-registry';
+import { CAMP_IDS } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { HOME_TIER_COUNT } from '../../../shared/config/home.config';
@@ -91,7 +91,6 @@ function campInput(id: TerrainId, house: HouseDef | null, placed: PlacedItem[], 
         stations: [
             marker(id, 'sign'),
             ...(terrain.water ? [marker(id, 'pond')] : []),
-            ...FRIEND_PLOT_SIGNS[id],
         ],
         exit: fixture.exits?.find(rect => rect.name === 'hub'),
     };
@@ -411,12 +410,11 @@ describe.each(PLOT_PROP_COLLIDER_TERRAINS.map(id => [id] as const))(
         const terrain = terrainFor(id);
         const spawn = marker(id, 'spawn');
         const exit = fixture.exits!.find(rect => rect.name === 'hub')!;
-        const signs = [marker(id, 'sign'), ...FRIEND_PLOT_SIGNS[id]];
+        const signs = [marker(id, 'sign')];
         const targets: PromptTarget[] = [
             { key: 'door', ...door },
             { key: 'sign', ...signs[0] },
             ...(terrain.water ? [{ key: 'pond', ...marker(id, 'pond') }] : []),
-            ...FRIEND_PLOT_SIGNS[id].map((point, slot) => ({ key: friendPlotKey(slot), ...point })),
         ];
 
         it.each(HOUSES.map(house => [house.id, house] as const))('with the %s standing', (_name, house) => {
@@ -500,7 +498,7 @@ describe('the camp\'s campfire (owner 2026-11-04)', () => {
     it('is the pilot\'s alone: a ground without solid props has none', () => {
         // Every camp is on the pilot (2026-11-05); an id off it (a stored
         // friend area from before then) dresses nothing.
-        const off: TerrainId[] = ['sacred-field' as TerrainId, ...(Object.keys(FRIEND_PLOT_SIGNS) as TerrainId[]).filter(terrain => !hasPlotPropColliders(terrain))];
+        const off: TerrainId[] = ['sacred-field' as TerrainId, ...(CAMP_IDS as readonly TerrainId[]).filter(terrain => !hasPlotPropColliders(terrain))];
         for (const terrain of off) expect(campDressingItems(terrain, exteriorSize(1))).toEqual([]);
     });
 });

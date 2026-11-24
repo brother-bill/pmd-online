@@ -10,7 +10,6 @@ import { BALANCE } from '../balance.config';
 import { YARD_PLOTS } from '../home/yard-plots.config';
 import { CAMP_PICKUPS, CAMP_PICKUP_ITEMS, campPickup, campPickupsFor } from './camp-pickups.config';
 import type { CampPickupNode } from './camp-pickups.config';
-import { FRIEND_PLOT_SIGNS, friendPlotKey } from '../../../features/home/config/friend-plots';
 import { getItemDef } from '../item-registry';
 import { TERRAINS } from '../terrain-registry';
 import type { TerrainId } from '../terrain-registry';
@@ -29,13 +28,12 @@ function marker(id: TerrainId, name: string): { x: number; y: number } {
     return { x: point.x, y: point.y };
 }
 
-/** The base's own walk-up points, as `friend-plot-reach.spec.ts` lists them, plus the nodes. */
+/** The base's own walk-up points, the door, the road sign and the pond, plus the nodes. */
 function targets(id: TerrainId, water: boolean, nodes: readonly CampPickupNode[]): PromptTarget[] {
     return [
         { key: 'door', ...marker(id, 'house') },
         { key: 'sign', ...marker(id, 'sign') },
         ...(water ? [{ key: 'pond', ...marker(id, 'pond') }] : []),
-        ...FRIEND_PLOT_SIGNS[id].map((point, slot) => ({ key: friendPlotKey(slot), ...point })),
         ...nodes.map(node => ({ key: `pickup:${node.id}`, x: node.x, y: node.y })),
     ];
 }

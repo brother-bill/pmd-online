@@ -7,7 +7,6 @@ import { CAMP_3D_TERRAINS } from '../../../../shared/config/camp-3d-pilot.config
 import { campBiome } from '../../config/camp-biome.config';
 import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
 import { campSceneryFor, SCENERY_FOOTPRINT } from '../../config/camp-scenery.config';
-import { FRIEND_PLOT_SIGNS } from '../../config/friend-plots';
 import type { TerrainId } from '../../../../shared/config/terrain-registry';
 import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { readGrayPng } from '../../../../../testing/gray-png';
@@ -125,7 +124,6 @@ describe.each(WITH_POOLS)('the %s camp\'s pools', terrain => {
     it('keeps the arrival point, the door, the signs and the pickups on dry grass, off the shore', () => {
         const points = [
             map.anchors.get('spawn')!, door, map.anchors.get('sign')!,
-            ...FRIEND_PLOT_SIGNS[terrain as keyof typeof FRIEND_PLOT_SIGNS],
             ...campPickupsFor(terrain as TerrainId),
         ];
         for (const at of points) expect(world.pondField(at.x * field.worldPerPx, at.y * field.worldPerPx), `(${at.x},${at.y})`).toBeGreaterThan(1.12);

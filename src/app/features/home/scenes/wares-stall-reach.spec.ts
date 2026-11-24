@@ -13,7 +13,6 @@ import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
 import type { CampId } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { exteriorSize } from '../../../shared/lib/home-layout/placement';
-import { FRIEND_PLOT_SIGNS, friendPlotKey } from '../config/friend-plots';
 import {
     WARES_STALLS,
     WARES_STALL_ART,
@@ -50,7 +49,6 @@ function targets(id: CampId): PromptTarget[] {
         { key: 'door', ...marker(id, 'house') },
         { key: 'sign', ...marker(id, 'sign') },
         ...(terrainFor(id).water ? [{ key: 'pond', ...marker(id, 'pond') }] : []),
-        ...FRIEND_PLOT_SIGNS[id].map((point, slot) => ({ key: friendPlotKey(slot), ...point })),
         ...campPickupsFor(id).map(node => ({ key: `pickup:${node.id}`, x: node.x, y: node.y })),
         { key: 'wares', ...WARES_STALLS[id] },
     ];

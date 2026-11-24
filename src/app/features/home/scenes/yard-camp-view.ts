@@ -1,8 +1,7 @@
-import type { PlotExitFact, PlotFacts, PlotLotSignFact, PlotPoint } from '../services/plot-scene-source';
+import type { PlotExitFact, PlotFacts, PlotPoint } from '../services/plot-scene-source';
 import { home3dYardHouse } from '../services/home-3d-yard-house';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import { campDressingItems } from '../config/camp-dressing.config';
-import { friendPlotSigns } from '../config/friend-plots';
 import { arrivalPoint, belowTextureKey, districtExitRects } from '../../../core/scenes/district-kit/district-descriptor';
 import { exitSigns } from '../../../core/scenes/district-kit/district-exit-signs';
 import type { ExitSign } from '../../../core/scenes/district-kit/district-exit-signs';
@@ -48,8 +47,6 @@ export interface CampGround {
     readonly door: PlotPoint;
     readonly sign: PlotPoint | null;
     readonly exits: readonly PlotExitFact[];
-    /** The friend-plot slot signs, where the source reads them (the outdoor plot); absent, none. */
-    readonly lotSigns?: readonly PlotLotSignFact[];
     /** Every walk-up and arrival point of the map (`campStations`); absent, none. */
     readonly stations?: readonly PlotPoint[];
     /** Where Sudowoodo's stand stands on this camp (`waresStandPoint`); absent or null, none. */
@@ -85,7 +82,6 @@ export function campPlotFacts(ground: CampGround, yard: CampYard, house: CampHou
         house: house ? home3dYardHouse(house.def, ground.door, house.visual, house.intended, house.modelScale) : null,
         sign: ground.sign ? { ...ground.sign } : null,
         exits: ground.exits.map(exit => ({ dir: exit.dir, trigger: { ...exit.trigger }, path: { ...exit.path } })),
-        ...(ground.lotSigns ? { lotSigns: ground.lotSigns.map(sign => ({ ...sign })) } : {}),
         ...(ground.stations ? { stations: ground.stations.map(point => ({ x: point.x, y: point.y })) } : {}),
         ...(ground.wares ? { wares: { ...ground.wares } } : {}),
     };
@@ -100,10 +96,8 @@ export function campDoor(map: Pick<DistrictMapData, 'stations'>): MapPoint | und
 /**
  * Every point of a camp's map a player walks up to or arrives on, plot-world
  * px: each point on its "Stations" layer but the house (its door is the
- * yard's, which the cover keeps off already), each friend-plot slot's sign
- * (`friendPlotSigns`, whether or not the source stands them), and the
- * arrival spot the walker stands on when the camp opens (`arrivalPoint`).
- * Each point once.
+ * yard's, which the cover keeps off already) and the arrival spot the
+ * walker stands on when the camp opens (`arrivalPoint`). Each point once.
  */
 export function campStations(terrain: Pick<TerrainDef, 'id' | 'descriptor'>, map: DistrictMapData): PlotPoint[] {
     const points: PlotPoint[] = [];
@@ -111,7 +105,6 @@ export function campStations(terrain: Pick<TerrainDef, 'id' | 'descriptor'>, map
         if (!points.some(p => p.x === point.x && p.y === point.y)) points.push({ x: point.x, y: point.y });
     };
     for (const station of map.stations) if (station.name !== 'house') add(station);
-    for (const sign of friendPlotSigns(terrain.id)) add(sign);
     add(arrivalPoint(terrain.descriptor, map).spawn);
     return points;
 }
@@ -163,7 +156,6 @@ export function standingCampDressing(input: {
     for (const station of map.stations) {
         if (station.name === 'sign' || (station.name === 'pond' && terrain.water)) stations.push({ x: station.x, y: station.y });
     }
-    stations.push(...friendPlotSigns(terrain.id).map(point => ({ ...point })));
     // Sudowoodo's stall, a walk-up and solid, as the outdoor plot has it on the owner's camp.
     const wares = waresStallFor(terrain.id);
     if (wares) stations.push({ ...wares });

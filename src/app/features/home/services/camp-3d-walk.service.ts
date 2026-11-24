@@ -23,8 +23,6 @@ export type {
     PlotPoint,
     PlotTap,
     PlotExitFact,
-    PlotLotSignFact,
-    PlotLotSignFrame,
     PlotFacts,
     PlotGardenFrame,
     PlotFrame,

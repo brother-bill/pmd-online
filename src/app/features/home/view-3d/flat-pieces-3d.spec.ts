@@ -164,7 +164,7 @@ describe('the camp\'s slot for a flat row that stands', () => {
     });
 
     it('prefetches the slot that stands; the prefetch skips a placeholder itself', () => {
-        const ids = camp3dPrefetchModelIds({ house: null, yard: yard(item('weeds', 0, 0), item('picnic_blanket', 2, 2), item('fiber_mat', 5, 5)), lotSigns: [] });
+        const ids = camp3dPrefetchModelIds({ house: null, yard: yard(item('weeds', 0, 0), item('picnic_blanket', 2, 2), item('fiber_mat', 5, 5)) });
         expect(ids).toEqual(['scenery_grass_clump', 'picnic_blanket']);
     });
 });

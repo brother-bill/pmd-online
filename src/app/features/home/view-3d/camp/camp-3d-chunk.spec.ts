@@ -28,7 +28,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    the lawn where the camp's row is on. So are
  *    the wild flowers (`camp-3d-wild-flowers.ts`, asked for the first time
  *    a setting shows them: never on Low or the software row), and the
- *    fires' particles (`camp-3d-vfx.ts`, the flames, embers and smoke,
+ *    fires' particles (`camp-3d-vfx.ts`, the flames, embers and smoke column,
  *    asked for the first time a setting lights a standing fire; the
  *    fire's light and glow stay here in `camp-3d-fire-host.ts`, so the
  *    scene's light count never waits on a chunk). Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
@@ -107,9 +107,9 @@ esbuild.build({
 }).then(result => {
     const bytes = result.outputFiles[0].contents;
     const inputs = Object.keys(result.metafile.inputs);
-    // The fire particles' shader words: in the effects chunk's source only (camp-3d-vfx.ts).
+    // The fire's shader words: in the effects chunk's source only (camp-3d-vfx.ts, camp-3d-flame.ts, camp-3d-smoke.ts).
     const text = Buffer.from(bytes).toString('utf-8');
-    const shaders = ['uSpread', 'uRise', 'vLife'].filter(word => text.includes(word));
+    const shaders = ['uSpread', 'uRise', 'vLife', 'flameFbm', 'uErosion', 'smokeFbm', 'uMeander'].filter(word => text.includes(word));
     process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length, inputs, shaders }));
 }, error => { process.stderr.write(String(error)); process.exit(1); });
 `;
@@ -157,13 +157,17 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         // only their small host (`camp-3d-wild-flower-host.ts`) is in here.
         expect(inputs.filter(input => /camp-3d-wild-flowers\.ts/.test(input))).toEqual([]);
         expect(inputs.some(input => input.endsWith('camp-3d-wild-flower-host.ts'))).toBe(true);
-        // And the fires' particles (`Camp3dScene.loadVfx`: flames, embers and smoke, and their shaders), asked for when a
-        // setting first lights a standing fire: only the fire's light, glow and flicker (`camp-3d-fire-host.ts`) are in here.
-        expect(inputs.filter(input => /camp-3d-vfx\.ts/.test(input))).toEqual([]);
+        // And the fires' flame and particles (`Camp3dScene.loadVfx`: the flame, embers and smoke, and their shaders), asked
+        // for when a setting first lights a standing fire: only the fire's light, glow and flicker (`camp-3d-fire-host.ts`) are in here.
+        expect(inputs.filter(input => /camp-3d-vfx\.ts|camp-3d-flame\.ts|camp-3d-smoke\.ts/.test(input))).toEqual([]);
         expect(shaders).toEqual([]);
-        // …words that are the particles' own: a renamed uniform cannot pass this by missing.
+        // …words that are the particles' and the flame's own: a renamed uniform cannot pass this by missing.
         const vfx = readFileSync(join(FEATURE_DIR, 'camp-3d-vfx.ts'), 'utf-8');
         for (const word of ['uSpread', 'uRise', 'vLife']) expect(vfx, word).toContain(word);
+        const flame = readFileSync(join(FEATURE_DIR, 'camp-3d-flame.ts'), 'utf-8');
+        for (const word of ['flameFbm', 'uErosion']) expect(flame, word).toContain(word);
+        const smoke = readFileSync(join(FEATURE_DIR, 'camp-3d-smoke.ts'), 'utf-8');
+        for (const word of ['smokeFbm', 'uMeander']) expect(smoke, word).toContain(word);
         expect(inputs.some(input => input.endsWith('camp-3d-fire-host.ts'))).toBe(true);
         // The probe's own half (`camp-3d-probe.ts`: doc 79's look switches, the walker clearance) is its dynamic import, a chunk no player fetches.
         expect(inputs.filter(input => /look-switches\.ts|camp-3d-probe\.ts/.test(input))).toEqual([]);

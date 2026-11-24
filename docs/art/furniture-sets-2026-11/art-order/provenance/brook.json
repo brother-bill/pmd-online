@@ -1,0 +1,158 @@
+{
+  "_doc": "Provenance of the set's NEW models and 2D sheets, for the credit rows. Models: Tripo3D task ids, the master used, its fix, tier triangle counts and the desktop tier sha256; every master was palette-baked to the set materials before tiers were derived. Sheets: one PixelLab batch.",
+  "models": {
+    "brook_tub_screen": {
+      "redrawTaskId": "21b58704-f7f0-4de4-a847-9b22636b70e9",
+      "masterTaskId": "3b60036c-e5b4-4769-899c-b03ed400f59d",
+      "faceLimit": 12000,
+      "masterFile": "brook_tub_screen.glb",
+      "masterTriangles": 8708,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 3999,
+        "desktop": 8708,
+        "high": 8708
+      },
+      "desktopSha256": "817346c517216094a4a3ef7df62787fc55f9e582c1f0bfef25a3d352f4ab399e",
+      "small": false
+    },
+    "brook_water_heater": {
+      "redrawTaskId": "c7f124bf-bc7d-49aa-afba-50a1b69035cd",
+      "masterTaskId": "6d031cdb-0570-4ade-8656-29bd108727fd",
+      "faceLimit": 10000,
+      "masterFile": "brook_water_heater.glb",
+      "masterTriangles": 9064,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9064
+      },
+      "desktopSha256": "8b969c4f38d1a88252e772d6c4d430f059e5e0c45e3a0de636b9e725689fb95d",
+      "small": true
+    },
+    "brook_stone_stool": {
+      "redrawTaskId": "2e2ab66e-58f8-4bf1-8651-62874f0ba002",
+      "masterTaskId": "80d78147-39be-4b6b-82af-62a56b3b2678",
+      "faceLimit": 10000,
+      "masterFile": "brook_stone_stool-v2.glb",
+      "masterTriangles": 9574,
+      "fix": "none beyond the standard re-base to y=0 and centering (round)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9574
+      },
+      "desktopSha256": "a2371709b9eb49a5599d536bc0e35fe2903bab3b90b0f5dd6de531a437832f00",
+      "small": true
+    },
+    "brook_linen_cupboard": {
+      "redrawTaskId": "eafaabff-d5ed-4e03-af5c-44a24a71f6ba",
+      "masterTaskId": "f7543adf-8973-4967-a023-8a7998e4ef52",
+      "faceLimit": 10000,
+      "masterFile": "brook_linen_cupboard.glb",
+      "masterTriangles": 9029,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4635,
+        "high": 9029
+      },
+      "desktopSha256": "2352233f25a3890e05fa202617d2fc0e4dcd197ab678f29d297c38089807bf49",
+      "small": true
+    },
+    "brook_bench": {
+      "redrawTaskId": "4b418d68-4739-48fc-90a2-f7e774494f4d",
+      "masterTaskId": "4d6ad137-dd1f-4709-91ce-547fca1d6c28",
+      "faceLimit": 12000,
+      "masterFile": "brook_bench.glb",
+      "masterTriangles": 10212,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 3999,
+        "desktop": 10212,
+        "high": 10212
+      },
+      "desktopSha256": "53eada294df3e276d3757a932355becd803f5d02e13d4b3f60a5c6d73ee70918",
+      "small": false
+    },
+    "brook_wall_shelf": {
+      "redrawTaskId": "dab368bc-79c2-49d2-ae30-dc94df265574",
+      "masterTaskId": "d5e38a30-98b6-4d1d-b0d2-64c3148f4594",
+      "faceLimit": 12000,
+      "masterFile": "brook_wall_shelf.glb",
+      "masterTriangles": 10862,
+      "fix": "yawed -90 (front turned from +X to +Z); scaled 1,0.85,0.7 (height 0.85, depth 0.7)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 4068,
+        "desktop": 10862,
+        "high": 10862
+      },
+      "desktopSha256": "c3cfb1aa3fc7355ed124a5a2181560ff8087d826bc5f2b6b17d10ad7e6ce1585",
+      "small": false
+    },
+    "brook_sconce": {
+      "redrawTaskId": "15a845c2-4403-4210-afca-6043305a7bdc",
+      "masterTaskId": "1f286e8d-060b-4dda-9d99-29cdfe0e199e",
+      "faceLimit": 10000,
+      "masterFile": "brook_sconce-v2.glb",
+      "masterTriangles": 9702,
+      "fix": "yawed -90 (front turned from +X to +Z); depth scaled 0.86",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1199,
+        "desktop": 4498,
+        "high": 9702
+      },
+      "desktopSha256": "c13cae115c29fd95ccf5b74c911102f3378b6fbd340091067a1b07a1b90b6af4",
+      "small": true
+    },
+    "brook_soap_dish": {
+      "redrawTaskId": "3abc5d7f-1f50-45de-a942-93aac79ef8b4",
+      "masterTaskId": "f55ccb91-59ec-40c0-826b-cbcd2789dff0",
+      "faceLimit": 10000,
+      "masterFile": "brook_soap_dish.glb",
+      "masterTriangles": 9652,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9652
+      },
+      "desktopSha256": "bc3581d0d63d150caad38969abd63b2841c902d66ef5376c6a412a618cb9613d",
+      "small": true
+    }
+  },
+  "sheets2d": {
+    "date": "2026-11-24",
+    "tool": "PixelLab create_image_pro (style image: the piece's styleRef sheet; reference image: a render of the approved model, or the set board crop for a flat piece; palette locked to the set materials; outline #3a2115), then palette snap and hand cleanup; some pieces drawn by hand in code where the generator failed",
+    "count": 10,
+    "keys": [
+      "objects/Brook_Tub_Screen.None.png",
+      "objects/Brook_Water_Heater.None.png",
+      "objects/Brook_Stone_Stool.None.png",
+      "objects/Brook_Linen_Cupboard.None.png",
+      "objects/Brook_Bench.None.png",
+      "objects/Brook_Wall_Shelf.None.png",
+      "objects/Brook_Frosted_Window.None.png",
+      "objects/Brook_Sconce.None.png",
+      "objects/Brook_Bath_Mat.None.png",
+      "objects/Brook_Soap_Dish.None.png"
+    ]
+  }
+}
