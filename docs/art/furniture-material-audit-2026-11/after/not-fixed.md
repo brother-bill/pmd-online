@@ -14,3 +14,7 @@ Written by `scripts/capture-furniture-material-audit.cjs` from the after capture
 | `garden_scarecrow` | garden | #cb3f3a → orchardOak | did not land (24% → 19% of the model within ΔE 10 of the target; nearest #895234 at ΔE 9.4) |
 | `statue_jirachi` | statue | #a7a5a1 → riverStone | did not land (31% → 43% of the model within ΔE 10 of the target; nearest #85807d at ΔE 2.4) |
 | `toys_train` | toys | #602b1b → honeyPine | did not land (18% → 19% of the model within ΔE 10 of the target; nearest #d49c63 at ΔE 1.1) |
+
+## Also for the re-texture
+
+The proposal (`docs/art/furniture-sets-2026-11/README.md`, "Fates for every audited model") gives these no remap at all: re-texture `kotatsu`, `wardrobe_closet`, `plank_table`, `statue_piplup`, `statue_cyndaquil` and `statue_groudon`; replace `stump_table_indoors`, `trunk_small` and `trunk_large`.

@@ -108,3 +108,53 @@ into the new `audit.json`.
   - one row per model: `id`, `family`, `tier`, `file`, `samples`, and
     `clusters`. Each cluster carries `hex`, `lab`, `share` and `class`.
     Every row also has an `override` slot.
+
+## Part 2: the color grade, before and after
+
+Part 2 of #4820 recolors the models the approved proposal
+([`../furniture-sets-2026-11/README.md`](../furniture-sets-2026-11/README.md),
+"Fates for every audited model") marks **remap**. The masters are only on
+the operator's host and the CDN tiers are KTX2, so no file changes: the
+recolor happens at load time, in the shader.
+
+- **Grades:** `shared/config/furniture-material-grades.config.ts`. There is
+  one row per remap model, 130 in all. Each row lists the cluster the fate
+  table names, the same part's other off-palette shades, a tolerance in
+  ΔE, and the target palette entry. It also lists the clusters the model
+  keeps.
+- **Shader:** `shared/lib/three/material-grade.ts`, applied by
+  `PmdModelLibrary` on load in every view that uses it.
+- **Before:** the files in this folder above, shot with grades off. A
+  re-run with `PMD_MATERIAL_AUDIT_GRADES=off` reproduced all 247 rows of
+  `audit.json` exactly (2026-11-24).
+- **After:** [`after/`](after/), shot the same way with grades on:
+  - `family-*.jpg`, `class-*.jpg` and `audit.json`, as above;
+  - `before-after-NN-<family>.jpg`: every graded model's 3/4 shot before
+    and after, with each remap's verdict;
+  - `remap-results.json`: each remap's numbers;
+  - [`after/not-fixed.md`](after/not-fixed.md): the models the grade
+    could not fix, for the operator's Tripo re-texture.
+
+  The 117 models with no grade came out identical to the before audit, row
+  for row.
+
+**Result:** 120 of 130 graded models fixed. A remap is judged as fixed
+when the share of the model within ΔE 10 of the target grows by at least
+half the share it moves. A remap with no shades must also leave no cluster
+within ΔE 6 of its source at half the source's share or more.
+
+The ten that are not fixed are in `after/not-fixed.md`. They go to the
+re-texture list alongside the proposal's own six re-texture rows
+(`kotatsu`, `wardrobe_closet`, `plank_table`, `statue_piplup`,
+`statue_cyndaquil`, `statue_groudon`) and three replace rows
+(`stump_table_indoors`, `trunk_small`, `trunk_large`).
+
+Re-run the after capture with:
+
+```bash
+PMD_MATERIAL_AUDIT_GRADES=off PMD_MATERIAL_AUDIT_SHOTS=/tmp/before \
+  node scripts/capture-furniture-material-audit.cjs http://127.0.0.1:4201 /tmp/before-out
+PMD_MATERIAL_AUDIT_BEFORE=/tmp/before PMD_MATERIAL_AUDIT_SHOTS=/tmp/after \
+  node scripts/capture-furniture-material-audit.cjs http://127.0.0.1:4201 \
+  docs/art/furniture-material-audit-2026-11/after
+```

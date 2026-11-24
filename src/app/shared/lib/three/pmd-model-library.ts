@@ -148,6 +148,11 @@ export const MODEL_FILE = 'pmdModelFile';
  * first. `setTier` moves later loads to another tier (the view re-asks for
  * what stands, `Camp3dProps.reloadModels`), and `releaseUnused` frees the
  * files nothing stands as any more.
+ *
+ * A row with a color grade (`FURNITURE_MATERIAL_GRADES`, #4820 part 2) has
+ * its materials graded as its file is parsed (`material-grade.ts`), so
+ * every placement and every view shows the recolored model. A row with
+ * none, such as the lake's or the scenery's, is left exactly as the file is.
  */
 export class PmdModelLibrary {
     private readonly registry: Readonly<Record<string, ModelRow>>;

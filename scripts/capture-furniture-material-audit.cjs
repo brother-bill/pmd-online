@@ -326,7 +326,8 @@ async function drawComparison(ledger, beforeLedger) {
         ? `| \`${r.id}\` | ${r.family} | — | ${r.error} |`
         : r.remaps.filter(v => !v.fixed).map(v => `| \`${r.id}\` | ${r.family} | ${v.source} → ${v.target} | ${why(v)} |`).join('\n'));
     const md = `# Remaps the color grade could not fix\n\nWritten by \`scripts/capture-furniture-material-audit.cjs\` from the after capture (grades on) and the before capture (grades off). ${fixed} of ${results.length} graded models are fixed by the rule in the script's header; these are not, and go to the operator's Tripo re-texture with the proposal's own re-texture and replace rows.\n\n| Model | Family | Remap | Why |\n|---|---|---|---|\n${rows.join('\n')}\n`;
-    fs.writeFileSync(path.join(OUT, 'not-fixed.md'), md);
+    const proposal = '\n## Also for the re-texture\n\nThe proposal (`docs/art/furniture-sets-2026-11/README.md`, "Fates for every audited model") gives these no remap at all: re-texture `kotatsu`, `wardrobe_closet`, `plank_table`, `statue_piplup`, `statue_cyndaquil` and `statue_groudon`; replace `stump_table_indoors`, `trunk_small` and `trunk_large`.\n';
+    fs.writeFileSync(path.join(OUT, 'not-fixed.md'), md + proposal);
     console.log(`remaps: ${fixed} of ${results.length} graded models fixed`);
 }
 
