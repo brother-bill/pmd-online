@@ -1,5 +1,4 @@
 import { HOME_3D } from '../../../shared/config/home-3d.config';
-import type { StageSetOpening } from '../../../shared/lib/three/stage-set-camera';
 import { CAMP_3D } from '../config/camp-3d.config';
 
 /*
@@ -7,8 +6,18 @@ import { CAMP_3D } from '../config/camp-3d.config';
  * one picture that holds the leader and the front of the player's home
  * together, so the first thing a player sees of their camp is their home,
  * door to the camera. No three.js: the scene hands in the points and the
- * ground's height, and `StageSetCamera.openOn` stands the answer.
+ * ground's height, and `StageSetCamera.openOn` stands the answer. Outside
+ * the 3D chunk (its gzip cap, `CAMP_3D.maxGzipBytes`), and so importing
+ * nothing from `shared/lib/three` (`lakeside-chunk.spec.ts`).
  */
+
+/** The shot: the pivot on the ground, the distance, and whether that distance holds every point. */
+export interface CampOpeningShot {
+    readonly x: number;
+    readonly z: number;
+    readonly dist: number;
+    readonly holds: boolean;
+}
 
 /** A point the shot must hold, world units (`y` up). */
 export interface CampShotPoint {
@@ -117,7 +126,7 @@ export function camp3dOpeningShot(
     points: readonly CampShotPoint[],
     heightAt: (x: number, z: number) => number,
     lens: CampShotLens,
-): (StageSetOpening & { readonly holds: boolean }) | null {
+): CampOpeningShot | null {
     if (points.length === 0) return null;
     if (campHoldDistance(points, leader, lens) <= lens.startDistance) return null;
     const xs = points.map(p => p.x);
