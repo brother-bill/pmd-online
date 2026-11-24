@@ -110,6 +110,21 @@ describe('the Spring\'s falls on its ground', () => {
         }
     });
 
+    it('lies inside the lawn\'s keep-out box at the ledge\'s foot (`Camp3dScene`: no blade stands over a sheet), the ledge square to it', () => {
+        const ledge = ledges[0];
+        // The scene's box is axis-aligned: a turned ledge would need a turned box.
+        expect(ledge.yaw).toBe(0);
+        for (const fall of campFallSheets(ledge, world)) {
+            for (const row of fall.rows.slice(CAMP_3D_FALLS.profile.length)) {
+                for (const point of row.filter(p => p.y > pool.waterY)) {
+                    expect(Math.abs(point.x - ledge.x)).toBeLessThan(ledge.hx * 0.75);
+                    expect(point.z).toBeGreaterThan(ledge.z);
+                    expect(point.z).toBeLessThan(ledge.z + ledge.hz * 1.3);
+                }
+            }
+        }
+    });
+
     it('never dips into the ground it runs down, and only ever flows on, never back', () => {
         for (const fall of campFallSheets(ledges[0], world)) {
             const bank = fall.rows.slice(CAMP_3D_FALLS.profile.length);

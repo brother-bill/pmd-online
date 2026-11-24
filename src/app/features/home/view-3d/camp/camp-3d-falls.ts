@@ -152,7 +152,7 @@ void main() {
         vec2 p = vUv * 2.6 + vPuff.z * 9.0;
         float churn = fallsNoise(p + vec2(uTime * 0.8, -uTime * 0.6)) * 0.6 + fallsNoise(p * 2.1 - vec2(uTime * 0.5, uTime * 1.1)) * 0.4;
         a = (1.0 - smoothstep(0.3, 1.0, r)) * smoothstep(0.3, 0.7, churn + 0.35 * (1.0 - r)) * ${f(foam.alpha)};
-        col = uFoam;
+        col = mix(uFoam, uMist, ${f(foam.white)});
     } else {
         float soft = 1.0 - smoothstep(0.0, 1.0, r);
         float thin = 0.55 + 0.45 * fallsNoise(vUv * 2.2 + vPuff.z * 13.0 - vec2(0.0, uTime * 0.25));

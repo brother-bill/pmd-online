@@ -94,7 +94,9 @@ export const CAMP_FALLS_KIND = 'spring_ledge';
  *   moon's by night) the bright streaks take.
  * - **`foam`**: a churned patch on the water at each fall's foot, `across`
  *   the fall's half-width times this, `along` world units out from the bank,
- *   `alpha` at its heart.
+ *   `alpha` at its heart, `white` the share of the mist's colour over the
+ *   pool's foam: churned white water reads against the teal pool, where the
+ *   shore's own foam line stays teal.
  * - **`mist`**: `puffs` soft cards a fall, turned to the lens, spread over
  *   its foot, each `size` world units, rising `rise` units over a life of
  *   `period` seconds and fading in and out; `alpha` at its peak, `white` the
@@ -114,7 +116,7 @@ export const CAMP_3D_FALLS = {
     run: 2.4,
     under: 0.04,
     flow: { speed: 1.6, across: 7, along: 1.5, alpha: [0.5, 0.9], light: 0.22 },
-    foam: { across: 1.7, along: 0.42, alpha: 0.85 },
-    mist: { puffs: 4, size: 0.42, rise: 0.55, period: 4.2, alpha: 0.3, white: 0.45 },
+    foam: { across: 1.7, along: 0.42, alpha: 0.85, white: 0.7 },
+    mist: { puffs: 4, size: 0.5, rise: 0.55, period: 4.2, alpha: 0.4, white: 0.45 },
     renderOrder: 3,
 } as const;

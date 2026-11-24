@@ -497,8 +497,12 @@ export class Camp3dScene {
             // solid prop has the forest stand a rock on its box until it ships.
             const sceneryPlacements = campSceneryPlacements(campSceneryFor(this.facts.terrainId), this.world);
             this.ledges = sceneryPlacements.filter(p => p.kind === CAMP_FALLS_KIND);
-            // The yard's grid, the ways off and Sudowoodo's stall: no shrub or tuft grows there.
-            const keepOut = campCoverKeepOut(this.facts, this.world);
+            // The yard's grid, the ways off and Sudowoodo's stall: no shrub or tuft grows there. Nor at a
+            // ledge's foot (it stands square: yaw 0), where its falls come down the bank: blades stood over them.
+            const keepOut = [
+                ...campCoverKeepOut(this.facts, this.world),
+                ...this.ledges.map(p => ({ x0: p.x - p.hx * 0.75, z0: p.z, x1: p.x + p.hx * 0.75, z1: p.z + p.hz * 1.3 })),
+            ];
             this.foliage = new CampFoliage(
                 this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome, sceneryStandIns(sceneryPlacements, this.field.worldPerPx),
                 { seed: this.facts.terrainId, keepOut, crowns: options.crowns },
